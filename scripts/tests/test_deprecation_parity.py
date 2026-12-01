@@ -55,11 +55,22 @@ REGISTER = """\
 """
 
 
-def write_tree(root: Path, gauge: str = GAUGE, register: str = REGISTER) -> Path:
+def write_tree(
+    root: Path,
+    gauge: str = GAUGE,
+    register: str = REGISTER,
+    *,
+    module_source: dict[str, str] | None = None,
+    rows: list[str] | None = None,
+) -> Path:
+    """A tree with ``gauge.py``, any extra modules and the register plus any extra rows."""
     src = root / "packages" / "testprotocols" / "src" / "testprotocols"
     src.mkdir(parents=True)
     (src / "__init__.py").write_text("", encoding="utf-8")
     (src / "gauge.py").write_text(gauge, encoding="utf-8")
+    for name, text in (module_source or {}).items():
+        (src / name).write_text(text, encoding="utf-8")
+    register += "".join(f"{row}\n" for row in rows or [])
     (root / "packages" / "testprotocols" / "DEPRECATIONS.md").write_text(register, "utf-8")
     return root
 
@@ -123,3 +134,114 @@ def test_a_released_parameter_row_needs_the_docstring_to_state_it(tmp_path: Path
     register = REGISTER.replace("next release | later", "0.1.0 | 2026-01-01")
     found = problems(write_tree(tmp_path, gauge=gauge, register=register))
     assert len(found) == 1 and "Gauge.set_value" in found[0]
+
+
+_ALIAS = '''"""Old names."""
+
+from testprotocols.gauge import Gauge
+
+OldGauge = Gauge
+"""Deprecated: use Gauge. Removal not before the first release 6 months after the release
+that deprecates it."""
+'''
+_ALIAS_ROW = (
+    "| `testprotocols.old_gauge:OldGauge` | `Gauge` | alias | next release | "
+    "next release + 6 months |"
+)
+
+
+def test_an_alias_row_names_an_unmarked_alias(tmp_path: Path) -> None:
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": _ALIAS}, rows=[_ALIAS_ROW])
+    assert problems(tree) == []
+
+
+def test_an_alias_row_without_the_alias_is_reported(tmp_path: Path) -> None:
+    tree = write_tree(tmp_path, rows=[_ALIAS_ROW])
+    assert any("alias row" in p and "OldGauge" in p for p in problems(tree))
+
+
+def test_an_alias_needs_its_deprecation_sentence(tmp_path: Path) -> None:
+    source = _ALIAS.replace("Deprecated: use Gauge.", "The old name.")
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": source}, rows=[_ALIAS_ROW])
+    assert any("OldGauge" in p and "Deprecated" in p for p in problems(tree))
+
+
+def test_a_class_row_naming_an_alias_asks_for_the_alias_kind(tmp_path: Path) -> None:
+    row = _ALIAS_ROW.replace("| alias |", "| class |")
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": _ALIAS}, rows=[row])
+    assert any("kind `alias`" in p for p in problems(tree))
+
+
+def test_an_alias_row_names_the_alias_target_as_its_replacement(tmp_path: Path) -> None:
+    row = _ALIAS_ROW.replace("| `Gauge` |", "| `Nonexistent` |")
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": _ALIAS}, rows=[row])
+    assert any("OldGauge" in p and "replacement" in p for p in problems(tree))
+
+
+def test_an_alias_row_names_the_module_of_the_alias(tmp_path: Path) -> None:
+    row = _ALIAS_ROW.replace("testprotocols.old_gauge:", "testprotocols.nowhere:")
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": _ALIAS}, rows=[row])
+    assert any("alias row" in p and "OldGauge" in p for p in problems(tree))
+
+
+def test_a_public_non_class_assignment_is_not_an_alias(tmp_path: Path) -> None:
+    source = _ALIAS.replace("from testprotocols.gauge import Gauge", "import os").replace(
+        "OldGauge = Gauge", "OldGauge = os.sep"
+    )
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": source}, rows=[_ALIAS_ROW])
+    assert any("names no module-level alias" in p and "OldGauge" in p for p in problems(tree))
+
+
+def test_a_member_row_naming_an_alias_is_reported(tmp_path: Path) -> None:
+    row = (
+        "| `testprotocols.old_gauge:OldGauge.get_value` | `read_value` | member | next release | "
+        "next release + 6 months |"
+    )
+    tree = write_tree(tmp_path, module_source={"old_gauge.py": _ALIAS}, rows=[row])
+    assert any("kind `alias`" in p for p in problems(tree))
+
+
+def test_a_same_name_alias_in_another_module_leaves_a_class_row_alone(tmp_path: Path) -> None:
+    # ``testprotocols.other:Gauge = Meter`` is an alias named like the marked class
+    # ``testprotocols.gauge:Gauge``; the member row names the class's own module.
+    other = '''"""Another module."""
+
+
+class Meter:
+    """A meter."""
+
+
+Gauge = Meter
+"""Another name for a meter."""
+'''
+    tree = write_tree(tmp_path, module_source={"other.py": other})
+    assert problems(tree) == []
+
+
+_DEVICE = '''"""A device."""
+
+from typing import Protocol
+
+from testprotocols.gauge import Gauge
+
+
+class Panel(Protocol):
+    gauge: Gauge
+    """The panel's gauge. {state}"""
+'''
+_ATTRIBUTE_ROW = (
+    "| `testprotocols.panel:Panel.gauge` | `Gauge`; narrows at removal (announced) | attribute "
+    "| next release | next release + 6 months |"
+)
+
+
+def test_an_attribute_row_reads_the_attribute_docstring(tmp_path: Path) -> None:
+    stated = _DEVICE.format(state="It narrows to a meter at removal (announced).")
+    tree = write_tree(tmp_path, module_source={"panel.py": stated}, rows=[_ATTRIBUTE_ROW])
+    assert problems(tree) == []
+
+
+def test_an_attribute_row_needs_the_attribute_docstring_to_state_it(tmp_path: Path) -> None:
+    silent = _DEVICE.format(state="")
+    tree = write_tree(tmp_path, module_source={"panel.py": silent}, rows=[_ATTRIBUTE_ROW])
+    assert any("Panel.gauge" in p and "does not state" in p for p in problems(tree))
