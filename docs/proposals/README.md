@@ -101,7 +101,11 @@ operations of one concern into one capability, never one capability per verb.
 - **Rename.** A capability or model class keeps its old name for the
   deprecation period, marked `@deprecated` (type checkers report each use;
   `testprotocols` carries no runtime transition code, so nothing warns there
-  at run time); tests and drivers keep working unchanged. A
+  at run time), or kept as a plain alias of the new class (`Old = New`),
+  which keeps every released annotation that names the old class valid; the
+  alias states the deprecation in its docstring and its register row has
+  kind `alias` (type checkers do not report its use); tests and drivers keep
+  working unchanged. A
   model field rename declares both names for the deprecation period: a
   driver fills either, and `testoperations` reads whichever is filled. A **protocol
   method rename** declares both names too, and implementers add the new

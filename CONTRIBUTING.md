@@ -293,8 +293,12 @@ and no decision file, `hygiene` sets the `review` status itself
   paragraph (whitespace and `:meth:` markup aside) and a register row names
   it; every row, released or not, names a marked member or class, or, for a
   parameter, field, attribute, return type or `testoperations` form, a
-  symbol whose docstring states the deprecation or the narrowing. The
-  register and the changelog are matched by `hygiene` (above).
+  symbol whose docstring states the deprecation or the narrowing. A renamed
+  class may instead keep its old name as a plain alias, `Old = New`, with no
+  marker: its register row has kind `alias`, and the alias's docstring (the
+  string on the line after it) carries the deprecation sentence;
+  `contract_surface.py` treats the released class as kept. The register and
+  the changelog are matched by `hygiene` (above).
 - **Contract rules.** `packages/testprotocols/tests/test_contract_rules.py`:
   no `__post_init__`, `__setattr__`, `warnings.warn` or `DeprecationWarning`
   in `packages/testprotocols/src` (the `_compat` marker stand-in aside);
