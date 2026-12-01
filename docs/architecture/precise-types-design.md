@@ -71,10 +71,13 @@ sentence, naming the new class), the *Deprecated* changelog entry and the regist
 whose kind is `alias`. The alias form does not fit where a registry or a loader keys on
 the old class as a distinct object or name: there the old class stays a separate marked
 declaration. It does not fit either where the old and the new class differ in a member
-(the old class then keeps its released declaration, marked). Adopted for the renames of
-pull request #66 (`archetype: managed-router`, manifest rows M4, M5 and M35): three
-capability protocols and one record renamed, each released name annotated in archetype
-slots and driver code.
+(the old class then keeps its released declaration, marked). The evidence as it
+stands: the class renames were proposed in pull request #66 (`archetype: managed-router`,
+closed unmerged; its manifest rows M4, M5 and M35, each a class rename "with a deprecated
+alias for the deprecation period": three capability protocols and one record), under the
+managed-router charter (pull request #62). The exception is recorded ahead of that
+archetype's resubmission, so that the register and contract-surface checks accept its
+alias rows; no alias row exists until then.
 
 **The no-period exception.** A released record field whose values a reviewed family
 cannot report at all, and of which no form can be kept through a period, may be widened
