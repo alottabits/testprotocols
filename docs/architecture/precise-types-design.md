@@ -11,7 +11,7 @@
 
 The capability protocols define the contract. A contract change may deprecate the old
 form; the deprecation is stated, and the transition belongs to the drivers and to
-`testoperations`. Six rules apply, and one stated exception.
+`testoperations`. Six rules apply, and two stated exceptions.
 
 - **C1. No runtime transition code in `testprotocols`.** No `DeprecationWarning`, no
   conversion, no sync and no field validation in a record or a protocol module.
@@ -56,6 +56,25 @@ form; the deprecation is stated, and the transition belongs to the drivers and t
   forms, which a consumer that depends on `testprotocols` and reads a pair uses too; and
   the conversion of its own released string parameters, with a `DeprecationWarning` at its
   caller (`testoperations._compat`).
+
+**The alias exception to C2.** A renamed class may keep its old name as a plain alias of
+the new class (`Old = New`) instead of a marked declaration. It applies when a released
+annotation names the old class and a marked separate class would not serve it: an instance
+of the new class is not an instance of a second nominal class (a record a driver builds as
+`New` would not type-check where a released annotation says `Old`), and a second
+declaration of a protocol is a second object that can drift from the first. With the alias
+`Old is New`, so every released annotation, `isinstance` check and subclass stays valid
+with no driver change. What is given up: an assignment cannot carry `@deprecated` (the
+marker applies to a class, function or method), so type checkers do not report a use of
+the alias; a consumer learns of the deprecation from the alias's docstring (the C2
+sentence, naming the new class), the *Deprecated* changelog entry and the register row,
+whose kind is `alias`. The alias form does not fit where a registry or a loader keys on
+the old class as a distinct object or name: there the old class stays a separate marked
+declaration. It does not fit either where the old and the new class differ in a member
+(the old class then keeps its released declaration, marked). Adopted for the renames of
+pull request #66 (`archetype: managed-router`, manifest rows M4, M5 and M35): three
+capability protocols and one record renamed, each released name annotated in archetype
+slots and driver code.
 
 **The no-period exception.** A released record field whose values a reviewed family
 cannot report at all, and of which no form can be kept through a period, may be widened
@@ -164,7 +183,8 @@ checkers (pyright's `reportDeprecated`, an error in strict mode; mypy with
 time. `packages/testprotocols/tests/typing/deprecated_usage.py` uses every marked
 name under `# type: ignore[deprecated]`; a missing marker leaves that ignore unused, which
 fails both checkers. A deprecated parameter or field cannot carry the marker: its docstring
-states it. A released plain attribute (`HTTPResult.code`) cannot carry it either: a property
+states it. A renamed class kept as a plain alias (`Old = New`) carries none either: the
+alias's docstring states it (the alias exception to C2, under "The contract model"). A released plain attribute (`HTTPResult.code`) cannot carry it either: a property
 in its place would change the attribute's released writability. The transition belongs to the
 drivers and to `testoperations` (the public readers of either form and the parsers of
 released text forms in `testoperations.pairs`, and `coerce_enum` in `testoperations._compat`

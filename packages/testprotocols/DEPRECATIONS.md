@@ -24,8 +24,15 @@ Format: one table row per deprecated item, under its package.
   replacement says) at or after the earliest removal removes its row, in the
   removal release.
 - **Alias rows.** A renamed class kept as a plain alias (`Old = New`) has kind
-  `alias`: no `@deprecated` marker; the alias's docstring carries the
-  deprecation sentence; at removal the alias line goes.
+  `alias`: no `@deprecated` marker; at removal the alias line goes. When the
+  alias form applies and what it gives up:
+  `docs/architecture/precise-types-design.md`, "The contract model" (the
+  alias exception to C2). The parity check requires three things of such a
+  row: the item is module-qualified (`module:Name`) at a public path of the
+  alias; the first code span of the replacement is the alias's target; and
+  the alias's docstring (the string on the line after it) is the deprecation
+  sentence naming that target, "Deprecated: use `<target>`. Removal not
+  before the first release 6 months after the release that deprecates it."
 - **Release checklist.** Before tagging a release, every row whose earliest
   removal has passed is removed (the item goes, or narrows as its replacement
   says) or carried forward.

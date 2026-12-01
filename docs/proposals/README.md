@@ -104,8 +104,9 @@ operations of one concern into one capability, never one capability per verb.
   at run time), or kept as a plain alias of the new class (`Old = New`),
   which keeps every released annotation that names the old class valid; the
   alias states the deprecation in its docstring and its register row has
-  kind `alias` (type checkers do not report its use); tests and drivers keep
-  working unchanged. A
+  kind `alias` (type checkers do not report its use; the alias form does not
+  fit where a registry key or a loader keys on the old class itself); tests
+  and drivers keep working unchanged. A
   model field rename declares both names for the deprecation period: a
   driver fills either, and `testoperations` reads whichever is filled. A **protocol
   method rename** declares both names too, and implementers add the new
@@ -136,7 +137,10 @@ operations of one concern into one capability, never one capability per verb.
   `packages/testprotocols/DEPRECATIONS.md`, and a deprecated member or
   class carries the `@deprecated` marker (passed `category=None`: type
   checkers report each use, pyright in strict mode and mypy with
-  `enable_error_code = deprecated`, as this workspace configures it).
+  `enable_error_code = deprecated`, as this workspace configures it). The
+  one exception is a renamed class kept as a plain alias, which carries no
+  marker and states the deprecation in its docstring
+  (`docs/architecture/precise-types-design.md`, the alias exception to C2).
   `testprotocols` carries no runtime transition code and nothing warns
   there at run time; a `testoperations` operation's own released form
   warns at its caller (`_compat.coerce_enum`, `_released.ReleasedMapping`).
