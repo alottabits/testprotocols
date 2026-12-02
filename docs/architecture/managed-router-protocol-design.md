@@ -5611,8 +5611,8 @@ charter operations).
     `dc42f7e`); the pin to this PR's new head follows it on the companion
     branch.
 
-  No manifest Outcome or placement changes other than the two added rows.
-  Status stays `verified`.
+  No manifest Outcome or placement changes other than the added rows (M93,
+  M94 and, below, M95). Status stays `verified`.
 
   The refreshed review on `de7f75e` approved on both legs with no
   conditions; its notes are folded here, together with the documentation
@@ -5728,6 +5728,9 @@ charter operations).
     62, SR OS 52, Comware 67, FortiOS 69, RouterOS 56) and 17 failure
     outcomes, counted by script. No grade, manifest Outcome or placement
     changes beyond the text of row M95; Status stays `verified`.
+  - The reference drivers as this entry describes them are at reference
+    corpus commit `8e60816`; the pin to this PR's new head follows it on the
+    companion branch.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
