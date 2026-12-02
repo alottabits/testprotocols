@@ -5155,6 +5155,44 @@ charter operations).
     staged pair's trigger fired with this design's M26.
 
   Status stays `verified`.
+- **2026-12-02 — verification review folded.** The verification review ran
+  on this PR's head `45a2a55` against reference corpus commit `1fbca48`, the
+  pin to that head (`conformance`: 32 of 32 families across the four
+  archetypes); `406df8e`, named above, is its ancestor, and the commits
+  between them send secret-bearing lines elided in every error text on the
+  router set, implement the staged image members on the one gateway family
+  that publishes staged images, and share one upgrade-step helper. Both legs:
+  approve with conditions.
+  - Code leg, C1: the *Breaking for driver authors* entry for
+    `AaaClient.add_server` states the whole duty (`port: int | None = None`,
+    `None` resolved to the protocol's default port, the resolved port read
+    back). Notes: N1, the `add_server` and `update_server` docstrings say
+    what a protocol change does to the held ports and that an accounting port
+    for an entry that is TACACS+ after the call is a caller error; N4, the
+    released decoder argument text single-quotes the display filter (it sent
+    `-Y "…"`, it sends `-Y '…'`), so a shell reads any filter back as written.
+  - Archetype leg, C1: the reference matrix graded
+    `TrafficShaping.get_global_client_bandwidth` ✓ on the eight families,
+    where it refuses on all eight; each driver's deprecated reader now states
+    its own refusal. The matrix holds 117 members and 836 ✓ and 92 ✗ cells
+    (844 and 84 in the entry above; the eight boundary-fact cells unchanged).
+    C2: `SoftwareImage` is a frozen record. C3: row M93 for the
+    `testoperations.pcap_capture` parameters and their deprecations, which the
+    changelog cited M37 for. C4: `capture_shared_window` stops every capture
+    it started when a later start raises and attempts every stop when one
+    raises (row M94; the 2026-10-18 follow-up above is closed). Notes: N2,
+    this entry; N5, §9 says what the test observes after a lever; N7, the
+    `rollback_image` and `list_images` docstrings say the case with no
+    activation pending is per family, and the CPE gateway design records its
+    column (its entry of this date). Left with the maintainer: N1, N6 and N8
+    (vendor pages the review could not open).
+  - The reference drivers follow the clarified `AaaClient` sentences on the
+    eight router families and on the switch set (reference corpus commit
+    `dc42f7e`); the pin to this PR's new head follows it on the companion
+    branch.
+
+  No manifest Outcome or placement changes other than the two added rows.
+  Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
