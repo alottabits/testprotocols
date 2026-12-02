@@ -5363,6 +5363,47 @@ charter operations).
   495 lines. No other manifest Outcome or placement changes; Status stays
   `verified`.
 
+  After that review the refusal set changed once more, and the maintainer
+  ran the documentation spot-check the archetype leg's notes N1, N6 and N8
+  asked for. Code N1, restated: a family carries the held secret into the
+  rewritten entry where its sources document the printed encrypted form and
+  an input form for it, or where the input form is undocumented but
+  configurations carry that form as standard practice and the family
+  commits once (Junos OS, the input form unverified); where a source
+  contradicts the carry, or
+  half of it is undocumented and the rewrite is not atomic, the driver
+  refuses per value. VRP (in both directions: its manual says a cipher text
+  set for one feature is not used by another), FortiOS (in both directions),
+  IOS-XE from a held TACACS+ entry and Comware from a held RADIUS entry (the
+  new scheme needs an authorization key the held one never carried) refuse a
+  protocol change given without the secret. IOS-XE from a held RADIUS entry,
+  Comware from a held HWTACACS entry, OneOS6, Junos OS and SR OS carry the
+  held key over, and refuse per value a held entry that prints no key or
+  one in a form the driver does not read. IOS-XE, VRP and Comware write the
+  other protocol's entry before removing the held one (a failure outcome
+  line each); OneOS6, with one definition per host and protocol, removes
+  the held definition first on a changed port or protocol, an L3 window
+  with its `lossy:` line (row M95; §6 `AaaClient`; §8). The docstring
+  sentence and the changelog duty, written family-neutrally, stay true and
+  are unchanged. The spot-check: the SR OS capture mapping is confirmed
+  against the OAM and Diagnostics Guide (24.10 "PCAP", 25.7 "Capturing
+  mirrored packets"; the procedure applies to the classic CLI) (N1); the
+  IOS-XE IPv6 `sequence` keyword is documented on `permit` and `deny` (N6),
+  so the IPv6 ruling is re-made: the driver edits a bound IPv6 list in place
+  by number where a number is free, placement by it inferred and no IPv6
+  resequence documented, and by the L3 overturn rule the remaining rebuild
+  is an L2 condition on the driver's numbering (§6 `AccessLists`, §8); the
+  FortiOS capture (N8) is reworked to the documented sequence, a `config
+  firewall sniffer` entry created and then started, stopped, downloaded,
+  cleared and removed by its id (§2 cell note, §6, §8, §10), and the §8
+  line on capture rows whose id cannot be read is dropped, since no driver
+  read stands behind it. The VRP capture reference and the *OneOS6 Data
+  Book* capture section were not opened by this check and stay with the
+  maintainer (N1). The §8 lists now hold 499 lines (IOS-XE 60, VRP 62,
+  OneOS6 78, Junos OS 61, SR OS 51, Comware 67, FortiOS 64, RouterOS 56)
+  and 17 failure outcomes. No grade, manifest Outcome or placement changes
+  beyond the text of row M95; Status stays `verified`.
+
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
 **2026-09-07 — approval-team review against the three-family context.
