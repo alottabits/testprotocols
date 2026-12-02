@@ -1504,34 +1504,58 @@ Covered checks with no member change.
     lists, and IPv6 lists where a number is free: the next bullet), a block
     moved ahead before the held one goes (FortiOS), one retargeted jump
     (RouterOS), or one commit (Junos, SR OS). (general rule)
-  - [L2] IOS-XE edits a bound IPv6 list in place by sequence number too.
-    Cisco's IPv6 ACL guide prints `[sequence value]` on `permit` and `deny`
-    and lists entries by `sequence` in its example; no sentence states
-    placement or removal by the number, so both are inferred, and no IPv6
-    resequence command is documented. The driver adds each new entry at its
-    own number and then removes the dropped ones by number, without
-    resequencing, so a packet meets the held or the new verdict. Where a new
-    entry's number is already held by a different entry (a rule inserted
-    ahead of held ones, or changed at its position), no number is free, and
-    the list is rebuilt in place on that call, as it is where the held IPv6
-    list holds a remark or an entry the driver does not write: the binding
-    then points at a missing or partial list, and a missing list passes
-    every packet. That remaining window is a condition on this driver, not on
-    the family: it follows from the driver's numbering (a rule keeps its
-    position, 10·n, in both address families' lists, so the read merges its
-    two copies) together with the undocumented IPv6 resequence, and it stays
-    a `lossy:` line of the driver (§8). The documented keyword moved the IPv6
-    window from L3 to this condition by the L3 rule above. Overturned by a
-    documented IPv6 resequence, or a documented statement that entries may
-    be renumbered, which frees a number as the IPv4 path does; if placement
-    by the number does not hold on a device, the IPv6 window returns as an
-    L3 `lossy:` line (the L2 rule).
-  - [L3] Mixed moments remain on Comware, FortiOS and IOS-XE. VRP's interface
-    binding is undone first. IOS-XE keeps the in-place rebuild for a rule
-    carrying a remark: its references state no sequence number for a
-    remark. OneOS6 binds the other generation over the held one, a re-bind
-    its Data Book does not document, and its entry editing can neither place
-    nor delete a rule's remark. The OneOS6 line is
+  - [L2] **IOS-XE IPv4 in-place edit.** The IPv4 sequence-numbering guide
+    (IOS XE Release 3E) documents placement by number, removal by `no <n>`,
+    the duplicate rules (an entry identical to a held one but for its
+    number changes nothing; a number already held is refused),
+    `ip access-list resequence`, and the numbers as `show ip access-lists`
+    prints them (they are "not nvgened"). The driver reads the numbers from
+    that show and never enters a kept entry again: kept entries keep their
+    held numbers and are not sent, each new entry is added at a free number
+    between its neighbours', each dropped entry is removed by its number,
+    and where no number is free between two kept entries the list is
+    resequenced first. (general rule)
+  - [L2] **IOS-XE IPv6 reading.** The IPv6 ACL guide (Cisco IOS, 15.2S)
+    prints `[sequence value]` in the `permit` and `deny` syntax and an
+    example listing entries by `sequence`; it states no placement, removal,
+    duplicate rule or resequence. The driver reads the IPv4 rules as holding
+    for IPv6 (inferred) and writes the keyword leading where the syntax
+    prints it trailing (inferred), and edits a bound IPv6 list in place as
+    it does an IPv4 one, without the resequence step. This rests on that
+    reading, not on a documented mechanism. Overturned if a Cisco document
+    or an observation on a 17.x device shows that placement or removal by
+    the number does not hold; the IPv6 edit then returns as an L3 window
+    (the list rebuilt on every replace).
+  - [L3] **IOS-XE rebuild windows.** Where the edit cannot reach the new
+    list, the driver rebuilds the list in place on that call; the binding
+    then points at a missing or partial list for a moment, and a missing
+    list passes every packet. Each case is a `lossy:` line (§8):
+    - the kept entries would change their relative order: nothing
+      documented reorders entries in place (a kept entry cannot be entered
+      again, and a resequence keeps the order); closes if Cisco documents a
+      move of an entry;
+    - an IPv6 list has no free number between two kept entries; closes if
+      an IPv6 resequence is documented;
+    - a kept rule's copies would need different numbers in the binding's
+      lists (an IPv4 list resequenced while its IPv6 twin keeps entries, or
+      lists written by another writer): a driver decision, kept as a
+      `lossy:` line (a rule keeps one number in every list of its binding,
+      so the read merges its copies); the twin case closes if an IPv6
+      resequence is documented;
+    - the list holds a remark or an entry the driver never writes, or a new
+      rule carries a remark: no sequence number is stated for a remark;
+      closes if Cisco documents a remark placed by number;
+    - the list holds only the closing entry and the caller's rules hold a
+      deny-all (removing the close first would leave the list empty): a
+      driver decision, kept as a `lossy:` line;
+    - the list's show and running-configuration reads disagree on its
+      entries, so its numbers are not known: a read condition, kept as a
+      `lossy:` line.
+  - [L3] Mixed moments remain on Comware, FortiOS and IOS-XE (an in-place
+    edit meets the held or the new verdict, never neither). VRP's interface
+    binding is undone first. OneOS6 binds the other generation over the
+    held one, a re-bind its Data Book does not document, and its entry
+    editing can neither place nor delete a rule's remark. The OneOS6 line is
     overturned if the Data Book documents either; the others follow the
     general rule.
 - **`Bgp`.**
@@ -2134,9 +2158,10 @@ one lands with this entry (§12 M38):
   grain (design question 11)", per family; each rests on the source named,
   and if that section does not hold the window returns as a `lossy:` line of
   the family (the lists below).
-  - **IOS-XE:** a bound IPv4 access list edited in place by sequence number,
-    and a bound IPv6 list where each new entry's number is free (placement by
-    the number inferred);
+  - **IOS-XE:** a bound IPv4 access list edited in place by sequence number
+    (kept entries never sent again; resequenced first where no number is
+    free), and a bound IPv6 list edited the same way without the resequence
+    (placement by the number inferred);
     OSPF writes only what differs, and a changed router ID is set in place and
     the process restarted: `clear ip ospf process` for OSPFv2, `clear ipv6 ospf
     1 process` for OSPFv3 (source: *Cisco IOS IPv6 Command Reference*, chapter
@@ -2319,36 +2344,63 @@ one lands with this entry (§12 M38):
       driver's deny-all closing entry at the highest sequence number, which the
       read strips only in exactly that form; any other entry there reads back,
       and a fail-open slot reads back with a trailing allow-any rule.
-    - `AccessLists.set_acl` — a replace edits a bound IPv4 list in place by
-      sequence number: while the new entries are inserted ahead of the held
-      block, a packet meets the held or the new verdict (a mixed moment).
-      source: Security and VPN Configuration Guide, Cisco IOS XE 17.x, "IP
-      Access List Entry Sequence Numbering" ("When you add a new entry, you can
-      choose the sequence number so that the entry is in a desired position in
-      the access list."). Junos and SR OS commit once; RouterOS retargets one
+    - `AccessLists.set_acl` — a replace edits each bound list in place by
+      sequence number, the numbers read from `show ip access-lists` / `show
+      ipv6 access-list`: an entry the new list keeps keeps its held number and
+      is never entered again (an entry identical to a held one but for its
+      number changes nothing, so re-entering it at a new number and removing
+      the old one would lose it); each new entry is added at a free number
+      between its neighbours' (ascending), then each dropped entry is removed
+      by its number (descending), and the closing entry is added last where it
+      is not held at 2147483647 (removed first where the list keeps a deny-all
+      rule of the caller's or the close was moved; the implicit deny stands in
+      meanwhile). A packet meets the held or the new verdict (a mixed moment),
+      never neither. Where no number is free between two kept entries of an
+      IPv4 list, `ip access-list resequence` runs first and the numbers are
+      computed from it. For IPv6 the same rules (placement by `sequence N`,
+      removal by `no sequence N`, the duplicate rules) are inferred, the
+      keyword is written leading where the syntax prints it trailing, and no
+      IPv6 resequence is documented (the IPv6 Command Reference pages
+      `permit (IPv6)` and `deny (IPv6)` could not be opened). That sequence
+      numbers survive a reload is unverified: the IPv4 guide says they are
+      "not nvgened", and a reload that renumbers each list on its own would
+      read a rule's copies back per family and the close as a deny-all rule.
+      source: Security Configuration Guide: Access Control Lists, Cisco IOS
+      XE Release 3E, "IP Access List Entry Sequence Numbering" ("If you enter
+      an entry that matches an already existing entry (except for the
+      sequence number), then no changes are made."; "If you enter a sequence
+      number that is already present, the following error message is
+      generated: Duplicate sequence number."; `ip access-list resequence
+      access-list-name starting-sequence-number increment`; "Use the no
+      sequence-number command to delete an entry"); Cisco IOS IPv6
+      Configuration Guide, 15.2S, "IPv6 Access Control Lists" (`permit` and
+      `deny` print `[sequence value]`; the verification example lists
+      `sequence 10`). Junos and SR OS commit once; RouterOS retargets one
       jump.
-    - `AccessLists.set_acl` — a replace edits a bound IPv6 list in place by
-      sequence number where each new entry's number is free or already holds
-      that entry: the new entries are added (ascending), then the dropped ones
-      removed by number (descending), with no resequence step, none being
-      documented for IPv6; a packet meets the held or the new verdict (a mixed
-      moment), never neither. Placement and removal by the number are
-      inferred from the syntax. source: Cisco IOS IPv6 Configuration Guide,
-      "IPv6 Access Control Lists" (`permit` and `deny` print `[sequence
-      value]`; the example lists `sequence 10`, `sequence 20`, …).
-    - `AccessLists.set_acl` — an IPv6 list in which a new entry's number is
-      held by a different entry (no free number: a rule inserted ahead of held
-      ones, or a rule changed at its position), an IPv6 list holding a remark
-      or an entry the driver never writes, and an IPv4 list whose new rule
-      carries a remark, are rebuilt in place on that call, so the interface
-      passes unfiltered traffic for a moment: the binding points at a missing
-      or partial list, and a missing list passes every packet. source:
-      Security Command Reference D-L, `ip access-group` ("If the specified
-      access list does not exist, all packets are passed"); "Commented IP
-      Access List Entries" (a remark goes before or after an entry; no
-      sequence number is stated for it). The IPv6 window where no number is
-      free is a condition of this driver's numbering, not of the family (§6
-      "Method grain", `AccessLists`).
+    - `AccessLists.set_acl` — a list is rebuilt in place on that call (`no ip
+      access-list …` / `no ipv6 access-list …`, then rebuilt under the same
+      name while bound) where (1) the entries it keeps would change their
+      relative order (nothing documented reorders entries in place); (2) an
+      IPv6 list has no free number between two kept entries (no IPv6
+      resequence is documented); (3) a kept rule's copies would need
+      different numbers in the binding's lists (an IPv4 list resequenced while
+      its IPv6 twin keeps entries, or lists held by another writer), the IPv6
+      list, or the later service's, giving way; (4) the list holds a remark
+      or an entry the driver never writes, or a new rule carries a remark,
+      unless the list already holds the new list exactly; (5) the list holds
+      only the closing entry and the caller's rules hold a deny-all; (6) the
+      list's show and running-configuration reads disagree on its entries.
+      The binding then points at a missing or partial list for a moment, and
+      a missing list passes every packet. source: Security Command Reference
+      D-L, `ip access-group` ("If the specified access list does not exist,
+      all packets are passed"); "Commented IP Access List Entries" (a remark
+      goes before or after an entry; no sequence number is stated for it).
+      Each case and what would close it: §6 "Method grain", `AccessLists`.
+    - `AccessLists.set_acl` — a rule identical to an earlier one in the same
+      list (its comment aside) is not written: the device would make no
+      change for it, and it never decides a packet (first match wins); the
+      read shows it once. A deny-all rule of the caller's takes the closing
+      entry's place.
     - `AccessLists` — an entry is read only in the form the driver writes
       (`permit`/`deny`, the written protocol, its addresses, `eq`/`range`
       ports); any other field or state — another protocol, `gt`/`lt`/`neq`,
@@ -4354,6 +4406,17 @@ convention the SD-WAN appliance doc follows.
   between zones drops without a per-zone forward default, and there is no
   reject action):
   <https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/sec-vpn/b-security-vpn/m_sec-zone-pol-fw-xe.html>
+- Security Configuration Guide: Access Control Lists, IOS XE Release 3E —
+  "IP Access List Entry Sequence Numbering" (placement by number, `no
+  <n>`, the duplicate-entry and duplicate-number rules, `ip access-list
+  resequence`, `show ip access-lists`; "Sequence numbers are not
+  nvgened"):
+  <https://www.cisco.com/en/US/docs/ios-xml/ios/sec_data_acl/configuration/xe-3e/sec-acl-seq-num.html>
+- IPv6 Configuration Guide, Cisco IOS 15.2S — "IPv6 Access Control Lists"
+  (`[sequence value]` in the `permit` and `deny` syntax; `show ipv6
+  access-list` printing `sequence 10`; no placement, removal or resequence
+  stated):
+  <https://www.cisco.com/en/US/docs/ios-xml/ios/sec_data_acl/configuration/15-2s/ip6-acls.html>
 - Network Services Configuration Guide, IOS XE 17.x — Embedded Packet Capture:
   <https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_nm-packet-capture-xe.html>
 - CUBE Configuration Guide, IOS XE 17.6 onwards — supported platforms (voice
