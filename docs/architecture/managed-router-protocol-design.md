@@ -2214,7 +2214,7 @@ one lands with this entry (§12 M38):
     `None` (its line).
 - **Lossy mappings (reference drivers).** Every mapping the eight reference
   drivers record as losing information (archetype-track verification question
-  4), by family and member, in public terms: 500 lines. Each family's
+  4), by family and member, in public terms: 493 lines. Each family's
   list also carries, marked *failure outcome*, what a failed write leaves on
   that family beyond the family's rule in Failure outcomes (13 lines). The
   four deviating members (`activate_image` and `rollback_image` on Junos and
@@ -2232,14 +2232,11 @@ one lands with this entry (§12 M38):
   is the bullet above). A test that reads a field listed here compares what
   the family can hold, not what was written; the full per-method record lives
   with the drivers in the private reference corpus.
-  - **Cisco IOS-XE** (59, and 2 failure outcomes)
+  - **Cisco IOS-XE** (58, and 2 failure outcomes)
     - `AaaClient` — the server test uses the server's configured timeout; the
       probe's timeout is not passed.
     - `AaaClient` — a server named `local` is refused per value: the login and
       authorization method lists name the local accounts `local`.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — `management` lists are service-level ACLs that match the
       source only; a rule reads back with the service it selected (any, or TCP
       and the service's port), and a single-service management binding's rule
@@ -2454,15 +2451,12 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and Null0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Huawei VRP** (62, and 2 failure outcomes)
+  - **Huawei VRP** (61, and 2 failure outcomes)
     - `AaaClient` — the AAA test uses the template's timeout; an HWTACACS
       template's authorization and accounting servers are written as its
       authentication server (one registry entry is one server).
     - `AaaClient` — a server named `local` is refused per value: the scheme's
       modes name the local accounts `local`.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — `management` lists are basic (source-only) user ACLs; a
       rule reads back with the service it selected (any, or TCP and the
       service's first port).
@@ -2663,7 +2657,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Ekinops OneOS6** (78, and 3 failure outcomes)
+  - **Ekinops OneOS6** (77, and 3 failure outcomes)
     Data Book sections are cited here in full; a driver docstring cites a
     four-part section by its parent section and page, a form difference, not
     a disagreement.
@@ -2674,8 +2668,6 @@ one lands with this entry (§12 M38):
       names on one host share it.
     - `AaaClient` — a server named `local` is refused per value: the login
       method names the local accounts `local`.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one.
     - `AccessLists.set_acl` — a replace builds the other generation, binds it in
       every slot, then removes the held lists; a second `bind` replacing the
       first is undocumented, and entry editing is declined because a rule's
@@ -2926,14 +2918,11 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks and VLAN interfaces
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Juniper Junos OS** (62, and 2 failure outcomes)
+  - **Juniper Junos OS** (61, and 2 failure outcomes)
     - `AaaClient` — a name is a configuration-group name (other characters read
       back as `_`); the RADIUS test takes the secret in clear, so only a RADIUS
       server registered through this driver instance can be probed; there is no
       TACACS+ probe.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — a comment survives only inside a term name (other
       characters read back as `_`).
     - `AccessLists` — the `management` list is the whole loopback filter (every
@@ -3130,7 +3119,7 @@ one lands with this entry (§12 M38):
       interface that could be one is read (every physical interface, the
       loopback and the management port included); one without a limit reads
       `BandwidthLimit(0, 0)` (unlimited).
-  - **Nokia SR OS** (52, and 2 failure outcomes)
+  - **Nokia SR OS** (51, and 2 failure outcomes)
     - `AaaClient` — a name is a configuration-group name (characters
       normalised).
     - `AaaClient` — a server named `local` is refused per value: the
@@ -3140,9 +3129,6 @@ one lands with this entry (§12 M38):
       is refused per value; `acct_port` reads None.
     - `AaaClient.test_server_reachable` — the status is the periodic health
       check's, per method and address, not a fresh request within the timeout.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — an interface has one IPv4 and one IPv6 filter per
       direction and a match ends evaluation: a foreign filter or the QoS
       classifier on the slot is not composed with, and the write and read are
@@ -3302,7 +3288,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       configured port is read, access ports included; one without a limit
       reads `BandwidthLimit(0, 0)` (unlimited).
-  - **HPE/H3C Comware 7** (67, and 2 failure outcomes)
+  - **HPE/H3C Comware 7** (66, and 2 failure outcomes)
     - `AaaClient` — an HWTACACS scheme's authorization and accounting servers
       are written as its authentication server; secondary servers are not
       carried.
@@ -3311,9 +3297,6 @@ one lands with this entry (§12 M38):
     - `AaaClient.test_server_reachable` — the timeout is not passed (the
       scheme's timers apply); an HWTACACS server's state is the device's
       tracking, not a login sent now.
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — a `management` rule is filed under the services its port
       selects (any; TCP 22 SSH, 23 Telnet, 80 HTTP, 443 HTTPS); a
       single-service management binding's rule reads back any/any.
@@ -3540,7 +3523,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Fortinet FortiOS** (64)
+  - **Fortinet FortiOS** (63)
     - `AaaClient` — secondary and tertiary servers of an entry are not carried;
       a RADIUS entry's accounting goes to one accounting server at the entry's
       address.
@@ -3549,9 +3532,6 @@ one lands with this entry (§12 M38):
       is no list of objects) is not listed; a read of it by name raises.
     - `AaaClient.test_server_reachable` — the timeout is not passed (the
       entry's own timeout applies).
-    - `AaaClient.update_server` — a protocol change with no port given writes
-      the new protocol's default port, not the held one; a change to TACACS+
-      writes no accounting port (`acct_port` reads None).
     - `AccessLists` — an interface binding filters forwarded traffic only
       (traffic to the unit is the `management` binding's); an accepted flow is
       admitted by the ACL's firewall policy and no later policy (NAT, security
