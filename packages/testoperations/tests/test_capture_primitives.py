@@ -71,6 +71,59 @@ class TestCaptureSharedWindow:
         one.stop_capture.assert_called_once()
         two.stop_capture.assert_called_once()
 
+    def test_started_captures_stopped_if_a_later_start_raises(self) -> None:
+        one, two, three = _pcap(), _pcap(), _pcap()
+        one.start_capture.return_value = "p1"
+        two.start_capture.side_effect = RuntimeError("start refused")
+        with (
+            patch("testoperations._capture.time.sleep") as sleep,
+            pytest.raises(RuntimeError, match="start refused"),
+        ):
+            capture_shared_window(
+                [
+                    CaptureSpec(one, "n0", "/tmp/a.pcap"),
+                    CaptureSpec(two, "n0", "/tmp/b.pcap"),
+                    CaptureSpec(three, "n0", "/tmp/c.pcap"),
+                ],
+                window_s=1,
+            )
+        sleep.assert_not_called()
+        one.stop_capture.assert_called_once_with("p1")
+        two.stop_capture.assert_not_called()
+        three.start_capture.assert_not_called()
+        three.stop_capture.assert_not_called()
+
+    def test_every_stop_attempted_and_the_first_stop_error_raised(self) -> None:
+        one, two, three = _pcap(), _pcap(), _pcap()
+        one.stop_capture.side_effect = RuntimeError("first stop refused")
+        two.stop_capture.side_effect = RuntimeError("second stop refused")
+        with pytest.raises(RuntimeError, match="first stop refused"):
+            capture_shared_window(
+                [
+                    CaptureSpec(one, "n0", "/tmp/a.pcap"),
+                    CaptureSpec(two, "n0", "/tmp/b.pcap"),
+                    CaptureSpec(three, "n0", "/tmp/c.pcap"),
+                ],
+                window_s=0,
+            )
+        one.stop_capture.assert_called_once()
+        two.stop_capture.assert_called_once()
+        three.stop_capture.assert_called_once()
+
+    def test_a_stop_error_does_not_mask_the_interrupted_wait(self) -> None:
+        one, two = _pcap(), _pcap()
+        one.stop_capture.side_effect = RuntimeError("stop refused")
+        with (
+            patch("testoperations._capture.time.sleep", side_effect=KeyboardInterrupt),
+            pytest.raises(KeyboardInterrupt) as interrupted,
+        ):
+            capture_shared_window(
+                [CaptureSpec(one, "n0", "/tmp/a.pcap"), CaptureSpec(two, "n0", "/tmp/b.pcap")],
+                window_s=1,
+            )
+        two.stop_capture.assert_called_once()
+        assert any("stop refused" in note for note in interrupted.value.__notes__)
+
 
 class TestReleasedDriver:
     def test_a_released_driver_is_started_and_stopped_by_the_released_names(self) -> None:

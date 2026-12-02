@@ -46,17 +46,35 @@ def capture_shared_window(
 
     All starts precede the wait and all stops follow it — no capture stops
     before another starts, so every file describes the same observation
-    window. The stops run in a ``finally`` so an interrupted wait still
-    releases every started capture.
+    window. Every started capture is stopped on every exit: a start that
+    raises stops the captures started before it, an interrupted wait stops
+    them all, and every stop is attempted even when one raises. The first
+    error is raised after the stops: the failed start or the interrupted wait
+    (a stop error then rides on it as a note), else the first failed stop.
     """
     started: list[tuple[PcapCapture, str]] = []
-    for spec in captures:
-        started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
     try:
+        for spec in captures:
+            started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
         time.sleep(window_s)
-    finally:
-        for pcap, process_id in started:
+    except BaseException as exc:
+        for stop_error in _stop_all(started):
+            exc.add_note(f"stopping a started capture also failed: {stop_error!r}")
+        raise
+    stop_errors = _stop_all(started)
+    if stop_errors:
+        raise stop_errors[0]
+
+
+def _stop_all(started: Sequence[tuple[PcapCapture, str]]) -> list[Exception]:
+    """Stop every capture in *started*, attempting each; return the stop errors in order."""
+    errors: list[Exception] = []
+    for pcap, process_id in started:
+        try:
             stop_capture_of(pcap)(process_id)
+        except Exception as exc:  # every stop is attempted; the caller raises the first
+            errors.append(exc)
+    return errors
 
 
 def read_fields(

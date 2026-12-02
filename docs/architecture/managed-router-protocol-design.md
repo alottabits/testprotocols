@@ -5086,9 +5086,11 @@ charter operations).
   Finding (maintainer, 2026-10-17): atomicity is decided at three levels
   (shape, driver, family), and an in-flight window is not a shape defect
   until the driver level is exhausted. A later public `docs:` change states
-  it in the question set's explainer; a `fix:` to `testoperations`'
-  `capture_shared_window` (two exits that do not stop the capture) is a
-  public follow-up. The corpus promotion then aligned the eight family sections of
+  it in the question set's explainer; the two exits of `testoperations`'
+  `capture_shared_window` that did not stop the capture (a later start
+  raising, a stop raising) were recorded as a public follow-up and are fixed
+  on this design's `archetype:` PR (verification review condition,
+  2026-12-02): every started capture is stopped on every exit. The corpus promotion then aligned the eight family sections of
   §8 with the reference drivers (2026-10-18).
 - **2026-12-01 — the CPE gateway design merged in; identity, health and
   lifecycle as published.** The CPE gateway design had landed `DeviceInfo`

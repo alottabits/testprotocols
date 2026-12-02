@@ -684,6 +684,17 @@ their tags and PR history.
   now reads "a read of the effective policy": the operation inspects a policy the test read, and
   the archetypes README's "Write outcome" rule (PR #89) reserves "read-back" for what a driver
   does not do. Text only; no proposal (wording, not a contract change); PR #93.
+- **operations** `testoperations.path_placement:count_signature_on_path`,
+  `locate_streams_by_size`, `await_stream_on_path` and
+  `testoperations.marking_observation:observe_flow_dscp` — the shared capture window they
+  run left a capture running on two exits: a start that raised after earlier starts had
+  succeeded stopped none of them, and a stop that raised skipped the stops after it. Every
+  started capture is now stopped on every exit and every stop is attempted; the first error
+  is raised after the stops (the failed start or the interrupted wait, a stop error then
+  added to it as a note; else the first failed stop). On a device that runs one capture at
+  a time, a leaked capture made the next start fail. No change to a signature.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M37; PR #66.
 
 ## [0.13.0] — 2026-10-15
 
