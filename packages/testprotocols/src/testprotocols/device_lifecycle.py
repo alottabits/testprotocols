@@ -116,8 +116,9 @@ class DeviceLifecycle(Protocol):
         returned id is listed; after ``activate_image`` that image is
         ``next_boot``; after ``rollback_image`` the previously running image
         is ``next_boot`` again. With no activation pending, what a rollback does is per
-        family: it raises, re-selects the running image, or makes the other held image
-        ``next_boot`` (``docs/architecture/managed-router-protocol-design.md`` §8).
+        family, as each archetype design composing ``DeviceLifecycle`` records for its
+        families (§8 Driver-facing neutrality notes): it raises, re-selects the running
+        image, or makes the other held image ``next_boot``.
         """
         ...
 
@@ -146,9 +147,10 @@ class DeviceLifecycle(Protocol):
     def rollback_image(self) -> None:
         """Make the previously running image the one the device boots next.
 
-        With no activation pending, what a rollback does is per family: it raises, re-selects
-        the running image, or makes the other held image ``next_boot``
-        (``docs/architecture/managed-router-protocol-design.md`` §8).
+        With no activation pending, what a rollback does is per family, as each archetype
+        design composing ``DeviceLifecycle`` records for its families (§8 Driver-facing
+        neutrality notes): it raises, re-selects the running image, or makes the other held
+        image ``next_boot``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found next-boot image where the family commits atomically, otherwise the

@@ -57,7 +57,8 @@ their tags and PR history.
   lifecycle beside `upgrade_firmware`; `stage_image(image: ImageSource) -> str` takes the same
   image source as `upgrade_firmware`; `list_images() -> list[SoftwareImage]` is the read that
   shows the image writes' effect; with no activation pending, what `rollback_image` does is
-  per family (design §8). Migration: implement them, raising `NotSupportedError` from
+  per family, as each archetype design records (§8). Migration: implement them, raising
+  `NotSupportedError` from
   all four where the family upgrades in one action; a family that publishes them realises
   `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A family that publishes
   no SHA-256 check of a stored image refuses a given `checksum_sha256` per value

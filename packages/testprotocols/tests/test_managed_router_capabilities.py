@@ -205,9 +205,10 @@ def test_update_server_states_the_ports_across_a_protocol_change() -> None:
 
 def test_rollback_with_no_activation_pending_is_per_family() -> None:
     sentence = (
-        "With no activation pending, what a rollback does is per family: it raises, re-selects "
-        "the running image, or makes the other held image ``next_boot`` "
-        "(``docs/architecture/managed-router-protocol-design.md`` §8)."
+        "With no activation pending, what a rollback does is per family, as each archetype "
+        "design composing ``DeviceLifecycle`` records for its families (§8 Driver-facing "
+        "neutrality notes): it raises, re-selects the running image, or makes the other held "
+        "image ``next_boot``."
     )
     assert sentence in " ".join((DeviceLifecycle.rollback_image.__doc__ or "").split())
     assert sentence in " ".join((DeviceLifecycle.list_images.__doc__ or "").split())
