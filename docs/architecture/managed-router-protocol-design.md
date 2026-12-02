@@ -1544,11 +1544,12 @@ Covered checks with no member change.
     line a packet meets the held or the new verdict, and the list is never
     empty (the guide: "An interface with an empty access list applied to it
     permits all traffic"); where an in-place edit would leave it empty for a
-    moment, the list is rebuilt instead (below). Because the numbers are
-    not saved, a reload reverts each IPv4 list to the default numbering on
-    its own: an L3 window with its `lossy:` line (§8), after which the first
-    replace rebuilds where reason 6 or 7 below holds; for IPv6 whether the
-    numbers survive a reload is unverified. (general rule)
+    moment under every order of the steps, the list is rebuilt instead
+    (below). Because the numbers are not saved, a reload reverts each IPv4
+    list to the default numbering on its own: an L3 window with its
+    `lossy:` line (§8), after which the first replace rebuilds where reason
+    6 or 7 below holds; for IPv6 whether the numbers survive a reload is
+    unverified. (general rule)
   - [L2] **IOS-XE IPv6 reading.** The IPv6 ACL guide (Cisco IOS, 15.2S)
     prints `[sequence value]` in the `permit` and `deny` syntax and an
     example listing entries by `sequence`; it states no placement, removal,
@@ -1584,15 +1585,18 @@ Covered checks with no member change.
        close would be refused there (a number already held is refused); a
        driver decision (the close always stands at 2147483647, the one place
        the read strips it), kept as a `lossy:` line;
-    6. an in-place edit would leave the list with no entry for a moment (a
-       dropped deny-all that is the list's only entry while the close is
-       wanted, or a held close removed first with nothing else held: the
-       close and a deny-all are one entry under the duplicate rule): the
-       empty list permits all traffic; a driver decision, kept as a `lossy:`
-       line, that closes only with a second close form. It also fires in a
-       few cases where an in-place order exists (a list holding only the
-       close that gets entries ahead of the caller's deny-all): a known
-       needless window, never a wrong end list;
+    6. an in-place edit would leave the list with no entry for a moment:
+       the empty list permits all traffic. The driver tries four orders of
+       the in-place steps and rebuilds only where none keeps the list
+       non-empty with every packet on the held or the new verdict, in two
+       shapes: (a) the new list is the close alone and the list holds a
+       deny-all it drops (the close's duplicate) but no other deny entry;
+       (b) the close is the list's only held entry, the new list's first new
+       entry is a deny-all, and it adds no other deny entry. In both the
+       close and a deny-all are one entry under the duplicate rule, so
+       neither can go in while the other stands. A driver decision (one
+       close form), kept as a `lossy:` line, that closes only with a second
+       close form;
     7. a kept rule's copies stand at different numbers, or out of order,
        across the binding's lists (an IPv4 list resequenced while its IPv6
        twin keeps entries, lists written by another writer, kept entries in
@@ -2418,11 +2422,17 @@ one lands with this entry (§12 M38):
       stands in for it); where the close is wanted and not held there, it is
       added as soon as no held deny-all would make it a duplicate: first, or
       right after the last such entry is removed. The list holds an entry
-      after every line, and a packet meets the held or the new verdict (a
-      mixed moment), never neither. Where no number is free between two kept
-      entries of an IPv4 list, `ip access-list resequence` runs first (sent
-      even when nothing else changes in that list, the binding's other lists
-      being numbered from it) and the numbers are computed from it. For IPv6
+      after every line: where that order would empty it, the planner takes
+      the first of three other orders that does not (the new entries ahead of
+      the first new deny-all before the close goes; the new deny entries
+      first where the close is the only held entry; the held permits and
+      deny-alls before the close where the new list is the close alone), each
+      keeping every packet on the held or the new verdict. A packet meets the
+      held or the new verdict (a mixed moment), never neither. Where no
+      number is free between two kept entries of an IPv4 list, `ip
+      access-list resequence` runs first (sent even when nothing else changes
+      in that list, the binding's other lists being numbered from it) and the
+      numbers are computed from it. For IPv6
       the same rules (placement by `sequence N`, removal by `no sequence N`,
       the duplicate rules) are inferred, the keyword is written leading where
       the syntax prints it trailing, and no IPv6 resequence is documented
@@ -2458,13 +2468,15 @@ one lands with this entry (§12 M38):
       entries in order within each list but not across them), the IPv6 list,
       or the later service's, giving way; (8) no number is free between two
       kept entries of an IPv6 list, or of an IPv4 list already resequenced on
-      that call. Reason (6) covers a dropped deny-all that is the list's only
-      entry while the close is wanted, and a held close removed first with
-      nothing else held (the close and a deny-all are one entry under the
-      duplicate rule, so the close cannot go in first); it also fires in a
-      few cases where an in-place order exists (a list holding only the close
-      that gets entries ahead of the caller's deny-all), a known needless
-      window, never a wrong end list. Nothing documented
+      that call. Reason (6) fires only where no order of the in-place steps
+      keeps the list non-empty with every packet on the held or the new
+      verdict (the planner tries four orders; an exhaustive search over every
+      held → new pair of up to three rules finds no other order where it
+      fires): (a) the new list is the close alone (nothing kept or added) and
+      the list holds a deny-all it drops (the close's duplicate) but no other
+      deny entry; (b) the close is the list's only held entry, the new list's
+      first new entry is a deny-all (the close's duplicate), and it adds no
+      other deny entry. Nothing documented
       reorders entries in place, and no IPv6 resequence is documented. The
       binding then points at a missing or partial list for a moment, and a
       missing list passes every packet. source: Security Command Reference
