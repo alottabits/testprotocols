@@ -1500,10 +1500,15 @@ Covered checks with no member change.
     every key line; where the held entry is keyed in a place the read does
     not show (a global key, a per-server key form, a scheme missing a
     kind), a change to RADIUS cut short after its address line reads the
-    half-written RADIUS entry. FortiOS keeps delete-first: a protocol change
-    given the secret deletes the held entry before creating the other (one
-    name in both tables is not documented), an L3 window with its `lossy:`
-    line (§8).
+    half-written RADIUS entry.
+  - [L3] FortiOS keeps delete-first: a protocol change deletes the held
+    entry before creating the other, with the secret given or the held one
+    read in plain (the documented `?plain-text-password=1` read; refused per
+    value where that read is refused or gives no plain value). The two
+    tables are documented, one name in both at once is not, and a user
+    group names its member servers by name alone; its `lossy:` line, §8.
+    Overturned if Fortinet documents one name in both tables at once; the
+    order then becomes an L2 condition.
   - [L3] A changed port or protocol on OneOS6 removes the held definition
     before writing the new one: the Data Book allows one definition per host
     and protocol, and a login method names its group by name alone, so
@@ -3854,20 +3859,30 @@ one lands with this entry (§12 M38):
       is no list of objects) is not listed; a read of it by name raises.
     - `AaaClient.test_server_reachable` — the timeout is not passed (the
       entry's own timeout applies).
-    - `AaaClient.update_server` — a *protocol* change given without *secret* is
-      refused per value, in both directions: the change deletes the `user
-      radius` or `user tacacs+` entry and writes the other, and neither the
-      form a REST read returns the secret in nor a REST write taking it back
-      is documented, so the held secret is not carried. The limit is the REST
-      path's, not the family's: the tip cited says a REST read returns the
-      secret encrypted and that the encrypted password can be copied to a new
-      RADIUS or TACACS+ server entry, through the CLI. source: Fortinet
-      Community technical tip "Using the FortiGate API to retrieve the RADIUS
-      or TACACS+ secret key".
-    - `AaaClient.update_server` — a *protocol* change (given *secret*) deletes
-      the held entry from its table before creating the entry in the other
-      table, so between the two the server is not registered; a rejected
-      create leaves it removed, and the driver puts nothing back. The tables
+    - `AaaClient.update_server` — a *protocol* change without *secret*
+      carries the held secret: it is read in plain with `GET
+      /api/v2/cmdb/user/radius/<name>?plain-text-password=1` (`user/tacacs+/
+      <name>` for a TACACS+ entry) and written as the new entry's `secret` /
+      `key`. Where the plain read is refused, or returns no plain value (an
+      `ENC …` form, a mask, nothing), the change is refused per value before
+      any write: the driver never writes the server without its key. The
+      reply's field names (`secret` on a RADIUS entry, `key` on a TACACS+ one,
+      as the CLI Reference names the settings), that a value not in plain
+      shows the read was not granted, and whether a unit needs an
+      administrator profile or setting for the plain read (the tip states
+      none) are unverified. The tip says the secondary server's secret is not
+      visible with this read; the driver carries the primary server only, as
+      it writes one. source: Fortinet Community technical tip "Using the
+      FortiGate API to retrieve the RADIUS or TACACS+ secret key" ("it is
+      possible to view the decrypted form by querying the FortiGate's API.
+      The query will be done with '?plain-text-password=1'"; the paths
+      `/api/v2/cmdb/user/radius/…` and `…/user/tacacs+/…`; "The secondary
+      server's secret will NOT be visible with this method").
+    - `AaaClient.update_server` — a *protocol* change (with *secret*, or the
+      held secret read in plain) deletes the held entry from its table before
+      creating the entry in the other table, so between the two the server is
+      not registered; a rejected create leaves it removed, and the driver puts
+      nothing back. The tables
       differ (`user/radius`, `user/tacacs+`), but whether the unit accepts one
       name in both at once is not documented (a user group names its member
       servers by name alone, `config user group` `set member`), so the driver
@@ -4723,9 +4738,10 @@ convention the SD-WAN appliance doc follows.
   GUI keeps its captures in `config firewall on-demand-sniffer`):
   <https://docs.fortinet.com/document/fortigate/7.4.0/new-features/29834/store-packet-capture-criteria-7-4-4>
 - Fortinet Community technical tip — "Using the FortiGate API to retrieve the
-  RADIUS or TACACS+ secret key" (a REST read returns the secret encrypted;
-  the encrypted password can be copied to a new server entry through the
-  CLI):
+  RADIUS or TACACS+ secret key" (a REST read returns the secret encrypted,
+  and with `?plain-text-password=1` on `/api/v2/cmdb/user/radius/<name>` or
+  `…/user/tacacs+/<name>` decrypted; the secondary server's secret is not
+  visible that way):
   <https://community.fortinet.com/fortigate-3/technical-tip-using-the-fortigate-api-to-retrieve-the-radius-or-tacacs-secret-key-227412>
 - FortiOS 7.6 administration guide — performing a sniffer trace or packet
   capture (`diagnose sniffer packet`, text output — the CLI path):
@@ -5149,12 +5165,13 @@ M37, whose Symbol is the protocol rename alone; row M94 (2026-12-02) does the
 same for the shared capture window's stop guarantees; no decision changes.
 Row M95 (2026-12-02) records the per-family refusal of an update given
 without the secret where the update rewrites the entry and the family cannot
-carry the held secret into it: a protocol change on VRP and FortiOS, on
-IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry; any
-update on Junos OS and SR OS, and a changed address, port or protocol on
-OneOS6, when the held secret is not printed in a form the driver carries.
-The changelog cites it beside M33; it is a per-family condition, accepted as
-M58–M61 were.
+carry the held secret into it: a protocol change on VRP in both directions,
+on IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry;
+any update on Junos OS and SR OS, and a changed address, port or protocol on
+OneOS6, when the held secret is not printed in a form the driver carries; and
+a protocol change on FortiOS where the documented plain-text read of the held
+secret is refused or gives no plain value. The changelog cites it beside
+M33; it is a per-family condition, accepted as M58–M61 were.
 
 | Id | Kind | Symbol | Mechanism | Placement | Breaking | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -5251,7 +5268,7 @@ M58–M61 were.
 | M92 | docstring | the paired read's normalisation, one neutral sentence per member, on released writes: `Bgp.set_bgp_config`, `Ospf.set_ospf_config`, `LinkAggregation.set_group`, `NtpConfig.set_ntp_servers`, `SyslogConfig.set_syslog_servers`, `RoutedInterfaces.set_interface`, `SiteToSiteVpn.set_vpn_config`, `InterfaceDhcp.set_interface_dhcp` and `FirewallZones.create_zone`; `InterfaceDhcpConfig` and `get_interface_dhcp` state how the pool bounds compose with `network` (the bounds lie inside the pool's subnet, `ValueError` otherwise; `None` is that whole subnet) | reuse | core | no | accepted (the write-outcome rule, review record 2026-10-16); the pool-bounds sentence after the verification of 2026-12-01 |
 | M93 | testoperations change | `testoperations.pcap_capture:tcpdump(capture_filter)` and `read_tcpdump(display_filter, fields)`, keyword-only, the typed options the operations pass to M37's new names; `tcpdump(filters)` (a BPF `str`) and `read_tcpdump(opts)` (decoder arguments) deprecated for the period, warning at the caller and going through the released names; `DEPRECATIONS.md` rows | deprecate | core | no now; yes at removal | follows the precise-types rule (C1–C6 of `docs/architecture/precise-types-design.md`; §9); row added on the verification review's condition C3, 2026-12-02 |
 | M94 | testoperations change | the shared capture window (`testoperations._capture.capture_shared_window`) that `testoperations.path_placement:count_signature_on_path`, `locate_streams_by_size`, `await_stream_on_path` and `testoperations.marking_observation:observe_flow_dscp` run: every started capture is stopped on every exit (a later start raising, an interrupted wait, a stop raising), every stop is attempted, and one error is raised after the stops with the others added as notes (an interrupt outranks an ordinary error and is raised from a failed start it outranks, which is then its cause, not a note); no signature changes | reuse | core | no | closes the follow-up recorded in the review record's 2026-10-18 entry; row added on the verification review's condition C4, 2026-12-02 |
-| M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value an update given without *secret* where the update rewrites the entry and the family cannot carry the held secret into it: a *protocol* change on VRP and FortiOS in both directions, on IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry (VRP: its manual says a cipher-text password set for one feature cannot be used by another; FortiOS: neither the form its REST read returns the secret in nor a REST write taking it back is documented, a limit of the REST path; IOS-XE: no printed form of a `tacacs server` key is documented; Comware: the new HWTACACS scheme needs an authorization key the held RADIUS scheme never carried); any update on Junos OS and SR OS, which rewrite the group whole on every update, when the held secret is not printed in the form they carry (Junos OS `$9$`, so every update on a unit with a master password for configuration encryption, which prints `$8$`; SR OS `hash2`) or not at all; and on OneOS6 a changed address, port or protocol when the held key prints none or in a form the driver does not read. IOS-XE from a held RADIUS entry and Comware from a held HWTACACS entry carry the held secret into the new entry in the form their configuration read prints (IOS-XE with its type word, `key 7`, `key 6` or `key 0`; Comware `cipher` or `simple`) and refuse per value a held entry that prints no key or one in a form the driver does not read; OneOS6, Junos OS and SR OS carry it the same way where they can (the driver never rewrites a server without its key); RouterOS refuses TACACS+ whole; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | accepted (maintainer), 2026-12-02; row added on the refreshed verification review's code note N1 (review record, 2026-12-02) |
+| M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value, before any write, an update given without *secret* where the update rewrites the entry and the family cannot carry the held secret into it. Refused outright: a *protocol* change on VRP in both directions, on IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry (VRP: its manual says a cipher-text password set for one feature cannot be used by another; IOS-XE: no printed form of a `tacacs server` key is documented; Comware: the new HWTACACS scheme needs an authorization key the held RADIUS scheme never carried); RouterOS refuses TACACS+ whole. Carried, and refused per value only where the held key cannot be read: IOS-XE from a held RADIUS entry and Comware from a held HWTACACS entry, in the form their configuration read prints (IOS-XE with its type word, `key 7`, `key 6` or `key 0`; Comware `cipher` or `simple`), refusing a held entry that prints no key or one in a form the driver does not read; Junos OS and SR OS, which rewrite the group whole on every update, refusing any update when the held secret is not printed in the form they carry (Junos OS `$9$`, so every update on a unit with a master password for configuration encryption, which prints `$8$`; SR OS `hash2`) or not at all; OneOS6, refusing a changed address, port or protocol when the held key prints none or in a form the driver does not read; FortiOS, which reads the held secret with the documented `?plain-text-password=1` query and writes it into the new entry, refusing a protocol change where that read is refused or gives no plain value. The driver never rewrites a server without its key; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | accepted (maintainer), 2026-12-02; row added on the refreshed verification review's code note N1 (review record, 2026-12-02); FortiOS moved to the carrying families on the third review's archetype condition C1 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
