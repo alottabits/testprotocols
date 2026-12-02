@@ -150,7 +150,7 @@ class TestCaptureSharedWindow:
             )
         assert any("stop refused" in note for note in interrupted.value.__notes__)
 
-    def test_an_interrupted_stop_outranks_a_failed_start_and_carries_it(self) -> None:
+    def test_an_interrupted_stop_outranks_a_failed_start_and_is_raised_from_it(self) -> None:
         one, two = _pcap(), _pcap()
         one.start_capture.return_value = "p1"
         one.stop_capture.side_effect = KeyboardInterrupt
@@ -163,8 +163,11 @@ class TestCaptureSharedWindow:
                 [CaptureSpec(one, "n0", "/tmp/a.pcap"), CaptureSpec(two, "n0", "/tmp/b.pcap")],
                 window_s=1,
             )
-        assert any("start refused" in note for note in interrupted.value.__notes__)
-        assert isinstance(interrupted.value.__context__, RuntimeError)
+        cause = interrupted.value.__cause__
+        assert isinstance(cause, RuntimeError)
+        assert "start refused" in str(cause)
+        notes = getattr(interrupted.value, "__notes__", [])
+        assert not any("start refused" in note for note in notes)
 
     def test_a_stop_error_does_not_mask_the_interrupted_wait(self) -> None:
         one, two = _pcap(), _pcap()

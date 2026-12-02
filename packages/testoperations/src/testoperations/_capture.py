@@ -57,7 +57,8 @@ def capture_shared_window(
     interrupted wait, then the stops in start order — except that an error
     that is not an ``Exception`` (a ``KeyboardInterrupt``, a ``SystemExit``)
     outranks an ordinary one, so a stop interrupted after a failed start
-    raises the interrupt, carrying the start error as a note.
+    raises the interrupt from the start error (its ``__cause__``), which is
+    then not also a note.
     """
     started: list[tuple[PcapCapture, str]] = []
     try:
@@ -65,7 +66,7 @@ def capture_shared_window(
             started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
         time.sleep(window_s)
     except BaseException as exc:
-        raised = _first_error([exc, *_stop_all(started)])
+        raised = _first_error([exc, *_stop_all(started)], cause=exc)
         if raised is exc:
             raise
         raise raised from exc
@@ -85,12 +86,15 @@ def _stop_all(started: Sequence[tuple[PcapCapture, str]]) -> list[BaseException]
     return errors
 
 
-def _first_error(errors: Sequence[BaseException]) -> BaseException:
+def _first_error(
+    errors: Sequence[BaseException], *, cause: BaseException | None = None
+) -> BaseException:
     """The error to raise from *errors* (in order, at least one): the first that is not an
-    ``Exception``, else the first; every other error is added to it as a note."""
+    ``Exception``, else the first; every other error is added to it as a note, except
+    *cause*, which the caller raises it from."""
     raised = next((error for error in errors if not isinstance(error, Exception)), errors[0])
     for error in errors:
-        if error is not raised:
+        if error is not raised and error is not cause:
             raised.add_note(f"the shared capture window also raised: {error!r}")
     return raised
 

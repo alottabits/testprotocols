@@ -708,7 +708,8 @@ their tags and PR history.
   started capture is now stopped on every exit and every stop is attempted, after a stop
   that raised `KeyboardInterrupt` too. One error is raised after the stops, every other
   error added to it as a note: the first in order (the failed start or the interrupted
-  wait, then the stops), except that an interrupt outranks an ordinary error. On a device
+  wait, then the stops), except that an interrupt outranks an ordinary error and is then
+  raised from the failed start (its cause, not also a note). On a device
   that runs one capture at a time, a leaked capture made the next start fail. No change to
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
