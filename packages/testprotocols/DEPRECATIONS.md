@@ -12,7 +12,7 @@ Format: one table row per deprecated item, under its package.
 
 ```
 | item | replacement | kind | deprecated in | earliest removal |
-| <module:Symbol, member, parameter or field> | <successor, or "none" with what to use instead; for a text/typed pair or an `E | str` annotation, the removal step> | member / class / attribute / parameter / field | <version> | <version + 6 months> |
+| <module:Symbol, member, parameter or field> | <successor, or "none" with what to use instead; for a text/typed pair or an `E | str` annotation, the removal step> | member / class / alias / attribute / parameter / field | <version> | <version + 6 months> |
 ```
 
 - **Adding a row.** The change that deprecates an item adds its row, beside its
@@ -23,6 +23,16 @@ Format: one table row per deprecated item, under its package.
 - **Removing a row.** The change that removes the item (or narrows it as its
   replacement says) at or after the earliest removal removes its row, in the
   removal release.
+- **Alias rows.** A renamed class kept as a plain alias (`Old = New`) has kind
+  `alias`: no `@deprecated` marker; at removal the alias line goes. When the
+  alias form applies and what it gives up:
+  `docs/architecture/precise-types-design.md`, "The contract model" (the
+  alias exception to C2). The parity check requires three things of such a
+  row: the item is module-qualified (`module:Name`) at a public path of the
+  alias; the first code span of the replacement is the alias's target; and
+  the alias's docstring (the string on the line after it) is the deprecation
+  sentence naming that target, "Deprecated: use `<target>`. Removal not
+  before the first release 6 months after the release that deprecates it."
 - **Release checklist.** Before tagging a release, every row whose earliest
   removal has passed is removed (the item goes, or narrows as its replacement
   says) or carried forward.

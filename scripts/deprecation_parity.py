@@ -20,10 +20,17 @@ imported):
   except a row about a member's return type (its item says ``return``), which no marker
   can state; every other row (a parameter, field or attribute, which cannot carry the
   marker; a return type; a ``testoperations`` form, which warns at run time instead,
-  rule C6) names, first, a symbol whose docstring states it: it says ``deprecated``,
+  rule C6) names, first, a symbol whose docstring (for a class attribute, the string on the
+  line after it) states it: it says ``deprecated``,
   ``announced`` (design, "Shape 6: announced only") or that the form narrows (``narrows
   to``, ``narrowing``), the register's own words for a retype. An enum or alias a row
-  names is its replacement type, not its subject.
+  names is its replacement type, not its subject;
+- an ``alias`` row (a renamed class kept as a plain alias, ``Old = New``, with no marker)
+  names, first, a module-level class alias of its package whose target is a class of the
+  package and whose docstring (the string on the line after it) has the deprecation
+  paragraph ``Deprecated: use <target>. Removal not before the first release 6 months after
+  the release that deprecates it.``; a ``class`` or ``member`` row that names such an alias
+  is reported, since an alias carries no marker.
 
 Usage: ``python scripts/deprecation_parity.py [ROOT]`` (default: the current directory).
 Each problem is one line naming the file, the line and the rule; exit status 1 when there
@@ -48,6 +55,10 @@ _QUALIFIED = re.compile(r"^(?:testprotocols|testoperations)(?:\.[A-Za-z_]\w*)*:"
 _CHAIN = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 _STATED = re.compile(r"deprecat|announced|narrows? to|narrowing", re.IGNORECASE)
 _RETURN = re.compile(r"\breturns?\b")
+_ALIAS_SENTENCE = (
+    "Deprecated: use {target}. Removal not before the first release 6 months after the "
+    "release that deprecates it."
+)
 
 
 def normalise(text: str) -> str:
@@ -132,6 +143,58 @@ def _targets(row: Row, surface: Surface) -> list[tuple[Symbol, Member | None]]:
     return out
 
 
+def _row_module(row: Row) -> str | None:
+    """The module of the row's first code span (``module:Symbol``), or ``None``."""
+    spans = _SPAN.findall(row.item.replace("\\|", "|"))
+    match = _QUALIFIED.match(spans[0].strip()) if spans else None
+    return None if match is None else match.group(0)[:-1]
+
+
+def _class_alias(row: Row, surface: Surface, *, at_module: bool = False) -> Symbol | None:
+    """The class alias (``Old = New``) the row's first code span names, in its package.
+
+    With *at_module*, the span's module must be a public path of the alias. A target that is
+    no class of the package never reaches here: ``contract_surface`` keeps an ``Old = New``
+    as an alias only when ``New`` is a class of its package.
+    """
+    chains = _chains(row.item)
+    if not chains:
+        return None
+    module = _row_module(row)
+    for sym in surface.by_name(chains[0][0]):
+        if sym.package != row.package or sym.target is None:
+            continue
+        if not at_module or module in sym.paths:
+            return sym
+    return None
+
+
+def _alias_problems(row: Row, surface: Surface, where: str) -> list[str]:
+    alias = _class_alias(row, surface, at_module=True)
+    if alias is None:
+        chains = _chains(row.item)
+        name = ".".join(chains[0]) if chains else row.item
+        return [
+            f"{where} `{name}`: alias row names no module-level alias at a public path of "
+            f"it (`module:Name`) {_RULE_REGISTER}"
+        ]
+    at = f"{alias.file}:{alias.line}: alias `{alias.name}`"
+    replacement = _chains(row.replacement)
+    if not replacement or replacement[0] != [alias.target]:
+        return [
+            f"{where} `{alias.name}`: the replacement's first code span must be the alias's "
+            f"target `{alias.target}` {_RULE_REGISTER}"
+        ]
+    expected = _ALIAS_SENTENCE.format(target=alias.target)
+    paragraph = deprecation_paragraph(alias.docstring)
+    if paragraph is None or normalise(paragraph) != expected:
+        return [
+            f"{at} docstring has no `Deprecated: use {alias.target}.` sentence: expected "
+            f"{expected!r} on the line after the alias {_RULE_MARKER}"
+        ]
+    return []
+
+
 def _stated(sym: Symbol, member: Member | None) -> bool:
     if member is not None:
         return bool(_STATED.search(member.docstring))
@@ -165,6 +228,13 @@ def problems(root: Path) -> list[str]:
             )
     for row in rows:
         where = f"{DEPRECATIONS}:{row.line}: {row.kind} row"
+        if row.kind == "alias":
+            out += _alias_problems(row, surface, where)
+            continue
+        qualified = _row_module(row) is not None
+        if row.kind in {"member", "class"} and _class_alias(row, surface, at_module=qualified):
+            out.append(f"{where} names an alias: an alias carries no marker; use kind `alias`")
+            continue
         targets = _targets(row, surface)
         if not targets:
             out.append(f"{where} names no symbol of `{row.package}` {_RULE_REGISTER}")
