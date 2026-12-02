@@ -1803,9 +1803,7 @@ selection entry above.
 
 **Update (2026-12-02, the harmonisation proposal):** the entry stands: the review adds no
 status read, as a member of `AaaClient` (which `RadiusClient` now names) or as a sibling
-read (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed"). The member's
-docstring states what raises: a family that publishes no on-demand test raises
-unsupported-capability, and a periodic probe status is not an on-demand test.
+read (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
 
 ---
 
@@ -1813,9 +1811,12 @@ unsupported-capability, and a periodic probe status is not an on-demand test.
 
 **Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`,
 "Driver-facing rules and text"). The released address-text fields (`src_cidr`, `dst_cidr`
-and their siblings on the firewall, NAT, access-list and appliance rule records) are text
-with no address family. The proposal records them as IPv4 text in the released contract,
-an IPv6 value refused per value (`docs/archetypes/README.md`, "Per-value refusal").
+and their siblings on the firewall, NAT, access-list and appliance rule records) carry no
+address-family field, and the records do not state one rule for it: `FirewallRule` says
+the address family is not a contract dimension and is inferred from each rule's CIDR
+fields; the other records say nothing about it. The reviewed families differ: some write
+an IPv6 value into these fields, others refuse it per value (`docs/archetypes/README.md`,
+"Per-value refusal").
 
 **Trigger to act:** a consumer test that needs an IPv6 value in one of these fields.
 
@@ -1838,8 +1839,8 @@ the 2026-10-05 precise-types entry above.
 **Signal:** the harmonisation proposal ("Not proposed"). Protocol docstrings name
 `NotSupportedError`, the unsupported-capability error; `docs/archetypes/README.md`
 ("Driver-facing rules") and the archetype design documents also name the driver's
-no-acknowledgement error. `testprotocols` defines neither, so each driver raises the error
-its own framework provides.
+no-acknowledgement error. `testprotocols` defines neither, so each driver raises its own:
+its framework's error, or one it defines.
 
 **Trigger to act:** a consumer that needs to catch either error without depending on a
 driver framework.
@@ -1847,6 +1848,9 @@ driver framework.
 **Out of scope right now because:** the harmonisation review compared the shapes of
 shared concepts; defining the two errors adds public symbols, a contract addition for its
 own proposal.
+
+**Design notes (when picked up):** two public exception classes in `testprotocols`, which
+drivers raise or subclass; decided in their own proposal.
 
 **Cross-references:** `docs/archetypes/README.md` ("Driver-facing rules", "Acknowledged
 calls"); `docs/proposals/2026-12-02-harmonisation.md` ("Not proposed").

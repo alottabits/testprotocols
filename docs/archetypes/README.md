@@ -274,34 +274,40 @@ question 5 reads the `GAPS.md` entries as part of the record.
 ## Driver-facing rules
 
 Four rules every driver of a capability follows, beside the properties
-above ("Write outcome", "Acknowledged calls"). A member's docstring cites a rule by its name (`docs/archetypes/README.md`, "Per-value
-refusal") and states only what is particular to the member. The error names
-used here are the driver framework's: `testprotocols` defines neither
-`NotSupportedError` nor the no-acknowledgement error (`GAPS.md`, 2026-12-02).
+above ("Write outcome", "Acknowledged calls"). A member's docstring cites a
+rule by its name (`docs/archetypes/README.md`, "Per-value refusal") and
+states only what is particular to the member. The *plane* is the management
+interface the driver drives (a CLI, an API or a controller). The error
+names are the driver's own, its framework's or one it defines:
+`testprotocols` defines neither `NotSupportedError` nor the
+no-acknowledgement error (`GAPS.md`, 2026-12-02).
 
 - **Per-value refusal.** A value the plane cannot express is refused with
   the unsupported-capability error (`NotSupportedError`) naming the value,
-  unless the member's docstring names another error (the `WifiRadio` setters
-  raise `ValueError` for a channel, width, power or mode the radio does not
-  support). The refusal comes before any write, and before any request where
-  it needs no value read from the device. A driver never approximates
-  silently. A stated loss of precision is admitted only where the member's
-  docstring or the archetype's design document names it (a `lossy:` line).
+  before any write. Where the member's docstring names another error for a
+  value, that error is raised for it instead: a storm-control unit the
+  driver cannot honour is a `ValueError` (`StormControlConfig`), and so is a
+  channel, width, power or mode the radio does not support (the `WifiRadio`
+  setters); any other value the plane cannot express is still refused with
+  the unsupported-capability error. A driver never approximates silently:
+  it states each loss of precision where it makes it (a `lossy:` line).
 - **Caller error.** A scope or mode whose required argument is missing
-  (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError` on every family,
-  before any request.
+  (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
+  any write, on a family that has the scope or mode; a family that lacks
+  the scope or mode refuses it per value.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
-  states the scope, and the write is never graded unsupported for that
-  reason.
+  states the scope (a `lossy:` line), and the write is never graded
+  unsupported for that reason.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
-  missing. The driver never waits inside the read: a wait belongs to
-  `testoperations`, as it does after a write ("Write outcome"). A member
-  whose contract names a wait and its timeout
-  (`DeviceLifecycle.wait_for_boot`, `DeviceManagement.get_board_logs`) is
-  not such a read.
+  missing. The driver does not wait inside the read for the computation to
+  complete: a wait belongs to `testoperations`, as it does after a write
+  ("Write outcome"). A member whose own signature or docstring gives it a
+  duration (a wait, a timeout or a measurement window, as `WifiRf.scan` and
+  `SiteToSiteVpn.get_vpn_path_metrics` do) is not such a read: it takes
+  that duration.
 
 ## What the archetype reviewer asks
 
