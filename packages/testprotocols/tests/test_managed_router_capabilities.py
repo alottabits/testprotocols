@@ -198,6 +198,16 @@ def test_update_server_states_the_ports_across_a_protocol_change() -> None:
     )
 
 
+def test_rollback_with_no_activation_pending_is_per_family() -> None:
+    sentence = (
+        "With no activation pending, what a rollback does is per family: it raises, re-selects "
+        "the running image, or makes the other held image ``next_boot`` "
+        "(``docs/architecture/managed-router-protocol-design.md`` §8)."
+    )
+    assert sentence in " ".join((DeviceLifecycle.rollback_image.__doc__ or "").split())
+    assert sentence in " ".join((DeviceLifecycle.list_images.__doc__ or "").split())
+
+
 def test_aaa_server_config_states_the_resolved_port_and_tacacs_accounting() -> None:
     doc = AaaServerConfig.__doc__ or ""
     assert "resolved" in doc
