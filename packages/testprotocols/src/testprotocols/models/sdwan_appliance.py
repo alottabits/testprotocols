@@ -144,6 +144,8 @@ class ContentCategory(StrEnum):
     across managed SD-WAN appliances' URL-filter taxonomies — broad enough to
     cover the likely need without mirroring any one vendor's full list. The
     plugin maps each to its product's category id; add members on evidence.
+    A category the family has no counterpart for is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
     """
 
     ADULT = "adult"
@@ -321,6 +323,12 @@ class ShapingRule:
 
     ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
     DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
+    A ``bandwidth_limit_kbps`` the family cannot express is refused per value, or
+    written in the nearest form the family has with the loss stated
+    (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Where the plane stores no rule name, a written *name* is dropped, the driver states
+    the loss, and the read names each rule by its position.
     """
 
     name: str
@@ -365,6 +373,9 @@ class PortForwardRule:
     else ``ValueError`` naming the record and field. ``""`` and ``()`` mean no port given;
     a family that forwards one port or one range refuses other values per value.
 
+    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
+
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
     become required. Removal not before the first release 6 months after the release that
@@ -400,6 +411,9 @@ class PortForwardRule:
 class OneToOneNatRule:
     """A 1:1 NAT mapping between a public IP and an internal IP.
 
+    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -416,6 +430,9 @@ class OneToOneNatRule:
 @dataclass
 class OneToManyNatRule:
     """A 1:many (PAT) mapping — one public IP, many port-based forwards.
+
+    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -483,7 +500,11 @@ class SyslogRole(StrEnum):
 
 @dataclass
 class SyslogServer:
-    """A syslog destination and the log roles it receives."""
+    """A syslog destination and the log roles it receives.
+
+    A family whose plane holds no port setting refuses a *port* other than the one it
+    sends to per value (``docs/archetypes/README.md``, "Per-value refusal").
+    """
 
     host: str
     port: int = 514
@@ -494,7 +515,11 @@ class SyslogServer:
 
 
 class IntrusionMode(StrEnum):
-    """IDS/IPS operating mode."""
+    """IDS/IPS operating mode.
+
+    A mode the family cannot set is refused per value (``docs/archetypes/README.md``,
+    "Per-value refusal").
+    """
 
     DISABLED = "disabled"
     DETECTION = "detection"
@@ -816,6 +841,11 @@ class UplinkSelectionRule:
     ``preferred_uplink`` while the class is met and fails over when it is
     breached. With ``performance_class=None`` the preference is static —
     failover occurs only on uplink loss.
+
+    A match or a performance class the family cannot express is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
+    name, a written *name* is dropped, the driver states the loss, and the read names
+    each rule by its position.
     """
 
     name: str
@@ -901,7 +931,9 @@ class BgpConfig:
     surface is whole-config replace (idempotent), not per-neighbor CRUD.
     ``advertised_networks`` lists CIDRs announced to peers; products that
     auto-advertise their overlay subnets and offer no per-network control
-    raise unsupported-capability when it is non-empty.
+    raise unsupported-capability when it is non-empty. On a plane with no form that
+    switches BGP off, ``enabled=False`` is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
     """
 
     enabled: bool

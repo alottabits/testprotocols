@@ -44,7 +44,10 @@ class AccessLists(Protocol):
         alone where the device filters that service on its own. A device that
         filters several services through one shared slot refuses a
         single-service binding, as it refuses any binding it cannot express
-        (unsupported-capability).
+        (unsupported-capability). A *direction* the binding cannot take is
+        refused the same way (``docs/archetypes/README.md``, "Per-value
+        refusal"); a family whose binding carries no direction writes one list
+        for both and states it.
 
         The first matching rule decides and traffic no rule matches is denied:
         a non-empty *rules* is closed in each address family the binding

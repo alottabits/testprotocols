@@ -16,5 +16,10 @@ class MacTable(Protocol):
     """
 
     def get_mac_table(self, vlan: int | None = None) -> list[MacTableEntry]:
-        """Return FDB entries, optionally filtered to one *vlan*."""
+        """Return FDB entries, optionally filtered to one *vlan*.
+
+        Where the plane computes the table asynchronously, the read returns the completed
+        table or raises the no-acknowledgement error (``docs/archetypes/README.md``,
+        "Asynchronous read").
+        """
         ...

@@ -61,7 +61,11 @@ class SdwanPolicyManager(Protocol):
         ...
 
     def remove_policy(self, name: str) -> None:
-        """Remove the SD-WAN policy with the given name."""
+        """Remove the SD-WAN policy with the given name.
+
+        Where the plane's policy rules carry no name, the member raises
+        unsupported-capability.
+        """
         ...
 
     def configure_sla_policy(self, policy: SLAPolicy) -> None:
@@ -77,7 +81,12 @@ class SdwanPolicyManager(Protocol):
         since_s: int = 60,
         app_filter: str | None = None,
     ) -> list[AppFlow]:
-        """Return application flows observed in the last *since_s* seconds."""
+        """Return application flows observed in the last *since_s* seconds.
+
+        Where the plane publishes no per-flow record, an entry is an aggregate (per
+        application, or per application and destination), and a field the plane does not
+        publish reads ``""``.
+        """
         ...
 
     def get_default_uplink(self) -> str:
@@ -96,6 +105,10 @@ class SdwanPolicyManager(Protocol):
         ordered uplink-selection rules (``set_uplink_selection``) are left
         untouched. Drivers reject names the product cannot express (e.g.
         an uplink the appliance does not have) rather than approximating.
+
+        Where the family's primary-uplink notion is a preference several uplinks can
+        share, the other uplinks sharing it are moved below *uplink*, which ends their
+        load sharing; the driver states it.
         """
         ...
 
@@ -147,5 +160,9 @@ class SdwanPolicyManager(Protocol):
         before arranging classes. Paired read:
         ``get_uplink_selection_settings``; the ordered rule list and the
         default uplink are left untouched.
+
+        Where the family can enable concurrent tunnels but has no form that keeps a single
+        tunnel in use, ``False`` is refused per value (``docs/archetypes/README.md``,
+        "Per-value refusal").
         """
         ...

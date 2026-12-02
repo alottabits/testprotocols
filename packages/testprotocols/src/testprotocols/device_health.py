@@ -61,5 +61,7 @@ class DeviceHealth(Protocol):
 
     def read_log_entries(self) -> list[EventLogEntry]:
         """Return the entries of the device's event log, oldest first. A line the driver
-        cannot parse as a syslog entry is left out."""
+        cannot parse as a syslog entry is left out, so a log none of whose lines parses
+        reads as an empty list; raises ``NotSupportedError`` where the family publishes no
+        event log."""
         ...

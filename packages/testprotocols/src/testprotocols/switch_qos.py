@@ -33,6 +33,11 @@ class SwitchQos(Protocol):
     def set_rules(self, rules: list[QosRule]) -> None:
         """Replace the ordered QoS classification rule list.
 
+        The rules apply where the family's convention attaches them (for example
+        switch-wide, on every switch of a shared network object, on the ports whose trust
+        mode attaches them, or nowhere until a filter binding names them); the driver
+        states where.
+
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found rule list where the family
         commits atomically, otherwise the steps applied before the rejection.

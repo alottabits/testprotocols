@@ -11,9 +11,11 @@ from testprotocols.models.wan_edge import RouteEntry
 class RoutingRead(Protocol):
     """Abstract contract for the switch routing-table read.
 
-    The config-view read (connected/static/configured routes) is universal; the
-    dynamic-learned RIB facet is best-effort — a product that is config-only on
-    routing state raises unsupported-capability for the learned routes.
+    A family publishes one of three facets. With a routing table (RIB), the read
+    returns it, learned routes included. With its configuration only (connected,
+    static and configured routes), the read returns that view, and the driver states
+    that learned routes are left out. With neither, the read raises
+    unsupported-capability.
     """
 
     def get_routing_table(self) -> list[RouteEntry]:

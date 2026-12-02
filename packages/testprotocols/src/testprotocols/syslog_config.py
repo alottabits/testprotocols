@@ -2,8 +2,9 @@
 
 Defines the abstract contract for configuring where a device sends its syslog
 streams and which log roles each destination receives. Small and generic — any
-networked device with remote logging can satisfy it — scoped here to the SD-WAN
-appliance archetype where event/flow/security logging drives test evidence.
+networked device with remote logging can satisfy it. The SD-WAN appliance, switch,
+managed router and CPE gateway archetypes compose it, as do host devices that forward
+their own syslog stream.
 
 In scope: read/replace the syslog-server list.
 
@@ -28,6 +29,10 @@ class SyslogConfig(Protocol):
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination
         roles reports the roles it sends to every destination, whatever roles were written.
+
+        A family that holds its destinations in a fixed number of setting slots refuses a
+        longer list per value (``docs/archetypes/README.md``, "Per-value refusal"); a port
+        the family cannot set is refused as ``SyslogServer`` states.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found syslog-destination list where the family commits atomically, otherwise

@@ -20,7 +20,12 @@ class FirstHopSecurity(Protocol):
 
     def set_dhcp_snooping(self, scope: FhsScope, enabled: bool, vlan: int | None = None) -> None:
         """Enable/disable DHCP snooping globally or per-VLAN. A switch-wide-only
-        product maps ``PER_VLAN`` to ``GLOBAL`` or raises unsupported-capability."""
+        product maps ``PER_VLAN`` to ``GLOBAL`` or raises unsupported-capability.
+
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error
+        (``docs/archetypes/README.md``, "Caller error"). Where the plane has no switch-wide
+        form, the driver applies ``GLOBAL`` to every VLAN or refuses it per value.
+        """
         ...
 
     def set_dhcp_snooping_trust(self, port: str, trust: FhsTrustState) -> None:
@@ -41,7 +46,12 @@ class FirstHopSecurity(Protocol):
         binding_source: BindingSource = BindingSource.DYNAMIC_SNOOPING,
     ) -> None:
         """Enable/disable Dynamic ARP Inspection. Products without DAI raise
-        unsupported-capability."""
+        unsupported-capability.
+
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error
+        (``docs/archetypes/README.md``, "Caller error"). Where the plane has no switch-wide
+        form, the driver applies ``GLOBAL`` to every VLAN or refuses it per value.
+        """
         ...
 
     def set_arp_trust(self, port: str, trust: FhsTrustState) -> None:

@@ -17,7 +17,11 @@ class PortSecurity(Protocol):
     """Abstract contract for per-port access policy."""
 
     def set_access_policy(self, policy: AccessPolicy) -> None:
-        """Apply the access policy for ``policy.port``."""
+        """Apply the access policy for ``policy.port``.
+
+        A ``policy.policy_type`` the family cannot set is refused per value
+        (``docs/archetypes/README.md``, "Per-value refusal").
+        """
         ...
 
     def get_access_policy(self, port: str) -> AccessPolicy:

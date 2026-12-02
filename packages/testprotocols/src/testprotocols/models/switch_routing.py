@@ -142,7 +142,11 @@ class OspfInterfaceSettings:
 
 @dataclass
 class OspfConfig:
-    """Whole-config-replace OSPF configuration."""
+    """Whole-config-replace OSPF configuration.
+
+    A family that does not write ``OspfVersion.V3`` refuses it per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
+    """
 
     enabled: bool
     router_id: str
