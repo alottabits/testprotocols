@@ -1473,8 +1473,16 @@ Covered checks with no member change.
     accounting switch belongs to the login service, not to the entry. The
     docstrings name the remedy (login accounting off first, or an accounting
     port). Overturned if RouterOS documents an accounting setting per entry.
-  - [L2] OneOS6 `update_server` adds the new server before removing the old
-    one. (general rule)
+  - [L2] OneOS6 `update_server` adds a changed address on the same protocol
+    to the held group before removing the old one; on a protocol change
+    IOS-XE, VRP and Comware write the other protocol's entry before removing
+    the held one (separate objects; that one name may be held by both is
+    unverified). (general rule)
+  - [L3] A changed port or protocol on OneOS6 removes the held definition
+    before writing the new one: the Data Book allows one definition per host
+    and protocol, and a login method names its group by name alone, so
+    nothing is written under the held name first (its `lossy:` line, §8).
+    (general rule)
 - **`AccessLists`.**
   - [L1] `set_acl` stays whole: the list and its binding slot have one writer
     each. Shared slots are answered by ordering (FortiOS, RouterOS), by filter
@@ -2110,7 +2118,8 @@ one lands with this entry (§12 M38):
     written only where they differ; the exclusions' other route-map entry inside
     the applied map; a changed shaping match swapped inside its class, and a
     changed tail appended under second names (the `TrafficShaping` line below);
-    the overlay tunnel refusal.
+    the other protocol's server block written before the held one goes; the
+    overlay tunnel refusal.
   - **VRP:** management slots swap generations in one command; the OSPF
     router ID in place plus `reset ospf 1 process` / `reset ospfv3 1`
     (Command Reference §10.5.74 `router-id (OSPFv3)` p.3520, §10.5.73 `reset
@@ -2119,18 +2128,21 @@ one lands with this entry (§12 M38):
     confirmation wording is not printed in the reference); DHCP in place;
     overlay diff writes; the exclusions' classifier generation by
     precedence; per-rule shaping generation by precedence; the server
-    template bound before the scheme; the overlay tunnel refusal.
+    template bound before the scheme; the other protocol's server template
+    written before the held one goes; the overlay tunnel refusal.
   - **Comware:** the other ACL number bound beside the held one; OSPF as
     VRP's, with `reset ospfv3 1 process` (the OSPFv3 reading of §6); DHCP
     options in place; a changed virtual IP added before the old one goes;
     overlay diff writes; the other policy-based-route node; per-rule shaping
-    generation by `insert-before`; the overlay tunnel refusal.
+    generation by `insert-before`; the other protocol's scheme written before
+    the held one goes; the overlay tunnel refusal.
   - **OneOS6:** the OSPF router ID in place plus `clear ip ospf process` /
     `clear ipv6 ospf process` (the OSPFv3 reading of §6); DHCP in place;
     overlay diff writes; exclusions by the other `match access-group` line,
     and for a changed exit the other class in the applied policy-route-map;
     shaping by the match swap and the tail generation; `update_server` makes
-    before it breaks; the overlay tunnel refusal; `reset_session` sends `no
+    before it breaks on a changed address (a changed port or protocol is its
+    `lossy:` line); the overlay tunnel refusal; `reset_session` sends `no
     shutdown` on every exit once the `shutdown` write started; a retry after a
     rejected exclusions replace takes a still-bound class or match line out
     before deleting its objects.
@@ -2214,9 +2226,9 @@ one lands with this entry (§12 M38):
     `None` (its line).
 - **Lossy mappings (reference drivers).** Every mapping the eight reference
   drivers record as losing information (archetype-track verification question
-  4), by family and member, in public terms: 495 lines. Each family's
+  4), by family and member, in public terms: 498 lines. Each family's
   list also carries, marked *failure outcome*, what a failed write leaves on
-  that family beyond the family's rule in Failure outcomes (13 lines). The
+  that family beyond the family's rule in Failure outcomes (16 lines). The
   four deviating members (`activate_image` and `rollback_image` on Junos and
   SR OS) are lines of their families' lists. The method-grain review (§6 "Method grain (design
   question 11)", 2026-10-18) added the windows no documented mechanism
@@ -2232,7 +2244,7 @@ one lands with this entry (§12 M38):
   is the bullet above). A test that reads a field listed here compares what
   the family can hold, not what was written; the full per-method record lives
   with the drivers in the private reference corpus.
-  - **Cisco IOS-XE** (59, and 2 failure outcomes)
+  - **Cisco IOS-XE** (59, and 3 failure outcomes)
     - `AaaClient` — the server test uses the server's configured timeout; the
       probe's timeout is not passed.
     - `AaaClient` — a server named `local` is refused per value: the login and
@@ -2241,9 +2253,19 @@ one lands with this entry (§12 M38):
       given without *secret* is refused per value: the change replaces the
       `tacacs server` entry with a `radius server` one, and no source read
       documents how a `tacacs server` key prints, so the held key is not
-      carried (from a held RADIUS entry the printed `key 7` or `key 6` form is
-      carried). source: Cisco IOS Security Command Reference: Commands D to L,
-      `key (config-radius-server)` and `key (TACACS+)`.
+      carried. From a held RADIUS entry the key is carried as the
+      configuration prints it, its type word kept (`key 7`, `key 6`, `key 0`);
+      a held entry that prints no key, or one in a form the driver does not
+      read, is refused per value. source: Cisco IOS Security Command
+      Reference: Commands D to L, `key (config-radius-server)` and `key
+      (TACACS+)`.
+    - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
+      the new `radius server` or `tacacs server` block, then removes the held
+      one (two objects, so the server stays registered): a rejected line of
+      the new block leaves the held one as it was, and a rejected removal
+      leaves both blocks under the name. That one name may be held by both
+      objects is unverified; were it refused, the first line of the new block
+      is rejected and the held block stays.
     - `AccessLists` — `management` lists are service-level ACLs that match the
       source only; a rule reads back with the service it selected (any, or TCP
       and the service's port), and a single-service management binding's rule
@@ -2458,12 +2480,27 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and Null0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Huawei VRP** (61, and 2 failure outcomes)
+  - **Huawei VRP** (62, and 3 failure outcomes)
     - `AaaClient` — the AAA test uses the template's timeout; an HWTACACS
       template's authorization and accounting servers are written as its
       authentication server (one registry entry is one server).
     - `AaaClient` — a server named `local` is refused per value: the scheme's
       modes name the local accounts `local`.
+    - `AaaClient.update_server` — a *protocol* change given without *secret*
+      is refused per value, in both directions: the new template could take
+      only the held key's cipher text, and the manual says a cipher text set
+      for one feature is not used by another. source: Command Reference,
+      "About This Document", Security Conventions, password setting, p.3
+      ("When you configure a password in cipher text, different features
+      cannot use the same cipher-text password").
+    - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
+      the new RADIUS or HWTACACS template, then removes the held one (`undo
+      radius-server template` / `undo hwtacacs-server template`): a rejected
+      line of the new template leaves the held one as it was, and a rejected
+      removal leaves both templates under the name. That one name may be held
+      by both templates is unverified (Command Reference §21.2.54 p.9770,
+      §21.3.16 p.9816 state neither); were it refused, the first line of the
+      new template is rejected and the held one stays.
     - `AccessLists` — `management` lists are basic (source-only) user ACLs; a
       rule reads back with the service it selected (any, or TCP and the
       service's first port).
@@ -2664,7 +2701,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Ekinops OneOS6** (77, and 3 failure outcomes)
+  - **Ekinops OneOS6** (78, and 3 failure outcomes)
     Data Book sections are cited here in full; a driver docstring cites a
     four-part section by its parent section and page, a form difference, not
     a disagreement.
@@ -2675,6 +2712,21 @@ one lands with this entry (§12 M38):
       names on one host share it.
     - `AaaClient` — a server named `local` is refused per value: the login
       method names the local accounts `local`.
+    - `AaaClient.update_server` — a changed port or protocol removes the held
+      definition (and, on a protocol change, its group) before writing the new
+      one, so between the two the server is not registered; a rejection at a
+      later step leaves it removed, and the driver puts nothing back. A changed
+      address on the same protocol joins the held group before the old one
+      leaves it. Without *secret* the held key is written back with the
+      keyword it prints with; a held definition that prints no key, or one in
+      a form the driver does not read, is refused per value. source: *OneOS6
+      Data Book* Ed. 17.1 §2.3.1.1 pp.148–149 and §2.3.2 pp.152–154 (one <!-- neutrality: allow -->
+      definition per host and protocol: "it is not possible to have two TACACS
+      servers with the same IP address and different ports"; no statement that
+      a re-issued definition replaces the held one); §2.3.3 p.157 (a login
+      method names a group by its name alone, so no group of the other
+      protocol is written under the held name first). Junos and SR OS commit
+      once.
     - `AccessLists.set_acl` — a replace builds the other generation, binds it in
       every slot, then removes the held lists; a second `bind` replacing the
       first is undocumented, and entry editing is declined because a rule's
@@ -3295,7 +3347,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       configured port is read, access ports included; one without a limit
       reads `BandwidthLimit(0, 0)` (unlimited).
-  - **HPE/H3C Comware 7** (66, and 2 failure outcomes)
+  - **HPE/H3C Comware 7** (67, and 3 failure outcomes)
     - `AaaClient` — an HWTACACS scheme's authorization and accounting servers
       are written as its authentication server; secondary servers are not
       carried.
@@ -3304,6 +3356,24 @@ one lands with this entry (§12 M38):
     - `AaaClient.test_server_reachable` — the timeout is not passed (the
       scheme's timers apply); an HWTACACS server's state is the device's
       tracking, not a login sent now.
+    - `AaaClient.update_server` — a *protocol* change from a held RADIUS
+      scheme given without *secret* is refused per value: the new HWTACACS
+      scheme's authorization server needs a key the held scheme never carried
+      (a RADIUS scheme's `key` names authentication and accounting only). From
+      a held HWTACACS scheme each key line of the new scheme is the held line
+      of the same kind, in the `cipher` form the configuration prints, and a
+      kind the held scheme prints no key for is refused per value; that a
+      RADIUS scheme takes an HWTACACS scheme's encrypted key is unverified.
+      source: Command Reference 02-AAA, `key (RADIUS scheme view)` and `key
+      (HWTACACS scheme view)` ("cipher: Specifies the key in encrypted form").
+    - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
+      the new RADIUS or HWTACACS scheme, then removes the held one (`undo
+      radius scheme` / `undo hwtacacs scheme`): a rejected line of the new
+      scheme leaves the held one as it was, and a rejected removal leaves both
+      schemes under the name. That one name may be held by both schemes is
+      unverified (Command Reference 02-AAA, `radius scheme` and `hwtacacs
+      scheme`, state neither); were it refused, the first line of the new
+      scheme is rejected and the held one stays.
     - `AccessLists` — a `management` rule is filed under the services its port
       selects (any; TCP 22 SSH, 23 Telnet, 80 HTTP, 443 HTTPS); a
       single-service management binding's rule reads back any/any.
@@ -3540,10 +3610,10 @@ one lands with this entry (§12 M38):
     - `AaaClient.test_server_reachable` — the timeout is not passed (the
       entry's own timeout applies).
     - `AaaClient.update_server` — a *protocol* change given without *secret* is
-      refused per value: the change deletes the `user radius` or `user tacacs+`
-      entry and writes the other, and no write over the REST interface of the
-      secret in the encrypted form a read returns is documented, so the held
-      secret is not carried. source: Fortinet Community technical tip "Using
+      refused per value, in both directions: the change deletes the `user
+      radius` or `user tacacs+` entry and writes the other, and neither the
+      form a REST read returns the secret in nor a REST write taking it back
+      is documented, so the held secret is not carried. source: Fortinet Community technical tip "Using
       the FortiGate API to retrieve the RADIUS or TACACS+ secret key".
     - `AccessLists` — an interface binding filters forwarded traffic only
       (traffic to the unit is the `management` binding's); an accepted flow is
@@ -4729,8 +4799,9 @@ decision changes. Row M93 (2026-12-02) gives a row of its own to the
 `testoperations` capture-operation parameters the changelog had cited under
 M37, whose Symbol is the protocol rename alone; row M94 (2026-12-02) does the
 same for the shared capture window's stop guarantees; no decision changes.
-Row M95 (2026-12-02) records the per-family refusal, on FortiOS and on IOS-XE
-for a held TACACS+ entry, of a protocol change given without the secret,
+Row M95 (2026-12-02) records the per-family refusal, on VRP and FortiOS, on
+IOS-XE for a held TACACS+ entry and on Comware for a held RADIUS entry, of a
+protocol change given without the secret,
 which the changelog cites beside M33; it is a per-family condition, accepted
 as M58–M61 were.
 
@@ -4829,7 +4900,7 @@ as M58–M61 were.
 | M92 | docstring | the paired read's normalisation, one neutral sentence per member, on released writes: `Bgp.set_bgp_config`, `Ospf.set_ospf_config`, `LinkAggregation.set_group`, `NtpConfig.set_ntp_servers`, `SyslogConfig.set_syslog_servers`, `RoutedInterfaces.set_interface`, `SiteToSiteVpn.set_vpn_config`, `InterfaceDhcp.set_interface_dhcp` and `FirewallZones.create_zone`; `InterfaceDhcpConfig` and `get_interface_dhcp` state how the pool bounds compose with `network` (the bounds lie inside the pool's subnet, `ValueError` otherwise; `None` is that whole subnet) | reuse | core | no | accepted (the write-outcome rule, review record 2026-10-16); the pool-bounds sentence after the verification of 2026-12-01 |
 | M93 | testoperations change | `testoperations.pcap_capture:tcpdump(capture_filter)` and `read_tcpdump(display_filter, fields)`, keyword-only, the typed options the operations pass to M37's new names; `tcpdump(filters)` (a BPF `str`) and `read_tcpdump(opts)` (decoder arguments) deprecated for the period, warning at the caller and going through the released names; `DEPRECATIONS.md` rows | deprecate | core | no now; yes at removal | follows the precise-types rule (C1–C6 of `docs/architecture/precise-types-design.md`; §9); row added on the verification review's condition C3, 2026-12-02 |
 | M94 | testoperations change | the shared capture window (`testoperations._capture.capture_shared_window`) that `testoperations.path_placement:count_signature_on_path`, `locate_streams_by_size`, `await_stream_on_path` and `testoperations.marking_observation:observe_flow_dscp` run: every started capture is stopped on every exit (a later start raising, an interrupted wait, a stop raising), every stop is attempted, and one error is raised after the stops with the others added as notes (an interrupt outranks an ordinary error and is raised from a failed start it outranks, which is then its cause, not a note); no signature changes | reuse | core | no | closes the follow-up recorded in the review record's 2026-10-18 entry; row added on the verification review's condition C4, 2026-12-02 |
-| M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value, on FortiOS and on IOS-XE for a held TACACS+ entry, a *protocol* change given without *secret*: the change deletes the entry and writes a new one, and the family documents no way to carry the held secret into it (FortiOS: no write of the encrypted form its read returns over its REST interface; IOS-XE: no printed form of a `tacacs server` key); IOS-XE from a held RADIUS entry, VRP, OneOS6, Junos OS, SR OS and Comware carry the held secret over in the encrypted form their configuration read prints, and RouterOS refuses TACACS+ whole; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | accepted (maintainer), 2026-12-02; row added on the verification review's note N1 |
+| M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value a *protocol* change given without *secret* where the family cannot carry the held secret into the rewritten entry: on VRP and FortiOS in both directions, on IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry (VRP: its manual says a cipher-text password set for one feature cannot be used by another; FortiOS: neither the form its REST read returns the secret in nor a REST write taking it back is documented; IOS-XE: no printed form of a `tacacs server` key is documented; Comware: the new HWTACACS scheme needs an authorization key the held RADIUS scheme never carried); IOS-XE from a held RADIUS entry, Comware from a held HWTACACS entry, OneOS6, Junos OS and SR OS carry the held secret over in the encrypted form their configuration read prints, and refuse per value a held entry that prints no key or one in a form the driver does not read (the driver never rewrites a server without its key); RouterOS refuses TACACS+ whole; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | accepted (maintainer), 2026-12-02; row added on the verification review's note N1 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
