@@ -1148,7 +1148,8 @@ VRP capture runs to its own bound (at most 300 s or 1000 packets, no early
 stop); SR OS needs classic-engine switching authorised in the operator's
 profile, and its capture mirrors the whole port; FortiOS filters a capture
 by its entry's host, port and protocol fields only (an IPv6 host is refused
-per value), keeps the entry until a read with `rm_pcap` removes it (a start
+per value), keeps the entry until a read with `rm_pcap` removes it, even a
+read whose download or decode fails (a start
 rejected after the create leaves it, its id named in the error), and on
 7.0.x ends a capture at 4000 packets by default; RouterOS has one
 sniffer, which stops at its file limit and writes PCAPNG from 7.20. The full
@@ -2319,7 +2320,7 @@ one lands with this entry (§12 M38):
     `None` (its line).
 - **Lossy mappings (reference drivers).** Every mapping the eight reference
   drivers record as losing information (archetype-track verification question
-  4), by family and member, in public terms: 504 lines. Each family's
+  4), by family and member, in public terms: 506 lines. Each family's
   list also carries, marked *failure outcome*, what a failed write leaves on
   that family beyond the family's rule in Failure outcomes (17 lines). The
   four deviating members (`activate_image` and `rollback_image` on Junos and
@@ -3820,7 +3821,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Fortinet FortiOS** (67, and 1 failure outcome)
+  - **Fortinet FortiOS** (68, and 1 failure outcome)
     - `AaaClient` — secondary and tertiary servers of an entry are not carried;
       a RADIUS entry's accounting goes to one accounting server at the entry's
       address.
@@ -4032,12 +4033,17 @@ one lands with this entry (§12 M38):
       (7.4.1 prints no such field), and the bound on 7.2 and 7.4, if any, is
       unverified. source: FortiOS CLI Reference 7.0.11, `config firewall
       sniffer`.
+    - `PcapCapture.read_capture` — with `rm_pcap` the clear and the removal
+      run even when the download is refused or the decode fails, so the
+      capture is gone after a failed read: a display filter tshark rejects (a
+      typo) costs the capture; read without `rm_pcap` first where the filter
+      is in doubt.
     - `PcapCapture.read_capture` (failure outcome) — each step is named on a
-      failure; with `rm_pcap` the clear and the removal run after the decode
-      whether or not it succeeds (a decode failure then leaves nothing on the
-      unit, and its error is the call's): a clear refused leaves the results
-      and the entry, and a removal refused leaves the entry with its results
-      cleared.
+      failure; with `rm_pcap` a refused download or a failed decode leaves
+      nothing on the unit, and its error is the call's. The removal is sent
+      after a refused clear too (the clear's error is the call's, the entry
+      gone); a removal refused leaves the entry, its results cleared unless
+      the clear was refused too.
     - `PortStatus` — discards are not in the interface monitor (0); an
       administratively down interface reads DISABLED.
     - `PortStatus` — a duplex other than 1 (full) or 0 (half), or none, reads
