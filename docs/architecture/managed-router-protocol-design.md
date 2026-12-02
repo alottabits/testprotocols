@@ -5194,14 +5194,20 @@ charter operations).
 
   The refreshed review on `de7f75e` approved on both legs with no
   conditions; its notes are folded here. Code N1: the `update_server`
-  docstring states that a family that cannot read the held secret back
-  refuses per value a protocol change given without the secret; five families
-  refuse so (row M95). Code N2: `capture_shared_window` shows a failed start
+  docstring states that a protocol change rewrites the entry on a family
+  that keeps one entry per protocol, and that such a family carries the held
+  secret into the rewritten entry where it can and refuses per value a
+  protocol change given without the secret where it cannot. Six families
+  carry the held secret over (IOS-XE from a held RADIUS entry, VRP, OneOS6,
+  Junos OS, SR OS and Comware); FortiOS, and IOS-XE from a held TACACS+
+  entry, refuse per value (row M95, and a line in each of the two families'
+  lists in §8). Code N2: `capture_shared_window` shows a failed start
   once, as the cause of the interrupt that outranks it, not also as a note
   (row M94). Archetype N1: the Junos OS port resolution on a protocol change
   is stated as contract behaviour, not a loss; the line leaves the seven
-  family lists in §8 that carried it, which now hold 493 lines. No other
-  manifest Outcome or placement changes; Status stays `verified`.
+  family lists in §8 that carried it. With the two M95 lines the lists hold
+  495 lines. No other manifest Outcome or placement changes; Status stays
+  `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
