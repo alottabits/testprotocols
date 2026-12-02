@@ -1522,7 +1522,17 @@ Covered checks with no member change.
     held numbers and are not sent, each new entry is added at a free number
     between its neighbours', each dropped entry is removed by its number,
     and where no number is free between two kept entries the list is
-    resequenced first. (general rule)
+    resequenced first (a planned resequence is always sent, even when
+    nothing else changes in that list, since the binding's other lists are
+    numbered from it). The edit holds one guarantee per line: after every
+    line a packet meets the held or the new verdict, and the list is never
+    empty (the guide: "An interface with an empty access list applied to it
+    permits all traffic"); where an in-place edit would leave it empty for a
+    moment, the list is rebuilt instead (below). Because the numbers are
+    not saved, a reload reverts each IPv4 list to the default numbering on
+    its own: an L3 window with its `lossy:` line (§8), after which the first
+    replace rebuilds where reason 6 or 7 below holds; for IPv6 whether the
+    numbers survive a reload is unverified. (general rule)
   - [L2] **IOS-XE IPv6 reading.** The IPv6 ACL guide (Cisco IOS, 15.2S)
     prints `[sequence value]` in the `permit` and `deny` syntax and an
     example listing entries by `sequence`; it states no placement, removal,
@@ -1535,30 +1545,47 @@ Covered checks with no member change.
     the number does not hold; the IPv6 edit then returns as an L3 window
     (the list rebuilt on every replace).
   - [L3] **IOS-XE rebuild windows.** Where the edit cannot reach the new
-    list, the driver rebuilds the list in place on that call; the binding
-    then points at a missing or partial list for a moment, and a missing
-    list passes every packet. Each case is a `lossy:` line (§8):
-    - the kept entries would change their relative order: nothing
-      documented reorders entries in place (a kept entry cannot be entered
-      again, and a resequence keeps the order); closes if Cisco documents a
-      move of an entry;
-    - an IPv6 list has no free number between two kept entries; closes if
-      an IPv6 resequence is documented;
-    - a kept rule's copies would need different numbers in the binding's
-      lists (an IPv4 list resequenced while its IPv6 twin keeps entries, or
-      lists written by another writer): a driver decision, kept as a
-      `lossy:` line (a rule keeps one number in every list of its binding,
-      so the read merges its copies); the twin case closes if an IPv6
-      resequence is documented;
-    - the list holds a remark or an entry the driver never writes, or a new
-      rule carries a remark: no sequence number is stated for a remark;
-      closes if Cisco documents a remark placed by number;
-    - the list holds only the closing entry and the caller's rules hold a
-      deny-all (removing the close first would leave the list empty): a
-      driver decision, kept as a `lossy:` line;
-    - the list's show and running-configuration reads disagree on its
-      entries, so its numbers are not known: a read condition, kept as a
-      `lossy:` line.
+    list, the driver rebuilds the list in place on that call, and only for
+    one of eight recorded reasons; the binding then points at a missing or
+    partial list for a moment, and a missing list passes every packet. Each
+    reason is a window of the `lossy:` rebuild line (§8):
+    1. the list is held as the other kind (standard or extended): the edit
+       adds and removes entries in a list of the kind it writes, and no
+       source read changes a list's kind in place; closes if Cisco
+       documents one;
+    2. the list's show and running-configuration reads disagree on its
+       entries, so its numbers are not known: a read condition, kept as a
+       `lossy:` line; closes only with a read that gives the numbers;
+    3. the list holds a remark or an entry the driver never writes, or a new
+       rule carries a remark, and the list does not already hold the new
+       list exactly: no sequence number is stated for a remark; closes if
+       Cisco documents a remark placed by number;
+    4. the entries the list keeps would change their relative order:
+       nothing documented reorders entries in place (a kept entry cannot be
+       entered again, and a resequence keeps the order); closes if Cisco
+       documents a move of an entry;
+    5. an entry other than the closing deny-all is held at 2147483647: the
+       close would be refused there (a number already held is refused); a
+       driver decision (the close always stands at 2147483647, the one place
+       the read strips it), kept as a `lossy:` line;
+    6. an in-place edit would leave the list with no entry for a moment (a
+       dropped deny-all that is the list's only entry while the close is
+       wanted, or a held close removed first with nothing else held: the
+       close and a deny-all are one entry under the duplicate rule): the
+       empty list permits all traffic; a driver decision, kept as a `lossy:`
+       line, that closes only with a second close form;
+    7. a kept rule's copies stand at different numbers, or out of order,
+       across the binding's lists (an IPv4 list resequenced while its IPv6
+       twin keeps entries, lists written by another writer, kept entries in
+       order within each list but not across them); the IPv6 list, or the
+       later service's, gives way: a driver decision (a rule keeps one
+       number in every list of its binding, so the read merges its copies),
+       kept as a `lossy:` line; the resequence case closes if an IPv6
+       resequence is documented;
+    8. no number is free between two kept entries of an IPv6 list, or of an
+       IPv4 list already resequenced on that call: no IPv6 resequence is
+       documented, and the driver resequences once per call; the IPv6 case
+       closes if an IPv6 resequence is documented.
   - [L3] Mixed moments remain on Comware, FortiOS and IOS-XE (an in-place
     edit meets the held or the new verdict, never neither). VRP's interface
     binding is undone first. OneOS6 binds the other generation over the
@@ -2310,7 +2337,7 @@ one lands with this entry (§12 M38):
   is the bullet above). A test that reads a field listed here compares what
   the family can hold, not what was written; the full per-method record lives
   with the drivers in the private reference corpus.
-  - **Cisco IOS-XE** (60, and 3 failure outcomes)
+  - **Cisco IOS-XE** (61, and 3 failure outcomes)
     - `AaaClient` — the server test uses the server's configured timeout; the
       probe's timeout is not passed.
     - `AaaClient` — a server named `local` is refused per value: the login and
@@ -2363,26 +2390,30 @@ one lands with this entry (§12 M38):
       number changes nothing, so re-entering it at a new number and removing
       the old one would lose it); each new entry is added at a free number
       between its neighbours' (ascending), then each dropped entry is removed
-      by its number (descending), and the closing entry is added last where it
-      is not held at 2147483647 (removed first where the list keeps a deny-all
-      rule of the caller's or the close was moved; the implicit deny stands in
-      meanwhile). A packet meets the held or the new verdict (a mixed moment),
-      never neither. Where no number is free between two kept entries of an
-      IPv4 list, `ip access-list resequence` runs first and the numbers are
-      computed from it. For IPv6 the same rules (placement by `sequence N`,
-      removal by `no sequence N`, the duplicate rules) are inferred, the
-      keyword is written leading where the syntax prints it trailing, and no
-      IPv6 resequence is documented (the IPv6 Command Reference pages
-      `permit (IPv6)` and `deny (IPv6)` could not be opened). That sequence
-      numbers survive a reload is unverified: the IPv4 guide says they are
-      "not nvgened", and a reload that renumbers each list on its own would
-      read a rule's copies back per family and the close as a deny-all rule.
-      source: Security Configuration Guide: Access Control Lists, Cisco IOS
-      XE Release 3E, "IP Access List Entry Sequence Numbering" ("If you enter
-      an entry that matches an already existing entry (except for the
-      sequence number), then no changes are made."; "If you enter a sequence
-      number that is already present, the following error message is
-      generated: Duplicate sequence number."; `ip access-list resequence
+      by its number (descending). A held closing entry the new list does not
+      keep at 2147483647 (the caller's rules hold a deny-all, or a resequence
+      moved it) is removed first, another entry being held (the implicit deny
+      stands in for it); where the close is wanted and not held there, it is
+      added as soon as no held deny-all would make it a duplicate: first, or
+      right after the last such entry is removed. The list holds an entry
+      after every line, and a packet meets the held or the new verdict (a
+      mixed moment), never neither. Where no number is free between two kept
+      entries of an IPv4 list, `ip access-list resequence` runs first (sent
+      even when nothing else changes in that list, the binding's other lists
+      being numbered from it) and the numbers are computed from it. For IPv6
+      the same rules (placement by `sequence N`, removal by `no sequence N`,
+      the duplicate rules) are inferred, the keyword is written leading where
+      the syntax prints it trailing, and no IPv6 resequence is documented
+      (the IPv6 Command Reference pages `permit (IPv6)` and `deny (IPv6)`
+      could not be opened). Unverified, and never sent by the driver: which
+      rule wins when an entry both matches a held entry and stands at a held
+      number, and whether `no <n>` for a number the list does not hold is
+      accepted. source: Security Configuration Guide: Access Control Lists,
+      Cisco IOS XE Release 3E, "IP Access List Entry Sequence Numbering" ("If
+      you enter an entry that matches an already existing entry (except for
+      the sequence number), then no changes are made."; "If you enter a
+      sequence number that is already present, the following error message
+      is generated: Duplicate sequence number."; `ip access-list resequence
       access-list-name starting-sequence-number increment`; "Use the no
       sequence-number command to delete an entry"); Cisco IOS IPv6
       Configuration Guide, 15.2S, "IPv6 Access Control Lists" (`permit` and
@@ -2391,23 +2422,45 @@ one lands with this entry (§12 M38):
       jump.
     - `AccessLists.set_acl` — a list is rebuilt in place on that call (`no ip
       access-list …` / `no ipv6 access-list …`, then rebuilt under the same
-      name while bound) where (1) the entries it keeps would change their
-      relative order (nothing documented reorders entries in place); (2) an
-      IPv6 list has no free number between two kept entries (no IPv6
-      resequence is documented); (3) a kept rule's copies would need
-      different numbers in the binding's lists (an IPv4 list resequenced while
-      its IPv6 twin keeps entries, or lists held by another writer), the IPv6
-      list, or the later service's, giving way; (4) the list holds a remark
-      or an entry the driver never writes, or a new rule carries a remark,
-      unless the list already holds the new list exactly; (5) the list holds
-      only the closing entry and the caller's rules hold a deny-all; (6) the
-      list's show and running-configuration reads disagree on its entries.
-      The binding then points at a missing or partial list for a moment, and
-      a missing list passes every packet. source: Security Command Reference
+      name while bound) where, and only where, one of eight reasons holds:
+      (1) the list is held as the other kind (standard or extended); (2) the
+      list's show and running-configuration reads disagree on its entries;
+      (3) the list holds a remark or an entry the driver never writes, or a
+      new rule carries a remark, and the list does not already hold the new
+      list exactly; (4) the entries the list keeps would change their
+      relative order; (5) an entry other than the closing deny-all is held at
+      2147483647; (6) an in-place edit would leave the list with no entry for
+      a moment; (7) a kept rule's copies stand at different numbers, or out
+      of order, across the binding's lists (an IPv4 list resequenced while
+      its IPv6 twin keeps entries, lists written by another writer, kept
+      entries in order within each list but not across them), the IPv6 list,
+      or the later service's, giving way; (8) no number is free between two
+      kept entries of an IPv6 list, or of an IPv4 list already resequenced on
+      that call. Reason (6) covers a dropped deny-all that is the list's only
+      entry while the close is wanted, and a held close removed first with
+      nothing else held (the close and a deny-all are one entry under the
+      duplicate rule, so the close cannot go in first). Nothing documented
+      reorders entries in place, and no IPv6 resequence is documented. The
+      binding then points at a missing or partial list for a moment, and a
+      missing list passes every packet. source: Security Command Reference
       D-L, `ip access-group` ("If the specified access list does not exist,
       all packets are passed"); "Commented IP Access List Entries" (a remark
-      goes before or after an entry; no sequence number is stated for it).
-      Each case and what would close it: §6 "Method grain", `AccessLists`.
+      goes before or after an entry; no sequence number is stated for it);
+      "IP Access List Entry Sequence Numbering" ("An interface with an empty
+      access list applied to it permits all traffic."). Each reason and what
+      would close it: §6 "Method grain", `AccessLists`.
+    - `AccessLists.set_acl` — an IPv4 list's sequence numbers do not survive
+      a reload: they are "not nvgened" and revert to the default start and
+      increment, 10 apart, each list on its own. Until the next replace a
+      rule in both families may read back once per family, and the close
+      (then at a low number) reads back as a deny-all rule. The first replace
+      after it moves the close back to 2147483647 in place and rebuilds a
+      list whose rule copies no longer share their twin's numbers (reason 7)
+      or that holds only the close and gets nothing else (reason 6). Whether
+      an IPv6 list's numbers survive a reload is unverified (the IPv6 guide
+      says nothing; the driver treats it as an IPv4 list). source: "IP Access
+      List Entry Sequence Numbering" ("Sequence numbers are not nvgened.
+      That is, the sequence numbers themselves are not saved.").
     - `AccessLists.set_acl` — a rule identical to an earlier one in the same
       list (its comment aside) is not written: the device would make no
       change for it, and it never decides a packet (first match wins); the
