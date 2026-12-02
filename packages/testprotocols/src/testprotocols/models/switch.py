@@ -203,7 +203,8 @@ class BindingSource(StrEnum):
 class SwitchPort:
     """A switchport — the first-class object of a switch.
 
-    A family that cannot isolate a port refuses ``isolated=True`` per value
+    A family that cannot isolate a port refuses ``isolated=True`` per value, and a family
+    with no voice VLAN on a port refuses a ``voice_vlan`` the same way
     (``docs/archetypes/README.md``, "Per-value refusal").
     """
 
@@ -238,12 +239,7 @@ class StpPortConfig:
 
 @dataclass
 class LinkAggregationGroup:
-    """A link-aggregation group (LAG) by member ports + mode.
-
-    Where the family names a group by a numbered form of its own (an aggregate
-    interface or a group number), a *name* not in that form is refused per value
-    (``docs/archetypes/README.md``, "Per-value refusal").
-    """
+    """A link-aggregation group (LAG) by member ports + mode."""
 
     name: str
     member_ports: list[str]

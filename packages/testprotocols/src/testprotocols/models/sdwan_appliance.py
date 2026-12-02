@@ -842,7 +842,7 @@ class UplinkSelectionRule:
     breached. With ``performance_class=None`` the preference is static —
     failover occurs only on uplink loss.
 
-    A match or a performance class the family cannot express is refused per value
+    A performance class the family cannot express is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
     name, a written *name* is dropped, the driver states the loss, and the read names
     each rule by its position.

@@ -3,8 +3,8 @@
 Defines the abstract contract for configuring where a device sends its syslog
 streams and which log roles each destination receives. Small and generic — any
 networked device with remote logging can satisfy it. The SD-WAN appliance, switch,
-managed router and CPE gateway archetypes compose it, as do host devices that forward
-their own syslog stream.
+managed router and CPE gateway archetypes compose it, as do the traffic controller and
+the QoE client.
 
 In scope: read/replace the syslog-server list.
 
