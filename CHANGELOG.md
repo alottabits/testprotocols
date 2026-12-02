@@ -662,7 +662,8 @@ their tags and PR history.
   the new names on it; a consumer test asserting the released calls builds its fake with
   `spec=`. Migration: pass the typed options.
   An old-name driver still receives the released call, in the protocol's signature as
-  0.13.0 fixed it.
+  0.13.0 fixed it; `read_tcpdump`'s `display_filter` reaches it as `-Y "<filter>"` with `\`
+  and `"` escaped by a backslash, so a string comparison reads back whole.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
 
 #### Deprecated

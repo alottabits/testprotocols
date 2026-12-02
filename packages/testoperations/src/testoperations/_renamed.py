@@ -359,10 +359,16 @@ def start_session(
 def legacy_decoder_args(display_filter: str | None, fields: Sequence[str]) -> str:
     """The structured decode options as the released ``tshark_read_pcap`` argument text; the
     *fields* contract (each field at its first occurrence, tab-separated) is pinned with
-    ``-E occurrence=f -E separator=/t``."""
+    ``-E occurrence=f -E separator=/t``.
+
+    The released helper splices the argument text into its tshark command line, so
+    *display_filter* goes inside double quotes with ``\\`` and ``"`` escaped by a backslash:
+    a shell and a POSIX ``shlex`` split both read it back as the filter (a string
+    comparison such as ``http.host == "example.com"`` included)."""
     parts: list[str] = []
     if display_filter is not None:
-        parts.append(f'-Y "{display_filter}"')
+        quoted = display_filter.replace("\\", "\\\\").replace('"', '\\"')
+        parts.append(f'-Y "{quoted}"')
     if fields:
         parts.append("-T fields " + " ".join(f"-e {name}" for name in fields))
         parts.append("-E occurrence=f -E separator=/t")

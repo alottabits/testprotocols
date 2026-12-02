@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import warnings
 from collections.abc import Mapping, Sequence
 from typing import cast
@@ -131,6 +132,24 @@ def test_read_tcpdump_reads_with_the_new_name_or_the_released_arguments() -> Non
             ("x.pcap", '-Y "udp" -T fields -e frame.len -E occurrence=f -E separator=/t', True),
         )
     ]
+
+
+@pytest.mark.parametrize(
+    "display_filter",
+    [
+        'http.host == "example.com"',
+        'frame contains "a\\\\b" and udp',
+        'http.user_agent contains "say \\"hi\\""',
+    ],
+)
+def test_read_tcpdump_quotes_a_string_comparison_for_the_released_argument_text(
+    display_filter: str,
+) -> None:
+    old = _Old()
+    read_tcpdump(cast(PcapCapture, old), "x.pcap", display_filter=display_filter)
+    ((_, (_, args, _)),) = old.calls
+    assert isinstance(args, str)
+    assert shlex.split(args) == ["-Y", display_filter]
 
 
 def test_read_tcpdump_opts_warns_at_the_caller_and_reads_through_the_released_name() -> None:
