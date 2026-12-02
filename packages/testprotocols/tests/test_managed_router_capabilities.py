@@ -178,6 +178,26 @@ def test_add_server_refuses_only_a_registered_name() -> None:
     assert "a device that reserves a name" in doc
 
 
+def test_add_server_refuses_an_accounting_port_on_a_tacacs_entry() -> None:
+    doc = " ".join((AaaClient.add_server.__doc__ or "").split())
+    assert (
+        "An *acct_port* given with ``AaaProtocol.TACACS_PLUS`` raises ValueError before any I/O."
+        in doc
+    )
+
+
+def test_update_server_states_the_ports_across_a_protocol_change() -> None:
+    doc = " ".join((AaaClient.update_server.__doc__ or "").split())
+    assert (
+        "A *protocol* change without *port* sets the new protocol's default port "
+        "(``AaaProtocol.default_port``), not the held one." in doc
+    )
+    assert (
+        "An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None), "
+        "and an *acct_port* given for a TACACS+ entry raises ValueError before any write." in doc
+    )
+
+
 def test_aaa_server_config_states_the_resolved_port_and_tacacs_accounting() -> None:
     doc = AaaServerConfig.__doc__ or ""
     assert "resolved" in doc
@@ -196,7 +216,7 @@ def test_software_image_is_a_frozen_record() -> None:
     assert dataclasses.is_dataclass(SoftwareImage)
     assert SoftwareImage.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
     with pytest.raises(dataclasses.FrozenInstanceError):
-        setattr(SoftwareImage("img-1", "17.9.4"), "running", True)  # noqa: B010  # the frozen setter is what is tested
+        setattr(SoftwareImage("img-1", "17.9.4"), "running", True)
 
 
 def test_list_images_is_the_read_the_image_writes_verify_against() -> None:

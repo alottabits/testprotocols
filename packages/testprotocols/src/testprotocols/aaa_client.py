@@ -38,7 +38,9 @@ class AaaClient(Protocol):
         (``AaaProtocol.default_port``), and reads return the resolved port.
         *acct_port* is the RADIUS accounting port, or None to disable
         accounting on this server; for TACACS+ it is None (see
-        ``AaaServerConfig``). A protocol the device does not support raises
+        ``AaaServerConfig``). An *acct_port* given with
+        ``AaaProtocol.TACACS_PLUS`` raises ValueError before any I/O. A protocol the device
+        does not support raises
         unsupported-capability. Raises ValueError if *name* is already
         registered. Any other name is accepted (``operator_login.LocalAccounts``
         never equals a server name); a device that reserves a name, such as
@@ -69,6 +71,11 @@ class AaaClient(Protocol):
 
         Only fields passed (non-None) are changed. Raises KeyError if *name*
         is not registered.
+
+        A *protocol* change without *port* sets the new protocol's default port
+        (``AaaProtocol.default_port``), not the held one. An entry changed to TACACS+ drops its
+        held accounting port (``acct_port`` reads None), and an *acct_port* given for a TACACS+
+        entry raises ValueError before any write.
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry

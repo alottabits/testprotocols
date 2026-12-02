@@ -75,8 +75,17 @@ their tags and PR history.
   `testprotocols.aaa_client:AaaClient`, whose `add_server` and `update_server` take
   `protocol: AaaProtocol` (`RADIUS` by default), whose `add_server` `port` defaults to `None`
   (the protocol's default port), and whose `list_servers` / `get_server` return
-  `AaaServerConfig` (the same class as `RadiusServerConfig`). Migration: accept `protocol` and
-  refuse one the device lacks.
+  `AaaServerConfig` (the same class as `RadiusServerConfig`). A *protocol* change in
+  `update_server` without `port` sets the new protocol's default port, not the held one; an
+  entry changed to TACACS+ drops its accounting port, and an `acct_port` given for a TACACS+
+  entry raises `ValueError` (before any I/O in `add_server`, before any write in
+  `update_server`). Migration: accept `protocol` and refuse one the device lacks; change
+  `add_server`'s `port` to `int | None = None` and resolve `None` to the protocol's default
+  port (`AaaProtocol.default_port`: 1812 for RADIUS, 49 for TACACS+), and return the resolved
+  port from `list_servers` and `get_server`; in `update_server`, write the new protocol's
+  default port on a protocol change without `port` and no accounting port on a change to
+  TACACS+; refuse an `acct_port` for a TACACS+ entry. A driver that keeps the released
+  `port: int = 1812` registers a TACACS+ server on the RADIUS port.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35; PR #66.
 - **protocol members** `testprotocols.pcap_capture:PcapCapture.start_capture(interface, output_file="pkt_capture.pcap", capture_filter: CaptureFilter | None = None) -> str`,
   `stop_capture(process_id)` and
