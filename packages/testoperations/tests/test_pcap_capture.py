@@ -147,8 +147,10 @@ def test_read_tcpdump_quotes_a_string_comparison_for_the_released_argument_text(
 ) -> None:
     old = _Old()
     read_tcpdump(cast(PcapCapture, old), "x.pcap", display_filter=display_filter)
-    ((_, (_, args, _)),) = old.calls
-    assert isinstance(args, str)
+    ((name, call),) = old.calls
+    assert name == "tshark_read_pcap"
+    assert isinstance(call, tuple)
+    args = cast(tuple[str, str, bool], call)[1]
     assert shlex.split(args) == ["-Y", display_filter]
 
 
