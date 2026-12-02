@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-02 |
 | Use case | `—` (maintainer-originated, no consumer use-case id) — one shape for each concept the four verified archetype sets share, so that a consumer migrates once and a driver author finds one rule |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Scope
@@ -189,7 +189,13 @@ virtual router) return `None`. `testoperations` reads no `DeviceInfo`.
   FortiOS and MikroTik RouterOS print burned-in addresses per port only; Fortinet's own
   description of `Permanent_HWaddr` is an address "programmed by the NIC manufacturer",
   and RouterOS also runs on x86 hardware of other makers, which is why step 3 is limited
-  to the vendor's own hardware. Virtual routers (Cisco Catalyst 8000V, Juniper vSRX,
+  to the vendor's own hardware. No Fortinet statement was found that its hardware's port
+  addresses carry Fortinet's own OUI, so the step-3 source of the FortiGate column and
+  the FortiOS router family is unverified. One Fortinet example points that way: the
+  community tech tip "Verifying physical and HA Virtual MAC addresses of FortiGate
+  interfaces" shows a standalone unit's `Permanent_HWaddr` as `00:09:0F:85:AD:8B`,
+  inside the IEEE MA-L block `00-09-0F` assigned to Fortinet; an example is not a
+  statement. Virtual routers (Cisco Catalyst 8000V, Juniper vSRX,
   MikroTik CHR, FortiGate-VM) take their addresses from the hypervisor.
 - `hardware_version` is read on 16 columns, `None` on 15, raising on 1; it needs no change.
 
@@ -216,8 +222,11 @@ lines.
 - `LinkHealthReport.loss_percent: float` to `float | None` (no sample);
   `route_installed` and `sla_compliant: bool` to `bool | None` (the plane publishes no
   such flag or verdict).
-- `RedundancyGroup.virtual_ip` and `interface: str` to `str | None` (a group that prints
-  no address; a pair whose standby member holds none).
+- `RedundancyGroup.virtual_ip` and `interface: str` to `str | None`. On a read, `None` is
+  a group that prints no address, or a pair whose standby member holds none. On a write
+  (`GatewayRedundancy.set_group`), `None` writes a group holding no virtual address, or
+  no interface, where the family can hold one, and is refused per value elsewhere (rule
+  i). Until removal the empty text carries both meanings.
 - `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards`, `tx_discards: int = 0` to
   `int | None = None` (no counter of that kind).
 - `OspfConfig.router_id: str` to `str | None` (`""` today and `None` later: the device
@@ -266,14 +275,15 @@ closes the 2026-10-23 `loss_percent`, 2026-10-24 `PortStatusEntry` and 2026-10-2
 - `RedundancyGroup` by `GatewayRedundancy` (`L3Switch`, `ManagedRouterDevice`; the 7 L3
   switch columns and the 8 router families).
 - `PortStatusEntry` by `PortStatus` (`L2Switch` on 14 columns, `CpeGatewayDevice`,
-  `ManagedRouterDevice` on 8); no count was taken of the gateway families' counters.
+  `ManagedRouterDevice` on 8); 2 of the 5 gateway families fill `0` for counters they do
+  not read (Neutrality evidence).
 - `OspfConfig` by `Ospf` (`L3Switch`, `ManagedRouterDevice`; the 7 L3 switch columns and
   the 8 router families).
 - `EventLogEntry` by `DeviceHealth.read_log_entries` (`CpeGatewayDevice`,
   `ManagedRouterDevice`; 5 gateway and 8 router families) and the released
   `DeviceManagement` (`CpeDevice`, itself deprecated).
 
-Drivers change nothing in 0.14.0 beyond the two alignments noted under "Reference
+Drivers change nothing in 0.14.0 beyond the three alignments noted under "Reference
 implementations". The one switch column that refuses a written router id refuses a
 non-empty one per value, as today. `testoperations` reads none of the five records.
 
@@ -291,7 +301,12 @@ non-empty one per value, as today. `testoperations` reads none of the five recor
   Catalyst 9200L and 9300, receive discards; TP-Link Omada SG3452P, discards). Among the
   router families, 2 of 8 publish no discard counter (HPE Comware 7, Fortinet FortiOS), 3
   print drops where the model asks for discards (Juniper Junos OS, MikroTik RouterOS,
-  Cisco IOS-XE) and 3 print discards (Ekinops OneOS6, Nokia SR OS, Huawei VRP).
+  Cisco IOS-XE) and fill the discard counters from those drops (Junos OS and RouterOS
+  with a stated loss, IOS-XE without one), and 3 print discards (Ekinops OneOS6, Nokia
+  SR OS, Huawei VRP). Among the gateway families, 2 of 5 read all four counters from
+  published discard and error statistics (prplOS, RDK-B); OpenWrt reads the errors and
+  fills the discard counters from its drop counters; FRITZ!OS publishes no error or
+  discard counter and MikroTik RouterOS's driver reads none, both filling `0`.
 - `OspfConfig.router_id`: `""` read where no router id is held on all 8 router families
   and on 5 switch columns (Meraki MS355 by design, Aruba CX 6300, Arista CCS-720XP,
   Catalyst 9300, Juniper EX4400); FortiSwitch 400 prints `0.0.0.0` for the same absence;
@@ -321,7 +336,10 @@ states both.
 
 **Mechanism**: defaulted field
 A new field with a default on a released record: existing drivers and readers are
-unchanged. No lower rung fits (the record has no field for a point in time).
+unchanged. No lower rung fits: the record has no field for a point in time, and rung 1
+(a driver filling `uptime_seconds` from the published boot time) fails because the boot
+time is the observation a reboot test compares, and a derived duration depends on a clock
+the plane does not publish.
 
 **Placement**: promote (maintainer change) — `testprotocols.models` (`wan_edge.py`);
 `GAPS.md` 2026-06-11 ("appliance health / online capability") gains an update: the
@@ -353,14 +371,20 @@ driver picks one by its own convention.
   addresses, mirroring `InterfaceDhcpConfig.relay_targets`. `RELAY` with an empty list is
   a caller error (rule ii).
 - `VlanConfig.interface: str | None = None`, the parent interface the VLAN is bound to,
-  where the plane binds one; `None` is the driver's default LAN interface, which the
-  driver states. A family that cannot bind the given interface refuses it per value.
+  where the plane binds one. On a write, `None` is the driver's default LAN interface,
+  which the driver states; a family that cannot bind the given interface refuses it per
+  value. On a read, it is the name of the interface the plane binds, the default one
+  included, and `None` only where the plane binds none. A VLAN written with
+  `interface=None` therefore reads back with the default interface's name: the docstring
+  states this normalisation.
 - No test needs either field yet; the item is admitted at rung 3 only, as a field the
   findings name, and the maintainer chose to keep it.
 
 **Mechanism**: defaulted field
-Two new fields with defaults on a released record: existing drivers and callers are
-unchanged. No lower rung fits (the record has no field for either value).
+Two new fields with defaults on a released record: existing drivers and readers are
+unchanged, and a caller changes only where it passes `RELAY` with no relay targets, which
+moves from `NotSupportedError` to `ValueError` (rule ii; a *Changed* changelog line). No
+lower rung fits (the record has no field for either value).
 
 **Placement**: promote (maintainer change) — `testprotocols.models`
 (`sdwan_appliance.py`).
@@ -398,7 +422,9 @@ loss.
 - The vocabulary rule, stated once in the docstring in place of "``ISIS`` / ``RIP`` grow
   on evidence": a member is admitted where families of at least two vendors, in at least
   two archetype sets, print it, and it names a routing protocol or a route kind, not the
-  source the forwarding table took the route from.
+  source the forwarding table took the route from. The released `CONNECTED` and `LOCAL`
+  are route kinds (a route to an attached subnet; a route to an address the device
+  holds), so the rule leaves them as they are.
 - Under it `ISIS`, `RIP` and `AGGREGATE` are in. Not added, each staying `UNKNOWN`: EIGRP,
   printed by one vendor's families only (the `GAPS.md` 2026-09-28 entry on proprietary
   IGPs stands, "never a neutral contract"); kernel routes, printed by several vendors but
@@ -454,14 +480,18 @@ for off, so the same fact has two forms across sets.
 - New member `StpMode.OFF = "off"`: spanning tree disabled. `SpanningTree.get_mode`
   reads it where the plane shows spanning tree off; `set_mode(StpMode.OFF)` disables it
   where the plane can, and is refused per value (rule i) where the plane has no off form.
+  A family whose `get_mode` cannot report `StpMode.OFF` refuses `set_mode(StpMode.OFF)`
+  per value too, so no column accepts a write its paired read cannot show.
 - `BridgeConfig.stp_mode`: on a write (`L2Bridge.create_bridge`), `StpMode.OFF` disables
   spanning tree on the bridge and `None` leaves the family's default as the device sets
   it; on a read, `None` is "not reported". Four sentences on `main` say `None` is off and
   change in the `feat:` PR, which adds `OFF`: the `BridgeConfig` docstring and the
   `L2Bridge.get_bridge` docstring (unreleased, amended in place), and the CPE gateway
   design document's two "`None` = off" sentences.
-- `StpMode`'s docstring "Seeded in full" becomes "grows on evidence", under the rule P5
-  states.
+- `StpMode`'s docstring states its own vocabulary: the IEEE modes (802.1D, 802.1w,
+  802.1s) plus `OFF`, closed by the contract, with `UNKNOWN` for a mode the driver cannot
+  classify. "Seeded in full" stays; the enum does not grow on evidence, and P5's rule,
+  worded for routes, does not apply to it.
 
 **Mechanism**: extend
 A new member of a released enum and a new accepted input of the released write
@@ -479,8 +509,9 @@ unreleased contract (changelog row rewritten, no deprecation).
 
 **Affected**: `SpanningTree`, composed by `L2Switch` (14 switch columns); `L2Bridge`,
 composed by `CpeGatewayDevice` (5 gateway families). Reference drivers: `get_mode` reads
-`OFF` on the 9 switch columns that show an off state; 2 columns have no off mode in their
-read and 3 cannot reach `get_mode`, and stay as they are; 2 gateway families map their
+`OFF` on the 9 switch columns that show an off state; the 2 columns with no off form in
+their read refuse `set_mode(StpMode.OFF)` per value; the 3 that cannot reach `get_mode`
+stay as they are; 2 gateway families map their
 off state from `None` to `OFF`, and the other 3, which have no spanning-tree parameter,
 keep `None` with its new meaning. `testoperations` reads neither `BridgeConfig` nor
 `StpMode`.
@@ -509,12 +540,17 @@ failure-outcome sentence `set_dscp_cos_map` carries cannot be observed. `set_rul
 
 - `get_trust_mode(self, port: str) -> QosTrustMode`: the trust mode on *port*, as
   `set_trust_mode` sets it.
+- `set_dscp_cos_map` replaces, as its released docstring says ("Replace the DSCP->CoS
+  map"), and its docstring now says what that means: a DSCP value absent from *mapping*
+  returns to the device default. A family that can only merge says so with a `lossy:`
+  line. The reference drivers that write the map replace it today.
 - `get_dscp_cos_map(self) -> dict[int, int]`: the whole DSCP-to-CoS table the device
-  holds, one entry per DSCP value 0 to 63, defaults included. A write of some keys
-  followed by the read shows those keys changed and the others as the device holds them;
-  the docstring states this normalisation, so a test compares on the keys it wrote. The
+  holds, one entry per DSCP value 0 to 63, defaults included. After a write, the keys
+  written read as written and every other key reads the device default (or, on a family
+  that states a merge, the value it held); the docstring states this normalisation. The
   read returns the shape the released write takes; retyping the write's `dict` would be a
-  rung-5 change of its own and is not proposed.
+  rung-5 change of its own and is not proposed. Should the map ever be retyped to a
+  record, both members change together, as one rung-5 change.
 - Each raises `NotSupportedError` where the family publishes no such read, as every
   released docstring words it. A family that holds a DSCP-to-queue table rather than a
   DSCP-to-CoS map raises it from `get_dscp_cos_map` (per-method unsupported); its write
@@ -760,9 +796,10 @@ that describes a contract change (the design deltas of P1, the CPE gateway desig
   with their alias and class rows, the staged lifecycle, the capture surface and the
   `AaaClient.update_server` secret rule were reviewed on PR #66 and are 0.14.0 content as
   they stand.
-- No vocabulary growth or retype argued from one family: an enum member follows the rule
-  P5 states (families of at least two vendors in at least two archetype sets, naming a
-  routing protocol or route kind), and a field or member is argued on the families of the
+- No vocabulary growth or retype argued from one family: a member of `RouteOrigin`
+  follows the rule P5 states (families of at least two vendors in at least two archetype
+  sets, naming a routing protocol or route kind); `StpMode` is closed by the contract
+  (P6) and gains only `OFF`; and a field or member is argued on the families of the
   set that composes its capability (so P3 and P4 rest on the appliance families and P8 on
   the switch columns alone).
 - P7, and the `RouteEntry` and NAT `uplink` half of P2: done in PR #66 (above).
@@ -792,8 +829,8 @@ the `feat:` PR):
   address fields, decided when a consumer test needs IPv6 on one of these members).
 - `BgpNeighbor` hold time, keepalive and multi-hop (an appliance family that requires
   them; no other set's model carries them; defaulted fields on a test).
-- The contracts name `NotSupportedError`, which `testprotocols` does not define: one line,
-  out of scope here.
+- The contracts name `NotSupportedError` and the no-acknowledgement error (rule iv),
+  neither of which `testprotocols` defines: one line covering both, out of scope here.
 
 Closed by an item: 2026-10-17 `SwitchQos` paired reads (P8); 2026-10-22
 `EventLogEntry.hostname` (its trigger met), 2026-10-23 `loss_percent` and 2026-10-24
@@ -812,6 +849,13 @@ proposal resolves are marked so, and `conformance` runs the corpus pinned to the
 branch's head. The four public verification records are not rewritten; each gains one
 dated paragraph naming the items that changed its cells.
 
+The new and changed writes keep the plugin driver shape (`docs/archetypes/README.md`, "The
+reference corpus"): `ApplianceVlans.set_vlan` with the new fields (P4),
+`SpanningTree.set_mode(StpMode.OFF)` and `L2Bridge.create_bridge` with
+`stp_mode=StpMode.OFF` (P6), and the writes P8 pairs with reads each acknowledge the call.
+Each checks the device's immediate response, raises on a rejection, requires a published
+positive acknowledgement, and reads no state back after the write.
+
 The corpus also aligns where its drivers differ today, without a contract change; the
 `feat:` PR carries the sentences these alignments meet:
 
@@ -826,7 +870,11 @@ The corpus also aligns where its drivers differ today, without a contract change
   values that the gateway, switch and router drivers apply, ported to the appliance
   drivers.
 - `GatewayRedundancy`: one router family reports the last virtual address it reads; it
-  reports the first, as the others do.
+  reports the first, as the others do. On `set_group`, a driver that passes an empty
+  virtual address or interface into the device's command today, or refuses it where its
+  family can hold a group without one, aligns to P2's write rule: a group holding none
+  where the family can, a per-value refusal elsewhere. The `feat:` PR carries that
+  sentence with the P2 docstrings.
 - `OspfConfig.router_id`: the one switch column that prints an all-zero address for "no
   router id" reports `""`, the sentinel P2 announces.
 - `EventLogEntry.hostname`: the 2 gateway families and 4 router families whose drivers
@@ -839,7 +887,8 @@ The corpus also aligns where its drivers differ today, without a contract change
   gateway and managed-router rows already unreleased and every item above. P2 adds
   *Deprecated* entries and register rows; P1 (amended), P6 (the new `set_mode` input),
   P8 and P10 are *Breaking for driver authors*; P3, P4 and P5 are *Added*; P5 and P6 add
-  *Consumer action* rows for exhaustive matches; P9 is *Changed*. An unreleased row this
+  *Consumer action* rows for exhaustive matches; P9 is *Changed*, and so is P4's `RELAY`
+with no relay targets, now a `ValueError` where it was `NotSupportedError`. An unreleased row this
   proposal overtakes is amended in place, never doubled. The `feat:` PR is the last
   contract PR before the release PR.
 - The removal release is the first release 6 months after 0.14.0; its date is set when
@@ -881,3 +930,153 @@ the drafter's reading; the maintainer confirmed all four on 2026-12-02, as writt
    and `pid` at once. This proposal narrows it to `cpu_time`: no reviewed family prints a
    process row without a process id, so the no-period exception's first condition does
    not hold for `pid`.
+
+## Round 2 — response to conditions
+
+Every item above is revised in place. The maintainer agreed the resolutions on 2026-12-02.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P2) | On `GatewayRedundancy.set_group`, `None` in `virtual_ip` or `interface` writes a group holding no virtual address, or no interface, where the family can hold one, and is refused per value elsewhere (rule i); the read meaning is kept beside it. Until removal the empty text carries both meanings. The reference drivers align before the `feat:` PR merges. | P2 Proposed design; "Reference implementations and verification" |
+| C2 (P3) | Mechanism states why rung 1 fails: the boot time is the observation a reboot test compares, and a derived duration depends on a clock the plane does not publish. | P3 Mechanism |
+| C3 (P4) | On a read, `VlanConfig.interface` is the name of the interface the plane binds, the default one included, and `None` only where the plane binds none; a VLAN written with `interface=None` reads back with the default interface's name, stated as the normalisation. | P4 Proposed design |
+| C4 (P6) | A family whose `get_mode` cannot report `StpMode.OFF` refuses `set_mode(StpMode.OFF)` per value; Affected says the 2 switch columns with no off form in their read refuse it. | P6 Proposed design, Affected |
+| C5 (P6) | `StpMode`'s docstring states its own vocabulary: the IEEE modes plus `OFF`, closed by the contract; "Seeded in full" stays and the pointer to P5's rule is removed. "Not proposed" no longer applies P5's rule to every enum. | P6 Proposed design; "Not proposed" |
+| C6 (P4, P6, P8) | The commitment is stated: each new or changed write acknowledges the call (checks the immediate response, raises on a rejection, requires a published positive acknowledgement, reads no state back), citing `docs/archetypes/README.md`, "The reference corpus". | "Reference implementations and verification" |
+| C7 (P8) | `set_dscp_cos_map` replaces: a DSCP value absent from *mapping* returns to the device default; a family that can only merge says so with a `lossy:` line. The `get_dscp_cos_map` sentence agrees. | P8 Proposed design |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P8) | One sentence: a later retype of the map to a record changes both members together, as one rung-5 change. | P8 Proposed design |
+| N2 (P1) | No vendor statement was found that the vendor's hardware carries its own OUI on its port addresses; the Neutrality evidence says the step-3 source of that column is unverified and cites one vendor example output inside the vendor's IEEE block, as an example only. | P1 Neutrality evidence |
+| N3 (P2) | The gateway families' counters are stated (2 of 5 read all four; one fills discards from drops; 2 fill `0`), and the three router families that print drops fill the discard counters from them. | P2 Affected, Neutrality evidence |
+| N4 (P4) | `RELAY` with no relay targets moving from `NotSupportedError` to `ValueError` gets a *Changed* line; the Mechanism no longer says callers are unchanged. | P4 Mechanism; "Release and migration" |
+| N5 (rules) | The `GAPS.md` line covers the no-acknowledgement error as well as `NotSupportedError`. | "Not proposed", opened in `GAPS.md` |
+| N6 (P5) | One clause names `CONNECTED` and `LOCAL` as route kinds, which the rule leaves as they are. | P5 Proposed design |
+
+---
+
+## Review response (testprotocols review team, 2026-12-02)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | Reopens the router and CPE gateway `DeviceInfo` decision explicitly, with new evidence; unreleased members amended in place |
+| P2 | accept with conditions | yes | Announced narrowing follows the `RouteEntry` / `L3Rule` precedent; `RedundancyGroup` is also a write input and the meaning of `None` on `set_group` is not stated (C1) |
+| P3 | accept with conditions | yes | The defaulted field is sound, but the rung-1 derivation (uptime from boot time) is ruled out without a reason (C2) |
+| P4 | accept with conditions | yes | Rung 3 fits and mirrors `InterfaceDhcpConfig.relay_targets`; the read-side meaning of `VlanConfig.interface` is unstated (C3); corpus shape (C6) |
+| P5 | accept | yes | `extend` of an enum that is open by its docstring, with a stated admission rule; counts meet the rule |
+| P6 | accept with conditions | yes | `OFF` is a closed contract state; `set_mode(OFF)` is unverifiable on columns whose read has no off form (C4); the `StpMode` docstring cites a routing-only rule (C5); corpus shape (C6) |
+| P8 | accept with conditions | yes | Closes a recorded Q8 gap at the core threshold (9/14, 10/14); what happens to unwritten DSCP keys on a write is unstated (C7); corpus shape (C6) |
+| P9 | accept | yes | Module move with re-exports; no contract change |
+| P10 | accept | yes | Both conditions of the no-period exception hold for `cpu_time` and are argued; `pid` correctly left alone |
+
+### 0. Neutrality
+
+Met. No organisation, customer, site, host, address, person or ticket identifiers appear. Every vendor and product name sits inside a **Neutrality evidence** block (P1, P2, P3, P4, P5, P6, P8, P9, P10). Need, Proposed design, Affected, the rules section and the confirmed points stay vendor-free. The use case is `—` (maintainer-originated), which the README allows. The PR adds only `docs/proposals/2026-12-02-harmonisation.md`, which matches the `proposal` kind.
+
+### 1. Recorded decisions
+
+- **P1** reopens two recorded decisions and says so: `managed-router-protocol-design.md` §6, the `DeviceInfo` paragraph (raise for `manufacturer` / `serial_number`), and §8, the identity note (`oui` is `None` on all eight). It also reopens `cpe-gateway-protocol-design.md` §6 (column 2 raises both properties). The new evidence is argued explicitly: a maintainer ruling on what `oui` means; three router families print an address their vendor calls base or chassis; and the members are unreleased (`CHANGELOG.md` [Unreleased], the `DeviceInfo` row). The router design's own overturn clause named a different trigger (a test, sourced from the test-bed inventory). The item says it overturns the decision "on other grounds" and records a dated design delta in both documents in the `feat:` PR. That is an explicit reopening, not a silent one. Met.
+- **P2** follows the recorded announced-narrowing form (`DEPRECATIONS.md`: the `NatRule` / `L3Rule` cidr rows, `LinkStatus.ip_address`, the `RouteEntry` row from PR #66). The `EventLogEntry.hostname` trigger in `GAPS.md` 2026-10-22 is quoted and shown to be met (the router composes `DeviceHealth`). Met.
+- **P5** replaces the `RouteOrigin` docstring's "grow on evidence" with a stated rule. EIGRP stays excluded, in line with `GAPS.md` 2026-09-28 (proprietary IGPs). Met.
+- **P6** amends unreleased `BridgeConfig` / `L2Bridge.get_bridge` sentences and the CPE gateway design's two "`None` = off" sentences in the `feat:` PR. Met.
+- **P10** uses the recorded no-period exception (`precise-types-design.md`, "The no-period exception"). It updates that document's "The one instance" sentence. Met.
+- **P3, P4, P8, P9**: no recorded decision is reopened. P8 implements `GAPS.md` 2026-10-17 as recorded.
+- **Release section.** Holding the 0.13.0 rows past their earliest removal (2027-04-15) is consistent with "Removal not before …". It reopens nothing.
+
+### 2. Vendor and tool neutrality
+
+Each item is argued on the ratified family list of the archetype set that composes its capability: CPE gateway (5), SD-WAN appliance (5), managed switches (14 columns), managed router (8). It never borrows another domain's list. I checked the counts the verdicts hinge on against the corpus matrices (reference corpus commit af73a20), and they match:
+- `SwitchQos.set_trust_mode` is supported on 9 of 14 switch columns and `set_dscp_cos_map` on 11 of 14. That gives 10 of 14 for the map read once the one DSCP-to-queue column refuses per method.
+- `SpanningTree.get_mode` is reachable on 11 of 14 columns (9 show off, 2 do not).
+- `read_running_processes` is supported on 3 of 8 router families and 3 of 5 gateway families.
+
+Gap noted (N3): P2's `PortStatusEntry` evidence takes no count of the gateway families' counters. The narrowing only widens what a reader accepts, so the missing count cannot change the decision.
+
+### 3. Placement ladder walked
+
+- **P1**: amends unreleased members (rung 5 `extend`, rewritten in place). No lower rung applies, because the return types themselves change. Met.
+- **P2**: rung 5 `deprecate` (announced narrowing). The item weighs the no-period exception and declines it with a reason. Met.
+- **P3**: rung 3 (defaulted field). **Not met as written**: "No lower rung fits (the record has no field for a point in time)" does not test rung 1. On rung 1, a driver derives `uptime_seconds` from the published boot time and a current time. The item forbids that derivation ("never computes one from the other with its own clock") but gives no reason. → C2.
+- **P4**: rung 3. Rung 1 fails because a driver cannot know relay targets or a parent interface the caller did not pass. Met. The new `ValueError` for `RELAY` with no targets changes a released caller's error type (N4).
+- **P5, P6**: rung 5 `extend` (new enum members; for P6 also a new accepted input of a released write, filed under *Breaking for driver authors*). A defaulted field cannot add an enum value. Met.
+- **P8**: rung 5 `extend` (two mandatory members with a `NotSupportedError` stub as the migration line). No rename, no `testoperations` caller (`testoperations` calls no `SwitchQos` member). Met.
+- **P9**: rung 2 (reuse), with the defining module moved and re-exported. Met.
+- **P10**: rung 5 retype under the no-period exception. A twin field or a rename-then-reclaim is argued not to keep the released form usable. Met.
+
+### 4. Correct home
+
+Every item is a `testprotocols` contract change, or text in `docs/archetypes/README.md` and docstrings. No logic enters `testprotocols`: every check P4 and rule ii ask for is raised by the driver. `testoperations` gains only the `pairs` sentence. Met.
+
+### 5. Overlap with capability protocols
+
+- **P3**: `DeviceHealth.get_seconds_uptime` carries the duration for the gateway and router sets. `SdwanApplianceDevice` does not compose `DeviceHealth`, and the item leaves that open in `GAPS.md` 2026-06-11. No overlap.
+- **P4**: `SdwanApplianceDevice` composes neither `RoutedInterfaces` nor `InterfaceDhcp` (`devices/sdwan.py`), so `VlanConfig.interface` and `relay_targets` duplicate no member of the composing archetype.
+- **P6**: `CpeGatewayDevice` does not compose `SpanningTree`, and `StpPortConfig` has no enable field. Spanning-tree off is written by `SpanningTree.set_mode` on the switches and by `BridgeConfig.stp_mode` on the gateway: one writer per archetype.
+- **P8, P9**: no overlap.
+
+### 6. Overlap with operations
+
+None. `testoperations` reads no `DeviceInfo`, `RouteOrigin`, `StpMode`, `BridgeConfig`, `ProcessInfo` or any P2 record. `testoperations.homing` takes a `VlanConfig` and constructs none, so it is unaffected by P4.
+
+### 7. One consumer, and why now
+
+- **Substitute accepted.** For P1, P2, P5, P6, P8 and P10, I accepted the archetype-core substitute: the ratified family lists, the sourced matrices and the reference corpus. For P3 and P4, I accepted neutrality evidence across the appliance list (3 of 5 publish a boot time; 5 of 5 refuse `RELAY` for want of targets, 4 hold one). P4 says plainly that no test needs it yet and that the maintainer kept it; I accept that on the evidence. P9 makes no contract change, so no substitute is needed.
+- **Corpus impact.**
+  - P8 is at the core threshold: 9 of 14 for the trust read, 10 of 14 for the map read. The managed-switch design records no trigger families.
+  - P6's `OFF` is readable on 9 of 14 switch columns and mapped on 2 of 5 gateway families.
+  - P10 brings 2 more router families to `read_running_processes`.
+  - P1 touches all 32 columns.
+
+  The proposal already commits every reference driver before the `feat:` PR merges. C6 adds the corpus shape for the items with changed writes.
+
+### 8. Every write verifiable
+
+- **P4 `ApplianceVlans.set_vlan`**: the paired read is `get_vlan` / `list_vlans`, which return `VlanConfig` with both new fields. The write meaning of `interface=None` is stated (the driver's default LAN interface). The read meaning is not: does a read of a VLAN bound to the default interface report that interface's name or `None`? A test that writes `None` cannot tell what to compare. → C3.
+- **P6 `SpanningTree.set_mode(StpMode.OFF)`**: the paired read is `get_mode`. On the 2 switch columns whose mode read selects only among running modes, `get_mode` cannot report `OFF`. The item says those columns "stay as they are" but does not say whether `set_mode(OFF)` is refused there. If it is accepted, the write has no paired read. → C4.
+- **P6 `L2Bridge.create_bridge`**: the paired read is `get_bridge`. `OFF` reads back as `OFF`, and `None` reads as "not reported". Met.
+- **P8 `set_trust_mode` / `set_dscp_cos_map`**: the new reads are the paired reads. On the DSCP-to-queue column, the map write keeps a stated loss and no read, which is stated. For a partial mapping, the read side says unwritten keys appear "as the device holds them". But the released write says "Replace the DSCP->CoS map" and does not say whether keys absent from the mapping keep their value or return to the device default. That is a normalisation on a write, so it must be stated. → C7.
+- **P2 `GatewayRedundancy.set_group`**: `RedundancyGroup` is the input of `set_group` as well as the output of `get_group` / `list_groups`. The announced `virtual_ip: str | None` and `interface: str | None` state only read meanings. At removal, `set_group(RedundancyGroup(virtual_ip=None, …))` becomes a legal call with no stated outcome. → C1. `Ospf.set_ospf_config` is covered: its docstring already gives the write meaning of an empty `router_id` (the device chooses), and P2 carries it to `None`.
+- No member text promises the resulting state or asks for a read-back. Members judged: `set_vlan`, `set_mode`, `create_bridge`, `set_trust_mode`, `set_dscp_cos_map`, `set_group`, `set_ospf_config`.
+
+### 9. Precise types
+
+- **New and changed types:** `str | None` (P1, P2), `bool | None` / `float | None` / `int | None` (P2), `datetime | None` (P3), `list[str]` / `str | None` (P4), enum members (P5, P6), `QosTrustMode` (P8), `timedelta | None` (P10). Each absence meaning is stated, except the two named in C1 and C3.
+- `get_dscp_cos_map` returns `dict[int, int]`. That mirrors the released write and is argued; a `dict` record is against the letter of question 9 (N1).
+- No `Any`, `object` or free-form closed-set `str` is added.
+
+### 10. Proportionality
+
+Settled per vocabulary:
+- `RouteOrigin` (P5) is **open** by its released docstring. P5 replaces "grow on evidence" with an explicit admission rule. There is no `OTHER` and no raw companion; `UNKNOWN` predates this item. Proportionate. A reader that matches exhaustively is told statically to handle three members.
+- `StpMode.OFF` (P6) is a **closed** state the contract defines, so the enum form is proportionate. After the change, a driver that reads off as `UNKNOWN` is distinguishable from one that cannot classify.
+- P1's six-upper-case-hex `oui` form is stated in the docstring with no validator (C1, C5 of `precise-types-design.md` respected). P3's timezone-awareness is likewise a docstring constraint (C5).
+- P2 keeps released annotations through the period, with no transition code (C1). P10 is the recorded exception, with no runtime code.
+- No item adds runtime code to `testprotocols`. All items: `yes`.
+
+### 11. Method grain
+
+- **P6 `set_mode`.** Atomic: one global mode change. Orthogonal: no other member of `L2Switch` writes spanning-tree enablement (`StpPortConfig` holds guard, edge, cost and priority only). Covered: 9 of 14 columns can show the end state; the rest refuse per value (subject to C4). No finding beyond C4.
+- **P6 `create_bridge`.** The `stp_mode` part is the only writer of bridge spanning tree on `CpeGatewayDevice`. No finding.
+- **P4 `set_vlan`.** The parent-interface binding is written by no other member that `SdwanApplianceDevice` composes, so the member stays whole. No finding.
+- **P8.** Reads only; no finding.
+
+### Conditions
+
+- C1 (P2): In the `RedundancyGroup` `Deprecated:` sentence, state what `None` in `virtual_ip` and `interface` means on `GatewayRedundancy.set_group`, not only on a read. Either it is a caller error (rule ii), or it writes a group holding no address / no interface where a family can hold one, refused per value elsewhere. Then the narrowed input has a stated outcome, as the `L3Rule.src_cidr` row states "`None` unconstrained" for its write side.
+- C2 (P3): Under **Mechanism**, state why rung 1 fails: why a driver should not fill `uptime_seconds` from the published boot time. For example, the boot time is the observation a reboot test compares, and a derived duration depends on a clock the plane does not publish. Without that sentence, the "never computes one from the other" rule in the docstring has no recorded reason.
+- C3 (P4): State the read meaning of `VlanConfig.interface`. Say whether `get_vlan` reports the name of the interface the plane binds, including the default one, or `None` for the driver's default. Say what a VLAN written with `interface=None` reads back as, so that a test comparing write and read knows the normalisation.
+- C4 (P6): State in the `set_mode` sentence that a family whose `get_mode` cannot report `StpMode.OFF` refuses `set_mode(StpMode.OFF)` per value (rule i). Then no column accepts a write its paired read cannot show. The item's Affected line for the 2 switch columns with no off form in their read should say they refuse it.
+- C5 (P6): Do not point `StpMode`'s docstring at "the rule P5 states". That rule admits a member only where it "names a routing protocol or a route kind", which no spanning-tree member can meet. Either state `StpMode`'s own vocabulary in its docstring (the IEEE modes plus `OFF`, closed by the contract), or state a growth rule worded for spanning-tree modes.
+- C6 (P4, P6, P8): The companion reference implementations required before the `feat:` PR merges have the plugin driver shape. Each write (`set_vlan` with the new fields, `set_mode(OFF)`, `create_bridge` with `stp_mode=OFF`) acknowledges the call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after the write (`docs/archetypes/README.md`, "The reference corpus").
+- C7 (P8): State on `set_dscp_cos_map` (and in the `get_dscp_cos_map` sentence) what happens to DSCP values absent from *mapping*: either they return to the device default ("replace") or they keep their held value ("merge"). If this is a per-family fact, say it is stated by the driver with a `lossy:` line. "The others as the device holds them" leaves the test unable to predict the read.
+
+### Notes
+
+- N1 (P8): `get_dscp_cos_map -> dict[int, int]` keeps the released write's shape, which is a fair reason. Question 9 prefers a record over a `dict`; if the map is ever retyped, do both members together as one rung-5 change.
+- N2 (P1): Step 3 cites Fortinet's description of `Permanent_HWaddr` as "programmed by the NIC manufacturer" to justify the vendor-hardware limit. On the vendor's own hardware, the same sentence leaves open whether the OUI is the vendor's or the NIC chip maker's. A citation that the vendor's hardware carries its own OUI would make step 3 firmer for the FortiGate column.
+- N3 (P2): `PortStatusEntry` lists no count of the gateway families' counters. The three router families that print drops rather than discards should say in the matrix whether they fill the discard counters from drops or leave the sentinel.
+- N4 (P4): "existing drivers and callers are unchanged" is not quite true. A caller that passes `RELAY` with no targets moves from `NotSupportedError` to `ValueError`. That is harmless, since no family accepts `RELAY`, but worth a *Changed* line.
+- N5 (rules): Rule iv names "the no-acknowledgement error", which, like `NotSupportedError`, `testprotocols` does not define. Consider widening the new `GAPS.md` line on `NotSupportedError` to cover both.
+- N6 (P5): The exclusion of kernel routes rests on the rule's second clause ("not the source the forwarding table took the route from"). `CONNECTED` and `LOCAL` could be read the same way; one clause naming them as route kinds would pre-empt the question.
+
