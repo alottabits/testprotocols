@@ -361,14 +361,14 @@ def legacy_decoder_args(display_filter: str | None, fields: Sequence[str]) -> st
     *fields* contract (each field at its first occurrence, tab-separated) is pinned with
     ``-E occurrence=f -E separator=/t``.
 
-    The released helper splices the argument text into its tshark command line, so
-    *display_filter* goes inside double quotes with ``\\`` and ``"`` escaped by a backslash:
-    a shell and a POSIX ``shlex`` split both read it back as the filter (a string
-    comparison such as ``http.host == "example.com"`` included)."""
+    The released helpers splice the argument text into a tshark command line that a POSIX
+    shell reads, so *display_filter* goes inside single quotes, each ``'`` in it written
+    ``'\\''``: the shell (interactive or not) and a POSIX ``shlex`` split read it back as the
+    filter, with nothing expanded (``"``, ``\\``, ``$``, a backtick and ``!`` included)."""
     parts: list[str] = []
     if display_filter is not None:
-        quoted = display_filter.replace("\\", "\\\\").replace('"', '\\"')
-        parts.append(f'-Y "{quoted}"')
+        quoted = display_filter.replace("'", "'\\''")
+        parts.append(f"-Y '{quoted}'")
     if fields:
         parts.append("-T fields " + " ".join(f"-e {name}" for name in fields))
         parts.append("-E occurrence=f -E separator=/t")

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shlex
+import shutil
+import subprocess
 import warnings
 from collections.abc import Mapping, Sequence
 from typing import cast
@@ -129,29 +132,59 @@ def test_read_tcpdump_reads_with_the_new_name_or_the_released_arguments() -> Non
     assert old.calls == [
         (
             "tshark_read_pcap",
-            ("x.pcap", '-Y "udp" -T fields -e frame.len -E occurrence=f -E separator=/t', True),
+            ("x.pcap", "-Y 'udp' -T fields -e frame.len -E occurrence=f -E separator=/t", True),
         )
     ]
 
 
-@pytest.mark.parametrize(
-    "display_filter",
-    [
-        'http.host == "example.com"',
-        'frame contains "a\\\\b" and udp',
-        'http.user_agent contains "say \\"hi\\""',
-    ],
-)
-def test_read_tcpdump_quotes_a_string_comparison_for_the_released_argument_text(
-    display_filter: str,
-) -> None:
+_FILTERS_A_SHELL_WOULD_REWRITE = [
+    'http.host == "example.com"',
+    'frame contains "it\'s"',
+    'http.host == "a$HOME"',
+    'frame contains "x`id`"',
+    "udp && !dns",
+    'frame contains "a\\\\b" and udp',
+    'http.user_agent contains "say \\"hi\\""',
+]
+
+
+def _released_argument_text(display_filter: str) -> str:
     old = _Old()
     read_tcpdump(cast(PcapCapture, old), "x.pcap", display_filter=display_filter)
     ((name, call),) = old.calls
     assert name == "tshark_read_pcap"
     assert isinstance(call, tuple)
-    args = cast(tuple[str, str, bool], call)[1]
+    return cast(tuple[str, str, bool], call)[1]
+
+
+def _printed_words(shell: list[str], stdin: str | None = None) -> list[str]:
+    """The words *shell* prints, one per ``printf '%s\\0'`` argument."""
+    env = {"PATH": os.environ.get("PATH", ""), "HISTFILE": "/dev/null", "HOME": "/nonexistent"}
+    result = subprocess.run(
+        shell, input=stdin, capture_output=True, text=True, timeout=10, check=False, env=env
+    )
+    return result.stdout.split("\0")[:-1]
+
+
+@pytest.mark.parametrize("display_filter", _FILTERS_A_SHELL_WOULD_REWRITE)
+def test_read_tcpdump_single_quotes_the_filter_for_the_released_argument_text(
+    display_filter: str,
+) -> None:
+    args = _released_argument_text(display_filter)
     assert shlex.split(args) == ["-Y", display_filter]
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
+@pytest.mark.parametrize("display_filter", _FILTERS_A_SHELL_WOULD_REWRITE)
+def test_a_shell_reads_the_released_argument_text_back_as_the_filter(
+    display_filter: str,
+) -> None:
+    # The released ``tshark_read_pcap`` helpers splice the argument text into a command line
+    # sent to a shell: ``$``, a backtick and (in an interactive shell) ``!`` must not expand.
+    line = "printf '%s\\0' " + _released_argument_text(display_filter)
+    assert _printed_words(["bash", "-c", line]) == ["-Y", display_filter]
+    interactive = ["bash", "--norc", "--noprofile", "-i"]
+    assert _printed_words(interactive, stdin=line + "\n") == ["-Y", display_filter]
 
 
 def test_read_tcpdump_opts_warns_at_the_caller_and_reads_through_the_released_name() -> None:

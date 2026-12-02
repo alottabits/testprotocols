@@ -121,7 +121,7 @@ class TestFilterConstruction:
         observe_flow_dscp(pcap, "north0", {"governed": UDP_FLOW}, window_s=0)
         args = pcap.tshark_read_pcap.call_args.kwargs["additional_args"]
         assert args == (
-            '-Y "ip.dst==192.0.2.9 and ip.src==198.51.100.7 and udp and udp.dstport==5401"'
+            "-Y 'ip.dst==192.0.2.9 and ip.src==198.51.100.7 and udp and udp.dstport==5401'"
             " -T fields -e ip.dsfield.dscp -e ipv6.tclass.dscp -e frame.protocols"
             " -E occurrence=f -E separator=/t"
         )

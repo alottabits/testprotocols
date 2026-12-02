@@ -212,7 +212,7 @@ class TestReadFields:
         pcap = _old_pcap("1200\n")
         read_fields(pcap, "/tmp/x.pcap", [FieldRead("udp", ("frame.len",))])
         assert pcap.tshark_read_pcap.call_args.kwargs["additional_args"] == (
-            '-Y "udp" -T fields -e frame.len -E occurrence=f -E separator=/t'
+            "-Y 'udp' -T fields -e frame.len -E occurrence=f -E separator=/t"
         )
 
     def test_capture_file_removed_on_the_last_read_only(self) -> None:
