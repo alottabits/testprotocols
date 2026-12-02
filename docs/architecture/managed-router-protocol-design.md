@@ -5614,7 +5614,7 @@ charter operations).
     what a rejected step leaves: the held entry after a rejected first line;
     the new entry as far as written, possibly without its key, beside the
     held one after a rejected later line; both after a rejected removal. The
-    name is then listed twice, its RADIUS entry first, and removing the
+    name is then listed twice, the complete entry first, and removing the
     server removes both. A device that refuses one name for both objects
     rejects the first line, and the change never succeeds there (§6
     `AaaClient`). OneOS6, with one definition per host and protocol, removes
@@ -5641,7 +5641,7 @@ charter operations).
     kept entry. The edit now never sends a kept entry again: it adds new
     entries at free numbers between their neighbours', removes dropped
     entries by number, resequences an IPv4 list only where no number is
-    free, and rebuilds the list in the six recorded cases (§6
+    free, and rebuilds the list in the eight recorded cases (§6
     `AccessLists`, §8). The FortiOS driver's deprecated `start_tcpdump` now
     raises `ValueError` for an `additional_filters` expression or a
     non-integer port, which the capture entry has no field for; that is a
@@ -5672,8 +5672,18 @@ charter operations).
     The IOS XE 17.x pages, the IPv6 Command Reference, the FortiOS REST API
     reference, the SR OS MD-CLI and Classic CLI references, the VRP capture
     reference and the Data Book section stay with the maintainer.
-  - The §8 lists now hold 504 lines (IOS-XE 60, VRP 62, OneOS6 78, Junos OS
-    62, SR OS 52, Comware 67, FortiOS 67, RouterOS 56) and 17 failure
+  - A last sync with the reference drivers added the IOS-XE edit's per-line
+    guarantee (after every line a packet meets the held or the new verdict,
+    and a list is never empty; where it would be, the list is rebuilt), the
+    eight recorded rebuild reasons in place of six, a planned IPv4
+    resequence always sent, and the IPv4 reload as a `lossy:` line; the reads
+    after a rejected protocol change on IOS-XE, VRP and Comware (the name
+    read twice, the complete entry first, an exception to one entry per name
+    that the `update_server` failure-outcome paragraph now states); and the
+    FortiOS read with `rm_pcap`, which removes the capture after a failed
+    download or decode too.
+  - The §8 lists now hold 506 lines (IOS-XE 61, VRP 62, OneOS6 78, Junos OS
+    62, SR OS 52, Comware 67, FortiOS 68, RouterOS 56) and 17 failure
     outcomes, counted by script. No grade, manifest Outcome or placement
     changes beyond the text of row M95; Status stays `verified`.
 
