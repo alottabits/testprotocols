@@ -110,6 +110,62 @@ class TestCaptureSharedWindow:
         two.stop_capture.assert_called_once()
         three.stop_capture.assert_called_once()
 
+    def test_the_later_stop_errors_ride_on_the_first_as_notes(self) -> None:
+        one, two, three = _pcap(), _pcap(), _pcap()
+        one.stop_capture.side_effect = RuntimeError("first stop refused")
+        two.stop_capture.side_effect = RuntimeError("second stop refused")
+        three.stop_capture.side_effect = OSError("third stop refused")
+        with pytest.raises(RuntimeError, match="first stop refused") as raised:
+            capture_shared_window(
+                [
+                    CaptureSpec(one, "n0", "/tmp/a.pcap"),
+                    CaptureSpec(two, "n0", "/tmp/b.pcap"),
+                    CaptureSpec(three, "n0", "/tmp/c.pcap"),
+                ],
+                window_s=0,
+            )
+        notes = raised.value.__notes__
+        assert len(notes) == 2
+        assert "second stop refused" in notes[0]
+        assert "third stop refused" in notes[1]
+
+    def test_an_interrupted_stop_does_not_skip_the_remaining_stops(self) -> None:
+        one, two = _pcap(), _pcap()
+        one.stop_capture.side_effect = KeyboardInterrupt
+        with pytest.raises(KeyboardInterrupt):
+            capture_shared_window(
+                [CaptureSpec(one, "n0", "/tmp/a.pcap"), CaptureSpec(two, "n0", "/tmp/b.pcap")],
+                window_s=0,
+            )
+        two.stop_capture.assert_called_once()
+
+    def test_an_interrupted_stop_outranks_an_ordinary_stop_error(self) -> None:
+        one, two = _pcap(), _pcap()
+        one.stop_capture.side_effect = RuntimeError("stop refused")
+        two.stop_capture.side_effect = KeyboardInterrupt
+        with pytest.raises(KeyboardInterrupt) as interrupted:
+            capture_shared_window(
+                [CaptureSpec(one, "n0", "/tmp/a.pcap"), CaptureSpec(two, "n0", "/tmp/b.pcap")],
+                window_s=0,
+            )
+        assert any("stop refused" in note for note in interrupted.value.__notes__)
+
+    def test_an_interrupted_stop_outranks_a_failed_start_and_carries_it(self) -> None:
+        one, two = _pcap(), _pcap()
+        one.start_capture.return_value = "p1"
+        one.stop_capture.side_effect = KeyboardInterrupt
+        two.start_capture.side_effect = RuntimeError("start refused")
+        with (
+            patch("testoperations._capture.time.sleep"),
+            pytest.raises(KeyboardInterrupt) as interrupted,
+        ):
+            capture_shared_window(
+                [CaptureSpec(one, "n0", "/tmp/a.pcap"), CaptureSpec(two, "n0", "/tmp/b.pcap")],
+                window_s=1,
+            )
+        assert any("start refused" in note for note in interrupted.value.__notes__)
+        assert isinstance(interrupted.value.__context__, RuntimeError)
+
     def test_a_stop_error_does_not_mask_the_interrupted_wait(self) -> None:
         one, two = _pcap(), _pcap()
         one.stop_capture.side_effect = RuntimeError("stop refused")

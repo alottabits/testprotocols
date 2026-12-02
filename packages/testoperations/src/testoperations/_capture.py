@@ -48,9 +48,16 @@ def capture_shared_window(
     before another starts, so every file describes the same observation
     window. Every started capture is stopped on every exit: a start that
     raises stops the captures started before it, an interrupted wait stops
-    them all, and every stop is attempted even when one raises. The first
-    error is raised after the stops: the failed start or the interrupted wait
-    (a stop error then rides on it as a note), else the first failed stop.
+    them all, and every stop is attempted even when one raises, a
+    ``KeyboardInterrupt`` or other ``BaseException`` included (an interrupt
+    during the stops ends the stop it interrupts, not the ones after it).
+
+    One error is raised after the stops, and every other error rides on it as
+    a note (``add_note``). It is the first in order — the failed start or the
+    interrupted wait, then the stops in start order — except that an error
+    that is not an ``Exception`` (a ``KeyboardInterrupt``, a ``SystemExit``)
+    outranks an ordinary one, so a stop interrupted after a failed start
+    raises the interrupt, carrying the start error as a note.
     """
     started: list[tuple[PcapCapture, str]] = []
     try:
@@ -58,23 +65,34 @@ def capture_shared_window(
             started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
         time.sleep(window_s)
     except BaseException as exc:
-        for stop_error in _stop_all(started):
-            exc.add_note(f"stopping a started capture also failed: {stop_error!r}")
-        raise
-    stop_errors = _stop_all(started)
-    if stop_errors:
-        raise stop_errors[0]
+        raised = _first_error([exc, *_stop_all(started)])
+        if raised is exc:
+            raise
+        raise raised from exc
+    errors = _stop_all(started)
+    if errors:
+        raise _first_error(errors)
 
 
-def _stop_all(started: Sequence[tuple[PcapCapture, str]]) -> list[Exception]:
+def _stop_all(started: Sequence[tuple[PcapCapture, str]]) -> list[BaseException]:
     """Stop every capture in *started*, attempting each; return the stop errors in order."""
-    errors: list[Exception] = []
+    errors: list[BaseException] = []
     for pcap, process_id in started:
         try:
             stop_capture_of(pcap)(process_id)
-        except Exception as exc:  # every stop is attempted; the caller raises the first
+        except BaseException as exc:  # every stop is attempted; the caller raises one
             errors.append(exc)
     return errors
+
+
+def _first_error(errors: Sequence[BaseException]) -> BaseException:
+    """The error to raise from *errors* (in order, at least one): the first that is not an
+    ``Exception``, else the first; every other error is added to it as a note."""
+    raised = next((error for error in errors if not isinstance(error, Exception)), errors[0])
+    for error in errors:
+        if error is not raised:
+            raised.add_note(f"the shared capture window also raised: {error!r}")
+    return raised
 
 
 def read_fields(
