@@ -1148,10 +1148,11 @@ VRP capture runs to its own bound (at most 300 s or 1000 packets, no early
 stop); SR OS needs classic-engine switching authorised in the operator's
 profile, and its capture mirrors the whole port; FortiOS filters a capture
 by its entry's host, port and protocol fields only (an IPv6 host is refused
-per value), keeps the entry until a read with `rm_pcap` removes it, even a
-read whose download or decode fails (a start
-rejected after the create leaves it, its id named in the error), and on
-7.0.x ends a capture at 4000 packets by default; RouterOS has one
+per value), keeps the entry until a read with `rm_pcap` removes it after a
+good decode (a refused download or a failed decode leaves it, so the read
+can be retried; a start rejected after the create leaves it, its id named
+in the error), and on 7.0.x ends a capture at 4000 packets by default;
+RouterOS has one
 sniffer, which stops at its file limit and writes PCAPNG from 7.20. The full
 list is in §8, lossy mappings.
 
@@ -4067,7 +4068,7 @@ one lands with this entry (§12 M38):
     - `PcapCapture.start_capture` — a start rejected after the entry was
       created leaves the entry on the unit (the driver puts nothing back); the
       error carries the entry's id in a note, and the output file maps to it,
-      so `read_capture(<id>, rm_pcap=True)` or a removal of the entry clears
+      so a DELETE of the entry (`/api/v2/cmdb/firewall/sniffer/<id>`) removes
       it.
     - `PcapCapture.start_capture` — the entry is created with the table's
       default `status enable`; the same table holds the one-arm sniffer
@@ -4081,20 +4082,17 @@ one lands with this entry (§12 M38):
       (7.4.1 prints no such field), and the bound on 7.2 and 7.4, if any, is
       unverified. source: FortiOS CLI Reference 7.0.11, `config firewall
       sniffer`.
-    - `PcapCapture.read_capture` — with `rm_pcap` the clear and the removal
-      run even when the download is refused or the decode fails, so the
-      capture is gone after a failed read: a display filter tshark rejects (a
-      typo) costs the capture; read without `rm_pcap` first where the filter
-      is in doubt. After a good decode, a refused clear or removal raises
-      naming its step: the decoded output is discarded, and after a refused
-      clear the entry is still removed, so the call costs both the capture
-      and its result.
-    - `PcapCapture.read_capture` (failure outcome) — each step is named on a
-      failure; with `rm_pcap` a refused download or a failed decode leaves
-      nothing on the unit, and its error is the call's. The removal is sent
-      after a refused clear too (the clear's error is the call's, the entry
-      gone); a removal refused leaves the entry, its results cleared unless
-      the clear was refused too.
+    - `PcapCapture.read_capture` — with `rm_pcap` the read stops at a failed
+      step and raises naming it, nothing put back: a refused download or a
+      failed decode leaves the results and the entry on the unit (the read
+      can be retried); after a good decode a refused clear leaves the results
+      and the entry, and a refused removal leaves the entry with its results
+      cleared, the decoded output not returned (the error's note names the
+      entry).
+    - `PcapCapture.read_capture` (failure outcome) — each step (download,
+      clear results, remove capture entry) is named on a failure, and
+      nothing is sent after it: the clear and the removal run only after a
+      good decode, and no removal follows a refused clear.
     - `PortStatus` — discards are not in the interface monitor (0); an
       administratively down interface reads DISABLED.
     - `PortStatus` — a duplex other than 1 (full) or 0 (half), or none, reads
