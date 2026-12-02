@@ -1677,6 +1677,11 @@ chains only: `FORWARD` maps to `FORWARD_L_Custom_Out`, `INPUT` and `OUTPUT`
 are per-value refusals on every chain member, the default policy is the
 custom level's one DefaultPolicy, rules take effect while the custom level
 is active, and no per-rule counter is published (both counter members raise).
+The staged image members go through the TR-181 `DeviceInfo.FirmwareImage`
+table and `BootFirmwareImage` (tr181-deviceinfo, §10 [45]): `rollback_image`
+undoes only a pending activation, setting the boot image back to the running
+one; with no activation pending it raises, since the model publishes no
+marker of the previously running image.
 The TR-069 route: `set_acs` / `get_acs` through `Device.ManagementServer.`
 (tr069-manager v1.31.3, §10 [51]: EnableCWMP, URL, Username,
 Password, PeriodicInformEnable, PeriodicInformInterval), one set per
@@ -2969,3 +2974,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `unverified:` lines; twenty-eight ◐ cells on column 4. Status refresh on
   `0d93772`: C1's remaining part, the §9 "Verification items" column-4 list
   (41) and total (111), completed (the commit after it).
+- **2026-12-02 — delta: the staged image members on column 1.** With the
+  managed-router design's staged members published on `DeviceLifecycle` (its
+  M26; M21 here), column 1 publishes staged images (the TR-181
+  `FirmwareImage` table) and its reference driver implements `list_images`,
+  `stage_image`, `activate_image` and `rollback_image`; columns 2 to 5 publish
+  none and raise `NotSupportedError` from the four. §8 column 1 records what
+  `rollback_image` does with and without a pending activation. No manifest
+  Outcome or placement changes.
