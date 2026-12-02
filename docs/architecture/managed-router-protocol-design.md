@@ -5644,34 +5644,35 @@ charter operations).
   The refreshed review on `de7f75e` approved on both legs with no
   conditions; its notes are folded here, together with the documentation
   spot-check the first review's archetype notes N1, N6 and N8 asked for.
-  - Code N1 (refreshed review): the `update_server` docstring states that
-    on a family where an update rewrites the entry (a protocol change; on
-    some families any change), the family carries the held secret into the
-    rewritten entry where it can and refuses per value an update given
-    without the secret where it cannot; the changelog duty says the same. A
-    family carries the secret where its sources document the printed
-    encrypted form and an input form for it, or where the input form is
-    undocumented but configurations carry that form as standard practice
-    and the family commits once (Junos OS, the input form unverified); where
-    a source contradicts the carry, or half of it is undocumented and the
-    rewrite is not atomic, the driver refuses per value. A protocol change
-    without the secret is refused on VRP in both directions (its manual says
-    a cipher text set for one feature is not used by another), on FortiOS in
-    both directions (the REST path documents neither the read form nor its
-    write-back), on IOS-XE from a held TACACS+ entry and on Comware from a
-    held RADIUS entry (the new scheme needs an authorization key the held one
-    never carried). Junos OS and SR OS rewrite the group on every update and
-    refuse any update without the secret when the held secret is not printed
-    in the form they carry (on Junos OS, every update on a unit with a master
-    password for configuration encryption); OneOS6 refuses a changed
-    address, port or protocol without the secret when the held key cannot be
-    read. IOS-XE from a held RADIUS entry, Comware from a held HWTACACS entry,
+  - Code N1 (refreshed review): the `update_server` docstring states that on a
+    family where an update rewrites the entry (a protocol change; on some
+    families any change), the family carries the held secret into the
+    rewritten entry where it can and refuses per value an update given without
+    the secret where it cannot; the changelog duty says the same. A family
+    carries the secret where its sources document the printed encrypted form
+    and an input form for it, or where the input form is undocumented but
+    configurations carry that form as standard practice and the family commits
+    once (Junos OS, the input form unverified); where a source contradicts the
+    carry, or half of it is undocumented and the rewrite is not atomic, the
+    driver refuses per value. A protocol change without the secret is refused
+    on VRP in both directions (its manual says a cipher text set for one
+    feature is not used by another), on FortiOS in both directions (the REST
+    path was read as documenting neither the read form nor its write-back;
+    superseded by the third review, below: FortiOS now carries the secret read
+    in plain), on IOS-XE from a held TACACS+ entry and on Comware from a held
+    RADIUS entry (the new scheme needs an authorization key the held one never
+    carried). Junos OS and SR OS rewrite the group on every update and refuse
+    any update without the secret when the held secret is not printed in the
+    form they carry (on Junos OS, every update on a unit with a master
+    password for configuration encryption); OneOS6 refuses a changed address,
+    port or protocol without the secret when the held key cannot be read.
+    IOS-XE from a held RADIUS entry, Comware from a held HWTACACS entry,
     OneOS6, Junos OS and SR OS carry the held secret in the form their
     configuration read prints. Row M95 and the §8 lines of the six families
-    concerned record it; Junos OS and SR OS gained their `update_server`
-    line in this fold. An earlier draft of this entry had VRP carrying the
-    secret and the lists at 495 lines; neither was published, and both are
-    superseded by this paragraph.
+    concerned record it; Junos OS and SR OS gained their `update_server` line
+    in this fold. An earlier draft of this entry had VRP carrying the secret
+    and the lists at 495 lines; neither was published, and both are superseded
+    by this paragraph.
   - On a protocol change IOS-XE, VRP and Comware write the other protocol's
     entry before removing the held one. Their *failure outcome* lines state
     what a rejected step leaves: the held entry after a rejected first line;
@@ -5758,6 +5759,47 @@ charter operations).
   - The reference drivers as this entry describes them are at reference
     corpus commit `8e60816`; the pin to this PR's new head follows it on the
     companion branch.
+
+  The third review ran on `ffc3ced` against the companion branch's pin
+  commit `c0ad43d` (its parent is `8e60816`). Code leg: approve, with notes
+  N1 and N2. Archetype leg: approve with conditions C1–C3, with notes N1
+  and N2. Folded:
+  - Archetype C1: the Fortinet Community tip the FortiOS `update_server`
+    line cited documents a plain-text read of the held secret
+    (`?plain-text-password=1` on `/api/v2/cmdb/user/radius/<name>` and
+    `…/user/tacacs+/<name>`), so the refusal's stated reason did not hold.
+    The driver now reads the held secret in plain and writes it into the
+    new entry, and refuses per value, before any write, only where that read
+    is refused or gives no plain value; the reply's field names and any
+    prerequisite of the read are unverified, and the delete-first window
+    stays (§6 `AaaClient`, §8 FortiOS, row M95 and its paragraph). The
+    families that refuse outright are now VRP in both directions, IOS-XE
+    from a held TACACS+ entry and Comware from a held RADIUS entry;
+    RouterOS refuses TACACS+ whole.
+  - Archetype C2: FortiOS `read_capture` with `rm_pcap` stops at the failed
+    step: the clear and the removal run only after a good decode, and no
+    removal follows a refused clear; a refused download or a failed decode
+    leaves the capture for a retry (§6 Limits, §8 FortiOS).
+  - Archetype C3: the IOS-XE planner tries four orders of the in-place
+    steps, so reason 6 fires only where no order keeps the list non-empty,
+    in two shapes (the new list the close alone, dropping a deny-all; the
+    close the only held entry, the first new entry a deny-all, no other
+    deny added); the "known needless window" is gone (§6 `AccessLists`,
+    §8 IOS-XE).
+  - Code N1 and archetype N1: the `update_server` failure-outcome
+    paragraph now says `get_server` returns the first entry `list_servers`
+    lists for a name held in both forms, true on IOS-XE, VRP and Comware
+    (the changelog duty says the same). Code N2: the docstring's refusal of
+    an update without the secret now says "before any write", as the
+    changelog duty does; both sentences are re-pinned by their tests.
+  - Archetype N2: the reference drivers of this fold are at reference
+    corpus commit `eb4e949`; `8e60816`, named above, is its ancestor
+    (through the pin commit `c0ad43d` the review read), and the companion
+    branch's next pin commit follows `eb4e949`.
+
+  The §8 lists still hold 507 lines and 17 failure outcomes, counted by
+  script. No grade, manifest Outcome or placement changes beyond the text of
+  row M95; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
