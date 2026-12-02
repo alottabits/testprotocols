@@ -1488,8 +1488,12 @@ Covered checks with no member change.
     unverified. A device that refuses it rejects the new entry's first line,
     the held entry stays, and the protocol change never succeeds on that
     device, with or without the secret. A rejection later in the sequence
-    leaves the name on both objects (the *failure outcome* line of each
-    family, §8).
+    leaves the name on both objects, an exception to one entry per name
+    that exists only after a rejected change: the name reads twice, the
+    complete entry (address and key printed) first and RADIUS first when
+    both are complete, `get_server` returns the complete entry, and
+    `remove_server` removes both (the contract's failure-outcome paragraph
+    of `update_server`; the *failure outcome* line of each family, §8).
   - [L3] A changed port or protocol on OneOS6 removes the held definition
     before writing the new one: the Data Book allows one definition per host
     and protocol, and a login method names its group by name alone, so
@@ -2329,10 +2333,14 @@ one lands with this entry (§12 M38):
       block as it was; a rejected later line of the new block (its address,
       port or key) leaves the new block as far as it was written, possibly
       without its key, beside the held one; a rejected removal leaves both
-      blocks. In the last two cases `list_servers` lists the name twice, its
-      RADIUS entry first, `get_server` returns that entry, `remove_server`
-      removes both, and `update_server` with the partial block's protocol
-      completes it and removes the other. That a `tacacs server` block is
+      blocks. In the last two cases the name is held by both objects, an
+      exception to one entry per name that exists only after a rejected
+      change: `list_servers` lists the name twice, the complete entry
+      (address and key printed) first, the held one when the new one was cut
+      short and RADIUS when both are complete; `get_server` returns that
+      entry, so it never hides the working one; `remove_server` removes both;
+      and `update_server` with the partial block's protocol completes it and
+      removes the other. That a `tacacs server` block is
       accepted under a name a `radius server` block holds, and the reverse,
       is unverified; were it refused, the new block's first line is rejected,
       the held block stays, and the protocol change never succeeds on that
@@ -2614,10 +2622,14 @@ one lands with this entry (§12 M38):
       held template as it was; a rejected later line of the new template (a
       server line or its `shared-key`) leaves the new template as far as it
       was written, possibly without its key, beside the held one; a rejected
-      removal leaves both templates. In the last two cases `list_servers`
-      lists the name twice, its RADIUS entry first, `get_server` returns that
-      entry, `remove_server` removes both, and `update_server` with the
-      partial template's protocol completes it and removes the other. That an
+      removal leaves both templates. In the last two cases the name is held
+      by both templates, an exception to one entry per name that exists only
+      after a rejected change: `list_servers` lists the name twice, the
+      complete entry (address and key printed) first, the held one when the
+      new one was cut short and RADIUS when both are complete; `get_server`
+      returns that entry, so it never hides the working one; `remove_server`
+      removes both; and `update_server` with the partial template's protocol
+      completes it and removes the other. That an
       HWTACACS template is accepted under a name a RADIUS template holds, and
       the reverse, is unverified (Command Reference §21.2.54 p.9770, §21.3.16
       p.9816 state neither); were it refused, the new template's first line
@@ -3516,10 +3528,14 @@ one lands with this entry (§12 M38):
       `key` line, whose carried key's acceptance by the other scheme is
       itself unverified) leaves the new scheme as far as it was written,
       possibly without its key, beside the held one; a rejected removal
-      leaves both schemes. In the last two cases `list_servers` lists the
-      name twice, its RADIUS entry first, `get_server` returns that entry,
-      `remove_server` removes both, and `update_server` with the partial
-      scheme's protocol completes it and removes the other. That an HWTACACS
+      leaves both schemes. In the last two cases the name is held by both
+      schemes, an exception to one entry per name that exists only after a
+      rejected change: `list_servers` lists the name twice, the complete
+      entry (address and key printed) first, the held one when the new one
+      was cut short and RADIUS when both are complete; `get_server` returns
+      that entry, so it never hides the working one; `remove_server` removes
+      both; and `update_server` with the partial scheme's protocol completes
+      it and removes the other. That an HWTACACS
       scheme is accepted under a name a RADIUS scheme holds, and the reverse,
       is unverified (Command Reference 02-AAA, `radius scheme` and `hwtacacs
       scheme`, state neither); were it refused, the new scheme's first line

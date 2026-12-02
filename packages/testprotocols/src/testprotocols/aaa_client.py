@@ -89,7 +89,9 @@ class AaaClient(Protocol):
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server *name* where the family commits atomically, otherwise the steps
-        applied before the rejection.
+        applied before the rejection. After a rejected *protocol* change, a family that writes the
+        new entry before removing the held one may hold *name* in both forms until it is removed or
+        rewritten: ``list_servers`` then lists *name* twice, and ``remove_server`` removes both.
         """
         ...
 

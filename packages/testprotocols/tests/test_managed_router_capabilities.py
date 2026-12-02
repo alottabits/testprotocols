@@ -213,6 +213,15 @@ def test_update_server_states_the_rewrite_that_needs_the_secret() -> None:
     )
 
 
+def test_update_server_states_the_name_held_in_both_forms_after_a_rejected_change() -> None:
+    doc = " ".join((AaaClient.update_server.__doc__ or "").split())
+    assert (
+        "After a rejected *protocol* change, a family that writes the new entry before removing "
+        "the held one may hold *name* in both forms until it is removed or rewritten: "
+        "``list_servers`` then lists *name* twice, and ``remove_server`` removes both." in doc
+    )
+
+
 def test_rollback_with_no_activation_pending_is_per_family() -> None:
     sentence = (
         "With no activation pending, what a rollback does is per family, as each archetype "
