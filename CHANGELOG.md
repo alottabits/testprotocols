@@ -674,19 +674,19 @@ their tags and PR history.
   An old-name driver still receives the released call, in the protocol's signature as
   0.13.0 fixed it; `read_tcpdump`'s `display_filter` reaches it as `-Y "<filter>"` with `\`
   and `"` escaped by a backslash, so a string comparison reads back whole.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37, M93; PR #66.
 
 #### Deprecated
 
 - **parameter** `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` — deprecated.
   Replacement: `capture_filter` (`CaptureFilter`); at removal `filters` goes. Earliest removal:
   the first release 6 months after the release that deprecates it.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M93;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
 - **parameter** `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments —
   deprecated. Replacement: `display_filter`, `fields`; at removal `opts` goes. Earliest removal:
   the first release 6 months after the release that deprecates it.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M93;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
 
 #### Fixed

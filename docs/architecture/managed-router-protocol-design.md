@@ -4063,7 +4063,7 @@ the reader that serves both forms:
 | Change | Rule | Old form | Reader |
 | --- | --- | --- | --- |
 | renamed capabilities (`NatRules`, `WanUplinks`, `AaaClient`) and `RadiusServerConfig` (M4, M5, M35) | rung 5 rename | plain alias `Old = New` (register kind `alias`) | — |
-| `PcapCapture` new names (`start_capture`, `stop_capture`, `read_capture`) and `CaptureFilter` (M37, M81) | shape 5 + C5 | old names `@deprecated` | the `testoperations` capture operations fall back to the old names |
+| `PcapCapture` new names (`start_capture`, `stop_capture`, `read_capture`) and `CaptureFilter` (M37, M81) | shape 5 + C5 | old names `@deprecated` | the `testoperations` capture operations fall back to the old names; their `filters` and `opts` give way to `capture_filter`, `display_filter` and `fields` (M93) |
 | `AclBinding`, `ManagementService` (M6), `LoginSource` (M36) | new, C4/C5 (a new type takes the bare `E`) | none (new on this design's PR) | — |
 | zone actions: `Zone`, `ZonePolicy` and the `FirewallZones` setters take `DefaultAction \| str` (M88, M89) | C4 | plain word stored as given | — |
 | `factory_reset` erases the configuration (M80) | docstring narrowing, effective at once (released signature) | `method` unchanged | — |
@@ -4728,7 +4728,9 @@ M69's `deprecate`, breaking at removal. Rows M76–M92 (2026-12-01) give a row t
 made earlier that the changelog cited by section: §6 QoS and §9 Precise types
 (M76–M90, under the precise-types rule) and the docstring sentences the
 write-outcome change of 2026-10-16 added to released writes (M91, M92); no
-decision changes.
+decision changes. Row M93 (2026-12-02) gives a row of its own to the
+`testoperations` capture-operation parameters the changelog had cited under
+M37, whose Symbol is the protocol rename alone; no decision changes.
 
 | Id | Kind | Symbol | Mechanism | Placement | Breaking | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -4823,6 +4825,7 @@ decision changes.
 | M90 | docstring | `testprotocols.models:DhcpOption`: an `INTEGER` value's width is fixed by its option code, and a driver refuses a value its device cannot carry (§9 "DHCP option values") | reuse | core | no | follows the precise-types rule (C1–C6 of `docs/architecture/precise-types-design.md`; §9); verified against the reference drivers, 2026-12-01 |
 | M91 | docstring | the failure outcome ("A write rejected at any step raises naming the step; the driver puts nothing back. …") on released writes that stated none: `Bgp.set_bgp_config`, `Ospf.set_ospf_config`, `GatewayRedundancy.set_group`, `LinkAggregation.set_group`, `InterfaceDhcp.set_interface_dhcp`, `RoutedInterfaces.set_interface`, `SiteToSiteVpn.set_vpn_config`, `FirewallZones.create_zone`, `add_zone_interface`, `set_zone_defaults` and `set_forwarding` | reuse | core | no | accepted (the write-outcome rule, review record 2026-10-16) |
 | M92 | docstring | the paired read's normalisation, one neutral sentence per member, on released writes: `Bgp.set_bgp_config`, `Ospf.set_ospf_config`, `LinkAggregation.set_group`, `NtpConfig.set_ntp_servers`, `SyslogConfig.set_syslog_servers`, `RoutedInterfaces.set_interface`, `SiteToSiteVpn.set_vpn_config`, `InterfaceDhcp.set_interface_dhcp` and `FirewallZones.create_zone`; `InterfaceDhcpConfig` and `get_interface_dhcp` state how the pool bounds compose with `network` (the bounds lie inside the pool's subnet, `ValueError` otherwise; `None` is that whole subnet) | reuse | core | no | accepted (the write-outcome rule, review record 2026-10-16); the pool-bounds sentence after the verification of 2026-12-01 |
+| M93 | testoperations change | `testoperations.pcap_capture:tcpdump(capture_filter)` and `read_tcpdump(display_filter, fields)`, keyword-only, the typed options the operations pass to M37's new names; `tcpdump(filters)` (a BPF `str`) and `read_tcpdump(opts)` (decoder arguments) deprecated for the period, warning at the caller and going through the released names; `DEPRECATIONS.md` rows | deprecate | core | no now; yes at removal | follows the precise-types rule (C1–C6 of `docs/architecture/precise-types-design.md`; §9); row added on the verification review's condition C3, 2026-12-02 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
