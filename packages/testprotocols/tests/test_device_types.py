@@ -21,6 +21,7 @@ from testprotocols.devices.client import (
 )
 from testprotocols.devices.cpe_gateway import CpeGatewayDevice
 from testprotocols.devices.infra import AcsDevice, ProvisionerDevice, TftpDevice
+from testprotocols.devices.router import ManagedRouterDevice
 from testprotocols.devices.sdwan import SdwanApplianceDevice, SdwanRouterDevice
 from testprotocols.devices.switch import L2Switch, L3Switch, L3SwitchRouted
 from testprotocols.devices.traffic import (
@@ -44,6 +45,7 @@ _ALL_ARCHETYPES = (
     L3Switch,
     L3SwitchRouted,
     LanClientDevice,
+    ManagedRouterDevice,
     ProvisionerDevice,
     QoeClientDevice,
     QoeMeasurementClientDevice,
@@ -87,6 +89,7 @@ def test_all_device_types_registered() -> None:
         "managed_switch_l2",
         "managed_switch_l3",
         "managed_switch_l3_routed",
+        "managed_router",
     }
     assert expected == set(all_device_types().keys())
 
@@ -656,3 +659,43 @@ def test_l3_switch_routed_excludes_host_substrate_levers() -> None:
         "wan_admin",
     ):
         assert host_lever not in actual, f"{host_lever} must not be on L3SwitchRouted"
+
+
+def test_managed_router_registered() -> None:
+    spec = get_device_type("managed_router")
+    assert isinstance(spec, DeviceTypeSpec)
+    assert spec.protocol is ManagedRouterDevice
+
+
+def test_managed_router_aggregates_expected_capabilities() -> None:
+    expected = {
+        "device_name",
+        "device_type",
+        "interfaces",
+        "routing_read",
+        "static_routes",
+        "ospf",
+        "bgp",
+        "nat",
+        "acl",
+        "firewall_zones",
+        "traffic_shaping",
+        "vpn",
+        "interface_dhcp",
+        "dhcp_client",
+        "fhrp",
+        "network_probe",
+        "pcap",
+        "ntp",
+        "syslog",
+        "discovery",
+        "info",
+        "ownership",
+        "port_status",
+        "link_aggregation",
+        "device_lifecycle",
+        "health",
+        "aaa",
+        "operator_login",
+    }
+    assert protocol_attrs(ManagedRouterDevice) == expected

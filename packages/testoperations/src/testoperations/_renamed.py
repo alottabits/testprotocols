@@ -14,9 +14,11 @@ against the contracts with the type checkers.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol, cast
 
 from testprotocols.models import (
+    CaptureFilter,
     IperfProcess,
     IpFamily,
     TransientEvent,
@@ -245,3 +247,142 @@ def inject(
         inject_new(event, duration_ms)
         return
     inject_transient_of(driver)(event.event_name, duration_ms, **released_kwargs)
+
+
+# --- PcapCapture: start_tcpdump / stop_tcpdump / tshark_read_pcap -> start_capture / ... ---
+
+
+class StartCapture(Protocol):
+    """``PcapCapture.start_capture``: the new name's shape."""
+
+    def __call__(
+        self, interface: str, output_file: str = ..., capture_filter: CaptureFilter | None = ...
+    ) -> str: ...
+
+
+class StartTcpdump(Protocol):
+    """``PcapCapture.start_tcpdump``: the old name, with the arguments the operations pass."""
+
+    def __call__(
+        self,
+        interface: str,
+        port: str | None,
+        output_file: str = ...,
+        *,
+        additional_filters: str | None = ...,
+    ) -> str: ...
+
+
+class StopCapture(Protocol):
+    """``PcapCapture.stop_capture`` and ``stop_tcpdump``: one shape under both names."""
+
+    def __call__(self, process_id: str) -> None: ...
+
+
+class ReadCapture(Protocol):
+    """``PcapCapture.read_capture``: the new name's shape."""
+
+    def __call__(
+        self,
+        fname: str,
+        *,
+        display_filter: str | None = ...,
+        fields: Sequence[str] = ...,
+        timeout: int = ...,
+        rm_pcap: bool = ...,
+    ) -> str: ...
+
+
+class TsharkReadPcap(Protocol):
+    """``PcapCapture.tshark_read_pcap``: the old name, with its released signature."""
+
+    def __call__(
+        self, fname: str, additional_args: str | None = ..., timeout: int = ..., rm_pcap: bool = ...
+    ) -> str: ...
+
+
+def start_capture_of(driver: object) -> StartCapture | None:
+    """A driver's ``start_capture`` (the new name), or ``None`` without it."""
+    member = _new_member(driver, "start_capture")
+    return None if member is None else cast(StartCapture, member)
+
+
+def start_tcpdump_of(driver: object) -> StartTcpdump:
+    """A driver's ``start_tcpdump`` (the old name)."""
+    return cast(StartTcpdump, _callable_member(driver, "start_tcpdump"))
+
+
+def stop_capture_of(driver: object) -> StopCapture:
+    """A driver's ``stop_capture``, or ``stop_tcpdump`` without it."""
+    member = _new_member(driver, "stop_capture")
+    return cast(StopCapture, _callable_member(driver, "stop_tcpdump") if member is None else member)
+
+
+def read_capture_of(driver: object) -> ReadCapture | None:
+    """A driver's ``read_capture`` (the new name), or ``None`` without it."""
+    member = _new_member(driver, "read_capture")
+    return None if member is None else cast(ReadCapture, member)
+
+
+def tshark_read_pcap_of(driver: object) -> TsharkReadPcap:
+    """A driver's ``tshark_read_pcap`` (the old name, its released signature)."""
+    return cast(TsharkReadPcap, _callable_member(driver, "tshark_read_pcap"))
+
+
+def start_session(
+    driver: object,
+    interface: str,
+    output_file: str,
+    *,
+    capture_filter: CaptureFilter | None = None,
+    bpf: str | None = None,
+) -> str:
+    """Start a capture on *driver* and return the session id to stop.
+
+    A driver with ``start_capture`` gets *capture_filter*. A BPF expression (*bpf*, the
+    deprecated form) goes to the released ``start_tcpdump``, which every driver keeps until its
+    removal. A *capture_filter* for a driver without ``start_capture``, or both forms, raise
+    ``ValueError`` before anything starts.
+    """
+    if capture_filter is not None and bpf:
+        raise ValueError("pass capture_filter or the deprecated BPF filters, not both")
+    start = start_capture_of(driver)
+    if start is not None and not bpf:
+        return start(interface, output_file=output_file, capture_filter=capture_filter)
+    if capture_filter is not None:
+        raise ValueError(f"{type(driver).__name__} has no start_capture: capture_filter needs it")
+    return start_tcpdump_of(driver)(
+        interface, None, output_file=output_file, additional_filters=bpf or ""
+    )
+
+
+def legacy_decoder_args(display_filter: str | None, fields: Sequence[str]) -> str:
+    """The structured decode options as the released ``tshark_read_pcap`` argument text; the
+    *fields* contract (each field at its first occurrence, tab-separated) is pinned with
+    ``-E occurrence=f -E separator=/t``."""
+    parts: list[str] = []
+    if display_filter is not None:
+        parts.append(f'-Y "{display_filter}"')
+    if fields:
+        parts.append("-T fields " + " ".join(f"-e {name}" for name in fields))
+        parts.append("-E occurrence=f -E separator=/t")
+    return " ".join(parts)
+
+
+def read_session(
+    driver: object,
+    fname: str,
+    *,
+    display_filter: str | None = None,
+    fields: Sequence[str] = (),
+    opts: str = "",
+    rm_pcap: bool = False,
+) -> str:
+    """Read *fname* through *driver*: ``read_capture`` with the structured options when the
+    driver has it and no raw decoder arguments (*opts*, the deprecated form) are given, else
+    the released ``tshark_read_pcap`` with the options as argument text, *opts* last."""
+    read = read_capture_of(driver)
+    if read is not None and not opts:
+        return read(fname, display_filter=display_filter, fields=fields, rm_pcap=rm_pcap)
+    args = " ".join(a for a in (legacy_decoder_args(display_filter, fields), opts) if a)
+    return tshark_read_pcap_of(driver)(fname, additional_args=args, rm_pcap=rm_pcap)

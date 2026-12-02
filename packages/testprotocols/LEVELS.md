@@ -144,7 +144,34 @@ kernel netfilter behind them.
 
 ---
 
+## 2026-09-28 — `BgpWhiteBox` seeded
+
+**Signal:** the managed-router design (`docs/architecture/managed-router-protocol-design.md`
+§7, M25/M38): resets of a routing peer, to make convergence tests reproducible.
+**Methods:** `reset_session(peer: str) -> None` — a hard reset of the BGP session to
+*peer*, an operator command on every reviewed router family but one, whose driver drops and
+re-opens the session by the neighbour's admin toggle (the design's stage-4 record).
+**Black-box impact:** none; `Bgp` keeps its configuration and operational reads, and no
+method moved out of it.
+**Rationale:** a lever with no intent-level equivalent; no appliance family publishes it,
+so a `Bgp` member would leave every appliance driver permanently unsupported.
+**Drivers expected to satisfy:** managed-router drivers; appliances with a console;
+L3-switch drivers on families with an operator reset.
+**Drivers expected NOT to satisfy:** dashboard-only appliances.
+
+---
+
 ## Open candidates (signals received, action deferred)
+
+- **`RoutingReadWhiteBox(RoutingRead, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Raw RIB/FIB dump. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`FirewallZonesWhiteBox(FirewallZones, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). The zone firewall's session table (the router analogue of `ConntrackWhiteBox`). *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **a NAT white-box on `NatRules`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). The translation table; `clear_translations()`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`TrafficShapingWhiteBox(TrafficShaping, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Per-class counters. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`SdwanPolicyWhiteBox(SdwanPolicyManager, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Probe statistics, track state, policy-route hit counts; `force_track_state(name, up | down)`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). IKE/IPsec security associations; `clear_security_associations(peer)`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`BgpWhiteBox (further methods)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Raw per-neighbour received and advertised routes. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **a running-configuration section read** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Home (`ConfigOwnership` or `DeviceInfo`) settled at seeding. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`GatewayRedundancyWhiteBox(GatewayRedundancy, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Force a first-hop failover without failing the member. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
 
 - **`MacTableWhiteBox(MacTable, Protocol)`** — 2026-06-14, managed-switch design
   round (`docs/architecture/l2-switch-protocol-design.md`). Raw FDB dump (the

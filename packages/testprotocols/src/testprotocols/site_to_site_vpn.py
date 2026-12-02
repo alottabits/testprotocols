@@ -57,7 +57,17 @@ class SiteToSiteVpn(Protocol):
         """Replace the appliance's overlay participation with *config*.
 
         The config is complete — role, hubs (spoke only, priority order),
-        and subnet advertisement — and replaces the previous state whole.
+        and subnet advertisement — and replaces the previous state whole. The
+        administrative state of the overlay's tunnel is this write's: on a family where
+        the tunnel is also a routed interface, ``RoutedInterfaces.set_interface`` refuses
+        an ``enabled`` that differs from it.
+
+        Reading the configuration back (``get_vpn_config``) reports no hubs for any role but
+        ``VpnRole.SPOKE``, whatever hubs were written.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found overlay participation where the family commits atomically, otherwise
+        the steps applied before the rejection.
         """
         ...
 
@@ -91,11 +101,10 @@ class SiteToSiteVpn(Protocol):
         vendor rule kinds outside this contract (e.g. application-based
         exclusions) unchanged.
 
-        A write rejected at any step raises naming the step; the driver puts
-        nothing back. The state is then the as-found overlay-exclusion rule
-        set where the family commits atomically, otherwise the steps applied
-        before the rejection, the vendor rule kinds outside this contract
-        included.
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found overlay-exclusion rule set where the family commits atomically,
+        otherwise the steps applied before the rejection, the vendor rule kinds outside this
+        contract included.
         """
         ...
 

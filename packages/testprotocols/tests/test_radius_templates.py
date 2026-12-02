@@ -1,6 +1,6 @@
 """Tests for the RADIUS-domain Protocol shapes.
 
-Covers: RadiusClient, RadiusServer.
+Covers: AaaClient, RadiusServer.
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from _helpers import protocol_attrs
 
 PROTOCOLS = [
     (
-        "RadiusClient",
-        "testprotocols.radius_client",
+        "AaaClient",
+        "testprotocols.aaa_client",
         {
             "add_server",
             "update_server",

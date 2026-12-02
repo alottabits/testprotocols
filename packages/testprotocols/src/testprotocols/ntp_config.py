@@ -20,10 +20,11 @@ class NtpConfig(Protocol):
     def set_ntp_servers(self, servers: list[NtpServer]) -> None:
         """Replace the NTP-server list.
 
-        A write rejected at any step raises naming the step; the driver puts
-        nothing back. The state is then the as-found NTP-server list where the
-        family commits atomically, otherwise the steps applied before the
-        rejection.
+        Reading the list back (``get_ntp_servers``) reports the servers in no particular order.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found NTP-server list where the family commits atomically, otherwise the
+        steps applied before the rejection.
         """
         ...
 

@@ -95,6 +95,59 @@ class AclDirection(StrEnum):
     EGRESS = "egress"
 
 
+class ManagementService(StrEnum):
+    """A device's own management service an ACL can be bound to.
+
+    The contract's own neutral set, not a device's vocabulary: a service only
+    one vendor offers cannot be expressed, by design. SCP and SFTP ride on SSH;
+    a web interface is HTTP and HTTPS.
+    """
+
+    SSH = "ssh"
+    TELNET = "telnet"
+    HTTP = "http"
+    HTTPS = "https"
+    NETCONF = "netconf"
+    RESTCONF = "restconf"
+    SNMP = "snmp"
+
+
+@dataclass(frozen=True)
+class InterfaceBinding:
+    """A port or a routed (L3) interface, by name.
+
+    The name is not empty and is none of the binding forms' reserved spellings
+    (``vlan:…``, ``management``, ``management:…``), so it never reads back as
+    another binding; a driver refuses such a name, before any device I/O.
+    """
+
+    name: str
+
+
+@dataclass(frozen=True)
+class VlanBinding:
+    """A VLAN; ``vlan_id`` is 1 to 4094 (a driver refuses another id, before any device I/O)."""
+
+    vlan_id: int
+
+
+@dataclass(frozen=True)
+class ManagementBinding:
+    """Traffic to the device's own management services; ``service`` ``None`` = all of them.
+
+    With ``service`` ``None`` each rule's ``protocol`` and ``dst_port`` select
+    the service it filters. A device that filters several services through one
+    shared slot (one filter for SSH and Telnet, say) refuses a single-service
+    binding rather than filter the other services as a side effect.
+    """
+
+    service: ManagementService | None = None
+
+
+AclBinding = InterfaceBinding | VlanBinding | ManagementBinding
+"""Where an ACL is bound: an interface, a VLAN, or the device's own services."""
+
+
 class DiscoveryProtocol(StrEnum):
     """Link-layer discovery. Only the open IEEE 802.1AB standard is a member;
     a vendor's proprietary discovery normalizes onto the same LLDP-shaped read."""
@@ -231,6 +284,32 @@ class SwitchAclRule:
     Reuses ``RuleAction`` / ``RuleProtocol``; the L2 fields (``src_mac`` /
     ``dst_mac`` / ``vlan``) and the IP 5-tuple are all optional, so the same
     record serves both the L2 archetype and the L3 superset.
+
+    The ports have two forms each. ``src_ports`` and ``dst_ports`` are tuples of
+    :class:`PortRange`, the empty tuple meaning any port. ``src_port`` and
+    ``dst_port`` are the released text forms (``"any"``, a port, a range such as
+    ``"8000-8100"``, or a comma list). A driver fills either field of a
+    pair, or both; when both are filled they describe the same ports. The text fields
+    keep their released default ``"any"``; a driver that fills only the typed form may
+    pass ``None`` for the text, which reads as that default. At removal, the text fields
+    go and the typed fields default to ``()``, the typed form of the released default, so
+    a rule that never sets them keeps its meaning.
+
+    Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
+    *dst_ports*. Removal not before the first release 6 months after the release that
+    deprecates it.
+
+    A rule also flows into a driver (``AccessLists.set_acl``, and the deprecated
+    ``SwitchAcl.set_acl``). A caller building one for a write member fills both forms
+    until removal: a driver not yet updated reads only the text. A driver implementing a
+    write member reads the typed form when it is filled, else the text. A caller that
+    fills only the typed form leaves the text at its released default ``"any"``, and a
+    driver not yet updated acts on that: any port.
+
+    Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields
+    narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any
+    address until then. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     action: RuleAction
@@ -240,9 +319,11 @@ class SwitchAclRule:
     vlan: int | None = None
     src_cidr: str = "any"
     dst_cidr: str = "any"
-    src_port: str = "any"
-    dst_port: str = "any"
+    src_port: str | None = "any"
+    dst_port: str | None = "any"
     comment: str = ""
+    src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
 
 
 @dataclass

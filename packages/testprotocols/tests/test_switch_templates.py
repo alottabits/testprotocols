@@ -50,7 +50,7 @@ PROTOCOLS = [
         },
     ),
     ("StormControl", "testprotocols.storm_control", {"set_config", "get_config"}),
-    ("SwitchAcl", "testprotocols.switch_acl", {"set_acl", "get_acl"}),
+    ("AccessLists", "testprotocols.access_lists", {"set_acl", "get_acl"}),
     ("Discovery", "testprotocols.discovery", {"get_neighbors"}),
     ("MacTable", "testprotocols.mac_table", {"get_mac_table"}),
     ("PortStatus", "testprotocols.port_status", {"list_port_status", "get_port_status"}),

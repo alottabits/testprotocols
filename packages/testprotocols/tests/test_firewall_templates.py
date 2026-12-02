@@ -86,6 +86,7 @@ PROTOCOLS = [
         "testprotocols.firewall_zones",
         {
             "create_zone",
+            "add_zone",
             "delete_zone",
             "list_zones",
             "get_zone",

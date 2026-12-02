@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.sdwan_appliance import ShapingRule
+from testprotocols._compat import deprecated
+from testprotocols.models.sdwan_appliance import BandwidthLimit, ShapingRule
 
 
 @runtime_checkable
@@ -30,28 +31,85 @@ class TrafficShaping(Protocol):
     """Abstract contract for an appliance's bandwidth / QoS shaping."""
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
-        """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*."""
+        """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*.
+
+        *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before
+        any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
+        driver removes that direction's limit and never writes a zero rate.
+
+        A family that marks a packet once for both a rule's limit and an uplink's downlink
+        limit (one packet mark per packet) refuses per value a rule limit beside a held
+        downlink limit, and a downlink limit beside a held rule limit.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found limits on *uplink* where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
         ...
 
+    def get_uplink_limits(self) -> dict[str, BandwidthLimit]:
+        """Return ``{uplink: BandwidthLimit}`` for every uplink; an uplink without a limit reads
+        ``BandwidthLimit(0, 0)`` (unlimited)."""
+        ...
+
+    @deprecated(
+        "Deprecated: use get_uplink_limits. Removal not before the first release 6 months after "
+        "the release that deprecates it.",
+        category=None,
+    )
     def get_uplink_bandwidth(self) -> dict[str, tuple[int, int]]:
-        """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink."""
+        """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink: the fields of
+        ``get_uplink_limits()``.
+
+        Deprecated: use :meth:`get_uplink_limits`. Removal not before the first release 6 months
+        after the release that deprecates it.
+        """
         ...
 
     def set_global_client_bandwidth(self, down_kbps: int, up_kbps: int) -> None:
-        """Set the global per-client down/up bandwidth limit (kbps)."""
+        """Set the global per-client down/up bandwidth limit (kbps).
+
+        ``0`` means no limit in that direction, as in ``BandwidthLimit``: the driver removes
+        that direction's limit and never writes a zero rate.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found per-client limits where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
         ...
 
+    def get_global_client_limit(self) -> BandwidthLimit:
+        """Return the global per-client limit."""
+        ...
+
+    @deprecated(
+        "Deprecated: use get_global_client_limit. Removal not before the first release 6 months "
+        "after the release that deprecates it.",
+        category=None,
+    )
     def get_global_client_bandwidth(self) -> tuple[int, int]:
-        """Return the global per-client ``(down_kbps, up_kbps)`` limit."""
+        """Return the global per-client ``(down_kbps, up_kbps)`` limit: the fields of
+        ``get_global_client_limit()``.
+
+        Deprecated: use :meth:`get_global_client_limit`. Removal not before the first release 6
+        months after the release that deprecates it.
+        """
         ...
 
     def set_shaping_rules(self, rules: list[ShapingRule]) -> None:
         """Replace the ordered shaping-rule list with *rules*.
 
-        A write rejected at any step raises naming the step; the driver puts
-        nothing back. The state is then the as-found shaping-rule list where the
-        family commits atomically, otherwise the steps applied before the
-        rejection.
+        Each rule's traffic class is its *match* when filled, else its released
+        *match_type* / *value*; a match kind the product cannot classify on is refused per
+        value, before any change.
+
+        A family that marks a packet once for both a rule's limit and an uplink's downlink
+        limit (one packet mark per packet) refuses per value a rule limit beside a held
+        downlink limit, and a downlink limit beside a held rule limit.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found shaping-rule list where the family commits atomically, otherwise the
+        steps applied before the rejection.
         """
         ...
 

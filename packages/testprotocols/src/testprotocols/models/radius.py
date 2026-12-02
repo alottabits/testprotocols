@@ -1,4 +1,4 @@
-"""RADIUS-domain data models."""
+"""RADIUS- and AAA-domain data models."""
 
 from __future__ import annotations
 
@@ -14,19 +14,44 @@ class ServiceStatus(StrEnum):
     ERROR = "error"
 
 
+class AaaProtocol(StrEnum):
+    """The AAA protocol a registered server speaks."""
+
+    RADIUS = "radius"
+    TACACS_PLUS = "tacacs+"
+
+    @property
+    def default_port(self) -> int:
+        """The protocol's well-known port (RADIUS authentication 1812, TACACS+ 49)."""
+        return 1812 if self is AaaProtocol.RADIUS else 49
+
+
 @dataclass
-class RadiusServerConfig:
-    """Configuration of a registered RADIUS server, as seen from the client side.
+class AaaServerConfig:
+    """Configuration of a registered AAA server, as seen from the client side.
 
     *secret* is intentionally absent — most vendors do not expose it on read,
     and tests should not depend on retrieving it. To verify, re-set it via
-    ``RadiusClient.update_server``.
+    ``AaaClient.update_server``. Formerly ``RadiusServerConfig``.
+
+    ``port`` is always the resolved authentication port: a server added with
+    ``port=None`` reads back with its protocol's default. ``acct_port`` is the
+    RADIUS accounting port, or None when accounting is disabled on the server.
+    TACACS+ accounts over its authentication connection, so for a TACACS+
+    server ``acct_port`` is None and whether operator sessions are accounted
+    is ``OperatorLogin.set_accounting``.
     """
 
     name: str
     address: str
-    port: int  # auth port
+    port: int  # authentication port
     acct_port: int | None  # accounting port, or None if disabled
+    protocol: AaaProtocol = AaaProtocol.RADIUS
+
+
+RadiusServerConfig = AaaServerConfig
+"""Deprecated: use AaaServerConfig. Removal not before the first release 6 months after the
+release that deprecates it."""
 
 
 @dataclass

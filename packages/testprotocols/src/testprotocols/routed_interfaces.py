@@ -25,5 +25,18 @@ class RoutedInterfaces(Protocol):
         ...
 
     def set_interface(self, interface: RoutedInterface) -> None:
-        """Create or replace the routed interface ``interface.name``."""
+        """Create or replace the routed interface ``interface.name``.
+
+        ``enabled`` follows the interface's nature (``RoutedInterface``). The administrative
+        state of the overlay's tunnel is ``SiteToSiteVpn``'s (``set_vpn_config``): a family
+        whose tunnel carries one administrative leaf for both refuses per value an
+        ``enabled`` that differs from the overlay's state on that interface.
+
+        Reading the interface back (``get_interface``): a device that does not print its default
+        MTU reports it as ``None``, also when the write named it.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found routed interface ``interface.name`` (absent if it was absent) where the
+        family commits atomically, otherwise the steps applied before the rejection.
+        """
         ...

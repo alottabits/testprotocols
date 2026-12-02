@@ -17,11 +17,26 @@ class InterfaceDhcp(Protocol):
     """
 
     def set_interface_dhcp(self, config: InterfaceDhcpConfig) -> None:
-        """Create or replace the DHCP config for ``config.interface``."""
+        """Create or replace the DHCP config for ``config.interface``.
+
+        In server mode the pool is the config's *network* and *gateway* when both are given,
+        written as given; when they are absent the driver derives the pool from the interface's
+        address (the deprecated form, ``InterfaceDhcpConfig``). One of the two given without the
+        other is invalid input: ``ValueError`` before any device I/O.
+
+        Reading the configuration back (``get_interface_dhcp``) reports a reserved range with an
+        empty ``comment`` on a device that keeps no comment with a range.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found DHCP config of ``config.interface`` (absent if it was absent) where the
+        family commits atomically, otherwise the steps applied before the rejection.
+        """
         ...
 
     def get_interface_dhcp(self, interface: str) -> InterfaceDhcpConfig:
-        """Return the DHCP config for *interface*."""
+        """Return the DHCP config for *interface*, in server mode with the network and gateway of
+        the pool the device holds, and its held bounds (``pool_start``, ``pool_end``): ``None``
+        where the pool is the whole subnet."""
         ...
 
     def get_dhcp_leases(self, interface: str | None = None) -> list[DhcpLease]:

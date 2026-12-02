@@ -1,0 +1,88 @@
+"""Every multi-step state write states its failure outcome (design question 8, write outcome)."""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+
+import pytest
+
+SENTENCE = (
+    "A write rejected at any step raises naming the step; the driver puts nothing back. "
+    "The state is then the as-found "
+)
+TAIL = " where the family commits atomically, otherwise the steps applied before the rejection."
+# ``set_vpn_exclusions`` ends the sentence with what the rejection covers (main, PR #93).
+TAILS: dict[tuple[str, str], str] = {
+    ("SiteToSiteVpn", "set_vpn_exclusions"): TAIL[:-1]
+    + ", the vendor rule kinds outside this contract included.",
+}
+
+MEMBERS: list[tuple[str, str, str]] = [
+    ("access_lists", "AccessLists", "set_acl"),
+    ("nat_rules", "NatRules", "set_one_to_one_rules"),
+    ("nat_rules", "NatRules", "set_one_to_many_rules"),
+    ("nat_rules", "NatRules", "set_port_forwarding_rules"),
+    ("traffic_shaping", "TrafficShaping", "set_shaping_rules"),
+    ("traffic_shaping", "TrafficShaping", "set_uplink_bandwidth"),
+    ("traffic_shaping", "TrafficShaping", "set_global_client_bandwidth"),
+    ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config"),
+    ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_exclusions"),
+    ("firewall_zones", "FirewallZones", "create_zone"),
+    ("firewall_zones", "FirewallZones", "add_zone"),
+    ("firewall_zones", "FirewallZones", "add_zone_interface"),
+    ("firewall_zones", "FirewallZones", "set_zone_defaults"),
+    ("firewall_zones", "FirewallZones", "set_forwarding"),
+    ("ntp_config", "NtpConfig", "set_ntp_servers"),
+    ("syslog_config", "SyslogConfig", "set_syslog_servers"),
+    ("operator_login", "OperatorLogin", "set_login_order"),
+    ("operator_login", "OperatorLogin", "set_command_authorization"),
+    ("operator_login", "OperatorLogin", "set_accounting"),
+    ("aaa_client", "AaaClient", "add_server"),
+    ("aaa_client", "AaaClient", "update_server"),
+    ("bgp", "Bgp", "set_bgp_config"),
+    ("ospf", "Ospf", "set_ospf_config"),
+    ("interface_dhcp", "InterfaceDhcp", "set_interface_dhcp"),
+    ("gateway_redundancy", "GatewayRedundancy", "set_group"),
+    ("link_aggregation", "LinkAggregation", "set_group"),
+    ("routed_interfaces", "RoutedInterfaces", "set_interface"),
+    ("static_routes", "StaticRoutes", "add_static_route"),
+    ("device_lifecycle", "DeviceLifecycle", "activate_image"),
+    ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
+    ("sdwan_policy_manager", "SdwanPolicyManager", "apply_policy"),
+    # main's own statements, kept in step
+    ("l3_firewall", "L3Firewall", "set_outbound_rules"),
+    ("l3_firewall", "L3Firewall", "set_inbound_rules"),
+    ("l3_firewall", "L3Firewall", "set_vpn_rules"),
+    ("switch_qos", "SwitchQos", "set_rules"),
+    ("content_filtering", "ContentFiltering", "set_url_rules"),
+]
+
+
+def _doc(module: str, cls: str, member: str) -> str:
+    owner = getattr(importlib.import_module(f"testprotocols.{module}"), cls)
+    return " ".join((inspect.getdoc(getattr(owner, member)) or "").split())
+
+
+@pytest.mark.parametrize(("module", "cls", "member"), MEMBERS)
+def test_a_multi_step_write_states_its_failure_outcome(module: str, cls: str, member: str) -> None:
+    doc = _doc(module, cls, member)
+    assert SENTENCE in doc
+    tail = doc.split(SENTENCE, 1)[1]
+    end = TAILS.get((cls, member), TAIL)
+    assert end in tail and tail.split(end, 1)[0].strip()
+    assert "rejected or not verified" not in doc
+
+
+@pytest.mark.parametrize(
+    ("module", "cls", "member"),
+    [
+        ("device_lifecycle", "DeviceLifecycle", "reset"),
+        ("device_lifecycle", "DeviceLifecycle", "factory_reset"),
+        ("device_lifecycle", "DeviceLifecycle", "import_configuration"),
+    ],
+)
+def test_a_device_wide_operation_does_not_claim_as_found(
+    module: str, cls: str, member: str
+) -> None:
+    assert SENTENCE not in _doc(module, cls, member)

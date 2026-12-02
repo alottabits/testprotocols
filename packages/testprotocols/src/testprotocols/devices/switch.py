@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from testprotocols.aaa_client import AaaClient
 from testprotocols.bgp import Bgp
 from testprotocols.device_info import DeviceInfo
 from testprotocols.devices import register_device_type
@@ -27,13 +28,14 @@ from testprotocols.placement import PlacementPorts
 from testprotocols.port_poe import PortPoe
 from testprotocols.port_security import PortSecurity
 from testprotocols.port_status import PortStatus
-from testprotocols.radius_client import RadiusClient
 from testprotocols.routed_interfaces import RoutedInterfaces
 from testprotocols.routing_read import RoutingRead
 from testprotocols.spanning_tree import SpanningTree
 from testprotocols.static_routes import StaticRoutes
 from testprotocols.storm_control import StormControl
-from testprotocols.switch_acl import SwitchAcl
+from testprotocols.switch_acl import (  # type: ignore[deprecated]  # released attribute type kept until removal
+    SwitchAcl,  # pyright: ignore[reportDeprecated]  # released attribute type kept until removal
+)
 from testprotocols.switch_ports import SwitchPorts
 from testprotocols.switch_qos import SwitchQos
 from testprotocols.switch_vlans import SwitchVlans
@@ -59,10 +61,13 @@ class L2Switch(BaseDeviceProtocol, Protocol):
     link_aggregation: LinkAggregation
     port_poe: PortPoe
     port_security: PortSecurity
-    radius: RadiusClient
+    radius: AaaClient
     first_hop_security: FirstHopSecurity
     storm_control: StormControl
-    switch_acl: SwitchAcl
+    switch_acl: SwitchAcl  # pyright: ignore[reportDeprecated]  # released attribute type kept until removal
+    """Interface-bound filtering on the switch. Its type ``SwitchAcl`` is deprecated: the
+    attribute narrows to ``AccessLists`` at removal (announced), and a switch driver then
+    implements ``AccessLists`` here."""
     discovery: Discovery
     mac_table: MacTable
     port_status: PortStatus

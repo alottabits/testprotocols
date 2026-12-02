@@ -52,6 +52,119 @@ their tags and PR history.
   host's one-minute load average as `load_average_1m`, `percent` `None` unless the host
   publishes a usage figure); nothing changes for the five; `get_load_avg` is unchanged.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PR #101.
+- **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.list_images`,
+  `stage_image`, `activate_image`, `rollback_image` — new mandatory members: the staged image
+  lifecycle beside `upgrade_firmware`; `stage_image(image: ImageSource) -> str` takes the same
+  image source as `upgrade_firmware`; `list_images() -> list[SoftwareImage]` is the read that
+  shows the image writes' effect. Migration: implement them, raising `NotSupportedError` from
+  all four where the family upgrades in one action; a family that publishes them realises
+  `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A family that publishes
+  no SHA-256 check of a stored image refuses a given `checksum_sha256` per value
+  (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
+  `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M26, M73; PR #66.
+- **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
+  new keyword `replace`: `True` makes the device's configuration the archive, `False` merges
+  the archive into the held configuration. The member returns at the acknowledgement of its
+  activation step, as `reset` does, and the caller's `wait_for_boot` follows on a family that
+  restarts. Migration: accept the keyword, raising `NotSupportedError` for `replace=False`
+  where the family's import only replaces.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M26, M65; PR #66.
+- **protocol members** `testprotocols.radius_client:RadiusClient.add_server`, `update_server`,
+  `list_servers` and `get_server` — `RadiusClient` is now an alias of
+  `testprotocols.aaa_client:AaaClient`, whose `add_server` and `update_server` take
+  `protocol: AaaProtocol` (`RADIUS` by default), whose `add_server` `port` defaults to `None`
+  (the protocol's default port), and whose `list_servers` / `get_server` return
+  `AaaServerConfig` (the same class as `RadiusServerConfig`). Migration: accept `protocol` and
+  refuse one the device lacks.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35; PR #66.
+- **protocol members** `testprotocols.pcap_capture:PcapCapture.start_capture(interface, output_file="pkt_capture.pcap", capture_filter: CaptureFilter | None = None) -> str`,
+  `stop_capture(process_id)` and
+  `read_capture(fname, *, display_filter=None, fields=(), timeout=30, rm_pcap=False) -> str` —
+  new mandatory members, the new names of `start_tcpdump`, `stop_tcpdump` and
+  `tshark_read_pcap`; the new members take no tool filter or argument string. Migration:
+  implement them (lower the `CaptureFilter` to the device's own capture filter and refuse a
+  field it cannot express) and keep the old names, delegating, until their removal.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
+- **fields** `testprotocols.models:Zone.default_input`, `default_forward`, `default_output` and `ZonePolicy.action` — now `DefaultAction | str` (the member or its released word, stored as given); the defaults stay `"drop"`, `"drop"` and `"accept"`. A reader sees `DefaultAction | str`. Migration: compare with the members, or the words.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M88; PR #66.
+- **fields** `testprotocols.models:SwitchAclRule.src_port` and `dst_port` — now `str | None`;
+  the default stays the released `"any"`, and `None` passed explicitly reads as `"any"`. A
+  reader sees `str | None`. Read a pair as: the typed form when filled, else the text, else
+  (text `None`) `"any"`. Write: a caller building rules for `AccessLists.set_acl` (and the
+  deprecated `SwitchAcl.set_acl`) fills both forms until removal, because a driver not yet
+  updated reads only the text; a driver implementing the member reads the typed form when
+  filled, else the text. A caller that fills only the typed form leaves the text at `"any"`,
+  and a driver not yet updated acts on that: any port.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
+- **fields** `testprotocols.models:FlowMatch.src_port` and `dst_port` — now `str | None`; the
+  default stays the released `"any"`, and `None` passed explicitly reads as `"any"`. A reader
+  sees `str | None`. Read a pair as: the typed form when filled, else the text, else (text
+  `None`) `"any"`. Write: a caller building matches for `SiteToSiteVpn.set_vpn_exclusions` (and
+  `SdwanPolicyManager.set_uplink_selection`, through `UplinkSelectionRule.match`) fills both
+  forms until removal, because a driver not yet updated reads only the text; a driver
+  implementing the member reads the typed form when filled, else the text. A caller that
+  fills only the typed form leaves the text at `"any"`, and a driver not yet updated acts on
+  that: any port.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
+- **fields** `testprotocols.models:PortForwardRule.public_port` and `local_port` — now
+  `str | None`, still required and in their released positions; `None` when the producer
+  fills only `public_ports` / `local_ports`. A reader sees `str | None`. Each port is read
+  on its own: its typed form when filled, else its own text parsed, else `ValueError`
+  naming the record and field. Write: a caller building rules for
+  `NatRules.set_port_forwarding_rules` or
+  `set_one_to_many_rules` fills both forms until removal, because a driver not yet updated
+  reads only the text; a driver implementing the member reads the typed form when filled,
+  else the text.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
+- **fields** `testprotocols.models:ShapingRule.match_type` and `value` — now
+  `L7MatchType | None` and `str | None`, still required and in their released positions;
+  `None` when the producer fills only `match`. A reader sees `… | None`. Read the match as:
+  `match` when filled, else the pair, else `ValueError` naming the record and field; a pair
+  with either member `None` counts as not filled. Write: a
+  caller building rules for `TrafficShaping.set_shaping_rules` fills both forms until
+  removal, because a driver not yet updated reads only the pair; a driver implementing the
+  member reads `match` when filled, else the pair.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
+- **fields** `testprotocols.models:L7Rule.match_type` and `value` — now `L7MatchType | None`
+  and `str | None`, still required and in their released positions; `None` when the producer
+  fills only `match`. A reader sees `… | None`. Read the match as: `match` when filled, else
+  the pair, else `ValueError` naming the record and field; a pair with either member `None`
+  counts as not filled. Write: a caller building rules for
+  `L7Firewall.set_rules` fills both forms until removal, because a driver not yet updated
+  reads only the pair; a driver implementing the member reads `match` when filled, else the
+  pair.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_limits() -> dict[str, BandwidthLimit]`
+  and `get_global_client_limit() -> BandwidthLimit` — new mandatory members, the
+  record-returning names of the tuple readers. `get_uplink_limits` lists every uplink; an
+  uplink without a limit reads `BandwidthLimit(0, 0)` (unlimited). Migration: implement them, and keep
+  `get_uplink_bandwidth` / `get_global_client_bandwidth`, returning the limits' fields as the
+  released tuples, until their removal.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+- **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.factory_reset(method)` —
+  the reset now erases the configuration and keeps the software images (released: the scope
+  was unstated). This narrows what a driver may do, effective at once: a reset that also
+  erases the images, or keeps any of the startup or running configuration, no longer
+  conforms. The signature is unchanged, and `method` keeps its released meaning (the channel).
+  Migration: a driver whose reset erases more, or keeps configuration, changes to the
+  configuration erase.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M80; PR #66.
+- **parameters** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth(down_kbps, up_kbps)`
+  and `set_global_client_bandwidth(down_kbps, up_kbps)` — `0` now means no limit in that
+  direction, as in `BandwidthLimit` (released: the meaning of `0` was unstated). This narrows
+  what a driver may do, effective at once: a driver that writes a zero rate, which blocks that
+  direction on some devices, no longer conforms. The signatures are unchanged. Migration: a
+  driver removes the shaper or policer of a direction set to `0`.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M78; PR #66.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.add_zone(name, *, default_input: DefaultAction, default_forward: DefaultAction, default_output: DefaultAction)`
+  — new mandatory member: creates the zone with its three default actions and no interfaces
+  or networks; membership is `add_zone_interface` / `add_zone_network`, masquerade and MSS
+  clamping stay `set_zone_defaults`'. A family whose zones cannot hold a default-action value
+  refuses it per value. Migration: implement it (raise `NotSupportedError` where the device
+  has no zones), and keep `create_zone`, delegating to it, until its removal.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M53; PR #66.
 
 #### Added
 
@@ -114,6 +227,85 @@ their tags and PR history.
   passwords required on a write and `None` on every read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
+- **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
+  core, registered `managed_router`.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24; PR #66.
+- **capability protocols** `testprotocols.nat_rules:NatRules`, `testprotocols.wan_uplinks:WanUplinks`
+  and `testprotocols.aaa_client:AaaClient` — the de-branded names of `ApplianceNat`,
+  `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
+  RADIUS and TACACS+ servers.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M4–M6, M33–M35; PR #66.
+- **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer)`.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M25, M38; PR #66.
+- **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
+  `testprotocols.models:RouteEntry.vrf` (`None`, the global table). `set_interface` writes
+  `enabled` where the interface carries its own administrative leaf; where the state is its
+  port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
+  refuses per value an `enabled` that differs from what the device holds, and
+  `SwitchPorts.set_port` is the lever.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22,
+  M67; PR #66.
+- **model** `testprotocols.models:SoftwareImage` — an image held on the device: `image_id`,
+  `version`, `running`, `next_boot`.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
+- **enum and model** `testprotocols.models:AaaProtocol` (`RADIUS`, `TACACS_PLUS`) and
+  `testprotocols.models:AaaServerConfig` (the fields of `RadiusServerConfig` plus `protocol`).
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M34; PR #66.
+- **model** `testprotocols.models:CaptureFilter` — what a capture keeps: `protocol`, `host` (an
+  address), `port` (1 to 65535, stated; a driver refuses another); `None` does not constrain.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37, M81; PR #66.
+- **capability protocol** `testprotocols.access_lists:AccessLists` — ordered access lists bound
+  to an `AclBinding` (an interface, a VLAN, or the device's own management services) per
+  direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
+  the driver's own deny-all element, an empty list removes the filter, and a binding open to
+  unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl` keeps the released
+  `str` binding.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+- **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
+  `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
+  filters every management service, `ManagementBinding(service)` one service where the device
+  filters it on its own (a device with a shared slot refuses it). The constraints (a VLAN id 1
+  to 4094, a non-reserved interface name) are stated; a driver refuses another value.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+- **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
+  fallback, command authorization and accounting over `AaaClient` server names; a source is a
+  `LoginSource = str | LocalAccounts`, where `LocalAccounts` is a plain `Enum` whose one member
+  `LOCAL_ACCOUNTS` never equals a server name. `[LOCAL_ACCOUNTS]` is the local-only order of
+  both order members, and an empty order is invalid (`ValueError` before any device I/O). On a
+  family that copies a server's registry entry, a later `AaaClient.update_server` does not
+  reach the copy, and the caller re-issues the write; on a family whose command authorization
+  follows the login order, `set_command_authorization` accepts only the order the held login
+  order implies.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
+  PR #66.
+- **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
+  `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
+  `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
+  deprecated text fields. The port fields are `tuple[PortRange, ...] | None` (for
+  `SwitchAclRule` and `FlowMatch` the empty tuple means any port; for `PortForwardRule` no
+  port given); `match` is a `TrafficMatch | None`. A driver fills either form, or both,
+  describing the same value. Migration: pass the typed forms; a caller passing a record to a
+  write member fills the text form too until removal.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M83; PR #66.
+- **models** `testprotocols.models:TrafficMatch` (`ApplicationMatch | CategoryMatch |
+  HostMatch | PortMatch | IpRangeMatch`) and its five records — what an L7 or shaping rule
+  selects: an application name, an `ApplicationCategory`, a host, `PortRange` tuples, or an
+  address range; plain frozen records; the constraints are stated, a driver refuses another
+  value.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M84; PR #66.
+- **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; `0` unlimited; not
+  negative (stated).
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+- **fields** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`None`) — the
+  server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateway* the
+  default gateway handed out. With both given the driver writes them as the pool and does not
+  check them against the interface's address; a family that serves only the interface's own
+  subnet refuses another network per value. Both or neither: one without the other is
+  `ValueError` before any I/O. `get_interface_dhcp` returns the network and gateway the
+  device holds. Migration: pass both in server mode; a driver writes them when
+  given and keeps deriving the pool from the interface's address while they are absent.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M62; PR #66.
 
 #### Changed
 
@@ -136,6 +328,89 @@ their tags and PR history.
   `NotImplementedError`; `force_inform` says what it provokes and names no vendor command or
   daemon. Text only, no change to a signature. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M28, M33, M22, M24;
   PR #101.
+- **attributes** `testprotocols.devices.sdwan:SdwanApplianceDevice.appliance_nat` and `uplinks`,
+  `testprotocols.devices.switch:L2Switch.radius` — now annotated `NatRules`, `WanUplinks` and
+  `AaaClient`, the same classes as the released `ApplianceNat`, `ApplianceUplinks` and
+  `RadiusClient` (aliases); no change for a device or a caller.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M4–M6, M35; PR #66.
+- **docstring** `testprotocols.models:DhcpOption` — states that the option code fixes an
+  `INTEGER` value's width, and that a driver refuses a value its device cannot carry, as for any
+  value; text only, no new refusal and no change to a field.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M90; PR #66.
+- **parameters** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth(down_kbps, up_kbps)`
+  — not negative; a driver refuses a negative value before any device I/O. Migration: pass
+  non-negative limits.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M79; PR #66.
+- **type checking** the `disallow_any_explicit` exemptions in `testprotocols`: the
+  deprecated `PcapCapture.start_tcpdump` moves from the compatibility exemptions to the
+  deprecation-period ones, which are now 11 (0.13.0: 10), and the compatibility exemptions
+  on live members are now 15 (0.13.0: 16; `flash_via_bootloader` stays). Internal; the
+  contract is unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
+- **docstrings** `testprotocols.firewall_zones:FirewallZones.add_zone_network` and
+  `testprotocols.firewall_zones:FirewallZones.remove_zone_network` — state that a family
+  whose zones keep only interfaces refuses them (the device has no zone networks to add or
+  remove). Text only; the signatures are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M61; PR #66.
+- **docstrings** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` and
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the administrative state of
+  the overlay's tunnel is `set_vpn_config`'s; a family whose tunnel carries one
+  administrative leaf for both refuses per value an `enabled` that differs from the
+  overlay's state on that interface. Text only; the signatures are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M58, M68; PR #66.
+- **docstrings** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` and
+  `set_uplink_bandwidth` — a family that marks a packet once for both a rule's limit and an
+  uplink's downlink limit refuses per value a rule limit beside a held downlink limit, and the
+  reverse. Text only; the signatures are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M59; PR #66.
+- **docstrings** `testprotocols.aaa_client:AaaClient.add_server` and `update_server` — a family
+  whose login accounting is one switch for every server refuses per value an entry without an
+  accounting port while it is on, and an entry with one while it is off; the docstrings name
+  the remedy (`OperatorLogin.set_accounting([])` first, or the matching accounting port). Text only; the signatures
+  are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M60; PR #66.
+- **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route`,
+  `remove_static_route` and `list_static_routes` — a family that keeps the overlay's default
+  route (`SiteToSiteVpn`) in the static route table leaves it out of the list and reserves its
+  name: `add_static_route` of that name raises `ValueError`, `remove_static_route` raises
+  `KeyError`. Text only; the signatures are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M70; PR #66.
+- **docstrings** `testprotocols.bgp:Bgp.set_bgp_config`, `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
+  `testprotocols.link_aggregation:LinkAggregation.set_group`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` and
+  `testprotocols.firewall_zones:FirewallZones.create_zone`, `add_zone_interface`,
+  `set_zone_defaults` and `set_forwarding` — each states its failure outcome in the sentence
+  the record-shaped writes carry ("A write rejected at any step raises naming the step; the
+  driver puts nothing back. The state is then the as-found … where the family commits
+  atomically, otherwise the steps applied before the rejection."). Text only; the signatures
+  are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M91; PR #66.
+- **docstrings** `testprotocols.bgp:Bgp.set_bgp_config`, `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.link_aggregation:LinkAggregation.set_group`,
+  `testprotocols.ntp_config:NtpConfig.set_ntp_servers`,
+  `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
+  `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
+  reports after the write where devices normalise it (the order of the listed items, a
+  disabled BGP or OSPF process, OSPF area IDs, areas and the chosen router ID, syslog roles, a
+  default MTU, hubs outside the spoke role, a reserved range's comment); a driver reads nothing
+  back. `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
+  `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the
+  bounds lie inside the pool's subnet (*network* when given, otherwise the interface's), a
+  bound outside it is `ValueError` before any write (with *network* given, before any I/O),
+  `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
+  2026-12-01). Text only; the signatures are unchanged.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M92; PR #66.
 
 #### Deprecated
 
@@ -148,6 +423,143 @@ their tags and PR history.
   deprecated. Replacement: `verify_booting`. Earliest removal: the first release 6 months after
   the release that deprecates it. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M20, M36; register
   `packages/testprotocols/DEPRECATIONS.md`; PR #101.
+- **alias** `testprotocols.appliance_nat:ApplianceNat` — deprecated. Replacement: `NatRules` (the
+  same class). Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **alias** `testprotocols.appliance_uplinks:ApplianceUplinks` — deprecated. Replacement:
+  `WanUplinks` (the same class). Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M5;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **alias** `testprotocols.radius_client:RadiusClient` — deprecated. Replacement: `AaaClient` (the
+  same class). Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M35;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **alias** `testprotocols.models:RadiusServerConfig` — deprecated. Replacement: `AaaServerConfig`
+  (the same class). Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M35;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.pcap_capture:PcapCapture.start_tcpdump` — deprecated. Replacement:
+  `start_capture` (a `CaptureFilter`; a BPF expression has no successor). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.pcap_capture:PcapCapture.stop_tcpdump` — deprecated. Replacement:
+  `stop_capture`. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.pcap_capture:PcapCapture.tshark_read_pcap` — deprecated. Replacement:
+  `read_capture` (`display_filter`, `fields`; other decoder arguments have no successor).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:Zone.default_input`, `default_forward`, `default_output` and `ZonePolicy.action`: `DefaultAction | str` —
+  deprecated. Replacement: `DefaultAction` (narrows from `E | str` to `E`). Earliest removal: the first
+  release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M89;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **parameter** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults(input_action, forward_action, output_action)` and `set_forwarding(action)`: `DefaultAction | str` —
+  deprecated. Replacement: `DefaultAction` (narrows to the enum). Earliest removal: the first
+  release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M89;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:SwitchAclRule.src_port` and `dst_port` (port text, released default `"any"`) — deprecated.
+  Replacement: `src_ports`, `dst_ports`; at removal the text fields go and the typed fields default to
+  `()`, the typed form of the released default `"any"`, so a rule that never sets them keeps its
+  meaning. Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M85;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:FlowMatch.src_port` and `dst_port` (port text, released default `"any"`) — deprecated.
+  Replacement: `src_ports`, `dst_ports`; at removal the text fields go and the typed fields default to
+  `()`, the typed form of the released default `"any"`, so a match that never sets them keeps its
+  meaning. Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M85;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:PortForwardRule.public_port` and `local_port` (port text, required) — deprecated.
+  Replacement: `public_ports`, `local_ports`; at removal the text fields go and the typed fields
+  become required. Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M85;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:ShapingRule.match_type` and `value` (the released match pair, required) — deprecated.
+  Replacement: `match`; at removal the pair goes and `match` becomes required. Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M85;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:L7Rule.match_type` and `value` (the released match pair, required) — deprecated.
+  Replacement: `match`; at removal the pair goes and `match` becomes required. Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M85;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_bandwidth` — deprecated.
+  Replacement: `get_uplink_limits`. Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M77;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.traffic_shaping:TrafficShaping.get_global_client_bandwidth` — deprecated.
+  Replacement: `get_global_client_limit`. Earliest removal: the first release 6 months after the
+  release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M77;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **class** `testprotocols.switch_acl:SwitchAcl` — deprecated. Replacement: `AccessLists`; the
+  binding is an `AclBinding` (`testoperations.pairs.parse_acl_binding` reads the released text).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **attribute** `testprotocols.devices.switch:L2Switch.switch_acl` — deprecated (docstring and this
+  entry; a plain attribute carries no marker). Replacement: `AccessLists`; at removal the attribute
+  narrows from `SwitchAcl` to `AccessLists` (announced), and a switch driver implements
+  `AccessLists` for it. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:RouteEntry.gateway`, `interface` (`""`: not reported) and `metric` (`0`: no numeric metric) —
+  deprecated. Replacement: `str | None`, `str | None`, `int | None`; `None` not reported (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:DhcpLeaseObservation.subnet_mask`, `gateway`, `server` (`""`) and `lease_time_s` (`0`: not received) —
+  deprecated. Replacement: `str | None`, `int | None`; `None` not received (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:SwitchAclRule.src_cidr`, `dst_cidr` and `testprotocols.models:FlowMatch.src_cidr`, `dst_cidr` (`"any"`) —
+  deprecated. Replacement: `str | None`, `None` any address (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:NatInboundAllow.allowed_remote_cidrs` and `testprotocols.models:PortForwardRule.allowed_remote_cidrs` (`["any"]`) —
+  deprecated. Replacement: an empty list, any remote address (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:PortForwardRule.uplink`, `testprotocols.models:OneToOneNatRule.uplink` and `testprotocols.models:OneToManyNatRule.uplink` (`"any"`) —
+  deprecated. Replacement: `str | None`, `None` any uplink (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:DhcpLease.hostname` (`""`) and `vlan_id` (`0`: not reported) —
+  deprecated. Replacement: `str | None`, `int | None`; `None` not reported (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:VpnPeerStatus.uplink` (`""`: not reported) —
+  deprecated. Replacement: `str | None`, `None` not reported (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M86;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **member** `testprotocols.firewall_zones:FirewallZones.create_zone` — deprecated. Replacement:
+  `add_zone` with the zone's three default actions, then `add_zone_interface` and
+  `add_zone_network` for its members and `set_zone_defaults` for masquerade and MSS clamping;
+  a driver keeps `create_zone` for the period, delegating to them. Earliest removal: the first
+  release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M54, M55; register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` absent in server mode
+  (the pool derived from the interface's address) — deprecated. Replacement: the given
+  `network` and `gateway`; at removal both are required in server mode. Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M69; register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
 
 #### Fixed
 
@@ -204,6 +616,14 @@ their tags and PR history.
   entry for the two `SwitchQos` writes (`set_trust_mode`, `set_dscp_cos_map`) that have no read
   showing their effect. Text only; no proposal (wording and a gap record, not a contract change);
   PR #93.
+- **docstring** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.apply_policy` — the
+  deprecated whole-policy write now states its failure outcome in the sentence the other
+  record-shaped writes carry ("A write rejected at any step raises naming the step; the
+  driver puts nothing back. The state is then the as-found SD-WAN policy where the family
+  commits atomically, otherwise the steps applied before the rejection."), the wording round
+  the PR #93 review left open. Text only.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M71; PR #66.
 
 #### Consumer action
 
@@ -215,12 +635,48 @@ their tags and PR history.
 
 ### testoperations
 
+#### Added
+
+- **functions** `testoperations.pairs:switch_acl_rule_src_ports`, `switch_acl_rule_dst_ports`,
+  `flow_match_src_ports`, `flow_match_dst_ports`, `port_forward_rule_public_ports`,
+  `port_forward_rule_local_ports`, `shaping_rule_match`, `l7_rule_match`,
+  `parse_traffic_match` and `parse_acl_binding` — the readers of the managed-appliance
+  text/typed pairs, by the module's read rule (the released default `"any"` for the
+  switch-ACL and flow ports; `ValueError` naming the record and field for the required
+  forward ports and match pairs), and the parsers of the released match pair and `SwitchAcl`
+  binding text. Each goes in the release that removes its text fields. Migration: none.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M87;
+  PR #66.
+
 #### Changed
 
 - **operation** `testoperations.device_management:wait_for_reboot_completion` — its parameter
   accepts any `testprotocols.device_health:DeviceHealth`, so a host's `DeviceManagement` and a
   gateway's `health` alike; the parameter name and the behaviour are unchanged. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M38;
   PR #101.
+- **operations** `testoperations.pcap_capture:tcpdump` and `read_tcpdump` — call
+  `start_capture` / `stop_capture` / `read_capture` when the driver has them and the released
+  names otherwise; new keyword-only `capture_filter` (`tcpdump`) and `display_filter`, `fields`
+  (`read_tcpdump`). A call passing `filters` or `opts` warns at the caller and goes through the
+  released name. A test fake built without a spec has every attribute, so these operations call
+  the new names on it; a consumer test asserting the released calls builds its fake with
+  `spec=`. Migration: pass the typed options.
+  An old-name driver still receives the released call, in the protocol's signature as
+  0.13.0 fixed it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
+
+#### Deprecated
+
+- **parameter** `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` — deprecated.
+  Replacement: `capture_filter` (`CaptureFilter`); at removal `filters` goes. Earliest removal:
+  the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **parameter** `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments —
+  deprecated. Replacement: `display_filter`, `fields`; at removal `opts` goes. Earliest removal:
+  the first release 6 months after the release that deprecates it.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
 
 #### Fixed
 

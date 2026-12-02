@@ -74,11 +74,20 @@ class Telemetry:
 
 @dataclass
 class RouteEntry:
-    """A single routing-table entry: destination, gateway, interface, metric, origin.
+    """A single routing-table entry: destination, gateway, interface, metric, origin, VRF.
 
     ``origin`` is default-backed so the WAN-edge ``Router.get_routing_table`` and
     ``Bgp.get_learned_routes`` producers stay source-compatible; the switch
-    ``RoutingRead`` populates it. See SPLITS.md.
+    ``RoutingRead`` populates it. ``vrf`` names the routing instance the entry
+    belongs to, ``None`` for the global table; a driver whose device keeps several
+    tables returns every table's entries, each tagged. See SPLITS.md and GAPS.md
+    (``Vrf``).
+
+    Deprecated: ``""`` as "not reported" in *gateway* and *interface*, and ``0`` as "no
+    numeric metric" in *metric*; the fields narrow to ``str | None`` and ``int | None``,
+    with ``None`` meaning not reported. Until then ``""`` means not reported, and a ``0``
+    metric is either a metric of 0 or no numeric metric, which a reader cannot tell apart.
+    Removal not before the first release 6 months after the release that deprecates it.
     """
 
     destination: str
@@ -86,6 +95,7 @@ class RouteEntry:
     interface: str
     metric: int
     origin: RouteOrigin = RouteOrigin.UNKNOWN
+    vrf: str | None = None
 
 
 @dataclass

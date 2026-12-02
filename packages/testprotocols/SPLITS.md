@@ -768,6 +768,106 @@ namespace publishes its in-namespace name); empty when it has no test leg.
 
 ---
 
+## 2026-09-28 — `RoutedInterface.enabled` added — interface admin on the configured object
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M3.
+**Decision:** add a defaulted field; `WanLinkAdmin` stays off the router.
+**Rationale:**
+- One encoding of the "interface down / up and read" lever, on the object that carries the interface's identity (design §6 Interface admin).
+- Dynamic-addressing convention: a driver never writes an address it was not given when it flips `enabled`.
+- Per interface nature (amended at the method-grain review, design M67): `set_interface` writes `enabled` where the interface carries its own administrative leaf (every router interface; an SVI on a CLI-managed switch). Where the interface's administrative state is its port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch, whose routing-interface object has no administrative field), `set_interface` refuses per value an `enabled` that differs from what the device holds, and `SwitchPorts.set_port` is the lever, so the two writers never meet on one leaf. Overturned by a switch family whose routed port carries an administrative leaf separate from the port's.
+**Migration impact:** none (defaulted field).
+
+---
+
+## 2026-09-28 — four de-brandings: `SwitchAcl` → `AccessLists`, `ApplianceNat` → `NatRules`, `ApplianceUplinks` → `WanUplinks`, `PcapCapture` methods → `start_capture` / `stop_capture` / `read_capture`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M7.
+**Decision:** rename, with the old names kept for the deprecation period.
+**Rationale:**
+- Rename when an archetype composes the capability as its own surface; keep the name when it only derives a view (`ApplianceVlans` keeps its name).
+- A renamed capability or model keeps its old name for the deprecation period as a plain alias of the new class (`Old = New`), so a released annotation naming it stays valid; the deprecation is stated in the alias's docstring, the register (kind `alias`) and the changelog; nothing warns at run time. A protocol method rename declares both names and is breaking on its own (`docs/proposals/README.md`, "How rung 5 is done").
+- `SwitchAcl` is not an alias of `AccessLists`: `AccessLists` binds a typed `AclBinding`, so `SwitchAcl` stays a separate deprecated protocol with its released `str` binding for the deprecation period; `testoperations.pairs.parse_acl_binding` reads that text.
+**Migration impact:** class aliases need no driver change; `PcapCapture` implementers add the three new names, each delegating (CHANGELOG, Breaking).
+
+---
+
+## 2026-09-28 — observations recorded without a change (managed-router design)
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M8.
+**Decision:** keep.
+**Rationale:**
+- Two rule records on one archetype: `SwitchAclRule` (core, via `AccessLists`) and `L3Rule` (the WAN-edge tier's `L3Firewall`, derived as interface ACLs).
+- Composition read-back is a driver-contract note (design §8), not a protocol shape.
+- `TrafficShaping` is a de-brand candidate.
+- `ApplianceVlans` reshape candidate onto `RoutedInterfaces` + `InterfaceDhcp`: the end state, not now, never as an addition beside the folded record; trigger and prerequisites in design §6 LAN side.
+**Migration impact:** none.
+
+---
+
+## 2026-09-28 — `AccessLists` named away from the `PacketFilter` family; one AAA registry kept
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M48.
+**Decision:** keep `AccessLists` and `PacketFilter` distinct; keep one AAA-server registry.
+**Rationale:**
+- `PacketFilter` is per-chain host rule administration over `FirewallRule`; `AccessLists` is an ordered rule list bound to a port, VLAN, interface or the device's `management` services.
+- The 2026-06-15 one-registry decision applied again: `AaaClient` (formerly `RadiusClient`) holds the servers, RADIUS and TACACS+; `OperatorLogin` references them by name and holds none.
+**Migration impact:** none.
+
+---
+
+## 2026-10-18 — `FirewallZones.create_zone` split into `add_zone` + `add_zone_interface` + `add_zone_network`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", M53–M55.
+**Decision:** split; `create_zone` deprecated for the period (rung 5).
+**Rationale:**
+- Question 11's Orthogonal check: `create_zone(Zone)` writes the zone's existence, its default actions, its interfaces and its networks, and the interfaces and networks also have their own writers (`add_zone_interface` / `remove_zone_interface`, `add_zone_network` / `remove_zone_network`). After the split each concern has one writer pair.
+- `add_zone(name, *, default_input, default_forward, default_output)` keeps the three default actions in creation by the Covered check: a zone's fixed initial default needs another member's object on most families, and a zone created without its defaults holds on one family of eight and on no trigger family. The keyword names are `Zone`'s field names, typed `DefaultAction`.
+- Masquerade and MSS clamping are not `add_zone`'s: their off state needs no object on any zone family, so they stay `set_zone_defaults`'.
+- `add_zone` is core: it holds on seven of the eight reference families, every trigger family among them; the eighth has no zones.
+- No coarser one-call member is added beside the split members until a consumer names the need.
+- Overturned if a trigger family, or enough families to leave fewer than five, cannot hold a zone with its defaults and no members (the core threshold).
+**Migration impact:** `FirewallZones` implementers add `add_zone` (CHANGELOG, Breaking) and keep `create_zone` for the deprecation period, delegating: `add_zone` with the zone's default actions, `add_zone_interface` per interface, `add_zone_network` per network, then `set_zone_defaults` for masquerade and MSS clamping where the zone sets them.
+
+---
+
+## 2026-10-18 — `InterfaceDhcpConfig` gains the pool's `network` and `gateway`; the derived pool deprecated
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", M62, M69.
+**Decision:** widen now, narrow after the period (rung 5 on the released switch model).
+**Rationale:**
+- Question 11's Orchestration check: on seven reference families `set_interface_dhcp` took the pool's network and router from the interface's address, an input derived from another capability's object (`RoutedInterfaces`). A derived input is the caller's, so the pool becomes explicit input.
+- `network` (a CIDR) and `gateway`, `None` by default; with both given the driver writes them as the pool and does not check them against the interface's address (a write promises its acknowledgement); a family that serves only the interface's own subnet refuses another network per value; one given without the other is `ValueError` before any I/O. `get_interface_dhcp` returns the held network and gateway.
+- While they are absent the driver keeps deriving the pool from the interface's address, the deprecated form; after the period both are required in server mode. The derivation becomes a `testoperations` operation (a read of the interface's address, then the write).
+- Overturned if the interface's address becomes `InterfaceDhcp`'s own concern, so that the pool is no longer an input derived from another capability.
+**Migration impact:** a caller in server mode passes `network` and `gateway`; a driver writes them when given and derives while they are absent (CHANGELOG, Added and Deprecated).
+
+---
+
+## 2026-10-18 — the overlay tunnel's administrative state belongs to `SiteToSiteVpn`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", `SiteToSiteVpn`; M58, M68.
+**Decision:** keep both capabilities; give the shared leaf one owner.
+**Rationale:**
+- On five reference families the overlay's tunnel is also a routed interface, and its administrative leaf is written by both `SiteToSiteVpn.set_vpn_config` (the overlay state) and `RoutedInterfaces.set_interface` (`enabled`). Two released capabilities on two archetypes (`SiteToSiteVpn` on `sdwan`, `RoutedInterfaces` on `switch`) share the leaf.
+- The overlay owns it: `set_interface` refuses per value an `enabled` that differs from the overlay's state on that interface. The other three families have no shared leaf.
+- Overturned if this design gives the tunnel's administrative state to `RoutedInterfaces`.
+**Migration impact:** none for a caller that sets the overlay state through `set_vpn_config`; a driver on a sharing family adds the per-value refusal.
+
+---
+
+## 2026-10-18 — `AaaClient.register_server` split recorded below the threshold, not built
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", `AaaClient`.
+**Decision:** defer (keep local); `add_server` stays whole.
+**Rationale:**
+- Question 11 found a finer member, a server entry without its parameters (`register_server(name, address)`), with `update_server` setting them. It holds on five of the eight reference families; a trigger family requires the secret with the entry, so it is below the core threshold.
+- `add_server` stays as the coarser member the split members define, released, and the only route to the end state on the families that require the secret.
+- Trigger: a second consumer that needs a server entry without its parameters; the member is then proposed as a tier member with that trigger.
+**Migration impact:** none.
+
+---
+
 ## 2026-10-20 — `DeviceHealth` split off `DeviceManagement` (read-only health base)
 
 **Signal:** The CPE gateway design (`docs/architecture/cpe-gateway-protocol-design.md`,
@@ -849,3 +949,18 @@ Linux twin and closed gateways — and not by API-managed appliances.
 **Migration impact:**
 - `testprotocols`: the module docstring of `wan_link_admin.py` generalised; no member change.
   The appliance archetype still omits `wan_admin`. `testoperations`: unaffected.
+
+---
+
+## 2026-12-01 — `DeviceLifecycle` gains the staged image members and the import's `replace` keyword
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M26, M28; the CPE gateway design's overturn clause for `upgrade_firmware` (`docs/architecture/cpe-gateway-protocol-design.md`, §6: "a column whose firmware upgrade needs an explicit staged state that a test must read").
+**Decision:** extend the protocol rather than add a capability; `upgrade_firmware` stays.
+**Rationale:**
+- Every reviewed router family holds more than one image and publishes the list, the staging, the next-boot choice and the roll-back as separate operations with a read (`list_images`), which is the dual-image evidence the gateway design named as the trigger for a further extend.
+- `stage_image` takes the `ImageSource` `upgrade_firmware` takes, so the image's address and its optional checksum have one home.
+- `upgrade_firmware` stays the one-action member: a router driver realises it as `stage_image`, `activate_image` and `reset`, each step named in a rejection; a family that upgrades in one action raises `NotSupportedError` for the four staged members.
+- `import_configuration(archive, replace=True)`: the router families take a configuration either as the whole configuration or merged into the held one; the gateway families restore an archive whole. One member with a defaulted keyword, refused per value (`replace=False`) where the family only replaces, rather than a second member every implementer answers.
+- The archive stays `bytes`, opaque to the contract; a family whose configuration is text hands that text encoded.
+**Migration impact:** `DeviceLifecycle` implementers add `list_images`, `stage_image`, `activate_image`, `rollback_image` (raising `NotSupportedError` where the family has no staged image) and accept the `replace` keyword (CHANGELOG, Breaking).
+**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes.

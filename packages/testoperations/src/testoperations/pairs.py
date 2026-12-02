@@ -1,7 +1,8 @@
 """Read a record field that has a released text form and a typed form.
 
 During a deprecation period a ``testprotocols`` record keeps a released field that holds a
-grammar as text (ports, a timestamp, a QoS classifier) next to its typed successor, and a
+grammar as text (ports, a timestamp, a QoS classifier, a traffic match) next to its typed
+successor, and a
 driver fills either, or both, describing the same value. The record holds no code for the
 pair, so a test reads it here and gets one answer whichever form the driver filled.
 
@@ -12,6 +13,9 @@ naming the record and field. A typed field that holds ``None`` as a value
 (``SecurityEvent.timestamp``: no time reported; ``QosRule.classifier``: every frame) reads
 as that ``None``.
 
+The parsers also read a released text that has a typed successor outside a record pair: the
+``SwitchAcl`` binding text, which ``AccessLists`` holds as an ``AclBinding``.
+
 Each reader and parser here is removed in the release that removes the text fields it
 reads (see ``packages/testprotocols/DEPRECATIONS.md``); from then on a
 test reads the typed field directly.
@@ -19,32 +23,62 @@ test reads the typed field directly.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime
+from typing import assert_never
 
 from testprotocols.models import (
+    AclBinding,
+    ApplicationCategory,
+    ApplicationMatch,
+    CategoryMatch,
     FirewallRule,
+    FlowMatch,
+    HostMatch,
+    InterfaceBinding,
+    IpRangeMatch,
     L3Rule,
+    L7MatchType,
+    L7Rule,
+    ManagementBinding,
+    ManagementService,
     NatRule,
+    PortForwardRule,
+    PortMatch,
     PortRange,
     QosClassifier,
     QosRule,
     RuleProtocol,
     SecurityEvent,
+    ShapingRule,
+    SwitchAclRule,
+    TrafficMatch,
+    VlanBinding,
 )
 
 __all__ = [
     "firewall_rule_dst_ports",
+    "flow_match_dst_ports",
+    "flow_match_src_ports",
     "l3_rule_dst_ports",
     "l3_rule_src_ports",
+    "l7_rule_match",
     "nat_rule_dst_ports",
     "nat_rule_translated_ports",
+    "parse_acl_binding",
     "parse_nat_port_ranges",
     "parse_port_ranges",
     "parse_qos_classifier",
     "parse_timestamp",
+    "parse_traffic_match",
+    "port_forward_rule_local_ports",
+    "port_forward_rule_public_ports",
     "qos_rule_classifier",
     "security_event_timestamp",
+    "shaping_rule_match",
+    "switch_acl_rule_dst_ports",
+    "switch_acl_rule_src_ports",
 ]
 
 _MAX_PORT = 65535
@@ -196,6 +230,102 @@ def l3_rule_dst_ports(rule: L3Rule) -> tuple[PortRange, ...]:
     return _ports_of(rule.dst_ports, rule.dst_port, unset="any", record="L3Rule", field="dst_port")
 
 
+def switch_acl_rule_src_ports(rule: SwitchAclRule) -> tuple[PortRange, ...]:
+    """*rule*'s source ports (``()`` is any port).
+
+    Read rule: ``src_ports`` when filled, else ``src_port`` parsed with
+    :func:`parse_port_ranges`, else (text ``None``) the released default ``"any"``.
+    Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``SwitchAclRule.src_port``.
+    """
+    return _ports_of(
+        rule.src_ports, rule.src_port, unset="any", record="SwitchAclRule", field="src_port"
+    )
+
+
+def switch_acl_rule_dst_ports(rule: SwitchAclRule) -> tuple[PortRange, ...]:
+    """*rule*'s destination ports (``()`` is any port).
+
+    Read rule: ``dst_ports`` when filled, else ``dst_port`` parsed with
+    :func:`parse_port_ranges`, else (text ``None``) the released default ``"any"``.
+    Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``SwitchAclRule.dst_port``.
+    """
+    return _ports_of(
+        rule.dst_ports, rule.dst_port, unset="any", record="SwitchAclRule", field="dst_port"
+    )
+
+
+def flow_match_src_ports(match: FlowMatch) -> tuple[PortRange, ...]:
+    """*match*'s source ports (``()`` is any port).
+
+    Read rule: ``src_ports`` when filled, else ``src_port`` parsed with
+    :func:`parse_port_ranges`, else (text ``None``) the released default ``"any"``.
+    Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``FlowMatch.src_port``.
+    """
+    return _ports_of(
+        match.src_ports, match.src_port, unset="any", record="FlowMatch", field="src_port"
+    )
+
+
+def flow_match_dst_ports(match: FlowMatch) -> tuple[PortRange, ...]:
+    """*match*'s destination ports (``()`` is any port).
+
+    Read rule: ``dst_ports`` when filled, else ``dst_port`` parsed with
+    :func:`parse_port_ranges`, else (text ``None``) the released default ``"any"``.
+    Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``FlowMatch.dst_port``.
+    """
+    return _ports_of(
+        match.dst_ports, match.dst_port, unset="any", record="FlowMatch", field="dst_port"
+    )
+
+
+def port_forward_rule_public_ports(rule: PortForwardRule) -> tuple[PortRange, ...]:
+    """*rule*'s public ports (``()``: no port given).
+
+    Read rule: ``public_ports`` when filled, else ``public_port`` parsed with
+    :func:`parse_nat_port_ranges` (``""`` is no port); the released ``public_port`` was
+    required, so a rule with neither form filled raises ``ValueError``. Each port of the
+    rule is read on its own. Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``PortForwardRule.public_port``.
+    """
+    return _ports_of(
+        rule.public_ports,
+        rule.public_port,
+        unset=None,
+        record="PortForwardRule",
+        field="public_port",
+        parse=parse_nat_port_ranges,
+    )
+
+
+def port_forward_rule_local_ports(rule: PortForwardRule) -> tuple[PortRange, ...]:
+    """*rule*'s local ports (``()``: no port given).
+
+    Read rule: ``local_ports`` when filled, else ``local_port`` parsed with
+    :func:`parse_nat_port_ranges` (``""`` is no port); the released ``local_port`` was
+    required, so a rule with neither form filled raises ``ValueError``. Each port of the
+    rule is read on its own. Malformed text raises ``ValueError``.
+
+    Removed in the release that removes ``PortForwardRule.local_port``.
+    """
+    return _ports_of(
+        rule.local_ports,
+        rule.local_port,
+        unset=None,
+        record="PortForwardRule",
+        field="local_port",
+        parse=parse_nat_port_ranges,
+    )
+
+
 # --- timestamp ---------------------------------------------------------------------------
 
 
@@ -303,3 +433,109 @@ def qos_rule_classifier(rule: QosRule) -> QosClassifier | None:
     if rule.match is not None:
         return parse_qos_classifier(rule.match)
     return None
+
+
+# --- traffic match -----------------------------------------------------------------------
+
+_EVERY_PORT = PortRange(1, _MAX_PORT)
+
+
+def parse_traffic_match(match_type: L7MatchType, value: str) -> TrafficMatch:
+    """The :data:`TrafficMatch` the released ``(match_type, value)`` pair spells.
+
+    *value* is an application name, an ``ApplicationCategory`` value, a host, the released
+    port text (``"any"`` is every port, ``PortRange(1, 65535)``) or an address range, by
+    *match_type*. An empty value, an unknown category or a port text that names no port
+    raises ``ValueError``.
+
+    Removed in the release that removes the text fields.
+    """
+    if value == "":
+        raise ValueError(f"match {match_type!s} without a value names no match")
+    kind = L7MatchType(match_type)
+    match kind:
+        case L7MatchType.APPLICATION:
+            return ApplicationMatch(value)
+        case L7MatchType.APPLICATION_CATEGORY:
+            return CategoryMatch(ApplicationCategory(value))
+        case L7MatchType.HOST:
+            return HostMatch(value)
+        case L7MatchType.PORT:
+            return PortMatch(parse_port_ranges(value) or (_EVERY_PORT,))
+        case L7MatchType.IP_RANGE:
+            return IpRangeMatch(value)
+        case _:
+            assert_never(kind)
+
+
+def _match_of(
+    record: str, match: TrafficMatch | None, match_type: L7MatchType | None, value: str | None
+) -> TrafficMatch:
+    """The typed match when filled, else the released pair parsed; a pair with either
+    member ``None`` is not filled, and neither form filled raises."""
+    if match is not None:
+        return match
+    if match_type is not None and value is not None:
+        return parse_traffic_match(match_type, value)
+    raise ValueError(
+        f"{record}.match_type: neither the match nor its released pair (match_type and value)"
+        " is filled"
+    )
+
+
+def shaping_rule_match(rule: ShapingRule) -> TrafficMatch:
+    """What *rule* selects.
+
+    Read rule: ``match`` when filled, else the released pair parsed with
+    :func:`parse_traffic_match`; the released pair was required, so a rule with neither
+    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``.
+    Text that names no match raises ``ValueError``.
+
+    Removed in the release that removes ``ShapingRule.match_type`` and ``value``.
+    """
+    return _match_of("ShapingRule", rule.match, rule.match_type, rule.value)
+
+
+def l7_rule_match(rule: L7Rule) -> TrafficMatch:
+    """What *rule* selects.
+
+    Read rule: ``match`` when filled, else the released pair parsed with
+    :func:`parse_traffic_match`; the released pair was required, so a rule with neither
+    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``.
+    Text that names no match raises ``ValueError``.
+
+    Removed in the release that removes ``L7Rule.match_type`` and ``value``.
+    """
+    return _match_of("L7Rule", rule.match, rule.match_type, rule.value)
+
+
+# --- ACL binding -------------------------------------------------------------------------
+
+_VLAN_FORM = re.compile(r"vlan:([1-9][0-9]{0,3})")
+
+
+def parse_acl_binding(text: str) -> AclBinding:
+    """The binding the released ``SwitchAcl`` binding text names.
+
+    ``vlan:<id>`` (decimal, no sign or leading zero, 1-4094) is a ``VlanBinding``;
+    ``management`` a ``ManagementBinding`` for every service and ``management:<service>``
+    one for a ``ManagementService``; any other non-empty text an ``InterfaceBinding``.
+    Anything else raises ``ValueError`` naming the text.
+
+    Removed in the release that removes ``SwitchAcl``.
+    """
+    if text.startswith("vlan:"):
+        form = _VLAN_FORM.fullmatch(text)
+        if form is None or int(form.group(1)) > _MAX_VLAN:
+            raise ValueError(f"ACL binding {text!r}: a VLAN id is 1-4094, decimal")
+        return VlanBinding(int(form.group(1)))
+    if text == "management":
+        return ManagementBinding()
+    if text.startswith("management:"):
+        try:
+            return ManagementBinding(ManagementService(text.removeprefix("management:")))
+        except ValueError:
+            raise ValueError(f"ACL binding {text!r}: not a ManagementService") from None
+    if text == "":
+        raise ValueError("ACL binding '': an interface name is not empty")
+    return InterfaceBinding(text)

@@ -6,14 +6,14 @@ broadcast suppression, VLAN binding, max-clients, DTIM, and captive-portal
 admin.
 
 A BSS is identified by a stable logical *name* the test supplies at
-creation time (matching the RadiusClient.add_server pattern). The SSID
+creation time (matching the AaaClient.add_server pattern). The SSID
 broadcast string can change later via set_ssid without affecting the
 identity of the BSS in the contract.
 
 802.1X / Enterprise security references RADIUS servers by *name* — the
-referenced server must be registered via the RadiusClient template
+referenced server must be registered via the AaaClient template
 composed on the same device. Drivers whose device does not compose
-RadiusClient cannot satisfy EAP modes — they raise on those
+AaaClient cannot satisfy EAP modes — they raise on those
 *security_mode* values.
 """
 
@@ -73,7 +73,7 @@ class WifiBss(Protocol):
         Required arguments per security_mode:
         - PSK / SAE / mixed-PSK modes: *passphrase* required
         - EAP / mixed-EAP modes: *radius_server_name* required, must
-          reference a server registered via RadiusClient on this device
+          reference a server registered via AaaClient on this device
         - Open / OWE: neither required
 
         Management-frame protection is required by some security modes (IEEE 802.11 and

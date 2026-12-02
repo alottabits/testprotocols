@@ -1,0 +1,107 @@
+"""AAA client template — the device's one AAA-server registry.
+
+Defines the abstract contract for a device that authenticates upstream to one
+or more RADIUS or TACACS+ servers (e.g. a WiFi AP doing 802.1X, a wired switch
+doing port-based authentication, a router authenticating its operators).
+
+The device maintains a registry of known servers indexed by a logical *name*.
+Consumers (e.g. ``WifiBss``, ``OperatorLogin``) reference servers by name
+only — the underlying address/port/secret resolution is the driver's
+responsibility. A device keeps one registry: where one device object backs
+several consumers, the driver reads, merges and writes it back (SPLITS.md).
+Formerly ``RadiusClient``.
+"""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from testprotocols.models.radius import AaaProtocol, AaaServerConfig
+
+
+@runtime_checkable
+class AaaClient(Protocol):
+    """Abstract contract for an AAA-authenticating device."""
+
+    def add_server(
+        self,
+        name: str,
+        address: str,
+        secret: str,
+        port: int | None = None,
+        acct_port: int | None = None,
+        protocol: AaaProtocol = AaaProtocol.RADIUS,
+    ) -> None:
+        """Register an AAA server under *name*.
+
+        *port* is the authentication port; ``None`` means *protocol*'s default
+        (``AaaProtocol.default_port``), and reads return the resolved port.
+        *acct_port* is the RADIUS accounting port, or None to disable
+        accounting on this server; for TACACS+ it is None (see
+        ``AaaServerConfig``). A protocol the device does not support raises
+        unsupported-capability. Raises ValueError if *name* is already
+        registered. Any other name is accepted (``operator_login.LocalAccounts``
+        never equals a server name); a device that reserves a name, such as
+        ``local``, refuses it as a value it cannot carry.
+
+        A family whose login accounting is one switch of the login service for every server
+        refuses per value an entry without an accounting port while it is on, and an entry
+        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
+        turns it off) or give the accounting port that matches it.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found registered servers where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
+        ...
+
+    def update_server(
+        self,
+        name: str,
+        *,
+        address: str | None = None,
+        secret: str | None = None,
+        port: int | None = None,
+        acct_port: int | None = None,
+        protocol: AaaProtocol | None = None,
+    ) -> None:
+        """Update one or more fields of an already-registered server.
+
+        Only fields passed (non-None) are changed. Raises KeyError if *name*
+        is not registered.
+
+        A family whose login accounting is one switch of the login service for every server
+        refuses per value an entry without an accounting port while it is on, and an entry
+        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
+        turns it off) or give the accounting port that matches it.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found server *name* where the family commits atomically, otherwise the steps
+        applied before the rejection.
+        """
+        ...
+
+    def remove_server(self, name: str) -> None:
+        """Unregister the server identified by *name*. Raises KeyError if absent."""
+        ...
+
+    def list_servers(self) -> list[AaaServerConfig]:
+        """Return all registered servers (without secrets)."""
+        ...
+
+    def get_server(self, name: str) -> AaaServerConfig:
+        """Return the registered server identified by *name* (without secret).
+
+        Raises KeyError if *name* is not registered.
+        """
+        ...
+
+    def test_server_reachable(self, name: str, timeout: float = 5.0) -> bool:
+        """Probe the registered server: return True if it answers an authentication
+        request within *timeout* seconds.
+
+        Drivers typically send a request for a sentinel user; any protocol reply
+        (accept, reject, or any other response) counts as reachable. No reply
+        within timeout returns False.
+        """
+        ...

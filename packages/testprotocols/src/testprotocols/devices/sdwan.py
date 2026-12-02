@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.appliance_nat import ApplianceNat
-from testprotocols.appliance_uplinks import ApplianceUplinks
 from testprotocols.appliance_vlans import ApplianceVlans
 from testprotocols.bgp import Bgp
 from testprotocols.config_ownership import ConfigOwnership
@@ -18,6 +16,7 @@ from testprotocols.ip_interface import IpInterface
 from testprotocols.l3_firewall import L3Firewall
 from testprotocols.l7_firewall import L7Firewall
 from testprotocols.nat import Nat
+from testprotocols.nat_rules import NatRules
 from testprotocols.pcap_capture import PcapCapture
 from testprotocols.router import Router
 from testprotocols.sdwan_policy_manager import SdwanPolicyManager
@@ -28,6 +27,7 @@ from testprotocols.threat_prevention import ThreatPrevention
 from testprotocols.traffic_shaping import TrafficShaping
 from testprotocols.uplink_ports import UplinkPorts
 from testprotocols.wan_link_admin import WanLinkAdmin
+from testprotocols.wan_uplinks import WanUplinks
 
 
 @runtime_checkable
@@ -90,9 +90,9 @@ class SdwanApplianceDevice(BaseDeviceProtocol, Protocol):
     l3_firewall: L3Firewall
     l7_firewall: L7Firewall
     content_filtering: ContentFiltering
-    appliance_nat: ApplianceNat
+    appliance_nat: NatRules
     security: ThreatPrevention
-    uplinks: ApplianceUplinks
+    uplinks: WanUplinks
     lan: ApplianceVlans
     syslog: SyslogConfig
 

@@ -84,13 +84,53 @@ def test_interface_dhcp_config_reserved_ranges_are_reserved_range_records() -> N
     )
 
 
+def test_routed_interface_admin_state_and_mtu_default() -> None:
+    from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
+
+    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "255.255.255.255")
+    assert iface.enabled is True
+    assert iface.mtu is None
+
+
+def test_routed_interface_positional_construction_unchanged() -> None:
+    from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
+
+    iface = RoutedInterface("vlan10", InterfaceMode.SVI, "192.0.2.1", "255.255.255.0", 10)
+    assert iface.vlan_id == 10
+    assert iface.enabled is True
+
+
+def test_routed_interface_disabled_with_mtu() -> None:
+    from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
+
+    iface = RoutedInterface(
+        "ge0", InterfaceMode.ROUTED, "192.0.2.1", "255.255.255.252", enabled=False, mtu=1500
+    )
+    assert (iface.enabled, iface.mtu) == (False, 1500)
+
+
+def test_route_entry_vrf_defaults_to_the_global_table() -> None:
+    from testprotocols.models.wan_edge import RouteEntry, RouteOrigin
+
+    entry = RouteEntry("0.0.0.0/0", "192.0.2.254", "ge0", 1)
+    assert entry.vrf is None
+    assert entry.origin is RouteOrigin.UNKNOWN
+
+
+def test_route_entry_positional_origin_unchanged_and_vrf_tagged() -> None:
+    from testprotocols.models.wan_edge import RouteEntry, RouteOrigin
+
+    entry = RouteEntry("198.51.100.0/24", "192.0.2.254", "ge1", 20, RouteOrigin.STATIC, "blue")
+    assert (entry.origin, entry.vrf) == (RouteOrigin.STATIC, "blue")
+
+
 def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None:
     from dataclasses import fields
 
     from testprotocols.models.switch_routing import InterfaceDhcpConfig
 
     names = [f.name for f in fields(InterfaceDhcpConfig)]
-    assert names[-3:] == ["relay_targets", "pool_start", "pool_end"]
+    assert names[-5:] == ["relay_targets", "pool_start", "pool_end", "network", "gateway"]
     d = InterfaceDhcpConfig("vlan10")
     assert d.pool_start is None
     assert d.pool_end is None

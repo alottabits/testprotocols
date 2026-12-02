@@ -31,7 +31,16 @@ class Bgp(Protocol):
     """Abstract contract for a WAN edge's BGP configuration and state."""
 
     def set_bgp_config(self, config: BgpConfig) -> None:
-        """Replace the BGP configuration with *config* (idempotent)."""
+        """Replace the BGP configuration with *config* (idempotent).
+
+        Reading the configuration back (``get_bgp_config``) reports the neighbours and the
+        advertised networks in no particular order, and a device that removes a disabled BGP process
+        reports it as ``enabled=False``, AS 0 and no neighbours or networks.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found BGP configuration where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
         ...
 
     def get_bgp_config(self) -> BgpConfig:
@@ -51,5 +60,24 @@ class Bgp(Protocol):
 
         ``gateway`` carries the peer next-hop; ``interface`` may be empty
         when not reported.
+        """
+        ...
+
+
+@runtime_checkable
+class BgpWhiteBox(Bgp, Protocol):
+    """White-box extension of Bgp: operator levers with no intent-level equivalent.
+
+    Drivers with exec-level access to the device satisfy it; drivers that only
+    reach an intent-level management plane satisfy the base ``Bgp`` alone.
+    Tests that need a lever pin against ``BgpWhiteBox`` and accept the
+    collection-skip on drivers that do not satisfy it (LEVELS.md).
+    """
+
+    def reset_session(self, peer: str) -> None:
+        """Hard-reset the BGP session to *peer* (its neighbour address).
+
+        The session drops and re-establishes; learned routes are withdrawn and
+        re-learned. Raises KeyError if *peer* is not a configured neighbour.
         """
         ...

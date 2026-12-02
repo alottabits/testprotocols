@@ -17,6 +17,8 @@ from dataclasses import dataclass
 
 from testprotocols.pcap_capture import PcapCapture
 
+from testoperations._renamed import read_session, start_session, stop_capture_of
+
 
 @dataclass(frozen=True)
 class CaptureSpec:
@@ -30,10 +32,10 @@ class CaptureSpec:
 @dataclass(frozen=True)
 class FieldRead:
     """One tshark read of a finished capture: *display_filter* selects the frames,
-    *field_args* names the fields to print."""
+    *fields* names the fields to print."""
 
     display_filter: str
-    field_args: str
+    fields: tuple[str, ...]
 
 
 def capture_shared_window(
@@ -49,17 +51,12 @@ def capture_shared_window(
     """
     started: list[tuple[PcapCapture, str]] = []
     for spec in captures:
-        started.append(
-            (
-                spec.pcap,
-                spec.pcap.start_tcpdump(spec.interface, None, output_file=spec.capture_file),
-            )
-        )
+        started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
     try:
         time.sleep(window_s)
     finally:
         for pcap, process_id in started:
-            pcap.stop_tcpdump(process_id)
+            stop_capture_of(pcap)(process_id)
 
 
 def read_fields(
@@ -78,9 +75,11 @@ def read_fields(
     outputs: list[list[str]] = []
     for index, read in enumerate(reads):
         last = index == len(reads) - 1
-        out = pcap.tshark_read_pcap(
+        out = read_session(
+            pcap,
             capture_file,
-            additional_args=f'-Y "{read.display_filter}" {read.field_args}',
+            display_filter=read.display_filter,
+            fields=read.fields,
             rm_pcap=remove_on_last and last,
         )
         outputs.append([line for line in out.splitlines() if line.strip()])

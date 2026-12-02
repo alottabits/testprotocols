@@ -32,16 +32,29 @@ class StaticRoutes(Protocol):
         """Create the route, or update it in place if ``route.name`` exists.
 
         Idempotent by name — repeating a call converges to the same state.
+
+        A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
+        table reserves its name: a *route* of that name raises ``ValueError``.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found route ``route.name`` (absent if it was absent) where the family commits
+        atomically, otherwise the steps applied before the rejection.
         """
         ...
 
     def remove_static_route(self, name: str) -> None:
         """Remove the route named *name*.
 
-        Raises KeyError if no route with that name exists.
+        Raises KeyError if no route with that name exists. For the name a family reserves for
+        the overlay's default route (``add_static_route``) it raises ``KeyError`` too: that route
+        is not a static route.
         """
         ...
 
     def list_static_routes(self) -> list[StaticRoute]:
-        """Return the configured static routes (config view, not the RIB)."""
+        """Return the configured static routes (config view, not the RIB).
+
+        The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
+        keeps it in this route table.
+        """
         ...

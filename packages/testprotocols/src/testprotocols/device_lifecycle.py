@@ -2,9 +2,11 @@
 
 Defines the abstract contract for controlling a managed device through its
 boot lifecycle — boot detection, factory reset, reboot and finalization — and
-through its software lifecycle: the firmware upgrade and the export and import
-of its configuration archive. Each lever promises the device's acknowledgement;
-its effect is confirmed by ``wait_for_boot`` and the reads named per member.
+through its software and configuration lifecycle: the firmware upgrade in one
+action, the staged image members (list, stage, activate, roll back) a family
+with more than one image slot publishes, and the export and import of its
+configuration archive. Each lever promises the device's acknowledgement; its
+effect is confirmed by ``wait_for_boot`` and the reads named per member.
 """
 
 from __future__ import annotations
@@ -13,11 +15,28 @@ from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
 from testprotocols.models.device_management import ImageSource
+from testprotocols.models.lifecycle import SoftwareImage
 
 
 @runtime_checkable
 class DeviceLifecycle(Protocol):
-    """Abstract contract for device lifecycle and boot management operations."""
+    """Abstract contract for device lifecycle and boot management operations.
+
+    No member undoes: a failure raises and the driver puts nothing back. The device-wide
+    operations — ``reset``, ``factory_reset``, ``upgrade_firmware`` and
+    ``import_configuration`` — act on the whole device: a failure raises (``factory_reset``
+    may report it as ``False``) and the device keeps what it took; ``reset`` is confirmed by
+    the matching ``wait_for_boot``. Restoring a device is the caller's: export the
+    configuration first and import it back.
+
+    A family that upgrades in one action (``upgrade_firmware``) and publishes no staged
+    images raises ``NotSupportedError`` from all four staged members: ``list_images``,
+    ``stage_image``, ``activate_image`` and ``rollback_image``.
+
+    Files a call places on the device (a staged image, a configuration file) and leaves
+    after a failure are not partial state: the state a failure outcome names is what the
+    device runs and what it will run at its next start.
+    """
 
     def verify_booting(self) -> None:
         """Verify that the device has entered the boot process."""
@@ -50,7 +69,14 @@ class DeviceLifecycle(Protocol):
         ...
 
     def factory_reset(self, method: str | None = None) -> bool:
-        """Perform a factory reset using the given method. Return True on success."""
+        """Perform a factory reset via the given method. Return True on success.
+
+        The reset erases the configuration; software images stay (other stored data, such as
+        logs or keys, may also be erased, per family). It never erases the images and never
+        keeps any of the startup or running configuration; boot settings outside them (image
+        locations, a boot options file) may stay. *method* is the channel the reset goes
+        through, in the implementer's own words (``None``: its default channel).
+        """
         ...
 
     def reset(self, method: str | None = None) -> None:
@@ -73,20 +99,91 @@ class DeviceLifecycle(Protocol):
         A lever: the acknowledgement is the family accepting the transfer and the apply;
         confirmed by ``wait_for_boot`` and then ``DeviceInfo.software_version``. On a family
         that uploads the image and then reboots, the two steps are named and a rejection
-        raises naming the step; the driver puts nothing back.
+        raises naming the step; the driver puts nothing back. On a family that publishes
+        the staged members it is ``stage_image``, ``activate_image`` and ``reset`` in that
+        order, each step named the same way. A ``checksum_sha256`` on *image* is treated as
+        ``stage_image`` treats it.
+        """
+        ...
+
+    def list_images(self) -> list[SoftwareImage]:
+        """Return the software images held on the device; raises ``NotSupportedError``
+        where the family publishes no image list (a family that upgrades in one action,
+        ``upgrade_firmware``). The same holds for ``stage_image``, ``activate_image`` and
+        ``rollback_image``.
+
+        The read that shows the image writes' effect: after ``stage_image`` the
+        returned id is listed; after ``activate_image`` that image is
+        ``next_boot``; after ``rollback_image`` the previously running image
+        is ``next_boot`` again.
+        """
+        ...
+
+    def stage_image(self, image: ImageSource) -> str:
+        """Transfer the software *image* onto the device.
+
+        Returns the device's identifier for the staged image. Staging does not
+        change the running software. Where *image* carries a ``checksum_sha256`` the
+        transfer is verified against it and a mismatch raises naming the step; ``None``
+        skips the check. A family that publishes no SHA-256 check of a stored image refuses
+        a given checksum per value (``NotSupportedError``) before any I/O.
+        """
+        ...
+
+    def activate_image(self, image_id: str) -> None:
+        """Make the staged image *image_id* the one the device boots next.
+
+        Takes effect at the next reset; ``KeyError`` if *image_id* is not staged.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found next-boot image where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
+        ...
+
+    def rollback_image(self) -> None:
+        """Make the previously running image the one the device boots next.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found next-boot image where the family commits atomically, otherwise the
+        steps applied before the rejection.
         """
         ...
 
     def export_configuration(self) -> bytes:
         """Return the device's configuration archive in the family's own format, opaque to
-        the contract; the paired write is ``import_configuration``."""
+        the contract; the paired write is ``import_configuration``.
+
+        Where the family's configuration is text, the archive is that text encoded. A test
+        round-trips it (export, change, import, compare); it never interprets the content.
+        """
         ...
 
-    def import_configuration(self, archive: bytes) -> None:
-        """Restore the configuration *archive* ``export_configuration`` returned.
+    def import_configuration(self, archive: bytes, replace: bool = True) -> None:
+        """Apply the configuration *archive* ``export_configuration`` returned.
 
-        A lever: confirmed by ``wait_for_boot`` where the family reboots on import, and by
-        the test re-reading a setting it changed after the export (``wifi_bss.
-        get_bss_config`` is the natural one).
+        With *replace* the device's configuration becomes *archive*; without it, *archive*
+        is merged into the configuration the device holds. A family whose import only
+        replaces refuses ``replace=False`` per value (``NotSupportedError``) before any
+        I/O.
+
+        A lever. The call returns once the device has acknowledged every step: on a family
+        that restarts to take the configuration, it returns at the acknowledgement of the
+        activation step, as ``reset`` does, with the baseline the matching ``wait_for_boot``
+        compares against captured; the configuration is held once that ``wait_for_boot``,
+        which is the caller's, returns. The driver does not read the configuration back. The
+        effect is confirmed by the test re-reading a setting it changed after the export, or
+        by exporting again.
+
+        After an import of a text configuration, :meth:`export_configuration` holds
+        *archive*, not *archive* alone: every line of it in its context, the children of a
+        line in the order written only where the device evaluates them in order, and the
+        lines the device generates itself besides.
+
+        A failure before the activation step raises naming the step and puts nothing back;
+        a failure at or after it raises and the device keeps what it took. The activation
+        step is the first step that changes what the device runs or will run at its next
+        start. A caller that needs the as-found configuration back exports it before the
+        call and imports it again (``replace=True``) after a failure.
         """
         ...
