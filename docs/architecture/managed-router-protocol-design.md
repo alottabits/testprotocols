@@ -1583,7 +1583,10 @@ Covered checks with no member change.
        wanted, or a held close removed first with nothing else held: the
        close and a deny-all are one entry under the duplicate rule): the
        empty list permits all traffic; a driver decision, kept as a `lossy:`
-       line, that closes only with a second close form;
+       line, that closes only with a second close form. It also fires in a
+       few cases where an in-place order exists (a list holding only the
+       close that gets entries ahead of the caller's deny-all): a known
+       needless window, never a wrong end list;
     7. a kept rule's copies stand at different numbers, or out of order,
        across the binding's lists (an IPv4 list resequenced while its IPv6
        twin keeps entries, lists written by another writer, kept entries in
@@ -2452,7 +2455,10 @@ one lands with this entry (§12 M38):
       that call. Reason (6) covers a dropped deny-all that is the list's only
       entry while the close is wanted, and a held close removed first with
       nothing else held (the close and a deny-all are one entry under the
-      duplicate rule, so the close cannot go in first). Nothing documented
+      duplicate rule, so the close cannot go in first); it also fires in a
+      few cases where an in-place order exists (a list holding only the close
+      that gets entries ahead of the caller's deny-all), a known needless
+      window, never a wrong end list. Nothing documented
       reorders entries in place, and no IPv6 resequence is documented. The
       binding then points at a missing or partial list for a moment, and a
       missing list passes every packet. source: Security Command Reference
@@ -4064,7 +4070,10 @@ one lands with this entry (§12 M38):
       run even when the download is refused or the decode fails, so the
       capture is gone after a failed read: a display filter tshark rejects (a
       typo) costs the capture; read without `rm_pcap` first where the filter
-      is in doubt.
+      is in doubt. After a good decode, a refused clear or removal raises
+      naming its step: the decoded output is discarded, and after a refused
+      clear the entry is still removed, so the call costs both the capture
+      and its result.
     - `PcapCapture.read_capture` (failure outcome) — each step is named on a
       failure; with `rm_pcap` a refused download or a failed decode leaves
       nothing on the unit, and its error is the call's. The removal is sent
@@ -5708,9 +5717,15 @@ charter operations).
     read twice, the complete entry first, an exception to one entry per name
     that the `update_server` failure-outcome paragraph now states); and the
     FortiOS read with `rm_pcap`, which removes the capture after a failed
-    download or decode too.
-  - The §8 lists now hold 506 lines (IOS-XE 61, VRP 62, OneOS6 78, Junos OS
-    62, SR OS 52, Comware 67, FortiOS 68, RouterOS 56) and 17 failure
+    download or decode too. A final sync ordered a doubled name's reads
+    complete entry, then the one that prints an address, then RADIUS, with
+    the case it cannot cover stated (a held entry keyed where the read does
+    not show it); recorded the FortiOS delete-first window on a protocol
+    change and the result a refused clear or removal costs after a good
+    decode; and noted that the IOS-XE empty-list rebuild also fires in a few
+    cases where an in-place order exists.
+  - The §8 lists now hold 507 lines (IOS-XE 61, VRP 62, OneOS6 78, Junos OS
+    62, SR OS 52, Comware 67, FortiOS 69, RouterOS 56) and 17 failure
     outcomes, counted by script. No grade, manifest Outcome or placement
     changes beyond the text of row M95; Status stays `verified`.
 
