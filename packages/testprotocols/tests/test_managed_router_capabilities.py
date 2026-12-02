@@ -206,8 +206,10 @@ def test_update_server_states_the_ports_across_a_protocol_change() -> None:
 def test_update_server_states_the_protocol_change_that_needs_the_secret() -> None:
     doc = " ".join((AaaClient.update_server.__doc__ or "").split())
     assert (
-        "A family that cannot read the held secret back refuses per value a *protocol* change "
-        "given without *secret*; pass *secret* with the change." in doc
+        "A *protocol* change rewrites the entry on a family that keeps one entry per protocol: "
+        "such a family carries the held secret into the rewritten entry where it can, and "
+        "refuses per value a *protocol* change given without *secret* where it cannot; pass "
+        "*secret* with the change." in doc
     )
 
 

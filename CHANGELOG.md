@@ -86,8 +86,9 @@ their tags and PR history.
   (`AaaProtocol.default_port`: 1812 for RADIUS, 49 for TACACS+), and return the resolved port
   from `list_servers` and `get_server`; in `update_server`, write the new protocol's default
   port on a protocol change without `port` and no accounting port on a change to TACACS+;
-  refuse an `acct_port` for an entry that is TACACS+ after the call. A family that cannot
-  read the held secret back refuses per value (`NotSupportedError`, before any write) a
+  refuse an `acct_port` for an entry that is TACACS+ after the call. A driver whose family
+  rewrites the entry on a protocol change carries the held secret into the rewritten entry,
+  or, where the family cannot, refuses per value (`NotSupportedError`, before any write) a
   protocol change given without `secret`. A driver that keeps the
   released `port: int = 1812` registers a TACACS+ server on the RADIUS port.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35, M95; PR #66.
@@ -708,8 +709,8 @@ their tags and PR history.
   started capture is now stopped on every exit and every stop is attempted, after a stop
   that raised `KeyboardInterrupt` too. One error is raised after the stops, every other
   error added to it as a note: the first in order (the failed start or the interrupted
-  wait, then the stops), except that an interrupt outranks an ordinary error and is then
-  raised from the failed start (its cause, not also a note). On a device
+  wait, then the stops), except that an interrupt outranks an ordinary error and, when it
+  outranks a failed start, is raised from it (its cause, not also a note). On a device
   that runs one capture at a time, a leaked capture made the next start fail. No change to
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
