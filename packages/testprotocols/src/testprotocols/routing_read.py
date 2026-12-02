@@ -1,4 +1,4 @@
-"""Read-only routing-table (RIB) read for a switch — RouteEntry, shared with Router."""
+"""Read-only routing-table (RIB) read for a switch or router — RouteEntry, shared with Router."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from testprotocols.models.wan_edge import RouteEntry
 
 @runtime_checkable
 class RoutingRead(Protocol):
-    """Abstract contract for the switch routing-table read.
+    """Abstract contract for the switch and router routing-table read.
 
     A family publishes one of three facets. With a routing table (RIB), the read
     returns it, learned routes included. With its configuration only (connected,

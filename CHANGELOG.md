@@ -429,6 +429,67 @@ their tags and PR history.
   `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
   2026-12-01). Text only; the signatures are unchanged.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M92; PR #66.
+- **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
+  rules": four rules every driver of a capability follows, which member docstrings cite by name
+  ("Per-value refusal", "Caller error", "Shared-object scope", "Asynchronous read"), each worded
+  as the reference drivers meet it today. `GAPS.md` opens two entries, IPv6 in the released
+  address-text fields (the records carry no address-family field and the families differ) and
+  `NotSupportedError` and the no-acknowledgement error (named by the contracts, defined by no
+  package), and adds a dated update to four entries that stand. Text only; no signature,
+  annotation or driver changes. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
+  assigns to its `fix:` PR ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
+  `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
+  `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,
+  `OneToOneNatRule`, `OneToManyNatRule`, `ContentCategory`, `IntrusionMode`, `BgpConfig` and
+  `SyslogServer` — each states, citing a driver-facing rule where one applies, what a family
+  does where its plane lacks the form: policy rules with no name (`remove_policy` raises
+  unsupported-capability; a written rule name is dropped with the loss stated and rules read by
+  position), no per-flow record (an aggregate entry), a primary-uplink preference several
+  uplinks share (the others move below, ending their load sharing; stated), no single-tunnel
+  form (`False` refused per value), a NAT rule kind bound to no uplink (a named uplink refused
+  per value), a performance class, category, intrusion mode or `enabled=False` it cannot
+  express (refused per value), a shaping limit (refused, or the nearest form with the loss
+  stated), no port setting for a syslog destination (another port refused per value). Text
+  only; the signatures are unchanged.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
+  ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
+  `set_dai`, `testprotocols.mac_table:MacTable.get_mac_table`,
+  `testprotocols.port_security:PortSecurity.set_access_policy`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.models:SwitchPort`, `QosRule`
+  and `OspfConfig` — `PER_VLAN` with no VLAN is a caller error on a family that has the
+  per-VLAN scope, and `GLOBAL` without a switch-wide form is every VLAN, stated, or refused per
+  value; an asynchronously computed table is returned complete or raises the
+  no-acknowledgement error; a policy type, an isolated port, a voice VLAN, a `cos` or
+  `OspfVersion.V3` the family cannot set is refused per value; QoS rules apply where the
+  family's convention attaches them, stated by the driver; a rule name the plane does not
+  store is dropped with the loss stated. Text only; the signatures are unchanged.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
+  ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **docstrings** `testprotocols.router:Router.get_routing_table`,
+  `testprotocols.access_lists:AccessLists.set_acl`,
+  `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (and the module),
+  `testprotocols.static_routes:StaticRoutes.add_static_route` and
+  `testprotocols.device_health:DeviceHealth.read_log_entries` (unreleased) — a plane with no
+  routing table returns the routes it publishes and the driver states what it leaves out; a
+  binding direction the plane cannot take is refused per value; a family with a fixed number of
+  syslog destination slots refuses a longer list per value, and the module names the archetypes
+  and host devices that compose `SyslogConfig`; static routes read back in no particular order
+  and may read back network-normalised; a log none of whose lines parses reads as an empty
+  list, and a family with no event log raises `NotSupportedError`. Text only; the signatures are
+  unchanged. Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its
+  `fix:` PR ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **docstrings** `testprotocols.routing_read:RoutingRead` — states the three facets a family
+  publishes: with a routing table (RIB) the read returns it, learned routes included; with its
+  configuration only, the read returns the configuration view and the driver states that
+  learned routes are left out (no raise); with neither, the read raises
+  unsupported-capability. The released text said the configuration view is universal and that
+  a configuration-only product raises unsupported-capability for the learned routes. The
+  module and class first lines name the router beside the switch, since the managed router
+  composes `RoutingRead` too. Text only; the signatures are unchanged. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR ("Driver-facing rules
+  and text"), no proposal item id; PR #110.
 
 #### Deprecated
 

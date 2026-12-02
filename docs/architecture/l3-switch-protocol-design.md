@@ -152,6 +152,8 @@ class L3Switch(L2Switch, Protocol):
     switch_qos: SwitchQos                 # QoS rule list + DSCP→CoS map + trust mode
     syslog: SyslogConfig                  # reuse-as-is — remote-logging destinations
     ntp: NtpConfig                        # new — NTP server config (small/generic, the time-sync sibling of syslog)
+    placement: PlacementPorts             # composed after this review — the ports a testbed may re-VLAN to place a client
+    info: DeviceInfo                      # composed after this review — inventory identity (hardware model)
 
     # ── L3 capability layer (this document) ──
     routed_interfaces: RoutedInterfaces   # new (reshape of ApplianceVlans) — SVI + routed port
