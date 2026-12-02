@@ -282,15 +282,15 @@ names are the driver's own, its framework's or one it defines:
 `testprotocols` defines neither `NotSupportedError` nor the
 no-acknowledgement error (`GAPS.md`, 2026-12-02).
 
-- **Per-value refusal.** A value the plane cannot express is refused with
-  the unsupported-capability error (`NotSupportedError`) naming the value,
-  before any write. Where the member's docstring names another error for a
-  value, that error is raised for it instead: a storm-control unit the
-  driver cannot honour is a `ValueError` (`StormControlConfig`), and so is a
-  channel, width, power or mode the radio does not support (the `WifiRadio`
-  setters); any other value the plane cannot express is still refused with
-  the unsupported-capability error. For a loss of precision, see the
-  verification question "Faithful mapping and precise types" below.
+- **Per-value refusal.** Where a member's docstring says a value is refused
+  per value, the driver raises the unsupported-capability error
+  (`NotSupportedError`) naming the value, before any write. Where the
+  docstring names another error for a value, that error is raised instead:
+  a storm-control unit the driver cannot honour is a `ValueError`
+  (`StormControlConfig`), and so is a channel, width, power or mode the
+  radio does not support (the `WifiRadio` setters). For a loss of
+  precision, see the verification question "Faithful mapping and precise
+  types" below.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
   any write, on a family that has the scope or mode, unless the same call
