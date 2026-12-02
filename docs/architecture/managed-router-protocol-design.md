@@ -1524,9 +1524,9 @@ Covered checks with no member change.
   - [L3] Mixed moments remain on Comware, FortiOS and IOS-XE. VRP's interface
     binding is undone first. IOS-XE keeps the in-place rebuild for a rule
     carrying a remark: its references state no sequence number for a
-    remark. OneOS6 binds the other generation over the
-    held one, a re-bind its Data Book does not document, and its entry
-    editing can neither place nor delete a rule's remark. The OneOS6 line is
+    remark. OneOS6 binds the other generation over the held one, a re-bind
+    its Data Book does not document, and its entry editing can neither place
+    nor delete a rule's remark. The OneOS6 line is
     overturned if the Data Book documents either; the others follow the
     general rule.
 - **`Bgp`.**
@@ -3656,8 +3656,9 @@ one lands with this entry (§12 M38):
       refused per value, in both directions: the change deletes the `user
       radius` or `user tacacs+` entry and writes the other, and neither the
       form a REST read returns the secret in nor a REST write taking it back
-      is documented, so the held secret is not carried. source: Fortinet Community technical tip "Using
-      the FortiGate API to retrieve the RADIUS or TACACS+ secret key".
+      is documented, so the held secret is not carried. source: Fortinet
+      Community technical tip "Using the FortiGate API to retrieve the RADIUS
+      or TACACS+ secret key".
     - `AccessLists` — an interface binding filters forwarded traffic only
       (traffic to the unit is the `management` binding's); an accepted flow is
       admitted by the ACL's firewall policy and no later policy (NAT, security
