@@ -92,7 +92,8 @@ their tags and PR history.
   value (`NotSupportedError`, before any write) an update given without `secret`. A driver
   that writes the new entry before removing the held one on a protocol change may, after a
   rejected change, hold the name in both forms until it is removed or rewritten:
-  `list_servers` lists it twice, and `remove_server` removes both. A driver
+  `list_servers` lists it twice, `get_server` returns the first entry `list_servers` lists
+  for it, and `remove_server` removes both. A driver
   that keeps the released `port: int = 1812` registers a TACACS+ server on the RADIUS port.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35, M95; PR #66.
 - **protocol members** `testprotocols.pcap_capture:PcapCapture.start_capture(interface, output_file="pkt_capture.pcap", capture_filter: CaptureFilter | None = None) -> str`,

@@ -208,8 +208,8 @@ def test_update_server_states_the_rewrite_that_needs_the_secret() -> None:
     assert (
         "On a family where an update rewrites the entry (a *protocol* change; on some families "
         "any change), the family carries the held secret into the rewritten entry where it can "
-        "and refuses per value an update given without *secret* where it cannot; pass *secret* "
-        "with the change." in doc
+        "and refuses per value, before any write, an update given without *secret* where it "
+        "cannot; pass *secret* with the change." in doc
     )
 
 
@@ -218,7 +218,8 @@ def test_update_server_states_the_name_held_in_both_forms_after_a_rejected_chang
     assert (
         "After a rejected *protocol* change, a family that writes the new entry before removing "
         "the held one may hold *name* in both forms until it is removed or rewritten: "
-        "``list_servers`` then lists *name* twice, and ``remove_server`` removes both." in doc
+        "``list_servers`` then lists *name* twice, ``get_server`` returns the first entry "
+        "``list_servers`` lists for it, and ``remove_server`` removes both." in doc
     )
 
 
