@@ -245,8 +245,8 @@ their tags and PR history.
   `SwitchPorts.set_port` is the lever.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22,
   M67; PR #66.
-- **model** `testprotocols.models:SoftwareImage` — an image held on the device: `image_id`,
-  `version`, `running`, `next_boot`.
+- **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
+  record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
 - **enum and model** `testprotocols.models:AaaProtocol` (`RADIUS`, `TACACS_PLUS`) and
   `testprotocols.models:AaaServerConfig` (the fields of `RadiusServerConfig` plus `protocol`).

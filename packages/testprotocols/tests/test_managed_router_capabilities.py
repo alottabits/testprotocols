@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 from typing import Any
 
+import pytest
 from _helpers import assert_str_value, protocol_attrs, protocol_mro
 from testprotocols.aaa_client import AaaClient
 from testprotocols.bgp import Bgp, BgpWhiteBox
@@ -188,6 +190,13 @@ def test_software_image_carries_the_boot_state() -> None:
     assert (image.running, image.next_boot) == (False, False)
     running = SoftwareImage("img-1", "17.9.4", running=True, next_boot=True)
     assert (running.running, running.next_boot) == (True, True)
+
+
+def test_software_image_is_a_frozen_record() -> None:
+    assert dataclasses.is_dataclass(SoftwareImage)
+    assert SoftwareImage.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(SoftwareImage("img-1", "17.9.4"), "running", True)  # noqa: B010  # the frozen setter is what is tested
 
 
 def test_list_images_is_the_read_the_image_writes_verify_against() -> None:
