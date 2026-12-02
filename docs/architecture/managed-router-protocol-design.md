@@ -1477,10 +1477,15 @@ Covered checks with no member change.
     docstrings name the remedy (login accounting off first, or an accounting
     port). Overturned if RouterOS documents an accounting setting per entry.
   - [L2] OneOS6 `update_server` adds a changed address on the same protocol
-    to the held group before removing the old one; on a protocol change
-    IOS-XE, VRP and Comware write the other protocol's entry before removing
-    the held one (separate objects; that one name may be held by both is
-    unverified). (general rule)
+    to the held group before removing the old one. (general rule)
+  - [L2] On a protocol change IOS-XE, VRP and Comware write the other
+    protocol's entry before removing the held one: two objects, so the
+    server stays registered. That one name may be held by both objects is
+    unverified. A device that refuses it rejects the new entry's first line,
+    the held entry stays, and the protocol change never succeeds on that
+    device, with or without the secret. A rejection later in the sequence
+    leaves the name on both objects (the *failure outcome* line of each
+    family, §8).
   - [L3] A changed port or protocol on OneOS6 removes the held definition
     before writing the new one: the Data Book allows one definition per host
     and protocol, and a login method names its group by name alone, so
@@ -2289,11 +2294,20 @@ one lands with this entry (§12 M38):
       (TACACS+)`.
     - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
       the new `radius server` or `tacacs server` block, then removes the held
-      one (two objects, so the server stays registered): a rejected line of
-      the new block leaves the held one as it was, and a rejected removal
-      leaves both blocks under the name. That one name may be held by both
-      objects is unverified; were it refused, the first line of the new block
-      is rejected and the held block stays.
+      one (two objects, so the server stays registered); it is not atomic:
+      each line takes effect as it is entered, and the driver puts nothing
+      back. A rejected first line (the new block's header) leaves the held
+      block as it was; a rejected later line of the new block (its address,
+      port or key) leaves the new block as far as it was written, possibly
+      without its key, beside the held one; a rejected removal leaves both
+      blocks. In the last two cases `list_servers` lists the name twice, its
+      RADIUS entry first, `get_server` returns that entry, `remove_server`
+      removes both, and `update_server` with the partial block's protocol
+      completes it and removes the other. That a `tacacs server` block is
+      accepted under a name a `radius server` block holds, and the reverse,
+      is unverified; were it refused, the new block's first line is rejected,
+      the held block stays, and the protocol change never succeeds on that
+      device, with or without *secret*.
     - `AccessLists` — `management` lists are service-level ACLs that match the
       source only; a rule reads back with the service it selected (any, or TCP
       and the service's port), and a single-service management binding's rule
@@ -2538,12 +2552,21 @@ one lands with this entry (§12 M38):
       cannot use the same cipher-text password").
     - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
       the new RADIUS or HWTACACS template, then removes the held one (`undo
-      radius-server template` / `undo hwtacacs-server template`): a rejected
-      line of the new template leaves the held one as it was, and a rejected
-      removal leaves both templates under the name. That one name may be held
-      by both templates is unverified (Command Reference §21.2.54 p.9770,
-      §21.3.16 p.9816 state neither); were it refused, the first line of the
-      new template is rejected and the held one stays.
+      radius-server template` / `undo hwtacacs-server template`); it is not
+      atomic: each line takes effect as it is entered, and the driver puts
+      nothing back. A rejected first line (the new template's view) leaves the
+      held template as it was; a rejected later line of the new template (a
+      server line or its `shared-key`) leaves the new template as far as it
+      was written, possibly without its key, beside the held one; a rejected
+      removal leaves both templates. In the last two cases `list_servers`
+      lists the name twice, its RADIUS entry first, `get_server` returns that
+      entry, `remove_server` removes both, and `update_server` with the
+      partial template's protocol completes it and removes the other. That an
+      HWTACACS template is accepted under a name a RADIUS template holds, and
+      the reverse, is unverified (Command Reference §21.2.54 p.9770, §21.3.16
+      p.9816 state neither); were it refused, the new template's first line
+      is rejected, the held one stays, and the protocol change never succeeds
+      on that device.
     - `AccessLists` — `management` lists are basic (source-only) user ACLs; a
       rule reads back with the service it selected (any, or TCP and the
       service's first port).
@@ -3422,19 +3445,30 @@ one lands with this entry (§12 M38):
       scheme's authorization server needs a key the held scheme never carried
       (a RADIUS scheme's `key` names authentication and accounting only). From
       a held HWTACACS scheme each key line of the new scheme is the held line
-      of the same kind, in the `cipher` form the configuration prints, and a
-      kind the held scheme prints no key for is refused per value; that a
-      RADIUS scheme takes an HWTACACS scheme's encrypted key is unverified.
+      of the same kind, in the form the configuration prints it (`cipher` or
+      `simple`), and a kind the held scheme prints no key for is refused per
+      value; that a RADIUS scheme takes an HWTACACS scheme's encrypted key is
+      unverified.
       source: Command Reference 02-AAA, `key (RADIUS scheme view)` and `key
       (HWTACACS scheme view)` ("cipher: Specifies the key in encrypted form").
     - `AaaClient.update_server` (failure outcome) — a *protocol* change writes
       the new RADIUS or HWTACACS scheme, then removes the held one (`undo
-      radius scheme` / `undo hwtacacs scheme`): a rejected line of the new
-      scheme leaves the held one as it was, and a rejected removal leaves both
-      schemes under the name. That one name may be held by both schemes is
-      unverified (Command Reference 02-AAA, `radius scheme` and `hwtacacs
-      scheme`, state neither); were it refused, the first line of the new
-      scheme is rejected and the held one stays.
+      radius scheme` / `undo hwtacacs scheme`); it is not atomic: each line
+      takes effect as it is entered, and the driver puts nothing back. A
+      rejected first line (the new scheme's view) leaves the held scheme as
+      it was; a rejected later line of the new scheme (a `primary` line, or a
+      `key` line, whose carried key's acceptance by the other scheme is
+      itself unverified) leaves the new scheme as far as it was written,
+      possibly without its key, beside the held one; a rejected removal
+      leaves both schemes. In the last two cases `list_servers` lists the
+      name twice, its RADIUS entry first, `get_server` returns that entry,
+      `remove_server` removes both, and `update_server` with the partial
+      scheme's protocol completes it and removes the other. That an HWTACACS
+      scheme is accepted under a name a RADIUS scheme holds, and the reverse,
+      is unverified (Command Reference 02-AAA, `radius scheme` and `hwtacacs
+      scheme`, state neither); were it refused, the new scheme's first line
+      is rejected, the held one stays, and the protocol change never succeeds
+      on that device.
     - `AccessLists` — a `management` rule is filed under the services its port
       selects (any; TCP 22 SSH, 23 Telnet, 80 HTTP, 443 HTTPS); a
       single-service management binding's rule reads back any/any.
