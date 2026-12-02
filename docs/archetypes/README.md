@@ -271,6 +271,38 @@ entries of that file, since a record with its gaps is one decision. No
 takes the archetype reviewer, with the Verification record set below; its
 question 5 reads the `GAPS.md` entries as part of the record.
 
+## Driver-facing rules
+
+Four rules every driver of a capability follows, beside the properties
+above ("Write outcome", "Acknowledged calls"). A member's docstring cites a rule by its name (`docs/archetypes/README.md`, "Per-value
+refusal") and states only what is particular to the member. The error names
+used here are the driver framework's: `testprotocols` defines neither
+`NotSupportedError` nor the no-acknowledgement error (`GAPS.md`, 2026-12-02).
+
+- **Per-value refusal.** A value the plane cannot express is refused with
+  the unsupported-capability error (`NotSupportedError`) naming the value,
+  unless the member's docstring names another error (the `WifiRadio` setters
+  raise `ValueError` for a channel, width, power or mode the radio does not
+  support). The refusal comes before any write, and before any request where
+  it needs no value read from the device. A driver never approximates
+  silently. A stated loss of precision is admitted only where the member's
+  docstring or the archetype's design document names it (a `lossy:` line).
+- **Caller error.** A scope or mode whose required argument is missing
+  (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError` on every family,
+  before any request.
+- **Shared-object scope.** On a controller-managed plane a write applies to
+  the object the family shares (a network, a site, a profile); the driver
+  states the scope, and the write is never graded unsupported for that
+  reason.
+- **Asynchronous read.** A read the plane computes asynchronously returns
+  the completed result, or raises the no-acknowledgement error, the failure
+  "Acknowledged calls" requires when a published acknowledgement is
+  missing. The driver never waits inside the read: a wait belongs to
+  `testoperations`, as it does after a write ("Write outcome"). A member
+  whose contract names a wait and its timeout
+  (`DeviceLifecycle.wait_for_boot`, `DeviceManagement.get_board_logs`) is
+  not such a read.
+
 ## What the archetype reviewer asks
 
 The reviewer answers one set per stage, in order, with the response format and
