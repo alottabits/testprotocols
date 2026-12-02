@@ -58,11 +58,10 @@ their tags and PR history.
   image source as `upgrade_firmware`; `list_images() -> list[SoftwareImage]` is the read that
   shows the image writes' effect; with no activation pending, what `rollback_image` does is
   per family, as each archetype design records (§8). Migration: implement them, raising
-  `NotSupportedError` from
-  all four where the family upgrades in one action; a family that publishes them realises
-  `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A family that publishes
-  no SHA-256 check of a stored image refuses a given `checksum_sha256` per value
-  (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
+  `NotSupportedError` from all four where the family upgrades in one action; a family that
+  publishes them realises `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A
+  family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256`
+  per value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
   `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26, M73; PR #66.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
@@ -711,7 +710,7 @@ their tags and PR history.
   that runs one capture at a time, a leaked capture made the next start fail. No change to
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M37; PR #66.
+  M94; PR #66.
 
 ## [0.13.0] — 2026-10-15
 
