@@ -5475,9 +5475,9 @@ charter operations).
   - Code leg, C1: the *Breaking for driver authors* entry for
     `AaaClient.add_server` states the whole duty (`port: int | None = None`,
     `None` resolved to the protocol's default port, the resolved port read
-    back). Notes: N1, the `add_server` and `update_server` docstrings say
-    what a protocol change does to the held ports and that an accounting port
-    for an entry that is TACACS+ after the call is a caller error; N4, the
+    back). Notes: code N1, the `add_server` and `update_server` docstrings
+    say what a protocol change does to the held ports and that an accounting
+    port for an entry that is TACACS+ after the call is a caller error; N4, the
     released decoder argument text single-quotes the display filter (it sent
     `-Y "…"`, it sends `-Y '…'`), so a shell reads any filter back as written.
   - Archetype leg, C1: the reference matrix graded
@@ -5493,8 +5493,8 @@ charter operations).
     this entry; N5, §9 says what the test observes after a lever; N7, the
     `rollback_image` and `list_images` docstrings say the case with no
     activation pending is per family, and the CPE gateway design records its
-    column (its entry of this date). Left with the maintainer: N1, N6 and N8
-    (vendor pages the review could not open).
+    column (its entry of this date). Left with the maintainer: archetype
+    N1, N6 and N8 (vendor pages the review could not open).
   - The reference drivers follow the clarified `AaaClient` sentences on the
     eight router families and on the switch set (reference corpus commit
     `dc42f7e`); the pin to this PR's new head follows it on the companion
@@ -5504,62 +5504,103 @@ charter operations).
   Status stays `verified`.
 
   The refreshed review on `de7f75e` approved on both legs with no
-  conditions; its notes are folded here. Code N1: the `update_server`
-  docstring states that a protocol change rewrites the entry on a family
-  that keeps one entry per protocol, and that such a family carries the held
-  secret into the rewritten entry where it can and refuses per value a
-  protocol change given without the secret where it cannot. Six families
-  carry the held secret over (IOS-XE from a held RADIUS entry, VRP, OneOS6,
-  Junos OS, SR OS and Comware); FortiOS, and IOS-XE from a held TACACS+
-  entry, refuse per value (row M95, and a line in each of the two families'
-  lists in §8). Code N2: `capture_shared_window` shows a failed start
-  once, as the cause of the interrupt that outranks it, not also as a note
-  (row M94). Archetype N1: the Junos OS port resolution on a protocol change
-  is stated as contract behaviour, not a loss; the line leaves the seven
-  family lists in §8 that carried it. With the two M95 lines the lists hold
-  495 lines. No other manifest Outcome or placement changes; Status stays
-  `verified`.
-
-  After that review the refusal set changed once more, and the maintainer
-  ran the documentation spot-check the archetype leg's notes N1, N6 and N8
-  asked for. Code N1, restated: a family carries the held secret into the
-  rewritten entry where its sources document the printed encrypted form and
-  an input form for it, or where the input form is undocumented but
-  configurations carry that form as standard practice and the family
-  commits once (Junos OS, the input form unverified); where a source
-  contradicts the carry, or
-  half of it is undocumented and the rewrite is not atomic, the driver
-  refuses per value. VRP (in both directions: its manual says a cipher text
-  set for one feature is not used by another), FortiOS (in both directions),
-  IOS-XE from a held TACACS+ entry and Comware from a held RADIUS entry (the
-  new scheme needs an authorization key the held one never carried) refuse a
-  protocol change given without the secret. IOS-XE from a held RADIUS entry,
-  Comware from a held HWTACACS entry, OneOS6, Junos OS and SR OS carry the
-  held key over, and refuse per value a held entry that prints no key or
-  one in a form the driver does not read. IOS-XE, VRP and Comware write the
-  other protocol's entry before removing the held one (a failure outcome
-  line each); OneOS6, with one definition per host and protocol, removes
-  the held definition first on a changed port or protocol, an L3 window
-  with its `lossy:` line (row M95; §6 `AaaClient`; §8). The docstring
-  sentence and the changelog duty, written family-neutrally, stay true and
-  are unchanged. The spot-check: the SR OS capture mapping is confirmed
-  against the OAM and Diagnostics Guide (24.10 "PCAP", 25.7 "Capturing
-  mirrored packets"; the procedure applies to the classic CLI) (N1); the
-  IOS-XE IPv6 `sequence` keyword is documented on `permit` and `deny` (N6),
-  so the IPv6 ruling is re-made: the driver edits a bound IPv6 list in place
-  by number where a number is free, placement by it inferred and no IPv6
-  resequence documented, and by the L3 overturn rule the remaining rebuild
-  is an L2 condition on the driver's numbering (§6 `AccessLists`, §8); the
-  FortiOS capture (N8) is reworked to the documented sequence, a `config
-  firewall sniffer` entry created and then started, stopped, downloaded,
-  cleared and removed by its id (§2 cell note, §6, §8, §10), and the §8
-  line on capture rows whose id cannot be read is dropped, since no driver
-  read stands behind it. The VRP capture reference and the *OneOS6 Data
-  Book* capture section were not opened by this check and stay with the
-  maintainer (N1). The §8 lists now hold 499 lines (IOS-XE 60, VRP 62,
-  OneOS6 78, Junos OS 61, SR OS 51, Comware 67, FortiOS 64, RouterOS 56)
-  and 17 failure outcomes. No grade, manifest Outcome or placement changes
-  beyond the text of row M95; Status stays `verified`.
+  conditions; its notes are folded here, together with the documentation
+  spot-check the first review's archetype notes N1, N6 and N8 asked for.
+  - Code N1 (refreshed review): the `update_server` docstring states that
+    on a family where an update rewrites the entry (a protocol change; on
+    some families any change), the family carries the held secret into the
+    rewritten entry where it can and refuses per value an update given
+    without the secret where it cannot; the changelog duty says the same. A
+    family carries the secret where its sources document the printed
+    encrypted form and an input form for it, or where the input form is
+    undocumented but configurations carry that form as standard practice
+    and the family commits once (Junos OS, the input form unverified); where
+    a source contradicts the carry, or half of it is undocumented and the
+    rewrite is not atomic, the driver refuses per value. A protocol change
+    without the secret is refused on VRP in both directions (its manual says
+    a cipher text set for one feature is not used by another), on FortiOS in
+    both directions (the REST path documents neither the read form nor its
+    write-back), on IOS-XE from a held TACACS+ entry and on Comware from a
+    held RADIUS entry (the new scheme needs an authorization key the held one
+    never carried). Junos OS and SR OS rewrite the group on every update and
+    refuse any update without the secret when the held secret is not printed
+    in the form they carry (on Junos OS, every update on a unit with a master
+    password for configuration encryption); OneOS6 refuses a changed
+    address, port or protocol without the secret when the held key cannot be
+    read. IOS-XE from a held RADIUS entry, Comware from a held HWTACACS entry,
+    OneOS6, Junos OS and SR OS carry the held secret in the form their
+    configuration read prints. Row M95 and the §8 lines of the six families
+    concerned record it; Junos OS and SR OS gained their `update_server`
+    line in this fold. An earlier draft of this entry had VRP carrying the
+    secret and the lists at 495 lines; neither was published, and both are
+    superseded by this paragraph.
+  - On a protocol change IOS-XE, VRP and Comware write the other protocol's
+    entry before removing the held one. Their *failure outcome* lines state
+    what a rejected step leaves: the held entry after a rejected first line;
+    the new entry as far as written, possibly without its key, beside the
+    held one after a rejected later line; both after a rejected removal. The
+    name is then listed twice, its RADIUS entry first, and removing the
+    server removes both. A device that refuses one name for both objects
+    rejects the first line, and the change never succeeds there (§6
+    `AaaClient`). OneOS6, with one definition per host and protocol, removes
+    the held definition first on a changed port or protocol, an L3 window
+    with its `lossy:` line.
+  - Code N2 (refreshed review): `capture_shared_window` shows a failed start
+    once, as the cause of the interrupt that outranks it, not also as a note
+    (row M94). Archetype N1 (refreshed review): the Junos OS port resolution
+    on a protocol change is stated as contract behaviour, not a loss; the
+    line leaves the seven family lists in §8 that carried it.
+  - Two reference-driver defects were found while folding and fixed in the
+    drivers before this record was written. First, the reason for the
+    refusals: the drivers had refused a protocol change without the secret
+    on five families because the held secret "cannot be reused", which the
+    cited pages contradict (they document an encrypted input form). They
+    now carry the held secret on the terms above, refuse per value where a
+    held key is absent or unread (it had been dropped silently), and refuse
+    on VRP after all, whose manual contradicts the carry. Second, the IOS-XE
+    access-list edit: the IPv4 edit
+    described at the approved head re-entered kept entries at new numbers
+    after a resequence and then removed their old numbers; the IPv4 guide
+    says an entry identical to a held one but for its number changes
+    nothing, so the device ignored the re-entry and the removal deleted the
+    kept entry. The edit now never sends a kept entry again: it adds new
+    entries at free numbers between their neighbours', removes dropped
+    entries by number, resequences an IPv4 list only where no number is
+    free, and rebuilds the list in the six recorded cases (§6
+    `AccessLists`, §8). The FortiOS driver's deprecated `start_tcpdump` now
+    raises `ValueError` for an `additional_filters` expression or a
+    non-integer port, which the capture entry has no field for; that is a
+    reference-driver behaviour, recorded here and in §8, not a contract
+    change.
+  - The spot-check, by what it read. SR OS: the classic-CLI capture
+    procedure is confirmed against the OAM and Diagnostics Guide (24.10
+    §2.1.3.4 "PCAP", 25.7 "Capturing mirrored packets"; the guide says the <!-- neutrality: allow -->
+    procedure applies to the classic CLI only); the MD-CLI forms the driver
+    writes (`admin-state`, `mirror-source … ingress | egress`), transfer
+    over TFTP (the Classic CLI Command Reference) and the `//` engine switch
+    (MD-CLI User Guide §6.1) were not opened. IOS-XE: the `sequence`
+    keyword on IPv6 `permit` and `deny` was read in the Cisco IOS IPv6
+    Configuration Guide of the 15.2S train, which states no placement,
+    removal or resequence by it; the IOS XE 17.x guide and the IPv6 Command
+    Reference pages `permit (IPv6)` and `deny (IPv6)` were not opened. The
+    IPv6 edit therefore rests on a reading (§6 "IOS-XE IPv6 reading"), and
+    the rebuild cases stay L3 windows with their `lossy:` lines; no window
+    changed level. FortiOS: the capture is reworked to the sequence the
+    fortinet.fortios Ansible collection documentation records (an entry
+    created, then started, stopped, downloaded, cleared and removed by its
+    id) and to the CLI Reference's `config firewall sniffer`; that the
+    Monitor's "packet capture entry" is that table's entry is inferred, the
+    replies are unverified, and the vendor's REST API reference was not
+    opened. The §8 line on capture rows whose id cannot be read is dropped,
+    since no driver read stands behind it. VRP and OneOS6: the VRP capture
+    reference and the *OneOS6 Data Book* capture section were not opened.
+    The IOS XE 17.x pages, the IPv6 Command Reference, the FortiOS REST API
+    reference, the SR OS MD-CLI and Classic CLI references, the VRP capture
+    reference and the Data Book section stay with the maintainer.
+  - The §8 lists now hold 504 lines (IOS-XE 60, VRP 62, OneOS6 78, Junos OS
+    62, SR OS 52, Comware 67, FortiOS 67, RouterOS 56) and 17 failure
+    outcomes, counted by script. No grade, manifest Outcome or placement
+    changes beyond the text of row M95; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
