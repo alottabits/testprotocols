@@ -293,12 +293,14 @@ no-acknowledgement error (`GAPS.md`, 2026-12-02).
   it states each loss of precision where it makes it (a `lossy:` line).
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
-  any write, on a family that has the scope or mode; a family that lacks
-  the scope or mode refuses it per value.
+  any write, on a family that has the scope or mode, unless the same call
+  is first refused per value for another argument. A family that lacks the
+  scope or mode refuses it per value; a family without the member refuses
+  the member whole.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
-  states the scope (a `lossy:` line), and the write is never graded
-  unsupported for that reason.
+  states the scope in its docstring (a `lossy:` line, or a note naming what
+  is partial), and the write is never graded unsupported for that reason.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is

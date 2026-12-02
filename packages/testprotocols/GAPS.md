@@ -1830,7 +1830,8 @@ on one of these members. A typed field follows the deprecation shapes of
 `docs/architecture/precise-types-design.md` (widen, then narrow).
 
 **Cross-references:** `models/firewall.py`, `models/switch.py`, `models/sdwan_appliance.py`;
-the 2026-10-05 precise-types entry above.
+`access_lists.py` (`AccessLists` closes a list in each address family the binding
+filters); the 2026-10-05 precise-types entry above.
 
 ---
 
