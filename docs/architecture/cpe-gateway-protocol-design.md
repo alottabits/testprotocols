@@ -733,14 +733,14 @@ with the reason, so the two designs do not drift into near-duplicates.
 
 ### Shared with the chartered router sibling
 
-The sibling is chartered, not designed on `main`; this table records
-operations as demand, not symbols, so that the two designs can record the
-dependency on each other's rows when the sibling's design lands.
+The sibling's design is `docs/architecture/managed-router-protocol-design.md`.
+This table records operations as demand; the third column names what the
+sibling's design does with this design's members (its §12 rows).
 
 | Demand (both charters) | This design's home | The sibling's design |
 | --- | --- | --- |
-| Software image lifecycle | `DeviceLifecycle.upgrade_firmware` (one action; §6) | composes the extended protocol, or adds staging by a further `extend` on dual-image evidence |
-| Configuration transfer | `DeviceLifecycle.export_configuration` / `import_configuration` | composes the same members |
+| Software image lifecycle | `DeviceLifecycle.upgrade_firmware` (one action; §6) | composes it, realised on a router as `stage_image`, `activate_image` and `reset`; adds the staged members `list_images`, `stage_image`, `activate_image` and `rollback_image` by a further `extend` on dual-image evidence (its M26, `SPLITS.md` 2026-12-01); a gateway family that publishes staged images (the TR-181 `FirmwareImage` table) implements the four, and a family that publishes none raises `NotSupportedError` from them |
+| Configuration transfer | `DeviceLifecycle.export_configuration` / `import_configuration` | composes the same members; adds the import's `replace: bool = True` keyword (merge with `False`, its M26), which the gateway families refuse per value |
 | Identity | `DeviceInfo` (+ five properties) | composes the extended protocol |
 | Health reads | `DeviceHealth` | composes the base, which its charter lists as demand under a different grouping |
 | Log export, time | `SyslogConfig`, `NtpConfig` (+ sync state) | reuse |
@@ -1196,7 +1196,13 @@ sibling composes the same members when its design lands:
 
 **Overturn.** A column whose firmware upgrade needs an explicit staged
 state that a test must read (none in §2), which would add `stage_image` /
-`activate_image` as a further `extend`.
+`activate_image` as a further `extend`. The trigger of the staged pair (M21)
+fired on 2026-12-01 with the managed-router design (its row M26): the pair,
+with `list_images` and `rollback_image`, landed there on the dual-image
+router families. A gateway family that publishes staged images (the TR-181
+`FirmwareImage` table, one of the five columns) implements the four staged
+members; a family that publishes none raises `NotSupportedError` from them
+(`GAPS.md` 2026-10-20).
 
 ### The administrator credential
 
@@ -1671,6 +1677,11 @@ chains only: `FORWARD` maps to `FORWARD_L_Custom_Out`, `INPUT` and `OUTPUT`
 are per-value refusals on every chain member, the default policy is the
 custom level's one DefaultPolicy, rules take effect while the custom level
 is active, and no per-rule counter is published (both counter members raise).
+The staged image members go through the TR-181 `DeviceInfo.FirmwareImage`
+table and `BootFirmwareImage` (tr181-deviceinfo, §10 [45]): `rollback_image`
+undoes only a pending activation, setting the boot image back to the running
+one; with no activation pending it raises, since the model publishes no
+marker of the previously running image.
 The TR-069 route: `set_acs` / `get_acs` through `Device.ManagementServer.`
 (tr069-manager v1.31.3, §10 [51]: EnableCWMP, URL, Username,
 Password, PeriodicInformEnable, PeriodicInformInterval), one set per
@@ -2659,7 +2670,7 @@ serves a new capability travels in that capability's row.
 | M18 | protocol extension | `testprotocols.device_info:DeviceInfo`: properties `manufacturer`, `serial_number`, `software_version`, `oui`, `hardware_version`; module docstring's extension point taken | extend | core | yes | accepted, 2026-10-20 |
 | M19 | protocol extension | `testprotocols.device_lifecycle:DeviceLifecycle`: `upgrade_firmware`, `export_configuration`, `import_configuration`; module docstring generalised from CPE to any device; with `testprotocols.models.device_management:ImageSource` (`url`, `checksum_sha256: str \| None`) | extend | core | yes | accepted, 2026-10-20 |
 | M20 | rename | `testprotocols.device_lifecycle:DeviceLifecycle.verify_cpe_is_booting` → `verify_booting`, both declared for the period, the old delegating; lands with M19 | deprecate | core | no | accepted, 2026-10-20 |
-| M21 | GAPS entry | the staged firmware pair (`stage_image` / `activate_image`) as the finer grain of M19's `upgrade_firmware`: no reviewed column publishes a staged-image read (§6) | record | tier-staged — the first dual-image product that needs the staged state read | no | accepted, 2026-10-20 |
+| M21 | GAPS entry | the staged firmware pair (`stage_image` / `activate_image`) as the finer grain of M19's `upgrade_firmware`: no reviewed column publishes a staged-image read (§6) | record | tier-staged — the first dual-image product that needs the staged state read | no | accepted, 2026-10-20; trigger fired 2026-12-01: the pair, with `list_images` and `rollback_image`, landed with the managed-router design (its row M26); one gateway column publishes staged images (the TR-181 `FirmwareImage` table) and implements the four staged members, the columns that publish none raise `NotSupportedError` from them |
 | M22 | protocol extension | `testprotocols.tr069_client:Tr069Client`: `set_acs`, `get_acs`; `force_inform` docstring states the per-column meaning (§6) and names no vendor command or daemon; with `testprotocols.models.tr069:AcsConfig` | extend | core | yes | accepted, 2026-10-20 |
 | M23 | protocol extension | `testprotocols.ntp_config:NtpConfig.get_sync_state`; with `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` beside `NtpServer` | extend | core | yes | accepted, 2026-10-20 |
 | M24 | protocol extension | `testprotocols.wifi_onboarding:WifiOnboarding`: `cancel_wps`, `get_wps_state`; module docstring's `NotImplementedError` wording replaced by the documented unsupported case; with `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` | extend | core | yes | accepted with conditions (stage 4: R28 ◐ on column 4, push-button only, the PIN members raise), 2026-10-20 |
@@ -2963,3 +2974,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `unverified:` lines; twenty-eight ◐ cells on column 4. Status refresh on
   `0d93772`: C1's remaining part, the §9 "Verification items" column-4 list
   (41) and total (111), completed (the commit after it).
+- **2026-12-02 — delta: the staged image members on column 1.** With the
+  managed-router design's staged members published on `DeviceLifecycle` (its
+  M26; M21 here), column 1 publishes staged images (the TR-181
+  `FirmwareImage` table) and its reference driver implements `list_images`,
+  `stage_image`, `activate_image` and `rollback_image`; columns 2 to 5 publish
+  none and raise `NotSupportedError` from the four. §8 column 1 records what
+  `rollback_image` does with and without a pending activation. No manifest
+  Outcome or placement changes.

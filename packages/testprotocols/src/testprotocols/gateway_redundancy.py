@@ -25,5 +25,10 @@ class GatewayRedundancy(Protocol):
         ...
 
     def set_group(self, group: RedundancyGroup) -> None:
-        """Create or replace the redundancy group ``group.group_id``."""
+        """Create or replace the redundancy group ``group.group_id``.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found group ``group.group_id`` (absent if it was absent) where the family
+        commits atomically, otherwise the steps applied before the rejection.
+        """
         ...

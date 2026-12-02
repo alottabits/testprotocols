@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from testprotocols.models.capture import CaptureFilter
 from testprotocols.models.cpe_gateway import (
     AutoMappingProtocol,
     AutoPortMappingEntry,
@@ -69,6 +70,7 @@ from testprotocols.models.l2_common import (
     StpMode,
     StpPortState,
 )
+from testprotocols.models.lifecycle import SoftwareImage
 from testprotocols.models.multicast import (
     GroupRecord,
     McastGroup,
@@ -104,6 +106,8 @@ from testprotocols.models.qoe import (
     QoeTool,
 )
 from testprotocols.models.radius import (
+    AaaProtocol,
+    AaaServerConfig,
     RadiusAccountingRecord,
     RadiusServerConfig,
     RadiusSession,
@@ -112,10 +116,13 @@ from testprotocols.models.radius import (
 )
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
+    ApplicationMatch,
+    BandwidthLimit,
     BgpConfig,
     BgpNeighbor,
     BgpPeerStatus,
     BgpSessionState,
+    CategoryMatch,
     ContentCategory,
     DhcpLease,
     DhcpMode,
@@ -123,9 +130,11 @@ from testprotocols.models.sdwan_appliance import (
     DhcpOptionType,
     DhcpReservation,
     FlowMatch,
+    HostMatch,
     IntrusionConfig,
     IntrusionMode,
     IntrusionSensitivity,
+    IpRangeMatch,
     L3Rule,
     L7MatchType,
     L7Rule,
@@ -135,6 +144,7 @@ from testprotocols.models.sdwan_appliance import (
     OneToManyNatRule,
     OneToOneNatRule,
     PortForwardRule,
+    PortMatch,
     ReservedRange,
     RuleAction,
     RuleProtocol,
@@ -148,6 +158,7 @@ from testprotocols.models.sdwan_appliance import (
     SyslogRole,
     SyslogServer,
     ThreatCategory,
+    TrafficMatch,
     UplinkSelectionRule,
     UplinkState,
     UplinkStatus,
@@ -162,6 +173,7 @@ from testprotocols.models.sdwan_appliance import (
 from testprotocols.models.switch import (
     AccessPolicy,
     AccessPolicyType,
+    AclBinding,
     AclDirection,
     AggregationMode,
     BindingSource,
@@ -170,9 +182,12 @@ from testprotocols.models.switch import (
     FhsBinding,
     FhsScope,
     FhsTrustState,
+    InterfaceBinding,
     LinkAggregationGroup,
     LinkState,
     LldpNeighbor,
+    ManagementBinding,
+    ManagementService,
     NtpServer,
     NtpSyncState,
     NtpSyncStatus,
@@ -191,6 +206,7 @@ from testprotocols.models.switch import (
     StpPortConfig,
     SwitchAclRule,
     SwitchPort,
+    VlanBinding,
     VlanDef,
 )
 from testprotocols.models.switch_routing import (
@@ -255,9 +271,13 @@ from testprotocols.models.wifi import (
 )
 
 __all__ = [
+    # radius
+    "AaaProtocol",
+    "AaaServerConfig",
     # switch
     "AccessPolicy",
     "AccessPolicyType",
+    "AclBinding",
     "AclDirection",
     "AcsConfig",
     "AggregationMode",
@@ -265,10 +285,12 @@ __all__ = [
     "AppFlow",
     # sdwan_appliance
     "ApplicationCategory",
+    "ApplicationMatch",
     "ArpEntry",
     # cpe_gateway
     "AutoMappingProtocol",
     "AutoPortMappingEntry",
+    "BandwidthLimit",
     "BgpConfig",
     "BgpNeighbor",
     "BgpPeerStatus",
@@ -280,6 +302,9 @@ __all__ = [
     "BridgeMemberKind",
     "BridgeMemberState",
     "Brownout",
+    # capture
+    "CaptureFilter",
+    "CategoryMatch",
     "Chain",
     "ChannelWidth",
     # firewall
@@ -319,12 +344,14 @@ __all__ = [
     "HTTPResult",
     "HostAttachment",
     "HostBlock",
+    "HostMatch",
     "HttpScheme",
     "ICMPPacketData",
     "IPAddresses",
     "ImageSource",
     # impairment
     "ImpairmentProfile",
+    "InterfaceBinding",
     # switch_routing
     "InterfaceDhcpConfig",
     "InterfaceMode",
@@ -332,6 +359,7 @@ __all__ = [
     "IntrusionMode",
     "IntrusionSensitivity",
     "IpFamily",
+    "IpRangeMatch",
     "IpVersion",
     "IperfProcess",
     "L3Rule",
@@ -349,6 +377,8 @@ __all__ = [
     "MacTableEntry",
     "MalwareConfig",
     "MalwareMode",
+    "ManagementBinding",
+    "ManagementService",
     # multicast
     "McastGroup",
     "McastSource",
@@ -388,6 +418,7 @@ __all__ = [
     "PortForwardRule",
     "PortMapping",
     "PortMappingProtocol",
+    "PortMatch",
     "PortMode",
     "PortRange",
     "PortStatusEntry",
@@ -403,7 +434,6 @@ __all__ = [
     "QosTrustMode",
     # packets
     "RIPv2PacketData",
-    # radius
     "RadiusAccountingRecord",
     "RadiusServerConfig",
     "RadiusSession",
@@ -427,6 +457,8 @@ __all__ = [
     "ShapingRule",
     "SiteToSiteVpnConfig",
     "SnmpValueType",
+    # lifecycle
+    "SoftwareImage",
     "StaticAddressing",
     "StaticRoute",
     "SteeringScope",
@@ -444,6 +476,7 @@ __all__ = [
     "SyslogSeverity",
     "Telemetry",
     "ThreatCategory",
+    "TrafficMatch",
     # traffic
     "TrafficResult",
     "TrafficShapingRule",
@@ -458,6 +491,7 @@ __all__ = [
     "UspController",
     "UspTransport",
     "VPNPeerStatus",
+    "VlanBinding",
     "VlanConfig",
     "VlanDef",
     "VpnHub",

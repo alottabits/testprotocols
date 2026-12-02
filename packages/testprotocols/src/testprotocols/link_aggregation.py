@@ -16,7 +16,14 @@ class LinkAggregation(Protocol):
         ...
 
     def set_group(self, group: LinkAggregationGroup) -> None:
-        """Create or replace the group ``group.name``."""
+        """Create or replace the group ``group.name``.
+
+        Reading the group back (``list_groups``) reports its member ports in no particular order.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found group ``group.name`` (absent if it was absent) where the family commits
+        atomically, otherwise the steps applied before the rejection.
+        """
         ...
 
     def remove_group(self, name: str) -> None:

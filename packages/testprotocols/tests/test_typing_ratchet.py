@@ -51,8 +51,9 @@ TESTPROTOCOLS_CEILING = 0
 TESTOPERATIONS_CEILING = 0
 # (a) a member deprecated in this release: the exemption ends with the member.
 DEPRECATED_MARKER = "# type: ignore[explicit-any]  # released signature kept until removal"
-# (b) a live released member whose implementers declare their own types (contravariant
-#     parameters, invariant ``dict``), so no precise type can accept those declarations.
+# (b) a live released member whose parameters are framework device objects that implementers
+#     declare with the framework's own types (``HwConsole.flash_via_bootloader``), so no
+#     precise contract type can accept those declarations.
 COMPATIBILITY_MARKER = (
     "# type: ignore[explicit-any]  # released parameter kept: implementers declare their own types"
 )
@@ -60,10 +61,10 @@ COMPATIBILITY_MARKER = (
 VENDOR_MODEL_MARKER = (
     "# type: ignore[explicit-any]  # released signature kept: vendors extend the parameter model"
 )
-# Per package, explicit ``Any``: testprotocols 10 class (a) + 16 class (b) lines and nothing
+# Per package, explicit ``Any``: testprotocols 11 class (a) + 15 class (b) lines and nothing
 # else; testoperations none (``test_testoperations_exempts_nothing``).
-TESTPROTOCOLS_DEPRECATED_EXEMPT_LINES = 10
-TESTPROTOCOLS_COMPATIBILITY_EXEMPT_LINES = 16
+TESTPROTOCOLS_DEPRECATED_EXEMPT_LINES = 11
+TESTPROTOCOLS_COMPATIBILITY_EXEMPT_LINES = 15
 #     A live released return whose implementers return their own types (the consoles of
 #     ``HwConsole``); the narrowing to a contract type is announced.
 RETURN_COMPATIBILITY_MARKER = (

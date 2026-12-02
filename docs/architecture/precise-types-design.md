@@ -162,8 +162,8 @@ shapes below are the only ones used.
   exceptions are released signatures, marked line by line (see
   "Exemption policy for explicit `Any` and `object`" below). `tests/test_typing_ratchet.py`
   is the second line of defence, because pyright has no such rule: it counts
-  the non-exempt `Any` (ceiling 0) and pins the exempted lines per class (10
-  deprecation-period lines and 16 compatibility lines).
+  the non-exempt `Any` (ceiling 0) and pins the exempted lines per class (11
+  deprecation-period lines and 15 compatibility lines).
 - No `object` as a type in a public signature or field either: it is as imprecise as
   `Any`, and no checker flags it, so the ratchet is the only defence. It counts `object`
   the same way (ceiling 0) and pins the exempted lines per class and package.
@@ -686,6 +686,9 @@ where one exists, also records its retype.
     without breaking those declarations (`Mapping[str, object]` and `object` were tried and
     do). The existing `TftpServer` protocol is not used: no member of it is called. Cost if
     wrong: two `Any` parameters remain in the contract.
+- **Managed-router contracts** (shapes 1, 3, 4(ii), 5 and 6): firewall zones, the
+  switch-ACL, flow and forward ports, the shaping and L7 match, the bandwidth readers,
+  packet capture; recorded in `docs/architecture/managed-router-protocol-design.md` §9.
 
 ### testoperations: typed records
 
@@ -771,32 +774,33 @@ output equals that of the commit before it).
 `disallow_any_explicit = true` applies to every module of `testprotocols` and
 `testoperations` (a mypy per-module override in `pyproject.toml`). The only exemptions
 are released signatures, marked on the `def` line (or the field line), in two classes. Per
-package: `testprotocols` has 10 deprecation-period exemptions and 16 compatibility exemptions,
+package: `testprotocols` has 11 deprecation-period exemptions and 15 compatibility exemptions,
 and no other explicit `Any`; `testoperations` has none of either. `object` used as a type is
 exempted on 7 lines in `testprotocols` and 6 in `testoperations` (table below).
 `tests/test_typing_ratchet.py` pins the number of each, so a new exemption needs a reviewed
 change.
 
-**(a) Deprecation period, 10 lines.** Marker `# type: ignore[explicit-any]  # released
+**(a) Deprecation period, 11 lines.** Marker `# type: ignore[explicit-any]  # released
 signature kept until removal`. These are members, or a deprecated form of a member, whose
 released `dict[str, Any]` / `list[Any]` returns stay readable until removal: `ip_routing.ping`
 (`json_output=True`), `dns_client.dns_lookup`, `nmap_scanner.nmap`,
 `device_management.get_running_processes` and `read_event_logs`,
 `sip_server.get_rtpengine_stats`, `get_mwi_status` and `get_offline_messages`, and
-`router.get_telemetry`; and one released parameter whose narrowing is announced:
+`router.get_telemetry`; one deprecated member whose released parameter stays until removal:
+`pcap_capture.start_tcpdump` (`filters: dict[str, Any]`), deprecated in favour of
+`start_capture`; and one released parameter whose narrowing is announced:
 `sip_server.verify_sip_message(since: Any)`, which narrows to `datetime | None` (marked on
 the `def` line that opens the multi-line signature). The line is deleted with the member (or form) at the removal
 release, and the pinned count drops with it.
 
-**(b) Compatibility, 16 lines.** These members are live, not deprecated, and the exemption
+**(b) Compatibility, 15 lines.** These members are live, not deprecated, and the exemption
 is not tied to a removal.
 - Marker `# type: ignore[explicit-any]  # released parameter kept: implementers declare
-  their own types` (2 lines). Implementers declare framework or dict types, parameters are
-  contravariant and `dict` is invariant, so no precise type accepts those declarations:
-  `hw_console.flash_via_bootloader` (two framework-object parameters) and
-  `pcap_capture.start_tcpdump` (`filters: dict[str, Any]`; `testoperations.tcpdump` calls
-  it). If `start_tcpdump` is later deprecated in favour of a renamed member, its exemption
-  moves to class (a) and goes with the member.
+  their own types` (1 line). Implementers declare framework types and parameters are
+  contravariant, so no precise type accepts those declarations:
+  `hw_console.flash_via_bootloader` (two framework-object parameters).
+  `pcap_capture.start_tcpdump` moved to class (a) when it was deprecated in favour of
+  `start_capture`.
 - Marker `# type: ignore[explicit-any]  # released signature kept: vendors extend the
   parameter model` (12 lines): the released TR-069 RPCs of `Tr069Server` (`GPV`, `SPV`,
   `GPA`, `SPA`, `FactoryReset`, `Reboot`, `AddObject`, `DelObject`, `GPN`,

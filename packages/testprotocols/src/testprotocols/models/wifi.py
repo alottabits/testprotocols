@@ -127,7 +127,7 @@ class WifiBssConfig:
     enabled: bool
     broadcast_enabled: bool
     security_mode: WifiSecurityMode | str
-    radius_server_name: str | None  # references RadiusClient registry; None when not Enterprise
+    radius_server_name: str | None  # references AaaClient registry; None when not Enterprise
     mfp: MfpMode | str
     vlan_id: int | None
     max_clients: int | None

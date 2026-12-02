@@ -93,9 +93,9 @@ class EventLogEntry:
 
 @dataclass(frozen=True)
 class ImageSource:
-    """Where ``DeviceLifecycle.upgrade_firmware`` fetches the image: its *url* and, where the
-    caller wants the transfer verified, the image's *checksum_sha256* (``None`` to skip the
-    check)."""
+    """Where ``DeviceLifecycle.upgrade_firmware`` and ``stage_image`` fetch the image: its
+    *url* and, where the caller wants the transfer verified, the image's *checksum_sha256*
+    (``None`` to skip the check)."""
 
     url: str
     checksum_sha256: str | None = None

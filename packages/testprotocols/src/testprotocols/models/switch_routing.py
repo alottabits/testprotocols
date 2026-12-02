@@ -66,7 +66,15 @@ class RoutedInterface:
 
     ``ip_address`` is the interface IP (the SVI IP for an SVI). Reuses the
     appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record carries only the
-    L3 addressing identity.
+    L3 addressing identity, the administrative state and the MTU.
+
+    ``enabled`` is the interface's administrative state. ``set_interface`` writes it
+    where the interface carries its own administrative leaf (every router interface; an
+    SVI on a CLI-managed switch). Where the interface's administrative state is its
+    port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch),
+    ``set_interface`` refuses per value an ``enabled`` that differs from what the device
+    holds, and ``SwitchPorts.set_port`` is the lever. ``mtu`` is the configured IP MTU
+    in bytes, ``None`` when the device default applies. See SPLITS.md.
     """
 
     name: str
@@ -74,6 +82,8 @@ class RoutedInterface:
     ip_address: str
     subnet: str
     vlan_id: int | None = None
+    enabled: bool = True
+    mtu: int | None = None
 
 
 @dataclass
@@ -83,12 +93,27 @@ class InterfaceDhcpConfig:
     ``reserved_ranges`` are :class:`ReservedRange` records excluded from the
     dynamic pool, each carrying its optional label. ``pool_start`` and
     ``pool_end`` are the first and last dynamic address; ``None`` means the
-    whole interface subnet minus the reserved ranges. Every reserved range
-    must lie inside the bounds: a configuration whose range lies wholly or
-    partly outside them is rejected by the driver before any write (with
-    ``None`` bounds nothing is outside). A family with no pool-bounds setting
+    whole pool subnet (*network* when given, otherwise the interface's)
+    minus the reserved ranges. Both bounds lie inside that subnet: a bound
+    outside it is invalid input, ``ValueError`` before any write (with
+    *network* given, before any I/O). Every reserved range must lie inside
+    the bounds: a configuration whose range lies wholly or partly outside
+    them is rejected by the driver before any write (with ``None`` bounds
+    nothing is outside). A family with no pool-bounds setting
     raises ``NotSupportedError`` before any write when either bound is not
     ``None``; it never ignores a bound.
+
+    In server mode *network* (a CIDR) is the pool's subnet and *gateway* the default
+    gateway the server hands out; they are ``None`` in the other modes. When both are given
+    the driver writes them as the pool and does not check them against the interface's
+    address; a family that serves only the interface's own subnet refuses another *network*
+    per value. When they are absent the driver derives the pool from the interface's address.
+    Both or neither: one given without the other is invalid input, ``ValueError`` before any
+    I/O.
+
+    Deprecated: a server-mode config without *network* and *gateway*, the pool derived from
+    the interface's address; the two fields become required in server mode. Removal not
+    before the first release 6 months after the release that deprecates it.
     """
 
     interface: str
@@ -101,6 +126,8 @@ class InterfaceDhcpConfig:
     relay_targets: list[str] = field(default_factory=list[str])
     pool_start: str | None = None
     pool_end: str | None = None
+    network: str | None = None
+    gateway: str | None = None
 
 
 @dataclass

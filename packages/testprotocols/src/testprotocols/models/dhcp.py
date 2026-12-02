@@ -20,6 +20,12 @@ class DhcpLeaseObservation:
     raw client-reported value string of every other option present in the
     lease, keyed by option code, exactly as the client recorded it — no
     normalization; value-comparison semantics belong to the caller.
+
+    Deprecated: ``""`` as "not received" in *subnet_mask*, *gateway* and *server*, and
+    ``0`` as "not received" in *lease_time_s*; the fields narrow to ``str | None`` and
+    ``int | None``, with ``None`` meaning not received. Until then ``""`` and ``0`` mean
+    not received. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     address: str

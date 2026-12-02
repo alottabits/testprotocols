@@ -114,7 +114,34 @@ The design records behind the current rows are in
 | `NatRule.src_cidr`, `dst_cidr`, `translated_src`, `translated_dst` (`""`: absent) | `str \| None`, `None` absent (announced) | field | 0.13.0 | 2027-04-15 |
 | `L3Rule.src_cidr`, `dst_cidr` (`"any"`), `UplinkStatus.ip`, `gateway`, `public_ip`, `primary_dns` and `NetworkAttachment.segment` (`""`) | `str \| None`, `None` unconstrained or not reported (announced) | field | 0.13.0 | 2027-04-15 |
 | `LinkStatus.ip_address` (`""`: no address) | `str \| None` (announced) | field | 0.13.0 | 2027-04-15 |
+| `testprotocols.appliance_nat:ApplianceNat` | `NatRules` (the same class) | alias | next release | next release + 6 months |
+| `testprotocols.appliance_uplinks:ApplianceUplinks` | `WanUplinks` (the same class) | alias | next release | next release + 6 months |
+| `testprotocols.radius_client:RadiusClient` | `AaaClient` (the same class) | alias | next release | next release + 6 months |
+| `testprotocols.models:RadiusServerConfig` | `AaaServerConfig` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.device_lifecycle:DeviceLifecycle.verify_cpe_is_booting` | `verify_booting` | member | next release | next release + 6 months |
+| `testprotocols.pcap_capture:PcapCapture.start_tcpdump` | `start_capture` (a `CaptureFilter`; a BPF expression has no successor) | member | next release | next release + 6 months |
+| `testprotocols.pcap_capture:PcapCapture.stop_tcpdump` | `stop_capture` | member | next release | next release + 6 months |
+| `testprotocols.pcap_capture:PcapCapture.tshark_read_pcap` | `read_capture` (`display_filter`, `fields`; other decoder arguments have no successor) | member | next release | next release + 6 months |
+| `testprotocols.traffic_shaping:TrafficShaping.get_uplink_bandwidth` | `get_uplink_limits` | member | next release | next release + 6 months |
+| `testprotocols.traffic_shaping:TrafficShaping.get_global_client_bandwidth` | `get_global_client_limit` | member | next release | next release + 6 months |
+| `testprotocols.firewall_zones:FirewallZones.create_zone` | `add_zone` with the zone's three default actions, then `add_zone_interface` and `add_zone_network` for its members and `set_zone_defaults` for masquerade and MSS clamping | member | next release | next release + 6 months |
+| `testprotocols.switch_acl:SwitchAcl` | `AccessLists`; the binding is an `AclBinding` (`testoperations.pairs.parse_acl_binding` reads the released text) | class | next release | next release + 6 months |
+| `testprotocols.devices.switch:L2Switch.switch_acl` (a plain attribute: docstring only, no marker) | `AccessLists`; at removal the attribute narrows from `SwitchAcl` to `AccessLists` (announced) | attribute | next release | next release + 6 months |
+| `Zone.default_input`, `default_forward`, `default_output` and `ZonePolicy.action`: `DefaultAction \| str` | `DefaultAction` (narrows from `E \| str` to `E`) | field | next release | next release + 6 months |
+| `FirewallZones.set_zone_defaults(input_action, forward_action, output_action)` and `set_forwarding(action)`: `DefaultAction \| str` | `DefaultAction` (narrows to the enum; `None` in `set_zone_defaults` still leaves the field unchanged) | parameter | next release | next release + 6 months |
+| `SwitchAclRule.src_port` and `dst_port` (port text, released default `"any"`) | `src_ports`, `dst_ports`; at removal the text fields go and the typed fields default to `()` (the typed form of the released default `"any"`) | field | next release | next release + 6 months |
+| `FlowMatch.src_port` and `dst_port` (port text, released default `"any"`) | `src_ports`, `dst_ports`; at removal the text fields go and the typed fields default to `()` (the typed form of the released default `"any"`) | field | next release | next release + 6 months |
+| `PortForwardRule.public_port` and `local_port` (port text, required) | `public_ports`, `local_ports`; at removal the text fields go and the typed fields become required | field | next release | next release + 6 months |
+| `ShapingRule.match_type` and `value` (the released match pair, required) | `match`; at removal the pair goes and `match` becomes required | field | next release | next release + 6 months |
+| `L7Rule.match_type` and `value` (the released match pair, required) | `match`; at removal the pair goes and `match` becomes required | field | next release | next release + 6 months |
+| `RouteEntry.gateway`, `interface` (`""`: not reported) and `metric` (`0`: no numeric metric) | `str \| None`, `str \| None`, `int \| None`; `None` not reported (announced) | field | next release | next release + 6 months |
+| `DhcpLeaseObservation.subnet_mask`, `gateway`, `server` (`""`) and `lease_time_s` (`0`: not received) | `str \| None`, `int \| None`; `None` not received (announced) | field | next release | next release + 6 months |
+| `SwitchAclRule.src_cidr`, `dst_cidr` and `FlowMatch.src_cidr`, `dst_cidr` (`"any"`) | `str \| None`, `None` any address (announced) | field | next release | next release + 6 months |
+| `NatInboundAllow.allowed_remote_cidrs` and `PortForwardRule.allowed_remote_cidrs` (`["any"]`) | an empty list, any remote address (announced) | field | next release | next release + 6 months |
+| `PortForwardRule.uplink`, `OneToOneNatRule.uplink` and `OneToManyNatRule.uplink` (`"any"`) | `str \| None`, `None` any uplink (announced) | field | next release | next release + 6 months |
+| `DhcpLease.hostname` (`""`) and `vlan_id` (`0`: not reported) | `str \| None`, `int \| None`; `None` not reported (announced) | field | next release | next release + 6 months |
+| `VpnPeerStatus.uplink` (`""`: not reported) | `str \| None`, `None` not reported (announced) | field | next release | next release + 6 months |
+| `InterfaceDhcpConfig.network` and `gateway` absent in server mode (the pool derived from the interface's address) | the given `network` and `gateway`; at removal both are required in server mode | field | next release | next release + 6 months |
 | `testprotocols.devices.cpe:CpeDevice` (registry key `linux_cpe`) | `testprotocols.devices.cpe_gateway:CpeGatewayDevice`, registry key `cpe_gateway` | class | next release | next release + 6 months |
 
 **testoperations**
@@ -126,3 +153,5 @@ The design records behind the current rows are in
 | `testoperations.throughput:NonCompletion(which_side, what)` as a plain `str` | `NonCompletionSide`, `NonCompletionKind` (narrows to the enum) | parameter | 0.13.0 | 2027-04-15 |
 | `testoperations.iperf_generator:saturate_link(protocol)` as a plain `str` | `TransportProtocol` (narrows to the enum) | parameter | 0.13.0 | 2027-04-15 |
 | reading `IperfSession`, `HomeVerification` or `FlowPair` as the released dict (indexing, `get`, `in`, `len`, `keys`, `items`, `values`, iteration, `==` a dict, `as_dict()`) | the record's fields; the mapping access is removed | member | 0.13.0 | 2027-04-15 |
+| `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` | `capture_filter` (`CaptureFilter`); at removal `filters` goes | parameter | next release | next release + 6 months |
+| `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments | `display_filter`, `fields`; at removal `opts` goes | parameter | next release | next release + 6 months |

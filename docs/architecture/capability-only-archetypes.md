@@ -45,10 +45,14 @@ and their triggers:
   (`data_plane_endpoint`) do not also compose `NetworkAttachment`.
 - `PlacementPipe` beyond the QoE measurement client — trigger: first other
   client with a declared access-port pipe.
-- `DeviceInfo` beyond the appliance and switches — trigger: first
-  model-parameterised test on that archetype (CPE is the likely next).
-- `ConfigOwnership` beyond the appliance — trigger: first
-  monitored-but-not-managed switch/CPE in an inventory.
+- `DeviceInfo` beyond the appliance, switches and managed router — trigger:
+  first model-parameterised test on that archetype (CPE is the likely next).
+- `ConfigOwnership` beyond the appliance and managed router — trigger: first
+  monitored-but-not-managed switch/CPE in an inventory. Adopted on
+  `ManagedRouterDevice` (2026-09-28) ahead of that trigger: controller-owned
+  instances exist in every trigger family and the class definition keeps
+  management mode out of the shape by this capability; adding it later would
+  be a breaking archetype change (managed-router design M49).
 - `UplinkPorts` beyond the SD-WAN appliance — trigger: first other WAN-edge
   archetype whose uplinks a testbed instruments through declared switch
   ports (composed on `SdwanApplianceDevice` 2026-08-10 for impairment-path

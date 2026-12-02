@@ -25,10 +25,13 @@ class SyslogConfig(Protocol):
     def set_syslog_servers(self, servers: list[SyslogServer]) -> None:
         """Replace the configured syslog-destination list with *servers*.
 
-        A write rejected at any step raises naming the step; the driver puts
-        nothing back. The state is then the as-found syslog-destination list
-        where the family commits atomically, otherwise the steps applied before
-        the rejection.
+        Reading the list back (``get_syslog_servers``) reports the destinations in no particular
+        order, each with the roles the device holds for it: a device that holds no per-destination
+        roles reports the roles it sends to every destination, whatever roles were written.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found syslog-destination list where the family commits atomically, otherwise
+        the steps applied before the rejection.
         """
         ...
 

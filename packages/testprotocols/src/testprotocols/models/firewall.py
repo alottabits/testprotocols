@@ -293,19 +293,25 @@ class Zone:
     pfSense interface groups, etc.). Empty *interfaces* and *networks*
     lists are valid (zone exists but is not yet bound).
 
-    *default_input* / *default_forward* / *default_output* are one of
-    ``"accept"``, ``"drop"``, ``"reject"`` and govern traffic that
-    doesn't match any explicit rule. *masquerade* enables auto-SNAT on
+    *default_input* / *default_forward* / *default_output* are a
+    :class:`DefaultAction` (``accept``, ``drop``, ``reject``) and govern traffic that
+    doesn't match any explicit rule. A plain ``str`` naming one is accepted and stored as
+    given (a member compares equal to its text); the defaults stay the released
+    ``"drop"``, ``"drop"`` and ``"accept"``. *masquerade* enables auto-SNAT on
     egress traffic from this zone; *mss_clamping* enables PMTU clamping
     (helpful on PPPoE WAN zones).
+
+    Deprecated: the plain ``str`` form of *default_input*, *default_forward* and
+    *default_output*; each field narrows to :class:`DefaultAction`. Removal not before the
+    first release 6 months after the release that deprecates it.
     """
 
     name: str
     interfaces: list[str] = field(default_factory=list[str])
     networks: list[str] = field(default_factory=list[str])
-    default_input: str = "drop"
-    default_forward: str = "drop"
-    default_output: str = "accept"
+    default_input: DefaultAction | str = "drop"
+    default_forward: DefaultAction | str = "drop"
+    default_output: DefaultAction | str = "accept"
     masquerade: bool = False
     mss_clamping: bool = False
 
@@ -319,9 +325,13 @@ class ZonePolicy:
     ``FirewallRule`` records (in ``packet_filter`` or ``firewall``);
     this is the fall-through.
 
-    *action* is one of ``"accept"``, ``"drop"``, ``"reject"``.
+    *action* is a :class:`DefaultAction`; a plain ``str`` naming one is stored as given.
+
+    Deprecated: the plain ``str`` form of *action*; the field narrows to
+    :class:`DefaultAction`. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     src_zone: str
     dst_zone: str
-    action: str
+    action: DefaultAction | str

@@ -3,6 +3,7 @@ stored as given. A new driver fills only the typed form of a text field: no warn
 
 from __future__ import annotations
 
+import typing
 import warnings
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -10,14 +11,27 @@ from datetime import UTC, datetime
 import pytest
 from testprotocols.models import (
     AppFlow,
+    ApplicationCategory,
+    ApplicationMatch,
+    CategoryMatch,
     Connection,
+    DhcpOption,
+    DhcpOptionType,
     FirewallRule,
+    FlowMatch,
+    HostMatch,
+    IpRangeMatch,
     L3Rule,
+    L7MatchType,
+    L7Rule,
     LinkHealthReport,
     LinkStatus,
     MeasurementSpec,
+    NatInboundAllow,
     NatRule,
+    PortForwardRule,
     PortMapping,
+    PortMatch,
     PortRange,
     QosClassifier,
     QosRule,
@@ -25,7 +39,10 @@ from testprotocols.models import (
     RuleProtocol,
     SecurityAction,
     SecurityEvent,
+    ShapingRule,
+    SwitchAclRule,
     ThreatCategory,
+    TrafficMatch,
     TrafficSpec,
     WifiAcl,
     WifiBssConfig,
@@ -371,3 +388,96 @@ def test_closed_vocabularies_store_the_released_string(
 ) -> None:
     record = _build(factory, kwargs)
     _stored_as_given(record, kwargs)
+
+
+def test_zone_keeps_its_released_defaults_and_stores_a_word_as_given() -> None:
+    import typing
+
+    from testprotocols.firewall_zones import FirewallZones
+    from testprotocols.models import DefaultAction, Zone, ZonePolicy
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        zone = Zone("lan")
+        policy = ZonePolicy("lan", "wan", "accept")
+        typed = Zone("wan", default_input=DefaultAction.REJECT)
+    assert (zone.default_input, zone.default_forward, zone.default_output) == (
+        "drop",
+        "drop",
+        "accept",
+    )
+    assert type(zone.default_input) is str and type(policy.action) is str
+    assert typed.default_input is DefaultAction.REJECT
+    assert typing.get_type_hints(Zone)["default_input"] == DefaultAction | str
+    assert typing.get_type_hints(ZonePolicy)["action"] == DefaultAction | str
+    assert typing.get_type_hints(FirewallZones.set_forwarding)["action"] == DefaultAction | str
+
+
+def test_released_managed_appliance_records_build_as_released() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        acl = SwitchAclRule(RuleAction.ALLOW, RuleProtocol.TCP, dst_port="443")
+        flow = FlowMatch(RuleProtocol.UDP, dst_port="5060-5061")
+        forward = PortForwardRule("ssh", RuleProtocol.TCP, "2222", "192.0.2.10", "22")
+        shaping = ShapingRule("web", L7MatchType.HOST, "example.com")
+        l7 = L7Rule(RuleAction.DENY, L7MatchType.APPLICATION_CATEGORY, "peer_to_peer")
+        option = DhcpOption(66, DhcpOptionType.TEXT, "tftp.example.com")
+        allow = NatInboundAllow(RuleProtocol.TCP, "80,443")
+    assert (acl.src_port, acl.dst_port, acl.src_ports, acl.dst_ports) == ("any", "443", None, None)
+    assert (flow.dst_port, flow.dst_ports) == ("5060-5061", None)
+    assert (forward.public_port, forward.local_port) == ("2222", "22")
+    assert (forward.public_ports, forward.local_ports) == (None, None)
+    assert (shaping.match_type, shaping.value, shaping.match) == (
+        L7MatchType.HOST,
+        "example.com",
+        None,
+    )
+    assert (l7.match_type, l7.value, l7.match) == (
+        L7MatchType.APPLICATION_CATEGORY,
+        "peer_to_peer",
+        None,
+    )
+    assert (option.type, option.value) == (DhcpOptionType.TEXT, "tftp.example.com")
+    assert allow.ports == "80,443" and not hasattr(allow, "port_ranges")
+    for held in (
+        acl.src_port,
+        acl.dst_port,
+        flow.src_port,
+        flow.dst_port,
+        forward.public_port,
+        forward.local_port,
+        shaping.value,
+        l7.value,
+        allow.ports,
+    ):
+        assert type(held) is str
+
+
+def test_typed_only_managed_appliance_records_build() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forward = PortForwardRule(
+            "ssh",
+            RuleProtocol.TCP,
+            None,
+            "192.0.2.10",
+            None,
+            public_ports=(PortRange.single(2222),),
+            local_ports=(PortRange.single(22),),
+        )
+        shaping = ShapingRule("web", None, None, match=HostMatch("example.com"))
+        l7 = L7Rule(
+            RuleAction.DENY, None, None, match=CategoryMatch(ApplicationCategory.PEER_TO_PEER)
+        )
+        acl = SwitchAclRule(RuleAction.ALLOW, dst_ports=(PortRange.single(443),))
+        bare = (PortMatch(()), ApplicationMatch(""), IpRangeMatch(""))  # stated, not checked
+    assert forward.public_port is None and shaping.value is None and l7.match_type is None
+    assert acl.dst_port == "any"  # the released default stays; a reader takes the typed form first
+    assert bare[0].ports == ()
+    assert typing.get_args(TrafficMatch) == (
+        ApplicationMatch,
+        CategoryMatch,
+        HostMatch,
+        PortMatch,
+        IpRangeMatch,
+    )

@@ -62,8 +62,8 @@ PROTOCOLS = [
         "DeviceLifecycle",
         "testprotocols.device_lifecycle",
         {
-            "verify_cpe_is_booting",
             "verify_booting",
+            "verify_cpe_is_booting",
             "upgrade_firmware",
             "export_configuration",
             "import_configuration",
@@ -71,6 +71,10 @@ PROTOCOLS = [
             "factory_reset",
             "reset",
             "finalize_boot",
+            "stage_image",
+            "activate_image",
+            "rollback_image",
+            "list_images",
         },
     ),
     (

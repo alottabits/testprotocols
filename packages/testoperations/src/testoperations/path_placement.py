@@ -22,7 +22,7 @@ from testprotocols.pcap_capture import PcapCapture
 from testoperations._capture import CaptureSpec, FieldRead, capture_shared_window, read_fields
 
 #: The family's frame-length field read (the size-signature mechanic).
-_LENGTH_FIELDS = "-T fields -e frame.len"
+_LENGTH_FIELDS = ("frame.len",)
 
 
 @dataclass(frozen=True)

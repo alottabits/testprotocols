@@ -15,7 +15,14 @@ PROTOCOLS = [
     (
         "PcapCapture",
         "testprotocols.pcap_capture",
-        {"start_tcpdump", "stop_tcpdump", "tshark_read_pcap"},
+        {
+            "start_capture",
+            "stop_capture",
+            "read_capture",
+            "start_tcpdump",
+            "stop_tcpdump",
+            "tshark_read_pcap",
+        },
     ),
     (
         "FileTransfer",

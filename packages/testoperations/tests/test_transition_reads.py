@@ -9,17 +9,32 @@ from datetime import UTC, datetime
 import pytest
 from testoperations.pairs import (
     firewall_rule_dst_ports,
+    flow_match_dst_ports,
+    flow_match_src_ports,
     l3_rule_dst_ports,
     l3_rule_src_ports,
+    l7_rule_match,
     nat_rule_dst_ports,
     nat_rule_translated_ports,
+    port_forward_rule_local_ports,
+    port_forward_rule_public_ports,
     qos_rule_classifier,
     security_event_timestamp,
+    shaping_rule_match,
+    switch_acl_rule_dst_ports,
+    switch_acl_rule_src_ports,
 )
 from testprotocols.models import (
+    ApplicationCategory,
+    CategoryMatch,
     FirewallRule,
+    FlowMatch,
+    HostMatch,
     L3Rule,
+    L7MatchType,
+    L7Rule,
     NatRule,
+    PortForwardRule,
     PortRange,
     QosClassifier,
     QosRule,
@@ -27,6 +42,8 @@ from testprotocols.models import (
     RuleProtocol,
     SecurityAction,
     SecurityEvent,
+    ShapingRule,
+    SwitchAclRule,
     ThreatCategory,
 )
 
@@ -228,12 +245,22 @@ def test_the_pair_readers_are_public_api() -> None:
         "l3_rule_dst_ports",
         "security_event_timestamp",
         "qos_rule_classifier",
+        "switch_acl_rule_src_ports",
+        "switch_acl_rule_dst_ports",
+        "flow_match_src_ports",
+        "flow_match_dst_ports",
+        "port_forward_rule_public_ports",
+        "port_forward_rule_local_ports",
+        "shaping_rule_match",
+        "l7_rule_match",
     }
     parsers = {
         "parse_port_ranges",
         "parse_nat_port_ranges",
         "parse_timestamp",
         "parse_qos_classifier",
+        "parse_traffic_match",
+        "parse_acl_binding",
     }
     assert set(pairs.__all__) == readers | parsers
     for name in pairs.__all__:
@@ -241,3 +268,73 @@ def test_the_pair_readers_are_public_api() -> None:
         assert "Removed in the release that removes" in doc, name
     for name in readers:
         assert "Read rule:" in (getattr(pairs, name).__doc__ or ""), name
+
+
+def test_managed_router_pairs_accept_either_form() -> None:
+    ports = (PortRange.single(22), PortRange(80, 90))
+    _same_either_form(
+        switch_acl_rule_dst_ports,
+        SwitchAclRule(RuleAction.ALLOW, dst_port="22,80-90"),
+        SwitchAclRule(RuleAction.ALLOW, dst_ports=ports),
+        SwitchAclRule(RuleAction.ALLOW, dst_port="22,80-90", dst_ports=ports),
+        ports,
+    )
+    _same_either_form(
+        flow_match_src_ports,
+        FlowMatch(src_port="22,80-90"),
+        FlowMatch(src_ports=ports),
+        FlowMatch(src_port="22,80-90", src_ports=ports),
+        ports,
+    )
+    one = (PortRange.single(2222),)
+    _same_either_form(
+        port_forward_rule_public_ports,
+        PortForwardRule("f", RuleProtocol.TCP, "2222", "192.0.2.10", "22"),
+        PortForwardRule("f", RuleProtocol.TCP, None, "192.0.2.10", None, public_ports=one),
+        PortForwardRule("f", RuleProtocol.TCP, "2222", "192.0.2.10", "22", public_ports=one),
+        one,
+    )
+    host = HostMatch("example.com")
+    _same_either_form(
+        shaping_rule_match,
+        ShapingRule("s", L7MatchType.HOST, "example.com"),
+        ShapingRule("s", None, None, match=host),
+        ShapingRule("s", L7MatchType.HOST, "example.com", match=host),
+        host,
+    )
+    category = CategoryMatch(ApplicationCategory.PEER_TO_PEER)
+    _same_either_form(
+        l7_rule_match,
+        L7Rule(RuleAction.DENY, L7MatchType.APPLICATION_CATEGORY, "peer_to_peer"),
+        L7Rule(RuleAction.DENY, None, None, match=category),
+        L7Rule(RuleAction.DENY, L7MatchType.APPLICATION_CATEGORY, "peer_to_peer", match=category),
+        category,
+    )
+
+
+def test_a_released_default_reads_as_its_meaning() -> None:
+    assert switch_acl_rule_src_ports(SwitchAclRule(RuleAction.ALLOW)) == ()  # "any"
+    assert flow_match_dst_ports(FlowMatch(dst_port=None)) == ()  # None reads as "any"
+
+
+def test_a_required_pair_with_neither_form_names_the_field() -> None:
+    with pytest.raises(ValueError, match=r"PortForwardRule\.public_port"):
+        port_forward_rule_public_ports(
+            PortForwardRule("f", RuleProtocol.TCP, None, "192.0.2.10", None)
+        )
+    with pytest.raises(ValueError, match=r"ShapingRule\.match_type"):
+        shaping_rule_match(ShapingRule("s", None, None))
+    with pytest.raises(ValueError, match=r"L7Rule\.match_type"):
+        l7_rule_match(L7Rule(RuleAction.DENY, L7MatchType.HOST, None))
+
+
+def test_a_forward_reads_each_port_on_its_own() -> None:
+    rule = PortForwardRule(
+        "f", RuleProtocol.TCP, None, "192.0.2.10", "22", public_ports=(PortRange.single(2222),)
+    )
+    assert port_forward_rule_public_ports(rule) == (PortRange.single(2222),)
+    assert port_forward_rule_local_ports(rule) == (PortRange.single(22),)
+    with pytest.raises(ValueError, match=r"PortForwardRule\.local_port"):
+        port_forward_rule_local_ports(
+            PortForwardRule("f", RuleProtocol.TCP, "2222", "192.0.2.10", None)
+        )

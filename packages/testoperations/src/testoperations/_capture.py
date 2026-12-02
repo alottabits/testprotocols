@@ -17,6 +17,8 @@ from dataclasses import dataclass
 
 from testprotocols.pcap_capture import PcapCapture
 
+from testoperations._renamed import read_session, start_session, stop_capture_of
+
 
 @dataclass(frozen=True)
 class CaptureSpec:
@@ -30,10 +32,10 @@ class CaptureSpec:
 @dataclass(frozen=True)
 class FieldRead:
     """One tshark read of a finished capture: *display_filter* selects the frames,
-    *field_args* names the fields to print."""
+    *fields* names the fields to print."""
 
     display_filter: str
-    field_args: str
+    fields: tuple[str, ...]
 
 
 def capture_shared_window(
@@ -44,22 +46,57 @@ def capture_shared_window(
 
     All starts precede the wait and all stops follow it — no capture stops
     before another starts, so every file describes the same observation
-    window. The stops run in a ``finally`` so an interrupted wait still
-    releases every started capture.
+    window. Every started capture is stopped on every exit: a start that
+    raises stops the captures started before it, an interrupted wait stops
+    them all, and every stop is attempted even when one raises, a
+    ``KeyboardInterrupt`` or other ``BaseException`` included (an interrupt
+    during the stops ends the stop it interrupts, not the ones after it).
+
+    One error is raised after the stops, and every other error rides on it as
+    a note (``add_note``). It is the first in order — the failed start or the
+    interrupted wait, then the stops in start order — except that an error
+    that is not an ``Exception`` (a ``KeyboardInterrupt``, a ``SystemExit``)
+    outranks an ordinary one, so a stop interrupted after a failed start
+    raises the interrupt from the start error (its ``__cause__``), which is
+    then not also a note.
     """
     started: list[tuple[PcapCapture, str]] = []
-    for spec in captures:
-        started.append(
-            (
-                spec.pcap,
-                spec.pcap.start_tcpdump(spec.interface, None, output_file=spec.capture_file),
-            )
-        )
     try:
+        for spec in captures:
+            started.append((spec.pcap, start_session(spec.pcap, spec.interface, spec.capture_file)))
         time.sleep(window_s)
-    finally:
-        for pcap, process_id in started:
-            pcap.stop_tcpdump(process_id)
+    except BaseException as exc:
+        raised = _first_error([exc, *_stop_all(started)], cause=exc)
+        if raised is exc:
+            raise
+        raise raised from exc
+    errors = _stop_all(started)
+    if errors:
+        raise _first_error(errors)
+
+
+def _stop_all(started: Sequence[tuple[PcapCapture, str]]) -> list[BaseException]:
+    """Stop every capture in *started*, attempting each; return the stop errors in order."""
+    errors: list[BaseException] = []
+    for pcap, process_id in started:
+        try:
+            stop_capture_of(pcap)(process_id)
+        except BaseException as exc:  # every stop is attempted; the caller raises one
+            errors.append(exc)
+    return errors
+
+
+def _first_error(
+    errors: Sequence[BaseException], *, cause: BaseException | None = None
+) -> BaseException:
+    """The error to raise from *errors* (in order, at least one): the first that is not an
+    ``Exception``, else the first; every other error is added to it as a note, except
+    *cause*, which the caller raises it from."""
+    raised = next((error for error in errors if not isinstance(error, Exception)), errors[0])
+    for error in errors:
+        if error is not raised and error is not cause:
+            raised.add_note(f"the shared capture window also raised: {error!r}")
+    return raised
 
 
 def read_fields(
@@ -78,9 +115,11 @@ def read_fields(
     outputs: list[list[str]] = []
     for index, read in enumerate(reads):
         last = index == len(reads) - 1
-        out = pcap.tshark_read_pcap(
+        out = read_session(
+            pcap,
             capture_file,
-            additional_args=f'-Y "{read.display_filter}" {read.field_args}',
+            display_filter=read.display_filter,
+            fields=read.fields,
             rm_pcap=remove_on_last and last,
         )
         outputs.append([line for line in out.splitlines() if line.strip()])

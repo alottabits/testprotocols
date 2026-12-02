@@ -238,7 +238,7 @@ example plugin (in the `vitro-bdd` repo); `testprotocols/streaming_server.py`
 
 **Signal:** The managed-appliance L7 firewall (`l7_firewall.L7Firewall`) matches by
 `ApplicationCategory` (a seeded normalized taxonomy) but not by *individual
-application*. `L7Rule.value` for `match_type=APPLICATION` is a vendor-mapped string
+application*. `ApplicationMatch.name` (an `L7Rule.match`) is a vendor-mapped string
 meanwhile.
 
 **Trigger to act:** First test that must allow/deny/steer a *named* application
@@ -249,11 +249,11 @@ categories cover the evidenced cases. An individual-application catalog is large
 more vendor-divergent than categories — seed on real evidence to avoid churn.
 
 **Design notes (when picked up):** a normalized `Application` StrEnum (commons owns the
-keys; plugins map to vendor app-ids), grown on evidence; `L7Rule.value` for
-`APPLICATION` then carries an `Application` member.
+keys; plugins map to vendor app-ids), grown on evidence; `ApplicationMatch` then
+carries an `Application` member.
 
 **Cross-references:** `models/sdwan_appliance.py` (`ApplicationCategory`, `L7MatchType`,
-`L7Rule`), `l7_firewall.py`.
+`L7Rule`, `TrafficMatch`), `l7_firewall.py`.
 
 ---
 
@@ -282,20 +282,17 @@ keys; plugins map to vendor app-ids), grown on evidence; `L7Rule.value` for
 > and no implementer has to change to `LOG`. The gaps the retype left open are in the next entry.
 >
 > **Update (2026-10-05, the precise-types change):** the fields of this entry that remain
-> bare `str` afterwards: `Zone.default_input`, `default_forward` and `default_output` and
-> `ZonePolicy.action` (the closed set `accept` / `drop` / `reject`, the words of
-> `DefaultAction`, which `PacketFilter.set_default_policy` already takes);
-> `FirewallRule.application_category` (`str | None`, whose common values are those of
-> `ApplicationCategory`); `FlowMatch.src_port` / `dst_port` (`str = "any"`, port text
-> that `PortRange` could type, as `L3Rule`'s typed `src_ports` / `dst_ports` now do); and
-> `TrafficShapingRule.priority` / `match`, which go with the deprecated class at its
-> removal and are not retyped. The trigger above still applies to the first three:
-> retype them (shape 3, `DefaultAction | str`; `ApplicationCategory | str`) when
-> `firewall_zones` or the firewall models are next touched. `FlowMatch`'s ports are
-> retyped (a typed `tuple[PortRange, ...]` beside the released text, as `L3Rule` has)
-> when the steering models (`FlowMatch`, `UplinkSelectionRule`) are next touched. The
-> design note "one capability per change" was departed from once, for the precise-types
-> change, because each of its family items is separable and separately mechanised.
+> bare `str` afterwards: `FirewallRule.application_category` (`str | None`, whose common
+> values are those of `ApplicationCategory`); and `TrafficShapingRule.priority` / `match`,
+> which go with the deprecated class at its removal and are not retyped. The trigger above
+> still applies to the first (shape 3, `ApplicationCategory | str`). The design note "one
+> capability per change" was departed from once, for the precise-types change, because each
+> of its family items is separable and separately mechanised.
+>
+> **Update (managed-router precise types):** `Zone.default_input`, `default_forward`,
+> `default_output` and `ZonePolicy.action` are now `DefaultAction | str` (shape 3), and
+> `FlowMatch.src_port` / `dst_port` have the typed `src_ports` / `dst_ports` beside them
+> (shape 4(ii)); `FirewallRule.application_category` stays `str | None`.
 
 **Signal:** The SD-WAN appliance models (`models/sdwan_appliance.py`) express their
 normalized value vocabularies as `StrEnum`s (static + runtime checking). The
@@ -410,9 +407,10 @@ specification table or a maintainer decision), not more code.
 - **"Packet storm" meaning.** The released implementers apply a loss burst; the name could
   also mean packet duplication. `PacketStorm` keeps the released meaning (`duplicate_percent`
   is optional, `None` means not requested). The contract's meaning awaits a maintainer decision.
-- **Compatibility exemptions.** `flash_via_bootloader` and `start_tcpdump(filters)` keep
-  `Any` because implementers declare framework or dict types the contract cannot accept
-  (parameter contravariance, `dict` invariance); `HwConsole.get_console` and
+- **Compatibility exemptions.** `flash_via_bootloader` keeps `Any` because implementers
+  declare framework types the contract cannot accept (parameter contravariance);
+  `start_tcpdump` is deprecated, the whole member, in favour of `start_capture`, and its
+  `filters` parameter keeps its `Any` in class (a) until the member's removal; `HwConsole.get_console` and
   `get_interactive_consoles` keep their released `Any` returns, their narrowing to
   `Console` announced. The open values `DhcpServer.provision_cpe` options and the DHCP
   trace packets keep `object`, counted by the typing ratchet. Closing them needs a
@@ -422,9 +420,9 @@ specification table or a maintainer decision), not more code.
   statically cannot carry pexpect's own pattern type without the package depending on
   pexpect. Callers that match patterns keep the concrete console type.
 
-**Not a gap here:** DHCP integer option width per code. `DhcpOption.value` is text in this
-package, so the width question arises only for a model that carries an integer content
-type.
+**Not a gap here:** DHCP integer option width per code. `DhcpOption.value` is text, and its
+docstring states the rule: the option code fixes an `INTEGER` value's width, and a driver
+refuses a value its device cannot carry.
 
 **Trigger to act:** The trigger each bullet names: a second implementer, a specification
 table or a maintainer decision for that gap; for a deprecated option string, the release
@@ -484,6 +482,61 @@ stays a `NotSupportedError` cell.
 **Cross-references:** `docs/architecture/precise-types-families.md` ("Wi-Fi"),
 `docs/architecture/precise-types-design.md` ("Wi-Fi vocabularies"), `wifi_radio.py`,
 `wifi_bss.py`, `wifi_mesh.py`, `models/wifi.py`.
+
+---
+
+## 2026-10-18 — managed-router method grain: families left without a route [priority: low]
+
+**Signal:** The method-grain review of the managed-router archetype (design question 11;
+`docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question
+11)") leaves two end states some reference families cannot reach through the contract:
+
+- **Zones on Nokia SR OS.** No zone firewall; every `FirewallZones` member is per-method
+  unsupported there (documented absence; design §8, SR OS list).
+- **Zone networks on IOS-XE, VRP, Comware, OneOS6, FortiOS and RouterOS.** A zone keeps
+  only interfaces; `add_zone_network` and `remove_zone_network` are refused (design §8).
+  Whether a shared capability publishes values most families refuse is the open §11 question
+  on the shared-capability value space.
+
+**Trigger to act:** A test that needs one of these end states on one of these families, or
+the public proposal on the shared-capability value space (design §11).
+
+**Out of scope right now because:** Each is a documented absence of the family, not a
+contract defect; a new member would be a tier member with no consumer.
+
+**Design notes (when picked up):** Zone networks belong to the value-space question
+(union with per-value refusals, or intersection with an owning-archetype tier).
+
+**Cross-references:** `firewall_zones.py`; design §6 "Method grain",
+§8 "Lossy mappings", §11.
+
+---
+
+## 2026-10-18 — multi-step replaces outside the managed-router reference set [priority: low]
+
+**Signal:** The PR #93 reviews asked two things of the list-replacing and record-shaped
+writes: whether the in-flight window of a multi-step replace on a released member is a grain
+question, and whether the record-shaped whole-replace writes (`Bgp.set_bgp_config`,
+`Ospf.set_ospf_config`, `SiteToSiteVpn.set_vpn_config`, the deprecated
+`SdwanPolicyManager.apply_policy`) should be split. The managed-router method-grain review
+answered both on the eight router reference families: the record-shaped writes stay whole
+(each concern has one writer) and state their failure outcome, and a window is judged at the
+driver before it is read as a grain defect (a documented mechanism closes it, otherwise a
+`lossy:` line of the family). The same writes on the appliance and switch archetypes'
+families were not reviewed.
+
+**Trigger to act:** The next archetype review of a device class composing these
+capabilities (`sdwan`, `switch`), or a test on such a family that observes a window.
+
+**Out of scope right now because:** The reference drivers that show a family's steps exist
+only for the router families; judging other families needs their drivers.
+
+**Design notes (when picked up):** Apply design question 11 per member with the three
+levels of the managed-router design §6 "Method grain": the shape, the driver's documented
+mechanism, then the family's `lossy:` line.
+
+**Cross-references:** `docs/proposals/README.md` questions 8 and 11; managed-router design
+§6 "Method grain", §8 "Failure outcomes".
 
 ---
 
@@ -791,6 +844,11 @@ grow-on-evidence rule.
 ignores it or raises unsupported-capability for a non-default value. This is a
 `SPLITS.md`-worthy reshape of those models when it lands — pre-designed here to
 keep the future change clean.
+
+- 2026-09-28: `RouteEntry.vrf: str | None = None` landed with the managed-router
+  archetype (design M21, M42) — the read field only. The `vrf` selector on the
+  reads and the configuration fields on `RoutedInterfaces` / `StaticRoutes` /
+  `Ospf` still wait for this entry's trigger.
 
 **Cross-references:** `docs/architecture/l3-switch-protocol-design.md` (§New capabilities →
 *Scope — default VRF only*; Arista v2 VRF note), `models/switch_routing.py`,
@@ -1249,6 +1307,295 @@ Implemented section).
 
 ---
 
+## 2026-09-28 — `ManagedRouterDevice` design record and matrix [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M9.
+**Trigger to act:** a change to the managed-router core or a tier.
+**Out of scope right now because:** the design record, cross-family matrix and landing manifest live in the design document; this entry points there.
+**Design notes (when picked up):**
+- Tier and deferral entries below each cite their manifest row.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M9.
+
+---
+
+## 2026-09-28 — `WanEdgeRouterDevice` (WAN-edge tier) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M10.
+**Trigger to act:** a WAN-edge router test from a second consumer or trigger family.
+**Out of scope right now because:** a tier waits for a second consumer or trigger family.
+**Design notes (when picked up):**
+- Composes `Router`, `WanUplinks`, `UplinkPorts`, `L3Firewall`, `SdwanPolicyManager` (design §4, §6 WAN-edge surface).
+- `WanLinkAdmin` deliberately not composed: the lever is `RoutedInterface.enabled`.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M10.
+
+---
+
+## 2026-09-28 — `SwitchedRouterDevice` (integrated-switch tier) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M11.
+**Trigger to act:** a router test that drives the integrated switch.
+**Out of scope right now because:** a tier waits for its first consumer.
+**Design notes (when picked up):**
+- Reuses `SwitchPorts`, `SwitchVlans`, `SpanningTree`, `PortPoe` (design §4).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M11.
+
+---
+
+## 2026-09-28 — `CellularRouterDevice` (cellular tier) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M12.
+**Trigger to act:** the first cellular router test.
+**Out of scope right now because:** a tier waits for its first consumer.
+**Design notes (when picked up):**
+- Composes `CellularWan` (entry below; design §4). Split from the access-WAN tier on 2026-09-29: LTE without xDSL recurs.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M12.
+
+---
+
+## 2026-09-29 — `DslRouterDevice` (xDSL tier) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M50.
+**Trigger to act:** the first xDSL router test.
+**Out of scope right now because:** a tier waits for its first consumer.
+**Design notes (when picked up):**
+- Composes `DslWan` (entry below; design §4).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M50.
+
+---
+
+## 2026-09-29 — `PppRouterDevice` (PPP/PPPoE tier) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M51.
+**Trigger to act:** the first PPP/PPPoE router test.
+**Out of scope right now because:** a tier waits for its first consumer.
+**Design notes (when picked up):**
+- Composes `PppSession` (entry below; design §4). PPPoE rides xDSL and Ethernet or fibre access, so it is its own tier.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M51.
+
+---
+
+## 2026-09-29 — `ManagedRouterCoreDevice` (lean base, candidate) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M52.
+**Trigger to act:** tests selected per device class, or the carrier / aggregation class's per-method refusals growing past the branch services.
+**Out of scope right now because:** a handful of per-method refusals on one class is the mechanism working as designed; the extraction stays additive.
+**Design notes (when picked up):**
+- The core minus on-box NAT, zone firewall, DHCP server and client and site-to-site VPN; `ManagedRouterDevice` becomes its strict superset and keeps its members and registration (design §4 *A lean base, deferred*).
+- First research per family where each class's feature line falls (design §11 question 9).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M52.
+
+---
+
+## 2026-09-28 — `VoiceGatewayRouterDevice` (voice-gateway tier) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M13.
+**Trigger to act:** the first voice-gateway test.
+**Out of scope right now because:** a tier waits for its first consumer.
+**Design notes (when picked up):**
+- Composes `RouterVoice` (entry below; design §6 Voice gateway).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M13.
+
+---
+
+## 2026-09-28 — `SecuredRouterDevice` (security-bundle tier) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M14.
+**Trigger to act:** the first router security test.
+**Out of scope right now because:** a tier waits for its first consumer; licence- and platform-scoped where present.
+**Design notes (when picked up):**
+- Reuses `L7Firewall`, `ContentFiltering`, `ThreatPrevention` as-is (design §6 Security bundles).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M14.
+
+---
+
+## 2026-09-28 — `ReachabilityProbe` (configured probe + result series) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M15.
+**Trigger to act:** a test that needs a probe the router keeps running.
+**Out of scope right now because:** no consumer yet; one-shot reachability is `NetworkProbe`.
+**Design notes (when picked up):**
+- The result record reuses `PathMetrics`; two members may share one model, never one member two meanings (SPLITS 2026-08-10).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M15.
+
+---
+
+## 2026-09-28 — `FlowExport` (exporter configuration) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M16.
+**Trigger to act:** a test asserting on exported flows, with a harness-side collector.
+**Out of scope right now because:** no consumer and no collector.
+**Design notes (when picked up):**
+- Protocol (NetFlow / IPFIX / sFlow) is a driver detail.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M16.
+
+---
+
+## 2026-09-28 — EIGRP-class proprietary IGP (plugin-local only) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M17.
+**Trigger to act:** a single-vendor test that must drive it through a typed surface.
+**Out of scope right now because:** one family of eight; never a neutral contract.
+**Design notes (when picked up):**
+- A plugin-local capability in the consumer, never a commons method.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M17.
+
+---
+
+## 2026-09-28 — `CarrierEthernet` (EVC) for carrier Metro-Ethernet switches [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M18.
+**Trigger to act:** assessed separately on test evidence.
+**Out of scope right now because:** exceeds the enterprise switch shape; not part of the router class.
+**Design notes (when picked up):**
+- EVC, QinQ, service instances, MPLS L2VPN.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M18.
+
+---
+
+## 2026-09-28 — interface operational-state read and SNMP-agent configuration [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M19.
+**Trigger to act:** a test that needs either.
+**Out of scope right now because:** no consumer; the SNMP source restriction is already the `management` binding on `AccessLists`.
+**Design notes (when picked up):**
+- Operational state beyond `Router.get_wan_interface_status`; SNMP communities and v3 users.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M19.
+
+---
+
+## 2026-09-28 — interface speed / duplex / auto-negotiation writes [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M39.
+**Trigger to act:** a test that must force a negotiation outcome from the router side.
+**Out of scope right now because:** the read is `PortStatus`; the demand reads negotiation from both ends.
+**Design notes (when picked up):** see the design document, row M39.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M39.
+
+---
+
+## 2026-09-28 — control-plane protection [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M40.
+**Trigger to act:** a test that needs the router's own control-plane policy.
+**Out of scope right now because:** policy shapes differ per family.
+**Design notes (when picked up):** see the design document, row M40.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M40.
+
+---
+
+## 2026-09-28 — management-plane posture (unused services, stored secrets) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M41.
+**Trigger to act:** a posture check that needs the device's own read.
+**Out of scope right now because:** verified from the test host meanwhile.
+**Design notes (when picked up):** see the design document, row M41.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M41.
+
+---
+
+## 2026-09-28 — `CellularWan` (tier capability) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M43.
+**Trigger to act:** the first cellular router test (with M12).
+**Out of scope right now because:** lands with its tier.
+**Design notes (when picked up):**
+- Modem radio and subscription state, cellular interface configuration.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M43.
+
+---
+
+## 2026-09-28 — `DslWan` (tier capability) [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M44.
+**Trigger to act:** the first xDSL router test (with M50).
+**Out of scope right now because:** lands with its tier.
+**Design notes (when picked up):**
+- xDSL line state and configuration.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M44.
+
+---
+
+## 2026-09-28 — `PppSession` (tier capability) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M45.
+**Trigger to act:** the first PPP/PPPoE router test (with M51).
+**Out of scope right now because:** lands with its tier.
+**Design notes (when picked up):**
+- PPP/PPPoE session configuration, status and reset.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M45.
+
+---
+
+## 2026-09-28 — `RouterVoice` (tier capability) [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M46.
+**Trigger to act:** the first voice-gateway test (with M13).
+**Out of scope right now because:** lands with its tier.
+**Design notes (when picked up):**
+- Voice-port inventory and admin state, trunk registration, active calls; call-routing configuration deferred separately.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M46.
+
+---
+
+## 2026-09-28 — first-hop redundancy operational state [priority: medium]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M47.
+**Trigger to act:** a test asserting first-hop convergence.
+**Out of scope right now because:** `GatewayRedundancy` is configuration-only today.
+**Design notes (when picked up):**
+- Which member is active per group, as an `extend` or a defaulted field on `RedundancyGroup`.
+- The forced failover is the `GatewayRedundancyWhiteBox` candidate (LEVELS.md open candidates).
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M47.
+
+---
+
+## 2026-10-06 — `BgpPeerStatus` has no flap or uptime observation [priority: low]
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §9
+(Write outcome). `BgpPeerStatus` carries the peer, its AS, the session state and the
+received-prefix count, with no session uptime and no transition counter. `Bgp.reset_session`
+says the session drops and re-establishes, but a session that comes back fast reads
+`BgpSessionState.ESTABLISHED` before and after, so a reset cannot be confirmed through the
+capability.
+**Trigger to act:** a test that must confirm a session reset or count session flaps.
+**Out of scope right now because:** confirming a reset is temporal (a `testoperations`
+concern) and no test asks for it yet; the driver confirms only that the device acknowledged
+the reset.
+**Design notes (when picked up):**
+- A defaulted field on `BgpPeerStatus`: the session uptime in seconds, or a transition
+  counter, `None` where the family does not publish it (an `extend`).
+- Families that publish one: RouterOS names a BGP session uptime (`uptime=3d14h20m55s640ms`
+  on the session, inferred). The other reviewed families (IOS-XE, VRP, OneOS6, Junos, SR OS,
+  Comware, FortiOS) are not surveyed for it: their recorded evidence names the session state
+  and the device uptime only.
+- A reset is then confirmed by an uptime lower than the elapsed time since the call, or a
+  counter that moved.
+**Cross-references:** `bgp.py` (`reset_session`), `models/sdwan_appliance.py`
+(`BgpPeerStatus`), the 2026-09-04 budgeted-BGP-awaits entry (this file),
+`docs/architecture/managed-router-protocol-design.md` §9 (Write outcome).
+
+---
+
+## 2026-10-06 — factory-reset scopes beyond the configuration erase [priority: low]
+
+**Signal:** `DeviceLifecycle.factory_reset` erases the configuration and keeps the software
+images; every reviewed managed-router family offers that reset. Five other scopes were seen,
+each in one family only: erasing the configuration and the stored images (Cisco IOS XE,
+`factory-reset all`); the same with the storage overwritten (Cisco IOS XE, `factory-reset all
+secure`); keeping the interface addressing (FortiOS, `execute factoryreset2`); keeping the
+local user accounts (RouterOS, `/system reset-configuration keep-users=yes`); and booting with
+no default configuration (RouterOS, `no-defaults=yes`).
+**Trigger to act:** a second family offering one of them, or a test that needs one.
+**Out of scope right now because:** a scope one family alone offers verifies nothing across
+families, and an enum of one member adds nothing to the configuration erase.
+**Design notes (when picked up):** a keyword-only `scope` parameter on `factory_reset` (a
+rung-5 `extend`), typed with a closed enum of the scopes two or more families offer; `None`
+keeps today's configuration erase.
+**Cross-references:** `docs/architecture/managed-router-protocol-design.md` §6 (`DeviceLifecycle`,
+extended), M26, §9 Precise types (Factory-reset scopes).
+
+---
+
 ## Workflow
 
 When picking up a deferred capability:
@@ -1274,7 +1621,11 @@ decided against building now, each with the trigger that reopens it.
   `DeviceLifecycle.upgrade_firmware`; manifest row M21, `tier-staged`): the first dual-image
   product whose tests need the staged-image state read. Three of the five reviewed families
   upgrade in one action and none publishes a staged-image read, so the unsplit member is on the
-  core and the pair is staged here.
+  core and the pair is staged here. **Trigger fired (2026-12-01):** the staged pair, with
+  `list_images` and `rollback_image`, landed with the managed-router design
+  (`docs/architecture/managed-router-protocol-design.md` §12 M26; `SPLITS.md` 2026-12-01) on
+  the dual-image router families; a gateway family that publishes staged images implements the
+  four staged members, and one that publishes none raises `NotSupportedError` from them.
 - *The voice tier* (`CpeGatewayVoiceTier` adding `voice: VoiceGateway`, with its SIP account,
   registration and analogue-line records; manifest rows M3 and M32, `tier-staged`; design
   `docs/architecture/cpe-gateway-protocol-design.md` §4, §6 "Mesh and voice"): a third

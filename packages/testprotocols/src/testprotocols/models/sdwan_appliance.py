@@ -105,18 +105,36 @@ class L7MatchType(StrEnum):
 class L7Rule:
     """A single application-aware (L7) firewall rule.
 
-    ``match_type`` selects the dimension; ``value`` carries the matched item.
-    For ``HOST`` / ``PORT`` / ``IP_RANGE`` the value is a free string. For
+    The match has two forms. *match* is a :data:`TrafficMatch`; *match_type* / *value*
+    are the released pair. A driver fills either form, or both, describing the same
+    match. At least one is filled: *match_type* and *value* stay required, and a driver
+    that fills only *match* passes ``None`` for both. A reader takes *match* when it is
+    filled, else the pair; a pair with either member ``None`` counts as not filled, so with
+    *match* unfilled too the reader raises ``ValueError`` naming the record and field.
+
+    In the released pair, ``match_type`` selects the dimension; ``value`` carries the
+    matched item. For ``HOST`` / ``PORT`` / ``IP_RANGE`` the value is a free string. For
     ``APPLICATION_CATEGORY`` the value is an ``ApplicationCategory`` member. For
     ``APPLICATION`` (an individual app) the value is a vendor-mapped string — a
     normalized ``Application`` registry is not seeded yet (grow on evidence). The
-    driver maps the value to its product's identifier in all cases.
+    driver maps the match to its product's identifier in all cases.
+
+    Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
+    pair goes and *match* becomes required. Removal not before the first release 6 months
+    after the release that deprecates it.
+
+    A rule also flows into a driver (``L7Firewall.set_rules``). A caller building one for
+    a write member fills both forms until removal: a driver not yet updated reads only the
+    pair. A driver implementing a write member reads *match* when it is filled, else the
+    pair. A caller that fills only *match* passes ``None`` for the pair, which a driver
+    not yet updated cannot act on.
     """
 
     action: RuleAction
-    match_type: L7MatchType
-    value: str
+    match_type: L7MatchType | None
+    value: str | None
     comment: str = ""
+    match: TrafficMatch | None = field(default=None, kw_only=True)
 
 
 class ContentCategory(StrEnum):
@@ -208,6 +226,54 @@ class ApplicationCategory(StrEnum):
     WEB_FILE_TRANSFER = "web_file_transfer"
 
 
+# --- Traffic matches (L7 firewall and traffic shaping) ---
+
+
+@dataclass(frozen=True)
+class ApplicationMatch:
+    """Traffic of one application, by its vendor-mapped name (an open name: a
+    normalized application registry is not seeded; grow on evidence). The name is not
+    empty."""
+
+    name: str
+
+
+@dataclass(frozen=True)
+class CategoryMatch:
+    """Traffic of one application category."""
+
+    category: ApplicationCategory
+
+
+@dataclass(frozen=True)
+class HostMatch:
+    """Traffic to one host, by name. The name is not empty."""
+
+    host: str
+
+
+@dataclass(frozen=True)
+class PortMatch:
+    """Traffic to the given ports. At least one range; the released port text ``"any"``
+    is every port, ``PortRange(1, 65535)``."""
+
+    ports: tuple[PortRange, ...]
+
+
+@dataclass(frozen=True)
+class IpRangeMatch:
+    """Traffic to or from an address range: an address prefix
+    (``198.51.100.0/24``) or a first-last range (``198.51.100.10-198.51.100.20``).
+    A product that matches prefixes only refuses a first-last range per value.
+    The range is not empty."""
+
+    cidr: str
+
+
+TrafficMatch = ApplicationMatch | CategoryMatch | HostMatch | PortMatch | IpRangeMatch
+"""What an L7 or shaping rule selects: one of the five match kinds."""
+
+
 # --- Traffic shaping ---
 
 
@@ -219,22 +285,51 @@ class ShapingPriority(StrEnum):
     HIGH = "high"
 
 
+@dataclass(frozen=True)
+class BandwidthLimit:
+    """A down/up bandwidth limit in kbps; ``0`` means unlimited in that direction.
+
+    Neither value is negative (a driver refuses a negative one).
+    """
+
+    down_kbps: int
+    up_kbps: int
+
+
 @dataclass
 class ShapingRule:
     """A traffic-shaping rule — match a traffic class, then limit / mark / prioritize.
 
-    ``match_type`` / ``value`` reuse the L7 match vocabulary (by application,
-    application category, host, port, or IP range). ``bandwidth_limit_kbps``
-    caps the class (``None`` = uncapped); ``dscp_tag`` applies a DSCP marking
-    (``None`` = leave unmarked); ``priority`` sets relative scheduling.
+    The match has two forms. *match* is a :data:`TrafficMatch`; *match_type* / *value*
+    are the released pair. A driver fills either form, or both, describing the same
+    match. At least one is filled: *match_type* and *value* stay required, and a driver
+    that fills only *match* passes ``None`` for both. A reader takes *match* when it is
+    filled, else the pair; a pair with either member ``None`` counts as not filled, so with
+    *match* unfilled too the reader raises ``ValueError`` naming the record and field. Both
+    forms use the L7 match vocabulary (by application, application category, host, port,
+    or IP range).
+
+    Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
+    pair goes and *match* becomes required. Removal not before the first release 6 months
+    after the release that deprecates it.
+
+    A rule also flows into a driver (``TrafficShaping.set_shaping_rules``). A caller
+    building one for a write member fills both forms until removal: a driver not yet
+    updated reads only the pair. A driver implementing a write member reads *match* when
+    it is filled, else the pair. A caller that fills only *match* passes ``None`` for the
+    pair, which a driver not yet updated cannot act on.
+
+    ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
+    DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
     """
 
     name: str
-    match_type: L7MatchType
-    value: str
+    match_type: L7MatchType | None
+    value: str | None
     bandwidth_limit_kbps: int | None = None
     dscp_tag: int | None = None
     priority: ShapingPriority = ShapingPriority.NORMAL
+    match: TrafficMatch | None = field(default=None, kw_only=True)
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -242,7 +337,13 @@ class ShapingRule:
 
 @dataclass
 class NatInboundAllow:
-    """An inbound allowance attached to a 1:1 NAT mapping."""
+    """An inbound allowance attached to a 1:1 NAT mapping.
+
+    Deprecated: ``["any"]`` as "any remote address" in *allowed_remote_cidrs*; the
+    field's default narrows to an empty list, meaning any remote address, and ``["any"]``
+    means any remote address until then. Removal not before the first release 6 months
+    after the release that deprecates it.
+    """
 
     protocol: RuleProtocol = RuleProtocol.ANY
     ports: str = "any"
@@ -251,20 +352,59 @@ class NatInboundAllow:
 
 @dataclass
 class PortForwardRule:
-    """A port-forwarding (DNAT) rule — public port → internal host:port."""
+    """A port-forwarding (DNAT) rule — public port → internal host:port.
+
+    The ports have two forms each. *public_ports* and *local_ports* are tuples of
+    :class:`PortRange`; *public_port* and *local_port* are the released text forms (a
+    port, a range such as ``"8000-8100"``, or a comma list). A driver fills either field
+    of a pair, or both; when both are filled they describe the same ports. At least one
+    is filled: *public_port* and *local_port* stay required; a driver that fills only the
+    typed forms passes ``None`` for both
+    (``PortForwardRule(name, protocol, None, lan_ip, None, public_ports=..., local_ports=...)``).
+    Each port is read on its own: its typed form when it is filled, else its own text,
+    else ``ValueError`` naming the record and field. ``""`` and ``()`` mean no port given;
+    a family that forwards one port or one range refuses other values per value.
+
+    Deprecated: *public_port* and *local_port*, the released text forms; use
+    *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
+    become required. Removal not before the first release 6 months after the release that
+    deprecates it.
+
+    A rule also flows into a driver (``NatRules.set_port_forwarding_rules``, and
+    ``NatRules.set_one_to_many_rules`` through ``OneToManyNatRule.port_forwards``). A
+    caller building one for a write member fills both forms until removal: a driver not
+    yet updated reads only the text. A driver implementing a write member reads the typed
+    form when it is filled, else the text. A caller that fills only the typed forms
+    passes ``None`` for the text, which a driver not yet updated cannot act on.
+
+    Deprecated: ``"any"`` as "any uplink" in *uplink*, and ``["any"]`` as "any remote
+    address" in *allowed_remote_cidrs*; *uplink* narrows to ``str | None``, with ``None``
+    meaning any uplink, and the default of *allowed_remote_cidrs* narrows to an empty
+    list, meaning any remote address. Until then ``"any"`` and ``["any"]`` keep those
+    meanings. Removal not before the first release 6 months after the release that
+    deprecates it.
+    """
 
     name: str
     protocol: RuleProtocol
-    public_port: str
+    public_port: str | None
     lan_ip: str
-    local_port: str
+    local_port: str | None
     uplink: str = "any"
     allowed_remote_cidrs: list[str] = field(default_factory=lambda: ["any"])
+    public_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    local_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
 
 
 @dataclass
 class OneToOneNatRule:
-    """A 1:1 NAT mapping between a public IP and an internal IP."""
+    """A 1:1 NAT mapping between a public IP and an internal IP.
+
+    Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
+    ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
+    then. Removal not before the first release 6 months after the release that deprecates
+    it.
+    """
 
     name: str
     public_ip: str
@@ -275,7 +415,13 @@ class OneToOneNatRule:
 
 @dataclass
 class OneToManyNatRule:
-    """A 1:many (PAT) mapping — one public IP, many port-based forwards."""
+    """A 1:many (PAT) mapping — one public IP, many port-based forwards.
+
+    Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
+    ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
+    then. Removal not before the first release 6 months after the release that deprecates
+    it.
+    """
 
     public_ip: str
     uplink: str = "any"
@@ -458,7 +604,11 @@ class DhcpOptionType(StrEnum):
 
 @dataclass
 class DhcpOption:
-    """A custom DHCP option served on a VLAN."""
+    """A custom DHCP option served on a VLAN.
+
+    An ``INTEGER`` value's width is fixed by its option code (RFC 2132 and the code's own
+    definition); a driver refuses a value its device cannot carry.
+    """
 
     code: int
     type: DhcpOptionType
@@ -512,7 +662,13 @@ class VlanConfig:
 
 @dataclass
 class DhcpLease:
-    """An observed DHCP lease (read-only)."""
+    """An observed DHCP lease (read-only).
+
+    Deprecated: ``""`` as "not reported" in *hostname*, and ``0`` as "not reported" in
+    *vlan_id*; the fields narrow to ``str | None`` and ``int | None``, with ``None``
+    meaning not reported. Until then ``""`` and ``0`` mean not reported. Removal not before
+    the first release 6 months after the release that deprecates it.
+    """
 
     mac: str
     ip: str
@@ -581,6 +737,11 @@ class VpnPeerStatus:
     ``name`` is the peer's testbed-level site name (normalized; the plugin
     maps the vendor's peer identifier). ``uplink`` names the local uplink
     carrying the tunnel when the product reports it, else ``""``.
+
+    Deprecated: ``""`` as "not reported" in *uplink*; the field narrows to
+    ``str | None``, with ``None`` meaning not reported, and ``""`` means not reported
+    until then. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     name: str
@@ -609,13 +770,41 @@ class FlowMatch:
     Field semantics mirror ``L3Rule``'s match half: ``"any"`` when
     unconstrained; ports may be a single port, a range (``"8000-8100"``),
     or a comma list.
+
+    The ports have two forms each. ``src_ports`` and ``dst_ports`` are tuples of
+    :class:`PortRange`, the empty tuple meaning any port. ``src_port`` and
+    ``dst_port`` are the released text forms. A driver fills either field of a pair, or
+    both; when both are filled they describe the same ports. The text fields keep their
+    released default ``"any"``; a driver that fills only the typed form may pass ``None``
+    for the text, which reads as that default. At removal, the text fields go and the
+    typed fields default to ``()``, the typed form of the released default, so a match
+    that never sets them keeps its meaning.
+
+    Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
+    *dst_ports*. Removal not before the first release 6 months after the release that
+    deprecates it.
+
+    A match also flows into a driver (``SiteToSiteVpn.set_vpn_exclusions``, and
+    ``SdwanPolicyManager.set_uplink_selection`` through ``UplinkSelectionRule.match``). A
+    caller building one for a write member fills both forms until removal: a driver not
+    yet updated reads only the text. A driver implementing a write member reads the typed
+    form when it is filled, else the text. A caller that fills only the typed form leaves
+    the text at its released default ``"any"``, and a driver not yet updated acts on that:
+    any port.
+
+    Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields
+    narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any
+    address until then. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     protocol: RuleProtocol = RuleProtocol.ANY
     src_cidr: str = "any"
-    src_port: str = "any"
+    src_port: str | None = "any"
     dst_cidr: str = "any"
-    dst_port: str = "any"
+    dst_port: str | None = "any"
+    src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
 
 
 @dataclass

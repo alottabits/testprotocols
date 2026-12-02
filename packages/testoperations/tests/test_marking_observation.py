@@ -11,6 +11,14 @@ from testprotocols.models import RuleProtocol
 
 def _pcap(tshark_output: str = "") -> MagicMock:
     pcap = MagicMock()
+    pcap.start_capture.return_value = "pid-1"
+    pcap.read_capture.return_value = tshark_output
+    return pcap
+
+
+def _old_pcap(tshark_output: str = "") -> MagicMock:
+    """A released driver: the old capture names only."""
+    pcap = MagicMock(spec=["start_tcpdump", "stop_tcpdump", "tshark_read_pcap"])
     pcap.start_tcpdump.return_value = "pid-1"
     pcap.tshark_read_pcap.return_value = tshark_output
     return pcap
@@ -63,24 +71,24 @@ class TestFlowSelectorValidation:
 
 
 def _filter_of(pcap: MagicMock, index: int = 0) -> str:
-    args: str = pcap.tshark_read_pcap.call_args_list[index].kwargs["additional_args"]
-    return args
+    display_filter: str = pcap.read_capture.call_args_list[index].kwargs["display_filter"]
+    return display_filter
 
 
 class TestFilterConstruction:
     def test_ipv4_clauses_with_transport_and_port(self) -> None:
         pcap = _pcap()
         observe_flow_dscp(pcap, "north0", {"governed": UDP_FLOW}, window_s=0)
-        args = _filter_of(pcap)
         assert (
-            '-Y "ip.dst==192.0.2.9 and ip.src==198.51.100.7 and udp and udp.dstport==5401"' in args
+            _filter_of(pcap)
+            == "ip.dst==192.0.2.9 and ip.src==198.51.100.7 and udp and udp.dstport==5401"
         )
 
     def test_ipv6_clauses_use_the_ipv6_fields(self) -> None:
         pcap = _pcap()
         flow = FlowSelector(dst_host="2001:db8::9", src_host="2001:db8::7")
         observe_flow_dscp(pcap, "north0", {"f": flow}, window_s=0)
-        assert '-Y "ipv6.dst==2001:db8::9 and ipv6.src==2001:db8::7"' in _filter_of(pcap)
+        assert _filter_of(pcap) == "ipv6.dst==2001:db8::9 and ipv6.src==2001:db8::7"
 
     def test_icmp6_maps_to_the_divergent_tool_token(self) -> None:
         pcap = _pcap()
@@ -95,21 +103,28 @@ class TestFilterConstruction:
             "b": FlowSelector(dst_host="192.0.2.10"),
         }
         observe_flow_dscp(pcap, "north0", flows, window_s=0)
-        assert '-Y "ip.dst==192.0.2.9"' in _filter_of(pcap, 0)
-        assert '-Y "ip.dst==192.0.2.10"' in _filter_of(pcap, 1)
+        assert _filter_of(pcap, 0) == "ip.dst==192.0.2.9"
+        assert _filter_of(pcap, 1) == "ip.dst==192.0.2.10"
 
-    def test_field_read_pins_occurrence_and_separator(self) -> None:
+    def test_field_read_names_the_dscp_fields(self) -> None:
         # Condition 1 of the accepted proposal: first-occurrence extraction
         # (outermost header) and an explicit separator, or multi-header
-        # frames emit aggregated values and miscount.
+        # frames emit aggregated values and miscount. ``read_capture``'s
+        # ``fields`` contract carries both.
         pcap = _pcap()
         observe_flow_dscp(pcap, "north0", {"governed": UDP_FLOW}, window_s=0)
-        args = _filter_of(pcap)
-        assert "-e ip.dsfield.dscp" in args
-        assert "-e ipv6.tclass.dscp" in args
-        assert "-e frame.protocols" in args
-        assert "-E occurrence=f" in args
-        assert "-E separator=/t" in args
+        fields = pcap.read_capture.call_args.kwargs["fields"]
+        assert fields == ("ip.dsfield.dscp", "ipv6.tclass.dscp", "frame.protocols")
+
+    def test_a_released_driver_reads_with_occurrence_and_separator_pinned(self) -> None:
+        pcap = _old_pcap()
+        observe_flow_dscp(pcap, "north0", {"governed": UDP_FLOW}, window_s=0)
+        args = pcap.tshark_read_pcap.call_args.kwargs["additional_args"]
+        assert args == (
+            "-Y 'ip.dst==192.0.2.9 and ip.src==198.51.100.7 and udp and udp.dstport==5401'"
+            " -T fields -e ip.dsfield.dscp -e ipv6.tclass.dscp -e frame.protocols"
+            " -E occurrence=f -E separator=/t"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +151,7 @@ class TestObserveFlowDscp:
     def test_absent_flow_is_an_empty_histogram(self) -> None:
         histograms = observe_flow_dscp(pcap := _pcap(""), "n0", {"g": UDP_FLOW}, window_s=0)
         assert histograms == {"g": {}}
-        assert pcap.stop_tcpdump.called  # the window still ran
+        assert pcap.stop_capture.called  # the window still ran
 
     def test_ipv6_column_counts_when_v4_is_empty(self) -> None:
         pcap = _pcap("\t46\teth:ethertype:ipv6:udp\n")
@@ -164,7 +179,9 @@ class TestObserveFlowDscp:
             ),
         }
         observe_flow_dscp(pcap, "north0", flows, window_s=0, capture_file="/tmp/m.pcap")
-        pcap.start_tcpdump.assert_called_once_with("north0", None, output_file="/tmp/m.pcap")
-        pcap.stop_tcpdump.assert_called_once()
-        removals = [call.kwargs["rm_pcap"] for call in pcap.tshark_read_pcap.call_args_list]
+        pcap.start_capture.assert_called_once_with(
+            "north0", output_file="/tmp/m.pcap", capture_filter=None
+        )
+        pcap.stop_capture.assert_called_once()
+        removals = [call.kwargs["rm_pcap"] for call in pcap.read_capture.call_args_list]
         assert removals == [False, True]  # two reads, one capture, removed at the end

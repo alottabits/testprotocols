@@ -19,8 +19,8 @@ BAND = SizeBand(min_bytes=1180, max_bytes=1220)
 
 def _pcap(tshark_output: str = "") -> MagicMock:
     pcap = MagicMock()
-    pcap.start_tcpdump.return_value = "pid-1"
-    pcap.tshark_read_pcap.return_value = tshark_output
+    pcap.start_capture.return_value = "pid-1"
+    pcap.read_capture.return_value = tshark_output
     return pcap
 
 
@@ -45,11 +45,14 @@ class TestCountSignatureOnPath:
 
         count_signature_on_path(pcap, "north0", BAND, window_s=0, capture_file="/tmp/x.pcap")
 
-        pcap.start_tcpdump.assert_called_once_with("north0", None, output_file="/tmp/x.pcap")
-        pcap.stop_tcpdump.assert_called_once_with("pid-1")
-        args = pcap.tshark_read_pcap.call_args
+        pcap.start_capture.assert_called_once_with(
+            "north0", output_file="/tmp/x.pcap", capture_filter=None
+        )
+        pcap.stop_capture.assert_called_once_with("pid-1")
+        args = pcap.read_capture.call_args
         assert args.args[0] == "/tmp/x.pcap"
-        assert "frame.len>=1180 and frame.len<=1220" in args.kwargs["additional_args"]
+        assert args.kwargs["display_filter"] == "frame.len>=1180 and frame.len<=1220"
+        assert args.kwargs["fields"] == ("frame.len",)
         assert args.kwargs["rm_pcap"] is True
 
     def test_capture_stopped_even_if_wait_interrupted(self) -> None:
@@ -62,7 +65,7 @@ class TestCountSignatureOnPath:
                 count_signature_on_path(pcap, "north0", BAND, window_s=1)
             except KeyboardInterrupt:
                 pass
-        pcap.stop_tcpdump.assert_called_once_with("pid-1")
+        pcap.stop_capture.assert_called_once_with("pid-1")
 
 
 # ---------------------------------------------------------------------------
@@ -96,10 +99,10 @@ class TestLocateStreamsBySize:
             return _side_effect
 
         wan1, wan2 = _pcap(), _pcap()
-        wan1.start_tcpdump.side_effect = _record("start1", "p1")
-        wan2.start_tcpdump.side_effect = _record("start2", "p2")
-        wan1.stop_tcpdump.side_effect = _record("stop1")
-        wan2.stop_tcpdump.side_effect = _record("stop2")
+        wan1.start_capture.side_effect = _record("start1", "p1")
+        wan2.start_capture.side_effect = _record("start2", "p2")
+        wan1.stop_capture.side_effect = _record("stop1")
+        wan2.stop_capture.side_effect = _record("stop2")
 
         locate_streams_by_size(
             paths={"wan1": wan1, "wan2": wan2},
@@ -121,8 +124,8 @@ class TestLocateStreamsBySize:
             window_s=0,
             capture_dir="/tmp/caps",
         )
-        f1 = wan1.start_tcpdump.call_args.kwargs["output_file"]
-        f2 = wan2.start_tcpdump.call_args.kwargs["output_file"]
+        f1 = wan1.start_capture.call_args.kwargs["output_file"]
+        f2 = wan2.start_capture.call_args.kwargs["output_file"]
         assert f1 != f2
         assert f1.startswith("/tmp/caps/")
 

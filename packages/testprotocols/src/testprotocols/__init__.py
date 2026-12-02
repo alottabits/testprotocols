@@ -2,6 +2,8 @@
 
 __version__ = "0.13.0"
 
+from testprotocols.aaa_client import AaaClient
+from testprotocols.access_lists import AccessLists
 from testprotocols.admin_credential import AdminCredential
 from testprotocols.aftr_gateway import AftrGateway
 from testprotocols.appliance_nat import ApplianceNat
@@ -9,7 +11,7 @@ from testprotocols.appliance_uplinks import ApplianceUplinks
 from testprotocols.appliance_vlans import ApplianceVlans
 from testprotocols.arp_client import ArpClient
 from testprotocols.auto_port_mapping import AutoPortMapping
-from testprotocols.bgp import Bgp
+from testprotocols.bgp import Bgp, BgpWhiteBox
 from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.conntrack import Conntrack, ConntrackWhiteBox
 from testprotocols.content_filtering import ContentFiltering
@@ -36,6 +38,7 @@ from testprotocols.devices.infra import (
     ProvisionerDevice,
     TftpDevice,
 )
+from testprotocols.devices.router import ManagedRouterDevice
 from testprotocols.devices.sdwan import SdwanApplianceDevice, SdwanRouterDevice
 from testprotocols.devices.switch import L2Switch, L3Switch, L3SwitchRouted
 from testprotocols.devices.traffic import (
@@ -76,11 +79,18 @@ from testprotocols.link_aggregation import LinkAggregation
 from testprotocols.mac_table import MacTable
 from testprotocols.multicast_client import MulticastClient
 from testprotocols.nat import Nat
+from testprotocols.nat_rules import NatRules
 from testprotocols.netem_controller import NetemController
 from testprotocols.network_attachment import NetworkAttachment
 from testprotocols.nmap_scanner import NmapScanner
 from testprotocols.ntp_client import NtpClient
 from testprotocols.ntp_config import NtpConfig
+from testprotocols.operator_login import (
+    LOCAL_ACCOUNTS,
+    LocalAccounts,
+    LoginSource,
+    OperatorLogin,
+)
 from testprotocols.ospf import Ospf
 from testprotocols.packet_filter import PacketFilter, PacketFilterWhiteBox
 from testprotocols.packet_injector import PacketInjector
@@ -105,7 +115,9 @@ from testprotocols.spanning_tree import SpanningTree
 from testprotocols.static_routes import StaticRoutes
 from testprotocols.storm_control import StormControl
 from testprotocols.streaming_server import StreamingServer
-from testprotocols.switch_acl import SwitchAcl
+from testprotocols.switch_acl import (  # type: ignore[deprecated]  # re-exported as released
+    SwitchAcl,  # pyright: ignore[reportDeprecated]  # re-exported as released
+)
 from testprotocols.switch_ports import SwitchPorts
 from testprotocols.switch_qos import SwitchQos
 from testprotocols.switch_vlans import SwitchVlans
@@ -121,6 +133,7 @@ from testprotocols.usp_agent import UspAgent
 from testprotocols.vlan_client import VlanClient
 from testprotocols.wan_connection import WanConnection
 from testprotocols.wan_link_admin import WanLinkAdmin
+from testprotocols.wan_uplinks import WanUplinks
 from testprotocols.wifi_bss import WifiBss
 from testprotocols.wifi_client import WifiClient
 from testprotocols.wifi_mesh import WifiMesh, WifiMeshWhiteBox
@@ -131,6 +144,9 @@ from testprotocols.wifi_stations import WifiStations
 from testprotocols.wifi_transitions import WifiTransitions
 
 __all__ = [
+    "LOCAL_ACCOUNTS",
+    "AaaClient",
+    "AccessLists",
     "AcsDevice",
     "AdminCredential",
     "AftrGateway",
@@ -141,6 +157,7 @@ __all__ = [
     "AutoPortMapping",
     "BaseDeviceProtocol",
     "Bgp",
+    "BgpWhiteBox",
     "ConfigOwnership",
     "Conntrack",
     "ConntrackWhiteBox",
@@ -186,14 +203,19 @@ __all__ = [
     "L7Firewall",
     "LanClientDevice",
     "LinkAggregation",
+    "LocalAccounts",
+    "LoginSource",
     "MacTable",
+    "ManagedRouterDevice",
     "MulticastClient",
     "Nat",
+    "NatRules",
     "NetemController",
     "NetworkAttachment",
     "NmapScanner",
     "NtpClient",
     "NtpConfig",
+    "OperatorLogin",
     "Ospf",
     "PacketFilter",
     "PacketFilterWhiteBox",
@@ -246,6 +268,7 @@ __all__ = [
     "WanConnection",
     "WanLinkAdmin",
     "WanServerDevice",
+    "WanUplinks",
     "WifiBss",
     "WifiClient",
     "WifiMesh",

@@ -1,7 +1,7 @@
 """Per-port access policy — 802.1X / MAB / MAC limit / sticky.
 
 The access policy references RADIUS servers *by name* from the composed
-``radius`` (``RadiusClient``) registry; address/port/secret resolution is the
+``radius`` (``AaaClient``) registry; address/port/secret resolution is the
 driver's concern.
 """
 
