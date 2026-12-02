@@ -4012,10 +4012,12 @@ device. What they must show for this archetype in particular:
   reload and reset (confirmed by `wait_for_boot` and the uptime), the firmware
   upgrade (confirmed by `wait_for_boot` and then
   `DeviceInfo.software_version`), factory reset, boot finalisation, DHCP
-  release and renew, capture start and stop (the capture-session list) and the
-  routing-peer reset (the device's acknowledgement). A lever whose confirming
-  observation does not show raises, except that `factory_reset` may report it
-  as `False`; the error type is the driver's. What three calls confirm, and
+  release and renew, capture start and stop (confirmed by `read_capture` of the
+  stopped file) and the routing-peer reset (the device's acknowledgement). The
+  test reads the confirming observation after the lever; the driver performs
+  no check after a lever and raises only when the device rejects it, except
+  that `factory_reset` may report a refusal as `False`; the error type is the
+  driver's. What three calls confirm, and
   what they leave to the caller:
   - **The routing-peer reset.** The neighbour's session state alone cannot
     show that a reset happened when the session re-establishes fast.
