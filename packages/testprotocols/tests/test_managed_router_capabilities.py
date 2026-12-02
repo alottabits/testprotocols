@@ -203,6 +203,14 @@ def test_update_server_states_the_ports_across_a_protocol_change() -> None:
     )
 
 
+def test_update_server_states_the_protocol_change_that_needs_the_secret() -> None:
+    doc = " ".join((AaaClient.update_server.__doc__ or "").split())
+    assert (
+        "A family that cannot read the held secret back refuses per value a *protocol* change "
+        "given without *secret*; pass *secret* with the change." in doc
+    )
+
+
 def test_rollback_with_no_activation_pending_is_per_family() -> None:
     sentence = (
         "With no activation pending, what a rollback does is per family, as each archetype "

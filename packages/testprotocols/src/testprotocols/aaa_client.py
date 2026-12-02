@@ -76,7 +76,9 @@ class AaaClient(Protocol):
         sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.
         An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None),
         and an *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+
-        and not changed, or changed to it) raises ValueError before any write.
+        and not changed, or changed to it) raises ValueError before any write. A family that
+        cannot read the held secret back refuses per value a *protocol* change given without
+        *secret*; pass *secret* with the change.
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry

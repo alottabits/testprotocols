@@ -86,9 +86,11 @@ their tags and PR history.
   (`AaaProtocol.default_port`: 1812 for RADIUS, 49 for TACACS+), and return the resolved port
   from `list_servers` and `get_server`; in `update_server`, write the new protocol's default
   port on a protocol change without `port` and no accounting port on a change to TACACS+;
-  refuse an `acct_port` for an entry that is TACACS+ after the call. A driver that keeps the
+  refuse an `acct_port` for an entry that is TACACS+ after the call. A family that cannot
+  read the held secret back refuses per value (`NotSupportedError`, before any write) a
+  protocol change given without `secret`. A driver that keeps the
   released `port: int = 1812` registers a TACACS+ server on the RADIUS port.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35; PR #66.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M33–M35, M95; PR #66.
 - **protocol members** `testprotocols.pcap_capture:PcapCapture.start_capture(interface, output_file="pkt_capture.pcap", capture_filter: CaptureFilter | None = None) -> str`,
   `stop_capture(process_id)` and
   `read_capture(fname, *, display_filter=None, fields=(), timeout=30, rm_pcap=False) -> str` —

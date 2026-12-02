@@ -4735,7 +4735,9 @@ write-outcome change of 2026-10-16 added to released writes (M91, M92); no
 decision changes. Row M93 (2026-12-02) gives a row of its own to the
 `testoperations` capture-operation parameters the changelog had cited under
 M37, whose Symbol is the protocol rename alone; row M94 (2026-12-02) does the
-same for the shared capture window's stop guarantees; no decision changes.
+same for the shared capture window's stop guarantees; row M95 (2026-12-02)
+records the per-family refusal of a protocol change given without the secret,
+which the changelog cites beside M33; no decision changes.
 
 | Id | Kind | Symbol | Mechanism | Placement | Breaking | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -4832,6 +4834,7 @@ same for the shared capture window's stop guarantees; no decision changes.
 | M92 | docstring | the paired read's normalisation, one neutral sentence per member, on released writes: `Bgp.set_bgp_config`, `Ospf.set_ospf_config`, `LinkAggregation.set_group`, `NtpConfig.set_ntp_servers`, `SyslogConfig.set_syslog_servers`, `RoutedInterfaces.set_interface`, `SiteToSiteVpn.set_vpn_config`, `InterfaceDhcp.set_interface_dhcp` and `FirewallZones.create_zone`; `InterfaceDhcpConfig` and `get_interface_dhcp` state how the pool bounds compose with `network` (the bounds lie inside the pool's subnet, `ValueError` otherwise; `None` is that whole subnet) | reuse | core | no | accepted (the write-outcome rule, review record 2026-10-16); the pool-bounds sentence after the verification of 2026-12-01 |
 | M93 | testoperations change | `testoperations.pcap_capture:tcpdump(capture_filter)` and `read_tcpdump(display_filter, fields)`, keyword-only, the typed options the operations pass to M37's new names; `tcpdump(filters)` (a BPF `str`) and `read_tcpdump(opts)` (decoder arguments) deprecated for the period, warning at the caller and going through the released names; `DEPRECATIONS.md` rows | deprecate | core | no now; yes at removal | follows the precise-types rule (C1–C6 of `docs/architecture/precise-types-design.md`; §9); row added on the verification review's condition C3, 2026-12-02 |
 | M94 | testoperations change | the shared capture window (`testoperations._capture.capture_shared_window`) that `testoperations.path_placement:count_signature_on_path`, `locate_streams_by_size`, `await_stream_on_path` and `testoperations.marking_observation:observe_flow_dscp` run: every started capture is stopped on every exit (a later start raising, an interrupted wait, a stop raising), every stop is attempted, and one error is raised after the stops with the others added as notes (an interrupt outranks an ordinary error); no signature changes | reuse | core | no | closes the follow-up recorded in the review record's 2026-10-18 entry; row added on the verification review's condition C4, 2026-12-02 |
+| M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value, on IOS-XE, VRP, Comware, OneOS6 and FortiOS, a *protocol* change given without *secret*: the change deletes the entry and writes a new one, and the device does not give the stored secret back readable; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | row added on the verification review's note N1, 2026-12-02 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
