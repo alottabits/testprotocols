@@ -69,13 +69,14 @@ class AaaClient(Protocol):
     ) -> None:
         """Update one or more fields of an already-registered server.
 
-        Only fields passed (non-None) are changed. Raises KeyError if *name*
-        is not registered.
+        Only fields passed (non-None) are changed, except the ports on a protocol change.
+        Raises KeyError if *name* is not registered.
 
-        A *protocol* change without *port* sets the new protocol's default port
-        (``AaaProtocol.default_port``), not the held one. An entry changed to TACACS+ drops its
-        held accounting port (``acct_port`` reads None), and an *acct_port* given for a TACACS+
-        entry raises ValueError before any write.
+        A *protocol* equal to the held one is no change. A *protocol* change without *port*
+        sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.
+        An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None),
+        and an *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+
+        and not changed, or changed to it) raises ValueError before any write.
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry

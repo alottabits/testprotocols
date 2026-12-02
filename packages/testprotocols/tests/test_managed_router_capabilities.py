@@ -189,12 +189,17 @@ def test_add_server_refuses_an_accounting_port_on_a_tacacs_entry() -> None:
 def test_update_server_states_the_ports_across_a_protocol_change() -> None:
     doc = " ".join((AaaClient.update_server.__doc__ or "").split())
     assert (
+        "Only fields passed (non-None) are changed, except the ports on a protocol change." in doc
+    )
+    assert "A *protocol* equal to the held one is no change." in doc
+    assert (
         "A *protocol* change without *port* sets the new protocol's default port "
         "(``AaaProtocol.default_port``), not the held one." in doc
     )
     assert (
         "An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None), "
-        "and an *acct_port* given for a TACACS+ entry raises ValueError before any write." in doc
+        "and an *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+ "
+        "and not changed, or changed to it) raises ValueError before any write." in doc
     )
 
 
