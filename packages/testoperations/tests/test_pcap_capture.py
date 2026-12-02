@@ -160,8 +160,17 @@ def _released_argument_text(display_filter: str) -> str:
 def _printed_words(shell: list[str], stdin: str | None = None) -> list[str]:
     """The words *shell* prints, one per ``printf '%s\\0'`` argument."""
     env = {"PATH": os.environ.get("PATH", ""), "HISTFILE": "/dev/null", "HOME": "/nonexistent"}
+    # A session of its own: an interactive shell would otherwise take the terminal's
+    # foreground process group and leave it pointing at a dead group on a timeout.
     result = subprocess.run(
-        shell, input=stdin, capture_output=True, text=True, timeout=10, check=False, env=env
+        shell,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+        env=env,
+        start_new_session=True,
     )
     return result.stdout.split("\0")[:-1]
 
