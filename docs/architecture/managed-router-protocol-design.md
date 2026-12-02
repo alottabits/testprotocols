@@ -4014,10 +4014,12 @@ device. What they must show for this archetype in particular:
   `DeviceInfo.software_version`), factory reset, boot finalisation, DHCP
   release and renew, capture start and stop (confirmed by `read_capture` of the
   stopped file) and the routing-peer reset (the device's acknowledgement). The
-  test reads the confirming observation after the lever; the driver performs
-  no check after a lever and raises only when the device rejects it, except
-  that `factory_reset` may report a refusal as `False`; the error type is the
-  driver's. What three calls confirm, and
+  test reads the confirming observation after the lever. The driver performs no
+  check after a lever: it raises when the device rejects the lever or when the
+  acknowledgement the family publishes for it is missing
+  (`docs/archetypes/README.md`, "Write outcome" and "Acknowledged calls"),
+  except that `factory_reset` may report a refusal as `False`; the error type
+  is the driver's. What three calls confirm, and
   what they leave to the caller:
   - **The routing-peer reset.** The neighbour's session state alone cannot
     show that a reset happened when the session re-establishes fast.
@@ -5095,7 +5097,8 @@ charter operations).
   `capture_shared_window` that did not stop the capture (a later start
   raising, a stop raising) were recorded as a public follow-up and are fixed
   on this design's `archetype:` PR (verification review condition,
-  2026-12-02): every started capture is stopped on every exit. The corpus promotion then aligned the eight family sections of
+  2026-12-02): every started capture is stopped on every exit. The corpus
+  promotion then aligned the eight family sections of
   §8 with the reference drivers (2026-10-18).
 - **2026-12-01 — the CPE gateway design merged in; identity, health and
   lifecycle as published.** The CPE gateway design had landed `DeviceInfo`
