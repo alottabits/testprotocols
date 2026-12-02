@@ -267,7 +267,7 @@ record.
 | FHRP (VRRP / HSRP-equivalent) | ✓ HSRP+VRRP | ✓ VRRP | ✓ VRRP | ✓ VRRP | ✓ VRRP | ✓ VRRP | ✓ VRRP | ✓ VRRP |
 | IP SLA / reachability probing (configured probe + result read) | ✓ IP SLA | ✓ NQA + TWAMP | ✓ RTR (TWAMP initiator licensed) | ✓ RPM | ✓ OAM/TWAMP | ✓ NQA | ✓ SD-WAN performance SLA | ◐ netwatch |
 | Flow telemetry (NetFlow/IPFIX-class) | ✓ FNF | ✓ NetStream | ✓ NetFlow v9 | ✓ J-Flow/IPFIX | ✓ Cflowd/IPFIX | ✓ NetStream | ✓ IPFIX | ◐ Traffic-Flow |
-| On-box packet capture to file | ✓ EPC | ✓ capture-packet | ✓ .pcap export | ◐ SRX datapath ✓ / MX RE-bound | ✓ mirror-dest pcap | ✓ packet-capture (ingress only) | ✓ packet capture tool (PCAP) | ✓ /tool sniffer (PCAPNG from 7.20) |
+| On-box packet capture to file | ✓ EPC | ✓ capture-packet | ✓ .pcap export | ◐ SRX datapath ✓ / MX RE-bound | ✓ mirror-dest pcap | ✓ packet-capture (ingress only) | ✓ packet-capture entry (PCAP) | ✓ /tool sniffer (PCAPNG from 7.20) |
 | Discovery (LLDP) | ✓ (+CDP) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Integrated L2 switching | ✓ | ✓ | ✓ | ✓ branch SRX | ◐ service-model | ◐ fixed MSR95x; module on MSR4000 | ✓ | ✓ |
 | Cellular / LTE / 5G WAN | ◐ ISR and IR platforms | ✓ | ✓ LTE + 5G | ✓ LTE mPIM | ✗ not on the pinned platforms | ✓ | ◐ select models | ✓ |
@@ -1073,8 +1073,9 @@ Own-traffic capture is one of the operations that define the class (§1). A
 managed router captures to a file on its own management plane: Embedded
 Packet Capture on IOS-XE 17.x, `capture-packet` on VRP, mirror-destination
 pcap on SR OS (7750 SR and 7705 SAR), `packet-capture` on Comware 7, the
-packet capture tool on FortiOS (saved as a PCAP file; `diagnose sniffer` is
-the text-only CLI path), `/tool sniffer` on RouterOS, and OneOS6's capture
+packet-capture entries on FortiOS (a `config firewall sniffer` entry created,
+then started, stopped and downloaded as a PCAP file by its id; `diagnose
+sniffer` is the text-only CLI path), `/tool sniffer` on RouterOS, and OneOS6's capture
 session, exported "in the standard .pcap format" (*OneOS6 Data Book* Ed. 17.1
 §13.3.6.4) — seven ✓ — with Junos (full datapath capture on SRX, RE-bound <!-- neutrality: allow -->
 only on MX) as ◐. That clears the strong-majority bar. The Junos driver
@@ -1143,9 +1144,11 @@ the egress remark and the NAT the device-vantage argument above cites; OneOS6
 and VRP keep 64 bytes of each packet by default (headers, not payloads); a
 VRP capture runs to its own bound (at most 300 s or 1000 packets, no early
 stop); SR OS needs classic-engine switching authorised in the operator's
-profile, and its capture mirrors the whole port; RouterOS has one sniffer,
-which stops at its file limit and writes PCAPNG from 7.20. The full list is
-in §8, lossy mappings.
+profile, and its capture mirrors the whole port; FortiOS filters a capture
+by its entry's host, port and protocol fields only (an IPv6 host is refused
+per value) and keeps the entry until a read removes it; RouterOS has one
+sniffer, which stops at its file limit and writes PCAPNG from 7.20. The full
+list is in §8, lossy mappings.
 
 ### Placement of the charter operations — the placement ladder
 
@@ -2253,7 +2256,7 @@ one lands with this entry (§12 M38):
   drivers record as losing information (archetype-track verification question
   4), by family and member, in public terms: 499 lines. Each family's
   list also carries, marked *failure outcome*, what a failed write leaves on
-  that family beyond the family's rule in Failure outcomes (16 lines). The
+  that family beyond the family's rule in Failure outcomes (17 lines). The
   four deviating members (`activate_image` and `rollback_image` on Junos and
   SR OS) are lines of their families' lists. The method-grain review (§6 "Method grain (design
   question 11)", 2026-10-18) added the windows no documented mechanism
@@ -3640,7 +3643,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Fortinet FortiOS** (64)
+  - **Fortinet FortiOS** (64, and 1 failure outcome)
     - `AaaClient` — secondary and tertiary servers of an entry are not carried;
       a RADIUS entry's accounting goes to one accounting server at the entry's
       address.
@@ -3806,13 +3809,36 @@ one lands with this entry (§12 M38):
       own subnet, read from `RoutedInterfaces` at write time (a registry
       dependency): an address changed later leaves a stale statement, visible in
       the read.
-    - `PcapCapture` — the unit keeps a capture under its own id, not the output
-      file name; the driver maps one to the other.
-    - `PcapCapture` — a `CaptureFilter` becomes the tool's advanced filter
-      expression; its protocol qualifiers (TCP, UDP, ICMP, ICMP6) are
-      unverified.
-    - `PcapCapture` — a capture row whose id cannot be read (no text) is not
-      one of the driver's captures: it never counts as running.
+    - `PcapCapture` — the unit keeps a capture under its entry's id, not the
+      output file name; the driver maps one to the other, and `read_capture`
+      takes either.
+    - `PcapCapture` — a capture is a `config firewall sniffer` entry, created
+      first (the unit assigns its id), then started, stopped and downloaded by
+      that id over the Monitor API; the entry and its results stay on the
+      unit after `stop_capture`, and only `read_capture` with `rm_pcap` clears
+      the results and removes the entry. That the Monitor's "packet capture
+      entry" is this entry is inferred; the start, stop and download replies,
+      the filter fields on 7.2.0, and the actions on 7.4.4 and later (where
+      the GUI keeps its captures in `config firewall on-demand-sniffer`) are
+      unverified. source: the fortinet.fortios Ansible collection,
+      `fortios_monitor` (`start.system.sniffer`, `stop.system.sniffer`,
+      `clear.system.sniffer`: `mkey`, "ID of packet capture entry", an
+      integer), `fortios_monitor_fact` (`system_sniffer_download`) and
+      `fortios_firewall_sniffer`; FortiOS CLI Reference, `config firewall
+      sniffer`; FortiOS 7.0 Administration Guide, "Packet capture filters".
+    - `PcapCapture` — a `CaptureFilter` becomes the entry's `host`, `port` and
+      `protocol` fields (the protocol as its IANA number): an IPv6 host is
+      refused per value (the documented forms are IPv4), and the deprecated
+      `start_tcpdump` refuses an `additional_filters` expression and a
+      non-integer port (the entry has no free-form filter field). A capture no
+      IPv4 host narrows keeps IPv6 packets, one nothing constrains keeps every
+      packet, and a port without a protocol matches TCP and UDP (inferred from
+      the fields' descriptions).
+    - `PcapCapture.start_capture` and `read_capture` (failure outcome) — each
+      step is named on a failure: a start refused after the create leaves the
+      capture entry; with `rm_pcap`, a clear refused leaves the results and
+      the entry, and a removal refused leaves the entry with its results
+      cleared.
     - `PortStatus` — discards are not in the interface monitor (0); an
       administratively down interface reads DISABLED.
     - `PortStatus` — a duplex other than 1 (full) or 0 (half), or none, reads
@@ -4419,6 +4445,23 @@ convention the SD-WAN appliance doc follows.
 - FortiOS 7.2 administration guide — using the packet capture tool ("The
   capture can be saved as a PCAP file"; Network > Diagnostics, Save as pcap):
   <https://docs.fortinet.com/document/fortigate/7.2.0/administration-guide/462154/using-the-packet-capture-tool>
+- The fortinet.fortios Ansible collection (Fortinet's published collection),
+  the only public record of the REST capture calls — `fortios_monitor`:
+  `start.system.sniffer`, `stop.system.sniffer` and `clear.system.sniffer`,
+  each taking one parameter, `mkey`, "ID of packet capture entry", an
+  integer; `fortios_monitor_fact`: `system_sniffer_download` ("Download a
+  stored packet capture."); `fortios_firewall_sniffer`: the capture entry's
+  table, its `id` ("'0' is a special placeholder that allows the backend to
+  assign the latest available number") and its filter fields.
+- FortiOS CLI Reference — `config firewall sniffer` (7.4.1: `id` 0–9999,
+  `interface`, `host`, `port`, `protocol` "as defined by IANA", `ipv6`,
+  `non-ip`; the 7.2.0 reference prints none of the filter fields).
+- FortiOS 7.0 Administration Guide — "Packet capture filters" (a filter per
+  capture: interface, hosts, ports, VLANs, protocol, IPv6 and non-IP packets;
+  start, stop and download per filter; "You cannot download the output file
+  while the filter is running").
+- FortiOS 7.4 New Features — "Store packet capture criteria" (from 7.4.4 the
+  GUI keeps its captures in `config firewall on-demand-sniffer`).
 - FortiOS 7.6 administration guide — performing a sniffer trace or packet
   capture (`diagnose sniffer packet`, text output — the CLI path):
   <https://docs.fortinet.com/document/fortigate/7.6.4/administration-guide/680228/performing-a-sniffer-trace-or-packet-capture>
