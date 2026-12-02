@@ -1491,10 +1491,19 @@ Covered checks with no member change.
     device, with or without the secret. A rejection later in the sequence
     leaves the name on both objects, an exception to one entry per name
     that exists only after a rejected change: the name reads twice, the
-    complete entry (address and key printed) first and RADIUS first when
-    both are complete, `get_server` returns the complete entry, and
+    complete entry first (address and every key line printed; on Comware a
+    key line of every kind the scheme writes), then the entry that prints
+    an address, then RADIUS, and `get_server` returns the first;
     `remove_server` removes both (the contract's failure-outcome paragraph
-    of `update_server`; the *failure outcome* line of each family, §8).
+    of `update_server`; the *failure outcome* line of each family, §8). The
+    working entry is never hidden where the read shows its address and
+    every key line; where the held entry is keyed in a place the read does
+    not show (a global key, a per-server key form, a scheme missing a
+    kind), a change to RADIUS cut short after its address line reads the
+    half-written RADIUS entry. FortiOS keeps delete-first: a protocol change
+    given the secret deletes the held entry before creating the other (one
+    name in both tables is not documented), an L3 window with its `lossy:`
+    line (§8).
   - [L3] A changed port or protocol on OneOS6 removes the held definition
     before writing the new one: the Data Book allows one definition per host
     and protocol, and a login method names its group by name alone, so
@@ -2320,7 +2329,7 @@ one lands with this entry (§12 M38):
     `None` (its line).
 - **Lossy mappings (reference drivers).** Every mapping the eight reference
   drivers record as losing information (archetype-track verification question
-  4), by family and member, in public terms: 506 lines. Each family's
+  4), by family and member, in public terms: 507 lines. Each family's
   list also carries, marked *failure outcome*, what a failed write leaves on
   that family beyond the family's rule in Failure outcomes (17 lines). The
   four deviating members (`activate_image` and `rollback_image` on Junos and
@@ -2364,9 +2373,12 @@ one lands with this entry (§12 M38):
       blocks. In the last two cases the name is held by both objects, an
       exception to one entry per name that exists only after a rejected
       change: `list_servers` lists the name twice, the complete entry
-      (address and key printed) first, the held one when the new one was cut
-      short and RADIUS when both are complete; `get_server` returns that
-      entry, so it never hides the working one; `remove_server` removes both;
+      (address and key printed) first, else the entry that prints an
+      address, else RADIUS; `get_server` returns the first. The working entry
+      is never hidden where the read shows its address and key; a held
+      `tacacs server` keyed by the global `tacacs-server key` reads as
+      incomplete, so a change to RADIUS cut short after its address line
+      reads as the half-written RADIUS entry. `remove_server` removes both,
       and `update_server` with the partial block's protocol completes it and
       removes the other. That a `tacacs server` block is
       accepted under a name a `radius server` block holds, and the reverse,
@@ -2679,11 +2691,14 @@ one lands with this entry (§12 M38):
       removal leaves both templates. In the last two cases the name is held
       by both templates, an exception to one entry per name that exists only
       after a rejected change: `list_servers` lists the name twice, the
-      complete entry (address and key printed) first, the held one when the
-      new one was cut short and RADIUS when both are complete; `get_server`
-      returns that entry, so it never hides the working one; `remove_server`
-      removes both; and `update_server` with the partial template's protocol
-      completes it and removes the other. That an
+      complete entry (address and key printed) first, else the entry that
+      prints an address, else RADIUS; `get_server` returns the first. The
+      working entry is never hidden where the read shows its address and
+      key; a held template keyed by the per-server `… shared-key cipher …`
+      form reads as incomplete, so a change to RADIUS cut short after its
+      address line reads as the half-written RADIUS template.
+      `remove_server` removes both, and `update_server` with the partial
+      template's protocol completes it and removes the other. That an
       HWTACACS template is accepted under a name a RADIUS template holds, and
       the reverse, is unverified (Command Reference §21.2.54 p.9770, §21.3.16
       p.9816 state neither); were it refused, the new template's first line
@@ -3585,11 +3600,14 @@ one lands with this entry (§12 M38):
       leaves both schemes. In the last two cases the name is held by both
       schemes, an exception to one entry per name that exists only after a
       rejected change: `list_servers` lists the name twice, the complete
-      entry (address and key printed) first, the held one when the new one
-      was cut short and RADIUS when both are complete; `get_server` returns
-      that entry, so it never hides the working one; `remove_server` removes
-      both; and `update_server` with the partial scheme's protocol completes
-      it and removes the other. That an HWTACACS
+      entry (address and a key line of every kind the scheme writes) first,
+      else the entry that prints an address, else RADIUS; `get_server`
+      returns the first. The working entry is never hidden where the read
+      shows its address and every key line; a held scheme missing a key line
+      of a kind it writes reads as incomplete, so a change to RADIUS cut
+      short after its address line reads as the half-written RADIUS scheme.
+      `remove_server` removes both, and `update_server` with the partial
+      scheme's protocol completes it and removes the other. That an HWTACACS
       scheme is accepted under a name a RADIUS scheme holds, and the reverse,
       is unverified (Command Reference 02-AAA, `radius scheme` and `hwtacacs
       scheme`, state neither); were it refused, the new scheme's first line
@@ -3821,7 +3839,7 @@ one lands with this entry (§12 M38):
     - `TrafficShaping.get_uplink_limits` — the device marks no uplink, so every
       interface that could be one is read (loopbacks, VLAN interfaces and NULL0
       included); one without a limit reads `BandwidthLimit(0, 0)` (unlimited).
-  - **Fortinet FortiOS** (68, and 1 failure outcome)
+  - **Fortinet FortiOS** (69, and 1 failure outcome)
     - `AaaClient` — secondary and tertiary servers of an entry are not carried;
       a RADIUS entry's accounting goes to one accounting server at the entry's
       address.
@@ -3840,6 +3858,15 @@ one lands with this entry (§12 M38):
       RADIUS or TACACS+ server entry, through the CLI. source: Fortinet
       Community technical tip "Using the FortiGate API to retrieve the RADIUS
       or TACACS+ secret key".
+    - `AaaClient.update_server` — a *protocol* change (given *secret*) deletes
+      the held entry from its table before creating the entry in the other
+      table, so between the two the server is not registered; a rejected
+      create leaves it removed, and the driver puts nothing back. The tables
+      differ (`user/radius`, `user/tacacs+`), but whether the unit accepts one
+      name in both at once is not documented (a user group names its member
+      servers by name alone, `config user group` `set member`), so the driver
+      does not write the new entry first. source: CLI Reference `config user
+      radius`, `config user tacacs+`, `config user group`.
     - `AccessLists` — an interface binding filters forwarded traffic only
       (traffic to the unit is the `management` binding's); an accepted flow is
       admitted by the ACL's firewall policy and no later policy (NAT, security
