@@ -289,14 +289,17 @@ no-acknowledgement error (`GAPS.md`, 2026-12-02).
   driver cannot honour is a `ValueError` (`StormControlConfig`), and so is a
   channel, width, power or mode the radio does not support (the `WifiRadio`
   setters); any other value the plane cannot express is still refused with
-  the unsupported-capability error. A driver never approximates silently:
-  it states each loss of precision where it makes it (a `lossy:` line).
+  the unsupported-capability error. For a loss of precision, see the
+  verification question "Faithful mapping and precise types" below.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
   any write, on a family that has the scope or mode, unless the same call
-  is first refused per value for another argument. A family that lacks the
-  scope or mode refuses it per value; a family without the member refuses
-  the member whole.
+  is first refused per value for another argument. On a family that lacks
+  the scope or mode, the call is refused per value or raises the
+  `ValueError`, whichever the driver checks first (or is mapped, where the
+  member's docstring admits a mapping, as
+  `FirstHopSecurity.set_dhcp_snooping` does); a family without the member
+  refuses the member whole.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
   states the scope in its docstring (a `lossy:` line, or a note naming what

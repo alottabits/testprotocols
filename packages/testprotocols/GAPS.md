@@ -1839,7 +1839,7 @@ filters); the 2026-10-05 precise-types entry above.
 
 **Signal:** the harmonisation proposal ("Not proposed"). Protocol docstrings name
 `NotSupportedError`, the unsupported-capability error; `docs/archetypes/README.md`
-("Driver-facing rules") and the archetype design documents also name the driver's
+("Driver-facing rules") and the CPE gateway design document also name the driver's
 no-acknowledgement error. `testprotocols` defines neither, so each driver raises its own:
 its framework's error, or one it defines.
 

@@ -430,9 +430,10 @@ their tags and PR history.
   2026-12-01). Text only; the signatures are unchanged.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M92; PR #66.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
-  rules": four rules every driver of a capability follows, which member docstrings cite by name
-  ("Per-value refusal", "Caller error", "Shared-object scope", "Asynchronous read"), each worded
-  as the reference drivers meet it today. `GAPS.md` opens two entries, IPv6 in the released
+  rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
+  "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
+  applies; the stronger forms the proposal words wait for its `feat:` PR. `GAPS.md` opens two
+  entries, IPv6 in the released
   address-text fields (the records carry no address-family field and the families differ) and
   `NotSupportedError` and the no-acknowledgement error (named by the contracts, defined by no
   package), and adds a dated update to four entries that stand. Text only; no signature,
