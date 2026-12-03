@@ -16,6 +16,17 @@ def test_l2_common_enums_are_str() -> None:
         StpMode("pvst")  # vendor-proprietary value is rejected
 
 
+def test_stp_mode_off_is_spanning_tree_disabled() -> None:
+    from testprotocols.models.l2_common import StpMode
+
+    assert StpMode("off") is StpMode.OFF
+    assert_str_value(StpMode.OFF, "off")
+    # the closed vocabulary: the IEEE modes, OFF, and UNKNOWN for a mode not classified
+    assert {m.value for m in StpMode} == {"stp", "rstp", "mstp", "off", "unknown"}
+    # the released members keep their values and order
+    assert [m.value for m in StpMode if m is not StpMode.OFF] == ["stp", "rstp", "mstp", "unknown"]
+
+
 def test_mac_table_entry_fields() -> None:
     from testprotocols.models.l2_common import MacTableEntry
 

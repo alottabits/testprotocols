@@ -13,11 +13,18 @@ class SpanningTree(Protocol):
     """Abstract contract for spanning-tree configuration and read."""
 
     def set_mode(self, mode: StpMode) -> None:
-        """Set the global STP mode. RSTP-only products raise unsupported-capability on MSTP."""
+        """Set the global STP mode. RSTP-only products raise unsupported-capability on MSTP.
+
+        ``StpMode.OFF`` disables spanning tree where the plane can. It is refused per value
+        (``docs/archetypes/README.md``, "Per-value refusal") where the plane has no off form,
+        and by a family whose ``get_mode`` cannot report ``StpMode.OFF``, so no family
+        accepts a write its paired read cannot show.
+        """
         ...
 
     def get_mode(self) -> StpMode:
-        """Return the active STP mode."""
+        """Return the active STP mode: ``StpMode.OFF`` where the plane shows spanning tree
+        off, ``StpMode.UNKNOWN`` for a mode the driver cannot classify."""
         ...
 
     def set_bridge_priority(self, priority: int) -> None:

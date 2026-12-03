@@ -8,6 +8,8 @@ read-only properties so archetypes stay capability-only.
 
 from __future__ import annotations
 
+from typing import assert_type, get_type_hints
+
 from _helpers import protocol_attrs
 from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.device_info import DeviceInfo
@@ -43,6 +45,37 @@ def test_device_info_members() -> None:
         "oui",
         "hardware_version",
     }
+
+
+def _identity(info: DeviceInfo) -> tuple[str | None, str | None]:
+    """Static assertion: the two identity facts read ``str | None`` (absence is ``None``)."""
+    assert_type(info.manufacturer, str | None)
+    assert_type(info.serial_number, str | None)
+    return info.manufacturer, info.serial_number
+
+
+def test_device_info_absence_is_none() -> None:
+    """``manufacturer`` and ``serial_number`` read ``None`` where the family publishes no such
+    field, as ``oui`` and ``hardware_version`` do; ``model`` and ``software_version`` stay
+    ``str``."""
+    for name in ("manufacturer", "serial_number", "oui", "hardware_version"):
+        prop = getattr(DeviceInfo, name)
+        assert isinstance(prop, property)
+        assert get_type_hints(prop.fget)["return"] == str | None, name
+    for name in ("model", "software_version"):
+        assert get_type_hints(getattr(DeviceInfo, name).fget)["return"] is str, name
+
+    class _Unpublished:
+        model = "X1"
+        manufacturer = None
+        serial_number = None
+        software_version = "1.0"
+        oui = None
+        hardware_version = None
+
+    view = _Unpublished()
+    assert isinstance(view, DeviceInfo)
+    assert _identity(view) == (None, None)
 
 
 def test_config_ownership_members() -> None:

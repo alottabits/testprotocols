@@ -8,6 +8,7 @@ Each entry is the authoritative contract: the Protocol must be
 from __future__ import annotations
 
 import importlib
+from typing import get_type_hints
 
 import pytest
 from _helpers import protocol_attrs
@@ -57,7 +58,14 @@ PROTOCOLS = [
     (
         "SwitchQos",
         "testprotocols.switch_qos",
-        {"set_trust_mode", "set_dscp_cos_map", "set_rules", "get_rules"},
+        {
+            "set_trust_mode",
+            "get_trust_mode",
+            "set_dscp_cos_map",
+            "get_dscp_cos_map",
+            "set_rules",
+            "get_rules",
+        },
     ),
     (
         "NtpConfig",
@@ -97,3 +105,30 @@ def test_protocol_shape(class_name: str, module: str, expected_methods: set[str]
     cls = getattr(importlib.import_module(module), class_name)
     actual = protocol_attrs(cls)
     assert expected_methods <= actual, f"{class_name} missing: {expected_methods - actual}"
+
+
+def _fake_with(members: frozenset[str]) -> object:
+    """An instance whose attributes are exactly *members* (each a no-op callable)."""
+
+    def member(self: object, *args: object, **kwargs: object) -> None:
+        return None
+
+    return type("Fake", (), dict.fromkeys(members, member))()
+
+
+def test_switch_qos_paired_reads() -> None:
+    """``get_trust_mode`` and ``get_dscp_cos_map`` are mandatory: a released-shape
+    ``SwitchQos`` (missing either read) is not an instance of the protocol."""
+    from testprotocols.models.switch import QosTrustMode
+    from testprotocols.switch_qos import SwitchQos
+
+    members = protocol_attrs(SwitchQos)
+    assert isinstance(_fake_with(members), SwitchQos)
+    for missing in ("get_trust_mode", "get_dscp_cos_map"):
+        assert missing in members
+        assert not isinstance(_fake_with(members - {missing}), SwitchQos), missing
+    released = members - {"get_trust_mode", "get_dscp_cos_map"}
+    assert not isinstance(_fake_with(released), SwitchQos)
+    trust = get_type_hints(SwitchQos.get_trust_mode)
+    assert (trust["port"], trust["return"]) == (str, QosTrustMode)
+    assert get_type_hints(SwitchQos.get_dscp_cos_map)["return"] == dict[int, int]

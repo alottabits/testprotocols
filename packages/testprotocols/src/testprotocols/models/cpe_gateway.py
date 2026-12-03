@@ -178,9 +178,11 @@ class BridgeMember:
 
 @dataclass(frozen=True)
 class BridgeConfig:
-    """One bridge. *stp_mode* is ``None`` when spanning tree is off (the shared ``StpMode``
-    has no off value). The record carries no membership and no address: ``add_member`` and
-    ``remove_member`` own membership, ``interface_dhcp`` owns the address on the bridge."""
+    """One bridge. *stp_mode* on a write (``L2Bridge.create_bridge``): ``StpMode.OFF``
+    disables spanning tree on the bridge, and ``None`` leaves the family's default as the
+    device sets it; on a read, ``None`` is "not reported". The record carries no membership
+    and no address: ``add_member`` and ``remove_member`` own membership, ``interface_dhcp``
+    owns the address on the bridge."""
 
     name: str
     stp_mode: StpMode | None = None

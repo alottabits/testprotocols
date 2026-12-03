@@ -651,6 +651,18 @@ class VlanConfig:
     variously). ``dns_servers`` empty means "use the appliance / upstream
     default". ``reserved_ranges`` are :class:`ReservedRange` records excluded
     from the dynamic pool, each carrying its optional label.
+
+    ``relay_targets`` are the relay server addresses, as in
+    ``InterfaceDhcpConfig.relay_targets``. ``DhcpMode.RELAY`` with an empty list is a
+    caller error, ``ValueError`` before any write (``docs/archetypes/README.md``, "Caller
+    error").
+
+    ``interface`` is the parent interface the VLAN is bound to, where the plane binds one.
+    On a write, ``None`` is the driver's default LAN interface, which the driver states; an
+    interface the family cannot bind is refused per value (``docs/archetypes/README.md``,
+    "Per-value refusal"). On a read, it is the name of the interface the plane binds, the
+    default one included, and ``None`` only where the plane binds none: a VLAN written with
+    ``interface=None`` reads back with the default interface's name.
     """
 
     vlan_id: int
@@ -663,6 +675,8 @@ class VlanConfig:
     dhcp_options: list[DhcpOption] = field(default_factory=list[DhcpOption])
     reservations: list[DhcpReservation] = field(default_factory=list[DhcpReservation])
     reserved_ranges: list[ReservedRange] = field(default_factory=list[ReservedRange])
+    relay_targets: list[str] = field(default_factory=list[str])
+    interface: str | None = None
 
 
 @dataclass

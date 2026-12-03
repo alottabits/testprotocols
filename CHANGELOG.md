@@ -21,9 +21,16 @@ their tags and PR history.
 
 - **protocol members** `testprotocols.device_info:DeviceInfo.manufacturer`, `serial_number`,
   `software_version`, `oui`, `hardware_version` — new mandatory read-only properties beside
-  `model`; the two optional facts are `None` where the family publishes no field. Migration:
-  implement the five properties, raising `NotSupportedError` from the one of `manufacturer` and
-  `serial_number` the device does not publish. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M18; PR #101.
+  `model`; `manufacturer`, `serial_number`, `oui` and `hardware_version` are `str | None`,
+  `None` where the family publishes no such field, and no member raises for an unpublished
+  field (a family whose management plane the driver cannot reach raises
+  `NotSupportedError` from every member, `model` included). `oui` is the vendor-assigned
+  identifier, six upper-case hexadecimal digits with no separators, from a published OUI
+  field or the first three octets of the base (chassis, burned-in) MAC the family prints,
+  else `None`, never an address an operator or hypervisor can set; the docstring states the
+  source order. Migration: implement the five properties, returning `None` where the family
+  publishes no field. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M18;
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P1; PRs #101, #112.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.upgrade_firmware`,
   `export_configuration`, `import_configuration`, `verify_booting` — new mandatory members: the
   firmware upgrade from an `ImageSource`, the configuration archive out and in, and the renamed
@@ -191,6 +198,22 @@ their tags and PR history.
   process list without a CPU time could not return the list at all. Migration: readers check
   for `None`; a driver that fills the field keeps conforming.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P10; PR #112.
+- **parameter** `testprotocols.spanning_tree:SpanningTree.set_mode(mode)` — accepts the new
+  `StpMode.OFF` (spanning tree disabled), which disables spanning tree where the plane can;
+  it is refused per value where the plane has no off form, and by a family whose `get_mode`
+  cannot report `StpMode.OFF`. `get_mode` reads `StpMode.OFF` where the plane shows spanning
+  tree off (released: `UNKNOWN`). Migration: refuse `StpMode.OFF` per value
+  (`NotSupportedError`) until the driver supports it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
+- **protocol members** `testprotocols.switch_qos:SwitchQos.get_trust_mode`, `get_dscp_cos_map`
+  — new mandatory members, the paired reads of `set_trust_mode` and `set_dscp_cos_map`:
+  `get_trust_mode(port) -> QosTrustMode`, and `get_dscp_cos_map() -> dict[int, int]`, the
+  whole table, one entry per DSCP value 0 to 63, defaults included. `set_dscp_cos_map`
+  replaces: a DSCP value absent from the mapping returns to the device default, and a family
+  whose unmapped value is not the device default says so with a `lossy:` line naming it. A
+  later retype of the map changes both members together. Migration: implement both, raising
+  `NotSupportedError` where the family publishes no such read.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P8; PR #112.
 
 #### Added
 
@@ -242,8 +265,11 @@ their tags and PR history.
   `AutoPortMappingEntry`, `UspTransport`, `UspController`, `UspAgentState` — the gateway
   records and vocabularies, every record frozen, every closed set a `StrEnum` (`Weekday` an
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
-  `UspAgentState` carries the agent's endpoint identifier only.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35; PR #101.
+  `UspAgentState` carries the agent's endpoint identifier only. `BridgeConfig.stp_mode`: on a
+  write `StpMode.OFF` disables spanning tree on the bridge and `None` leaves the family's
+  default; on a read `None` is "not reported".
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
   source (`url`, `checksum_sha256`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19; PR #101.
@@ -347,6 +373,20 @@ their tags and PR history.
   forwarding table took the route from. Producers are unchanged: `UNKNOWN` stays valid for
   every route. Migration: none for drivers; see *Consumer action*.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+- **fields** `testprotocols.models:VlanConfig.relay_targets` (`list[str]`, default empty) and
+  `interface` (`str | None = None`), after the released fields — the relay server addresses,
+  as in `InterfaceDhcpConfig.relay_targets`, and the parent interface the VLAN is bound to,
+  where the plane binds one. On a write `interface=None` is the driver's default LAN
+  interface, which the driver states, and an interface the family cannot bind is refused per
+  value; on a read it is the bound interface's name, the default one included, and `None`
+  only where the plane binds none. Migration: none; a driver whose plane holds a relay or
+  binds an interface fills them.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
+- **enum member** `testprotocols.models:StpMode.OFF` — `"off"`, spanning tree disabled. The
+  docstring states the closed vocabulary: the IEEE modes plus `OFF`, with `UNKNOWN` for a mode
+  the driver cannot classify. Migration: none for readers beyond *Consumer action*; see
+  *Breaking for driver authors* for `SpanningTree.set_mode`.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
 
 #### Changed
 
@@ -520,6 +560,11 @@ their tags and PR history.
   so every released import keeps working; no field changes (`SPLITS.md` 2026-12-03). Migration:
   none.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P9; PR #112.
+- **behaviour** `DhcpMode.RELAY` in a `VlanConfig` with no relay targets — now a caller error,
+  `ValueError` before any write (released: `NotSupportedError`, every appliance family
+  refusing `RELAY` for want of a target). Migration: pass `relay_targets` with `RELAY`; a
+  caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
 
 #### Deprecated
 
@@ -745,6 +790,10 @@ their tags and PR history.
   matches `RouteOrigin` exhaustively handles the three new members, which a type checker reports
   as unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+- **enum member** `testprotocols.models:StpMode.OFF` — a reader that matches `StpMode`
+  exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
+  spanning tree is off reads `OFF` where it read `UNKNOWN`.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
 
 ### testoperations
 

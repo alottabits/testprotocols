@@ -202,6 +202,40 @@ def test_vlan_and_dhcp_models() -> None:
     assert lease.ip == "10.0.100.50"
 
 
+def test_vlan_config_relay_targets_and_interface() -> None:
+    vlan = VlanConfig(vlan_id=100, name="data", subnet="10.0.100.0/24", appliance_ip="10.0.100.1")
+    assert vlan.relay_targets == []
+    assert vlan.interface is None
+    other = VlanConfig(vlan_id=101, name="v", subnet="10.0.101.0/24", appliance_ip="10.0.101.1")
+    assert other.relay_targets is not vlan.relay_targets  # a fresh list per record
+    relayed = VlanConfig(
+        vlan_id=102,
+        name="relayed",
+        subnet="10.0.102.0/24",
+        appliance_ip="10.0.102.1",
+        dhcp_mode=DhcpMode.RELAY,
+        relay_targets=["192.0.2.10", "192.0.2.11"],
+        interface="lan2",
+    )
+    assert relayed.relay_targets == ["192.0.2.10", "192.0.2.11"]
+    assert relayed.interface == "lan2"
+    names = [f.name for f in fields(VlanConfig)]
+    # the two new fields follow every released field, so released positional calls hold
+    assert names[-2:] == ["relay_targets", "interface"]
+    assert names[:-2] == [
+        "vlan_id",
+        "name",
+        "subnet",
+        "appliance_ip",
+        "dhcp_mode",
+        "dhcp_lease_seconds",
+        "dns_servers",
+        "dhcp_options",
+        "reservations",
+        "reserved_ranges",
+    ]
+
+
 def test_vpn_vocabularies_are_normalized_strenums() -> None:
     assert issubclass(VpnRole, StrEnum)
     assert issubclass(VpnPeerState, StrEnum)
