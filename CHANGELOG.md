@@ -714,6 +714,44 @@ their tags and PR history.
   first release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M69; register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:LinkHealthReport.loss_percent` (`0.0`: no sample), `route_installed` and `sla_compliant` (derived from the uplink's up state where the plane publishes no such flag or verdict) —
+  deprecated. Replacement: `float | None`, `bool | None`; `None` no sample, or no flag or
+  verdict published (announced). Until then a family that publishes no flag or verdict fills
+  the value it derives from the uplink's up state.
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotations and defaults do not change before it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:RedundancyGroup.virtual_ip` and `interface` (`""`: none) —
+  deprecated. Replacement: `str | None`; on a read `None` is a group that prints no virtual
+  address or interface, or a pair whose standby member holds none; on a write
+  (`GatewayRedundancy.set_group`) `None` writes a group holding none where the family can hold
+  one and is refused per value elsewhere (announced). Until then `""` carries both meanings.
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotations and defaults do not change before it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and `tx_discards` (`0`: no counter of that kind) —
+  deprecated. Replacement: `int | None`, default `None`; `None` no counter of that kind
+  (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotations and defaults do not change before it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:OspfConfig.router_id` (`""`: the device chooses or publishes none) —
+  deprecated. Replacement: `str | None`, `None` the device chooses or publishes none
+  (announced); a device that chooses a router ID reports it on a read.
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotations and defaults do not change before it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:EventLogEntry.hostname` (`""`: the log line carries no host) —
+  deprecated. Replacement: `str | None`, `None` the log line carries no host (announced). The
+  field reports the host the entry carries; a driver never substitutes the device's own name.
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotations and defaults do not change before it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
 
 #### Fixed
 

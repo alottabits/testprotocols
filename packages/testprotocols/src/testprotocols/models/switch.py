@@ -344,7 +344,14 @@ class LldpNeighbor:
 
 @dataclass
 class PortStatusEntry:
-    """Observed per-port link state and counters (read-only)."""
+    """Observed per-port link state and counters (read-only).
+
+    Deprecated: ``0`` as "no counter of that kind" in *rx_errors*, *tx_errors*,
+    *rx_discards* and *tx_discards*; the fields become ``int | None`` with the default
+    ``None``, meaning the family publishes no counter of that kind. Until then a family with
+    no such counter fills ``0``, which a reader cannot tell from a count of 0. Removal not
+    before the first release 6 months after the release that deprecates it.
+    """
 
     name: str
     link_state: LinkState

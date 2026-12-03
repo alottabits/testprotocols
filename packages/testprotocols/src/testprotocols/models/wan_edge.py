@@ -137,6 +137,15 @@ class LinkHealthReport:
     Deprecated: the plain ``str`` form of *state*; the field narrows to
     :class:`~testprotocols.models.UplinkState`. Removal not before the first release 6
     months after the release that deprecates it.
+
+    Deprecated: ``0.0`` as "no sample" in *loss_percent*, and a derived flag in
+    *route_installed* and *sla_compliant* where the plane publishes no such flag or verdict;
+    the fields become ``float | None`` and ``bool | None``, with ``None`` meaning no sample,
+    or no flag or verdict published. Until then ``0.0`` is either a measured loss of 0 or no
+    sample, which a reader cannot tell apart, and a family that publishes no such flag or
+    verdict fills the value it derives from the uplink's up state (which families do so is a
+    stated gap in the SD-WAN appliance design's verification record). Removal not before the
+    first release 6 months after the release that deprecates it.
     """
 
     state: UplinkState | str

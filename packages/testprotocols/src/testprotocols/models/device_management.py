@@ -81,6 +81,14 @@ class EventLogEntry:
     program or facility tag (``None`` when the line has none) and *message* the rest of the
     line. *priority* is the ``<PRI>`` value (facility * 8 + severity, 0 to 191) when the line
     carries one, else ``None``.
+
+    Deprecated: ``""`` as "no host" in *hostname*; the field becomes ``str | None``, with
+    ``None`` where the log line carries no host. *hostname* reports the host the entry itself
+    carries: a driver never substitutes the device's own name, since a name the driver adds
+    from the device's configuration is not read from the entry, and a reader that needs the
+    device's name has it from the inventory. Until then a driver writes ``""`` where the line
+    carries no host. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     timestamp: str

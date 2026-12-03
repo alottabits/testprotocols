@@ -146,6 +146,11 @@ class OspfConfig:
 
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
+    with ``None`` meaning the device chooses or publishes none. Until then ``""`` means
+    that; a device that chooses a router ID reports it on a read. Removal not before the
+    first release 6 months after the release that deprecates it.
     """
 
     enabled: bool
@@ -160,6 +165,15 @@ class RedundancyGroup:
     """A first-hop-redundancy group — virtual IP + role on an interface.
 
     Behaviour is asserted via virtual-IP + role, not raw VRRP/HSRP internals.
+
+    Deprecated: ``""`` as "none" in *virtual_ip* and *interface*; the fields become
+    ``str | None``. On a read, ``None`` is a group that prints no virtual address (or no
+    interface), or a pair whose standby member holds none. On a write
+    (``GatewayRedundancy.set_group``), ``None`` writes a group holding no virtual address, or
+    no interface, where the family can hold one, and is refused per value elsewhere
+    (``docs/archetypes/README.md``, "Per-value refusal"). Until then ``""`` carries both
+    meanings. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     group_id: int

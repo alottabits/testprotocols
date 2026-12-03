@@ -540,30 +540,6 @@ mechanism, then the family's `lossy:` line.
 
 ---
 
-## 2026-10-17 — `SwitchQos` paired reads for `set_trust_mode` and `set_dscp_cos_map` [priority: low]
-
-**Signal:** `SwitchQos.set_trust_mode` and `set_dscp_cos_map` have no read in the contract
-that shows their effect, so no test can confirm either write; `set_rules` has `get_rules`.
-Noticed in the PR #93 wording sweep over `switch_qos.py`, when `set_dscp_cos_map` gained
-its failure-outcome sentence; the archetypes README's "Write outcome" rule names the shape
-("a write the contract gives no way to show"). Until a read lands, that sentence is
-unobservable too: no test can tell the as-found branch from the partially applied one.
-
-**Trigger to act:** A test that asserts a port's trust mode or the DSCP-to-CoS map after
-the write, or the next archetype review of a device class composing `SwitchQos`.
-
-**Out of scope right now because:** A contract addition needs a proposal; this round is a
-wording alignment of released members.
-
-**Design notes (when picked up):** `get_trust_mode(port) -> QosTrustMode` and
-`get_dscp_cos_map() -> dict[int, int]`, each returning what the write set, on the reviewed
-switch families; a family that publishes no map read is per-method unsupported.
-
-**Cross-references:** `switch_qos.py`, `models/switch.py` (`QosTrustMode`),
-`docs/proposals/README.md` question 8.
-
----
-
 ## 2026-10-05 — `SnmpClient` typed varbind return [priority: low]
 
 **Signal:** The typed SNMP members (`snmp_get`, `snmp_walk`, `snmp_set`,
@@ -661,6 +637,13 @@ other three. Whether the appliance composes `DeviceHealth`, or `Telemetry` gains
 time beside the duration, is a question for the harmonisation review
 (`docs/architecture/sdwan-appliance-protocol-design.md`, "Verification record
 (2026-10-23)", findings).
+
+**Update (2026-12-03, the harmonisation proposal, P3):** the boot-time half is answered:
+`Telemetry.boot_time` (`datetime | None`) carries the device's boot time where the plane
+publishes one, beside `uptime_seconds`, and a driver never computes one from the other.
+Whether the appliance composes `DeviceHealth` stays open, since two of the five reviewed
+appliance families publish neither an uptime nor a boot time
+(`docs/proposals/2026-12-02-harmonisation.md`, P3 and "Not proposed").
 
 ---
 
@@ -1060,6 +1043,41 @@ record (2026-10-24)", findings).
   no driving test, so consolidation is deferred to a third shared consumer.
   Proposal and review: the consumer's dated proposal record (2026-09-09,
   accept-with-conditions).
+
+- **2026-12-03 — `SwitchQos` paired reads for `set_trust_mode` and `set_dscp_cos_map`**
+  (deferred 2026-10-17): trigger fired — the harmonisation review, an archetype review of the
+  device classes composing `SwitchQos`, took it up. Landed as `get_trust_mode(port) ->
+  QosTrustMode` and `get_dscp_cos_map() -> dict[int, int]`, the whole table with defaults
+  included, each per-method unsupported where the family publishes no such read;
+  `set_dscp_cos_map` states that it replaces. Proposal:
+  `docs/proposals/2026-12-02-harmonisation.md`, P8.
+
+- **2026-12-03 — `EventLogEntry.hostname`: an empty string where a family publishes no
+  host** (deferred 2026-10-22): trigger fired — a second archetype composes `DeviceHealth`
+  (the managed router) on families whose log lines carry no host. Announced: the field
+  narrows to `str | None`, `None` where the log line carries no host, and a driver never
+  substitutes the device's own name; until removal it writes `""` there. Register row:
+  `DEPRECATIONS.md`, `EventLogEntry.hostname` (`field`, `next release`). Proposal:
+  `docs/proposals/2026-12-02-harmonisation.md`, P2.
+
+- **2026-12-03 — `LinkHealthReport.loss_percent`: 0.0 where a family has no sample**
+  (deferred 2026-10-23): trigger fired — the harmonisation review of the shared SD-WAN and
+  gateway models. Announced: `loss_percent` narrows to `float | None`, `None` where no sample
+  exists, and with it `route_installed` and `sla_compliant` to `bool | None`. Register row:
+  `DEPRECATIONS.md`, `LinkHealthReport.loss_percent`, `route_installed` and `sla_compliant`
+  (`field`, `next release`). The companion sentinels this entry listed are announced too:
+  `RouteEntry.gateway`, `interface` and `metric` by PR #66 (their own register row), and the
+  `RedundancyGroup.virtual_ip` its 2026-10-29 update recorded by the same proposal (register
+  row `RedundancyGroup.virtual_ip` and `interface`). Proposal:
+  `docs/proposals/2026-12-02-harmonisation.md`, P2.
+
+- **2026-12-03 — `PortStatusEntry` error and discard counters: `0` where a family publishes
+  none** (deferred 2026-10-24): trigger fired — the harmonisation review of the shared switch,
+  appliance and gateway models. Announced: the four counters narrow to `int | None` with the
+  default `None`, `None` where the family publishes no counter of that kind. Register row:
+  `DEPRECATIONS.md`, `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and
+  `tx_discards` (`field`, `next release`). Proposal:
+  `docs/proposals/2026-12-02-harmonisation.md`, P2.
 
 ---
 
@@ -1665,56 +1683,6 @@ the password `None` on every read); DS-Lite is a
 introductions", §6 "Mesh and voice", §12 M3, M21, M32 and M37); `devices/cpe_gateway.py`; `device_lifecycle.py`;
 `models/cpe_gateway.py`.
 
-## 2026-10-22 — `EventLogEntry.hostname`: an empty string where a family publishes no host [priority: low]
-
-**Signal:** the CPE gateway verification (stage 4b) found two reference families whose event
-log carries no reporting host; their drivers fill the required `str` field `hostname` with
-`""`, an empty-string sentinel the precise-types rule would type as `str | None` (absence
-stated). `EventLogEntry` is unchanged by the CPE gateway PR (#101): the record predates it
-and the retype is a `Breaking for driver authors` change of its own, beside the 2026-10-05
-precise-types gaps. Trigger: the next change to `EventLogEntry`, or a second archetype that
-composes `DeviceHealth` on a family without a host in its log lines.
-
-**Cross-references:** `models/device_management.py` (`EventLogEntry`);
-`docs/architecture/cpe-gateway-protocol-design.md` (§8 "Lossy mappings as built", columns 1 and
-2, `DeviceHealth`); the 2026-10-05 entry above.
-
----
-
-## 2026-10-23 — `LinkHealthReport.loss_percent`: 0.0 where a family has no sample [priority: low]
-
-**Signal:** the SD-WAN appliance verification found all five reviewed families filling the
-required `float` field `loss_percent` with `0.0` when the plane holds no loss sample for
-the link, a sentinel the precise-types rule would type as `float | None` (absence
-stated), as `avg_rtt_ms` and `jitter_ms` on the same record already are. The companion
-`RouteEntry.interface` and `RouteEntry.metric` carry the same shape of sentinel (`""` and
-`0` where a plane prints neither) and are listed with it in the record's findings.
-
-**Trigger to act:** the harmonisation review of the shared SD-WAN and gateway models, or
-the next change to `LinkHealthReport`.
-
-**Out of scope right now because:** the verification took the shipped shape as fixed, and
-the retype is a `Breaking for driver authors` change that belongs beside the announced
-0.13.0 migration so a consumer migrates once.
-
-**Design notes (when picked up):** `loss_percent: float | None`, `None` where no sample
-exists; a driver that today writes `0.0` from an absent sample writes `None`, and a
-published sample keeps its number.
-
-**Cross-references:** `models/wan_edge.py` (`LinkHealthReport`, `RouteEntry`);
-`docs/architecture/sdwan-appliance-protocol-design.md` ("Verification record (2026-10-23)",
-findings); the 2026-10-05 precise-types entry and the 2026-10-22 `EventLogEntry.hostname`
-entry above (the same sentinel pattern).
-
-**Update (2026-10-29, the L3 switch verification record):** the switch verification found
-the companion `RouteEntry` sentinels (`gateway` and `interface` `""`, `metric` `0` where
-the plane prints none) on all six L3 columns whose plane reads a routing table, and
-`RedundancyGroup.virtual_ip` `""` on three columns where a group prints no address
-(`docs/architecture/l3-switch-protocol-design.md`, "Verification record (2026-10-29)",
-findings).
-
----
-
 ## 2026-10-23 — `ApplianceVlans.get_dhcp_leases`: a lease table one of five reviewed families publishes [priority: low]
 
 **Signal:** the SD-WAN appliance verification found the member's lease table published by
@@ -1746,33 +1714,6 @@ left the member and its placement unchanged (`docs/proposals/2026-12-02-harmonis
 approximation from observed clients, with no expiry or binding state, or
 unsupported-capability). The trigger left is the first test that needs lease expiry
 rather than client presence.
-
----
-
-## 2026-10-24 — `PortStatusEntry` error and discard counters: `0` where a family publishes none [priority: low]
-
-**Signal:** the L2 switch verification found, of the seven reviewed L2 columns (each with
-its L3 counterpart), one whose published port read carries no error or discard counter,
-one with no input-discard counter, and one that publishes error counts only per kind over
-a time window, with no discard kind. Their reference drivers fill the defaulted `int`
-fields with `0`, a sentinel the precise-types rule would type as `int | None` (absence
-stated), the twin of the 2026-10-23 `LinkHealthReport.loss_percent` entry above.
-
-**Trigger to act:** the harmonisation review of the shared switch, appliance and gateway
-models, or the next change to `PortStatusEntry`.
-
-**Out of scope right now because:** the verification took the shipped shape as fixed, and
-the retype is a `Breaking for driver authors` change that belongs beside the announced
-0.13.0 migration so a consumer migrates once.
-
-**Design notes (when picked up):** the error and discard counters as `int | None`, `None`
-where the plane publishes no counter of that kind; a driver that today writes `0` from an
-absent counter writes `None`, and a published count keeps its number.
-
-**Cross-references:** `models/switch.py` (`PortStatusEntry`), `port_status.py`
-(`PortStatus`); `docs/architecture/l2-switch-protocol-design.md` ("Verification record
-(2026-10-24)", findings); the 2026-10-23 `LinkHealthReport.loss_percent` entry above (the
-same sentinel pattern).
 
 ---
 
@@ -1818,7 +1759,9 @@ dropped by the maintainer's decision of 2026-12-02, because the managed-router d
 address-family field: `src_cidr` and `dst_cidr` on `FirewallRule`, `NatRule` (and its
 translated addresses), `SwitchAclRule`, `L3Rule` and `FlowMatch`; `lan_ip`, `public_ip` and
 `allowed_remote_cidrs` on `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule` and
-`NatInboundAllow`. The records do not state one rule for it: `FirewallRule` says the address
+`NatInboundAllow`, where each record has them; `src_cidr` and `internal_host` on
+`PortMapping`, whose `src_cidr` default `"0.0.0.0/0"` its docstring calls any source, an
+IPv4 range. The records do not state one rule for it: `FirewallRule` says the address
 family is not a contract dimension and is inferred from each rule's CIDR fields; the other
 records say nothing about it. The reviewed families differ: some write
 an IPv6 value into these fields, others refuse it per value (`docs/archetypes/README.md`,
@@ -1835,7 +1778,7 @@ address fields in place of the text; which one is decided when a consumer test n
 on one of these members. A typed field follows the deprecation shapes of
 `docs/architecture/precise-types-design.md` (widen, then narrow).
 
-**Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`), `models/switch.py`
+**Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`, `PortMapping`), `models/switch.py`
 (`SwitchAclRule`), `models/sdwan_appliance.py` (`L3Rule`, `FlowMatch`, `PortForwardRule`,
 `OneToOneNatRule`, `OneToManyNatRule`, `NatInboundAllow`);
 `access_lists.py` (`AccessLists` closes a list in each address family the binding
@@ -1863,3 +1806,58 @@ drivers raise or subclass; decided in their own proposal.
 
 **Cross-references:** `docs/archetypes/README.md` ("Driver-facing rules", "Acknowledged
 calls"); `docs/proposals/2026-12-02-harmonisation.md` ("Not proposed").
+
+---
+
+## 2026-12-03 — `RoutedInterface` default gateway [priority: low]
+
+**Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`, "Not
+proposed"), from the L3 switch verification record: `RoutedInterface` names no default
+gateway, and one reviewed switch column's plane requires one on the first IPv4 interface
+(`docs/architecture/l3-switch-protocol-design.md`, "Verification record (2026-10-29)",
+findings).
+
+**Trigger to act:** a consumer test that writes the first IPv4 interface on a family whose
+plane requires a default gateway there, or a second family that requires one.
+
+**Out of scope right now because:** one switch column requires it, and the record carries
+the interface's addressing identity only; a gateway field argued from one family is the
+vocabulary growth the review declined.
+
+**Design notes (when picked up):** a defaulted `default_gateway: str | None = None` after
+the released fields of `RoutedInterface`, `None` where the interface names none; a family
+that requires one refuses `None` on the interface that needs it per value
+(`docs/archetypes/README.md`, "Per-value refusal"), and a family with no such setting
+refuses a non-`None` value per value. Whether the gateway belongs on the interface or on
+the routing configuration is decided with the consumer test.
+
+**Cross-references:** `models/switch_routing.py` (`RoutedInterface`), `routed_interfaces.py`
+(`RoutedInterfaces.set_interface`); `static_routes.py` (a default route as the other
+form).
+
+---
+
+## 2026-12-03 — `BgpNeighbor` hold time, keepalive and multi-hop [priority: low]
+
+**Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`, "Not
+proposed"), from the SD-WAN appliance verification record: `BgpNeighbor` carries no hold
+time, keepalive or multi-hop setting, and one reviewed appliance family requires them on a
+neighbour (`docs/architecture/sdwan-appliance-protocol-design.md`, "Verification record
+(2026-10-23)", findings). No other set's model carries them; the record's docstring already
+says timers and multi-hop grow on evidence.
+
+**Trigger to act:** a consumer test that configures a BGP neighbour's timers or multi-hop,
+or a second family that requires them.
+
+**Out of scope right now because:** one appliance family requires them, and no test has
+needed to set or read them; a field argued from one family is the vocabulary growth the
+review declined.
+
+**Design notes (when picked up):** defaulted fields after the released ones on
+`BgpNeighbor`: `hold_time_s: int | None = None`, `keepalive_s: int | None = None` and
+`multihop_ttl: int | None = None`, each `None` where the family's default applies; a family
+that cannot write a value refuses it per value (`docs/archetypes/README.md`, "Per-value
+refusal"). Added on a test, as defaulted fields, so no released driver or reader changes.
+
+**Cross-references:** `models/sdwan_appliance.py` (`BgpNeighbor`, `BgpConfig`), `bgp.py`
+(`Bgp.set_bgp_config`); `docs/architecture/bgp-protocol-design.md`.

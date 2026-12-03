@@ -18,6 +18,7 @@ from testprotocols.models import (
     Connection,
     DhcpOption,
     DhcpOptionType,
+    EventLogEntry,
     FirewallRule,
     FlowMatch,
     HostMatch,
@@ -30,12 +31,15 @@ from testprotocols.models import (
     MeasurementSpec,
     NatInboundAllow,
     NatRule,
+    OspfConfig,
     PortForwardRule,
     PortMapping,
     PortMatch,
     PortRange,
+    PortStatusEntry,
     QosClassifier,
     QosRule,
+    RedundancyGroup,
     RuleAction,
     RuleProtocol,
     SecurityAction,
@@ -503,3 +507,34 @@ def test_typed_only_managed_appliance_records_build() -> None:
         PortMatch,
         IpRangeMatch,
     )
+
+
+# The fields whose absence sentinel 0.14.0 announces (proposal P2): each keeps its released
+# annotation and default until the removal release; nothing lets a driver return `None`.
+_ANNOUNCED_SENTINEL_FIELDS: list[tuple[type, str, object, object]] = [
+    (LinkHealthReport, "loss_percent", float, dataclasses.MISSING),
+    (LinkHealthReport, "route_installed", bool, dataclasses.MISSING),
+    (LinkHealthReport, "sla_compliant", bool, dataclasses.MISSING),
+    (RedundancyGroup, "virtual_ip", str, dataclasses.MISSING),
+    (RedundancyGroup, "interface", str, dataclasses.MISSING),
+    (PortStatusEntry, "rx_errors", int, 0),
+    (PortStatusEntry, "tx_errors", int, 0),
+    (PortStatusEntry, "rx_discards", int, 0),
+    (PortStatusEntry, "tx_discards", int, 0),
+    (OspfConfig, "router_id", str, dataclasses.MISSING),
+    (EventLogEntry, "hostname", str, dataclasses.MISSING),
+]
+
+
+@pytest.mark.parametrize(
+    ("record", "name", "annotation", "default"),
+    _ANNOUNCED_SENTINEL_FIELDS,
+    ids=[f"{r.__name__}.{n}" for r, n, _, _ in _ANNOUNCED_SENTINEL_FIELDS],
+)
+def test_announced_sentinel_fields_keep_their_released_shape(
+    record: type, name: str, annotation: object, default: object
+) -> None:
+    assert typing.get_type_hints(record)[name] == annotation
+    held = {f.name: f for f in dataclasses.fields(record)}[name]
+    assert held.default == default
+    assert held.default_factory is dataclasses.MISSING
