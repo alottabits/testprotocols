@@ -275,8 +275,9 @@ their tags and PR history.
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
   letter case, compared lower-cased; any other text is a caller error, raised before a family's
-  per-value refusal of a checksum. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
-  text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR; PRs #101, #112.
+  per-value refusal of a checksum. Design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
+  the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
+  to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
   synchronisation state beside `NtpServer`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PR #101.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
@@ -570,18 +571,21 @@ their tags and PR history.
   refusing `RELAY` for want of a target). Migration: pass `relay_targets` with `RELAY`; a
   caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
-- **behaviour** driver-facing rules, the forms the aligned reference drivers meet —
-  `docs/archetypes/README.md`, "Driver-facing rules": "Per-value refusal" is raised before any
-  request (as the section first landed: before any write), and, where whether a value is refused
-  depends on a setting the driver reads from the device, after that read and before any write.
-  "Caller error" is a `ValueError` on every family that implements the member, before any
-  request and before any per-value refusal of the same call (a per-VLAN call without its VLAN
-  also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a family
-  that verifies no digest); where the check needs a value read from the device (the pool
-  bounds of the deprecated `InterfaceDhcpConfig` form), after that read and before any write.
-  The section no longer admits a mapping of a scope a family lacks, and no longer says
-  stronger forms are expected. Migration: a driver checks a caller error first, then each
-  per-value refusal, before its first request. Text the proposal
+- **behaviour** driver-facing rules, the order of a driver's checks —
+  `docs/archetypes/README.md`, "Driver-facing rules" (as the section first landed: "before any
+  write" for both rules): a check that depends only on the call's arguments comes before any
+  request, reads included; a check that depends on what the device holds (whether a named
+  entry is already held, the held value of the setting the write changes, the address or
+  subnet an interface holds) follows the read it needs and comes before any write; a caller
+  error (`ValueError`) ranks before a per-value refusal of the same call (a per-VLAN call
+  without its VLAN also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest
+  also on a family that verifies no digest); a member a family does not support at all is
+  refused and sends nothing. The rules order the checks a driver makes: a value it does not
+  check is written as given, and a value outside an argument's declared type is outside the
+  rules. The section no longer admits a mapping of a scope a family lacks, and no longer says
+  stronger forms are expected. Every reference driver meets the rules for the checks it makes;
+  the probes behind that, and what they do not show, are in the proposal's Design delta
+  (2026-12-03) (e). Migration: a driver orders its checks so. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
   and text"; Design delta (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:InterfaceDhcpConfig.relay_targets` — in `DhcpMode.RELAY` at
@@ -592,10 +596,13 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
-  name; a name in the family's identifier form is also accepted where the family has one
-  (released: no meaning stated). Where the plane numbers its groups the driver chooses the
-  number for a free name, or the plane assigns it and the driver states that; a family whose
-  plane holds no description for a group refuses a name outside its identifier form per value.
+  name, addressing the group that carries it, else a new one; a name in the family's
+  identifier form is also accepted where the family has one and addresses the group of that
+  number, except where the family matches names against held descriptions first (released: no
+  meaning stated). Two exceptions: a family whose plane holds no description for a group, and
+  whose identifier the caller chooses, refuses a name outside its identifier form per value;
+  where the plane assigns the group id and holds no name, a free name is neither refused nor
+  kept, the group is created under the assigned id and the driver states the loss.
   Migration: a driver that refused a free name carries it as the group's description. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03) (d), the maintainer's decision), no proposal item id; PR #112.

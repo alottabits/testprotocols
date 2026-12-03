@@ -5819,10 +5819,12 @@ charter operations).
     system MAC; or, only on hardware the vendor itself builds, a burned-in
     address the family prints as permanent, marked as inferred; never an
     address an operator or hypervisor can set, and `None` on a virtual
-    platform. A driver reports an `oui` only where it establishes
-    vendor-built hardware (a positive identification, a source that exists
-    only on such hardware, or a documented check of the vendor's
-    virtual-product names), and `None` otherwise.
+    platform. As a verification outcome, not a rule of the contract, the
+    reference drivers report an `oui` from an address only where they
+    establish vendor-built hardware (a positive identification, a source
+    that exists only on such hardware, or a documented check of the vendor's
+    virtual-product names); elsewhere they return `None` (the proposal's
+    Design delta (e)).
   - Outcome on the eight families: the base or chassis address on one; an
     inferred burned-in source on five, one of them a factory-written address
     label per slot; `None` on two, for which neither a positive

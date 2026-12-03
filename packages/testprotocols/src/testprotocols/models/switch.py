@@ -241,12 +241,18 @@ class StpPortConfig:
 class LinkAggregationGroup:
     """A link-aggregation group (LAG) by member ports + mode.
 
-    *name* is the group's description, a free name; a name in the family's identifier
-    form (a group number, an aggregate interface's name) is also accepted where the family
-    has one. Where the plane numbers its groups, the driver chooses the number for a free
-    name, or the plane assigns it and the driver states that. A family whose plane holds no
-    description for a group refuses a name outside its identifier form per value
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    *name* is the group's description, a free name: a write addresses the group that
+    carries it, else creates one, the driver choosing its number where the plane numbers
+    groups. A name in the family's identifier form (a group number, an aggregate
+    interface's name) is also accepted where the family has one: it addresses the group of
+    that number, except on a family that matches a name against the held descriptions
+    first, where it addresses the group described by that text if one is held.
+
+    Two exceptions. A family whose plane holds no description for a group, and whose
+    identifier the caller chooses, refuses a name outside its identifier form per value
+    (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane assigns the group
+    id itself and holds no name for a group, a free name is neither refused nor kept: the
+    group is created under the assigned id, and the driver states the loss of the name.
     """
 
     name: str

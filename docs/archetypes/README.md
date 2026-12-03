@@ -280,36 +280,54 @@ states only what is particular to the member. The *plane* is the management
 interface the driver drives (a CLI, an API or a controller). The error
 names are the driver's own, its framework's or one it defines:
 `testprotocols` defines neither `NotSupportedError` nor the
-no-acknowledgement error (`GAPS.md`, 2026-12-02). The rules are worded as
-every reference driver meets them; what they leave narrower than the
-harmonisation proposal words them, and why, is recorded there
-(`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)").
+no-acknowledgement error (`GAPS.md`, 2026-12-02). Every reference driver
+meets the rules for the checks it makes; what the verification shows, and
+what it does not, is recorded in the harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)",
+(e)).
+
+The rules order the checks a driver makes before it writes:
+
+1. A check that depends only on the call's arguments comes before any
+   request to the device, reads included.
+2. A check that depends on what the device holds (whether a named entry is
+   already held, the held value of the setting the write changes, the
+   address or subnet an interface holds) follows the read it needs and
+   comes before any write.
+3. A caller error (`ValueError`) ranks before a per-value refusal.
+4. A member the family does not support at all is refused and sends
+   nothing.
+
+The rules order checks; they do not make a driver check a value. A value a
+driver does not check is written to the device as given, and the device's
+answer is the outcome ("Acknowledged calls"). Text that no family could
+accept is a caller error; a value another family accepts and this one
+cannot express is a per-value refusal. A value outside the declared type of
+an argument (a plain string where the argument is typed as the enumeration
+itself) is outside the rules.
 
 - **Per-value refusal.** Where a member's docstring says a value is refused
   per value, the driver raises the unsupported-capability error
-  (`NotSupportedError`) naming the value, before any request. Where whether
-  the value is refused depends on a setting the driver must first read from
-  the device (one the call leaves as the device holds it), the refusal
-  follows that read and still comes before any write. Where the docstring
-  names another error for a value, that error is raised instead: a
-  storm-control unit the driver cannot honour is a `ValueError`
+  (`NotSupportedError`) naming the value, in the order above: before any
+  request where the value alone decides it, after the read it needs and
+  before any write where what the device holds decides it. Where the
+  docstring names another error for a value, that error is raised instead:
+  a storm-control unit the driver cannot honour is a `ValueError`
   (`StormControlConfig`), and so is a channel, width, power or mode the
   radio does not support (the `WifiRadio` setters). For a loss of
   precision, see the verification question "Faithful mapping and precise
   types" below.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
-  targets) is a `ValueError` on every family that implements the member,
-  raised before any request. A caller error is raised before a per-value
-  refusal of the same call: a per-VLAN call without its VLAN is a
-  `ValueError` also on a family that refuses the per-VLAN scope, and a
-  malformed SHA-256 digest (`ImageSource.checksum_sha256`) is one even on a
-  family that verifies no digest. Where the check needs a value read from
-  the device (the pool bounds of the deprecated `InterfaceDhcpConfig` form,
-  checked against the interface's subnet), the `ValueError` follows that
-  read and comes before any write: "before any write" is the promise there,
-  not "before any request". A family without the member refuses the member
-  whole.
+  targets) is a `ValueError` on every family that implements the member, in
+  the order above. It ranks before a per-value refusal of the same call: a
+  per-VLAN call without its VLAN is a `ValueError` also on a family that
+  refuses the per-VLAN scope, and a malformed SHA-256 digest
+  (`ImageSource.checksum_sha256`) is one even on a family that verifies no
+  digest. Where the check needs a value read from the device (the pool
+  bounds of the deprecated `InterfaceDhcpConfig` form, checked against the
+  interface's subnet), it follows that read and comes before any write. A
+  family without the member refuses the member whole.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
   states the scope in its docstring (a `lossy:` line, or a note naming what

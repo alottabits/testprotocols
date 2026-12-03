@@ -3000,12 +3000,13 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
     source order the `DeviceInfo` docstring states: a published OUI field; the
     address the vendor calls the base, chassis or system MAC; or, only on
     hardware the vendor itself builds, a burned-in address the family prints as
-    permanent, marked as inferred; `None` otherwise. A driver reports an `oui`
-    from an address only where it establishes vendor-built hardware (a positive
+    permanent, marked as inferred; `None` otherwise. As a verification
+    outcome, not a rule of the contract, the reference drivers report an `oui`
+    from an address only where they establish vendor-built hardware (a positive
     identification, a source that exists only on such hardware, or a documented
-    check of the vendor's virtual-product names); a device's own published
-    manufacturer-OUI field is not derived from an address and needs no such
-    check. Outcome on the five columns: a published OUI field on columns 1, 3
+    check of the vendor's virtual-product names), elsewhere `None`; a device's
+    own published manufacturer-OUI field is not derived from an address (the
+    proposal's Design delta (e)). Outcome on the five columns: a published OUI field on columns 1, 3
     and 4; on column 5 the first Ethernet port's burned-in address, read-only,
     inferred, and only on the vendor's own boards, else `None`; `None` on
     column 2. `serial_number` is `None` on column 5 off the vendor's boards.
