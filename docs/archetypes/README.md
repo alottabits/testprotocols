@@ -286,15 +286,19 @@ what it does not, is recorded in the harmonisation proposal
 (`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)",
 (e)).
 
-The rules order the checks a driver makes before it writes:
+Four rules govern the checks a driver makes; the first three order them:
 
 1. A check that depends only on the call's arguments comes before any
    request to the device, reads included.
-2. A check that depends on what the device holds (whether a named entry is
-   already held, the held value of the setting the write changes, the
-   address or subnet an interface holds) follows the read it needs and
-   comes before any write.
-3. A caller error (`ValueError`) ranks before a per-value refusal.
+2. A check that depends on what the device holds (such as whether a named
+   entry is already held, the held value of the setting the write changes,
+   or the address or subnet an interface holds) follows the read it needs
+   and comes before any write.
+3. Among checks that need the same information (the call's arguments
+   alone, or the same read), a caller error (`ValueError`) ranks before a
+   per-value refusal. Rule 1 comes first: a refusal the arguments alone
+   decide precedes a caller error that only a read can find, since a call
+   that is refused anyway is not read for.
 4. A member the family does not support at all is refused and sends
    nothing.
 
@@ -320,11 +324,11 @@ itself) is outside the rules.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
   targets) is a `ValueError` on every family that implements the member, in
-  the order above. It ranks before a per-value refusal of the same call: a
-  per-VLAN call without its VLAN is a `ValueError` also on a family that
-  refuses the per-VLAN scope, and a malformed SHA-256 digest
-  (`ImageSource.checksum_sha256`) is one even on a family that verifies no
-  digest. Where the check needs a value read from the device (the pool
+  the order above. It ranks before a per-value refusal of the same call
+  that needs the same information (rule 3): a per-VLAN call without its
+  VLAN is a `ValueError` also on a family that refuses the per-VLAN
+  scope, and a malformed SHA-256 digest (`ImageSource.checksum_sha256`) is
+  one even on a family that verifies no digest. Where the check needs a value read from the device (the pool
   bounds of the deprecated `InterfaceDhcpConfig` form, checked against the
   interface's subnet), it follows that read and comes before any write. A
   family without the member refuses the member whole.

@@ -1346,6 +1346,25 @@ states the loss of the name. The `feat:` PR writes this on `LinkAggregationGroup
 replaces the proposal's wording ("the family's identifier form; another name refused per
 value").
 
+How an identifier-form name is resolved is not part of the contract sentence; the reference
+drivers differ, by archetype, and the docstring points here. Of the 15 reference drivers
+that implement `LinkAggregation.set_group` (two more refuse the member whole):
+
+- the name is the group's description where the family's groups carry one (four
+  managed-switch drivers and six managed-router drivers);
+- on the four managed-switch drivers among them, a name in the family's identifier form
+  addresses the group of that number, whatever its description; any other name addresses
+  the group that holds it as its description, else a new group at the lowest free number;
+- on the six managed-router drivers among them, a name is matched against the held
+  descriptions, a group holding no description answering to its interface identifier; an
+  identifier-form name therefore addresses that group only while it holds no description,
+  and otherwise names a new group at the lowest free number, described by that text;
+- where a family's groups carry no description, the name is the group's identifier (one
+  managed-switch driver and two managed-router drivers);
+- the two exceptions above: one managed-switch driver refuses a name outside its identifier
+  form per value, and one creates the group under the plane-assigned id with the loss of the
+  name stated.
+
 ### (e) Addendum (2026-12-03): the `feat:` PR's text, as the aligned reference drivers meet it
 
 Records only, like the sections above. The `feat:` PR writes each sentence of (b) and of the
@@ -1356,26 +1375,32 @@ sets that compose the member meet after the corpus alignment. The introduction o
 **The rules as written.** In place of the flat "before any request" of rules i and ii,
 "Driver-facing rules" states the order of a driver's checks as four points: a check that
 depends only on the call's arguments comes before any request, reads included; a check that
-depends on what the device holds follows the read it needs and comes before any write; a
-caller error ranks before a per-value refusal; a member a family does not support at all
-refuses and sends nothing. The rules order the checks a driver makes: a value a driver does
-not check is written to the device as given; text no family could accept is a caller error,
-and a value another family accepts and this one cannot express is a per-value refusal; a
-value outside the declared type of an argument (a plain string where the argument is typed
-as the enumeration itself) is outside the rules. The checks that depend on what the device
+depends on what the device holds follows the read it needs and comes before any write;
+among checks that need the same information (the arguments alone, or the same read), a
+caller error ranks before a per-value refusal, the first point coming before this one (an
+argument-only refusal precedes a caller error that only a read can find: a call that is
+refused anyway is not read for); a member a family does not support at all refuses and
+sends nothing. The rules order the checks a driver makes: a value a driver does not check is
+written to the device as given; text no family could accept is a caller error, and a value
+another family accepts and this one cannot express is a per-value refusal; a value outside
+the declared type of an argument (a plain string where the argument is typed as the
+enumeration itself) is outside the rules. The checks that depend on what the device
 holds are of kinds such as whether a named entry is already held, the held value of the
 setting the write changes (a held protocol deciding between a caller error and a refusal
 among them), and the address or subnet an interface holds.
 
 **The verification behind them.** Every reference driver meets the rules for the checks it
-makes. 3312 malformed-argument probes over the reference drivers of the four archetypes,
+makes. 3312 malformed-argument probes over the reference drivers of the four archetype sets,
 each beside a control call that differs from it only in the probed field, are pinned with
 their outcome in a committed inventory in the reference corpus, together with every public
 member. Where a driver checks the argument (854 probes), it raises `ValueError` before any
 request, reads included; where the member is not supported at all (498 probes), it is
-refused before any request; where no check is made (696 probes), the value is written as
-given, out of the rules' scope. No probe that met the rules on the 0.13.0-era drivers fails
-them now, and every call that succeeded before the alignment sends the same requests.
+refused before any request. Where no check is made, the value is written as given, out of
+the rules' scope: 696 probes, and among others 86 numbers and 32 probe texts written as
+given, one CIDR form, and 197 of the probes whose member reads first, driven to their write.
+No probe that met the rules on the drivers before the check-order alignment fails them now.
+The calls compared between the two send the same requests: every probe's control call, and
+the pre-existing write-outcome, round-trip and contract-form tests.
 
 The probes do not show:
 
@@ -1383,7 +1408,10 @@ The probes do not show:
 - strings given where an argument is typed as an enumeration: outside the declared type and
   outside the rules, not judged; at least 50 of them end in an error after a request, none a
   `ValueError`, and keep their code;
-- fields a family refuses in any value (153 probes, which say nothing about the field);
+- probes whose control call the family refuses or rejects for another reason (the field in
+  any value, the control's own value, or a sibling field: 153 probes, which say nothing
+  about the probed check);
+- probes of a member that needs a tool absent from the test environment (2 probes);
 - checks against what the device holds;
 - the path past a read the test stub cannot take there (60 probes in 34 members), read by
   hand.

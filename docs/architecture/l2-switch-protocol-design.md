@@ -892,21 +892,21 @@ members and have no entry of their own.
 
 **2026-12-03 — the harmonisation items.** The harmonisation proposal
 (`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
-seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer`
-and `serial_number` return `None` where the family publishes no field instead of raising
+seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer` and
+`serial_number` return `None` where the family publishes no field instead of raising
 (`manufacturer` read on one column, `None` on five; `serial_number` `None` on one), and
 `oui` is six upper-case hexadecimal digits, from the address the vendor calls the base or
-system MAC
-on three columns and from the controller's device MAC, inferred, on three; the column with
-no reachable plane still refuses every member. P6: `SpanningTree.get_mode` reads
+system MAC on three columns and from the controller's device MAC, inferred, on three; the
+column with no reachable plane still refuses every member. P6: `SpanningTree.get_mode` reads
 `StpMode.OFF` on four columns where it read `UNKNOWN`; one column, whose mode read cannot
-show off, refuses `set_mode(StpMode.OFF)` per value. P8: `SwitchQos.get_trust_mode` is
-read on four columns and refused per method on three; `get_dscp_cos_map` is read on five
-and refused per method on two.
+show off, refuses `set_mode(StpMode.OFF)` per value. P8: `SwitchQos.get_trust_mode` is read
+on four columns and refused per method on three; `get_dscp_cos_map` is read on five and
+refused per method on two.
 Driver-facing text met after alignment: a per-VLAN `FirstHopSecurity` call without its VLAN
 is a `ValueError` before any request on every column that implements the member, the two
 switch-wide planes included; `LinkAggregationGroup.name` is carried as the group's
 description on three columns; on one the plane assigns the group id and the free name is
 dropped, a stated loss; and one column, whose plane holds no description for a group,
-refuses a name outside its identifier form per value; a voice VLAN on a non-access port is refused per value on two columns and written as
-given on three, where whether the plane applies it there is not established.
+refuses a name outside its identifier form per value; a voice VLAN on a non-access port is
+refused per value on two columns and written as given on three, where whether the plane
+applies it there is not established.

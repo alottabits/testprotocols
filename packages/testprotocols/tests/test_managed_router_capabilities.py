@@ -199,7 +199,9 @@ def test_update_server_states_the_ports_across_a_protocol_change() -> None:
     assert (
         "An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None), "
         "and an *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+ "
-        "and not changed, or changed to it) raises ValueError before any write." in doc
+        "and not changed, or changed to it) raises ValueError: before any request where "
+        "*protocol* is given as TACACS+, otherwise after the read of the held protocol and "
+        "before any write." in doc
     )
 
 

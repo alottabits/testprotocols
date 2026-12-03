@@ -574,13 +574,15 @@ their tags and PR history.
 - **behaviour** driver-facing rules, the order of a driver's checks —
   `docs/archetypes/README.md`, "Driver-facing rules" (as the section first landed: "before any
   write" for both rules): a check that depends only on the call's arguments comes before any
-  request, reads included; a check that depends on what the device holds (whether a named
-  entry is already held, the held value of the setting the write changes, the address or
-  subnet an interface holds) follows the read it needs and comes before any write; a caller
-  error (`ValueError`) ranks before a per-value refusal of the same call (a per-VLAN call
-  without its VLAN also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest
-  also on a family that verifies no digest); a member a family does not support at all is
-  refused and sends nothing. The rules order the checks a driver makes: a value it does not
+  request, reads included; a check that depends on what the device holds (such as whether a
+  named entry is already held, the held value of the setting the write changes, or the
+  address or subnet an interface holds) follows the read it needs and comes before any write;
+  among checks that need the same information (the arguments alone, or the same read), a
+  caller error (`ValueError`) ranks before a per-value refusal (a per-VLAN call without its
+  VLAN also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a
+  family that verifies no digest), rule 1 coming first: an argument-only refusal
+  precedes a caller error that only a read can find, a call that is refused anyway not being
+  read for; a member a family does not support at all is refused and sends nothing. The rules order the checks a driver makes: a value it does not
   check is written as given, and a value outside an argument's declared type is outside the
   rules. The section no longer admits a mapping of a scope a family lacks, and no longer says
   stronger forms are expected. Every reference driver meets the rules for the checks it makes;
@@ -596,10 +598,10 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
-  name, addressing the group that carries it, else a new one; a name in the family's
-  identifier form is also accepted where the family has one and addresses the group of that
-  number, except where the family matches names against held descriptions first (released: no
-  meaning stated). Two exceptions: a family whose plane holds no description for a group, and
+  name, addressing the group that carries it, else a new one; where a family's groups carry
+  no description, the group's identifier; a name in the family's identifier form is also
+  accepted where the family has one, and how it is resolved differs among the reference
+  drivers (the proposal's Design delta (2026-12-03) (d)) (released: no meaning stated). Two exceptions: a family whose plane holds no description for a group, and
   whose identifier the caller chooses, refuses a name outside its identifier form per value;
   where the plane assigns the group id and holds no name, a free name is neither refused nor
   kept, the group is created under the assigned id and the driver states the loss.
@@ -619,7 +621,13 @@ their tags and PR history.
   are always concurrent or never; a group holding several virtual addresses reads back with its
   first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
   steering match or preferred uplink the family cannot express is refused per value; an
-  `L7Rule` category match with no counterpart in the family is refused per value. Text only;
+  `L7Rule` category match with no counterpart in the family is refused per value. Checks that
+  depend only on the arguments now say "before any request" (released: "before any write"):
+  `testprotocols.aaa_client:AaaClient.update_server` (an accounting port given with
+  *protocol* TACACS+), `testprotocols.models:InterfaceDhcpConfig` (a reserved range outside
+  the given bounds; bounds on a family with no pool-bounds setting),
+  `testprotocols.wan_connection:WanConnection.set_wan_connection` and
+  `testprotocols.models:WanConnectionConfig` (parts that contradict the mode). Text only;
   the signatures are unchanged. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; PR #112.

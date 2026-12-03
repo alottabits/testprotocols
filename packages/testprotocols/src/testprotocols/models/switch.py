@@ -243,10 +243,11 @@ class LinkAggregationGroup:
 
     *name* is the group's description, a free name: a write addresses the group that
     carries it, else creates one, the driver choosing its number where the plane numbers
-    groups. A name in the family's identifier form (a group number, an aggregate
-    interface's name) is also accepted where the family has one: it addresses the group of
-    that number, except on a family that matches a name against the held descriptions
-    first, where it addresses the group described by that text if one is held.
+    groups; where a family's groups carry no description, *name* is the group's identifier.
+    A name in the family's identifier form (a group number, an aggregate interface's name)
+    is also accepted where the family has one; the reference drivers differ in how such a
+    name is resolved (``docs/proposals/2026-12-02-harmonisation.md``, "Design delta
+    (2026-12-03)", (d)).
 
     Two exceptions. A family whose plane holds no description for a group, and whose
     identifier the caller chooses, refuses a name outside its identifier form per value
