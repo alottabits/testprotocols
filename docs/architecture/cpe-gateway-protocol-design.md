@@ -3006,8 +3006,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
     identification, a source that exists only on such hardware, or a documented
     check of the vendor's virtual-product names), elsewhere `None`; a device's
     own published manufacturer-OUI field is not derived from an address (the
-    proposal's Design delta (e)). Outcome on the five columns: a published OUI field on columns 1, 3
-    and 4; on column 5 the first Ethernet port's burned-in address, read-only,
+    proposal's Design delta (e)). Outcome on the five columns: a published
+    OUI field on columns 1, 3 and 4; on column 5 the first Ethernet port's
+    burned-in address, read-only,
     inferred, and only on the vendor's own boards, else `None`; `None` on
     column 2. `serial_number` is `None` on column 5 off the vendor's boards.
   - §6 "Bridge" and the record list: `BridgeConfig.stp_mode` uses
@@ -3016,5 +3017,40 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
     read `OFF` and send no spanning-tree option for `None`; columns 1 and 3,
     which have no spanning-tree parameter, refuse `OFF` per value and read
     `None`; column 4 refuses `create_bridge` whole.
+
+  No manifest Outcome or placement changes.
+- **2026-12-03 — delta: the other harmonisation items, as verified (P2, P10
+  and the rule alignments).** The same proposal and its `feat:` PR change
+  further lines of §8, which stand above as history. Each is a verification
+  outcome on the five reference drivers, not a new decision of this design.
+  - P10, `DeviceHealth.read_running_processes`: `ProcessInfo.cpu_time` is
+    `timedelta | None`. Column 2, whose service list carries no CPU time,
+    reports `None` for each row; the §8 line "no CPU time: zero" is
+    superseded. Two columns fill the time and two refuse the member, as
+    before.
+  - P2, `EventLogEntry.hostname`: a log line that carries no host reads
+    `""` on columns 2 and 5, which gave the device's own host name before
+    (the §8 column 2 line "each entry takes the board's `hostname`" is
+    superseded).
+  - `ImageSource.checksum_sha256`: 64 hexadecimal digits in either letter
+    case, compared lower-cased; any other text is a `ValueError` before any
+    request and before the per-value refusal of a checksum on a family that
+    verifies none.
+  - `InterfaceDhcp`: `DhcpMode.RELAY` with no relay targets is a `ValueError`
+    before any request on all five, before the per-value refusal of the relay
+    mode on the four that have none. The pool bounds' form and order, a
+    reserved range outside a given bound, and *network* or *gateway* given
+    alone are `ValueError` before any request; a bound outside the pool's
+    subnet is `ValueError` after the read of that subnet and before any
+    write. A given *network* and *gateway* are written as the pool on
+    columns 4 and 5; columns 1 to 3 serve the pool on the interface's own
+    subnet, accept that pair and refuse another per value.
+    `get_interface_dhcp` returns the pool's network and gateway in server
+    mode on all five: the pool's own subnet and router fields on columns 4
+    and 5, and on columns 1 to 3 the subnet and address of the interface the
+    pool serves.
+  - Every argument-only check precedes any request (the proposal's Design
+    delta (e)): among others the Wi-Fi band and the WAN prefix length are
+    read from the arguments before any device read.
 
   No manifest Outcome or placement changes.

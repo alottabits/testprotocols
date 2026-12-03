@@ -87,7 +87,9 @@ their tags and PR history.
   `update_server` (a protocol other than the held one) without `port` sets the new protocol's
   default port, not the held one; an entry changed to TACACS+ drops its accounting port, and
   an `acct_port` given for an entry that is TACACS+ after the call raises `ValueError`
-  (before any I/O in `add_server`, before any write in `update_server`). Migration: accept
+  (before any I/O in `add_server`; in `update_server` before any request where `protocol`
+  is given as TACACS+, otherwise after the read of the held protocol and before any write).
+  Migration: accept
   `protocol` and refuse one the device lacks; change `add_server`'s `port` to
   `int | None = None` and resolve `None` to the protocol's default port
   (`AaaProtocol.default_port`: 1812 for RADIUS, 49 for TACACS+), and return the resolved port
@@ -399,9 +401,9 @@ their tags and PR history.
   (`str | None = None`) — the first and last dynamic address; `None` keeps today's meaning, the
   whole interface subnet minus the reserved ranges, so no caller changes. Every reserved range
   must lie inside the bounds; a driver rejects a configuration whose range lies outside them
-  before any write, and a family with no pool-bounds setting rejects non-`None` bounds the same
-  way (`NotSupportedError` before any write); every existing `InterfaceDhcp` driver (the switch
-  and appliance archetypes' too) owes that refusal, never a silently ignored bound
+  before any request, and a family with no pool-bounds setting rejects non-`None` bounds the
+  same way (`NotSupportedError` before any request); every existing `InterfaceDhcp` driver
+  (the switch and appliance archetypes' too) owes that refusal, never a silently ignored bound
   (`SPLITS.md` 2026-10-20). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M25, M26; PR #101.
 - **field** `testprotocols.models.wifi:WifiMeshNode.backhaul_link` (`WifiMeshLink | None = None`)
   — each agent's wireless backhaul link where the family publishes it; `None` where it does not
@@ -572,24 +574,25 @@ their tags and PR history.
   caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
 - **behaviour** driver-facing rules, the order of a driver's checks —
-  `docs/archetypes/README.md`, "Driver-facing rules" (as the section first landed: "before any
-  write" for both rules): a check that depends only on the call's arguments comes before any
+  `docs/archetypes/README.md`, "Driver-facing rules", states the check order in four points
+  (as the section first landed: "before any write" for the rules "Per-value refusal" and
+  "Caller error"): a check that depends only on the call's arguments comes before any
   request, reads included; a check that depends on what the device holds (such as whether a
-  named entry is already held, the held value of the setting the write changes, or the
-  address or subnet an interface holds) follows the read it needs and comes before any write;
-  among checks that need the same information (the arguments alone, or the same read), a
-  caller error (`ValueError`) ranks before a per-value refusal (a per-VLAN call without its
-  VLAN also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a
-  family that verifies no digest), rule 1 coming first: an argument-only refusal
-  precedes a caller error that only a read can find, a call that is refused anyway not being
-  read for; a member a family does not support at all is refused and sends nothing. The rules order the checks a driver makes: a value it does not
-  check is written as given, and a value outside an argument's declared type is outside the
-  rules. The section no longer admits a mapping of a scope a family lacks, and no longer says
-  stronger forms are expected. Every reference driver meets the rules for the checks it makes;
-  the probes behind that, and what they do not show, are in the proposal's Design delta
-  (2026-12-03) (e). Migration: a driver orders its checks so. Text the proposal
-  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
-  and text"; Design delta (2026-12-03)), no proposal item id; PR #112.
+  named entry is already held, the held value of the setting the write changes, or the address
+  or subnet an interface holds) follows the read it needs and comes before any write; among
+  checks that need the same information (the arguments alone, or the same read), a caller error
+  (`ValueError`) ranks before a per-value refusal (a per-VLAN call without its VLAN also on a
+  family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a family that
+  verifies no digest), point 1 coming first: an argument-only refusal precedes a caller error
+  that only a read can find, a call that is refused anyway not being read for; a member a family
+  does not support at all is refused and sends nothing. The points order the checks a driver
+  makes: a value it does not check is written as given, and a value outside an argument's
+  declared type is outside them. The section no longer admits a mapping of a scope a family
+  lacks, and no longer says stronger forms are expected. Every reference driver meets the rules
+  for the checks it makes; the probes behind that, and what they do not show, are in the
+  proposal's Design delta (2026-12-03) (e). Migration: a driver orders its checks so. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR
+  ("Driver-facing rules and text"; Design delta (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:InterfaceDhcpConfig.relay_targets` — in `DhcpMode.RELAY` at
   least one relay target is required: `RELAY` with an empty list is a caller error,
   `ValueError` before any request (released: not stated; reference families refused it per
@@ -598,15 +601,16 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
-  name, addressing the group that carries it, else a new one; where a family's groups carry
-  no description, the group's identifier; a name in the family's identifier form is also
-  accepted where the family has one, and how it is resolved differs among the reference
-  drivers (the proposal's Design delta (2026-12-03) (d)) (released: no meaning stated). Two exceptions: a family whose plane holds no description for a group, and
-  whose identifier the caller chooses, refuses a name outside its identifier form per value;
-  where the plane assigns the group id and holds no name, a free name is neither refused nor
-  kept, the group is created under the assigned id and the driver states the loss.
-  Migration: a driver that refused a free name carries it as the group's description. Text the
-  proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
+  name, addressing the group that carries it, else a new one; where a family's groups carry no
+  description, the group's identifier; a name in the family's identifier form is also accepted
+  where the family has one, and how it is resolved differs among the reference drivers (the
+  proposal's Design delta (2026-12-03) (d)) (released: no meaning stated). Two exceptions: a
+  family whose plane holds no description for a group, and whose identifier the caller chooses,
+  refuses a name outside its identifier form per value; where the plane assigns the group id and
+  holds no name, a free name is neither refused nor kept, the group is created under the
+  assigned id and the driver states the loss. Migration: a driver that refused a free name
+  carries it as the group's description. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03) (d), the maintainer's decision), no proposal item id; PR #112.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
@@ -621,14 +625,16 @@ their tags and PR history.
   are always concurrent or never; a group holding several virtual addresses reads back with its
   first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
   steering match or preferred uplink the family cannot express is refused per value; an
-  `L7Rule` category match with no counterpart in the family is refused per value. Checks that
-  depend only on the arguments now say "before any request" (released: "before any write"):
-  `testprotocols.aaa_client:AaaClient.update_server` (an accounting port given with
-  *protocol* TACACS+), `testprotocols.models:InterfaceDhcpConfig` (a reserved range outside
-  the given bounds; bounds on a family with no pool-bounds setting),
-  `testprotocols.wan_connection:WanConnection.set_wan_connection` and
-  `testprotocols.models:WanConnectionConfig` (parts that contradict the mode). Text only;
-  the signatures are unchanged. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
+  `L7Rule` category match with no counterpart in the family is refused per value. One
+  sentence that has not been released, and that no row of this section states, says "before
+  any request" where it first landed with "before any write": a configuration whose parts
+  contradict its mode is rejected before any request
+  (`testprotocols.wan_connection:WanConnection.set_wan_connection` and
+  `testprotocols.models:WanConnectionConfig`). Text only; the signatures are unchanged.
+  Migration: a driver that mapped `PER_VLAN` to `GLOBAL` on a switch-wide-only product
+  refuses `PER_VLAN` per value, after the caller-error check; the other sentences state what
+  the reference drivers do, and a driver that differs aligns with the sentence. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; PR #112.
 

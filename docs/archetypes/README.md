@@ -273,20 +273,24 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Four rules every driver of a capability follows, beside the properties
-above ("Write outcome", "Acknowledged calls"). A member's docstring cites a
-rule by its name (`docs/archetypes/README.md`, "Per-value refusal") and
-states only what is particular to the member. The *plane* is the management
-interface the driver drives (a CLI, an API or a controller). The error
-names are the driver's own, its framework's or one it defines:
-`testprotocols` defines neither `NotSupportedError` nor the
+Four named rules every driver of a capability follows, beside the properties
+above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
+error", "Shared-object scope" and "Asynchronous read", the harmonisation
+proposal's rules i to iv. A member's docstring cites a rule by its name
+(`docs/archetypes/README.md`, "Per-value refusal") and states only what is
+particular to the member. The order in which a driver makes its checks is
+stated first, as the check order, points 1 to 4; the named rules refer to
+it. The *plane* is the management interface the driver drives (a CLI, an API
+or a controller). The error names are the driver's own, its framework's or
+one it defines: `testprotocols` defines neither `NotSupportedError` nor the
 no-acknowledgement error (`GAPS.md`, 2026-12-02). Every reference driver
-meets the rules for the checks it makes; what the verification shows, and
-what it does not, is recorded in the harmonisation proposal
-(`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)",
-(e)).
+meets the check order and the rules for the checks it makes; what the
+verification shows, and what it does not, is recorded in the harmonisation
+proposal (`docs/proposals/2026-12-02-harmonisation.md`, "Design delta
+(2026-12-03)", (e)).
 
-Four rules govern the checks a driver makes; the first three order them:
+The check order, in four points; the first three order the checks a driver
+makes:
 
 1. A check that depends only on the call's arguments comes before any
    request to the device, reads included.
@@ -296,23 +300,26 @@ Four rules govern the checks a driver makes; the first three order them:
    and comes before any write.
 3. Among checks that need the same information (the call's arguments
    alone, or the same read), a caller error (`ValueError`) ranks before a
-   per-value refusal. Rule 1 comes first: a refusal the arguments alone
+   per-value refusal. Point 1 comes first: a refusal the arguments alone
    decide precedes a caller error that only a read can find, since a call
    that is refused anyway is not read for.
 4. A member the family does not support at all is refused and sends
    nothing.
 
-The rules order checks; they do not make a driver check a value. A value a
-driver does not check is written to the device as given, and the device's
-answer is the outcome ("Acknowledged calls"). Text that no family could
-accept is a caller error; a value another family accepts and this one
-cannot express is a per-value refusal. A value outside the declared type of
-an argument (a plain string where the argument is typed as the enumeration
-itself) is outside the rules.
+The check order orders checks; it does not make a driver check a value. A
+value a driver does not check is written to the device as given, and the
+device's answer is the outcome ("Acknowledged calls"). Text that no family
+could accept is a caller error; a value another family accepts and this one
+cannot express is a per-value refusal. Where a reference driver refuses a
+malformed value per value, the kind of that refusal is not judged against
+this sentence: the count is in the harmonisation proposal's Design delta
+(2026-12-03), (e), under "The probes do not show". A value outside the
+declared type of an argument (a plain string where the argument is typed as
+the enumeration itself) is outside the check order and the rules.
 
 - **Per-value refusal.** Where a member's docstring says a value is refused
   per value, the driver raises the unsupported-capability error
-  (`NotSupportedError`) naming the value, in the order above: before any
+  (`NotSupportedError`) naming the value, in the check order: before any
   request where the value alone decides it, after the read it needs and
   before any write where what the device holds decides it. Where the
   docstring names another error for a value, that error is raised instead:
@@ -324,14 +331,14 @@ itself) is outside the rules.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
   targets) is a `ValueError` on every family that implements the member, in
-  the order above. It ranks before a per-value refusal of the same call
-  that needs the same information (rule 3): a per-VLAN call without its
-  VLAN is a `ValueError` also on a family that refuses the per-VLAN
-  scope, and a malformed SHA-256 digest (`ImageSource.checksum_sha256`) is
-  one even on a family that verifies no digest. Where the check needs a value read from the device (the pool
-  bounds of the deprecated `InterfaceDhcpConfig` form, checked against the
-  interface's subnet), it follows that read and comes before any write. A
-  family without the member refuses the member whole.
+  the check order. It ranks before a per-value refusal of the same call that
+  needs the same information (point 3): a per-VLAN call without its VLAN is
+  a `ValueError` also on a family that refuses the per-VLAN scope, and a
+  malformed SHA-256 digest (`ImageSource.checksum_sha256`) is one even on a
+  family that verifies no digest. Where the check needs a value read from
+  the device (the pool bounds of the deprecated `InterfaceDhcpConfig` form,
+  checked against the interface's subnet), it follows that read and comes
+  before any write. A family without the member refuses the member whole.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
   states the scope in its docstring (a `lossy:` line, or a note naming what

@@ -1347,8 +1347,9 @@ replaces the proposal's wording ("the family's identifier form; another name ref
 value").
 
 How an identifier-form name is resolved is not part of the contract sentence; the reference
-drivers differ, by archetype, and the docstring points here. Of the 15 reference drivers
-that implement `LinkAggregation.set_group` (two more refuse the member whole):
+drivers differ, by archetype, and the docstring points here. Of the 15 implementing driver
+modules (a module an L2 and an L3 column share counts once; two more refuse the member
+whole):
 
 - the name is the group's description where the family's groups carry one (four
   managed-switch drivers and six managed-router drivers);
@@ -1380,7 +1381,7 @@ among checks that need the same information (the arguments alone, or the same re
 caller error ranks before a per-value refusal, the first point coming before this one (an
 argument-only refusal precedes a caller error that only a read can find: a call that is
 refused anyway is not read for); a member a family does not support at all refuses and
-sends nothing. The rules order the checks a driver makes: a value a driver does not check is
+sends nothing. The points order the checks a driver makes: a value a driver does not check is
 written to the device as given; text no family could accept is a caller error, and a value
 another family accepts and this one cannot express is a per-value refusal; a value outside
 the declared type of an argument (a plain string where the argument is typed as the
@@ -1463,6 +1464,26 @@ Sentences written narrower than (b), with the reason:
   holds on the five appliance families.
 - **`LinkAggregationGroup.name`**: as (d), with its two stated exceptions.
 
+Other differences from the proposal's wording, each in the `feat:` PR's text:
+
+- **`testoperations.pairs`.** The proposal has "a writer renders an unrestricted side as
+  `any`". The docstring adds "or in the plane's own spelling where the plane spells it
+  otherwise", since some planes write an unrestricted side as an unset field or a value
+  of their own, and it states that `""` in the `PortForwardRule` ports is no port given.
+- **Four docstring sentences on checks that depend only on the arguments,** which the
+  proposal does not list, say "before any request" where they landed with "before any
+  write": `AaaClient.update_server` (an accounting port given with *protocol* TACACS+),
+  `InterfaceDhcpConfig` (a reserved range outside the given bounds; bounds on a family
+  with no pool-bounds setting), and `WanConnection.set_wan_connection` with
+  `WanConnectionConfig` (parts that contradict the mode). They follow from the first
+  point of the check order.
+- **The `GAPS.md` IPv6 entry** also names `PortMapping` (`src_cidr`, `internal_host`),
+  which the proposal's list of address-text fields does not carry.
+- **Delta (a), the bullet "The example `RELAY` with no relay targets is dropped",** is
+  reworded in place, the one edit of a record above: it said that on `VlanConfig` the
+  case is a per-value refusal on `main`; it now gives the reason, that every appliance
+  family refuses `RELAY` per value on `main` for want of a target field.
+
 Outcomes of the verification, recorded for the reference drivers (no contract change):
 
 - **`DeviceInfo.oui`.** The reference drivers report an `oui` from an address only where
@@ -1473,8 +1494,9 @@ Outcomes of the verification, recorded for the reference drivers (no contract ch
   (step 1) is not derived from an address and needs no such check. A reference column that
   is one hardware product line states that scope; a virtual image of the same operating
   system is outside it. A factory-written address label per slot is read as a step-3
-  burned-in source on one family, and a system bridge address its vendor does not call the
-  base, chassis or system MAC as step 3 on one family.
+  burned-in source on one family. On one family the address its vendor calls a system
+  bridge MAC address (the P1 evidence) is read as step 3 too: the term is read here as
+  naming neither the base nor the chassis address, so the driver marks it inferred.
 - **P1 evidence, router families.** The line "an address the vendor text calls base or
   chassis is published on 3 of 8" stands as the evidence read. The outcome: `oui` from the
   base or chassis address (step 2) on one router family, from an inferred burned-in source on
@@ -1486,4 +1508,11 @@ Outcomes of the verification, recorded for the reference drivers (no contract ch
   the controller-API device MAC is read on 6 columns, not 7. The managed-router and CPE
   gateway designs record the change as dated deltas.
 - **`InterfaceDhcpConfig.network` and `gateway`.** The write sentences of the docstring,
-  unreleased, now hold on every reference column that implements `InterfaceDhcp`.
+  unreleased, now hold on every reference column that implements `InterfaceDhcp`. So does
+  the read sentence of `get_interface_dhcp` (in server mode, the network and gateway of
+  the pool the device holds), on the 19 columns that implement the member: 15 read both
+  from the pool's own fields, and the 4 whose plane serves a pool only on the interface's
+  own subnet return that interface's subnet and address, the pair their write accepts.
+  Where a plane holds one of the two without the other, both read `None`. On one switch
+  column a pool written under a network other than the interface's is not found by the
+  read; the driver states it.

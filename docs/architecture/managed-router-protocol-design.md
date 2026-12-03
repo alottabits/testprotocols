@@ -5834,6 +5834,43 @@ charter operations).
     Design delta records the outcome.
 
   No §2 cell, manifest Outcome or placement changes; Status stays `verified`.
+- **2026-12-03 — delta: the other harmonisation items, as verified (P2, P5,
+  P10 and the rule alignments).** The same proposal and its `feat:` PR change
+  further lines of §8, which stand above as history. Each is a verification
+  outcome on the eight reference drivers, not a new decision of this design.
+  - P10, `DeviceHealth.read_running_processes`: `ProcessInfo.cpu_time` is
+    `timedelta | None`, so a process list that carries no CPU time is read,
+    each row with `None`. Two of the five families recorded above as refusing
+    the member return the list so; three keep refusing. This supersedes those
+    two families' "refused" lines, whose reason was a CPU time the family
+    prints in no published unit or not at all, the "refused before any I/O
+    on" five sentence of the shared outcome and, in the 2026-12-01
+    verification entry, the list of ten ✗ cells with its counts: of those
+    ten, the five `DeviceInfo.manufacturer` cells return `None` (the delta
+    above) and two of the five `read_running_processes` cells return the
+    list.
+  - P5, `RoutingRead`: `RouteOrigin.RIP` is read on all eight families,
+    `ISIS` on six and `AGGREGATE` on three. The eight per-family lines that
+    list RIP or IS-IS among the origins "read as UNKNOWN" are superseded for
+    those origins; an origin with no member still reads `UNKNOWN`, the loss
+    stated.
+  - P2, the sentinel fields: `EventLogEntry.hostname` is `""` on the four
+    families whose log line carries no host, where the driver gave the
+    device's configured host name before; a redundancy group holding several
+    virtual addresses reads back with its first, one family's driver aligned
+    to it; one family states the loss in its discard counters,
+    which it fills from the drops its interface read prints.
+    `GatewayRedundancy.set_group` with no virtual address writes a group
+    holding none on two families and is refused per value on six.
+  - Rule alignments: `DhcpMode.RELAY` with no relay targets is a `ValueError`
+    before any request on all eight; `SyslogConfig.set_syslog_servers` refuses a list past the
+    family's stated maximum per value, before any request, on the one family
+    that states one; `LinkAggregationGroup.name` is the group's description
+    on six families and its identifier on the two whose groups carry none
+    (the proposal's Design delta (d)); every argument-only check precedes
+    any request (the proposal's Design delta (e)).
+
+  No manifest Outcome or placement changes; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
