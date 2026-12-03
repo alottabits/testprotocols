@@ -430,3 +430,32 @@ def test_a_different_class_of_the_same_name_defined_locally_is_not_hidden(
     local = THINGS.replace('    port: str = ""\n', "")
     found = kinds(changes_between(tmp_path, moved_rule(local)))
     assert ("field-removed", "testprotocols.models:Rule.port") in found
+
+
+def test_a_reexport_of_a_class_the_base_already_had_elsewhere_is_still_a_removal(
+    tmp_path: Path,
+) -> None:
+    # Both modules define ``Rule`` in the base; the head drops one definition and imports
+    # the other, which is not the removed class moved.
+    both = base_files() | {f"{MODELS}/rules.py": RULE_ONLY}
+    base = tree(tmp_path / "base", both)
+    things = "from .rules import Rule\n\n\n" + MODE_ONLY
+    head = tree(tmp_path / "head", both | {f"{MODELS}/things.py": things})
+    changes = diff(read_surface(base), read_surface(head))
+    removed = [c for c in changes if c.classification == "removed-member"]
+    assert [c.file for c in removed] == [f"{MODELS}/things.py"]
+
+
+def test_a_class_imported_from_the_other_package_is_not_a_move(tmp_path: Path) -> None:
+    edits = {
+        f"{MODELS}/things.py": "from testoperations.rules import Rule\n\n\n" + MODE_ONLY,
+        "packages/testoperations/src/testoperations/rules.py": RULE_ONLY,
+    }
+    found = kinds(changes_between(tmp_path, edits))
+    assert ("removed-member", "testprotocols.models:Rule") in found
+    assert ("added-member", "testoperations.rules:Rule") in found
+
+
+def test_a_moved_class_is_not_reported_as_added(tmp_path: Path) -> None:
+    changes = changes_between(tmp_path, moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY))
+    assert changes == []

@@ -24,7 +24,15 @@ method is public only as ``__init__`` and ``__call__``). A symbol is listed once
 defining module; the package ``__init__`` modules that re-export it give it its other
 public paths, which a changelog entry may use. A symbol whose definition moved to another
 module of its package, and which its old module still imports by name, is the same symbol:
-it is compared with the released one, not reported removed and added.
+it is compared with the released one, not reported removed and added. Only a
+``from … import Name`` is followed: a star import is not, so a class moved behind
+``from .new import *`` is reported removed and added.
+
+Limitation: the public paths of a symbol are not compared between the two trees. Deleting
+a re-export, from a package ``__init__`` or from the old module of a moved class, is
+therefore not reported while the definition stays; a move followed by a later deletion of
+the old module's import is silent in both steps. A test that imports the released paths
+is the guard for them.
 
 Each difference head vs base gets one classification (``CLASSIFICATIONS``); an annotation
 change also gets a direction where it can be decided syntactically: a union superset is a
