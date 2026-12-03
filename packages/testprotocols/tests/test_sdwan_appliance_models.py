@@ -153,6 +153,13 @@ def test_syslog_role_and_server() -> None:
     assert SyslogRole.FLOWS in {r for r in SyslogRole}
 
 
+def test_syslog_records_reexported_from_the_appliance_module() -> None:
+    from testprotocols.models import syslog
+
+    assert (SyslogServer, SyslogRole) == (syslog.SyslogServer, syslog.SyslogRole)
+    assert SyslogServer.__module__ == "testprotocols.models.syslog"
+
+
 def test_threat_prevention_vocabularies() -> None:
     vocabularies = (
         IntrusionMode,

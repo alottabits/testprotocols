@@ -44,3 +44,18 @@ def test_device_archetypes_re_exported() -> None:
         "WlanClientDevice",
     }
     assert expected <= set(testprotocols.__all__)
+
+
+def test_syslog_records_defined_in_their_own_module() -> None:
+    """``SyslogServer`` and ``SyslogRole`` live in ``testprotocols.models.syslog`` and keep
+    every released import path (``SPLITS.md``)."""
+    import testprotocols.models
+    import testprotocols.models.sdwan_appliance
+    from testprotocols.models.syslog import SyslogRole, SyslogServer
+
+    assert SyslogServer is testprotocols.models.sdwan_appliance.SyslogServer
+    assert SyslogServer is testprotocols.models.SyslogServer
+    assert SyslogRole is testprotocols.models.sdwan_appliance.SyslogRole
+    assert SyslogRole is testprotocols.models.SyslogRole
+    assert SyslogServer.__module__ == "testprotocols.models.syslog"
+    assert SyslogRole.__module__ == "testprotocols.models.syslog"

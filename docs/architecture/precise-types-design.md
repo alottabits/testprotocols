@@ -85,9 +85,10 @@ to `T | None` at once, without a deprecation period. Both conditions must hold: 
 family reports no value for the field (so a driver for it can only invent one), and
 neither a twin field (C3) nor a rename-then-reclaim keeps the released form usable (a
 twin would leave the released field required and still unfillable). The change is
-recorded under *Breaking for driver authors* with its migration line. The one instance:
-`WifiRadioStats.tx_retries` and `tx_failed` (`int` to `int | None`). TR-181 gives retry
-counters per SSID, not per radio; Wi-Fi Data Elements has no radio counters (checked
+recorded under *Breaking for driver authors* with its migration line. There are two
+instances. The first: `WifiRadioStats.tx_retries` and `tx_failed` (`int` to
+`int | None`). TR-181 gives retry counters per SSID, not per radio; Wi-Fi Data Elements
+has no radio counters (checked
 against TR-181 Issue 2 Amendment 21, data model `Device:2.21`, file
 `tr-181-2-21-0-usp-full.xml` at `https://usp-data-models.broadband-forum.org/`):
 `Device.WiFi.SSID.{i}.Stats.` holds `RetransCount`, `FailedRetransCount`, `RetryCount`
@@ -101,7 +102,13 @@ retries reported per station (`...Radio.{i}.BSS.{i}.STA.{i}.RetransCount`). One
 reviewed access-point family gives no retries and another no radio counters
 (`precise-types-families.md`, "Wi-Fi"). The released `int` therefore forces a driver for
 those families to report `0`, a false fact, and a twin field would keep that required
-`int` for the whole period, which is the defect itself.
+`int` for the whole period, which is the defect itself. The second: `ProcessInfo.cpu_time`
+(`timedelta` to `timedelta | None`; proposal `docs/proposals/2026-12-02-harmonisation.md`
+P10). Two reviewed router families print a process list with a process id and no CPU time
+(none, or a run time in ticks of no published length), so the released required
+`timedelta` leaves their drivers unable to return the list at all, and a twin field would
+keep that required `timedelta` beside it, still unfillable. `ProcessInfo.pid` stays `int`:
+no reviewed family prints a process row without a process id.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a

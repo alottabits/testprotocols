@@ -155,8 +155,6 @@ from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     StaticRoute,
     SteeringScope,
-    SyslogRole,
-    SyslogServer,
     ThreatCategory,
     TrafficMatch,
     UplinkSelectionRule,
@@ -219,6 +217,7 @@ from testprotocols.models.switch_routing import (
     RedundancyRole,
     RoutedInterface,
 )
+from testprotocols.models.syslog import SyslogRole, SyslogServer
 from testprotocols.models.tr069 import AcsConfig, CpeConnectionStatus
 from testprotocols.models.traffic import (
     IperfProcess,

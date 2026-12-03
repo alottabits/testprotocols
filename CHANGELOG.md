@@ -183,6 +183,14 @@ their tags and PR history.
   has no zones), and keep `create_zone`, delegating to it, until its removal.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M53; PR #66.
+- **field** `testprotocols.models:ProcessInfo.cpu_time` — now `timedelta | None` (released:
+  `timedelta`), still required and in its released position; `None` where the family prints no
+  CPU time for the process, never `0` as a stand-in; `pid` stays `int`. A reader now sees
+  `timedelta | None`. A type change of a released field with no deprecation period, under the
+  no-period exception (`docs/architecture/precise-types-design.md`): a family that prints a
+  process list without a CPU time could not return the list at all. Migration: readers check
+  for `None`; a driver that fills the field keeps conforming.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P10; PR #112.
 
 #### Added
 
@@ -324,6 +332,21 @@ their tags and PR history.
   given and keeps deriving the pool from the interface's address while they are absent.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M62; PR #66.
+- **field** `testprotocols.models:Telemetry.boot_time` — `datetime | None = None`, after the
+  released fields: the time the device last booted, timezone-aware, where the plane publishes
+  one, else `None`. `uptime_seconds` stays the duration where the plane publishes one; a driver
+  fills whichever the plane gives, and never computes one from the other with its own clock.
+  Migration: none; a driver whose plane publishes a boot time fills it.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P3; PR #112.
+- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — `"isis"`,
+  `"rip"` and `"aggregate"`; `AGGREGATE` is a route the device itself originates as the summary
+  of more specific routes it holds, whatever protocol then advertises it. The docstring states
+  the vocabulary rule in place of "`ISIS` / `RIP` grow on evidence": a member is admitted where
+  families of at least two vendors, in at least two archetype sets, print it, and it names a
+  routing protocol or a route kind (`CONNECTED` and `LOCAL` are route kinds), not the source the
+  forwarding table took the route from. Producers are unchanged: `UNKNOWN` stays valid for
+  every route. Migration: none for drivers; see *Consumer action*.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
 
 #### Changed
 
@@ -491,6 +514,12 @@ their tags and PR history.
   composes `RoutingRead` too. Text only; the signatures are unchanged. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR ("Driver-facing rules
   and text"), no proposal item id; PR #110.
+- **models** `testprotocols.models.syslog:SyslogServer`, `SyslogRole` — defined in the new
+  module `testprotocols.models.syslog` (released: `testprotocols.models.sdwan_appliance`), and
+  re-exported, unchanged, from `testprotocols.models.sdwan_appliance` and `testprotocols.models`,
+  so every released import keeps working; no field changes (`SPLITS.md` 2026-12-03). Migration:
+  none.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P9; PR #112.
 
 #### Deprecated
 
@@ -712,6 +741,10 @@ their tags and PR history.
   documented unsupported case catches the test framework's `NotSupportedError` there, the
   exception the contract documents; `testprotocols` defines neither exception. no proposal;
   design `docs/architecture/cpe-gateway-protocol-design.md` M33, M24; PR #101.
+- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — a reader that
+  matches `RouteOrigin` exhaustively handles the three new members, which a type checker reports
+  as unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
 
 ### testoperations
 

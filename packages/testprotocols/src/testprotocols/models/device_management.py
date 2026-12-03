@@ -47,11 +47,15 @@ class MemoryUtilization:
 class ProcessInfo:
     """One running process: its *pid*, controlling terminal (*tty*, ``None`` when it has
     none), the CPU time it has used (*cpu_time*, whole seconds, not negative) and its
-    *command*."""
+    *command*.
+
+    *cpu_time* is ``None`` where the family prints no CPU time for the process, never ``0``
+    as a stand-in.
+    """
 
     pid: int
     tty: str | None
-    cpu_time: timedelta
+    cpu_time: timedelta | None
     command: str
 
 

@@ -23,6 +23,23 @@ def test_route_origin_and_backcompat() -> None:
     assert e2.origin == "static"
 
 
+def test_route_origin_names_isis_rip_and_aggregate() -> None:
+    from testprotocols.models.wan_edge import RouteOrigin
+
+    assert_str_value(RouteOrigin.ISIS, "isis")
+    assert_str_value(RouteOrigin.RIP, "rip")
+    assert_str_value(RouteOrigin.AGGREGATE, "aggregate")
+    # the released members keep their values
+    assert [m.value for m in RouteOrigin][:6] == [
+        "unknown",
+        "static",
+        "connected",
+        "ospf",
+        "bgp",
+        "local",
+    ]
+
+
 def test_switch_routing_enums() -> None:
     from testprotocols.models.switch_routing import (
         InterfaceMode,

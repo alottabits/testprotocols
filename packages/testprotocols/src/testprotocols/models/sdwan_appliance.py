@@ -21,6 +21,11 @@ from enum import StrEnum
 
 from testprotocols.models.ports import PortRange
 
+# Syslog destinations: defined in ``testprotocols.models.syslog``, re-exported here unchanged
+# so every released import keeps working (``SPLITS.md``).
+from testprotocols.models.syslog import SyslogRole as SyslogRole
+from testprotocols.models.syslog import SyslogServer as SyslogServer
+
 
 class RuleAction(StrEnum):
     """Action a firewall rule takes on a match."""
@@ -484,31 +489,6 @@ class UplinkStatus:
     gateway: str = ""
     public_ip: str = ""
     primary_dns: str = ""
-
-
-# --- Syslog destinations ---
-
-
-class SyslogRole(StrEnum):
-    """Category of log a syslog destination receives."""
-
-    EVENT_LOG = "event_log"
-    FLOWS = "flows"
-    SECURITY = "security"
-    URLS = "urls"
-
-
-@dataclass
-class SyslogServer:
-    """A syslog destination and the log roles it receives.
-
-    A family whose plane holds no port setting refuses a *port* other than the one it
-    sends to per value (``docs/archetypes/README.md``, "Per-value refusal").
-    """
-
-    host: str
-    port: int = 514
-    roles: list[SyslogRole] = field(default_factory=list[SyslogRole])
 
 
 # --- Threat prevention (IDS / IPS + malware) ---

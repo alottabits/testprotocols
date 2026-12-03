@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.sdwan_appliance import SyslogServer
+from testprotocols.models.syslog import SyslogServer
 
 
 @runtime_checkable
