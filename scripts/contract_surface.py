@@ -22,7 +22,9 @@ The surface (CONTRIBUTING.md, "The contract checks"):
 A module, class, function or member whose name starts with ``_`` is private (a dunder
 method is public only as ``__init__`` and ``__call__``). A symbol is listed once, at its
 defining module; the package ``__init__`` modules that re-export it give it its other
-public paths, which a changelog entry may use.
+public paths, which a changelog entry may use. A symbol whose definition moved to another
+module of its package, and which its old module still imports by name, is the same symbol:
+it is compared with the released one, not reported removed and added.
 
 Each difference head vs base gets one classification (``CLASSIFICATIONS``); an annotation
 change also gets a direction where it can be decided syntactically: a union superset is a
@@ -198,12 +200,23 @@ class Symbol:
 class Surface:
     root: Path
     symbols: dict[str, Symbol]
+    # ``module -> name -> source module`` for each module-level ``from … import name`` of
+    # every module: how a name a module no longer defines resolves (``moved_to``).
+    imports: dict[str, dict[str, str]] = field(default_factory=lambda: dict[str, dict[str, str]]())
 
     def enum_names(self) -> set[str]:
         return {s.name for s in self.symbols.values() if s.kind == "enum"}
 
     def by_name(self, name: str) -> list[Symbol]:
         return [s for s in self.symbols.values() if s.name == name]
+
+    def moved_to(self, base: Symbol) -> Symbol | None:
+        """The symbol *base*'s module imports under *base*'s name, defined elsewhere in its
+        package: a class moved to another module and re-exported from its old one."""
+        if base.key in self.symbols:
+            return None
+        sym = _resolve(self.symbols, self.imports, base.module, base.name)
+        return sym if sym is not None and sym.package == base.package else None
 
 
 def _text(node: ast.expr | None) -> str | None:
@@ -467,8 +480,9 @@ def _module_public(module: str) -> bool:
 def _reexports(module: str, is_package: bool, tree: ast.Module) -> dict[str, str]:
     """``name -> source module`` for each ``from … import name`` at module level.
 
-    Read for package ``__init__`` modules only: a name a package imports is a public path
-    of the symbol; a name an ordinary module imports is a dependency.
+    A name a package ``__init__`` imports is a public path of the symbol; a name an ordinary
+    module imports is a dependency, read only to follow a symbol that moved out of it
+    (``Surface.moved_to``).
     """
     out: dict[str, str] = {}
     for stmt in tree.body:
@@ -490,11 +504,13 @@ def read_surface(root: Path) -> Surface:
     """The public contract surface of the tree at *root*."""
     symbols: dict[str, Symbol] = {}
     exports: dict[str, dict[str, str]] = {}
+    imports: dict[str, dict[str, str]] = {}
     for package in PACKAGES:
         for module, path in _modules(root, package):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            imports[module] = _reexports(module, path.name == "__init__.py", tree)
             if path.name == "__init__.py":
-                exports[module] = _reexports(module, True, tree)
+                exports[module] = imports[module]
             if not _module_public(module):
                 continue
             file = path.relative_to(root).as_posix()
@@ -542,24 +558,34 @@ def read_surface(root: Path) -> Surface:
     for key, sym in list(symbols.items()):
         if sym.target is not None and (sym.package, sym.target) not in classes:
             del symbols[key]  # ``x = y`` that names no class of the package is not an alias
-    _add_reexport_paths(symbols, exports)
-    return Surface(root, symbols)
+    _add_reexport_paths(symbols, exports, imports)
+    return Surface(root, symbols, imports)
 
 
-def _add_reexport_paths(symbols: dict[str, Symbol], exports: dict[str, dict[str, str]]) -> None:
-    def resolve(module: str, name: str, depth: int = 0) -> Symbol | None:
+def _resolve(
+    symbols: dict[str, Symbol], imports: dict[str, dict[str, str]], module: str, name: str
+) -> Symbol | None:
+    """The symbol *name* names in *module*, following ``from … import`` up to 8 steps."""
+    for _ in range(9):
         if f"{module}:{name}" in symbols:
             return symbols[f"{module}:{name}"]
-        source = exports.get(module, {}).get(name)
-        if source is None or depth > 8:
+        source = imports.get(module, {}).get(name)
+        if source is None:
             return None
-        return resolve(source, name, depth + 1)
+        module = source
+    return None
 
+
+def _add_reexport_paths(
+    symbols: dict[str, Symbol],
+    exports: dict[str, dict[str, str]],
+    imports: dict[str, dict[str, str]],
+) -> None:
     for module, names in exports.items():
         if not _module_public(module):
             continue
         for name in names:
-            sym = resolve(module, name)
+            sym = _resolve(symbols, imports, module, name)
             if sym is not None:
                 sym.paths.add(module)
 
@@ -1120,15 +1146,23 @@ def _diff_class_alias(base: Symbol, alias: Symbol, head: Surface) -> Iterator[Ch
 def diff(base: Surface, head: Surface) -> list[Change]:
     """Every difference of *head* against *base*, ordered by file and line."""
     changes: list[Change] = []
+    moved: set[str] = set()
     for key, sym in base.symbols.items():
-        if key not in head.symbols:
-            changes.append(
-                _change(
-                    "removed-member", sym, None, f"{sym.kind} removed", sym.line, owner="callable"
-                )
-            )
+        if key in head.symbols:
+            continue
+        target = head.moved_to(sym)
+        if target is not None and target.key not in base.symbols:
+            # Moved to another module and re-exported from its old one: the same symbol.
+            moved.add(target.key)
+            changes.extend(_diff_symbol(sym, target))
+            continue
+        changes.append(
+            _change("removed-member", sym, None, f"{sym.kind} removed", sym.line, owner="callable")
+        )
     for key, sym in head.symbols.items():
         old = base.symbols.get(key)
+        if key in moved:
+            continue
         if old is None:
             changes.append(
                 _change("added-member", sym, None, f"new {sym.kind}", sym.line, owner="callable")
