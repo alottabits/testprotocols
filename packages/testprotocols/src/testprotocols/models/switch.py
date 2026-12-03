@@ -201,7 +201,12 @@ class BindingSource(StrEnum):
 
 @dataclass
 class SwitchPort:
-    """A switchport — the first-class object of a switch."""
+    """A switchport — the first-class object of a switch.
+
+    A family that cannot isolate a port refuses ``isolated=True`` per value, and a family
+    with no voice VLAN on a port refuses a ``voice_vlan`` the same way
+    (``docs/archetypes/README.md``, "Per-value refusal").
+    """
 
     name: str
     mode: PortMode
@@ -397,7 +402,10 @@ class QosRule:
     filled, else ``match``.
 
     The driver maps the selection to its product's QoS classifier; ``dscp`` and
-    ``cos`` are the resulting mark values.
+    ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
+    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane
+    stores no rule name, a written *name* is dropped, the driver states the loss, and
+    the read names each rule by its position.
     """
 
     name: str

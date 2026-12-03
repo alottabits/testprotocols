@@ -861,6 +861,11 @@ input to refuse. The entry's trigger and design notes stand
 (`docs/architecture/l3-switch-protocol-design.md`, "Verification record (2026-10-29)",
 findings).
 
+**Update (2026-12-02, the harmonisation proposal):** the entry stands. No member of the
+four archetype sets the review compared takes a VRF (only the read field `RouteEntry.vrf`
+names one), so there is no multi-VRF shape to harmonise; the trigger and design notes are
+unchanged (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
+
 ---
 
 ## 2026-06-14 — `Vxlan` / EVPN fabric [priority: low–medium]
@@ -1439,6 +1444,12 @@ Implemented section).
 - A plugin-local capability in the consumer, never a commons method.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M17.
 
+**Update (2026-12-02, the harmonisation proposal, P5):** the entry stands. The proposal
+grows `RouteOrigin` only by a routing protocol or route kind that families of at least two
+vendors in at least two archetype sets print; EIGRP is printed by one vendor's families,
+so it gets no member (`docs/proposals/2026-12-02-harmonisation.md`, P5 and "Not
+proposed").
+
 ---
 
 ## 2026-09-28 — `CarrierEthernet` (EVC) for carrier Metro-Ethernet switches [priority: low]
@@ -1729,6 +1740,13 @@ design does for members below its majority threshold.
 ("Verification record (2026-10-23)", unsupported cells, column 1 and column 2 corrections);
 `docs/architecture/cpe-gateway-protocol-design.md` (§6, the tier threshold).
 
+**Update (2026-12-02, the harmonisation proposal):** the review this entry's trigger names
+left the member and its placement unchanged (`docs/proposals/2026-12-02-harmonisation.md`,
+"Not proposed"). The member's docstring already states the best-effort reading (an
+approximation from observed clients, with no expiry or binding state, or
+unsupported-capability). The trigger left is the first test that needs lease expiry
+rather than client presence.
+
 ---
 
 ## 2026-10-24 — `PortStatusEntry` error and discard counters: `0` where a family publishes none [priority: low]
@@ -1782,3 +1800,66 @@ of `RadiusClient` or a sibling read is for the harmonisation review.
 `models/radius.py`; `docs/architecture/l2-switch-protocol-design.md` ("Verification record
 (2026-10-24)", unsupported cells and findings); the 2026-06-15 per-port RADIUS-server
 selection entry above.
+
+**Update (2026-12-02, the harmonisation proposal):** the entry stands: the review adds no
+status read, as a member of `AaaClient` (which `RadiusClient` now names) or as a sibling
+read (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed"). The proposal's sentence
+that the docstring says what raises (a periodic probe status is not an on-demand test) was
+dropped by the maintainer's decision of 2026-12-02, because the managed-router design on
+`main` admits a periodic status as a stated loss (the proposal's "Design delta
+(2026-12-03)", (c)).
+
+---
+
+## 2026-12-02 — IPv6 in the released address-text fields [priority: low]
+
+**Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`,
+"Driver-facing rules and text"). The released address-text fields carry no
+address-family field: `src_cidr` and `dst_cidr` on `FirewallRule`, `NatRule` (and its
+translated addresses), `SwitchAclRule`, `L3Rule` and `FlowMatch`; `lan_ip`, `public_ip` and
+`allowed_remote_cidrs` on `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule` and
+`NatInboundAllow`. The records do not state one rule for it: `FirewallRule` says the address
+family is not a contract dimension and is inferred from each rule's CIDR fields; the other
+records say nothing about it. The reviewed families differ: some write
+an IPv6 value into these fields, others refuse it per value (`docs/archetypes/README.md`,
+"Per-value refusal").
+
+**Trigger to act:** a consumer test that needs an IPv6 value in one of these fields.
+
+**Out of scope right now because:** no consumer test has needed one, and the review
+compared shapes the four archetype sets already carry; choosing the form now would guess
+at a contract change.
+
+**Design notes (when picked up):** an `address_family` selector on the record, or typed
+address fields in place of the text; which one is decided when a consumer test needs IPv6
+on one of these members. A typed field follows the deprecation shapes of
+`docs/architecture/precise-types-design.md` (widen, then narrow).
+
+**Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`), `models/switch.py`
+(`SwitchAclRule`), `models/sdwan_appliance.py` (`L3Rule`, `FlowMatch`, `PortForwardRule`,
+`OneToOneNatRule`, `OneToManyNatRule`, `NatInboundAllow`);
+`access_lists.py` (`AccessLists` closes a list in each address family the binding
+filters); the 2026-10-05 precise-types entry above.
+
+---
+
+## 2026-12-02 — `NotSupportedError` and the no-acknowledgement error: named by the contracts, defined by no package [priority: low]
+
+**Signal:** the harmonisation proposal ("Not proposed"). Protocol docstrings name
+`NotSupportedError`, the unsupported-capability error; `docs/archetypes/README.md`
+("Driver-facing rules") and the CPE gateway design document also name the driver's
+no-acknowledgement error. `testprotocols` defines neither, so each driver raises its own:
+its framework's error, or one it defines.
+
+**Trigger to act:** a consumer that needs to catch either error without depending on a
+driver framework.
+
+**Out of scope right now because:** the harmonisation review compared the shapes of
+shared concepts; defining the two errors adds public symbols, a contract addition for its
+own proposal.
+
+**Design notes (when picked up):** two public exception classes in `testprotocols`, which
+drivers raise or subclass; decided in their own proposal.
+
+**Cross-references:** `docs/archetypes/README.md` ("Driver-facing rules", "Acknowledged
+calls"); `docs/proposals/2026-12-02-harmonisation.md` ("Not proposed").

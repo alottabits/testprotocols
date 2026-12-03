@@ -271,6 +271,52 @@ entries of that file, since a record with its gaps is one decision. No
 takes the archetype reviewer, with the Verification record set below; its
 question 5 reads the `GAPS.md` entries as part of the record.
 
+## Driver-facing rules
+
+Four rules every driver of a capability follows, beside the properties
+above ("Write outcome", "Acknowledged calls"). A member's docstring cites a
+rule by its name (`docs/archetypes/README.md`, "Per-value refusal") and
+states only what is particular to the member. The *plane* is the management
+interface the driver drives (a CLI, an API or a controller). The error
+names are the driver's own, its framework's or one it defines:
+`testprotocols` defines neither `NotSupportedError` nor the
+no-acknowledgement error (`GAPS.md`, 2026-12-02). The rules are worded as
+the reference drivers meet them today. The harmonisation proposal's stronger
+forms are expected with its `feat:` PR
+(`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)").
+
+- **Per-value refusal.** Where a member's docstring says a value is refused
+  per value, the driver raises the unsupported-capability error
+  (`NotSupportedError`) naming the value, before any write. Where the
+  docstring names another error for a value, that error is raised instead:
+  a storm-control unit the driver cannot honour is a `ValueError`
+  (`StormControlConfig`), and so is a channel, width, power or mode the
+  radio does not support (the `WifiRadio` setters). For a loss of
+  precision, see the verification question "Faithful mapping and precise
+  types" below.
+- **Caller error.** A scope or mode whose required argument is missing
+  (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
+  any write, on a family that has the scope or mode, unless the same call
+  is first refused per value for another argument. On a family that lacks
+  the scope or mode, the call is refused per value or raises the
+  `ValueError`, whichever the driver checks first (or is mapped, where the
+  member's docstring admits a mapping, as
+  `FirstHopSecurity.set_dhcp_snooping` does); a family without the member
+  refuses the member whole.
+- **Shared-object scope.** On a controller-managed plane a write applies to
+  the object the family shares (a network, a site, a profile); the driver
+  states the scope in its docstring (a `lossy:` line, or a note naming what
+  is partial), and the write is never graded unsupported for that reason.
+- **Asynchronous read.** A read the plane computes asynchronously returns
+  the completed result, or raises the no-acknowledgement error, the failure
+  "Acknowledged calls" requires when a published acknowledgement is
+  missing. The driver does not wait inside the read for the computation to
+  complete: a wait belongs to `testoperations`, as it does after a write
+  ("Write outcome"). A member whose own signature or docstring gives it a
+  duration (a wait, a timeout or a measurement window, as `WifiRf.scan` and
+  `SiteToSiteVpn.get_vpn_path_metrics` do) is not such a read: it takes
+  that duration.
+
 ## What the archetype reviewer asks
 
 The reviewer answers one set per stage, in order, with the response format and

@@ -137,6 +137,8 @@ class L2Switch(BaseDeviceProtocol, Protocol):
     switch_qos: SwitchQos                # new — QoS rule list + DSCP→CoS map
     syslog: SyslogConfig                 # reuse-as-is — remote logging destinations
     ntp: NtpConfig                       # new — NTP server config (small/generic, the time-sync sibling of syslog)
+    placement: PlacementPorts            # composed after this review — the ports a testbed may re-VLAN to place a client
+    info: DeviceInfo                     # composed after this review — inventory identity (hardware model)
 
 register_device_type("managed_switch_l2", L2Switch)
 ```
@@ -874,7 +876,7 @@ the Open API reference 6.2.0 (above); `SpanningTree.get_mode` and `get_port_stat
 - `SyslogServer` roles are not carried (Catalyst 9200L, Juniper EX2300, Arista CCS-720D); one server only (TP-Link Omada SG3452P); the network call is family-deprecated (Meraki MS225).
 - Write scope: network objects (Meraki MS225: 15 members), site objects (TP-Link Omada SG3452P: seven capabilities), and on-box named objects shared between ports (Catalyst 9200L, Juniper EX2300, Arista CCS-720D); each written with the sharing stated, none graded unsupported.
 
-**Migration already announced (0.13.0, removal 2027-04-15).** A consumer pinned below
+**Migration already announced (0.13.0, earliest removal 2027-04-15).** A consumer pinned below
 0.13.0 already faces `QosRule.match` → `classifier` (at removal `match` goes and
 `classifier` becomes required). The findings propose that a harmonisation change land
 beside this migration, so a consumer migrates once; its deprecation period is set by that

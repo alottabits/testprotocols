@@ -67,5 +67,11 @@ class Router(Protocol):
         ...
 
     def get_routing_table(self) -> list[RouteEntry]:
-        """Return the current routing table as a list of RouteEntry records."""
+        """Return the current routing table as a list of RouteEntry records.
+
+        Where the plane publishes no routing table (RIB), the read returns the routes it
+        does publish (configured routes and subnets, the routes an interface reports, or
+        an overlay route table's view of the device), and the driver states what the
+        read leaves out.
+        """
         ...

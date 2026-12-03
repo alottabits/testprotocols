@@ -1222,3 +1222,125 @@ Unchanged. The `set_group` write rule adds no new member and no window: a group 
 - N2 (P2): the Neutrality evidence now says Cisco IOS-XE fills the discard counters from drops without a stated loss, while Junos OS and RouterOS state one. Adding that driver's `lossy:` line to the alignments under "Reference implementations" would make the three consistent.
 - N3 (P1): the example `Permanent_HWaddr` is a public vendor-document value and is fine inside Neutrality evidence. Citing only its OUI block (`00-09-0F`) would carry the same evidence without a full device address.
 - N4 (release): the continuation line at `:891` ("with no relay targets, …") is not indented under its bullet. It renders the same, but the indentation keeps the list's source tidy.
+
+## Design delta (2026-12-03)
+
+Records only: no item's signature, model or placement changes. This records the `fix:` PR's
+departures from "Driver-facing rules and text" (PR #110), per `docs/proposals/README.md`
+("After the review"), at its review's condition C1. For the `fix:` and `feat:` PRs, the
+wording below supersedes the earlier wording it names. The accepted text above, its review
+copies and the Outcome stand as they are.
+
+The proposal's test is unchanged. A sentence the reference drivers meet only after a corpus
+alignment goes in the `feat:` PR, with that alignment. Every alignment named in (b) joins
+"Reference implementations and verification" and binds the `feat:` PR in the same way as the
+alignments listed there.
+
+### (a) The four rules as they land
+
+The rules are in `docs/archetypes/README.md`, "Driver-facing rules".
+
+- **Per-value refusal** (proposal rule i). The rule as landed reads: "Where a member's
+  docstring says a value is refused per value, the driver raises the unsupported-capability
+  error (`NotSupportedError`) naming the value, before any write. Where the docstring names
+  another error for a value, that error is raised instead." The changes from the proposal,
+  with the reason for each:
+  - **"Before any write", not "before any request".** Three gateway families and one router
+    family read the device first, then refuse a value that did not need the read.
+  - **The rule says what "refused per value" means where a docstring uses it,** not that every
+    value a plane cannot express is refused. One switch family, two router families and two
+    appliance families do not refuse such a value today; see (b).
+  - **Another error may be named.** `main` names `ValueError` for a storm-control unit
+    (`StormControlConfig`) and for the `WifiRadio` setters, and the rule follows those
+    docstrings.
+  - **"A driver never approximates silently" and "a stated loss of precision is admitted only
+    where the design text names it" are not added.** The rule points at the existing
+    verification question "Faithful mapping and precise types" instead. One switch family
+    and two router families do not yet state a loss they make. The switch and SD-WAN
+    appliance designs count their drivers' losses but do not name them.
+- **Caller error** (rule ii). The rule as landed reads: "a `ValueError`, raised before any
+  write, on a family that has the scope or mode, unless the same call is first refused per
+  value for another argument." On a family that lacks the scope or mode, the call is refused
+  per value or raises the `ValueError`, whichever the driver checks first, or is mapped where
+  the member's docstring admits a mapping. A family without the member refuses the member
+  whole.
+  - **Why not "on every family, before any request".** In the switch set, two families
+    refuse the per-VLAN scope per value whatever the VLAN. One family reads the device before
+    the `ValueError`, and one refuses another argument first. Two families lack DHCP
+    snooping, and three lack ARP inspection. In the gateway set, one family raises the
+    `ValueError` for a WAN mode it lacks before its per-value refusal.
+  - **The example "`RELAY` with no relay targets" is dropped.** On `VlanConfig` it is a
+    per-value refusal on `main`, and P4 changes it. "A unit the model forbids" became rule i's
+    `StormControlConfig` example.
+- **Shared-object scope** (rule iii). As the proposal words it, and it says where the scope is
+  stated: in the driver's docstring, as a `lossy:` line or a note naming what is partial.
+- **Asynchronous read** (rule iv). "A driver never waits" becomes "does not wait inside the
+  read for the computation to complete". A member whose own signature or docstring gives it a
+  duration is exempt (`WifiRf.scan`, `SiteToSiteVpn.get_vpn_path_metrics`). Five of eight
+  router families measure a forward window on the second, and the managed-router design on
+  `main` accepts that. This needs no alignment.
+
+The section's introduction says that the stronger forms are expected with the `feat:` PR.
+
+### (b) Sentences withheld for the `feat:` PR, and the alignment each needs
+
+| Sentence (proposal wording, or the stronger form) | Alignment that lands first |
+| --- | --- |
+| Rule i: refused "before any request" | three gateway families and one router family check the value before their device read |
+| Rule i: every value the plane cannot express is refused per value | one switch family refuses a voice VLAN on a non-access port; two router families map or refuse an application category; two appliance families check a steering rule's match text before the write |
+| Rule i: "a driver never approximates silently: it states each loss of precision" | one switch family and two router families refuse or state the loss they make today (the same three as the row above) |
+| Rule i: a stated loss is admitted only where the design text names it | the switch and SD-WAN appliance designs name their drivers' losses (design text, not corpus) |
+| Rule ii: a `ValueError` on every family, before any request; the proposal's ordering sentence | two switch families check a missing VLAN before their scope refusal; one switch family checks before its device read; one switch family checks the VLAN before refusing another argument (one gateway family already raises first) |
+| Rule ii: `RELAY` with no relay targets is a `ValueError` on every family | `InterfaceDhcpConfig`: a sentence that targets are required in `RELAY`, and the four families that do not raise `ValueError` align (one switch family refuses per value; one switch family and two router families write a relay with no target). `VlanConfig`: P4 |
+| `L7Rule`: rule i | one appliance family maps or refuses a category match instead of writing the neutral word |
+| `ApplicationCategory`: rule i | two router families map or refuse the value (and the appliance family above) |
+| `SdwanPolicyManager.set_active_active_vpn`: raises where tunnels are always concurrent or never (landed: the `False` half only) | one appliance family raises instead of mapping the call to a tunnel-count setting, or the sentence admits that mapping |
+| NAT rule `uplink`: a family that binds one uplink refuses `any` per value (landed: the "binds none" half) | one appliance family refuses `any` on a 1:many rule |
+| `UplinkSelectionRule`: a match the family cannot express is refused per value (landed: the performance class only) | two appliance families check the match before the write |
+| `UplinkSelectionRule`: a preferred uplink the family cannot express is refused per value | one appliance family refuses it, or the sentence leaves it out (a stated loss today) |
+| `ShapingRule` limits: refused per value, plain (landed: "or written in the nearest form … with the loss stated") | one appliance family refuses instead of writing its per-client limit; only if the plain form is wanted |
+| `SwitchPort.voice_vlan` on a non-access port is refused per value (landed: "a family with no voice VLAN on a port") | one switch family refuses it instead of skipping it |
+| `FirstHopSecurity`: the global scope is every VLAN (landed: "every VLAN, stated, or refused per value") | one switch family maps `GLOBAL` to every VLAN instead of refusing it |
+| `SyslogConfig`: a destination count past the family's is refused per value (landed: "a fixed number of setting slots", on `set_syslog_servers`) | one router family refuses past its stated maximum |
+
+Landed narrower with no alignment owed: these sentences stand as the `fix:` PR wrote them.
+
+- `Router.get_routing_table` names the views a plane without a routing table publishes. "Rule
+  i for the rest" is not added, because the rule concerns writes.
+- `remove_policy` says "no name", not "no name or id".
+- `set_default_uplink` and `get_application_flows` name each family form.
+- `AccessLists.set_acl` adds the direction refusal only. The direction-less clause waits until
+  the switch set's drivers implement `AccessLists`.
+- `DeviceHealth.read_log_entries` says "a log none of whose lines parses reads as an empty
+  list".
+- `StaticRoutes` readback says "may read back network-normalised".
+- `SwitchQos.set_rules` gives its examples with "for example".
+
+When P9 moves `SyslogServer`, the port refusal stays on the record and the count refusal on
+`set_syslog_servers`.
+
+### (c) Two sentences dropped by the maintainer's decision of 2026-12-02
+
+The `feat:` PR does not owe either sentence, because `main` states otherwise.
+
+- **`AaaClient.test_server_reachable`:** "raises where the family publishes no on-demand
+  test; a periodic probe status is not one". The managed-router design on `main` accepts a
+  periodic health-check status as a stated loss on one router family. Neither half is added.
+  The "Left standing" note "(the docstring now says what raises)" on `GAPS.md` 2026-10-24
+  lapses with it.
+- **The released address-text fields:** "an IPv6 value is refused per value". The released
+  `FirewallRule` docstring says the address family is not a contract dimension and is inferred
+  from each rule's CIDR fields. The `GAPS.md` IPv6 entry records the facts on `main` instead.
+
+### (d) Open: `LinkAggregationGroup.name`
+
+The proposal says: "the family's identifier form; another name refused per value". The
+reference families have two behaviours today:
+
+- refuse a name outside the family's identifier form per value;
+- carry the name in a description, with the driver choosing the group number.
+
+One switch family's plane assigns the group id itself, and its driver states it. The
+maintainer decides which behaviour the contract states before the `feat:` PR. The `feat:` PR
+writes the sentence and aligns the other families. `LinkAggregationGroup` is unchanged until
+then.
