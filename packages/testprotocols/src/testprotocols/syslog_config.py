@@ -30,8 +30,8 @@ class SyslogConfig(Protocol):
         order, each with the roles the device holds for it: a device that holds no per-destination
         roles reports the roles it sends to every destination, whatever roles were written.
 
-        A family that holds its destinations in a fixed number of setting slots refuses a
-        longer list per value (``docs/archetypes/README.md``, "Per-value refusal"); a port
+        A family with a stated maximum number of destinations refuses a longer list per
+        value (``docs/archetypes/README.md``, "Per-value refusal"); a port
         the family cannot set is refused as ``SyslogServer`` states.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state

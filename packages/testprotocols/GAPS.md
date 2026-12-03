@@ -1066,9 +1066,9 @@ record (2026-10-24)", findings).
   exists, and with it `route_installed` and `sla_compliant` to `bool | None`. Register row:
   `DEPRECATIONS.md`, `LinkHealthReport.loss_percent`, `route_installed` and `sla_compliant`
   (`field`, `next release`). The companion sentinels this entry listed are announced too:
-  `RouteEntry.gateway`, `interface` and `metric` by PR #66 (their own register row), and the
-  `RedundancyGroup.virtual_ip` its 2026-10-29 update recorded by the same proposal (register
-  row `RedundancyGroup.virtual_ip` and `interface`). Proposal:
+  `RouteEntry.gateway`, `interface` and `metric` by PR #66 (their own register row), and
+  `RedundancyGroup.virtual_ip`, which its 2026-10-29 update recorded, by the same proposal
+  (register row `RedundancyGroup.virtual_ip` and `interface`). Proposal:
   `docs/proposals/2026-12-02-harmonisation.md`, P2.
 
 - **2026-12-03 — `PortStatusEntry` error and discard counters: `0` where a family publishes
@@ -1841,9 +1841,10 @@ form).
 
 **Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`, "Not
 proposed"), from the SD-WAN appliance verification record: `BgpNeighbor` carries no hold
-time, keepalive or multi-hop setting, and one reviewed appliance family requires them on a
-neighbour (`docs/architecture/sdwan-appliance-protocol-design.md`, "Verification record
-(2026-10-23)", findings). No other set's model carries them; the record's docstring already
+time or multi-hop setting, and one reviewed appliance family requires both on a neighbour
+(`docs/architecture/sdwan-appliance-protocol-design.md`, "Verification record
+(2026-10-23)", findings); the keepalive is the timer paired with the hold time, which the
+record does not name. No other set's model carries them; the record's docstring already
 says timers and multi-hop grow on evidence.
 
 **Trigger to act:** a consumer test that configures a BGP neighbour's timers or multi-hop,

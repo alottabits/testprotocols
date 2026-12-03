@@ -5800,6 +5800,38 @@ charter operations).
   The §8 lists still hold 507 lines and 17 failure outcomes, counted by
   script. No grade, manifest Outcome or placement changes beyond the text of
   row M95; Status stays `verified`.
+- **2026-12-03 — delta: `DeviceInfo` absence and `oui` (harmonisation P1).**
+  The harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`,
+  P1) changes two decisions of this design, which stand above as history: §6
+  "Modelling decisions", the `DeviceInfo` paragraph (a property whose field
+  the family does not print raises the unsupported case for `manufacturer`
+  and `serial_number`), and §8, the identity line of the reference-driver
+  outcome (`oui` is `None` on all eight, and nothing is derived from a
+  printed MAC address).
+  - `manufacturer` and `serial_number` are `str | None`, `None` where the
+    family prints no such field, and no member raises for an unprinted field.
+    `manufacturer` is read on three families and `None` on five;
+    `serial_number` is read on all eight, `None` on one family's devices that
+    are not its vendor's own boards.
+  - `oui` is the vendor-assigned identifier, six upper-case hexadecimal
+    digits, by the source order the `DeviceInfo` docstring states: a
+    published OUI field; the address the vendor calls the base, chassis or
+    system MAC; or, only on hardware the vendor itself builds, a burned-in
+    address the family prints as permanent, marked as inferred; never an
+    address an operator or hypervisor can set, and `None` on a virtual
+    platform. A driver reports an `oui` only where it establishes
+    vendor-built hardware (a positive identification, a source that exists
+    only on such hardware, or a documented check of the vendor's
+    virtual-product names), and `None` otherwise.
+  - Outcome on the eight families: the base or chassis address on one; an
+    inferred burned-in source on five, one of them a factory-written address
+    label per slot; `None` on two, for which neither a positive
+    identification of the vendor's hardware nor a documented check of its
+    virtual-product names was found. The proposal's evidence counted three
+    families that print an address their vendor calls base or chassis; its
+    Design delta records the outcome.
+
+  No §2 cell, manifest Outcome or placement changes; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

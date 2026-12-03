@@ -281,28 +281,35 @@ interface the driver drives (a CLI, an API or a controller). The error
 names are the driver's own, its framework's or one it defines:
 `testprotocols` defines neither `NotSupportedError` nor the
 no-acknowledgement error (`GAPS.md`, 2026-12-02). The rules are worded as
-the reference drivers meet them today. The harmonisation proposal's stronger
-forms are expected with its `feat:` PR
+every reference driver meets them; what they leave narrower than the
+harmonisation proposal words them, and why, is recorded there
 (`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)").
 
 - **Per-value refusal.** Where a member's docstring says a value is refused
   per value, the driver raises the unsupported-capability error
-  (`NotSupportedError`) naming the value, before any write. Where the
-  docstring names another error for a value, that error is raised instead:
-  a storm-control unit the driver cannot honour is a `ValueError`
+  (`NotSupportedError`) naming the value, before any request. Where whether
+  the value is refused depends on a setting the driver must first read from
+  the device (one the call leaves as the device holds it), the refusal
+  follows that read and still comes before any write. Where the docstring
+  names another error for a value, that error is raised instead: a
+  storm-control unit the driver cannot honour is a `ValueError`
   (`StormControlConfig`), and so is a channel, width, power or mode the
   radio does not support (the `WifiRadio` setters). For a loss of
   precision, see the verification question "Faithful mapping and precise
   types" below.
 - **Caller error.** A scope or mode whose required argument is missing
-  (`FhsScope.PER_VLAN` with `vlan=None`) is a `ValueError`, raised before
-  any write, on a family that has the scope or mode, unless the same call
-  is first refused per value for another argument. On a family that lacks
-  the scope or mode, the call is refused per value or raises the
-  `ValueError`, whichever the driver checks first (or is mapped, where the
-  member's docstring admits a mapping, as
-  `FirstHopSecurity.set_dhcp_snooping` does); a family without the member
-  refuses the member whole.
+  (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
+  targets) is a `ValueError` on every family that implements the member,
+  raised before any request. A caller error is raised before a per-value
+  refusal of the same call: a per-VLAN call without its VLAN is a
+  `ValueError` also on a family that refuses the per-VLAN scope, and a
+  malformed SHA-256 digest (`ImageSource.checksum_sha256`) is one even on a
+  family that verifies no digest. Where the check needs a value read from
+  the device (the pool bounds of the deprecated `InterfaceDhcpConfig` form,
+  checked against the interface's subnet), the `ValueError` follows that
+  read and comes before any write: "before any write" is the promise there,
+  not "before any request". A family without the member refuses the member
+  whole.
 - **Shared-object scope.** On a controller-managed plane a write applies to
   the object the family shares (a network, a site, a profile); the driver
   states the scope in its docstring (a `lossy:` line, or a note naming what

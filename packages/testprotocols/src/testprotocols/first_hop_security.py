@@ -20,12 +20,13 @@ class FirstHopSecurity(Protocol):
 
     def set_dhcp_snooping(self, scope: FhsScope, enabled: bool, vlan: int | None = None) -> None:
         """Enable/disable DHCP snooping globally or per-VLAN. A switch-wide-only
-        product maps ``PER_VLAN`` to ``GLOBAL`` or raises unsupported-capability.
+        product refuses ``PER_VLAN`` per value (``docs/archetypes/README.md``,
+        "Per-value refusal").
 
-        On a family that has the per-VLAN scope, ``FhsScope.PER_VLAN`` with ``vlan=None``
-        is a caller error (``docs/archetypes/README.md``, "Caller error"). Where the plane
-        has no switch-wide form, the driver applies ``GLOBAL`` to every VLAN and states it,
-        or refuses it per value.
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before that
+        refusal (``docs/archetypes/README.md``, "Caller error"). The global scope is every
+        VLAN: where the plane has no switch-wide form, the driver applies ``GLOBAL`` to every
+        VLAN and states the loss.
         """
         ...
 
@@ -49,10 +50,10 @@ class FirstHopSecurity(Protocol):
         """Enable/disable Dynamic ARP Inspection. Products without DAI raise
         unsupported-capability.
 
-        On a family that has the per-VLAN scope, ``FhsScope.PER_VLAN`` with ``vlan=None``
-        is a caller error (``docs/archetypes/README.md``, "Caller error"). Where the plane
-        has no switch-wide form, the driver applies ``GLOBAL`` to every VLAN and states it,
-        or refuses it per value.
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before any
+        per-value refusal of the call (``docs/archetypes/README.md``, "Caller error"). The
+        global scope is every VLAN: where the plane has no switch-wide form, the driver
+        applies ``GLOBAL`` to every VLAN and states the loss.
         """
         ...
 

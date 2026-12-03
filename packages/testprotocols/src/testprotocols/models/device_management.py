@@ -50,7 +50,9 @@ class ProcessInfo:
     *command*.
 
     *cpu_time* is ``None`` where the family prints no CPU time for the process, never ``0``
-    as a stand-in.
+    as a stand-in. A row stays one running process: a family that accounts CPU time per task
+    group or per group of services, or that prints process classes, has no process rows and
+    raises ``NotSupportedError`` from the process-list read.
     """
 
     pid: int
@@ -107,7 +109,12 @@ class EventLogEntry:
 class ImageSource:
     """Where ``DeviceLifecycle.upgrade_firmware`` and ``stage_image`` fetch the image: its
     *url* and, where the caller wants the transfer verified, the image's *checksum_sha256*
-    (``None`` to skip the check)."""
+    (``None`` to skip the check).
+
+    *checksum_sha256* is 64 hexadecimal digits in either letter case, compared lower-cased;
+    any other text is a caller error (``docs/archetypes/README.md``, "Caller error"), raised
+    before the refusal of a family that verifies no checksum.
+    """
 
     url: str
     checksum_sha256: str | None = None

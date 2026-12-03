@@ -161,8 +161,9 @@ class SdwanPolicyManager(Protocol):
         ``get_uplink_selection_settings``; the ordered rule list and the
         default uplink are left untouched.
 
-        Where the family can enable concurrent tunnels but has no form that keeps a single
-        tunnel in use, ``False`` is refused per value (``docs/archetypes/README.md``,
-        "Per-value refusal").
+        Where the family's overlay tunnels are always concurrent, or never, the member
+        raises the unsupported-capability error (``NotSupportedError``). Where the family can
+        enable concurrent tunnels but has no form that keeps a single tunnel in use,
+        ``False`` is refused per value (``docs/archetypes/README.md``, "Per-value refusal").
         """
         ...

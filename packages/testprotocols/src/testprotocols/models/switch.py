@@ -239,7 +239,15 @@ class StpPortConfig:
 
 @dataclass
 class LinkAggregationGroup:
-    """A link-aggregation group (LAG) by member ports + mode."""
+    """A link-aggregation group (LAG) by member ports + mode.
+
+    *name* is the group's description, a free name; a name in the family's identifier
+    form (a group number, an aggregate interface's name) is also accepted where the family
+    has one. Where the plane numbers its groups, the driver chooses the number for a free
+    name, or the plane assigns it and the driver states that. A family whose plane holds no
+    description for a group refuses a name outside its identifier form per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
+    """
 
     name: str
     member_ports: list[str]

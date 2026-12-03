@@ -865,7 +865,7 @@ the Open API reference 6.2.0 (above); `SpanningTree.get_mode` and `get_port_stat
 - `QosRule`: no name field and no CoS mark (Meraki MS225), no CoS mark (Juniper EX2300); `QosClassifier` is all-of where the class map is any-of (Arista CCS-720D).
 - `SwitchQos.set_trust_mode`: no per-port trust where DSCP trust is a rule's (Meraki MS225).
 - `StormControlConfig`: one level over the types (Juniper EX2300), network-wide thresholds (Meraki MS225); a unit the plane cannot honour is the model's `ValueError`.
-- `FirstHopSecurity`: the `DYNAMIC_SNOOPING` default is refused where inspection validates static bindings (Arista CCS-720D); no per-port snooping trust (Meraki MS225, Arista CCS-720D); `PER_VLAN` refused on switch-wide planes (Meraki MS225, TP-Link Omada SG3452P); the docstring does not say what a per-VLAN call without its VLAN is (the drivers raise `ValueError`).
+- `FirstHopSecurity`: the `DYNAMIC_SNOOPING` default is refused where inspection validates static bindings (Arista CCS-720D); no per-port snooping trust (Meraki MS225, Arista CCS-720D); `PER_VLAN` refused on switch-wide planes (Meraki MS225, TP-Link Omada SG3452P); the docstring does not say what a per-VLAN call without its VLAN is (the drivers on a family with the per-VLAN scope raise `ValueError`; a switch-wide plane refused the scope per value first).
 - `SwitchAcl`: the binding is free text, and a VLAN binding with a direction means different things — one network list (Meraki MS225), a VLAN map without direction (Catalyst 9200L), the SVI's list for routed traffic (Arista CCS-720D), no direction field (TP-Link Omada SG3452P).
 - `SwitchAclRule`: no comment (Juniper EX2300); MAC and IP matches live in separate lists (Catalyst 9200L, Arista CCS-720D); port lists refused (TP-Link Omada SG3452P).
 - `SwitchPort.isolated` is a private-VLAN membership, not a port flag (Juniper EX2300, Arista CCS-720D); port mode follows the allowed VLANs (TP-Link Omada SG3452P); `PortMode.ROUTED` is refused on this layer by the model's docstring though three of these platforms take it.
@@ -889,3 +889,23 @@ family publishes periodic probes, not an on-demand test (new, low); the 2026-06-
 entry gains an update (a port's 802.1X bound to a network access policy on one column).
 `DeviceInfo.manufacturer` and the other findings are harmonisation candidates on existing
 members and have no entry of their own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer`
+and `serial_number` return `None` where the family publishes no field instead of raising
+(`manufacturer` read on one column, `None` on five; `serial_number` `None` on one), and
+`oui` is six upper-case hexadecimal digits, from the address the vendor calls the base MAC
+on three columns and from the controller's device MAC, inferred, on three; the column with
+no reachable plane still refuses every member. P6: `SpanningTree.get_mode` reads
+`StpMode.OFF` on four columns where it read `UNKNOWN`; one column, whose mode read cannot
+show off, refuses `set_mode(StpMode.OFF)` per value. P8: `SwitchQos.get_trust_mode` is
+read on four columns and refused per method on three; `get_dscp_cos_map` is read on five
+and refused per method on two.
+Driver-facing text met after alignment: a per-VLAN `FirstHopSecurity` call without its VLAN
+is a `ValueError` before any request on every column that implements the member, the two
+switch-wide planes included; `LinkAggregationGroup.name` is carried as the group's
+description on three columns, the plane assigns the group id on one, and one column, whose
+plane holds no description for a group, refuses a name outside its identifier form per
+value; a voice VLAN on a non-access port is refused per value on two columns and written as
+given on three, where whether the plane applies it there is not established.

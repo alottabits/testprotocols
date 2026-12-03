@@ -29,7 +29,7 @@ their tags and PR history.
   field or the first three octets of the base (chassis, burned-in) MAC the family prints,
   else `None`, never an address an operator or hypervisor can set; the docstring states the
   source order. Migration: implement the five properties, returning `None` where the family
-  publishes no field. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M18;
+  publishes no field. Design `docs/architecture/cpe-gateway-protocol-design.md` M18;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P1; PRs #101, #112.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.upgrade_firmware`,
   `export_configuration`, `import_configuration`, `verify_booting` — new mandatory members: the
@@ -211,8 +211,9 @@ their tags and PR history.
   whole table, one entry per DSCP value 0 to 63, defaults included. `set_dscp_cos_map`
   replaces: a DSCP value absent from the mapping returns to the device default, and a family
   whose unmapped value is not the device default says so with a `lossy:` line naming it. A
-  later retype of the map changes both members together. Migration: implement both, raising
-  `NotSupportedError` where the family publishes no such read.
+  later retype of the map changes both members together. Migration: implement both; the
+  minimum conforming implementation, where the family publishes no such read, is a stub
+  raising `NotSupportedError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P8; PR #112.
 
 #### Added
@@ -268,11 +269,14 @@ their tags and PR history.
   `UspAgentState` carries the agent's endpoint identifier only. `BridgeConfig.stp_mode`: on a
   write `StpMode.OFF` disables spanning tree on the bridge and `None` leaves the family's
   default; on a read `None` is "not reported".
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
+  Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
-  source (`url`, `checksum_sha256`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19; PR #101.
+  source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
+  letter case, compared lower-cased; any other text is a caller error, raised before a family's
+  per-value refusal of a checksum. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
+  text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR; PRs #101, #112.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
   synchronisation state beside `NtpServer`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PR #101.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
@@ -495,7 +499,8 @@ their tags and PR history.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
   "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
-  applies; the stronger forms the proposal words wait for its `feat:` PR. `GAPS.md` opens two
+  applies; the stronger forms the proposal words land with its `feat:` PR (the entry below
+  on the rule forms). `GAPS.md` opens two
   entries, IPv6 in the released
   address-text fields (the records carry no address-family field and the families differ) and
   `NotSupportedError` and the no-acknowledgement error (named by the contracts, defined by no
@@ -561,10 +566,56 @@ their tags and PR history.
   none.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P9; PR #112.
 - **behaviour** `DhcpMode.RELAY` in a `VlanConfig` with no relay targets — now a caller error,
-  `ValueError` before any write (released: `NotSupportedError`, every appliance family
+  `ValueError` before any request (released: `NotSupportedError`, every appliance family
   refusing `RELAY` for want of a target). Migration: pass `relay_targets` with `RELAY`; a
   caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
+- **behaviour** driver-facing rules, the forms the aligned reference drivers meet —
+  `docs/archetypes/README.md`, "Driver-facing rules": "Per-value refusal" is raised before any
+  request (as the section first landed: before any write), and, where whether a value is refused
+  depends on a setting the driver reads from the device, after that read and before any write.
+  "Caller error" is a `ValueError` on every family that implements the member, before any
+  request and before any per-value refusal of the same call (a per-VLAN call without its VLAN
+  also on a family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a family
+  that verifies no digest); where the check needs a value read from the device (the pool
+  bounds of the deprecated `InterfaceDhcpConfig` form), after that read and before any write.
+  The section no longer admits a mapping of a scope a family lacks, and no longer says
+  stronger forms are expected. Migration: a driver checks a caller error first, then each
+  per-value refusal, before its first request. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
+  and text"; Design delta (2026-12-03)), no proposal item id; PR #112.
+- **field** `testprotocols.models:InterfaceDhcpConfig.relay_targets` — in `DhcpMode.RELAY` at
+  least one relay target is required: `RELAY` with an empty list is a caller error,
+  `ValueError` before any request (released: not stated; reference families refused it per
+  value, raised `ValueError` or wrote a relay with no target). Migration: pass `relay_targets`
+  with `RELAY`; a driver raises `ValueError` for an empty list before any request. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
+  (2026-12-03)), no proposal item id; PR #112.
+- **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
+  name; a name in the family's identifier form is also accepted where the family has one
+  (released: no meaning stated). Where the plane numbers its groups the driver chooses the
+  number for a free name, or the plane assigns it and the driver states that; a family whose
+  plane holds no description for a group refuses a name outside its identifier form per value.
+  Migration: a driver that refused a free name carries it as the group's description. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
+  (2026-12-03) (d), the maintainer's decision), no proposal item id; PR #112.
+- **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
+  `set_dai`, `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_active_active_vpn`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy`, `testprotocols.models:PortForwardRule`,
+  `OneToOneNatRule`, `OneToManyNatRule`, `UplinkSelectionRule` and `L7Rule` — a switch-wide-only
+  product refuses `PER_VLAN` per value (released: it may map `PER_VLAN` to `GLOBAL`), a
+  per-VLAN call without its VLAN is a caller error raised before that refusal, and the global
+  scope is every VLAN, with the loss stated where the plane has no switch-wide form (no longer
+  "or refused per value"); a family with a stated maximum number of syslog destinations
+  refuses a longer list per value; `set_active_active_vpn` raises where the overlay's tunnels
+  are always concurrent or never; a group holding several virtual addresses reads back with its
+  first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
+  steering match or preferred uplink the family cannot express is refused per value; an
+  `L7Rule` category match with no counterpart in the family is refused per value. Text only;
+  the signatures are unchanged. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
+  assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
+  proposal item id; PR #112.
 
 #### Deprecated
 
@@ -867,6 +918,13 @@ their tags and PR history.
   `'` written `'\''`, where 0.13.0 sent `-Y "<filter>"`: the shell the released helpers
   send the line to reads the filter back unchanged, with no `$`, backtick or `!` expansion.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M37, M93; PR #66.
+- **module** `testoperations.pairs` — its docstring states, per record, which released port
+  text means an unrestricted side (the typed `()`): `"any"` in `FirewallRule.dst_port` and the
+  `L3Rule`, `SwitchAclRule` and `FlowMatch` ports, `""` or `"any"` in the `NatRule` ports, and
+  that a writer renders an unrestricted side as `any`, or in the plane's own spelling where the
+  plane spells it otherwise. Text only; no reader changes. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
+  and text"), no proposal item id; PR #112.
 
 #### Deprecated
 

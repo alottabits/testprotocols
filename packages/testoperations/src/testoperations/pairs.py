@@ -13,6 +13,13 @@ naming the record and field. A typed field that holds ``None`` as a value
 (``SecurityEvent.timestamp``: no time reported; ``QosRule.classifier``: every frame) reads
 as that ``None``.
 
+An unrestricted side, the typed ``()``, has one released port text per record: ``"any"`` in
+``FirewallRule.dst_port`` and in the ``L3Rule``, ``SwitchAclRule`` and ``FlowMatch`` ports,
+whose released default it is; ``""``, the released default, or ``"any"`` in the ``NatRule``
+ports. In the ``PortForwardRule`` ports ``""`` is no port given. A writer
+renders an unrestricted side as ``any``, or in the plane's own spelling where the plane
+spells it otherwise.
+
 The parsers also read a released text that has a typed successor outside a record pair: the
 ``SwitchAcl`` binding text, which ``AccessLists`` holds as an ``AclBinding``.
 

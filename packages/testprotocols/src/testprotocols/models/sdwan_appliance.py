@@ -122,7 +122,9 @@ class L7Rule:
     ``APPLICATION_CATEGORY`` the value is an ``ApplicationCategory`` member. For
     ``APPLICATION`` (an individual app) the value is a vendor-mapped string — a
     normalized ``Application`` registry is not seeded yet (grow on evidence). The
-    driver maps the match to its product's identifier in all cases.
+    driver maps the match to its product's identifier in all cases. A category match
+    whose ``ApplicationCategory`` the family has no counterpart for is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
@@ -378,8 +380,9 @@ class PortForwardRule:
     else ``ValueError`` naming the record and field. ``""`` and ``()`` mean no port given;
     a family that forwards one port or one range refuses other values per value.
 
-    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
+    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
@@ -416,8 +419,9 @@ class PortForwardRule:
 class OneToOneNatRule:
     """A 1:1 NAT mapping between a public IP and an internal IP.
 
-    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
+    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -436,8 +440,9 @@ class OneToOneNatRule:
 class OneToManyNatRule:
     """A 1:many (PAT) mapping — one public IP, many port-based forwards.
 
-    A family that binds this kind of rule to no uplink refuses a named *uplink* per value
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
+    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -654,7 +659,7 @@ class VlanConfig:
 
     ``relay_targets`` are the relay server addresses, as in
     ``InterfaceDhcpConfig.relay_targets``. ``DhcpMode.RELAY`` with an empty list is a
-    caller error, ``ValueError`` before any write (``docs/archetypes/README.md``, "Caller
+    caller error, ``ValueError`` before any request (``docs/archetypes/README.md``, "Caller
     error").
 
     ``interface`` is the parent interface the VLAN is bound to, where the plane binds one.
@@ -836,8 +841,8 @@ class UplinkSelectionRule:
     breached. With ``performance_class=None`` the preference is static —
     failover occurs only on uplink loss.
 
-    A performance class the family cannot express is refused per value
-    (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
+    A match, a preferred uplink or a performance class the family cannot express is refused
+    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
     name, a written *name* is dropped, the driver states the loss, and the read names
     each rule by its position.
     """

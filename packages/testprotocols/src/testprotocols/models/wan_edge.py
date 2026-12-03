@@ -76,11 +76,12 @@ class Telemetry:
     for an uptime read is ``float | None``). It is required: a driver states ``None``
     rather than leaving it out. *cpu_load_percent* and *mem_used_percent* are ``None``
     when the device does not report them. Each value given is finite and not negative.
-    *boot_time* is the time the device last booted, timezone-aware, where the plane
-    publishes one, else ``None``.
 
-    *uptime_seconds* stays the duration where the plane publishes one. A driver fills
-    whichever the plane gives, and never computes one from the other with its own clock.
+    *boot_time* is the time the device last booted, timezone-aware, where the plane
+    publishes one, else ``None``; *uptime_seconds* stays the duration where the plane
+    publishes one. A driver fills whichever the plane gives, and never computes one from the
+    other with its own clock.
+
     Returned by ``Router.read_telemetry``.
     """
 

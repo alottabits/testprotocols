@@ -869,7 +869,7 @@ their own.
 - `RadiusClient`: the registry is keyed by address (Aruba CX 6300); accounting off on one server (`acct_port=None`) has no per-server form there (accounting is global) and is refused.
 - `StormControlConfig`: one rate per port over the enabled types (FortiSwitch 400).
 - `SwitchQos`: `set_dscp_cos_map` maps DSCP to a queue, not an 802.1p value (FortiSwitch 400); the QoS policy applies switch-wide (Aruba CX 6300) or on every interface (FortiSwitch 400).
-- `FirstHopSecurity`: `GLOBAL` is refused where snooping and inspection are per VLAN only (FortiSwitch 400); the docstring does not say what a per-VLAN call without its VLAN is (the drivers raise `ValueError`).
+- `FirstHopSecurity`: `GLOBAL` is refused where snooping and inspection are per VLAN only (FortiSwitch 400); the docstring does not say what a per-VLAN call without its VLAN is (the drivers on a family with the per-VLAN scope raise `ValueError`; a switch-wide plane refused the scope per value first).
 - `SwitchAcl`: VLAN lists bind ingress only (Aruba CX 6300); bindings are ports only (FortiSwitch 400); a rule holds one port range (Aruba CX 6300, FortiSwitch 400).
 - `SwitchPort.isolated` has no port column (Aruba CX 6300) or is a private-VLAN port type (FortiSwitch 400); the voice VLAN is a VLAN flag (Aruba CX 6300) or an LLDP-MED policy (FortiSwitch 400); port mode follows the allowed VLANs (FortiSwitch 400).
 - Write scope: the network's OSPF settings (Meraki MS355), and on-box named objects shared between ports and methods (Aruba CX 6300, FortiSwitch 400); each written with the sharing stated, none graded unsupported.
@@ -886,3 +886,30 @@ and `RedundancyGroup.virtual_ip` `""` on three); the 2026-06-14 `Vrf` / multi-VR
 an update (no switch member carries a VRF; the on-box planes address the default one).
 `DeviceInfo.manufacturer`, `RouteOrigin` and `RedundancyRole` are harmonisation candidates
 on existing members and vocabularies and have no entry of their own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer`
+returns `None` where the family publishes no field instead of raising (read on two
+columns, `None` on five); `oui` is six upper-case hexadecimal digits, from the address the
+vendor calls the base MAC on four columns and from the controller's device MAC, inferred,
+on two, and `None` on the one column whose only source was an interface address. P5:
+`RouteOrigin.RIP` is read on five columns, `ISIS` on four and `AGGREGATE` on three. P6:
+`SpanningTree.get_mode` reads `StpMode.OFF` on five columns; one column refuses
+`set_mode(StpMode.OFF)` per value. P8: `SwitchQos.get_trust_mode` is read on five columns
+and `get_dscp_cos_map` on five; the column that maps DSCP to a queue writes the map with
+its stated loss and refuses the read. P2: the column that printed an all-zero router id
+reports `""`; `GatewayRedundancy.set_group` with an empty virtual address writes a group
+holding none on three columns and is refused per value on three, and an empty interface is
+refused per value on six. Driver-facing text met after alignment: `FirstHopSecurity`'s
+global scope is every VLAN, the column that refused `GLOBAL` mapping it with a stated loss;
+`DhcpMode.RELAY` with no relay targets, a pool bound out of order or outside a given
+*network*, and *network* or *gateway* given alone are each a `ValueError` before any I/O
+on the six columns that implement `InterfaceDhcp`; a group holding several virtual
+addresses reads back with its first; `LinkAggregationGroup.name` is carried as the group's
+description or as a free name on five columns and under a plane-assigned id on one; a
+voice VLAN on a non-access port is refused on four columns and written as given on two,
+where whether the plane applies it there is not established. The 2026-10-23
+`LinkHealthReport.loss_percent` entry this record updated is closed (`GAPS.md`,
+"Implemented", 2026-12-03); its closure names the `RedundancyGroup.virtual_ip` sentinel
+the update recorded.
