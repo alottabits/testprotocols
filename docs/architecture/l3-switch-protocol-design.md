@@ -265,6 +265,9 @@ role. **Cross-vendor:** all six store static routes as individual objects;
 UniFi caps the GUI route count (◐) and FortiSwitch is standalone-only (◐).
 
 ### `routing_read: RoutingRead` — **6/6 capability (dynamic-RIB facet 3/6)**
+*Later evidence:* "Verification record (2026-10-29)" below and the `RoutingRead` docstring
+supersede the counts in this section (kept as history).
+
 A read-only routing-table surface — `get_routing_table() -> list[RouteEntry]` —
 carved out of the WAN-edge `Router`. `RouteEntry` is shared; the WAN-uplink
 methods stay on `Router`. The capability splits per-method, and the split is what

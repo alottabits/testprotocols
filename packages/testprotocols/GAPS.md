@@ -1803,18 +1803,24 @@ selection entry above.
 
 **Update (2026-12-02, the harmonisation proposal):** the entry stands: the review adds no
 status read, as a member of `AaaClient` (which `RadiusClient` now names) or as a sibling
-read (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
+read (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed"). The proposal's sentence
+that the docstring says what raises (a periodic probe status is not an on-demand test) was
+dropped by the maintainer's decision of 2026-12-02, because the managed-router design on
+`main` admits a periodic status as a stated loss (the proposal's "Design delta
+(2026-12-03)", (c)).
 
 ---
 
 ## 2026-12-02 — IPv6 in the released address-text fields [priority: low]
 
 **Signal:** the harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`,
-"Driver-facing rules and text"). The released address-text fields (`src_cidr`, `dst_cidr`
-and their siblings on the firewall, NAT, access-list and appliance rule records) carry no
-address-family field, and the records do not state one rule for it: `FirewallRule` says
-the address family is not a contract dimension and is inferred from each rule's CIDR
-fields; the other records say nothing about it. The reviewed families differ: some write
+"Driver-facing rules and text"). The released address-text fields carry no
+address-family field: `src_cidr` and `dst_cidr` on `FirewallRule`, `NatRule` (and its
+translated addresses), `SwitchAclRule`, `L3Rule` and `FlowMatch`; `lan_ip`, `public_ip` and
+`allowed_remote_cidrs` on `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule` and
+`NatInboundAllow`. The records do not state one rule for it: `FirewallRule` says the address
+family is not a contract dimension and is inferred from each rule's CIDR fields; the other
+records say nothing about it. The reviewed families differ: some write
 an IPv6 value into these fields, others refuse it per value (`docs/archetypes/README.md`,
 "Per-value refusal").
 
@@ -1829,7 +1835,9 @@ address fields in place of the text; which one is decided when a consumer test n
 on one of these members. A typed field follows the deprecation shapes of
 `docs/architecture/precise-types-design.md` (widen, then narrow).
 
-**Cross-references:** `models/firewall.py`, `models/switch.py`, `models/sdwan_appliance.py`;
+**Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`), `models/switch.py`
+(`SwitchAclRule`), `models/sdwan_appliance.py` (`L3Rule`, `FlowMatch`, `PortForwardRule`,
+`OneToOneNatRule`, `OneToManyNatRule`, `NatInboundAllow`);
 `access_lists.py` (`AccessLists` closes a list in each address family the binding
 filters); the 2026-10-05 precise-types entry above.
 

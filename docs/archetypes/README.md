@@ -280,7 +280,10 @@ states only what is particular to the member. The *plane* is the management
 interface the driver drives (a CLI, an API or a controller). The error
 names are the driver's own, its framework's or one it defines:
 `testprotocols` defines neither `NotSupportedError` nor the
-no-acknowledgement error (`GAPS.md`, 2026-12-02).
+no-acknowledgement error (`GAPS.md`, 2026-12-02). The rules are worded as
+the reference drivers meet them today. The harmonisation proposal's stronger
+forms are expected with its `feat:` PR
+(`docs/proposals/2026-12-02-harmonisation.md`, "Design delta (2026-12-03)").
 
 - **Per-value refusal.** Where a member's docstring says a value is refused
   per value, the driver raises the unsupported-capability error
