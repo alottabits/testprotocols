@@ -356,6 +356,17 @@ instance exposes it are driver facts, recorded in §8; they never decide a cell.
   1 ✗), on the cellular tier; xDSL and PPP sessions are tiers of their own
   (§4).
 
+**2026-12-04 — the deferred surface placed.** The managed-router scope
+proposal (`docs/proposals/2026-12-04-managed-router-scope.md`) places parts of the surface this
+section counts but left without a member: the SNMP agent's communities are
+core (`SnmpAgent`, P17); configured reachability probing and flow telemetry
+are core (`ReachabilityProbe`, `FlowExport`, P12, P13); physical interface
+parameters, control-plane protection and management-plane posture gain core
+members (`PortLink`, `ControlPlaneProtection`, `ManagementServices`, P14 to
+P16); and the cellular, xDSL and PPP facets land as tiers with their reads
+(P18 to P20). No cell or count changes; the classification above stands as
+written.
+
 **How the OneOS6 column was settled.** Until stage 4 a ◐¹ cell recorded
 presence that a datasheet or brochure claimed without a command-level source;
 the classification counted it as present, weaker than a ✓, and much of the
@@ -404,6 +415,14 @@ The host-substrate levers (`conntrack`, `ip_interface`, iptables `nat`) stay
 on the twin; the boundary with the twin is tabulated in §5. Packet capture is
 on the core: the traffic controller remains the wire vantage of record, and
 the router adds the device vantage (§6).
+
+**2026-12-04 — the two deferred capabilities land.** `ReachabilityProbe` and
+`FlowExport` are no longer deferred: the managed-router scope proposal
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P12 and P13) adds them to the
+core, with the approved managed-router request as their consumer (intents I25
+and I24). The same proposal adds four further core capabilities (`PortLink`,
+`ControlPlaneProtection`, `ManagementServices`, `SnmpAgent`; P14 to P17) and
+three tiers (P18 to P20). The paragraph above stands as history.
 
 ## 4. The archetype
 
@@ -537,6 +556,21 @@ class SecuredRouterDevice(ManagedRouterDevice, Protocol):
     security: ThreatPrevention           # reuse — IPS/IDS mode, anti-malware, security events; per-method
 ```
 
+**2026-12-04 — the core and the tiers as landed.** The managed-router scope
+proposal (`docs/proposals/2026-12-04-managed-router-scope.md`) adds six core attributes
+after `operator_login`: `probes: ReachabilityProbe` (P12), `flow_export:
+FlowExport` (P13), `port_link: PortLink` (P14), `control_plane:
+ControlPlaneProtection` (P15), `management_services: ManagementServices`
+(P16) and `snmp_agent: SnmpAgent` (P17). Three tiers land, not registered: a
+test pins against them with `isinstance`. `CellularRouterDevice` composes
+`cellular_wan: CellularWan`, its read only (P18).
+`DslRouterDevice` composes `dsl_wan: DslWan`, its read only (P19).
+`PppRouterDevice` composes `wan_session: WanSession` in place of
+`ppp: PppSession`: the read and the reset of a session, split off the CPE
+gateway's `WanConnection`, with no session configuration on the router (P20).
+The sketches above, and the "One new capability at seed" paragraph, stand as
+the archetype was first designed.
+
 Registration of the tier archetypes is **deferred to consumer evidence**: which
 facet combinations become named commons device types depends on which the test
 environment actually instantiates. The `register_device_type` purity gate runs
@@ -639,6 +673,18 @@ rung 6), **defer** (a `GAPS.md` entry until a consumer), **new (tier)**
 | xDSL WAN | `DslWan` | **new (tier)** | 4 + 2 ◐ + 2 ✗ | `DslRouterDevice` |
 | PPP/PPPoE | `PppSession` | **new (tier)** | with access-WAN | `PppRouterDevice`; rides xDSL and Ethernet or fibre access |
 | Voice gateway | `RouterVoice` | **new (tier)** | 4 | `VoiceGatewayRouterDevice`; 3/3 trigger families; §6 |
+
+**2026-12-04 — dispositions changed by the managed-router scope proposal**
+(`docs/proposals/2026-12-04-managed-router-scope.md`). The rows above stand as history.
+Configured probe + result series: `ReachabilityProbe`, **new** (core); its
+result is its own record, `ProbeState`, not `PathMetrics` (P12). Flow
+telemetry: `FlowExport`, **new** (core); the export protocol is a field
+(P13). Setting speed and duplex: `PortLink`, **new** (core); the read stays
+on `PortStatus` (P14). Tunnel reset: `SiteToSiteVpnWhiteBox.reset_tunnel`,
+**white-box, seeded** (P10). Cellular radio state: `CellularWan`, **new
+(tier)**, read only (P18). PPPoE session reset and PPP/PPPoE: `WanSession`,
+split off the CPE gateway's `WanConnection`, in place of `PppSession` (P20).
+xDSL WAN: `DslWan`, **new (tier)**, read only (P19).
 
 ### Shared with the appliance
 
@@ -904,6 +950,18 @@ proposal's Design delta (2026-12-04) (f), the maintainer's decision). The
 sentence stands as written for `PortForwardRule.allowed_remote_cidrs`, which
 that decision does not change. The record above stands as written.
 
+**2026-12-04 — outbound source NAT and the translation read.** The
+source/overload outcome this section names has its own list on `NatRules`:
+`set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` (one rule
+per uplink, keyed by the uplink; ports always rewritten; `translated_address`
+`None` for the uplink's own address). The translation table is a typed core
+read, `get_translations()` over `NatTranslation`, with no clear, in place of
+the NAT white-box candidate of §7 (`docs/proposals/2026-12-04-managed-router-scope.md`,
+P1 and P2). Outbound translation has one writer per device: on a device whose
+`NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses
+`masquerade=True` per value (P1); the CPE and CPE gateway archetypes keep the
+flag. The record above stands as written.
+
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`
 precedent), and **both have an existing contract**:
@@ -989,6 +1047,16 @@ management zone also filter all traffic to the device, so the driver uses the
 per-service lists instead. VRP's web server takes an IPv4 list only, and no
 IPv6 web access is documented.
 
+**2026-12-04 — the SNMP source restriction moves to the community.** For
+SNMP, the rejection of a per-service source list above is reversed on new
+evidence: every reviewed family attaches a source list to the SNMP community,
+and the router reference drivers refuse the SNMP `management` binding. The
+restriction is `SnmpCommunity.allowed_sources` on the new core capability
+`SnmpAgent` (`docs/proposals/2026-12-04-managed-router-scope.md`, P17). A family with
+both filters keeps both, and neither `SnmpAgent.set_communities` nor
+`AccessLists.set_acl` writes the other's object. The `management` binding
+stands as written for every other service.
+
 The WAN-edge tier's `L3Firewall` triad (§6 WAN-edge surface) is not a third
 filtering shape: it is a derivation over this interface-bound ACL, with the
 triad's three lists mapped onto WAN and tunnel interfaces, kept so that
@@ -1065,6 +1133,20 @@ Contract notes from stage 4, per method:
   rule applies — two members may share one model, never one member two
   meanings.
 
+**2026-12-04 — `ReachabilityProbe` lands, core.** The configured probe is a
+core capability (`probes: ReachabilityProbe`), with the approved managed-router
+request as its consumer (intent I25): `set_probe` / `get_probe` /
+`list_probes` / `remove_probe` over `ProbeConfig` (ICMP echo only), and
+`get_probe_state` over `ProbeState` (`reachable`, the plane's own verdict,
+`None` before a first result; `rtt_ms`; `loss_percent`). The result does not
+reuse `PathMetrics`: its `jitter_ms` and `link_name` are required, and an echo
+probe has neither. A static route may follow a probe (`StaticRoute.probe`),
+and `remove_probe` refuses while one does; a family that replaces a probe by
+delete-and-re-create records, in a `lossy:` line with its source, the window
+in which such a route is withdrawn (`docs/proposals/2026-12-04-managed-router-scope.md`,
+P12). The one-shot `icmp_can_reach` gains keyword-only `size`, `source`,
+`vrf` and `dont_fragment` inputs (P5). The bullets above stand as history.
+
 ### Flow telemetry — deferred
 `FlowExport` (exporter config: collector, sampling, timeouts) is 7 ✓ + 1 ◐
 and has no existing overlap — and no consumer. A test that asserts on exported
@@ -1072,6 +1154,17 @@ flows needs a collector on the harness side that does not exist either.
 **GAPS-deferred** until that test appears; the design note (protocol is a
 driver detail; sFlow's packet-sampling semantics are a driver note, not a
 contract fork) carries over unchanged.
+
+**2026-12-04 — `FlowExport` lands, core.** The exporter is a core capability
+(`flow_export: FlowExport`), with the approved managed-router request as its
+consumer (intent I24): `set_flow_export` / `get_flow_export` over
+`FlowExportConfig` (one collector, its address and port, the exported
+interfaces, a source address and a sampling rate; `None` removes the export).
+The design note above is reversed: the export protocol is a field
+(`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), because a test decodes
+what it captures; sFlow is not a member, and there is no flow-cache read
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P13). The paragraph above stands as
+history.
 
 ### On-box packet capture — the device vantage
 **Decision: `pcap: PcapCapture` on the core, its tool-named methods renamed
@@ -1195,6 +1288,34 @@ placement ladder (`docs/archetypes/README.md`) that genuinely fits:
 | First-hop redundancy operational state (which member is active) | deferred | `GAPS.md` (M47) | `GatewayRedundancy` is configuration-only; an operational read is a sea-level addition that lands on the first test asserting convergence, as an `extend` or a defaulted field on the group record |
 | Forced first-hop failover | white-box candidate | `GatewayRedundancyWhiteBox` (§7) | a lever with no intent-level equivalent; recorded as a candidate, not seeded |
 | Setting speed and duplex; control-plane protection; management-plane posture | deferred | `GAPS.md` (M39–M41) | the demand reads negotiation from both ends; control-plane policies differ in shape per family; posture is a checklist, verified from the test host |
+
+**2026-12-04 — placements changed by the managed-router scope proposal**
+(`docs/proposals/2026-12-04-managed-router-scope.md`). The rows above stand as history;
+these replace their placement:
+
+| Operation | Rung | Home | Item and note |
+| --- | --- | --- | --- |
+| SNMP agent access (communities) | 6 new capability | `SnmpAgent` (`set_communities` / `get_communities`), the source restriction on the community | P17; version 3 users stay in `GAPS.md`, to land with a version 3 `SnmpClient` |
+| Cellular radio state | 6 new capability (tier) | `CellularWan` on `CellularRouterDevice`, read only | P18 |
+| PPPoE session reset | 5 extend (split) | `WanSession`, split off `WanConnection`, on `PppRouterDevice` | P20; no `PppSession`, no session configuration on the router |
+| First-hop redundancy operational state | 5 extend | `GatewayRedundancy.get_group_status` over `RedundancyGroupStatus` | P8 |
+| Forced first-hop failover | withdrawn | — | P8; a test forces one with `set_group` or the group's interface set administratively down |
+| Tunnel reset | 4 white-box | `SiteToSiteVpnWhiteBox.reset_tunnel(peer)` | P10 |
+| Setting speed and duplex | 6 new capability | `PortLink` | P14; the read stays on `PortStatus` |
+| Control-plane protection | 6 new capability | `ControlPlaneProtection`, the counters read only | P15; the limit is test-bed provisioning |
+| Management-plane posture | 6 new capability | `ManagementServices`, the service states read only | P16; stored secrets and defaults stay in `GAPS.md` |
+
+Posture is no longer verified from the test host alone. A scan from a test
+host sees only what is reachable from that host's side through the
+management filters: a service that is enabled but filtered, or enabled on
+another interface or in another routing instance, reads as closed. A UDP
+service that answers nothing to an unauthenticated request cannot be told
+from a closed port. And a scan only infers the configured state. The device's
+own read, `ManagementServices.list_services`, says what the device is
+configured to accept, and the scan stays the complementary check of what a
+host can reach (P16, review condition C5). SNMP agent configuration is
+therefore no longer deferred with M19, as "What became of
+`ManagementAccess`" below records.
 
 **`DhcpClient` on a router (stage 4).** The WAN client's
 `observe_lease` / `release_observed_lease` members are unsupported on every
@@ -1953,6 +2074,26 @@ one lands with this entry (§12 M38):
 > **Drivers expected to satisfy:** managed-router drivers; console-bearing
 > appliances; L3-switch drivers on families with an operator reset.
 > **Drivers expected NOT to satisfy:** dashboard-only appliances.
+
+**2026-12-04 — `SiteToSiteVpnWhiteBox` seeded; three candidates withdrawn.**
+By the managed-router scope proposal (`docs/proposals/2026-12-04-managed-router-scope.md`):
+`SiteToSiteVpnWhiteBox` is seeded with one lever, `reset_tunnel(peer)`, in
+place of the candidate `clear_security_associations(peer)` above, because on
+three of the reviewed router families the peer object is not a security
+association. The tunnel re-establishes on its own, and what a reset tears
+down is the family's, named in the driver; its confirming read is
+`VpnPeerStatus.uptime_seconds`, the time since the association
+`reset_tunnel` tears down was established (P10). Three candidates are
+withdrawn: the NAT white-box, whose translation table is the typed core read
+`NatRules.get_translations()`, with no `clear_translations()` (P2);
+`TrafficShapingWhiteBox`, whose counters are the typed core read
+`TrafficShaping.get_class_counters(uplink)` (P9); and
+`GatewayRedundancyWhiteBox`, with no forced-failover member, a test forcing
+one with `set_group` or the group's interface set administratively down and
+reading the result with `GatewayRedundancy.get_group_status` (P8). The
+configured probe that "Intent (sea-level) and mechanism (white-box)" calls
+the deferred `ReachabilityProbe` landed as that sea-level capability (P12).
+`LEVELS.md` records each. The lists above stand as history.
 
 ## 8. Driver-facing neutrality notes
 
@@ -5204,15 +5345,15 @@ M33; it is a per-family condition, accepted as M58–M61 were.
 | M9 | GAPS entry | `ManagedRouterDevice` design record and matrix (this document) | record | core | no | accepted, 2026-09-28 |
 | M10 | new tier | `testprotocols.devices:WanEdgeRouterDevice` (`Router`, `WanUplinks`, `UplinkPorts`, `L3Firewall`, `SdwanPolicyManager`) | archetype | tier-staged — a WAN-edge router test from a second consumer or trigger family | no | accepted, 2026-09-28 |
 | M11 | new tier | `testprotocols.devices:SwitchedRouterDevice` (the switch capability layer) | archetype | tier-staged — a router test that drives the integrated switch | no | accepted with conditions (R2 C1), 2026-09-28 |
-| M12 | new tier | `testprotocols.devices:CellularRouterDevice` (`CellularWan`, M43); split from the access-WAN tier 2026-09-29 (M50, M51) | archetype | tier-staged — the first cellular router test | no | accepted with conditions (R2 C5), 2026-09-28; split by the maintainer, 2026-09-29 |
+| M12 | new tier | `testprotocols.devices:CellularRouterDevice` (`CellularWan`, M43); split from the access-WAN tier 2026-09-29 (M50, M51) | archetype | tier — `CellularRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; split by the maintainer, 2026-09-29; landed by proposal 2026-12-04 P18 (not registered), 2026-12-04 |
 | M13 | new tier | `testprotocols.devices:VoiceGatewayRouterDevice` (`RouterVoice`, M46) | archetype | tier-staged — the first voice-gateway test | no | accepted with conditions (R2 C5), 2026-09-28 |
 | M14 | new tier | `testprotocols.devices:SecuredRouterDevice` (`L7Firewall`, `ContentFiltering`, `ThreatPrevention`) | archetype | tier-staged — the first router security test | no | accepted with conditions (C1, C6), 2026-09-28 |
-| M15 | GAPS entry | `testprotocols:ReachabilityProbe` (configured probe + result series, `PathMetrics`) | record | tier-staged — a test that needs a probe the router keeps running | no | accepted, 2026-09-28 |
-| M16 | GAPS entry | `testprotocols:FlowExport` (exporter configuration intent) | record | tier-staged — a test asserting on exported flows, with a harness-side collector | no | accepted, 2026-09-28 |
+| M15 | GAPS entry | `testprotocols:ReachabilityProbe` (configured probe + result series, `PathMetrics`) | record | core | no | accepted, 2026-09-28; landed by proposal 2026-12-04 P12 (`probes: ReachabilityProbe`; the result is `ProbeState`, not `PathMetrics`), 2026-12-04 |
+| M16 | GAPS entry | `testprotocols:FlowExport` (exporter configuration intent) | record | core | no | accepted, 2026-09-28; landed by proposal 2026-12-04 P13 (`flow_export: FlowExport`; the export protocol is a field), 2026-12-04 |
 | M17 | GAPS entry | an EIGRP-class proprietary IGP (plugin-local, never neutral) | record | tier-staged — a single-vendor test that must drive it through a typed surface | no | accepted, 2026-09-28 |
 | M18 | GAPS entry | `CarrierEthernet` (EVC) for carrier Metro-Ethernet switches | record | tier-staged — assessed separately on test evidence | no | accepted, 2026-09-28 |
-| M19 | GAPS entry | interface operational-state read beyond `Router.get_wan_interface_status`, and SNMP-agent configuration (communities, v3 users; the source restriction is the `management` ACL binding, M6) | record | tier-staged — a test that needs either | no | accepted with conditions (C14; R2 C8), 2026-09-28 |
-| M20 | LEVELS entry | the open white-box candidates of §7, recorded as candidates, not seeded (the seeded `BgpWhiteBox` is M38) | record | core | no | accepted with conditions (C14; R2 C9), 2026-09-28 |
+| M19 | GAPS entry | interface operational-state read beyond `Router.get_wan_interface_status`, and SNMP-agent configuration (communities, v3 users; the source restriction was the `management` ACL binding, M6, until 2026-12-04, and is the community's from then, P17) | record | core (the communities); tier-staged — a test that needs the interface operational-state read, or a version 3 `SnmpClient` for v3 users | no | accepted with conditions (C14; R2 C8), 2026-09-28; landed by proposal 2026-12-04 P17 for the communities (`snmp_agent: SnmpAgent`), 2026-12-04 |
+| M20 | LEVELS entry | the open white-box candidates of §7, recorded as candidates, not seeded (the seeded `BgpWhiteBox` is M38) | record | core | no | accepted with conditions (C14; R2 C9), 2026-09-28; `SiteToSiteVpnWhiteBox` seeded and three candidates withdrawn by proposal 2026-12-04 P10, P2, P9 and P8 (§7), 2026-12-04 |
 | M21 | new field | `testprotocols.models:RouteEntry.vrf` (`str \| None = None`, the global table), the `GAPS.md` 2026-06-14 shape | defaulted field | core | no | accepted with conditions (C2), 2026-09-28 |
 | M22 | new field | `testprotocols.models:RoutedInterface.mtu` (`int \| None = None`) | defaulted field | core | no | accepted with conditions (R2 C6), 2026-09-28 |
 | M23 | composition | `testprotocols:PortStatus` on `ManagedRouterDevice` | reuse | core | no | accepted, 2026-09-28 |
@@ -5231,19 +5372,19 @@ M33; it is a per-family condition, accepted as M58–M61 were.
 | M36 | new protocol | `testprotocols:OperatorLogin` (login order with local fallback, command authorisation, accounting; servers named from the `AaaClient` registry; `LOCAL_ACCOUNTS`) | new capability | core | no | accepted with conditions (C9, C10; R2 C12), 2026-09-28 |
 | M37 | method rename | `testprotocols:PcapCapture.start_tcpdump` / `stop_tcpdump` / `tshark_read_pcap` → `start_capture` / `stop_capture` / `read_capture`, both names declared for the deprecation period, the old delegating | extend | core | yes | accepted with conditions (C13; R2 C13), 2026-09-28 |
 | M38 | LEVELS entry | `BgpWhiteBox` seeded (the entry in §7): signal, methods, black-box impact, rationale, drivers expected to satisfy and not | record | core | no | accepted with conditions (C14), 2026-09-28 |
-| M39 | GAPS entry | setting interface speed, duplex and auto-negotiation (the read is `PortStatus`, M23) | record | tier-staged — a test that must force a negotiation outcome from the router side | no | accepted with conditions (C14), 2026-09-28 |
-| M40 | GAPS entry | control-plane protection (policy shapes differ per family) | record | tier-staged — a test that needs the router's own control-plane policy | no | accepted with conditions (C14), 2026-09-28 |
-| M41 | GAPS entry | management-plane posture (unused services, stored secrets), verified from the test host meanwhile | record | tier-staged — a posture check that needs the device's own read | no | accepted with conditions (C14), 2026-09-28 |
+| M39 | GAPS entry | setting interface speed, duplex and auto-negotiation (the read is `PortStatus`, M23) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P14 (`port_link: PortLink`), 2026-12-04 |
+| M40 | GAPS entry | control-plane protection (policy shapes differ per family) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P15 (`control_plane: ControlPlaneProtection`, the counters read; the limit write stays in `GAPS.md`), 2026-12-04 |
+| M41 | GAPS entry | management-plane posture (unused services, stored secrets), verified from the test host until 2026-12-04; from then the device's own read, with the scan as the complementary check (P16) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P16 (`management_services: ManagementServices`, the service states; stored secrets and defaults stay in `GAPS.md`), 2026-12-04 |
 | M42 | GAPS entry | update to `GAPS.md` 2026-06-14 (`Vrf`): the read field landed first (M21); the `vrf` selector on the reads and the configuration fields wait for that entry's trigger | record | core | no | accepted with conditions (C2), 2026-09-28 |
-| M43 | new protocol (tier) | `testprotocols:CellularWan` (modem radio and subscription state, cellular interface configuration) | new capability | tier-staged — the first cellular router test (with M12) | no | accepted with conditions (R2 C5), 2026-09-28 |
-| M44 | new protocol (tier) | `testprotocols:DslWan` (xDSL line state and configuration) | new capability | tier-staged — the first xDSL router test (with M50) | no | accepted with conditions (R2 C5), 2026-09-28 |
-| M45 | new protocol (tier) | `testprotocols:PppSession` (PPP/PPPoE session configuration, status and reset) | new capability | tier-staged — the first PPP/PPPoE router test (with M51) | no | accepted with conditions (R2 C5), 2026-09-28 |
+| M43 | new protocol (tier) | `testprotocols:CellularWan` (modem radio and subscription state, cellular interface configuration) | new capability | tier — `CellularRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P18 (the read; the writes stay in `GAPS.md`), 2026-12-04 |
+| M44 | new protocol (tier) | `testprotocols:DslWan` (xDSL line state and configuration) | new capability | tier — `DslRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P19 (the read; the writes stay in `GAPS.md`), 2026-12-04 |
+| M45 | new protocol (tier) | `testprotocols:WanSession` (PPP/PPPoE session status and reset), split off the CPE gateway's `WanConnection`; planned as `PppSession` with session configuration, which is dropped on the router | new capability | tier — `PppRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P20 (`WanSession`; `SPLITS.md` 2026-12-04), 2026-12-04 |
 | M46 | new protocol (tier) | `testprotocols:RouterVoice` (voice-port inventory and admin state, trunk registration, active calls) | new capability | tier-staged — the first voice-gateway test (with M13) | no | accepted with conditions (R2 C5), 2026-09-28 |
-| M47 | GAPS entry | first-hop redundancy operational state (which member is active per group) on `GatewayRedundancy`; the forced failover is the `GatewayRedundancyWhiteBox` candidate (§7, M20) | record | tier-staged — a test asserting first-hop convergence | no | accepted with conditions (R2 C9), 2026-09-28 |
+| M47 | GAPS entry | first-hop redundancy operational state (which member is active per group) on `GatewayRedundancy`; the forced failover is the `GatewayRedundancyWhiteBox` candidate (§7, M20), withdrawn 2026-12-04 | record | core | no | accepted with conditions (R2 C9), 2026-09-28; landed by proposal 2026-12-04 P8 (`GatewayRedundancy.get_group_status`; its `GAPS.md` entry is under Implemented), 2026-12-04 |
 | M48 | SPLITS entry | `AccessLists` named away from the `PacketFilter` family, and why the two stay distinct (M6) | record | core | no | accepted with conditions (R2 C11), 2026-09-28 |
 | M49 | design-note update | `docs/architecture/capability-only-archetypes.md`: `ConfigOwnership` adopted on `ManagedRouterDevice` ahead of its recorded trigger, with the reason (§8) | record | core | no | accepted with conditions (R2 C10), 2026-09-28 |
-| M50 | new tier | `testprotocols.devices:DslRouterDevice` (`DslWan`, M44); split from the access-WAN tier | archetype | tier-staged — the first xDSL router test | no | accepted by the maintainer, 2026-09-29 |
-| M51 | new tier | `testprotocols.devices:PppRouterDevice` (`PppSession`, M45); split from the access-WAN tier | archetype | tier-staged — the first PPP/PPPoE router test | no | accepted by the maintainer, 2026-09-29 |
+| M50 | new tier | `testprotocols.devices:DslRouterDevice` (`DslWan`, M44); split from the access-WAN tier | archetype | tier — `DslRouterDevice` | no | accepted by the maintainer, 2026-09-29; landed by proposal 2026-12-04 P19 (not registered), 2026-12-04 |
+| M51 | new tier | `testprotocols.devices:PppRouterDevice` (`PppSession`, M45; composes `WanSession` from 2026-12-04); split from the access-WAN tier | archetype | tier — `PppRouterDevice` | no | accepted by the maintainer, 2026-09-29; landed by proposal 2026-12-04 P20 (not registered), 2026-12-04 |
 | M52 | new archetype (candidate) | `testprotocols.devices:ManagedRouterCoreDevice` — a lean base, the core minus on-box NAT, zone firewall, DHCP server and client and site-to-site VPN, with `ManagedRouterDevice` its strict superset (§4 *A lean base, deferred*) | archetype | tier-staged — tests selected per device class, or the aggregation class's per-method refusals growing past the branch services; needs the per-family research of §11 question 9 first | no | deferred by the maintainer, 2026-09-29 |
 | M53 | protocol extension | `testprotocols:FirewallZones.add_zone(name, *, default_input: DefaultAction, default_forward: DefaultAction, default_output: DefaultAction)` — the zone with its three default actions and no members; the keyword names are `Zone`'s fields; masquerade and MSS clamping stay `set_zone_defaults`'; a family refuses per value a default its zones cannot hold (§6 Method grain, `FirewallZones`) | extend | core (seven of eight families, every trigger family) | yes | accepted (maintainer), 2026-10-18 |
 | M54 | method deprecation | `testprotocols:FirewallZones.create_zone(Zone)` deprecated for the period, delegating to `add_zone`, `add_zone_interface`, `add_zone_network` and `set_zone_defaults`; `DEPRECATIONS.md` row; `deprecation_parity.py` | deprecate | core | no | accepted (maintainer), 2026-10-18 |
@@ -5290,6 +5431,17 @@ M33; it is a per-family condition, accepted as M58–M61 were.
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
+
+**2026-12-04 — rows placed by the managed-router scope proposal**
+(`docs/proposals/2026-12-04-managed-router-scope.md`). Rows M15, M16, M39, M40 and M41
+move from `tier-staged` to `core`, M19 to `core` for its communities, and
+M12, M43, M44, M45, M50 and M51 to their tiers; each Outcome names the item
+that landed it, and each `GAPS.md` entry is closed under Implemented or
+narrowed to what is left out. M45 is `WanSession`, which carries the PPPoE
+session reset in place of `PppSession`, with no session configuration on the
+router (P20). The tier rows M44 and M50 land only if the router reference
+drivers implement `DslWan.get_dsl_state` on at least five of the eight
+families (review condition C6); otherwise they return to `tier-staged`.
 
 ## Review record
 
@@ -5910,6 +6062,25 @@ charter operations).
   written, and each entry of `packages/testprotocols/GAPS.md` carries the
   trigger as now read. No manifest Outcome or placement changes; Status
   stays `verified`.
+- **2026-12-04 — delta: managed-router scope completion (P1 to P20).** The
+  managed-router scope proposal (`docs/proposals/2026-12-04-managed-router-scope.md`)
+  closes the needs of the approved managed-router request that this design
+  left unserved, before the archetype's first release. Dated deltas record
+  each change where the body states the earlier decision, which stands as
+  history: §2 (the deferred surface placed), §3 (the two deferred
+  capabilities), §4 (six core attributes; three tiers, `WanSession` in place
+  of `PppSession`), §5 (dispositions), §6 "NAT" (outbound rules and the
+  translation read on `NatRules`; one writer of outbound translation),
+  "Management-access filtering" (the SNMP source restriction on the
+  community), "Reachability" (`ReachabilityProbe` core, no `PathMetrics`; a
+  static route may follow a probe), "Flow telemetry" (`FlowExport` core, the
+  protocol a field) and the placement table (posture read from the device
+  beside the test-host scan), §7 (`SiteToSiteVpnWhiteBox.reset_tunnel`
+  seeded; three candidates withdrawn) and §12 (rows M12, M15, M16, M19, M20,
+  M39 to M41, M43 to M45, M47, M50 and M51). The per-family lines of §8 stand
+  until the reference drivers implement or refuse each member with its cited
+  source, which binds the `feat:` PR (review condition C7). Status stays
+  `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

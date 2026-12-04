@@ -1094,14 +1094,16 @@ record (2026-10-24)", findings).
   `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`,
   `interface`, `state`, `uptime_seconds`), the state an `OspfNeighborState` seeded whole from
   the RFC 2328 neighbour states plus `UNKNOWN`; a family with no neighbour read refuses the
-  member. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
+  member. No OSPF reset (proposal "Out of scope"). Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
 
 - **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred
   2026-10-06): trigger fired — the approved managed-router request, intent I8, and its
   proposal. Landed as the defaulted field `BgpPeerStatus.uptime_seconds: int | None = None`,
   the time since the session last reached `ESTABLISHED`, `None` while it is not established
   and where the family prints no such time; no transition counter. A reset is confirmed by an
-  uptime that has restarted. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
+  uptime that has restarted. A transition or flap counter is left out: the families that print
+  one count different things, so one field would hold several meanings (proposal "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
   P4.
 
 - **2026-12-04 — on-box ping: packet size, source interface and don't-fragment** (deferred
@@ -1133,7 +1135,8 @@ record (2026-10-24)", findings).
   counters, NAT translation read, tunnel reset entry): trigger fired — the approved
   managed-router request, intent I21, and its proposal. Landed as the typed read
   `NatRules.get_translations() -> list[NatTranslation]`, dynamic and static translations,
-  `inside_address` always the inside host; no clear. Proposal:
+  `inside_address` always the inside host; no clear of the table or of any counter
+  (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
 
 - **2026-09-28 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
@@ -1150,7 +1153,8 @@ record (2026-10-24)", findings).
   managed-router request, intent I12, and its proposal. Landed as the typed read
   `TrafficShaping.get_class_counters(uplink) -> list[ClassCounters]`, one record per class and
   direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
-  `dropped_bytes`, each `None` where unpublished); no clear, a test reads twice and subtracts;
+  `dropped_bytes`, each `None` where unpublished); no clear (proposal "Out of scope"), a test
+  reads twice and subtracts;
   a family with no per-class counter refuses the member. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
 
@@ -1174,7 +1178,8 @@ record (2026-10-24)", findings).
   result yet; `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
   `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has
   neither. `remove_probe` refuses while a static route follows the probe
-  (`StaticRoute.probe`); no time of the last change and no general track object. Proposal:
+  (`StaticRoute.probe`); no time of the last change and no general track object by which a
+  feature other than a static route follows a probe (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
 
 - **2026-09-28 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger
@@ -1184,7 +1189,8 @@ record (2026-10-24)", findings).
   traffic is exported; `source`, an address the device holds; `sampling_rate`, one packet in
   N). One collector; `None` removes the export. The design note is reversed: the export
   protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test decodes
-  what it captures. sFlow is not a member, and there is no flow-cache read. Proposal:
+  what it captures. sFlow is not a member, and there is no flow-cache read (proposal "Out of scope").
+  Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
 
 - **2026-09-28 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
@@ -1862,6 +1868,10 @@ address fields in place of the text; which one is decided when a consumer test n
 on one of these members. A typed field follows the deprecation shapes of
 `docs/architecture/precise-types-design.md` (widen, then narrow).
 
+**Update (2026-12-04, the managed-router scope proposal):** the entry stays open. That
+proposal leaves the IPv6 form of its items out, and each waits for this entry's trigger
+(`docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope").
+
 **Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`, `PortMapping`), `models/switch.py`
 (`SwitchAclRule`), `models/sdwan_appliance.py` (`L3Rule`, `FlowMatch`, `PortForwardRule`,
 `OneToOneNatRule`, `OneToManyNatRule`, `NatInboundAllow`);
@@ -2018,3 +2028,27 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - One concern, a service on or off, keyed by `ManagementService`; not the management-access bundle the managed-router design declined.
 - The read that confirms it is `ManagementServices.list_services`.
 **Cross-references:** `management_services.py`, `models/router.py` (`ManagementServiceState`), `models/switch.py` (`ManagementService`); `docs/architecture/managed-router-protocol-design.md` M41.
+
+---
+
+## 2026-12-04 — PPP session configuration on a router [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, P20 and "Out of scope". `PppRouterDevice` composes `WanSession`, the read and the reset of a PPP or PPPoE session; no member on a router configures the session (credentials, service name, the interface it rides).
+**Trigger to act:** a router test that must set up a PPP or PPPoE session itself rather than find it provisioned on the test bed.
+**Out of scope right now because:** the proposal leaves PPP session configuration on a router out. Composing the gateway's `WanConnection` whole would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient` (`SPLITS.md` 2026-12-04).
+**Design notes (when picked up):**
+- A write of the PPP part alone, keyed by the PPP-negotiated interface `RoutedInterfaces` lists, beside `WanSession`; not `WanConnection` whole.
+- `PppoeCredentials` is the precedent for the secret: required on a write, `None` on every read, confirmed by the session reaching `WanStatus.CONNECTED`.
+**Cross-references:** `wan_session.py`, `wan_connection.py`, `models/cpe_gateway.py` (`PppoeCredentials`, `WanConnectionConfig`), `devices/router.py` (`PppRouterDevice`); `docs/architecture/managed-router-protocol-design.md` M45.
+
+---
+
+## 2026-12-04 — waits and sequences over the managed-router scope members [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.reachable` leaving `None`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
+**Trigger to act:** a consumer test that needs one of these waits, or a second test that repeats the same sequence.
+**Out of scope right now because:** waits and sequences are `testoperations`, and the proposal leaves every `testoperations` operation to a separate review; the members state no call order and no member waits.
+**Design notes (when picked up):**
+- A wait for a probe verdict before a test asserts on a route that follows the probe.
+- A reset confirmed by an uptime lower than the time since the call, or by the status leaving and returning.
+**Cross-references:** `reachability_probe.py`, `site_to_site_vpn.py` (`SiteToSiteVpnWhiteBox`), `wan_session.py`, `models/sdwan_appliance.py` (`BgpPeerStatus`, `VpnPeerStatus`); the 2026-09-04 budgeted-BGP-awaits entry (this file).
