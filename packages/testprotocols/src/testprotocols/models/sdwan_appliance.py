@@ -387,6 +387,12 @@ class PortForwardRule:
 class OneToOneNatRule:
     """A 1:1 NAT mapping between a public IP and an internal IP.
 
+    An empty *allowed_inbound* states no inbound allowance of the rule's own: whether inbound
+    traffic passes is then the device's own firewall policy, and a test that needs inbound
+    traffic admitted states an allowance. A family that cannot hold an allowance refuses a
+    non-empty list per value; it is never dropped. A family whose plane requires an allowance
+    on every rule writes the widest one and states that loss.
+
     ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
@@ -833,12 +839,12 @@ class UplinkSelectionSettings:
 class StaticRoute:
     """A testbed-owned static route.
 
-    ``name`` is the per-entry CRUD handle (``remove_static_route(name)``).
-    Products whose API keys routes by sequence number or opaque id carry the
-    name in their description/comment field or a driver-side mapping — a
-    driver concern, not a contract one. ``next_hop`` is a next-hop IP
-    address; interface-bound next hops, metrics/administrative distance, and
-    per-route advertise flags grow on evidence.
+    ``name`` is the per-entry CRUD handle (``remove_static_route(name)``): a free name
+    where the family holds one (a name, description or comment field). A family with no such
+    field accepts only the destination prefix as the name and refuses another name per value
+    (``docs/archetypes/README.md``, "Per-value refusal"); a name is never dropped.
+    ``next_hop`` is a next-hop IP address; interface-bound next hops,
+    metrics/administrative distance, and per-route advertise flags grow on evidence.
     """
 
     name: str

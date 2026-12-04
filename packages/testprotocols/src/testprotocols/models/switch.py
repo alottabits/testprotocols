@@ -434,7 +434,9 @@ class FhsBinding:
 
 @dataclass
 class NtpServer:
-    """An NTP server destination."""
+    """An NTP server destination. A family that cannot mark a preferred server refuses
+    ``prefer=True`` per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
+    never dropped."""
 
     host: str
     prefer: bool = False

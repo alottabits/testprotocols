@@ -25,6 +25,11 @@ class SyslogRole(StrEnum):
 class SyslogServer:
     """A syslog destination and the log roles it receives.
 
+    An empty *roles* list means the destination receives every message the device sends. A
+    family that selects messages per role refuses a role it cannot map per value. A family
+    that cannot select per destination sends every message whatever the roles, and on a read
+    reports the roles it sends, never an empty list.
+
     A family whose plane holds no port setting refuses a *port* other than the one it
     sends to per value (``docs/archetypes/README.md``, "Per-value refusal").
     """

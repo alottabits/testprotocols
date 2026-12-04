@@ -31,8 +31,9 @@ class SyslogConfig(Protocol):
         roles reports the roles it sends to every destination, whatever roles were written.
 
         A family with a stated maximum number of destinations refuses a longer list per
-        value (``docs/archetypes/README.md``, "Per-value refusal"); a port
-        the family cannot set is refused as ``SyslogServer`` states.
+        value (``docs/archetypes/README.md``, "Per-value refusal"); an empty role list, a
+        role the family cannot map and a port the family cannot set are as ``SyslogServer``
+        states.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found syslog-destination list where the family commits atomically, otherwise

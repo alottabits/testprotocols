@@ -621,6 +621,40 @@ their tags and PR history.
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
   family's identifier form; another name refused per value"), no proposal item id; PR #112.
+- **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
+  receives every message the device sends; a family that selects messages per role refuses a
+  role it cannot map per value; a family that cannot select per destination sends every message
+  whatever the roles, and on a read reports the roles it sends, never an empty list (released:
+  no meaning stated). Migration: a driver that wrote no destination, or a destination that
+  receives nothing, for an empty list sends every message to it; a driver that selects per role
+  and ignored a role it cannot map refuses it per value; a driver that cannot select per
+  destination and read back an empty list reports the roles it sends. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
+  inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
+  firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
+  that cannot hold an allowance refuses a non-empty list per value, never dropping it; a family
+  whose plane requires an allowance on every rule writes the widest one and states that loss
+  (released: no meaning stated). Migration: a driver that dropped a non-empty list refuses it
+  per value; a driver whose plane requires an allowance states the loss of the widest one it
+  writes for an empty list. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
+  name, description or comment field); a family with no such field accepts only the destination
+  prefix as the name and refuses another name per value, never dropping it (released: such a
+  product carries the name "in their description/comment field or a driver-side mapping").
+  Migration: a driver on a family with no such field accepts the destination prefix as the
+  name and refuses another per value; a driver that dropped the name, or kept it in a mapping
+  of its own, does the same. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:NtpServer.prefer` — a family that cannot mark a preferred
+  server refuses `prefer=True` per value, never dropping it (released: no meaning stated).
+  Migration: a driver that dropped `prefer=True` refuses it per value. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_active_active_vpn`,

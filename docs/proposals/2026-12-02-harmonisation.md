@@ -1575,3 +1575,28 @@ forms are and point to `testoperations.pairs` for the read; the rule itself stay
 `CONTRIBUTING.md` ("Versioning"). The announced narrowings keep their `Deprecated:`
 sentence and at most one sentence of meaning: the two meanings of an empty
 `RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it.
+
+**Four released members gain a stated meaning.** Decided by the maintainer for the same
+PR. Each sentence is in the member's or record's own docstring, and no rule of
+"Driver-facing rules" changes. A reference driver that differs from a sentence is to be
+aligned in the reference corpus before the release.
+
+- `SyslogServer.roles`: an empty list means the destination receives every message the
+  device sends. A family that selects messages per role refuses a role it cannot map per
+  value. A family that cannot select per destination sends every message whatever the
+  roles, and on a read reports the roles it sends, never an empty list.
+- `OneToOneNatRule.allowed_inbound`: an empty list states no inbound allowance of the
+  rule's own, and whether inbound traffic passes is then the device's own firewall policy.
+  A family that cannot hold an allowance refuses a non-empty list per value. A family whose
+  plane requires an allowance on every rule writes the widest one and states that loss.
+- `StaticRoute.name`: a free name where the family holds one (a name, description or
+  comment field). A family with no such field accepts only the destination prefix as the
+  name and refuses another name per value. The released words "or a driver-side mapping"
+  go.
+- `NtpServer.prefer`: a family that cannot mark a preferred server refuses `prefer=True`
+  per value.
+
+In none of the four is a value the family cannot hold dropped.
+`InterfaceDhcpConfig.pool_start` and `pool_end` need no new sentence: `None` bounds are the
+whole subnet, a write replaces the held configuration, and a read returns `None` where the
+pool is the whole subnet.
