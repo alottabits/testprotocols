@@ -1530,3 +1530,99 @@ recorded as a dated delta, here and in the design records that cite this section
   Where a plane holds one of the two without the other, both read `None`. On one switch
   column a pool written under a network other than the interface's is not found by the
   read; the driver states it.
+
+## Design delta (2026-12-04)
+
+The maintainer's decisions of 2026-12-04, taken before the 0.14.0 release and carried by
+PR #113. No proposal item's signature, model or placement changes. The same PR trims three
+record fields that no release carries (`NtpSyncState.last_sync` and `WpsState.remaining_s`
+removed, `AutoPortMappingEntry.remaining_lease_s` renamed `lease_remaining_s`); those are
+no item of this proposal, and are recorded in the dated 2026-12-04 deltas of
+`docs/architecture/cpe-gateway-protocol-design.md` and
+`docs/architecture/managed-router-protocol-design.md`. No reference driver fills
+either removed field; `last_sync` is re-added as a defaulted field when a consumer needs it
+(`packages/testprotocols/GAPS.md`, 2026-12-04). Sections (a) to (e) above stand as
+records and are not edited.
+
+### (f) Two points of the check order become a recommended order
+
+**What changed.** "Driver-facing rules" (`docs/archetypes/README.md`) no longer states the
+check order of (e) in four points. It states three things as contract: a caller error or a
+refusal is raised before any write to the device; a member a family does not support at all
+is refused and sends nothing; a caller error is a `ValueError` and a per-value refusal the
+unsupported-capability error, with the sentence of (e) that tells the two apart. Two points
+are demoted to a recommended order, on which a driver is not graded: point 1 (a check that
+depends only on the call's arguments comes before any request, reads included) and point 3
+(among checks that need the same information, a caller error ranks before a per-value
+refusal). Point 2 is covered by "before any write", and point 4 is kept. The rules
+"Per-value refusal" and "Caller error" say "before any write" where they said "in the check
+order". The four docstring sentences that (e) lists as moved to "before any request"
+(`AaaClient.update_server`, `InterfaceDhcpConfig` twice, `WanConnection.set_wan_connection`
+with `WanConnectionConfig`) say "before any write" again.
+
+**Why.** A test author can observe points 1 and 3 only on a call that is already wrong: the
+call raises in either order, and "before any write" already leaves the device as found. The
+verification behind the two points left more probes out of its judgement than it judged.
+A rule with that little to show to a test author is advice to a driver author, not contract.
+
+**What stands.** The paragraphs of (e) on the verification ("The verification behind them",
+"The probes do not show") stand as a record of what was measured on the reference drivers;
+"Driver-facing rules" points to (e) only for how far that measurement reaches: the reference
+drivers follow the recommended order for the checks they make, as far as (e) measured. A
+member docstring that states an order of its own keeps it: the per-VLAN call without its
+VLAN (`FirstHopSecurity`) and the malformed digest (`ImageSource.checksum_sha256`), and the
+three that say "before any I/O": an accounting port given with TACACS+
+(`AaaClient.add_server`), pool bounds outside a given *network* (`InterfaceDhcpConfig`), and
+a checksum given to a family that publishes no SHA-256 check (`DeviceLifecycle.stage_image`).
+`DhcpMode.RELAY` with no relay targets (`VlanConfig`, `InterfaceDhcpConfig`) is a
+`ValueError` before any write, as "Caller error" has it. The dated 2026-12-03 paragraphs of
+the archetype design documents that say "before any request" record what the reference
+drivers do, and bind no other driver.
+
+**Docstrings shortened, meaning unchanged.** The same PR shortens three kinds of record
+docstring. `LinkAggregationGroup` keeps the meaning of (d) and its two exceptions, and no
+longer cites (d). `LinkHealthReport` keeps its pointer to the SD-WAN appliance design's
+verification record. The records with a text and a typed form of one value say what the two
+forms are and point to `testoperations.pairs` for the read; the rule itself stays in
+`CONTRIBUTING.md` ("Versioning"), which now also says that a driver filling both forms
+describes the same value in each. The announced narrowings keep their `Deprecated:`
+sentence and at most one sentence of meaning: the two meanings of an empty
+`RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it, and
+the `Deprecated:` sentence keeps the outcome of `None` on `GatewayRedundancy.set_group`.
+
+**Four released members gain a stated meaning.** Decided by the maintainer for the same
+PR. Each sentence is in the member's or record's own docstring, and no rule of
+"Driver-facing rules" changes. The reference drivers that differed from a sentence are
+aligned in the reference corpus with this PR.
+
+- `SyslogServer.roles`: an empty list means the destination receives every message of the
+  roles the family can map (all messages on a family with no selection per destination); a
+  family whose mappable roles do not cover every message it sends states the loss in its
+  driver. A family that selects messages per role writes every role it can map for
+  an empty list, reads those roles back, and refuses, per value, a role it cannot map. A
+  family with no selection per destination accepts any roles and sends each destination
+  what the device sends; on a read it reports the roles whose messages it sends, at least
+  `SyslogRole.EVENT_LOG`, never an empty list. `SyslogConfig.get_syslog_servers` does not
+  report a destination the device holds that receives no messages;
+  `SyslogConfig.set_syslog_servers` replaces the whole destination list, and so also removes
+  such a held destination.
+- `OneToOneNatRule.allowed_inbound`: an empty list states no inbound allowance of the
+  rule's own, and whether inbound traffic passes is then the device's own firewall policy.
+  A family that cannot hold an allowance refuses a non-empty list per value. A family whose
+  plane requires an allowance on every rule writes the widest one for an empty list and
+  reads that rule back with that widest allowance, not as an empty list, so a test sees that
+  inbound traffic is admitted; the driver states the loss.
+- `StaticRoute.name`: a free name where the family holds one (a name, description or
+  comment field). A family with no such field accepts only the destination prefix as the
+  name and refuses another name per value. On such a family a second `add_static_route`
+  for the same prefix updates that route in place (the member is keyed by name). The
+  released words "or a driver-side mapping" go.
+- `NtpServer.prefer`: a family that cannot mark a preferred server refuses `prefer=True`
+  per value.
+
+An inbound allowance, a route name and a preferred-server mark the family cannot hold
+are refused, never dropped. Syslog roles differ: a family with no selection per destination
+accepts them and sends more than was asked, and its read shows what it sends.
+`InterfaceDhcpConfig.pool_start` and `pool_end` need no new sentence: `None` bounds are the
+whole subnet, a write replaces the held configuration, and a read returns `None` where the
+pool is the whole subnet.

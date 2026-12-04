@@ -896,6 +896,14 @@ carry no name on IOS-XE and OneOS6 (a rule reads back named after its
 mapping), and Comware's 1:1 mappings are global, so the 1:1 list shares one
 uplink.
 
+**2026-12-04 — the inbound allowance of a 1:1 rule.** For
+`OneToOneNatRule.allowed_inbound` the alternative "records that the entry does
+not enforce it" of the passage above no longer applies: a family that cannot
+hold an allowance refuses a non-empty list per value (the harmonisation
+proposal's Design delta (2026-12-04) (f), the maintainer's decision). The
+sentence stands as written for `PortForwardRule.allowed_remote_cidrs`, which
+that decision does not change. The record above stands as written.
+
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`
 precedent), and **both have an existing contract**:
@@ -5874,6 +5882,34 @@ charter operations).
     any request (the proposal's Design delta (e)).
 
   No manifest Outcome or placement changes; Status stays `verified`.
+- **2026-12-04 — delta: `NtpSyncState.last_sync` removed before the release
+  that first ships it.** The §6 and §8 lines on `NtpConfig.get_sync_state`
+  that name `last_sync` stand above as history, with one correction. The §8
+  reason, that no family prints the time of the last synchronisation, does
+  not hold: RFC 5905 §7.3 defines the reference timestamp as the time the
+  system clock was last set or corrected, and the NTP status read of at least
+  one reviewed family prints it. What holds is that no reference driver fills
+  the field, so the record carries status, server and offset. `last_sync` is
+  re-added as a defaulted field when a consumer needs it, and the printed
+  reference timestamp is the published evidence for that re-addition
+  (`packages/testprotocols/GAPS.md`, 2026-12-04, "`NtpSyncState`: the time of
+  the last synchronisation"). No §2 cell, manifest Outcome or placement
+  changes; Status stays `verified`.
+- **2026-12-04 — the triggers of the deferred rows, read against the
+  request.** By the maintainer's decision, the triggers of these manifest
+  rows are read as met by the approved managed-router request, cited by
+  intent id: M12 and M43 (intents I22 and I23); M15 (intent I25); M16
+  (intent I24); M19, its SNMP-agent half (intent I17; the interface
+  operational-state read keeps its trigger); M39 (intent I3); M40 (intent
+  I15); M41 (intent I14); M45 and M51 (intent I2); M47 (intent I9); and the
+  `GAPS.md` entry on confirming a BGP peer reset (2026-10-06, "`BgpPeerStatus`
+  has no flap or uptime observation"; intent I8). The request asks for the
+  outcome each of them waits for, so each waits for its proposal, not for
+  demand. xDSL (M44, M50) is read as met too: it rests on the request's
+  device-class scope, not on a numbered intent. The manifest rows stand as
+  written, and each entry of `packages/testprotocols/GAPS.md` carries the
+  trigger as now read. No manifest Outcome or placement changes; Status
+  stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

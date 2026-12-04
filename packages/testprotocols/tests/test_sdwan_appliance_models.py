@@ -361,3 +361,39 @@ def test_vlan_config_reserved_ranges_are_reserved_range_records() -> None:
     assert vlan.reserved_ranges[0].comment == "printers"
     # the field is typed on the record, not on bare address pairs
     assert {f.name: f.type for f in fields(VlanConfig)}["reserved_ranges"] == "list[ReservedRange]"
+
+
+def _doc(record: type) -> str:
+    return " ".join((record.__doc__ or "").split())
+
+
+def test_syslog_server_states_what_an_empty_role_list_means() -> None:
+    doc = _doc(SyslogServer)
+    assert (
+        "An empty *roles* list means the destination receives every message of the roles the "
+        "family can map" in doc
+    )
+    assert "refuses, per value, a role it cannot map" in doc
+    assert "at least ``SyslogRole.EVENT_LOG``, never an empty list." in doc
+
+
+def test_one_to_one_nat_rule_states_what_the_inbound_allowance_means() -> None:
+    from testprotocols.models.sdwan_appliance import OneToOneNatRule
+
+    doc = _doc(OneToOneNatRule)
+    assert "An empty *allowed_inbound* states no inbound allowance of the rule's own" in doc
+    assert (
+        "A family that cannot hold an allowance refuses a non-empty list per value "
+        '(``docs/archetypes/README.md``, "Per-value refusal"); it is never dropped.' in doc
+    )
+    assert "reads that rule back with that widest allowance, not as an empty list" in doc
+
+
+def test_static_route_states_the_name_of_a_family_with_no_name_field() -> None:
+    doc = _doc(StaticRoute)
+    assert (
+        "A family with no such field accepts only the destination prefix as the name and "
+        "refuses another name per value" in doc
+    )
+    assert "a name is never dropped" in doc
+    assert "driver-side mapping" not in doc

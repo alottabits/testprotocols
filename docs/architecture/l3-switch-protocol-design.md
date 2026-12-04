@@ -264,6 +264,14 @@ surface is vendor-neutral with no WAN coupling and directly satisfies the switch
 role. **Cross-vendor:** all six store static routes as individual objects;
 UniFi caps the GUI route count (◐) and FortiSwitch is standalone-only (◐).
 
+**2026-12-04 — the route name.** `StaticRoute.name` has a stated meaning (the harmonisation
+proposal's Design delta (2026-12-04) (f), the maintainer's decision;
+`docs/architecture/static-routes-protocol-design.md`, 2026-12-04): a free name where the
+family holds one (a name, description or comment field); a family with no such field accepts
+only the destination prefix as the name and refuses another name per value. The rule holds
+for every archetype that composes `StaticRoutes`; on this tier it concerns one family. The
+record above stands as written.
+
 ### `routing_read: RoutingRead` — **6/6 capability (dynamic-RIB facet 3/6)**
 *Later evidence:* "Verification record (2026-10-29)" below and the `RoutingRead` docstring
 supersede the counts in this section (kept as history).

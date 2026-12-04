@@ -112,6 +112,19 @@ def test_record_fields() -> None:
     ]
 
 
+def test_auto_port_mapping_entry_names_the_lease_as_the_wan_state_does() -> None:
+    assert list(_fields(m.AutoPortMappingEntry)) == [
+        "external_port",
+        "protocol",
+        "internal_host",
+        "internal_port",
+        "origin",
+        "lease_remaining_s",
+        "description",
+    ]
+    assert "lease_remaining_s" in _fields(m.WanConnectionState)
+
+
 def test_schedule_holds_times() -> None:
     s = m.WeeklySchedule(frozenset({m.Weekday.MONDAY}), datetime.time(22, 0), datetime.time(6, 0))
     assert s.end < s.start  # past midnight is allowed (design §6)

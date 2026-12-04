@@ -30,7 +30,7 @@ class WanConnection(Protocol):
         """Write the connection *config* under its ``name``; paired read ``get_wan_connection``.
 
         A part that does not apply to ``config.mode`` is ``None``, and a configuration whose
-        parts contradict its mode is rejected before any request. ``PppoeCredentials.password``
+        parts contradict its mode is rejected before any write. ``PppoeCredentials.password``
         is required on a write and ``None`` on every read: the written value is confirmed by
         ``get_wan_state`` showing ``WanStatus.CONNECTED`` after ``AUTHENTICATING``. A family
         that publishes no selector for a part of the record (the mode, the service name, the

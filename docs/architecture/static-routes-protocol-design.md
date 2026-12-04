@@ -116,3 +116,15 @@ normalized intent enters the package.
 `get_vlan` / `get_uplink`). Unsupported-capability per the framework
 convention where a product cannot comply (none expected across the five
 reviewed families). No new error types.
+
+**2026-12-04 — the route name.** `StaticRoute.name` is a free name where the family
+holds one (a name, description or comment field). A family with no such field accepts only
+the destination prefix as the name and refuses another name per value; the "driver-side
+mapping" of the passages above no longer applies (the harmonisation proposal's Design
+delta (2026-12-04) (f), the maintainer's decision). The rule holds for every archetype that
+composes `StaticRoutes`: the SD-WAN appliance, the L3 switch tier and the managed router. It
+concerns one of the five reviewed appliance families and one family of the L3-switch tier
+(`docs/architecture/l3-switch-protocol-design.md`, `static_routes`, 2026-12-04); every
+managed-router family holds a name. On a family with no such field a second
+`add_static_route` for the same prefix updates that route in place (the member is keyed by
+name). The record above stands as written.

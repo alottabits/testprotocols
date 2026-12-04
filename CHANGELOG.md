@@ -87,9 +87,7 @@ their tags and PR history.
   `update_server` (a protocol other than the held one) without `port` sets the new protocol's
   default port, not the held one; an entry changed to TACACS+ drops its accounting port, and
   an `acct_port` given for an entry that is TACACS+ after the call raises `ValueError`
-  (before any I/O in `add_server`; in `update_server` before any request where `protocol`
-  is given as TACACS+, otherwise after the read of the held protocol and before any write).
-  Migration: accept
+  (before any I/O in `add_server`, before any write in `update_server`). Migration: accept
   `protocol` and refuse one the device lacks; change `add_server`'s `port` to
   `int | None = None` and resolve `None` to the protocol's default port
   (`AaaProtocol.default_port`: 1812 for RADIUS, 49 for TACACS+), and return the resolved port
@@ -217,6 +215,17 @@ their tags and PR history.
   minimum conforming implementation, where the family publishes no such read, is a stub
   raising `NotSupportedError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P8; PR #112.
+- **fields** `testprotocols.models:NtpSyncState.last_sync`, `WpsState.remaining_s`,
+  `AutoPortMappingEntry.remaining_lease_s`, `AutoPortMappingEntry.lease_remaining_s` — three
+  fields of records this release adds, changed on `main` before the release: `last_sync` and
+  `remaining_s` are removed, and `remaining_lease_s` is renamed `lease_remaining_s`, the name
+  `WanConnectionState` uses. No released version carries the earlier shape, so a consumer of
+  a released version has nothing to do. Migration, only for a driver written against `main`
+  since PR #101: build `NtpSyncState` and `WpsState` without the removed field, and fill
+  `lease_remaining_s`. no proposal (the maintainer's decision before the release: no
+  reference driver fills either removed field; `last_sync` is re-added as a defaulted field
+  when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
+  publishes it; the seconds left in a lease carry one name); PR #113.
 
 #### Added
 
@@ -268,11 +277,12 @@ their tags and PR history.
   `AutoPortMappingEntry`, `UspTransport`, `UspController`, `UspAgentState` — the gateway
   records and vocabularies, every record frozen, every closed set a `StrEnum` (`Weekday` an
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
-  `UspAgentState` carries the agent's endpoint identifier only. `BridgeConfig.stp_mode`: on a
-  write `StpMode.OFF` disables spanning tree on the bridge and `None` leaves the family's
-  default; on a read `None` is "not reported".
+  `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
+  `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
+  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
+  `None` leaves the family's default; on a read `None` is "not reported".
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
@@ -281,11 +291,13 @@ their tags and PR history.
   the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
   to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
-  synchronisation state beside `NtpServer`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PR #101.
+  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write and `None` on every read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
-  session state. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
+  session state: `session` and `method`.
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24; PR #66.
@@ -401,9 +413,9 @@ their tags and PR history.
   (`str | None = None`) — the first and last dynamic address; `None` keeps today's meaning, the
   whole interface subnet minus the reserved ranges, so no caller changes. Every reserved range
   must lie inside the bounds; a driver rejects a configuration whose range lies outside them
-  before any request, and a family with no pool-bounds setting rejects non-`None` bounds the
-  same way (`NotSupportedError` before any request); every existing `InterfaceDhcp` driver
-  (the switch and appliance archetypes' too) owes that refusal, never a silently ignored bound
+  before any write, and a family with no pool-bounds setting rejects non-`None` bounds the same
+  way (`NotSupportedError` before any write); every existing `InterfaceDhcp` driver (the switch
+  and appliance archetypes' too) owes that refusal, never a silently ignored bound
   (`SPLITS.md` 2026-10-20). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M25, M26; PR #101.
 - **field** `testprotocols.models.wifi:WifiMeshNode.backhaul_link` (`WifiMeshLink | None = None`)
   — each agent's wireless backhaul link where the family publishes it; `None` where it does not
@@ -569,35 +581,31 @@ their tags and PR history.
   none.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P9; PR #112.
 - **behaviour** `DhcpMode.RELAY` in a `VlanConfig` with no relay targets — now a caller error,
-  `ValueError` before any request (released: `NotSupportedError`, every appliance family
+  `ValueError` before any write (released: `NotSupportedError`, every appliance family
   refusing `RELAY` for want of a target). Migration: pass `relay_targets` with `RELAY`; a
   caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
-- **behaviour** driver-facing rules, the order of a driver's checks —
-  `docs/archetypes/README.md`, "Driver-facing rules", states the check order in four points
-  (as the section first landed: "before any write" for the rules "Per-value refusal" and
-  "Caller error"): a check that depends only on the call's arguments comes before any
-  request, reads included; a check that depends on what the device holds (such as whether a
-  named entry is already held, the held value of the setting the write changes, or the address
-  or subnet an interface holds) follows the read it needs and comes before any write; among
-  checks that need the same information (the arguments alone, or the same read), a caller error
-  (`ValueError`) ranks before a per-value refusal (a per-VLAN call without its VLAN also on a
-  family that refuses the per-VLAN scope; a malformed SHA-256 digest also on a family that
-  verifies no digest), point 1 coming first: an argument-only refusal precedes a caller error
-  that only a read can find, a call that is refused anyway not being read for; a member a family
-  does not support at all is refused and sends nothing. The points order the checks a driver
-  makes: a value it does not check is written as given, and a value outside an argument's
-  declared type is outside them. The section no longer admits a mapping of a scope a family
-  lacks, and no longer says stronger forms are expected. Every reference driver meets the rules
-  for the checks it makes; the probes behind that, and what they do not show, are in the
-  proposal's Design delta (2026-12-03) (e). Migration: a driver orders its checks so. Text the
-  proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR
-  ("Driver-facing rules and text"; Design delta (2026-12-03)), no proposal item id; PR #112.
+- **behaviour** driver-facing rules, what holds for every member —
+  `docs/archetypes/README.md`, "Driver-facing rules", states three things as contract: a caller
+  error or a refusal is raised before any write to the device; a member a family does not
+  support at all is refused and sends nothing; a caller error is a `ValueError` and a per-value
+  refusal the unsupported-capability error, text no family could accept being a caller error
+  and a value another family accepts and this one cannot express a per-value refusal. A value a
+  driver does not check is written as given. The rules "Per-value refusal" and "Caller error"
+  say "before any write", as the section first landed. The section also gives a recommended
+  order, which is not contract and on which a driver is not graded: a check that depends only
+  on the call's arguments before any request, reads included, and, among checks that need the
+  same information, a caller error before a per-value refusal. The section no longer admits a
+  mapping of a scope a family lacks, and no longer says stronger forms are expected. Migration:
+  a driver raises a caller error or a refusal before it writes; the recommended order asks
+  nothing of it. Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its
+  `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03), amended by Design
+  delta (2026-12-04) (f), the maintainer's decision), no proposal item id; PRs #112, #113.
 - **field** `testprotocols.models:InterfaceDhcpConfig.relay_targets` — in `DhcpMode.RELAY` at
   least one relay target is required: `RELAY` with an empty list is a caller error,
-  `ValueError` before any request (released: not stated; reference families refused it per
+  `ValueError` before any write (released: not stated; reference families refused it per
   value, raised `ValueError` or wrote a relay with no target). Migration: pass `relay_targets`
-  with `RELAY`; a driver raises `ValueError` for an empty list before any request. Text the
+  with `RELAY`; a driver raises `ValueError` for an empty list before any write. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
@@ -613,6 +621,54 @@ their tags and PR history.
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
   family's identifier form; another name refused per value"), no proposal item id; PR #112.
+- **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
+  receives every message of the roles the family can map (all messages on a family with no
+  selection per destination), and a family whose mappable roles do not cover every message it
+  sends states the loss in its driver; a family that selects messages per role writes
+  every role it can map for an empty list, reads those roles back, and refuses, per value, a
+  role it cannot map; a family with no selection per destination accepts any roles, sends each
+  destination what the device sends, and on a read reports the roles whose messages it sends,
+  at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
+  not report a destination the device holds that receives no messages, and
+  `set_syslog_servers` replaces the whole destination list, and so also removes such a held
+  destination (released: no meaning stated). Migration: a driver that wrote no destination, or
+  a destination that receives nothing, for an empty list sends it every message of the roles
+  it can map, and states the loss where those do not cover every message; a driver whose
+  replace left a held destination that receives no messages removes it; a driver that selects
+  per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
+  destination and read back an empty list reports the roles it sends; see *Consumer action*.
+  Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
+  inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
+  firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
+  that cannot hold an allowance refuses a non-empty list per value, never dropping it; a family
+  whose plane requires an allowance on every rule writes the widest one for an empty list and
+  reads that rule back with that widest allowance, not as an empty list, so a test sees that
+  inbound traffic is admitted; the driver states the loss (released: no meaning stated).
+  Migration: a driver that dropped a non-empty list refuses it per value; a driver whose plane
+  requires an allowance states the loss of the widest one it writes for an empty list, and
+  reads that rule back with the widest allowance; see *Consumer action*. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
+  name, description or comment field); a family with no such field accepts only the destination
+  prefix as the name and refuses another name per value, never dropping it; on such a family
+  a second `add_static_route` for the same prefix updates that route in place (the member is
+  keyed by name) (released: such a product carries the name "in their description/comment
+  field or a driver-side mapping").
+  Migration: a driver on a family with no such field accepts the destination prefix as the
+  name and refuses another per value; a driver that dropped the name, or kept it in a mapping
+  of its own, does the same; see *Consumer action*. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:NtpServer.prefer` — a family that cannot mark a preferred
+  server refuses `prefer=True` per value, never dropping it (released: no meaning stated).
+  Migration: a driver that dropped `prefer=True` refuses it per value; see *Consumer
+  action*. Text the proposal
+  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
+  (2026-12-04) (f)), no proposal item id; PR #113.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_active_active_vpn`,
@@ -626,12 +682,8 @@ their tags and PR history.
   are always concurrent or never; a group holding several virtual addresses reads back with its
   first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
   steering match or preferred uplink the family cannot express is refused per value; an
-  `L7Rule` category match with no counterpart in the family is refused per value. One
-  sentence that has not been released, and that no row of this section states, says "before
-  any request" where it first landed with "before any write": a configuration whose parts
-  contradict its mode is rejected before any request
-  (`testprotocols.wan_connection:WanConnection.set_wan_connection` and
-  `testprotocols.models:WanConnectionConfig`). Text only; the signatures are unchanged.
+  `L7Rule` category match with no counterpart in the family is refused per value. Text only;
+  the signatures are unchanged.
   Migration: a driver that mapped `PER_VLAN` to `GLOBAL` on a switch-wide-only product
   refuses `PER_VLAN` per value, after the caller-error check; the other sentences state what
   the reference drivers do, and a driver that differs aligns with the sentence. Text the
@@ -905,6 +957,26 @@ their tags and PR history.
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
+- **field** `testprotocols.models:SyslogServer.roles` — a caller that passes a role handles
+  `NotSupportedError` on a family that selects messages per role and cannot map it; a read
+  never returns an empty role list.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — a caller that passes a
+  non-empty list handles `NotSupportedError` on a family that cannot hold an allowance, where
+  the list was dropped before.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
+  names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
+  family with no name field.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:NtpServer.prefer` — a caller that passes `prefer=True`
+  handles `NotSupportedError` on a family that cannot mark a preferred server, where the flag
+  was dropped before.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
 
 ### testoperations
 

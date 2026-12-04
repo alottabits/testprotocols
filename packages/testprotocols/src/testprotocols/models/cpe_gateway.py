@@ -104,7 +104,7 @@ class WanIpv6:
 class WanConnectionConfig:
     """One WAN connection: its *name* (the label ``wan_admin`` takes too), its *mode* and the
     mode-specific parts. A part that does not apply to the mode is ``None``; a configuration
-    whose parts contradict its mode is rejected before any request."""
+    whose parts contradict its mode is rejected before any write."""
 
     name: str
     mode: WanMode
@@ -275,7 +275,7 @@ class AutoMappingProtocol(StrEnum):
 @dataclass(frozen=True)
 class AutoPortMappingEntry:
     """One mapping a LAN host requested. *origin* is ``None`` where the family does not say
-    which protocol created the mapping; *remaining_lease_s* is ``None`` for a mapping without
+    which protocol created the mapping; *lease_remaining_s* is ``None`` for a mapping without
     a lease or where the family publishes none; *description* is ``None`` where the host gave
     none."""
 
@@ -284,7 +284,7 @@ class AutoPortMappingEntry:
     internal_host: str
     internal_port: int
     origin: AutoMappingProtocol | None
-    remaining_lease_s: int | None
+    lease_remaining_s: int | None
     description: str | None
 
 

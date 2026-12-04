@@ -98,9 +98,9 @@ class InterfaceDhcpConfig:
     outside it is invalid input, ``ValueError`` before any write (with
     *network* given, before any I/O). Every reserved range must lie inside
     the bounds: a configuration whose range lies wholly or partly outside
-    them is rejected by the driver before any request (with ``None`` bounds
+    them is rejected by the driver before any write (with ``None`` bounds
     nothing is outside). A family with no pool-bounds setting
-    raises ``NotSupportedError`` before any request when either bound is not
+    raises ``NotSupportedError`` before any write when either bound is not
     ``None``; it never ignores a bound.
 
     In server mode *network* (a CIDR) is the pool's subnet and *gateway* the default
@@ -113,7 +113,7 @@ class InterfaceDhcpConfig:
 
     In relay mode *relay_targets* holds the relay server addresses, at least one:
     ``DhcpMode.RELAY`` with an empty list is a caller error, ``ValueError`` before any
-    request (``docs/archetypes/README.md``, "Caller error").
+    write (``docs/archetypes/README.md``, "Caller error").
 
     Deprecated: a server-mode config without *network* and *gateway*, the pool derived from
     the interface's address; the two fields become required in server mode. Removal not
@@ -170,13 +170,15 @@ class RedundancyGroup:
 
     Behaviour is asserted via virtual-IP + role, not raw VRRP/HSRP internals.
 
+    ``""`` in *virtual_ip* or *interface* is "none": on a read, a group that prints no
+    virtual address (or no interface), or a pair whose standby member holds none; on a write
+    (``GatewayRedundancy.set_group``), a group holding none where the family can hold one,
+    refused per value elsewhere (``docs/archetypes/README.md``, "Per-value refusal").
+
     Deprecated: ``""`` as "none" in *virtual_ip* and *interface*; the fields become
-    ``str | None``. On a read, ``None`` is a group that prints no virtual address (or no
-    interface), or a pair whose standby member holds none. On a write
-    (``GatewayRedundancy.set_group``), ``None`` writes a group holding no virtual address, or
-    no interface, where the family can hold one, and is refused per value elsewhere
-    (``docs/archetypes/README.md``, "Per-value refusal"). Until then ``""`` carries both
-    meanings. Removal not before the first release 6 months after the release that
+    ``str | None``, with ``None`` meaning none: on a write (``GatewayRedundancy.set_group``),
+    ``None`` writes a group holding none where the family can hold one, and is refused per
+    value elsewhere. Removal not before the first release 6 months after the release that
     deprecates it.
     """
 
