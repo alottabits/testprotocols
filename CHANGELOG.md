@@ -611,7 +611,8 @@ their tags and PR history.
   assigned id and the driver states the loss. Migration: a driver that refused a free name
   carries it as the group's description. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
-  (2026-12-03) (d), the maintainer's decision), no proposal item id; PR #112.
+  (2026-12-03) (d), the maintainer's decision), no proposal item id; PR #112; *proposed as*
+  "the family's identifier form; another name refused per value".
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_active_active_vpn`,

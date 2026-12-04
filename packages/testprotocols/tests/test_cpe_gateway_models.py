@@ -140,3 +140,9 @@ def test_reexported_from_models_package() -> None:
 def test_usp_agent_state_carries_the_endpoint_only() -> None:
     """No reviewed family publishes a connection state, so ``connected`` is dropped (§6)."""
     assert list(_fields(m.UspAgentState)) == ["endpoint_id"]
+
+
+def test_bridge_config_carries_spanning_tree_off() -> None:
+    from testprotocols.models.l2_common import StpMode
+
+    assert m.BridgeConfig(name="br0", stp_mode=StpMode.OFF).stp_mode is StpMode.OFF

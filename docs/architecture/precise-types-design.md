@@ -107,8 +107,10 @@ those families to report `0`, a false fact, and a twin field would keep that req
 P10). Two reviewed router families print a process list with a process id and no CPU time
 (none, or a run time in ticks of no published length), so the released required
 `timedelta` leaves their drivers unable to return the list at all, and a twin field would
-keep that required `timedelta` beside it, still unfillable. `ProcessInfo.pid` stays `int`:
-no reviewed family prints a process row without a process id.
+keep that required `timedelta` beside it, still unfillable. One reviewed gateway family
+wrote a CPU time of `0` for "none", a false fact as in the first instance.
+`ProcessInfo.pid` stays `int`: no reviewed family prints a process row without a process
+id.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a

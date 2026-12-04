@@ -895,7 +895,9 @@ seven columns; the record above stands as it was verified. P1: `DeviceInfo.manuf
 is six upper-case hexadecimal digits, from the address the vendor calls the base or system
 MAC on four columns and from the controller's device MAC, inferred, on two, and `None` on
 the one column whose only source was an interface address. P5: `RouteOrigin.RIP` is read on
-five columns, `ISIS` on four and `AGGREGATE` on three. P6: `SpanningTree.get_mode` reads
+five columns, `ISIS` on four and `AGGREGATE` on three (P5's evidence counted two: the
+third reads an IS-IS summary route as `AGGREGATE`, under P5's sentence on the origin a
+family's cited reference describes that way). P6: `SpanningTree.get_mode` reads
 `StpMode.OFF` on five columns; one column refuses `set_mode(StpMode.OFF)` per value. P8:
 `SwitchQos.get_trust_mode` is read on five columns and `get_dscp_cos_map` on five; the
 column that maps DSCP to a queue writes the map with its stated loss and refuses the read.

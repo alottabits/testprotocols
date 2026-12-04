@@ -643,7 +643,9 @@ is refused per value (two families now check it against the plane's forms before
 request), and so is a preferred uplink (one family dropped it with a stated loss before); an
 `L7Rule` category match with no counterpart in the family's catalogue is refused per value
 (one family wrote the neutral word before); the per-client `ShapingRule` limit one family
-writes in both directions keeps its stated loss. The appliance drivers elide secret values
-in their error texts as the other sets' drivers do. The date in the record's "Migration
-already announced" line, 2027-04-15, is the earliest removal date, not a fixed one (the
-deprecation register's wording).
+writes in both directions keeps its stated loss. The appliance drivers elide URLs and
+free text in their error texts as the other sets' drivers do; the redaction of secret
+lines those sets apply is not carried over, since no appliance record field is
+secret-typed (the proposal's Design delta (2026-12-03) (e)). The date in the record's
+"Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
+one (the deprecation register's wording).

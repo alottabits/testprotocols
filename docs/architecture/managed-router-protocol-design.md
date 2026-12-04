@@ -5850,7 +5850,10 @@ charter operations).
     above) and two of the five `read_running_processes` cells return the
     list.
   - P5, `RoutingRead`: `RouteOrigin.RIP` is read on all eight families,
-    `ISIS` on six and `AGGREGATE` on three. The eight per-family lines that
+    `ISIS` on six and `AGGREGATE` on three (P5's evidence counted two:
+    the third reads an IS-IS summary route as `AGGREGATE`, under P5's
+    sentence on the origin a family's cited reference describes that
+    way). The eight per-family lines that
     list RIP or IS-IS among the origins "read as UNKNOWN" are superseded for
     those origins; an origin with no member still reads `UNKNOWN`, the loss
     stated.

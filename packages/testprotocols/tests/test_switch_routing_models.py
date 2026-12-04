@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from _helpers import assert_str_value
 
 
@@ -151,3 +152,11 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
     d = InterfaceDhcpConfig("vlan10")
     assert d.pool_start is None
     assert d.pool_end is None
+
+
+@pytest.mark.parametrize("word", ["eigrp", "kernel"])
+def test_route_origin_rejects_an_origin_the_vocabulary_excludes(word: str) -> None:
+    from testprotocols.models.wan_edge import RouteOrigin
+
+    with pytest.raises(ValueError):
+        RouteOrigin(word)

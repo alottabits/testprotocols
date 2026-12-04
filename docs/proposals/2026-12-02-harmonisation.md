@@ -1269,9 +1269,8 @@ The rules are in `docs/archetypes/README.md`, "Driver-facing rules".
     the `ValueError`, and one refuses another argument first. Two families lack DHCP
     snooping, and three lack ARP inspection. In the gateway set, one family raises the
     `ValueError` for a WAN mode it lacks before its per-value refusal.
-  - **The example "`RELAY` with no relay targets" is dropped.** Every appliance family
-    refuses `RELAY` per value on `main`, for want of a target field, and P4 changes it on
-    `VlanConfig`. "A unit the model forbids" became rule i's
+  - **The example "`RELAY` with no relay targets" is dropped.** On `VlanConfig` it is a
+    per-value refusal on `main`, and P4 changes it. "A unit the model forbids" became rule i's
     `StormControlConfig` example.
 - **Shared-object scope** (rule iii). As the proposal words it, and it says where the scope is
   stated: in the driver's docstring, as a `lossy:` line or a note naming what is partial.
@@ -1479,12 +1478,25 @@ Other differences from the proposal's wording, each in the `feat:` PR's text:
   point of the check order.
 - **The `GAPS.md` IPv6 entry** also names `PortMapping` (`src_cidr`, `internal_host`),
   which the proposal's list of address-text fields does not carry.
-- **Delta (a), the bullet "The example `RELAY` with no relay targets is dropped",** is
-  reworded in place, the one edit of a record above: it said that on `VlanConfig` the
-  case is a per-value refusal on `main`; it now gives the reason, that every appliance
-  family refuses `RELAY` per value on `main` for want of a target field.
+- **Delta (a), the bullet "The example `RELAY` with no relay targets is dropped",** stands
+  as merged. A correction to it, recorded here only: what `main` refuses per value on
+  `VlanConfig` is `RELAY` itself, on every appliance family, for want of a target field,
+  not only `RELAY` with no relay targets.
+- **The redaction of secret values on the appliance drivers** landed narrower than the
+  alignment "Driver-facing rules and text" lists ("the redaction of secret values that the
+  gateway, switch and router drivers apply, ported to the appliance drivers"). The appliance
+  drivers elide URLs and free text in their error texts as the other sets' drivers do. The
+  redaction of secret lines those sets apply is not carried over: no appliance record field
+  is secret-typed, so there is no secret line to redact. It is carried over with the first
+  secret-typed field an appliance record gains.
 
-Outcomes of the verification, recorded for the reference drivers (no contract change):
+Outcomes of the verification, recorded for the reference drivers (no contract change).
+Some of them rest on a reading the maintainer has not yet confirmed; the `feat:` PR's
+description lists each. They are: when an `oui` from an address is reported at all, and
+with it the address label per slot, the system bridge MAC address, the scope of a
+hardware-model column, the step-2 count on the router set and the appliance outcome; and
+the network and gateway the 4 interface-subnet columns read. A reading overturned later is
+recorded as a dated delta, here and in the design records that cite this section.
 
 - **`DeviceInfo.oui`.** The reference drivers report an `oui` from an address only where
   they establish vendor-built hardware: a positive identification, a source that exists
@@ -1495,8 +1507,10 @@ Outcomes of the verification, recorded for the reference drivers (no contract ch
   is one hardware product line states that scope; a virtual image of the same operating
   system is outside it. A factory-written address label per slot is read as a step-3
   burned-in source on one family. On one family the address its vendor calls a system
-  bridge MAC address (the P1 evidence) is read as step 3 too: the term is read here as
-  naming neither the base nor the chassis address, so the driver marks it inferred.
+  bridge MAC address (the P1 evidence) is read as step 3 too. Step 2 names the base,
+  chassis or system MAC. The vendor reference describes this address only as the bridge
+  MAC address of the device, and does not say that it is the device's base, chassis or
+  system address, so the driver does not claim step 2 and marks the source inferred.
 - **P1 evidence, router families.** The line "an address the vendor text calls base or
   chassis is published on 3 of 8" stands as the evidence read. The outcome: `oui` from the
   base or chassis address (step 2) on one router family, from an inferred burned-in source on

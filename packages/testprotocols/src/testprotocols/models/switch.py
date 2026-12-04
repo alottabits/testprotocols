@@ -247,7 +247,7 @@ class LinkAggregationGroup:
     A name in the family's identifier form (a group number, an aggregate interface's name)
     is also accepted where the family has one; the reference drivers differ in how such a
     name is resolved (``docs/proposals/2026-12-02-harmonisation.md``, "Design delta
-    (2026-12-03)", (d)).
+    (2026-12-03)", (d)), so a test that must hold across families passes a free name.
 
     Two exceptions. A family whose plane holds no description for a group, and whose
     identifier the caller chooses, refuses a name outside its identifier form per value
