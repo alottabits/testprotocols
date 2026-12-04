@@ -124,11 +124,11 @@ class WanConnectionState:
     ``CONNECTED``, and *dns_servers* is then empty: while it is ``CONNECTED`` the address of
     each provisioned family is filled, on a router from the interface's own address read
     where the session read prints none. *dns_servers* are the resolvers the session supplies
-    (a lease's, ``StaticAddressing.dns_servers`` or those the session negotiates), not the
-    forwarder's configured upstreams, and empty where the family prints none. *lease_remaining_s* is
-    ``None`` where the family publishes no lease time; *provisioning_mode* follows the
-    addresses filled, ``None`` only while neither family of addresses is up; *uptime_s* is
-    ``None`` where the family prints no session uptime.
+    (a lease's or ``StaticAddressing.dns_servers``), not the forwarder's configured upstreams,
+    and empty where the family prints none. *lease_remaining_s* is ``None`` where the family
+    publishes no lease time; *provisioning_mode* follows the addresses filled, ``None`` only
+    while neither family of addresses is up; *uptime_s* is ``None`` where the family prints
+    no session uptime.
     """
 
     status: WanStatus

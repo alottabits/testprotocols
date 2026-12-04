@@ -703,7 +703,8 @@ def test_p20_wan_session_split() -> None:
         "Where the session read prints no address, the driver fills ``ipv4_address`` from the "
         "interface's own address read",
         "not the forwarder's configured upstreams",
-        "the list is empty and ``uptime_s`` is ``None`` where the family prints neither",
+        "the list is empty where the family prints none",
+        "``uptime_s`` is ``None`` where the family prints no session uptime",
         "Raises ``KeyError``",
     ):
         assert phrase in state, phrase
@@ -733,7 +734,8 @@ def test_p20_wan_connection_state_serves_both_archetypes() -> None:
         "on a router from the interface's own address read where the session read prints none",
         "*provisioning_mode* follows the addresses filled",
         "``None`` only while neither family of addresses is up",
-        "empty where the family prints none",
+        "(a lease's or ``StaticAddressing.dns_servers``), not the forwarder's configured "
+        "upstreams, and empty where the family prints none",
         "*uptime_s* is ``None`` where the family prints no session uptime",
     ):
         assert phrase in record, phrase
