@@ -418,9 +418,10 @@ def get_class_counters(self, uplink: str) -> list[ClassCounters]: ...
 One record per class and direction the family counts; the family's default class is not
 reported. *matched* counts the traffic classified into the class, dropped traffic included;
 *dropped* is everything the class discarded, by queue or by policer. A counter the family
-does not publish is `None`. `AclDirection` is reused for its two values; its name is the
-access list's. A family that counts per queue reports the queue's counters under the class
-the queue serves, and its driver states that. No clear member: a test reads twice and
+does not publish is `None`; a record that is mostly `None` is accepted, and a test that
+needs the missing counter skips there. `AclDirection` is reused for its two values; its name
+is the access list's. A family that counts per queue reports the queue's counters under the
+class the queue serves, and its driver states that. No clear member: a test reads twice and
 subtracts. A family with no per-class counter refuses the member.
 
 **Mechanism**: extend
@@ -794,8 +795,11 @@ class ManagementServices(Protocol):
 Every service the family has is listed. `enabled` is `True` when the device accepts the
 service on at least one interface or line, an access filter aside; it is `None` where the
 family has the service but publishes no state for it. A service the family lacks is omitted.
-No write in this release (see "Out of scope"). This is not the `ManagementAccess` bundle the
-design declined: one concern, a service on or off.
+No write in this release. Test-bed initialisation is expected to need one, to set which
+services are active; the families show no common shape for it, so that write starts as a
+local definition in a consumer's plug-in when the need arrives, and is promoted when a
+second family shows a common shape. This is not the `ManagementAccess` bundle the design
+declined: one concern, a service on or off.
 
 **Mechanism**: new capability
 No protocol owns a service's enabled state. `AccessLists` filters a service; it does not
@@ -845,8 +849,8 @@ reports the `access` and `allowed_sources` of each community, in no particular o
 `name=None` on every family. A test verifies a community by using it (`SnmpClient`), not by
 reading it back. A family whose communities carry no access level reports `READ_ONLY` and
 refuses `READ_WRITE` per value. An access level, a source list or a number of communities
-the family cannot hold is refused per value. Communities only: version 3 users are out of
-scope for this release.
+the family cannot hold is refused per value. Communities only in 0.14.0: version 3 users
+follow later, as one piece with a version 3 form of `SnmpClient`.
 
 **The source restriction lives on the community.** The design carried it on the `management`
 binding of `AccessLists` and rejected a per-service prefix list. The evidence reopens that:
@@ -876,8 +880,7 @@ speaks version 2c.
 
 ### P18 — capability protocol `CellularWan`, on the tier `CellularRouterDevice`
 
-**Item**: `P18`, capability protocol (new) and archetype extension (optional tier). Read
-only.
+**Item**: `P18`, capability protocol (new) and archetype tier (optional). Read only.
 
 **Need**: A test reads the state of a cellular link: registration, operator, technology,
 signal, access-point name, session. No member reads it.
@@ -885,7 +888,8 @@ signal, access-point name, session. No member reads it.
 **Proposed design**:
 ```python
 class CellularTechnology(StrEnum):
-    GSM = "gsm"; UMTS = "umts"; LTE = "lte"; NR = "nr"
+    GSM = "gsm"; UMTS = "umts"; LTE = "lte"
+    NR_NSA = "nr_nsa"; NR_SA = "nr_sa"   # 5G non-standalone (LTE anchor, NR data); 5G standalone
 
 @dataclass(frozen=True)
 class CellularState:
@@ -908,10 +912,11 @@ class CellularRouterDevice(ManagedRouterDevice, Protocol):
 *interface* is the cellular data interface as the family names it, the one
 `RoutedInterfaces` lists; the driver finds its modem. `KeyError` if absent. Every field is
 `None` where the family, or the technology in use, reports none: `operator` where it prints
-digits only, `plmn` where it prints a name only. `technology` is that of the data session;
-5G non-standalone reads `NR`. No write: disabling the interface is
-`RoutedInterfaces.set_interface`. The tier is not registered: a test pins against it with
-`isinstance`, as the CPE gateway tiers.
+digits only, `plmn` where it prints a name only. `technology` is that of the data session.
+The two 5G modes are distinct members; where a family prints 5G without saying which mode,
+the field is `None` and the driver states that: a read never invents. No write: disabling
+the interface is `RoutedInterfaces.set_interface`. The tier is not registered: a test pins
+against it with `isinstance`, as the CPE gateway tiers.
 
 **Mechanism**: new capability
 No protocol carries a cellular link.
@@ -929,12 +934,15 @@ operator, RSSI, RSRP, RSRQ, SINR, APN, session status); Junos OS `show modem wir
 network` (platform-scoped); Comware 7 `display cellular <n>`; FortiOS the modem status API
 reply (model-limited); RouterOS `/interface lte monitor` (`status`, `current-operator`,
 `data-class`, signal figures); OneOS6 `show cellular-radio network | context | profiles`.
-Not supported: SR OS, on the reviewed product lines.
+Not supported: SR OS, on the reviewed product lines. On 5G: OneOS6 prints the technology as
+`NR5G` with no mode in the read (the mode is a setting: `5g-mode { auto | sa | nsa }`);
+IOS-XE, VRP, Comware 7 and RouterOS document 5G hardware, but their printed read samples are
+LTE and show no 5G value; Junos OS and FortiOS document 3G and LTE only. No reviewed
+reference prints the standalone / non-standalone distinction in a read.
 
 ### P19 — capability protocol `DslWan`, on the tier `DslRouterDevice`
 
-**Item**: `P19`, capability protocol (new) and archetype extension (optional tier). Read
-only.
+**Item**: `P19`, capability protocol (new) and archetype tier (optional). Read only.
 
 **Need**: A test reads whether an xDSL line is synchronised, and at what rate. No member
 reads it.
@@ -1049,45 +1057,35 @@ the status leave `CONNECTED` and return.
 
 - the general track object, by which a feature other than the static route of P12 follows a
   probe, and the time a probe's state last changed (P12);
-- an OSPF process or neighbour reset (P3); sFlow (P13);
 - a BGP transition or flap counter (P4): the families that print one count different things,
   so one field would hold several meanings;
-- a write of a service's enabled state (P16): the evidence is thin on most families, and the
-  write overlaps the SNMP agent's own enable;
-- SNMP version 3 users (P17): the package's `SnmpClient` speaks version 2c only, so a test
-  cannot verify a v3 user today;
+- a write of a service's enabled state (P16): the families show no common shape, so it
+  starts as a local definition in a consumer's plug-in and is promoted when a second family
+  shows one;
+- SNMP version 3 users (P17): they follow later, as one piece with a version 3 form of
+  `SnmpClient`, which speaks version 2c only today;
 - a write of a control-plane limit (P15); a clear of the NAT table or of any counter;
-- password, banner, timeout and stored-secret posture (P16); a flow-cache read (P13);
-- the IPv6 form of any item above;
+- an OSPF reset (P3); sFlow and a flow-cache read (P13); password, banner, timeout and
+  stored-secret posture (P16); the IPv6 form of any item above;
 - cellular and DSL writes (P18, P19), and PPP session configuration on a router (P20);
 - any `testoperations` operation: the waits and sequences are for a separate review.
 
 Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
 
-## Open for the maintainer
+## Maintainer decisions (2026-12-04)
 
-Defaults chosen from the evidence; the maintainer confirms each, or takes its alternative.
+The nine points round 1 left open are decided, and each is written into its item.
 
-1. **P1, the home.** Default: on `NatRules`, because the appliance does source NAT too and
-   reuse is the point; released appliance drivers add two members or two stubs. Alternative:
-   a small separate capability, so that they gain no member.
-2. **P2, include at all.** Default: include. Alternative: drop it; a capture on the uplink
-   already proves translation.
-3. **P9, sparse records.** Default: accept records that are mostly `None` on the families
-   that publish only part of the counters. Alternative: defer the member.
-4. **P15, counters only.** Default: acceptable; the limit is provisioned on the test bed.
-   Alternative: defer the capability until a write has one meaning.
-5. **P16, read only.** Is a read-only services list enough for the posture tests? Default:
-   yes; a service is disabled by test-bed provisioning. Alternative: add the write once its
-   evidence and its overlap with the SNMP agent are settled.
-6. **P17, v3 users.** Default: out, because `SnmpClient` is version 2c only and a test
-   cannot verify a v3 user. Alternative: add them together with a v3 form of `SnmpClient`.
-7. **P20, the split.** Default: accept `WanSession`. Alternative: the design's separate
-   `PppSession`.
-8. **P14, the combinations** of `auto_negotiate` with the two values are the drafter's
-   reading of the decided record.
-9. **P18 and P19, the enum members** of `CellularTechnology`, and the meaning of
-   `DslLineStatus.UP`, are the drafter's.
+1. **P1**: outbound NAT lives on `NatRules`, shared with the SD-WAN appliance.
+2. **P2**: the translations read is included.
+3. **P9**: sparse records are accepted; `None` is "not published", and tests skip there.
+4. **P15**: a counters-only read is accepted; limits are test-bed provisioning.
+5. **P16**: the read-only list is accepted; the activation write starts local (see P16).
+6. **P17**: communities only in 0.14.0; version 3 users follow with a v3 `SnmpClient`.
+7. **P20**: the `WanSession` split is accepted.
+8. **P14**: the combinations of `auto_negotiate` with the two values stand as drafted.
+9. **P18**: 5G standalone and non-standalone are distinct members of `CellularTechnology`.
+   P19's `DslLineStatus` and its open-valued `mode` stand as drafted.
 
 ## Release and migration
 
@@ -1115,10 +1113,13 @@ Defaults chosen from the evidence; the maintainer confirms each, or takes its al
   read (P3), on-box ping (P5), secondary addresses (P6), per-class shaping counters, NAT
   translation read, tunnel reset (P9, P2, P10).
 - `GAPS.md` entries narrowed to what is left out: 2026-09-28 SNMP-agent configuration (P17;
-  v3 users and the interface operational-state half stay), control-plane protection (P15;
-  the write), management-plane posture (P16; the write, secrets and defaults),
+  version 3 users with a version 3 `SnmpClient`, and the interface operational-state half,
+  stay), control-plane protection (P15;
+  the write), management-plane posture (P16; secrets and defaults),
   `CellularRouterDevice` and `CellularWan` (P18; writes), 2026-09-29 `DslRouterDevice` and
   2026-09-28 `DslWan` (P19; writes). 2026-06-14 `Vrf` stays open and names P5, P7 and P12.
+- A new `GAPS.md` entry, 2026-12-04, management-service activation write (P16): held as a
+  local definition in a consumer's plug-in until a second family shows a common shape.
 - `LEVELS.md` records `SiteToSiteVpnWhiteBox`; the NAT white-box, `TrafficShapingWhiteBox`
   and `GatewayRedundancyWhiteBox` candidates are withdrawn, naming P2, P9 and P8.
 - The managed-router design document gets dated deltas, not a rewrite: section 6 (NAT,
@@ -1135,8 +1136,7 @@ Defaults chosen from the evidence; the maintainer confirms each, or takes its al
 
 ## Reviewer questions
 
-0. **Neutrality.** Vendor names appear only in Neutrality evidence; nothing of the request
-   is quoted.
+0. **Neutrality.** Vendor names appear only in Neutrality evidence; no request text is quoted.
 1. **Recorded decisions.** The proposal amends the managed-router design, and each item says
    where: deferred rows become core; two white-box raw reads become typed reads (P2, P9);
    `clear_security_associations` becomes `reset_tunnel` (P10); the forced-failover candidate
