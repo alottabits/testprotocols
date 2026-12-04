@@ -239,6 +239,11 @@ their tags and PR history.
   records, `inside_address` always the inside host. Migration: implement it, or the stub
   `raise NotSupportedError("NAT translation read")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P2; PR #115.
+- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member:
+  the state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without
+  a designated-router role. Migration: implement it, or the stub
+  `raise NotSupportedError("OSPF neighbour read")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
 
 #### Added
 
@@ -425,6 +430,15 @@ their tags and PR history.
   `inside_address`, `inside_port`, `translated_address`, `translated_port`,
   `destination_address`, `destination_port`), both frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; PR #115.
+- **enum and model** `testprotocols.models:OspfNeighborState`, `OspfNeighborStatus` — defined
+  in `testprotocols.models.switch_routing`: the RFC 2328 neighbour states seeded whole, plus
+  `UNKNOWN` for a printed state that maps to none; one neighbour's `router_id`, `address`,
+  `interface`, `state` and `uptime_seconds`, frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **field** `testprotocols.models:BgpPeerStatus.uptime_seconds` — `int | None = None`, after
+  `prefixes_received`: the seconds since the session last reached `ESTABLISHED`; `None` while
+  it is not established, and where the family prints no such time. Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P4; PR #115.
 
 #### Changed
 

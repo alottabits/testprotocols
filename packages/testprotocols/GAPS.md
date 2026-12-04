@@ -1079,6 +1079,21 @@ record (2026-10-24)", findings).
   `tx_discards` (`field`, `next release`). Proposal:
   `docs/proposals/2026-12-02-harmonisation.md`, P2.
 
+- **2026-12-04 — OSPF neighbour-state read** (deferred 2026-12-04): trigger fired — the
+  approved managed-router request, intent I8, and its proposal. Landed as
+  `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`,
+  `interface`, `state`, `uptime_seconds`), the state an `OspfNeighborState` seeded whole from
+  the RFC 2328 neighbour states plus `UNKNOWN`; a family with no neighbour read refuses the
+  member. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
+
+- **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred
+  2026-10-06): trigger fired — the approved managed-router request, intent I8, and its
+  proposal. Landed as the defaulted field `BgpPeerStatus.uptime_seconds: int | None = None`,
+  the time since the session last reached `ESTABLISHED`, `None` while it is not established
+  and where the family prints no such time; no transition counter. A reset is confirmed by an
+  uptime that has restarted. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
+  P4.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1578,35 +1593,6 @@ proposed").
 
 ---
 
-## 2026-10-06 — `BgpPeerStatus` has no flap or uptime observation [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §9
-(Write outcome). `BgpPeerStatus` carries the peer, its AS, the session state and the
-received-prefix count, with no session uptime and no transition counter. `Bgp.reset_session`
-says the session drops and re-establishes, but a session that comes back fast reads
-`BgpSessionState.ESTABLISHED` before and after, so a reset cannot be confirmed through the
-capability.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I8): the request asks for a routing
-peer that re-establishes, and for a peer reset. The entry waits for its proposal, not for
-demand.
-**Out of scope right now because:** confirming a reset is temporal (a `testoperations`
-concern), and the field it needs has no proposal yet; the driver confirms only that the
-device acknowledged the reset.
-**Design notes (when picked up):**
-- A defaulted field on `BgpPeerStatus`: the session uptime in seconds, or a transition
-  counter, `None` where the family does not publish it (an `extend`).
-- Families that publish one: RouterOS names a BGP session uptime (`uptime=3d14h20m55s640ms`
-  on the session, inferred). The other reviewed families (IOS-XE, VRP, OneOS6, Junos, SR OS,
-  Comware, FortiOS) are not surveyed for it: their recorded evidence names the session state
-  and the device uptime only.
-- A reset is then confirmed by an uptime lower than the elapsed time since the call, or a
-  counter that moved.
-**Cross-references:** `bgp.py` (`reset_session`), `models/sdwan_appliance.py`
-(`BgpPeerStatus`), the 2026-09-04 budgeted-BGP-awaits entry (this file),
-`docs/architecture/managed-router-protocol-design.md` §9 (Write outcome).
-
----
-
 ## 2026-10-06 — factory-reset scopes beyond the configuration erase [priority: low]
 
 **Signal:** `DeviceLifecycle.factory_reset` erases the configuration and keeps the software
@@ -1876,17 +1862,6 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - An outbound rule names the inside source (a network or an interface) and the outside uplink; `OneToManyNatRule` carries no inside network.
 - The zone masquerade setting of `FirewallZones.set_zone_defaults` is another form of the same outcome; the proposal decides one home.
 **Cross-references:** `nat_rules.py`, `models/sdwan_appliance.py` (`OneToManyNatRule`), `firewall_zones.py`.
-
----
-
-## 2026-12-04 — OSPF neighbour-state read [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I8) asks for the peering state of dynamic routing peers. `Bgp` reads it (`get_bgp_neighbors`); `Ospf` has `set_ospf_config` and `get_ospf_config` only.
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new protocol member is breaking for driver authors and needs a proposal of its own; meanwhile a test infers an adjacency from the origins `RoutingRead.get_routing_table` returns.
-**Design notes (when picked up):**
-- A read on `Ospf` returning one record per neighbour: the neighbour's router ID, the interface and the adjacency state, as a closed vocabulary.
-**Cross-references:** `ospf.py`, `bgp.py` (`get_bgp_neighbors`), `routing_read.py`.
 
 ---
 

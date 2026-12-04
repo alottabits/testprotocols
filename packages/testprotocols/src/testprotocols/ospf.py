@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.switch_routing import OspfConfig
+from testprotocols.models.switch_routing import OspfConfig, OspfNeighborStatus
 
 
 @runtime_checkable
@@ -33,4 +33,16 @@ class Ospf(Protocol):
 
     def get_ospf_config(self) -> OspfConfig:
         """Return the OSPF configuration."""
+        ...
+
+    def get_ospf_neighbors(self) -> list[OspfNeighborStatus]:
+        """Return the state of every OSPF neighbour (operational read).
+
+        A family that prints the state with a designated-router role reports the state alone.
+        ``uptime_seconds`` is the time since the adjacency was last established (it reached
+        ``FULL``, or ``TWO_WAY`` where that is its final state): ``None`` while it is not
+        established, and where the family prints no such time. ``address`` and ``interface``
+        are each ``None`` where the family does not print them. A family with no neighbour
+        read refuses the member.
+        """
         ...

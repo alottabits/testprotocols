@@ -27,6 +27,8 @@ __all__ = [
     "InterfaceMode",
     "OspfConfig",
     "OspfInterfaceSettings",
+    "OspfNeighborState",
+    "OspfNeighborStatus",
     "OspfVersion",
     "RedundancyGroup",
     "RedundancyRole",
@@ -162,6 +164,41 @@ class OspfConfig:
     version: OspfVersion = OspfVersion.V2
     areas: list[str] = field(default_factory=list[str])
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
+
+
+class OspfNeighborState(StrEnum):
+    """State of an OSPF neighbour.
+
+    The RFC 2328 neighbour states, seeded whole: a protocol-standard vocabulary, not a
+    vendor taxonomy. ``UNKNOWN`` is a printed state that maps to none of these.
+    """
+
+    DOWN = "down"
+    ATTEMPT = "attempt"
+    INIT = "init"
+    TWO_WAY = "two_way"
+    EXSTART = "exstart"
+    EXCHANGE = "exchange"
+    LOADING = "loading"
+    FULL = "full"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class OspfNeighborStatus:
+    """Observed state of one OSPF neighbour (read-only).
+
+    *state* is the neighbour state alone, without a designated-router role.
+    *uptime_seconds* is ``None`` while the adjacency is not established, and where the
+    family prints no such time. *address* and *interface* are each ``None`` where the
+    family does not print them.
+    """
+
+    router_id: str
+    address: str | None  # the neighbour's interface address
+    interface: str | None  # the local interface the adjacency is on
+    state: OspfNeighborState
+    uptime_seconds: int | None  # seconds since the adjacency was last established
 
 
 @dataclass

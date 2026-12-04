@@ -913,9 +913,15 @@ class BgpPeerStatus:
 
     ``prefixes_received`` is ``None`` when the product does not report a
     count.
+
+    ``uptime_seconds`` is the time since the session last reached ``ESTABLISHED``:
+    ``None`` while it is not established, and where the family prints no such time. A
+    family whose column also runs while the session is down is reported only for an
+    established session.
     """
 
     peer_ip: str
     remote_as: int
     state: BgpSessionState
     prefixes_received: int | None = None
+    uptime_seconds: int | None = None  # seconds since the session was last established
