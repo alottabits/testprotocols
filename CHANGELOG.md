@@ -622,15 +622,20 @@ their tags and PR history.
   (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
   family's identifier form; another name refused per value"), no proposal item id; PR #112.
 - **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
-  receives every message the device sends; a family that selects messages per role writes
+  receives every message of the roles the family can map (all messages on a family with no
+  selection per destination), and a family whose mappable roles do not cover every message it
+  sends states the loss in its driver; a family that selects messages per role writes
   every role it can map for an empty list, reads those roles back, and refuses, per value, a
   role it cannot map; a family with no selection per destination accepts any roles, sends each
   destination what the device sends, and on a read reports the roles whose messages it sends,
   at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
-  not report a destination the device holds that receives no messages (released: no meaning
-  stated). Migration: a driver that wrote no destination, or a destination that
-  receives nothing, for an empty list sends every message to it; a driver that selects per role
-  and ignored a role it cannot map refuses it per value; a driver that cannot select per
+  not report a destination the device holds that receives no messages, and
+  `set_syslog_servers` replaces the whole destination list, and so also removes such a held
+  destination (released: no meaning stated). Migration: a driver that wrote no destination, or
+  a destination that receives nothing, for an empty list sends it every message of the roles
+  it can map, and states the loss where those do not cover every message; a driver whose
+  replace left a held destination that receives no messages removes it; a driver that selects
+  per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
   destination and read back an empty list reports the roles it sends. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
@@ -638,16 +643,20 @@ their tags and PR history.
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
   that cannot hold an allowance refuses a non-empty list per value, never dropping it; a family
-  whose plane requires an allowance on every rule writes the widest one and states that loss
-  (released: no meaning stated). Migration: a driver that dropped a non-empty list refuses it
-  per value; a driver whose plane requires an allowance states the loss of the widest one it
-  writes for an empty list. Text the proposal
+  whose plane requires an allowance on every rule writes the widest one for an empty list and
+  reads that rule back with that widest allowance, not as an empty list, so a test sees that
+  inbound traffic is admitted; the driver states the loss (released: no meaning stated).
+  Migration: a driver that dropped a non-empty list refuses it per value; a driver whose plane
+  requires an allowance states the loss of the widest one it writes for an empty list, and
+  reads that rule back with the widest allowance. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
   name, description or comment field); a family with no such field accepts only the destination
-  prefix as the name and refuses another name per value, never dropping it (released: such a
-  product carries the name "in their description/comment field or a driver-side mapping").
+  prefix as the name and refuses another name per value, never dropping it; on such a family
+  a second `add_static_route` for the same prefix updates that route in place (the member is
+  keyed by name) (released: such a product carries the name "in their description/comment
+  field or a driver-side mapping").
   Migration: a driver on a family with no such field accepts the destination prefix as the
   name and refuses another per value; a driver that dropped the name, or kept it in a mapping
   of its own, does the same. Text the proposal

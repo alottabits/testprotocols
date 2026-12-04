@@ -121,4 +121,6 @@ reviewed families). No new error types.
 holds one (a name, description or comment field). A family with no such field accepts only
 the destination prefix as the name and refuses another name per value; the "driver-side
 mapping" of the passages above no longer applies (the harmonisation proposal's Design
-delta (2026-12-04) (f), the maintainer's decision). The record above stands as written.
+delta (2026-12-04) (f), the maintainer's decision). This concerns one of the five reviewed
+appliance families. On it a second `add_static_route` for the same prefix updates that
+route in place (the member is keyed by name). The record above stands as written.

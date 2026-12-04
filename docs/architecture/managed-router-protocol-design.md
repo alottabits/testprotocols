@@ -896,6 +896,14 @@ carry no name on IOS-XE and OneOS6 (a rule reads back named after its
 mapping), and Comware's 1:1 mappings are global, so the 1:1 list shares one
 uplink.
 
+**2026-12-04 — the inbound allowance of a 1:1 rule.** For
+`OneToOneNatRule.allowed_inbound` the alternative "records that the entry does
+not enforce it" of the passage above no longer applies: a family that cannot
+hold an allowance refuses a non-empty list per value (the harmonisation
+proposal's Design delta (2026-12-04) (f), the maintainer's decision). The
+sentence stands as written for `PortForwardRule.allowed_remote_cidrs`, which
+that decision does not change. The record above stands as written.
+
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`
 precedent), and **both have an existing contract**:

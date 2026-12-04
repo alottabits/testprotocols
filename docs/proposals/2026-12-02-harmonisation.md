@@ -1534,8 +1534,13 @@ recorded as a dated delta, here and in the design records that cite this section
 ## Design delta (2026-12-04)
 
 The maintainer's decisions of 2026-12-04, taken before the 0.14.0 release and carried by
-the `fix:` PR #113. No item's signature, model or placement changes. Sections (a) to (e)
-above stand as records and are not edited.
+PR #113. No proposal item's signature, model or placement changes. The same PR trims three
+record fields that no release carries (`NtpSyncState.last_sync` and `WpsState.remaining_s`
+removed, `AutoPortMappingEntry.remaining_lease_s` renamed `lease_remaining_s`); those are
+no item of this proposal, and are recorded in the dated 2026-12-04 deltas of
+`docs/architecture/cpe-gateway-protocol-design.md` and
+`docs/architecture/managed-router-protocol-design.md`. Sections (a) to (e) above stand as
+records and are not edited.
 
 ### (f) Two points of the check order become a recommended order
 
@@ -1560,8 +1565,8 @@ A rule with that little to show to a test author is advice to a driver author, n
 
 **What stands.** The paragraphs of (e) on the verification ("The verification behind them",
 "The probes do not show") stand as a record of what was measured on the reference drivers;
-"Driver-facing rules" no longer points to them. The reference drivers follow the recommended
-order for the checks they make. A member docstring that states an order of its own keeps it:
+"Driver-facing rules" points to (e) only for how far that measurement reaches: the reference
+drivers follow the recommended order for the checks they make, as far as (e) measured. A member docstring that states an order of its own keeps it:
 the per-VLAN call without its VLAN (`FirstHopSecurity`) and the malformed digest
 (`ImageSource.checksum_sha256`). `DhcpMode.RELAY` with no relay targets (`VlanConfig`,
 `InterfaceDhcpConfig`) is a `ValueError` before any write, as "Caller error" has it. The dated 2026-12-03 paragraphs of the archetype design documents
@@ -1582,21 +1587,28 @@ PR. Each sentence is in the member's or record's own docstring, and no rule of
 "Driver-facing rules" changes. The reference drivers that differed from a sentence are
 aligned in the reference corpus with this PR.
 
-- `SyslogServer.roles`: an empty list means the destination receives every message the
-  device sends. A family that selects messages per role writes every role it can map for
+- `SyslogServer.roles`: an empty list means the destination receives every message of the
+  roles the family can map (all messages on a family with no selection per destination); a
+  family whose mappable roles do not cover every message it sends states the loss in its
+  driver. A family that selects messages per role writes every role it can map for
   an empty list, reads those roles back, and refuses, per value, a role it cannot map. A
   family with no selection per destination accepts any roles and sends each destination
   what the device sends; on a read it reports the roles whose messages it sends, at least
   `SyslogRole.EVENT_LOG`, never an empty list. `SyslogConfig.get_syslog_servers` does not
-  report a destination the device holds that receives no messages.
+  report a destination the device holds that receives no messages;
+  `SyslogConfig.set_syslog_servers` replaces the whole destination list, and so also removes
+  such a held destination.
 - `OneToOneNatRule.allowed_inbound`: an empty list states no inbound allowance of the
   rule's own, and whether inbound traffic passes is then the device's own firewall policy.
   A family that cannot hold an allowance refuses a non-empty list per value. A family whose
-  plane requires an allowance on every rule writes the widest one and states that loss.
+  plane requires an allowance on every rule writes the widest one for an empty list and
+  reads that rule back with that widest allowance, not as an empty list, so a test sees that
+  inbound traffic is admitted; the driver states the loss.
 - `StaticRoute.name`: a free name where the family holds one (a name, description or
   comment field). A family with no such field accepts only the destination prefix as the
-  name and refuses another name per value. The released words "or a driver-side mapping"
-  go.
+  name and refuses another name per value. On such a family a second `add_static_route`
+  for the same prefix updates that route in place (the member is keyed by name). The
+  released words "or a driver-side mapping" go.
 - `NtpServer.prefer`: a family that cannot mark a preferred server refuses `prefer=True`
   per value.
 

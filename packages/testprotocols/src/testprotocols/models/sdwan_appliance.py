@@ -351,9 +351,9 @@ class PortForwardRule:
     texts stay required, ``None`` where only the typed form is filled. Read the ports with
     ``testoperations.pairs.port_forward_rule_public_ports`` and
     ``port_forward_rule_local_ports``; a rule built for a write member
-    (``NatRules.set_port_forwarding_rules``, ``OneToManyNatRule.port_forwards``) fills both
-    forms. ``""`` and ``()`` mean no port given; a family that forwards one port or one range
-    refuses other values per value.
+    (``NatRules.set_port_forwarding_rules``, and ``NatRules.set_one_to_many_rules`` through
+    ``OneToManyNatRule.port_forwards``) fills both forms. ``""`` and ``()`` mean no port
+    given; a family that forwards one port or one range refuses other values per value.
 
     ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
@@ -391,7 +391,9 @@ class OneToOneNatRule:
     traffic passes is then the device's own firewall policy, and a test that needs inbound
     traffic admitted states an allowance. A family that cannot hold an allowance refuses a
     non-empty list per value; it is never dropped. A family whose plane requires an allowance
-    on every rule writes the widest one and states that loss.
+    on every rule writes the widest one for an empty list and reads that rule back with that
+    widest allowance, not as an empty list, so a test sees that inbound traffic is admitted;
+    the driver states the loss.
 
     ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
@@ -770,8 +772,9 @@ class FlowMatch:
     released texts. A driver fills either form or both; a text keeps its released default
     ``"any"``, or is ``None`` where only the typed form is filled. Read the ports with
     ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``; a match built
-    for a write member (``SiteToSiteVpn.set_vpn_exclusions``, ``UplinkSelectionRule.match``)
-    fills both forms.
+    for a write member (``SiteToSiteVpn.set_vpn_exclusions``, and
+    ``SdwanPolicyManager.set_uplink_selection`` through ``UplinkSelectionRule.match``) fills
+    both forms.
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
@@ -842,7 +845,9 @@ class StaticRoute:
     ``name`` is the per-entry CRUD handle (``remove_static_route(name)``): a free name
     where the family holds one (a name, description or comment field). A family with no such
     field accepts only the destination prefix as the name and refuses another name per value
-    (``docs/archetypes/README.md``, "Per-value refusal"); a name is never dropped.
+    (``docs/archetypes/README.md``, "Per-value refusal"); a name is never dropped. On such a
+    family a second ``add_static_route`` for the same prefix updates that route in place (the
+    member is keyed by name).
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
     metrics/administrative distance, and per-route advertise flags grow on evidence.
     """

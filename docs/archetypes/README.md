@@ -301,7 +301,8 @@ graded on it. A check that depends only on the call's arguments is best made
 before any request to the device, reads included. Among checks that need the
 same information (the call's arguments alone, or the same read), a caller
 error is best raised before a per-value refusal. The reference drivers follow
-this order for the checks they make.
+this order for the checks they make, as far as the harmonisation proposal's
+Design delta (2026-12-03) (e) measured.
 
 - **Per-value refusal.** Where a member's docstring says a value is refused
   per value, the driver raises the unsupported-capability error

@@ -26,6 +26,9 @@ class SyslogConfig(Protocol):
     def set_syslog_servers(self, servers: list[SyslogServer]) -> None:
         """Replace the configured syslog-destination list with *servers*.
 
+        The write replaces the whole destination list, and so also removes a held destination
+        that receives no messages (the one ``get_syslog_servers`` does not report).
+
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination
         roles reports the roles it sends to every destination, whatever roles were written.
@@ -45,6 +48,7 @@ class SyslogConfig(Protocol):
         """Return the configured syslog destinations.
 
         A destination the device holds that receives no messages is not reported: an empty
-        *roles* list on a :class:`~testprotocols.models.SyslogServer` means every message.
+        *roles* list on a :class:`~testprotocols.models.SyslogServer` means every message of
+        the roles the family can map, never none.
         """
         ...
