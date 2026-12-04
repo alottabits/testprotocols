@@ -1,10 +1,11 @@
-"""NAT rules — outcome-shaped NAT: 1:1, 1:Many (PAT) and port-forwarding.
+"""NAT rules — 1:1, 1:Many (PAT), port-forwarding and outbound source NAT; the translation read.
 
 Defines the abstract contract for a device's NAT surfaces: 1:1 NAT, 1:Many
-(PAT), and port-forwarding (DNAT). Each is an ordered list read and replaced as
-a whole — the outcome-keyed shape, distinct from the host-tier ``nat.Nat``
-(iptables SNAT/DNAT primitives, add/remove by name) used by the Linux digital
-twin.
+(PAT), port-forwarding (DNAT) and outbound source NAT (port overload). Each is a
+list read and replaced as a whole — the outcome-keyed shape, distinct from the
+host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by name) used
+by the Linux digital twin. A typed read reports the translations the device
+holds.
 
 In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
 and the read of the translations the device holds.
@@ -29,7 +30,11 @@ from testprotocols.models.sdwan_appliance import (
 
 @runtime_checkable
 class NatRules(Protocol):
-    """Abstract contract for a device's NAT rule sets."""
+    """Abstract contract for a device's NAT rule sets.
+
+    Four rule lists (1:1, 1:Many, port forwarding and outbound source NAT), each replaced
+    whole, and the read of the translations the device holds.
+    """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
         """Replace the 1:1 NAT mapping list with *rules*.

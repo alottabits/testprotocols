@@ -17,8 +17,14 @@ class ManagementServices(Protocol):
 
     No write: the families show no common shape for setting which services are active. This
     read says what the device is configured to accept; ``AccessLists`` filters a service and
-    does not say whether it runs, and a scan from a test host shows only what that host can
-    reach.
+    does not say whether it runs.
+
+    A scan from a test host does not serve that question alone. It sees only what is reachable
+    from that host's side through the management filters: a service that is enabled but
+    filtered, or enabled on another interface or in another routing instance, reads as closed.
+    A UDP service that answers nothing to an unauthenticated request cannot be told from a
+    closed port. And the scan only infers the configured state. The scan stays the
+    complementary check of what a host can actually reach.
     """
 
     def list_services(self) -> list[ManagementServiceState]:

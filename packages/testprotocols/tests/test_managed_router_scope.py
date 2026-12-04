@@ -73,6 +73,28 @@ def test_p1_p2_members_and_the_one_writer_sentence() -> None:
     assert "whichever side opened the flow" in table
 
 
+def test_p1_p2_outbound_meaning_sentences() -> None:
+    from testprotocols import nat_rules
+    from testprotocols.models.router import OutboundNatRule
+    from testprotocols.nat_rules import NatRules
+
+    record = _doc(OutboundNatRule)
+    assert "the empty tuple meaning every inside source" in record
+    assert "``None`` meaning the uplink's own address" in record
+    doc = _doc(NatRules.set_outbound_rules)
+    for phrase in (
+        "``None`` meaning the uplink's own",
+        "Traffic from a source outside a non-empty ``source_cidrs`` is not translated by the rule",
+        "A family refuses per value a non-empty ``source_cidrs`` it cannot narrow to",
+        "or a ``None`` ``translated_address`` where it cannot use the uplink's own address",
+        "A family with no source NAT on its plane refuses both members",
+    ):
+        assert phrase in doc, phrase
+    for text in (_doc(nat_rules).split(".")[0], _doc(NatRules)):
+        assert "outbound source NAT" in text, text
+        assert "translation" in text, text
+
+
 def test_p3_ospf_neighbours() -> None:
     from testprotocols.models import OspfNeighborState as reexported_state
     from testprotocols.models import OspfNeighborStatus as reexported_status
@@ -111,6 +133,11 @@ def test_p3_ospf_neighbours() -> None:
     assert "A family with no neighbour read refuses the member" in doc
     state = _doc(S)
     assert "RFC 2328" in state and "a printed state that maps to none" in state
+    record = _doc(OspfNeighborStatus)
+    assert "*state* is the neighbour state alone, without a designated-router role" in record
+    assert "*uptime_seconds* is ``None`` while the adjacency is not established" in record
+    assert "and where the family prints no such time" in record
+    assert "*address* and *interface* are each ``None`` where the family does not print" in record
 
 
 def test_p4_bgp_uptime() -> None:
@@ -614,6 +641,17 @@ def test_p16_management_services() -> None:
         assert phrase in doc, phrase
     cls = _doc(ManagementServices)
     assert "No write" in cls and "``AccessLists``" in cls
+    for phrase in (
+        "This read says what the device is configured to accept",
+        "sees only what is reachable from that host's side through the management filters",
+        "enabled but filtered, or enabled on another interface or in another routing instance, "
+        "reads as closed",
+        "A UDP service that answers nothing to an unauthenticated request cannot be told from "
+        "a closed port",
+        "the scan only infers the configured state",
+        "The scan stays the complementary check of what a host can actually reach",
+    ):
+        assert phrase in cls, phrase
 
 
 def test_p17_snmp_agent() -> None:
@@ -893,6 +931,9 @@ def test_router_core_and_tiers() -> None:
         (r.DslRouterDevice, "dsl_wan"),
         (r.PppRouterDevice, "wan_session"),
     )
+    only_core = _fake_with(core)
+    assert isinstance(only_core, r.ManagedRouterDevice)
+    assert not any(isinstance(only_core, tier) for tier, _ in tiers)
     for tier, member in tiers:
         assert r.ManagedRouterDevice in protocol_mro(tier)
         assert protocol_attrs(tier) == core | {member}
@@ -900,9 +941,6 @@ def test_router_core_and_tiers() -> None:
         assert tier.__name__ in testprotocols.__all__
         assert getattr(testprotocols, tier.__name__) is tier
         assert "Not registered: a test pins against it with ``isinstance``" in _doc(tier)
-        only_core = _fake_with(core)
-        assert isinstance(only_core, r.ManagedRouterDevice)
-        assert not isinstance(only_core, tier)
         assert isinstance(_fake_with(core | {member}), tier)
     for name in ("CellularWan", "DslWan"):
         assert name in testprotocols.__all__

@@ -606,7 +606,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
 - **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
   `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
-  `DslLineState`. Read only.
+  `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
+  reviewed families), not on a numbered intent of the request.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
 - **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
   `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;
@@ -617,7 +618,8 @@ their tags and PR history.
 - **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
   `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
   (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
-  a test pins against them with `isinstance`.
+  a test pins against them with `isinstance`. `DslRouterDevice`, like `DslWan`, stands on the
+  evidence bar, not on a numbered intent of the request.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
 
 #### Changed
