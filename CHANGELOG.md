@@ -244,6 +244,13 @@ their tags and PR history.
   a designated-router role. Migration: implement it, or the stub
   `raise NotSupportedError("OSPF neighbour read")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
+  — four defaulted keyword-only inputs: the IP packet length, header included; a source
+  address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`; and
+  don't-fragment. A released driver still passes `isinstance`, but a call passing a new
+  keyword to it raises `TypeError`. Migration: add the four keywords, and raise
+  `NotSupportedError` for a non-default value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
 
 #### Added
 

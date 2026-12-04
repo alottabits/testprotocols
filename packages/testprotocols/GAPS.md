@@ -1094,6 +1094,15 @@ record (2026-10-24)", findings).
   uptime that has restarted. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
   P4.
 
+- **2026-12-04 — on-box ping: packet size, source interface and don't-fragment** (deferred
+  2026-12-04): trigger fired — the approved managed-router request, intents I10 and I11, and
+  its proposal. Landed as four defaulted keyword-only inputs on
+  `NetworkProbe.icmp_can_reach`: `size` (the IP packet length, header included), `source` (a
+  source address the device holds, address form only; a test wanting an interface passes
+  its address from `RoutedInterfaces.get_interface`), `vrf` (the routing instance, in the
+  vocabulary of `RouteEntry.vrf`) and `dont_fragment`; a family refuses per value what it
+  cannot set. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P5.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1862,17 +1871,6 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - An outbound rule names the inside source (a network or an interface) and the outside uplink; `OneToManyNatRule` carries no inside network.
 - The zone masquerade setting of `FirewallZones.set_zone_defaults` is another form of the same outcome; the proposal decides one home.
 **Cross-references:** `nat_rules.py`, `models/sdwan_appliance.py` (`OneToManyNatRule`), `firewall_zones.py`.
-
----
-
-## 2026-12-04 — on-box ping: packet size, source interface and don't-fragment [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intents I10 and I11) asks for an on-box ping with a packet size and a source interface, and for full-size packets that pass without fragmentation. `NetworkProbe.icmp_can_reach(host, count, timeout)` takes none of the three; `RoutedInterface.mtu` sets the MTU, and no member proves it from the router.
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** new parameters on a released protocol member are breaking for driver authors and need a proposal of their own.
-**Design notes (when picked up):**
-- Keyword-only `size`, `source` and `dont_fragment` on `icmp_can_reach`, each `None` or `False` by default (an `extend`); a family that cannot set one refuses it per value.
-**Cross-references:** `network_probe.py`, `models/switch_routing.py` (`RoutedInterface.mtu`).
 
 ---
 

@@ -123,3 +123,55 @@ def test_p4_bgp_uptime() -> None:
     assert "since the session last reached ``ESTABLISHED``" in doc
     assert "and where the family prints no such time" in doc
     assert "reported only for an established session" in doc
+
+
+def test_p5_ping_inputs() -> None:
+    from testprotocols.network_probe import NetworkProbe
+
+    p = inspect.signature(NetworkProbe.icmp_can_reach).parameters
+    assert list(p) == ["self", "host", "count", "timeout", "size", "source", "vrf", "dont_fragment"]
+    assert all(
+        p[n].kind is inspect.Parameter.KEYWORD_ONLY
+        for n in ("size", "source", "vrf", "dont_fragment")
+    )
+    assert all(
+        p[n].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for n in ("host", "count", "timeout")
+    )
+    defaults = [
+        p[n].default for n in ("count", "timeout", "size", "source", "vrf", "dont_fragment")
+    ]
+    assert defaults == [1, 5, None, None, None, False]
+
+    class Released:
+        def tcp_can_connect(self, host: str, port: int, timeout: int = 5) -> bool:
+            return True
+
+        def icmp_can_reach(self, host: str, count: int = 1, timeout: int = 5) -> bool:
+            return True
+
+        def udp_can_reach(self, host: str, port: int, timeout: int = 5) -> bool:
+            return True
+
+    assert isinstance(Released(), NetworkProbe)  # a released driver still passes isinstance
+    doc = _doc(NetworkProbe.icmp_can_reach)
+    # The released first paragraph stays.
+    assert "Returns ``True`` if at least one of *count* echo requests is answered" in doc
+    for phrase in (
+        "the length of the IP packet",
+        "header included",
+        "``size`` has one meaning",
+        "marks the conversion ``inferred:`` where the vendor does not state",
+        "A family whose reference states the size two ways refuses ``size``",
+        "a source address the device holds, in address form only",
+        "it never selects the egress interface",
+        "passes that interface's address from ``RoutedInterfaces.get_interface``",
+        "the routing instance the echo is sent in",
+        "in the vocabulary of ``RouteEntry.vrf``",
+        "``None`` leaves each to the family's default",
+        "refuses per value",
+        "a ``size`` it cannot convert exactly",
+        "a non-``None`` ``vrf`` where it has no instance option",
+        "``dont_fragment=True`` where it has no such option",
+        "``NotSupportedError``",
+    ):
+        assert phrase in doc, phrase
