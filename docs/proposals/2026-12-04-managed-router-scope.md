@@ -4,8 +4,8 @@
 | --- | --- |
 | Date | 2026-12-04 |
 | Use case | `—` (maintainer-originated; the consumer is the approved managed-router request) — serve the needs of that request that the managed-router archetype leaves unserved, before the archetype's first release |
-| Round | 1 |
-| Status | `under review` |
+| Round | 2 |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -23,7 +23,8 @@ The items follow the maintainer's principles of 2026-12-04; no docstring cites t
 - Small members: a member holds only what a test of the need sets or asserts on, with one
   meaning stated in its own docstring. **This proposal adds no cross-cutting rule.**
 - Simple records: plain fields, `X | None` for absence, an enum for a closed set, no
-  text/typed pairs, no field that no reviewed family can fill.
+  text/typed pairs, no field that no reviewed family can fill. One exception, by maintainer
+  decision 9: `CellularState.nr_standalone` (P18), which no reviewed read fills today.
 - A family that lacks a feature refuses the member. A value it cannot hold is refused per
   value (`docs/archetypes/README.md`, "Per-value refusal"), never dropped. A read never
   invents: a field the family does not publish is `None`.
@@ -35,7 +36,7 @@ The intents of the approved managed-router request that each item closes:
 | P1 | I21 | P6 | I20 | P11 | I18 | P16 | I14 |
 | P2 | I21 | P7 | I7 | P12 | I25 | P17 | I17 |
 | P3 | I8 | P8 | I9 | P13 | I24 | P18 | I22, I23 |
-| P4 | I8 | P9 | I12 | P14 | I3 | P19 | none (the request's device classes) |
+| P4 | I8 | P9 | I12 | P14 | I3 | P19 | none (see P19) |
 | P5 | I10, I11 | P10 | I26 | P15 | I15 | P20 | I2 |
 
 P1 to P11 add to existing capabilities, P12 to P17 are new core capabilities of
@@ -82,9 +83,11 @@ policy, and a family that drops it states that in its driver. How a family expre
 source limit (an access list the driver creates, a field of the rule) is the driver's
 concern. A family refuses per value a non-empty `source_cidrs` it cannot narrow to, or a
 `None` address where it cannot use the uplink's own; a family with no source NAT on its
-plane refuses both members. The zone `masquerade` flag is unchanged and stays the CPE
-gateway's; a router family writes outbound translation through this member only, and the one
-router driver that used the flag moves here.
+plane refuses both members. Outbound translation has one writer per device, and both members
+say so in their own text, `set_outbound_rules` and `FirewallZones.set_zone_defaults`: on a
+device whose `NatRules` writes outbound rules, `set_zone_defaults` refuses `masquerade=True`
+per value. The flag's signature is unchanged; the CPE and CPE gateway archetypes keep it,
+and the one router driver that used it moves here.
 
 **Mechanism**: extend
 A defaulted inside-source field on `OneToManyNatRule` would give that record two meanings.
@@ -94,7 +97,9 @@ A defaulted inside-source field on `OneToManyNatRule` would give that record two
 
 **Affected**: `ManagedRouterDevice` (unreleased) and `SdwanApplianceDevice` (released).
 *Breaking for driver authors*: a released appliance driver adds the two members, or the stub
-`raise NotSupportedError("outbound NAT rules")` in each.
+`raise NotSupportedError("outbound NAT rules")` in each. `FirewallZones` (released): one
+docstring sentence on `set_zone_defaults`, no signature change; no CPE or CPE gateway driver
+changes.
 
 **Neutrality evidence**: IOS-XE `ip nat inside source list <acl> {pool | interface} overload` (the
 source limit is an ACL reference); VRP and Comware 7 `nat outbound` on the outside interface, read
@@ -258,11 +263,12 @@ plane takes, and marks the conversion `inferred:` where the vendor does not stat
 plane's size semantics. A family whose reference states the size two ways refuses `size`
 until its meaning is verified on a device; for the trigger family whose size is inferred,
 that device check is a condition of the `feat:` PR. `source` is a source address the device
-holds, in address form only; it never selects the egress interface. `vrf` is the routing
-instance the echo is sent in, in the vocabulary of `RouteEntry.vrf`. `None` leaves each to
-the family's default. A family refuses per value what it cannot set: a `size` it cannot
-convert exactly, a non-`None` `vrf` where it has no instance option, `dont_fragment=True`
-where it has no such option.
+holds, in address form only; it never selects the egress interface, and a test that wants an
+interface as the source passes that interface's address from
+`RoutedInterfaces.get_interface`. `vrf` is the routing instance the echo is sent in, in the
+vocabulary of `RouteEntry.vrf`. `None` leaves each to the family's default. A family refuses
+per value what it cannot set: a `size` it cannot convert exactly, a non-`None` `vrf` where
+it has no instance option, `dont_fragment=True` where it has no such option.
 
 **Mechanism**: extend
 Defaulted keyword-only inputs on a released member; existing calls are unchanged. A new
@@ -285,6 +291,8 @@ source-address … do-not-fragment` (the size is stated two ways in the referenc
 options set as session state before `execute ping`, size is the payload (inferred); RouterOS,
 `size` is the IP packet (inferred), API names inferred. A routing-instance option is documented on
 every family but FortiOS.
+
+**Verification**: the member writes nothing; its result is the observation.
 
 ### P6 — model `RoutedInterface.secondary_addresses`
 
@@ -335,8 +343,11 @@ create it. A family that cannot write a route into an instance refuses a non-`No
 per value. `name` stays the one handle across instances, so `remove_static_route(name)` is
 unchanged, and `list_static_routes` returns the routes of every instance, each tagged.
 `add_static_route` with a *name* held in another instance is refused (`ValueError`): remove
-it first. A family that numbers its instances reports instance 0 as `None`. P12 adds a
-second defaulted field, `probe`, after this one.
+it first. On a family whose static-route name is the destination prefix, one prefix cannot
+exist in two instances: the second `add_static_route` is refused, and the driver records
+that in a `lossy:` line, so a test with overlapping prefixes skips there. A family that
+numbers its instances reports instance 0 as `None`. P12 adds a second defaulted field,
+`probe`, after this one.
 
 **Mechanism**: defaulted field
 The field `GAPS.md` (2026-06-14, `Vrf`) pre-designed, on this one record only.
@@ -429,9 +440,10 @@ reported. *matched* counts the traffic classified into the class, dropped traffi
 *dropped* is everything the class discarded, by queue or by policer. A counter the family
 does not publish is `None`; a record that is mostly `None` is accepted, and a test that
 needs the missing counter skips there. `AclDirection` is reused for its two values; its name
-is the access list's. A family that counts per queue reports the queue's counters under the
-class the queue serves, and its driver states that. No clear member: a test reads twice and
-subtracts. A family with no per-class counter refuses the member.
+is the access list's, and the field's docstring cross-references the type. A family that
+counts per queue reports the queue's counters under the class the queue serves, and its
+driver states that. No clear member: a test reads twice and subtracts. A family with no
+per-class counter refuses the member.
 
 **Mechanism**: extend
 The design placed this as a white-box raw dump; a typed read, for the reason under P2.
@@ -471,11 +483,11 @@ uptime_seconds: int | None = None   # seconds since the tunnel was last establis
 re-establishes on its own. `KeyError` if *peer* is not a known peer. A family that can only
 reset every peer at once refuses the member. What a reset tears down (the key exchange, the
 data associations, or both) is the family's, and is named in the driver. `uptime_seconds` is
-the time since the association with the peer was last established; the driver names which
-association the family's figure belongs to. It is `None` where the family prints no such
-time (a remaining lifetime or a time of day only): a driver never computes an uptime from
-either. The name is not the design's `clear_security_associations`: on three families the
-peer object is not a security association.
+the time since the association that `reset_tunnel` tears down was established, so the read
+confirms the lever. It is `None` where the family prints no time for that association (none
+at all, a remaining lifetime or a time of day only, or a time for another association): a
+driver never computes an uptime. The name is not the design's `clear_security_associations`:
+on three families the peer object is not a security association.
 
 **Mechanism**: white-box
 A lever no cloud-managed appliance publishes, as `BgpWhiteBox.reset_session`. The uptime
@@ -483,7 +495,8 @@ is a defaulted field (rung 3).
 
 **Placement**: promote (maintainer change) — `testprotocols.site_to_site_vpn`, `LEVELS.md`.
 A per-peer reset is documented on 7 of 8; a time since establishment on 4 of 8, and on 3 of
-the 7 with a reset.
+the 7 with a reset; the reference drivers settle on how many of those the printed time is
+that of the association the reset tears down.
 
 **Affected**: no driver must change. Router drivers with a per-peer reset satisfy the
 extension; appliance drivers satisfy the base alone.
@@ -522,7 +535,8 @@ that of the top privilege level. A level parameter was rejected: a number means 
 about half the families and is a class, profile or group on the others.
 
 **Mechanism**: driver-only
-The reference drivers that cover one level align to the sentence.
+A docstring amendment of an unreleased protocol, with no signature change: no driver pays
+for it. The reference drivers that cover one level align to the sentences.
 
 **Placement**: promote (maintainer change) — `testprotocols.operator_login`.
 
@@ -571,15 +585,22 @@ and one defaulted field on `StaticRoute`, after `vrf` (P7):
 probe: str | None = None   # the name of a ReachabilityProbe probe the route follows
 ```
 `set_probe` creates or replaces the probe `probe.name` and leaves it running until removed;
-the other three keyed members raise `KeyError` for an unknown name. `list_probes` reports
-ICMP-echo probes only. `source` is a source address the device holds, in address form only;
-a family that also needs an egress interface derives it from its route to *target*. A field
-left `None` on a write reads back as the value the device holds, which may be the family's
-default. A family that numbers its probes keeps the name in the probe's free label, and the
-driver allocates the number. A value the family cannot hold (a per-probe timeout, an
-instance) is refused per value. `reachable` is the plane's own current verdict for the
-probe. The number of lost echoes before it flips is the family's and is not set by this
-member; a test waits for the verdict, which is a `testoperations` concern. `rtt_ms` and
+the other three keyed members raise `KeyError` for an unknown name. `set_probe` takes
+several device steps on some families and carries the failure-outcome sentence of the
+sibling writes: a write rejected at any step raises naming the step, and the driver puts
+nothing back; the state is then the as-found probe where the family commits atomically,
+otherwise the steps applied before the rejection. A family that replaces a probe by
+delete-and-re-create records, in a `lossy:` line with its source, the window in which a
+route bound to the probe is withdrawn. `remove_probe` refuses, with a `ValueError` naming
+the route, while a static route follows the probe; it then removes nothing. `list_probes`
+reports ICMP-echo probes only. `source` is a source address the device holds, in address
+form only; a family that also needs an egress interface derives it from its route to
+*target*. A field left `None` on a write reads back as the value the device holds, which may
+be the family's default. A family that numbers its probes keeps the name in the probe's free
+label, and the driver allocates the number. A value the family cannot hold (a per-probe
+timeout, an instance) is refused per value. `reachable` is the plane's own current verdict
+for the probe. The number of lost echoes before it flips is the family's and is not set by
+this member; a test waits for the verdict, which is a `testoperations` concern. `rtt_ms` and
 `loss_percent` are the figures the family prints for the probe (the latest echo or a mean; a
 round or a window), as the driver states; each is `None` where the family publishes none. No
 time of the last change: some families print a time, some an elapsed duration. The state
@@ -587,9 +608,11 @@ does not reuse `PathMetrics`, as the design note proposed: its `jitter_ms` and `
 are required, and an echo probe has neither. `StaticRoute.probe` names a probe of this
 capability. The route is withdrawn while that probe is unreachable, and installed otherwise;
 the effect is read through `RoutingRead`. The probe must exist: the field does not create
-it, and a test removes the route before the probe. A family that cannot bind a route to a
-named probe refuses a non-`None` value per value. This is the one binding proposed: the
-general track object, which lets other features follow a probe, stays out of scope.
+it. While the probe's `reachable` is `None` (no result yet), whether the route is installed
+is the family's; each driver records it in a `lossy:` line with its source, and a test waits
+for a verdict before it asserts on the route. A family that cannot bind a route to a named
+probe refuses a non-`None` value per value. This is the one binding proposed: the general
+track object, which lets other features follow a probe, stays out of scope.
 
 **Mechanism**: new capability
 No protocol owns a configured probe; the design rules it a sea-level capability (section
@@ -646,17 +669,20 @@ class FlowExport(Protocol):
     def get_flow_export(self) -> FlowExportConfig | None: ...
 ```
 One collector. `set_flow_export(None)` removes the export, and the read is `None` when none
-is configured. `interfaces` are the interfaces whose received (ingress) traffic is exported.
-`source` is a source address the device holds, in address form only; a family that cannot
-set it in that form refuses a non-`None` value. A field left `None` on a write reads back as
-the value the device holds, which may be the family's default. A family that exports one
-protocol only refuses the others per value, as it does a sampling rate it cannot set and a
-subset of interfaces where it exports for all. The protocol is a field, where the design
-note called it a driver detail: the test decodes what it captures, and the families export
-different versions. Under each member a record carries at least source and destination
-address and port, protocol, input interface, packets and bytes. sFlow is not a member: it
-sends packet samples, not flow records, and stays the design's driver note. No flow-cache
-read.
+is configured. `set_flow_export` takes several device steps on some families and carries the
+failure-outcome sentence of the sibling writes: a write rejected at any step raises naming
+the step, and the driver puts nothing back; the state is then the as-found export where the
+family commits atomically, otherwise the steps applied before the rejection. `interfaces`
+are the interfaces whose received (ingress) traffic is exported. `source` is a source
+address the device holds, in address form only; a family that cannot set it in that form
+refuses a non-`None` value. A field left `None` on a write reads back as the value the
+device holds, which may be the family's default. A family that exports one protocol only
+refuses the others per value, as it does a sampling rate it cannot set and a subset of
+interfaces where it exports for all. The protocol is a field, where the design note called
+it a driver detail: the test decodes what it captures, and the families export different
+versions. Under each member a record carries at least source and destination address and
+port, protocol, input interface, packets and bytes. sFlow is not a member: it sends packet
+samples, not flow records, and stays the design's driver note. No flow-cache read.
 
 **Mechanism**: new capability
 No protocol owns flow export. `SyslogConfig` is the neighbouring shape, not a home.
@@ -691,7 +717,7 @@ result on `PortStatus`. Nothing writes the setting.
 class PortLinkConfig:
     auto_negotiate: bool
     speed_mbps: int | None = None    # None = not restricted
-    duplex: Duplex | None = None     # FULL or HALF; None = not restricted
+    duplex: Duplex | None = None     # FULL or HALF only (AUTO is refused); None = not restricted
 
 class PortLink(Protocol):
     def set_port_link(self, port: str, config: PortLinkConfig) -> None: ...
@@ -802,9 +828,19 @@ second family shows a common shape. This is not the `ManagementAccess` bundle th
 declined: one concern, a service on or off.
 
 **Mechanism**: new capability
-No protocol owns a service's enabled state. `AccessLists` filters a service; it does not
-say whether one runs. A member on the unreleased `DeviceHealth` (rung 5) would reach the
-CPE gateway, which composes it.
+No protocol owns a service's enabled state. `AccessLists` filters a service; it does not say
+whether one runs. A member on the unreleased `DeviceHealth` (rung 5) would reach the CPE
+gateway, which composes it.
+
+The design recorded posture as "verified from the test host" (section 6, placement table;
+row M41), a rung-2 reuse of `NetworkProbe.tcp_can_connect` / `udp_can_reach` or
+`NmapScanner` toward each service port. That scan does not serve the posture intent (I14)
+alone, for three reasons. It sees only what is reachable from that host's side through the
+management filters: a service that is enabled but filtered, or enabled on another interface
+or in another routing instance, reads as closed. A UDP service that answers nothing to an
+unauthenticated request cannot be told from a closed port. And the intent is about the
+device's configured state, which a scan only infers. The scan stays the complementary check
+of what a host can actually reach; this read says what the device is configured to accept.
 
 **Placement**: promote (maintainer change) — `testprotocols.management_services`;
 `ManagedRouterDevice.management_services`, core. Documented on 2 of 8, partly on 6: every
@@ -978,7 +1014,12 @@ No protocol carries a DSL line.
 **Placement**: promote (maintainer change) — `testprotocols.dsl_wan`,
 `testprotocols.devices.router`; optional tier. Documented on 2 of 8 and partly on 4. A
 line-state read with rates is printed on 5 of 8, two of them for ADSL only; for VDSL2 on the
-three trigger families only. That meets the tier bar by count and by no margin.
+three trigger families only. That meets the tier bar by count and by no margin, so the
+reference drivers settle it: the tier lands with the `feat:` PR only if they implement
+`get_dsl_state` on at least five of the eight families, each cell with its source. Otherwise
+it stays `tier-staged` with its `GAPS.md` pointer, and the release text says so. The tier
+closes no intent of the request: it stands on the evidence bar (a majority of the ratified
+list), not on the demand.
 
 **Affected**: none; new.
 
@@ -1100,6 +1141,8 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
   a driver not yet updated must refuse a non-default value per value (`NotSupportedError`)
   rather than ignore it. The read-only fields of P4 and P10 need nothing: a driver fills
   them or leaves `None`.
+- *Changed* (docstring only): `FirewallZones.set_zone_defaults` refuses `masquerade=True` on
+  a device whose `NatRules` writes outbound rules (P1).
 - Unreleased rows amended in place, never doubled: `ManagedRouterDevice` (six new core
   attributes: `probes`, `flow_export`, `port_link`, `control_plane`, `management_services`,
   `snmp_agent`), `ManagementService` (two members), `WanConnection` (extends `WanSession`),
@@ -1130,7 +1173,17 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
   to P20 on the families that have them; the five appliance drivers P1, P2, P7, P9 and
   `StaticRoute.probe` (and fill or leave `None` P4 and P10); the seven L3 switch columns P3,
   P6, P7, P8 and `StaticRoute.probe`. The host drivers P5 reaches are outside the corpus.
-  `conformance` runs the corpus pinned to the `feat:` branch.
+  `conformance` runs the corpus pinned to the `feat:` branch. Each implementation keeps the
+  plugin driver shape and acknowledges every call: it checks the device's immediate
+  response, raises on a rejection, requires a published positive acknowledgement and reads
+  no state back after a write (`docs/archetypes/README.md`, "The reference corpus"). A
+  refusal carries the cited source of the absence. This binds the `feat:` PR (review
+  condition C7), as do the device checks of P3 and P5 and the `lossy:` lines of P7 and P12.
+- P19 lands with the `feat:` PR only if the router reference drivers implement
+  `DslWan.get_dsl_state` on at least five of the eight families, each cell with its source
+  (review condition C6). Otherwise `DslRouterDevice` and `DslWan` stay `tier-staged`, their
+  `GAPS.md` pointers of 2026-09-29 and 2026-09-28 stay as they are, and the changelog entry
+  of the release names the tier as not shipped.
 
 ## Reviewer questions
 
@@ -1148,7 +1201,7 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
    ratified list and marks the partly documented and unsupported ones.
 3. **Placement ladder.** Rung 1: P11. Rung 3: P4, P6, P7, and the field of P12. Rung 4: P10.
    Rung 5: P1, P2, P3, P5, P8, P9, P20. Rung 6: P12 to P19. Each item above rung 2 says why
-   no lower fits.
+   no lower fits; P16 walks rung 2 against the design's test-host scan.
 4. **Correct home.** All in `testprotocols`; waits and sequences go to `testoperations`.
 5. **Overlap with capability protocols.** Checked per item, and stated there: the zone
    `masquerade` flag (P1), `NetworkProbe` and `PathMetrics` (P12), `PortStatus` and
@@ -1171,10 +1224,11 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
    `set_flow_export` / `get_flow_export`; `set_port_link` / `get_port_link`;
    `set_communities` / `get_communities` (access and sources; the string is a secret no read
    returns, verified by use); the fields of P6, P7 and P12 through the released reads. Two
-   levers name their observation: `reset_tunnel` (the peer's uptime, or a capture of the new
-   key exchange) and `reset_session` (the status). The list replaces carry the siblings'
-   failure-outcome sentence. An optional field left `None` on a write reads back as the
-   value the device holds (P12, P13).
+   levers name their observation: `reset_tunnel` (the uptime of the association it tears
+   down, or a capture of the new key exchange) and `reset_session` (the status). The list
+   replaces, `set_probe` and `set_flow_export` carry the siblings' failure-outcome sentence.
+   An optional field left `None` on a write reads back as the value the device holds (P12,
+   P13).
 9. **Precise types.** No `Any`, `object`, `dict` or bare tuple record. Closed sets are
    enums; `str` holds open values only (names, addresses, `class_name`, `mode`, `operator`,
    `plmn`). Each `source` is an address, never an interface. Absence is `X | None`.
@@ -1191,6 +1245,279 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
     that cannot edit a running probe, take several device steps on some families; the window
     is the siblings', stated per family as a `lossy:` line. `add_static_route` never moves a
     route across instances (P7). *Orthogonal*: two overlaps are named and kept apart: P1
-    beside the zone `masquerade` flag, and P17's `allowed_sources` beside the `management`
-    binding. *Covered*: see question 7; a family left out refuses. *Orchestration*: no
-    member waits.
+    beside the zone `masquerade` flag, which `set_zone_defaults` refuses where `NatRules`
+    writes outbound rules, and P17's `allowed_sources` beside the `management` binding.
+    *Covered*: see question 7; a family left out refuses. *Orchestration*: no member waits
+    and none prescribes a call order: `remove_probe` refuses while a route follows the
+    probe.
+
+## Round 2 — response to conditions
+
+Every item above is revised in place. The maintainer agreed the resolutions on 2026-12-04.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | On a device whose `NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value; the sentence goes into both members. `FirewallZones` is in Affected (docstring only; the CPE and CPE gateway archetypes keep the flag). | P1 Proposed design, Affected; "Release and migration" |
+| C2 (P10) | The first form: `VpnPeerStatus.uptime_seconds` is the time since the association that `reset_tunnel` tears down was established, and `None` where the family prints no time for that association. | P10 Proposed design, Placement |
+| C3 (P12, P13) | `set_probe` and `set_flow_export` carry the failure-outcome sentence of the sibling writes. A family that replaces a probe by delete-and-re-create records the window in a `lossy:` line with its source; that line binds the `feat:` PR. | P12 and P13 Proposed design |
+| C4 (P12) | `remove_probe` refuses with a `ValueError` naming the route while a static route follows the probe, and removes nothing. The call-order sentence is deleted. | P12 Proposed design |
+| C5 (P16) | The item stays. Its Mechanism walks rung 2 against the design's recorded test-host scan and states why the scan does not serve the posture intent alone; the scan stays the complementary check. The Summary table gives that intent as I14, the id used here. | P16 Mechanism |
+| C6 (P19) | Accepted as written: the tier lands with the `feat:` PR only on five of eight implementing reference drivers, each cell sourced; otherwise it stays `tier-staged` with its `GAPS.md` pointer and the release text says so. | P19 Placement; "Release and migration" |
+| C7 (P1–P10, P12–P20) | Carried to the `feat:` PR (see Outcome): only its reference implementations can discharge it. The commitment is stated. | "Release and migration" |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P5) | A test that wants a source interface passes that interface's address from `RoutedInterfaces.get_interface`. | P5 Proposed design |
+| N2 (P6) | Not applied. The sentence would prescribe how a driver computes a change (by difference), and no evidence shows that every family can write a set of addresses that way. The member keeps "replaces the set". | — |
+| N3 (P7) | A family whose static-route name is the destination prefix refuses the same prefix in a second instance and records that in a `lossy:` line. | P7 Proposed design |
+| N4 (P9) | The `direction` docstring cross-references `AclDirection`. | P9 Proposed design |
+| N5 (P14) | The field comment names the two allowed values. | P14 Proposed design |
+| N6 (P11) | The Mechanism text says what the item is: a docstring amendment of an unreleased protocol, with no signature change. The rung stays `driver-only`, the ladder's value for a change no signature carries. | P11 Mechanism |
+| N7 (P18) | `nr_standalone` stays (maintainer decision 9); the Summary's principle names it as the one exception. | Summary |
+| N8 (P19) | The item says that the tier stands on the evidence bar, not on the request. | P19 Placement; Summary table |
+| N9 (P12) | While `ProbeState.reachable` is `None`, whether a bound route is installed is the family's; each driver records it in a `lossy:` line with its source, and a test waits for a verdict before it asserts on the route. | P12 Proposed design |
+
+## Outcome
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-04 | C7 |
+| P2 | accepted with conditions | 2026-12-04 | C7 |
+| P3 | accepted with conditions | 2026-12-04 | C7; the item's device check |
+| P4 | accepted with conditions | 2026-12-04 | C7 |
+| P5 | accepted with conditions | 2026-12-04 | C7; the item's device check |
+| P6 | accepted with conditions | 2026-12-04 | C7 |
+| P7 | accepted with conditions | 2026-12-04 | C7 |
+| P8 | accepted with conditions | 2026-12-04 | C7 |
+| P9 | accepted with conditions | 2026-12-04 | C7 |
+| P10 | accepted with conditions | 2026-12-04 | C7 |
+| P11 | accepted | 2026-12-04 | none |
+| P12 | accepted with conditions | 2026-12-04 | C3 (the `lossy:` line), C7 |
+| P13 | accepted with conditions | 2026-12-04 | C7 |
+| P14 | accepted with conditions | 2026-12-04 | C7 |
+| P15 | accepted with conditions | 2026-12-04 | C7 |
+| P16 | accepted with conditions | 2026-12-04 | C7 |
+| P17 | accepted with conditions | 2026-12-04 | C7 |
+| P18 | accepted with conditions | 2026-12-04 | C7 |
+| P19 | accepted with conditions | 2026-12-04 | C6, C7 |
+| P20 | accepted with conditions | 2026-12-04 | C7 |
+
+C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
+and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
+(`docs/proposals/2026-12-04-managed-router-scope.md`) and the item ids P1–P20. The code
+reviewer checks each implemented item against them: every router reference driver
+implements each core member of P1 to P17 or refuses it with `NotSupportedError` and the
+cited source of the absence; the tier members of P18 to P20 follow on the families that have
+them; the appliance and L3-switch reference drivers do the same for the members that reach
+them; and each implementation acknowledges the call (`docs/archetypes/README.md`, "The
+reference corpus").
+
+---
+
+## Review response (testprotocols review team, 2026-12-04)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | sound `extend`; the router's second writer of outbound translation (`FirewallZones` masquerade) is left unrefused in the contract (C1); corpus (C7) |
+| P2 | accept with conditions | yes | typed read replaces the white-box raw dump, argued; corpus (C7) |
+| P3 | accept with conditions | yes | `Bgp.get_bgp_neighbors` form, RFC 2328 set + `UNKNOWN` as `BgpSessionState`; own device-check condition carried; corpus (C7) |
+| P4 | accept with conditions | yes | rung 3 read-only field, confirms the `reset_session` lever; corpus (C7) |
+| P5 | accept with conditions | yes | defaulted keyword-only inputs, the `import_configuration(replace=)` precedent; own device-check condition carried; corpus (C7) |
+| P6 | accept with conditions | yes | rung 3, the `mtu` path; paired reads exist; corpus (C7) |
+| P7 | accept with conditions | yes | the `Vrf` pre-designed field, on one record; corpus (C7) |
+| P8 | accept with conditions | yes | separate status record, argued against a state field on the write record; corpus (C7) |
+| P9 | accept with conditions | yes | typed counters; core bar met (5 of 8, every trigger family); corpus (C7) |
+| P10 | accept with conditions | yes | white-box lever as `BgpWhiteBox`; the confirming uptime may belong to an association the reset does not tear down (C2); corpus (C7) |
+| P11 | accept | yes | docstring sentences on an unreleased protocol; no signature change |
+| P12 | accept with conditions | yes | new capability earned; `set_probe` failure outcome missing (C3); a call order prescribed for route and probe removal (C4); corpus (C7) |
+| P13 | accept with conditions | yes | new capability earned; `set_flow_export` failure outcome missing (C3); corpus (C7) |
+| P14 | accept with conditions | yes | new capability, rung 3 on `RoutedInterface` rightly rejected; corpus (C7) |
+| P15 | accept with conditions | yes | counters-only read, `DeviceHealth` rejected for the CPE gateway's sake; corpus (C7) |
+| P16 | accept with conditions | yes | the design's recorded test-host route for posture is not answered (C5); corpus (C7) |
+| P17 | accept with conditions | yes | reopens the SNMP source-restriction decision with new evidence, argued; corpus (C7) |
+| P18 | accept with conditions | heavier than needed | tier bar met (7 of 8); `nr_standalone` has no filling family (N7); corpus (C7) |
+| P19 | accept with conditions | yes | tier bar met only at the edge; the count rests on partly documented cells (C6); corpus (C7) |
+| P20 | accept with conditions | yes | split of an unreleased protocol, rung 5 free now; corpus (C7) |
+
+### 0. Neutrality
+
+Met. Every vendor and product name sits inside a **Neutrality evidence** paragraph (checked line by line). No organisation, site, host, address, person or ticket appears. The private request is cited by intent id only (I2 to I26), never quoted. `NETFLOW_V5` / `NETFLOW_V9` and "sFlow" are protocol names, not vendor names. The diff adds exactly one file under `docs/proposals/`, as `KIND=proposal` expects.
+
+### 1. Recorded decisions
+
+The proposal reopens several decisions of `docs/architecture/managed-router-protocol-design.md` and names each one under its item and in "Reviewer questions" 1. Each is argued:
+
+- **Deferrals turned core.** The deferred rows are M19 (SNMP agent), M39 to M41 (speed/duplex writes, control-plane protection, management-plane posture), M47 (FHRP state), and `ReachabilityProbe` / `FlowExport` (§6). They were deferred for want of a consumer. The proposal names the approved request's intents as that consumer, which matches each deferral's trigger.
+- **White-box raw reads made typed (P2, P9).** Argued: a test cannot assert across families on an opaque payload.
+- **Probe result record (P12).** The design said `ReachabilityProbe` reuses `PathMetrics` (§6 "Reachability"). This is reversed with a stated reason: `jitter_ms` and `link_name` are required fields, and an echo probe has neither.
+- **SNMP source restriction (P17).** The design put it on the `management` binding and rejected a per-service prefix list (§6 "Management-access filtering"). The new evidence is that all eight families attach a source list to the community, and that the router reference drivers refuse the SNMP binding. This is an explicit reopening.
+- **`PppSession` replaced by a `WanSession` split (P20).** Argued: it avoids a second `reset_session` and a second status vocabulary.
+- **One reason not answered (P16).** The design gave a reason for deferring management-plane posture (M41): "posture is a checklist, verified from the test host" (§6 placement table). P16 does not answer that reason; see question 3 and C5. Because the proposal does declare the deferral reopened, I am treating this as an unwalked ladder rung (a condition), not a silent reopening (a decline).
+
+`GAPS.md` 2026-12-04 (outbound source NAT) asked the proposal to "decide one home" between `NatRules` and the zone `masquerade` flag. P1 decides it in prose, but not in the contract; see question 11 and C1.
+
+### 2. Vendor and tool neutrality
+
+The reviewed-family list is the design's eight families, ratified when the charter merged (#62, recorded in the design's review record). Every item grades all eight as documented, partly documented or not supported. I re-counted each item's denominators against its evidence paragraph, and they agree:
+
+- P10: SR OS prints an absolute establishment time, which the item's own rule maps to `None`, so the uptime count is 4 of 8.
+- P20: 6 of 8 for the read, 5 of 8 for the reset.
+
+I tried to verify the P19 cells against published documentation with `WebFetch`, but the Junos OS ADSL reference no longer resolves (301, then 404). That cell stays unverified here, which is why C6 asks the reference drivers to settle the count.
+
+### 3. Placement ladder walked
+
+The rungs are named per item and match the designs:
+
+- Rung 3 (defaulted field): P4, P6, P7, and P12's `StaticRoute.probe`.
+- Rung 4 (white-box): P10.
+- Rung 5 `extend`: P1, P2, P3, P5, P8, P9.
+  - P5 adds defaulted keyword-only inputs to a released member. That is an `extend`, as `import_configuration(replace=)` and `AaaClient.add_server(protocol=)` were recorded in the design's placement table.
+- Rung 5 split of an unreleased protocol: P20.
+- Rung 6 (new capability): P12 to P19.
+
+Checks of the cheaper rungs:
+
+- **P1.** A defaulted inside-source field on `OneToManyNatRule` was rejected because it would give that record two meanings. Correct.
+- **P14.** Fields on `RoutedInterface` were rejected because speed belongs to the physical port beneath several logical units. A member on `PortStatus` would break released drivers. Correct.
+- **P15 and P16.** A member on `DeviceHealth` would reach the CPE gateway, which composes it. Correct.
+- **P11.** The named Mechanism is "driver-only", but the item changes protocol docstrings (N6).
+- **P16.** A cheaper rung was not tested. The design records that posture is verified from the test host: `NetworkProbe.tcp_can_connect` / `udp_can_reach` or `NmapScanner` toward each service port, a rung-2 reuse. Some reasons that path may fail: SNMP and TFTP are UDP and answer nothing without a valid request; reachability depends on the interface tested; the read excludes access filters, which a probe from the test host cannot separate. None of these is stated. Condition C5.
+
+No other item missed a cheaper rung that I could find in `PUBLIC_MAIN` or the index.
+
+### 4. Correct home
+
+All items are contracts in `testprotocols`. No logic, waits or sequences are proposed. The waits are left to `testoperations` in a later review, as "Out of scope" says.
+
+### 5. Overlap with capability protocols
+
+Overlaps the document saw and settled:
+
+- the zone `masquerade` flag (P1);
+- `NetworkProbe` and `PathMetrics` (P12);
+- `PortStatus` and `RoutedInterface` (P14);
+- `AccessLists` with `ManagementBinding` (P15 to P17);
+- `WanConnection` (P20);
+- `RedundancyGroup.role` versus the observed state (P8).
+
+Further checks of my own:
+
+- `PortStatusEntry` carries the observed `speed_mbps` / `duplex`, read only. P14 keeps the write separate. No overlap.
+- `PppoeCredentials.password` (required on a write, `None` on every read) is the precedent for P17's `SnmpCommunity.name`. The two are consistent.
+
+No overlap was left unseen.
+
+### 6. Overlap with operations
+
+None. `testoperations.waiting.await_reachability` (and its helpers) calls `icmp_can_reach(target_ip)` positionally and passes none of P5's keywords. That matches the item's claim. No consumer reconstructs any of the proposed records.
+
+### 7. One consumer, and why now
+
+**Substitute accepted.** For core items P1 to P17, the substitute is the ratified eight-family list, the sourced evidence in each item, and the reference corpus, per `docs/archetypes/README.md` "The evidence bar". For tiers P18 to P20, it is matrix evidence on a majority of the ratified list.
+
+**Core threshold** (every trigger family plus 5 of 8): met by every core item, counting partly documented cells as implementable with per-value refusals.
+
+- P16 is the weakest case: 2 documented and 6 partly. The "partly" is the absence of a single read, which a driver composes from per-service reads, so it does not block.
+- P3 and P5 already carry their own device-check conditions for the `feat:` PR; those stand.
+
+**Tiers:**
+
+- P18: 7 of 8.
+- P20: 6 of 8 for the read, 5 for the reset.
+- P19 rests on exactly 5 of 8 line-state reads. Two of them are ADSL only, and one prints no training-state spelling. That is at the bar with no margin (C6).
+- P19 also cites no intent of the request. That is acceptable for a tier, whose bar is evidence rather than demand, but say so (N8).
+
+**Why now:** before 0.14.0, additions to the router's own capabilities cost no released router driver anything. The released archetypes that pay are named per item with their stubs (appliance: P1, P2, P9; L3 switch: P3, P8; host and CPE archetypes: P5).
+
+**Corpus impact** (reference corpus, commit beb8aab):
+
+- The managed-router reference set reaches every capability P1 to P12 touch, across eight families. P13 to P20 are new.
+- The SD-WAN appliance reference set reaches `NatRules`, `TrafficShaping`, `StaticRoutes`, `Bgp` and `SiteToSiteVpn` across five families. The proposal expects most to refuse P1, P2 and P9.
+- The managed-switch reference set reaches `Ospf`, `GatewayRedundancy`, `RoutedInterfaces` and `StaticRoutes`.
+
+On the router, each core member's count meets the threshold as graded above. The companion implementations must keep the driver shape and the acknowledgement rules. That is C7.
+
+### 8. Every write verifiable
+
+| Member | Paired read or confirming observation | Judgement |
+| --- | --- | --- |
+| `NatRules.set_outbound_rules` | `get_outbound_rules`; failure outcome of the sibling lists | met |
+| `RoutedInterfaces.set_interface` (P6 field) | `get_interface` / `list_interfaces`; failure outcome already stated | met |
+| `StaticRoutes.add_static_route` (P7, P12 fields) | `list_static_routes`; `RoutingRead` for the effect | met |
+| `ReachabilityProbe.set_probe` / `remove_probe` | `get_probe` / `list_probes` | met with conditions (C3) |
+| `FlowExport.set_flow_export` | `get_flow_export`; capture toward the collector | met with conditions (C3) |
+| `PortLink.set_port_link` | `get_port_link`; `PortStatus` at both ends | met |
+| `SnmpAgent.set_communities` | `get_communities` (access, sources); the string confirmed by use with `SnmpClient` | met: the `PppoeCredentials.password` precedent |
+| `OperatorLogin` (P11 sentences) | the released paired reads | met |
+| lever `SiteToSiteVpnWhiteBox.reset_tunnel` | `VpnPeerStatus.uptime_seconds` restarting, else a capture | met with conditions (C2) |
+| lever `WanSession.reset_session` | `get_wan_state` leaving and returning to `CONNECTED` | met |
+
+Notes on the table:
+
+- **`set_probe` (P12)** takes several steps on at least one trigger family, where a scheduled probe cannot be edited and is deleted and re-created. On families that number their probes, it also allocates a number and writes a label. **`set_flow_export` (P13)** takes several steps on the trigger family that builds record, exporter, monitor and per-interface binding objects. Neither member's text states the failure outcome. The sentence the item does carry ("A field left `None`…") is about defaults, not failure.
+- **`reset_tunnel` (P10):** the reset tears down "the family's" choice of key exchange and/or data associations, while `uptime_seconds` belongs to an association "the driver names". Nothing makes the two the same association. On a family where they differ, the named observation would not show the lever's effect.
+- No member promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+
+No `Any`, `object`, `dict` or bare-tuple record. Closed sets are enums: `OspfNeighborState`, `RedundancyState`, `FlowExportProtocol`, `SnmpAccess`, `CellularTechnology`, `DslLineStatus`, and the two new `ManagementService` members. Open values are `str` with the vocabulary named: `class_name`, `mode`, `operator`, `plmn`. Absence is `X | None`, with its meaning stated.
+
+Two imprecisions, both notes:
+
+- **P14:** `PortLinkConfig.duplex: Duplex | None` admits `Duplex.AUTO`, which the text refuses at run time (`ValueError`), so a type checker does not catch it (N5).
+- **P9:** `ClassCounters.direction` reuses `AclDirection`, named for access lists (N4).
+
+### 10. Proportionality
+
+**Typing rules C1 to C6.** No item adds runtime code to `testprotocols` (C1, C5). Every new record is a plain frozen dataclass. There is no text/typed twin (C3), and no released `str` is retyped (C4).
+
+**Enums with `UNKNOWN`.** Three enums carry an `UNKNOWN` member. Each is over a set the contract defines (the RFC 2328 states, active/standby/init, up/training/down), with `BgpSessionState` as the precedent. None has `OTHER` or a raw-word companion, so they are proportionate. `FlowExportProtocol` and `CellularTechnology` enumerate standards, not vendor words.
+
+**What a type checker gains:**
+
+- P3, P8, P9, P15: a driver returning a free word for a state or a counter.
+- P5, P14, P17: a caller passing an out-of-set value.
+- P2, P12, P13, P16 to P20: a missing member.
+
+**Costs:** no deprecation period, because nothing released is retyped. Stubs fall on the released appliance, switch, host and CPE drivers, as listed.
+
+**Heavier than needed:** only P18's `nr_standalone`. No reviewed family's documented read fills it, which contradicts the Summary's principle "no field that no reviewed family can fill" (N7). That is a note.
+
+### 11. Method grain
+
+- **Atomic.**
+  - P1 and P17 replace lists with the siblings' failure-outcome sentence, and their windows are recorded per family as `lossy:` lines. No finding.
+  - P6 does not say that a secondary address present before and after a `set_interface` stays bound during it (N2).
+  - P12's delete-and-re-create on a family that cannot edit a scheduled probe leaves a window in which a bound static route is withdrawn. "Reviewer questions" 11 promises a `lossy:` line for it; C3 binds that to the `feat:` PR.
+- **Orthogonal.**
+  - **P1, outbound translation.** `ManagedRouterDevice` composes both `NatRules` and `FirewallZones`, so two members write outbound translation on one archetype: `set_outbound_rules` and the `masquerade` keyword of `FirewallZones.set_zone_defaults`. The item assigns the concern to `NatRules` on routers ("a router family writes outbound translation through this member only"). But it leaves the `FirewallZones` text unchanged, so the contract still lets a router driver implement `masquerade=True`. The split must be in the members' text (C1).
+  - **P17.** `allowed_sources` beside the `management` binding writes two different objects, and the item says neither writes the other's. No finding.
+  - **P14.** The write is separate from the `PortStatus` read. No finding.
+- **Covered.** Families that lack a member refuse it, per item. P19's coverage is at the bar (C6).
+- **Orchestration.** No member waits. The probe verdict wait is left to `testoperations`.
+  - **P12 prescribes a call order:** "a test removes the route before the probe". The contract prescribes no call order. Instead, `remove_probe`'s text must state what it does to a probe a static route follows, per family: refuse it, or remove it and withdraw the route (C4).
+
+### Conditions
+
+- **C1 (P1):** State in the contract that on a device whose `NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value. Put the sentence in `set_zone_defaults` (or `ZoneConfig.masquerade`) and in `set_outbound_rules`. Add `FirewallZones` to **Affected** (a docstring sentence, no signature change; the CPE and CPE gateway archetypes keep the flag). This settles the `GAPS.md` 2026-12-04 "one home" note in the contract rather than in prose.
+- **C2 (P10):** Tie the confirming observation to the lever. Do one of the following in the `reset_tunnel` and `VpnPeerStatus.uptime_seconds` text:
+  - state that `uptime_seconds` is the time of the association `reset_tunnel` tears down, `None` where the family prints no time for that association; or
+  - state that `reset_tunnel` tears down at least the association whose uptime the family reports.
+- **C3 (P12, P13):** Give `ReachabilityProbe.set_probe` and `FlowExport.set_flow_export` the failure-outcome sentence of the sibling writes: a write rejected at any step raises naming the step, and the driver puts nothing back; the state is then the as-found probe or export where the family commits atomically, otherwise the steps applied before the rejection. Each family that replaces a probe by delete-and-re-create records, in a `lossy:` line with its source, the window in which a route bound to the probe is withdrawn.
+- **C4 (P12):** Replace "a test removes the route before the probe" with what `remove_probe` does when a static route follows the probe. Either it refuses (`ValueError` naming the route) or it removes the probe and the route is withdrawn. If the families differ, make it a per-family `lossy:` line. Do not prescribe a call order.
+- **C5 (P16):** Walk the ladder against the design's recorded placement of posture: "verified from the test host" (M41, §6 placement table). State why `NetworkProbe` / `NmapScanner` from a test host does not serve I15 (for example: UDP services that answer nothing without a valid request; per-interface reachability; filters the read excludes). If it does serve the intent, drop the item and keep the deferral.
+- **C6 (P19):** The tier lands with the `feat:` PR only if the router reference drivers implement `DslWan.get_dsl_state` on at least five of the eight families, each cell with its source. Otherwise it stays `tier-staged` with its `GAPS.md` 2026-09-29 pointer, and the release text says so. The count is 5 of 8, with two ADSL-only and one lacking a printed state spelling, and it could not be verified here.
+- **C7 (P1–P10, P12–P20):** Before the `feat:` PR merges, every router reference driver implements each core member of P1 to P17, or refuses it with `NotSupportedError` and the cited source of the absence. The tier members of P18 to P20 follow the same rule on the families that have them. The appliance and L3-switch reference drivers do the same for the members the item reaches, as "Release and migration" lists. Each implementation keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus"). P3's and P5's own device checks stand as written.
+
+### Notes
+
+- **N1 (P5):** The intent and `GAPS.md` 2026-12-04 ask for a source *interface*; the member takes a source address only. Say in the docstring that a test wanting an interface passes that interface's address from `RoutedInterfaces.get_interface`.
+- **N2 (P6):** Consider stating that `set_interface` keeps a secondary address bound while it is present both before and after the write: change by difference, never remove-all-then-add.
+- **N3 (P7):** On a family whose static-route name is the destination prefix, the same prefix cannot exist in two instances (the second `add_static_route` is refused). Record that as a per-family loss so a segmentation test with overlapping prefixes knows to skip there.
+- **N4 (P9):** `AclDirection` is reused for shaping-counter direction. That is acceptable, but a one-line docstring cross-reference would help a reader looking for the type.
+- **N5 (P14):** `Duplex.AUTO` is refused at run time. A comment on the field naming the two allowed values is enough. A narrower enum would be heavier than it is worth.
+- **N6 (P11):** The Mechanism reads "driver-only", but the item amends protocol docstrings. "Docstring amendment of an unreleased protocol, no signature change" describes it more exactly. There is still no cost to any driver.
+- **N7 (P18):** `nr_standalone` contradicts the Summary's "no field that no reviewed family can fill"; maintainer decision 9 records the choice. Either add the exception to the Summary bullet, or drop the field until a family's read prints the mode and keep a `GAPS.md` pointer.
+- **N8 (P19):** The intent table gives P19 no intent. Say plainly that the tier stands on the evidence bar (a majority of the ratified list), not on the request.
+- **N9 (P12):** State what a bound route does while `ProbeState.reachable` is `None` (no result yet). Families differ on a track's initial state.
