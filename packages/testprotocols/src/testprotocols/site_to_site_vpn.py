@@ -128,3 +128,27 @@ class SiteToSiteVpn(Protocol):
         Empty dict when the device participates in no overlay.
         """
         ...
+
+
+@runtime_checkable
+class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
+    """White-box extension of SiteToSiteVpn: operator levers with no intent-level equivalent.
+
+    Drivers with exec-level access to the device satisfy it; drivers that only
+    reach an intent-level management plane satisfy the base ``SiteToSiteVpn`` alone.
+    Tests that need a lever pin against ``SiteToSiteVpnWhiteBox`` and accept the
+    collection-skip on drivers that do not satisfy it (LEVELS.md).
+    """
+
+    def reset_tunnel(self, peer: str) -> None:
+        """Tear down the tunnel to *peer* (its name as ``get_vpn_peers`` reports it).
+
+        The tunnel is torn down and it re-establishes on its own. Raises KeyError if *peer*
+        is not a known peer. A family that can only reset every peer at once refuses the
+        member. What a reset tears down (the key exchange, the data associations, or both)
+        is the family's, and is named in the driver.
+
+        The reset is confirmed by the peer's ``uptime_seconds`` restarting
+        (``VpnPeerStatus``), otherwise by a capture of the new key exchange.
+        """
+        ...

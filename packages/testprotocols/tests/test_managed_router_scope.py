@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import inspect
 
-from _helpers import assert_str_value, protocol_attrs
+from _helpers import assert_str_value, protocol_attrs, protocol_mro
 
 M = dataclasses.MISSING
 
@@ -343,3 +343,64 @@ def test_p9_class_counters() -> None:
         "``None`` where the family does not publish it",
     ):
         assert phrase in record, phrase
+
+
+def test_p10_tunnel_reset_and_uptime() -> None:
+    import testprotocols
+    from testprotocols.models.sdwan_appliance import VpnPeerStatus
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
+
+    assert SiteToSiteVpn in protocol_mro(SiteToSiteVpnWhiteBox)
+    assert protocol_attrs(SiteToSiteVpnWhiteBox) == protocol_attrs(SiteToSiteVpn) | {"reset_tunnel"}
+    assert "reset_tunnel" not in protocol_attrs(SiteToSiteVpn)
+    assert "SiteToSiteVpnWhiteBox" in testprotocols.__all__
+    assert testprotocols.SiteToSiteVpnWhiteBox is SiteToSiteVpnWhiteBox
+    assert _fields(VpnPeerStatus)[-1] == ("uptime_seconds", "int | None", None)
+    sig = inspect.signature(SiteToSiteVpnWhiteBox.reset_tunnel)
+    assert list(sig.parameters) == ["self", "peer"]
+    assert sig.parameters["peer"].annotation == "str"
+    assert sig.return_annotation == "None"
+    record, lever = _doc(VpnPeerStatus), _doc(SiteToSiteVpnWhiteBox.reset_tunnel)
+    assert "the association that ``reset_tunnel`` tears down" in record  # review note N1
+    assert "a driver never computes an uptime" in record
+    assert "the tunnel was last established" not in record
+    for phrase in (
+        "``None`` where the family prints no time for that association",
+        "so the read confirms the lever",
+    ):
+        assert phrase in record, phrase
+    assert "KeyError" in lever and "can only reset every peer at once refuses" in lever
+    for phrase in (
+        "its name as ``get_vpn_peers`` reports it",
+        "it re-establishes on its own",
+        "is the family's, and is named in the driver",
+        "the peer's ``uptime_seconds`` restarting",
+        "a capture of the new key exchange",
+    ):
+        assert phrase in lever, phrase
+
+
+OPERATOR_LOGIN_ORDER_SENTENCE = (
+    "The order applies to operators of every privilege level the family authorises separately; "
+    "the member sets where commands are authorised, never which level, class or profile an "
+    "operator holds."
+)
+
+
+def test_p11_operator_login_sentences() -> None:
+    from testprotocols.operator_login import OperatorLogin as O
+
+    assert OPERATOR_LOGIN_ORDER_SENTENCE in _doc(O.set_command_authorization)
+    assert "every privilege level the family accounts separately" in _doc(O.set_accounting)
+    for read in (O.get_command_authorization, O.get_accounting):
+        doc = _doc(read)
+        assert "the read reports that of the top privilege level" in doc
+        assert "written by other means" in doc
+    assert protocol_attrs(O) == {
+        "get_login_order",
+        "set_login_order",
+        "get_command_authorization",
+        "set_command_authorization",
+        "get_accounting",
+        "set_accounting",
+    }

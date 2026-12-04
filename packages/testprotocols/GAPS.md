@@ -1152,6 +1152,17 @@ record (2026-10-24)", findings).
   a family with no per-class counter refuses the member. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
 
+- **2026-12-04 — tunnel reset** (deferred 2026-12-04, from the per-class shaping counters, NAT
+  translation read, tunnel reset entry): trigger fired — the approved managed-router request,
+  intent I26, and its proposal. Landed as the white-box lever
+  `SiteToSiteVpnWhiteBox.reset_tunnel(peer)`, not the design's
+  `clear_security_associations(peer)`: the tunnel re-establishes on its own, `KeyError` for an
+  unknown peer, a family that can only reset every peer at once refuses the member, and what a
+  reset tears down is the family's, named in the driver. The confirming read is
+  `VpnPeerStatus.uptime_seconds`, the time since the association `reset_tunnel` tears down was
+  established, `None` where the family prints no time for that association. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P10.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1896,18 +1907,6 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 **Cross-references:** `models/sdwan_appliance.py` (`BgpNeighbor`, `BgpConfig`), `bgp.py`
 (`Bgp.set_bgp_config`); `docs/architecture/bgp-protocol-design.md`.
-
----
-
-## 2026-12-04 — per-class shaping counters, NAT translation read, tunnel reset [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters (intent I12), reading NAT translations (intent I21), and resetting a tunnel, its security associations (intent I26). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates).
-**Update (2026-12-04, the managed-router scope proposal):** the per-class counters (P9) and the NAT translation read (P2) have landed and moved to `## Implemented`; the tunnel reset (P10) stays open here until it lands.
-**Trigger to act:** met: the request is the signal. Each waits for its proposal, not for demand.
-**Out of scope right now because:** only `BgpWhiteBox.reset_session` was seeded with the archetype; the tunnel reset is a contract addition.
-**Design notes (when picked up):**
-- Tunnel reset: `clear_security_associations(peer)` on the `SiteToSiteVpn` white-box candidate, or a member beside `Bgp.reset_session` in form.
-**Cross-references:** `LEVELS.md` (open candidate: `SiteToSiteVpnWhiteBox`); `site_to_site_vpn.py`.
 
 ---
 

@@ -734,6 +734,12 @@ class VpnPeerStatus:
     maps the vendor's peer identifier). ``uplink`` names the local uplink
     carrying the tunnel when the product reports it, else ``""``.
 
+    *uptime_seconds* is the time since the association that ``reset_tunnel`` tears down
+    was established (``SiteToSiteVpnWhiteBox``), so the read confirms the lever. It is
+    ``None`` where the family prints no time for that association (none at all, a
+    remaining lifetime or a time of day only, or a time for another association): a
+    driver never computes an uptime.
+
     Deprecated: ``""`` as "not reported" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning not reported, and ``""`` means not reported
     until then. Removal not before the first release 6 months after the release that
@@ -743,6 +749,8 @@ class VpnPeerStatus:
     name: str
     state: VpnPeerState
     uplink: str = ""
+    # seconds since the association `reset_tunnel` tears down was established
+    uptime_seconds: int | None = None
 
 
 # --- Path steering (uplink selection) ---

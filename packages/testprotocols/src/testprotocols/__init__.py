@@ -109,7 +109,7 @@ from testprotocols.routing_read import RoutingRead
 from testprotocols.sdwan_policy_manager import SdwanPolicyManager
 from testprotocols.sip_phone import SipPhone
 from testprotocols.sip_server import SipServer
-from testprotocols.site_to_site_vpn import SiteToSiteVpn
+from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
 from testprotocols.snmp_client import SnmpClient
 from testprotocols.spanning_tree import SpanningTree
 from testprotocols.static_routes import StaticRoutes
@@ -243,6 +243,7 @@ __all__ = [
     "SipServer",
     "SipServerDevice",
     "SiteToSiteVpn",
+    "SiteToSiteVpnWhiteBox",
     "SnmpClient",
     "SpanningTree",
     "StaticRoutes",

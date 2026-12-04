@@ -161,17 +161,40 @@ L3-switch drivers on families with an operator reset.
 
 ---
 
+## 2026-12-04 — `SiteToSiteVpnWhiteBox` seeded
+
+**Signal:** the managed-router scope proposal (`docs/proposals/2026-12-04-managed-router-scope.md`,
+P10; the approved managed-router request, intent I26): a test tears down the tunnel to one peer
+and sees it re-form. It replaces the open candidate's `clear_security_associations(peer)`: on
+three of the reviewed router families the peer object is not a security association.
+**Methods:** `reset_tunnel(peer: str) -> None` — tears down the tunnel to *peer* (its name as
+`get_vpn_peers` reports it), which re-establishes on its own; `KeyError` for an unknown peer; a
+family that can only reset every peer at once refuses the member. What a reset tears down (the
+key exchange, the data associations, or both) is the family's, and is named in the driver.
+**Black-box impact:** none; no method moved out of `SiteToSiteVpn`. The confirming read is a
+defaulted field on the base's record, `VpnPeerStatus.uptime_seconds` (the time since the
+association `reset_tunnel` tears down was established, `None` where the family prints no time
+for that association).
+**Rationale:** a lever with no intent-level equivalent, as `BgpWhiteBox.reset_session`; no
+cloud-managed appliance publishes it, so a `SiteToSiteVpn` member would leave every appliance
+driver permanently unsupported.
+**Drivers expected to satisfy:** managed-router drivers on families with a per-peer reset
+(seven of the eight reviewed); appliances with a console.
+**Drivers expected NOT to satisfy:** dashboard-only appliances; families that can only reset
+every peer at once.
+
+---
+
 ## Open candidates (signals received, action deferred)
 
 - **`RoutingReadWhiteBox(RoutingRead, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Raw RIB/FIB dump. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
 - **`FirewallZonesWhiteBox(FirewallZones, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). The zone firewall's session table (the router analogue of `ConntrackWhiteBox`). *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
-- **a NAT white-box on `NatRules`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). The translation table; `clear_translations()`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
-- **`TrafficShapingWhiteBox(TrafficShaping, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Per-class counters. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **a NAT white-box on `NatRules`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). The translation table; `clear_translations()`. *Withdrawn 2026-12-04:* the translation table landed as the typed core read `NatRules.get_translations()`, with no clear (`docs/proposals/2026-12-04-managed-router-scope.md`, P2).
+- **`TrafficShapingWhiteBox(TrafficShaping, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Per-class counters. *Withdrawn 2026-12-04:* the counters landed as the typed core read `TrafficShaping.get_class_counters(uplink)`, with no clear (`docs/proposals/2026-12-04-managed-router-scope.md`, P9).
 - **`SdwanPolicyWhiteBox(SdwanPolicyManager, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Probe statistics, track state, policy-route hit counts; `force_track_state(name, up | down)`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
-- **`SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). IKE/IPsec security associations; `clear_security_associations(peer)`. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
 - **`BgpWhiteBox (further methods)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Raw per-neighbour received and advertised routes. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
 - **a running-configuration section read** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Home (`ConfigOwnership` or `DeviceInfo`) settled at seeding. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
-- **`GatewayRedundancyWhiteBox(GatewayRedundancy, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Force a first-hop failover without failing the member. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
+- **`GatewayRedundancyWhiteBox(GatewayRedundancy, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Force a first-hop failover without failing the member. *Withdrawn 2026-12-04:* no forced-failover member; a test forces a failover with `set_group` or the group's interface set administratively down, and reads the result with `GatewayRedundancy.get_group_status` (`docs/proposals/2026-12-04-managed-router-scope.md`, P8).
 
 - **`MacTableWhiteBox(MacTable, Protocol)`** — 2026-06-14, managed-switch design
   round (`docs/architecture/l2-switch-protocol-design.md`). Raw FDB dump (the

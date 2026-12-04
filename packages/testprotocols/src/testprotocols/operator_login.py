@@ -62,12 +62,18 @@ class OperatorLogin(Protocol):
     def get_command_authorization(self) -> list[LoginSource]:
         """Return the ordered sources commands are authorized against.
 
-        ``[LOCAL_ACCOUNTS]`` is the local-only order: local privilege levels only.
+        ``[LOCAL_ACCOUNTS]`` is the local-only order: local privilege levels only. Where the
+        device holds different orders for different levels, written by other means, the read
+        reports that of the top privilege level.
         """
         ...
 
     def set_command_authorization(self, order: list[LoginSource]) -> None:
         """Replace the command-authorization order (server names or ``LOCAL_ACCOUNTS``).
+
+        The order applies to operators of every privilege level the family authorises
+        separately; the member sets where commands are authorised, never which level, class or
+        profile an operator holds.
 
         An empty *order* is invalid: ``ValueError`` before any device I/O; ``[LOCAL_ACCOUNTS]``
         is the local-only order. A family on which command authorization follows the login
@@ -83,11 +89,18 @@ class OperatorLogin(Protocol):
         ...
 
     def get_accounting(self) -> list[str]:
-        """Return the servers operator sessions and commands are accounted to; ``[]`` = none."""
+        """Return the servers operator sessions and commands are accounted to; ``[]`` = none.
+
+        Where the device holds different orders for different levels, written by other means,
+        the read reports that of the top privilege level.
+        """
         ...
 
     def set_accounting(self, servers: list[str]) -> None:
         """Replace the accounting servers (registered server names).
+
+        The servers account the commands of every privilege level the family accounts
+        separately.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.

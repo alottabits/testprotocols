@@ -383,9 +383,13 @@ their tags and PR history.
   family that copies a server's registry entry, a later `AaaClient.update_server` does not
   reach the copy, and the caller re-issues the write; on a family whose command authorization
   follows the login order, `set_command_authorization` accepts only the order the held login
-  order implies.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
-  PR #66.
+  order implies. The order applies to operators of every privilege level the family authorises
+  separately; the member sets where commands are authorised, never which level, class or
+  profile an operator holds. The accounting servers account the commands of every privilege
+  level the family accounts separately, and where the device holds different orders for
+  different levels, written by other means, each read reports that of the top privilege level.
+  Design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11; PRs #66, #115.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -477,6 +481,17 @@ their tags and PR history.
   `matched_bytes`, `dropped_packets`, `dropped_bytes`), frozen; `direction` reuses
   `AclDirection` for its two values.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
+- **white-box extension** `testprotocols.site_to_site_vpn:SiteToSiteVpnWhiteBox` —
+  `reset_tunnel(peer)`: tears down the tunnel to *peer* (its name as `get_vpn_peers` reports
+  it), which re-establishes on its own; `KeyError` for an unknown peer; a family that can only
+  reset every peer at once refuses the member; what a reset tears down is the family's, named
+  in the driver. Migration: none; a driver without a per-peer reset satisfies the base alone.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+- **field** `testprotocols.models:VpnPeerStatus.uptime_seconds` — `int | None = None`, after
+  `uplink`: the seconds since the association that `reset_tunnel` tears down was established,
+  so the read confirms the lever; `None` where the family prints no time for that association
+  (a driver never computes an uptime). Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
 
 #### Changed
 
