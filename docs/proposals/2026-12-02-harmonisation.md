@@ -1530,3 +1530,40 @@ recorded as a dated delta, here and in the design records that cite this section
   Where a plane holds one of the two without the other, both read `None`. On one switch
   column a pool written under a network other than the interface's is not found by the
   read; the driver states it.
+
+## Design delta (2026-12-04)
+
+The maintainer's decisions of 2026-12-04, taken before the 0.14.0 release and carried by
+the `fix:` PR #113. No item's signature, model or placement changes. Sections (a) to (e)
+above stand as records and are not edited.
+
+### (f) Two points of the check order become a recommended order
+
+**What changed.** "Driver-facing rules" (`docs/archetypes/README.md`) no longer states the
+check order of (e) in four points. It states three things as contract: a caller error or a
+refusal is raised before any write to the device; a member a family does not support at all
+is refused and sends nothing; a caller error is a `ValueError` and a per-value refusal the
+unsupported-capability error, with the sentence of (e) that tells the two apart. Two points
+are demoted to a recommended order, on which a driver is not graded: point 1 (a check that
+depends only on the call's arguments comes before any request, reads included) and point 3
+(among checks that need the same information, a caller error ranks before a per-value
+refusal). Point 2 is covered by "before any write", and point 4 is kept. The rules
+"Per-value refusal" and "Caller error" say "before any write" where they said "in the check
+order". The four docstring sentences that (e) lists as moved to "before any request"
+(`AaaClient.update_server`, `InterfaceDhcpConfig` twice, `WanConnection.set_wan_connection`
+with `WanConnectionConfig`) say "before any write" again.
+
+**Why.** A test author can observe points 1 and 3 only on a call that is already wrong: the
+call raises in either order, and "before any write" already leaves the device as found. The
+verification behind the two points left more probes out of its judgement than it judged.
+A rule with that little to show to a test author is advice to a driver author, not contract.
+
+**What stands.** The paragraphs of (e) on the verification ("The verification behind them",
+"The probes do not show") stand as a record of what was measured on the reference drivers;
+"Driver-facing rules" no longer points to them. The reference drivers follow the recommended
+order for the checks they make. A member docstring that states an order of its own keeps it:
+the per-VLAN call without its VLAN (`FirstHopSecurity`), the malformed digest
+(`ImageSource.checksum_sha256`) and `DhcpMode.RELAY` with no relay targets (`VlanConfig`,
+`InterfaceDhcpConfig`). The dated 2026-12-03 paragraphs of the archetype design documents
+that say "before any request" record what the reference drivers do, and bind no other
+driver.
