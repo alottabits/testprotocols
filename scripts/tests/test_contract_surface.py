@@ -359,3 +359,103 @@ def test_a_class_alias_whose_target_changed_a_member_is_reported_unless_named(
         "required parameter. Migration: accept it. No proposal; PR #1.\n\n#### Deprecated\n",
     )
     assert changelog_problems(base, head, named) == []
+
+
+# A class moved to another module of the package and re-exported from its old one.
+
+MODE_ONLY = THINGS.split("\n\n@dataclass")[0] + "\n"
+RULE_ONLY = """\
+from dataclasses import dataclass
+
+
+@dataclass
+class Rule:
+    name: str
+    port: str = ""
+"""
+MODELS = "packages/testprotocols/src/testprotocols/models"
+
+
+def moved_rule(things_head: str, rules: str = RULE_ONLY) -> dict[str, str]:
+    return {f"{MODELS}/things.py": things_head, f"{MODELS}/rules.py": rules}
+
+
+@pytest.mark.parametrize(
+    "reexport",
+    [
+        "from testprotocols.models.rules import Rule\n",
+        "from .rules import Rule\n",
+        '__all__ = ["Mode", "Rule"]\n\nfrom .rules import Rule\n',
+    ],
+)
+def test_a_class_moved_and_reexported_from_its_old_module_is_not_removed(
+    tmp_path: Path, reexport: str
+) -> None:
+    changes = changes_between(tmp_path, moved_rule(reexport + "\n\n" + MODE_ONLY))
+    assert not [c for c in changes if c.classification == "removed-member"]
+    assert [c for c in changes if c.breaking] == []
+    head = read_surface(tmp_path / "head")
+    rule = head.symbols["testprotocols.models.rules:Rule"]
+    assert "testprotocols.models" in rule.paths
+
+
+def test_a_class_moved_and_reexported_needs_no_changelog_entry(tmp_path: Path) -> None:
+    base = tree(tmp_path / "base", base_files())
+    head = tree(
+        tmp_path / "head",
+        base_files() | moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY),
+    )
+    changelog = "# Changelog\n\n## [Unreleased]\n\n### testprotocols\n\n- no entries yet\n"
+    assert changelog_problems(base, head, changelog) == []
+
+
+def test_a_class_removed_without_a_reexport_is_still_removed(tmp_path: Path) -> None:
+    found = kinds(changes_between(tmp_path, moved_rule(MODE_ONLY)))
+    assert ("removed-member", "testprotocols.models:Rule") in found
+
+
+def test_a_reexported_class_that_differs_is_compared_with_the_released_one(
+    tmp_path: Path,
+) -> None:
+    changed = RULE_ONLY.replace('    port: str = ""\n', "")
+    found = kinds(
+        changes_between(tmp_path, moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY, changed))
+    )
+    assert ("field-removed", "testprotocols.models:Rule.port") in found
+
+
+def test_a_different_class_of_the_same_name_defined_locally_is_not_hidden(
+    tmp_path: Path,
+) -> None:
+    local = THINGS.replace('    port: str = ""\n', "")
+    found = kinds(changes_between(tmp_path, moved_rule(local)))
+    assert ("field-removed", "testprotocols.models:Rule.port") in found
+
+
+def test_a_reexport_of_a_class_the_base_already_had_elsewhere_is_still_a_removal(
+    tmp_path: Path,
+) -> None:
+    # Both modules define ``Rule`` in the base; the head drops one definition and imports
+    # the other, which is not the removed class moved.
+    both = base_files() | {f"{MODELS}/rules.py": RULE_ONLY}
+    base = tree(tmp_path / "base", both)
+    things = "from .rules import Rule\n\n\n" + MODE_ONLY
+    head = tree(tmp_path / "head", both | {f"{MODELS}/things.py": things})
+    changes = diff(read_surface(base), read_surface(head))
+    removed = [c for c in changes if c.classification == "removed-member"]
+    assert [c.file for c in removed] == [f"{MODELS}/things.py"]
+
+
+def test_a_class_imported_from_the_other_package_is_not_a_move(tmp_path: Path) -> None:
+    edits = {
+        f"{MODELS}/things.py": "from testoperations.rules import Rule\n\n\n" + MODE_ONLY,
+        "packages/testoperations/src/testoperations/rules.py": RULE_ONLY,
+    }
+    found = kinds(changes_between(tmp_path, edits))
+    assert ("removed-member", "testprotocols.models:Rule") in found
+    assert ("added-member", "testoperations.rules:Rule") in found
+
+
+def test_a_moved_class_is_not_reported_as_added(tmp_path: Path) -> None:
+    changes = changes_between(tmp_path, moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY))
+    assert changes == []
