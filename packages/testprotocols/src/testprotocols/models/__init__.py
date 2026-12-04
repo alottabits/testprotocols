@@ -115,8 +115,12 @@ from testprotocols.models.radius import (
     ServiceStatus,
 )
 from testprotocols.models.router import (
+    CellularState,
+    CellularTechnology,
     ClassCounters,
     ControlPlaneClassCounters,
+    DslLineState,
+    DslLineStatus,
     FlowExportConfig,
     FlowExportProtocol,
     ManagementServiceState,
@@ -322,6 +326,8 @@ __all__ = [
     # capture
     "CaptureFilter",
     "CategoryMatch",
+    "CellularState",
+    "CellularTechnology",
     "Chain",
     "ChannelWidth",
     "ClassCounters",
@@ -348,6 +354,8 @@ __all__ = [
     "DnsRecord",
     "DnsRecordType",
     "DnsUpstream",
+    "DslLineState",
+    "DslLineStatus",
     "Duplex",
     # emission
     "EmitResult",

@@ -12,6 +12,7 @@ from testprotocols.appliance_vlans import ApplianceVlans
 from testprotocols.arp_client import ArpClient
 from testprotocols.auto_port_mapping import AutoPortMapping
 from testprotocols.bgp import Bgp, BgpWhiteBox
+from testprotocols.cellular_wan import CellularWan
 from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.conntrack import Conntrack, ConntrackWhiteBox
 from testprotocols.content_filtering import ContentFiltering
@@ -39,7 +40,12 @@ from testprotocols.devices.infra import (
     ProvisionerDevice,
     TftpDevice,
 )
-from testprotocols.devices.router import ManagedRouterDevice
+from testprotocols.devices.router import (
+    CellularRouterDevice,
+    DslRouterDevice,
+    ManagedRouterDevice,
+    PppRouterDevice,
+)
 from testprotocols.devices.sdwan import SdwanApplianceDevice, SdwanRouterDevice
 from testprotocols.devices.switch import L2Switch, L3Switch, L3SwitchRouted
 from testprotocols.devices.traffic import (
@@ -56,6 +62,7 @@ from testprotocols.dhcp_server import DhcpServer
 from testprotocols.discovery import Discovery
 from testprotocols.dns_client import DnsClient
 from testprotocols.dns_forwarder import DnsForwarder
+from testprotocols.dsl_wan import DslWan
 from testprotocols.file_transfer import FileTransfer
 from testprotocols.firewall import Firewall, FirewallWhiteBox
 from testprotocols.firewall_zones import FirewallZones
@@ -165,6 +172,8 @@ __all__ = [
     "BaseDeviceProtocol",
     "Bgp",
     "BgpWhiteBox",
+    "CellularRouterDevice",
+    "CellularWan",
     "ConfigOwnership",
     "Conntrack",
     "ConntrackWhiteBox",
@@ -184,6 +193,8 @@ __all__ = [
     "Discovery",
     "DnsClient",
     "DnsForwarder",
+    "DslRouterDevice",
+    "DslWan",
     "FileTransfer",
     "Firewall",
     "FirewallWhiteBox",
@@ -238,6 +249,7 @@ __all__ = [
     "PortPoe",
     "PortSecurity",
     "PortStatus",
+    "PppRouterDevice",
     "ProvisionerDevice",
     "QoeBrowser",
     "QoeClientDevice",

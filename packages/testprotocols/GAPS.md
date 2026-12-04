@@ -1222,6 +1222,40 @@ record (2026-10-24)", findings).
   object. Version 3 users and the interface operational-state read stay open in the entry
   below. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P17.
 
+- **2026-09-28 — `PppSession` (tier capability), with 2026-09-29 `PppRouterDevice` (PPP/PPPoE
+  tier)** (deferred 2026-09-28 and 2026-09-29): trigger fired — the approved managed-router
+  request, intent I2, and its proposal. The design note is reversed: there is no `PppSession`.
+  The read and the reset of a session were split off the CPE gateway's `WanConnection` into
+  the capability `WanSession` (`get_wan_state` / `reset_session`, over `WanConnectionState`;
+  `SPLITS.md` 2026-12-04), which `WanConnection` extends. On a router, *name* is the
+  PPP-negotiated interface `RoutedInterfaces` lists; a family with no documented session reset
+  refuses `reset_session`. The tier landed as `PppRouterDevice` (`wan_session: WanSession`),
+  not registered. No session configuration on a router (proposal "Out of scope"). Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P20.
+
+- **2026-09-28 — `CellularRouterDevice` (cellular tier) and `CellularWan` (tier capability):
+  the read** (deferred 2026-09-28): trigger fired — the approved managed-router request,
+  intents I22 and I23, and its proposal. Landed as the capability `CellularWan`
+  (`get_cellular_state`, read only, keyed by the cellular data interface `RoutedInterfaces`
+  lists) over `CellularState` (registration, operator name and PLMN digits, technology,
+  `nr_standalone`, signal figures, access-point name, address, session; every field `None`
+  where the family or the technology in use reports none) and `CellularTechnology` (one member
+  per generation: `GSM`, `UMTS`, `LTE`, `NR`), and as the tier `CellularRouterDevice`
+  (`cellular_wan: CellularWan`), not registered. The writes stay open in the entries below.
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P18.
+
+- **2026-09-29 — `DslRouterDevice` (xDSL tier) and 2026-09-28 `DslWan` (tier capability):
+  the read** (deferred 2026-09-29 and 2026-09-28): trigger fired — its proposal; the tier
+  stands on the evidence bar (a majority of the reviewed families), not on the request.
+  Landed as the capability `DslWan` (`get_dsl_state`, read only, keyed by the family's own
+  name for the line) over `DslLineState` (`state`, a `DslLineStatus`; `mode`, the trained
+  standard in the family's own word; rates and noise margins, the rates `None` unless the line
+  is up), and as the tier `DslRouterDevice` (`dsl_wan: DslWan`), not registered. The writes
+  stay open in the entries below. The tier ships only if the router reference drivers implement
+  `get_dsl_state` on at least five of the eight families (review condition C6); otherwise this
+  entry is withdrawn, the tier stays `tier-staged`, and the two entries below return to their
+  earlier text. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P19.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1507,36 +1541,25 @@ Implemented section).
 
 ---
 
-## 2026-09-28 — `CellularRouterDevice` (cellular tier) [priority: medium]
+## 2026-09-28 — `CellularRouterDevice` (cellular tier): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M12.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`CellularWan`) have no proposal yet.
+**Trigger to act:** a test that must change a cellular setting itself.
+**Out of scope right now because:** the tier landed with its read (2026-12-04, Implemented); cellular writes are left out of that proposal, and disabling the interface is `RoutedInterfaces.set_interface` (`docs/proposals/2026-12-04-managed-router-scope.md`, P18 and "Out of scope").
 **Design notes (when picked up):**
-- Composes `CellularWan` (entry below; design §4). Split from the access-WAN tier on 2026-09-29: LTE without xDSL recurs.
+- The writes go on `CellularWan` (entry below; design §4); the tier composes it as it stands.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M12.
 
 ---
 
-## 2026-09-29 — `DslRouterDevice` (xDSL tier) [priority: medium]
+## 2026-09-29 — `DslRouterDevice` (xDSL tier): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M50.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access, which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`DslWan`) have no proposal yet.
+**Trigger to act:** a test that must change an xDSL setting itself.
+**Out of scope right now because:** the tier landed with its read (2026-12-04, Implemented); xDSL writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P19 and "Out of scope").
 **Design notes (when picked up):**
-- Composes `DslWan` (entry below; design §4).
+- The writes go on `DslWan` (entry below; design §4); the tier composes it as it stands.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M50.
-
----
-
-## 2026-09-29 — `PppRouterDevice` (PPP/PPPoE tier) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M51.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`PppSession`) have no proposal yet.
-**Design notes (when picked up):**
-- Composes `PppSession` (entry below; design §4). PPPoE rides xDSL and Ethernet or fibre access, so it is its own tier.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M51.
 
 ---
 
@@ -1633,36 +1656,25 @@ proposed").
 
 ---
 
-## 2026-09-28 — `CellularWan` (tier capability) [priority: medium]
+## 2026-09-28 — `CellularWan` (tier capability): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M43.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access (with M12). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
+**Trigger to act:** a test that must change a cellular setting itself (with M12).
+**Out of scope right now because:** the read landed as `CellularWan.get_cellular_state` (2026-12-04, Implemented); cellular writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P18 and "Out of scope").
 **Design notes (when picked up):**
-- Modem radio and subscription state, cellular interface configuration.
+- Cellular interface configuration.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M43.
 
 ---
 
-## 2026-09-28 — `DslWan` (tier capability) [priority: low]
+## 2026-09-28 — `DslWan` (tier capability): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M44.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access (with M50), which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
+**Trigger to act:** a test that must change an xDSL setting itself (with M50).
+**Out of scope right now because:** the read landed as `DslWan.get_dsl_state` (2026-12-04, Implemented); xDSL writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P19 and "Out of scope").
 **Design notes (when picked up):**
-- xDSL line state and configuration.
+- xDSL line configuration.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M44.
-
----
-
-## 2026-09-28 — `PppSession` (tier capability) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M45.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions (with M51). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
-**Design notes (when picked up):**
-- PPP/PPPoE session configuration, status and reset.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M45.
 
 ---
 

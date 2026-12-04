@@ -226,14 +226,20 @@ their tags and PR history.
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
   publishes it; the seconds left in a lease carry one name); PR #113.
-- **protocol members** `testprotocols.wan_connection:WanConnection.get_wan_state`,
-  `reset_session` and the base `WanSession` — two members of a protocol this release adds,
-  changed on `main` before the release: both move, signatures unchanged, to the new base
+- **protocol members** `testprotocols.devices.router:ManagedRouterDevice.probes`,
+  `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent` and
+  `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
+  `WanSession` — members of two protocols this release adds, changed on `main` before the
+  release: the managed router gains six core attributes (`ReachabilityProbe`, `FlowExport`,
+  `PortLink`, `ControlPlaneProtection`, `ManagementServices`, `SnmpAgent`), and the two
+  `WanConnection` members move, signatures unchanged, to the new base
   `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so `WanConnection`
   still has them. No released version carries the earlier shape, so a consumer of a released
-  version has nothing to do. Migration, only for a driver written against `main` since PR
-  #101: none; a `WanConnection` driver satisfies `WanSession` as it stands.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
+  version has nothing to do. Migration, only for a driver written against `main` since PR #66
+  or #101: a `ManagedRouterDevice` driver adds the six attributes, each a capability that
+  implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
+  needs nothing, as it satisfies `WanSession` as it stands.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`
   — new mandatory members: outbound source NAT, one `OutboundNatRule` per uplink keyed by
   `uplink`, replaced as a set and read in no particular order; ports always rewritten, the
@@ -354,8 +360,12 @@ their tags and PR history.
   session state: `session` and `method`.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
-  core, registered `managed_router`.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24; PR #66.
+  core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
+  `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
+  (`ControlPlaneProtection`), `management_services` (`ManagementServices`) and `snmp_agent`
+  (`SnmpAgent`).
+  Design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17; PRs #66, #115.
 - **capability protocols** `testprotocols.nat_rules:NatRules`, `testprotocols.wan_uplinks:WanUplinks`
   and `testprotocols.aaa_client:AaaClient` — the de-branded names of `ApplianceNat`,
   `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
@@ -581,6 +591,34 @@ their tags and PR history.
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
   (`name`, `None` on every read; `access`; `allowed_sources`, CIDRs, `()` = any source), frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+- **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
+  data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
+  (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
+  `RoutedInterfaces.set_interface`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+- **enum and model** `testprotocols.models:CellularTechnology`, `CellularState` — defined in
+  `testprotocols.models.router`: the technology of the data session, one member per generation
+  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), and the link's state (`registered`,
+  `operator`, `plmn`, `technology`, `nr_standalone`, `rssi_dbm`, `rsrp_dbm`, `rsrq_db`,
+  `sinr_db`, `apn`, `ip_address`, `session_up`), every field `None` where the family or the
+  technology in use reports none; `nr_standalone` is never derived from a configured mode
+  setting. Frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+- **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
+  `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
+  `DslLineState`. Read only.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+- **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
+  `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;
+  `TRAINING`; `DOWN`; `UNKNOWN`), and the line's state (`state`; `mode`, the trained standard
+  in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
+  `snr_margin_down_db`, `snr_margin_up_db`, the rates `None` unless the line is up). Frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+- **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
+  `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
+  (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
+  a test pins against them with `isinstance`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
 
 #### Changed
 

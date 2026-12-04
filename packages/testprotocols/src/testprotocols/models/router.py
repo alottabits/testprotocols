@@ -187,3 +187,73 @@ class SnmpCommunity:
     name: str | None  # the community string; None on every read
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
+
+
+class CellularTechnology(StrEnum):
+    """The radio technology of a cellular data session, one member per generation.
+
+    ``NR`` is any 5G connection, standalone or not; ``CellularState.nr_standalone`` tells the two
+    apart.
+    """
+
+    GSM = "gsm"
+    UMTS = "umts"
+    LTE = "lte"
+    NR = "nr"
+
+
+@dataclass(frozen=True)
+class CellularState:
+    """The state of a cellular data link, as ``CellularWan.get_cellular_state`` reads it.
+
+    Every field is ``None`` where the family, or the technology in use, reports none. *operator*
+    is the network's name, ``None`` where the family prints digits only; *plmn* is the network's
+    MCC and MNC digits, ``None`` where it prints a name only. *technology* is that of the data
+    session. *nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone
+    (an LTE anchor with NR data); it is ``None`` where *technology* is not ``NR``, and where the
+    family does not publish the mode in a read. A configured mode setting is not a read of the
+    mode: the driver does not derive the field from it. *sinr_db* is what some families label
+    SNR. *apn* is that of the profile the session uses.
+    """
+
+    registered: bool | None
+    operator: str | None  # the network's name
+    plmn: str | None  # the network's MCC and MNC digits
+    technology: CellularTechnology | None
+    nr_standalone: bool | None  # True = 5G standalone; False = non-standalone; else None
+    rssi_dbm: float | None
+    rsrp_dbm: float | None
+    rsrq_db: float | None
+    sinr_db: float | None  # what some families label SNR
+    apn: str | None  # of the profile the session uses
+    ip_address: str | None
+    session_up: bool | None
+
+
+class DslLineStatus(StrEnum):
+    """The training state of an xDSL line, as ``DslLineState.state`` names it.
+
+    *state* ``UP`` means synchronised and carrying data.
+    """
+
+    UP = "up"
+    TRAINING = "training"
+    DOWN = "down"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class DslLineState:
+    """The state of an xDSL line, as ``DslWan.get_dsl_state`` reads it.
+
+    *mode* is the trained standard in the family's own word, an open value. Every optional field
+    is ``None`` where the family does not print it, and the rates are ``None`` unless the line is
+    up.
+    """
+
+    state: DslLineStatus  # UP = synchronised, carrying data
+    mode: str | None  # the trained standard, in the family's own word
+    downstream_kbps: int | None
+    upstream_kbps: int | None
+    snr_margin_down_db: float | None
+    snr_margin_up_db: float | None

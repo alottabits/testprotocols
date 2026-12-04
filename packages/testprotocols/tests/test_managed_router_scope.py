@@ -737,3 +737,181 @@ def test_p20_wan_connection_state_serves_both_archetypes() -> None:
         "*uptime_s* is ``None`` where the family prints no session uptime",
     ):
         assert phrase in record, phrase
+
+
+CORE_ADDED = {
+    "probes",
+    "flow_export",
+    "port_link",
+    "control_plane",
+    "management_services",
+    "snmp_agent",
+}
+
+
+def test_p18_p19_records() -> None:
+    from testprotocols.models import CellularState as exported_state
+    from testprotocols.models import DslLineState as exported_line
+    from testprotocols.models.router import (
+        CellularState,
+        CellularTechnology,
+        DslLineState,
+        DslLineStatus,
+    )
+
+    assert exported_state is CellularState and exported_line is DslLineState
+    assert _frozen(CellularState) and _frozen(DslLineState)
+    assert [(m.name, m.value) for m in CellularTechnology] == [
+        ("GSM", "gsm"),
+        ("UMTS", "umts"),
+        ("LTE", "lte"),
+        ("NR", "nr"),
+    ]
+    assert_str_value(CellularTechnology.NR, "nr")
+    assert [f[0] for f in _fields(CellularState)] == [
+        "registered",
+        "operator",
+        "plmn",
+        "technology",
+        "nr_standalone",
+        "rssi_dbm",
+        "rsrp_dbm",
+        "rsrq_db",
+        "sinr_db",
+        "apn",
+        "ip_address",
+        "session_up",
+    ]
+    assert all(f[2] is M for f in _fields(CellularState))
+    assert dict((f[0], f[1]) for f in _fields(CellularState)) == {
+        "registered": "bool | None",
+        "operator": "str | None",
+        "plmn": "str | None",
+        "technology": "CellularTechnology | None",
+        "nr_standalone": "bool | None",
+        "rssi_dbm": "float | None",
+        "rsrp_dbm": "float | None",
+        "rsrq_db": "float | None",
+        "sinr_db": "float | None",
+        "apn": "str | None",
+        "ip_address": "str | None",
+        "session_up": "bool | None",
+    }
+    assert [(m.name, m.value) for m in DslLineStatus] == [
+        ("UP", "up"),
+        ("TRAINING", "training"),
+        ("DOWN", "down"),
+        ("UNKNOWN", "unknown"),
+    ]
+    assert_str_value(DslLineStatus.TRAINING, "training")
+    assert _fields(DslLineState) == [
+        ("state", "DslLineStatus", M),
+        ("mode", "str | None", M),
+        ("downstream_kbps", "int | None", M),
+        ("upstream_kbps", "int | None", M),
+        ("snr_margin_down_db", "float | None", M),
+        ("snr_margin_up_db", "float | None", M),
+    ]
+    assert "one member per generation" in _doc(CellularTechnology)
+    assert "``NR`` is any 5G connection, standalone or not" in _doc(CellularTechnology)
+    cell = _doc(CellularState)
+    for phrase in (
+        "Every field is ``None`` where the family, or the technology in use, reports none",
+        "*operator* is the network's name, ``None`` where the family prints digits only",
+        "*plmn* is the network's MCC and MNC digits, ``None`` where it prints a name only",
+        "*technology* is that of the data session",
+        "*nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone "
+        "(an LTE anchor with NR data)",
+        "it is ``None`` where *technology* is not ``NR``, and where the family does not publish "
+        "the mode in a read",
+        "A configured mode setting is not a read of the mode: "
+        "the driver does not derive the field from it",
+        "*sinr_db* is what some families label SNR",
+        "*apn* is that of the profile the session uses",
+    ):
+        assert phrase in cell, phrase
+    assert "*state* ``UP`` means synchronised and carrying data" in _doc(DslLineStatus)
+    line = _doc(DslLineState)
+    for phrase in (
+        "*mode* is the trained standard in the family's own word, an open value",
+        "Every optional field is ``None`` where the family does not print it",
+        "the rates are ``None`` unless the line is up",
+    ):
+        assert phrase in line, phrase
+
+
+def test_p18_p19_capabilities() -> None:
+    from testprotocols.cellular_wan import CellularWan
+    from testprotocols.dsl_wan import DslWan
+
+    assert protocol_attrs(CellularWan) == {"get_cellular_state"}
+    assert protocol_attrs(DslWan) == {"get_dsl_state"}
+    assert str(inspect.signature(CellularWan.get_cellular_state)) == (
+        "(self, interface: 'str') -> 'CellularState'"
+    )
+    assert str(inspect.signature(DslWan.get_dsl_state)) == "(self, line: 'str') -> 'DslLineState'"
+    cell = _doc(CellularWan.get_cellular_state)
+    for phrase in (
+        "*interface* is the cellular data interface as the family names it, the one "
+        "``RoutedInterfaces`` lists; the driver finds its modem",
+        "Raises ``KeyError`` if no such interface exists",
+        "Every field is ``None`` where the family, or the technology in use, reports none",
+        "``technology`` is that of the data session",
+        "``NR`` is any 5G connection, standalone or not",
+        "``nr_standalone`` is ``None`` where the family does not publish the mode in a read",
+        "No write: disabling the interface is ``RoutedInterfaces.set_interface``",
+    ):
+        assert phrase in cell, phrase
+    dsl = _doc(DslWan.get_dsl_state)
+    for phrase in (
+        "*line* is the family's own name for the line (an interface on most families, a "
+        "controller on one)",
+        "Raises ``KeyError`` if no such line exists",
+        "``mode`` is an open value",
+        "Every optional field is ``None`` where the family does not print it",
+        "the rates are ``None`` unless the line is up",
+        "No write",
+    ):
+        assert phrase in dsl, phrase
+
+
+def _fake_with(members: frozenset[str]) -> object:
+    return type("Fake", (), dict.fromkeys(members))()
+
+
+def test_router_core_and_tiers() -> None:
+    import testprotocols
+    from testprotocols.devices import all_device_types
+    from testprotocols.devices import router as r
+
+    core = protocol_attrs(r.ManagedRouterDevice)
+    assert CORE_ADDED <= core and not {"cellular_wan", "dsl_wan", "wan_session"} & core
+    tiers = (
+        (r.CellularRouterDevice, "cellular_wan"),
+        (r.DslRouterDevice, "dsl_wan"),
+        (r.PppRouterDevice, "wan_session"),
+    )
+    for tier, member in tiers:
+        assert r.ManagedRouterDevice in protocol_mro(tier)
+        assert protocol_attrs(tier) == core | {member}
+        assert all(spec.protocol is not tier for spec in all_device_types().values())
+        assert tier.__name__ in testprotocols.__all__
+        assert getattr(testprotocols, tier.__name__) is tier
+        assert "Not registered: a test pins against it with ``isinstance``" in _doc(tier)
+        only_core = _fake_with(core)
+        assert isinstance(only_core, r.ManagedRouterDevice)
+        assert not isinstance(only_core, tier)
+        assert isinstance(_fake_with(core | {member}), tier)
+    for name in ("CellularWan", "DslWan"):
+        assert name in testprotocols.__all__
+    assert r.CellularRouterDevice.__annotations__ == {"cellular_wan": "CellularWan"}
+    assert r.DslRouterDevice.__annotations__ == {"dsl_wan": "DslWan"}
+    assert r.PppRouterDevice.__annotations__ == {"wan_session": "WanSession"}
+    module = _doc(r)
+    for name in ("CellularRouterDevice", "DslRouterDevice", "PppRouterDevice"):
+        assert f"``{name}``" in module, name
+    for member in CORE_ADDED:
+        assert member in r.ManagedRouterDevice.__annotations__, member
+    ppp = _doc(r.PppRouterDevice)
+    assert "No session configuration on the router" in ppp
+    assert "the PPP-negotiated interface" in ppp
