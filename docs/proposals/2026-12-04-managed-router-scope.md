@@ -15,10 +15,11 @@ asks for them. Some were mapped onto members that do not deliver them. This prop
 them before the first release, when an addition to the archetype's own capabilities costs no
 released driver anything.
 
-How the items are built, on the maintainer's principles of 2026-12-04. The list describes
-the items and restates existing rules; no docstring cites it.
+The items follow the maintainer's principles of 2026-12-04; no docstring cites this list.
 
 - The approved request is the demand. A need in it waits for no further "first consumer".
+  It is private: an item cites it by intent id, as `docs/archetypes/README.md` ("A private
+  request") prescribes, and never in its words.
 - Small members: a member holds only what a test of the need sets or asserts on, with one
   meaning stated in its own docstring. **This proposal adds no cross-cutting rule.**
 - Simple records: plain fields, `X | None` for absence, an enum for a closed set, no
@@ -26,6 +27,16 @@ the items and restates existing rules; no docstring cites it.
 - A family that lacks a feature refuses the member. A value it cannot hold is refused per
   value (`docs/archetypes/README.md`, "Per-value refusal"), never dropped. A read never
   invents: a field the family does not publish is `None`.
+
+The intents of the approved managed-router request that each item closes:
+
+| Item | Intent | Item | Intent | Item | Intent | Item | Intent |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P1 | I21 | P6 | I20 | P11 | I18 | P16 | I14 |
+| P2 | I21 | P7 | I7 | P12 | I25 | P17 | I17 |
+| P3 | I8 | P8 | I9 | P13 | I24 | P18 | I22, I23 |
+| P4 | I8 | P9 | I12 | P14 | I3 | P19 | none (the request's device classes) |
+| P5 | I10, I11 | P10 | I26 | P15 | I15 | P20 | I2 |
 
 P1 to P11 add to existing capabilities, P12 to P17 are new core capabilities of
 `ManagedRouterDevice`, P18 to P20 are optional access tiers. Where an addition lands on a
@@ -85,13 +96,13 @@ A defaulted inside-source field on `OneToManyNatRule` would give that record two
 *Breaking for driver authors*: a released appliance driver adds the two members, or the stub
 `raise NotSupportedError("outbound NAT rules")` in each.
 
-**Neutrality evidence**: IOS-XE `ip nat inside source list <acl> {pool | interface}
-overload` (the source limit is an ACL reference); VRP and Comware 7 `nat outbound` on the
-outside interface, read by `display nat outbound`; Junos OS `security nat source` rule-sets;
-FortiOS the `nat` and `ippool` fields of a forwarding policy, or the central source-NAT
-table; RouterOS the `srcnat` chain with `masquerade` or `src-nat`; OneOS6 `ip nat inside
-overload [user-list <acl>]` on the WAN interface (unmatched traffic is then dropped).
-Partly: SR OS, carrier NAT with an outside pool only, never an interface address.
+**Neutrality evidence**: IOS-XE `ip nat inside source list <acl> {pool | interface} overload` (the
+source limit is an ACL reference); VRP and Comware 7 `nat outbound` on the outside interface, read
+by `display nat outbound`; Junos OS `security nat source` rule-sets; FortiOS the `nat` and
+`ippool` fields of a forwarding policy, or the central source-NAT table; RouterOS the `srcnat`
+chain with `masquerade` or `src-nat`; OneOS6 `ip nat inside overload [user-list <acl>]` on the WAN
+interface (unmatched traffic is then dropped). Partly: SR OS, carrier NAT with an outside pool
+only, never an interface address.
 
 **Verification**: `get_outbound_rules` is the paired read. The effect on traffic is shown by
 a capture on the uplink, or by P2.
@@ -136,12 +147,12 @@ opaque payload across families, so a typed read is proposed instead.
 **Affected**: as P1. *Breaking for driver authors*: a released appliance driver adds the
 member or the stub `raise NotSupportedError("NAT translation read")`.
 
-**Neutrality evidence**: IOS-XE `show ip nat translations` (protocol, inside global and
-local, outside local and global); VRP `display nat session all verbose`; Comware 7 `display
-nat session verbose`; SR OS `tools dump nat sessions` (inside, outside and foreign address
-and port); OneOS6 `show ip nat sessions`; Junos OS and FortiOS have no separate table and
-read the session table filtered to NAT (`show security flow session nat`, `diagnose sys
-session list`). Partly: RouterOS, connection-tracking rows with original and reply tuples.
+**Neutrality evidence**: IOS-XE `show ip nat translations` (protocol, inside global and local,
+outside local and global); VRP `display nat session all verbose`; Comware 7 `display nat session
+verbose`; SR OS `tools dump nat sessions` (inside, outside and foreign address and port); OneOS6
+`show ip nat sessions`; Junos OS and FortiOS have no separate table and read the session table
+filtered to NAT (`show security flow session nat`, `diagnose sys session list`). Partly: RouterOS,
+connection-tracking rows with original and reply tuples.
 
 ### P3 — capability protocol `Ospf`: neighbour state read
 
@@ -186,11 +197,11 @@ driver authors*: a released switch driver adds the member or the stub `raise
 NotSupportedError("OSPF neighbour read")`.
 
 **Neutrality evidence**: IOS-XE `show ip ospf neighbor` (uptime in the `detail` form); VRP
-`display ospf peer` (state, "Neighbor is up for"); Junos OS `show ospf neighbor [detail]`;
-SR OS `show router ospf neighbor [detail]`; Comware 7 `display ospf peer [verbose]`; FortiOS
-`get router info ospf neighbor` (no uptime); RouterOS `/routing/ospf/neighbor` (no
-interface). Partly: OneOS6, a trigger family: `show ip ospf neighbor [detail]` is
-documented, its output fields are not printed in the reference.
+`display ospf peer` (state, "Neighbor is up for"); Junos OS `show ospf neighbor [detail]`; SR OS
+`show router ospf neighbor [detail]`; Comware 7 `display ospf peer [verbose]`; FortiOS `get router
+info ospf neighbor` (no uptime); RouterOS `/routing/ospf/neighbor` (no interface). Partly: OneOS6,
+a trigger family: `show ip ospf neighbor [detail]` is documented, its output fields are not
+printed in the reference.
 
 ### P4 — model `BgpPeerStatus.uptime_seconds`
 
@@ -217,10 +228,10 @@ Published on 8 of 8 families.
 **Affected**: every archetype that composes `Bgp` (the router, the SD-WAN appliance and
 twin, `L3SwitchRouted`). No driver must change.
 
-**Neutrality evidence**: IOS-XE, FortiOS and OneOS6 print "up for" per neighbour; VRP "Up
-for"; Junos OS `Last Up/Dwn`; SR OS, Comware 7 an `Up/Down` column; RouterOS the session's
-`uptime`. A count of resets or flaps is printed on six of them, under differing definitions,
-and on neither Comware 7 nor RouterOS.
+**Neutrality evidence**: IOS-XE, FortiOS and OneOS6 print "up for" per neighbour; VRP "Up for";
+Junos OS `Last Up/Dwn`; SR OS, Comware 7 an `Up/Down` column; RouterOS the session's `uptime`. A
+count of resets or flaps is printed on six of them, under differing definitions, and on neither
+Comware 7 nor RouterOS.
 
 **Verification**: a read-only field. It is the observation that confirms the `reset_session`
 lever: the uptime has restarted.
@@ -266,16 +277,14 @@ client, WAN server, CPE). *Breaking for driver authors*: a released driver still
 the four keywords and, where they are not implemented, raise `NotSupportedError` for a
 non-default value. `testoperations.waiting.await_reachability` passes none of the four.
 
-**Neutrality evidence**: IOS-XE `ping … size <n> df-bit source <address | interface>` (size
-is the whole datagram, inferred from the vendor's own trace); VRP and Comware 7 `ping -s
-<payload> -a <source> -f`; Junos OS `ping size <payload> do-not-fragment source`; SR OS
-`ping size … source-address … do-not-fragment` (the size is stated two ways in the
-reference); OneOS6 `ping <target> [<source-address>] -f size <IP bytes>` (source is an
-address only). Partly: FortiOS, options set as session state before `execute ping`, size is
-the payload (inferred); RouterOS, `size` is the IP packet (inferred), API names inferred. A
-routing-instance option is documented on every family but FortiOS.
-
-**Verification**: the member writes nothing; its result is the observation.
+**Neutrality evidence**: IOS-XE `ping … size <n> df-bit source <address | interface>` (size is the
+whole datagram, inferred from the vendor's own trace); VRP and Comware 7 `ping -s <payload> -a
+<source> -f`; Junos OS `ping size <payload> do-not-fragment source`; SR OS `ping size …
+source-address … do-not-fragment` (the size is stated two ways in the reference); OneOS6 `ping
+<target> [<source-address>] -f size <IP bytes>` (source is an address only). Partly: FortiOS,
+options set as session state before `execute ping`, size is the payload (inferred); RouterOS,
+`size` is the IP packet (inferred), API names inferred. A routing-instance option is documented on
+every family but FortiOS.
 
 ### P6 — model `RoutedInterface.secondary_addresses`
 
@@ -302,11 +311,11 @@ write is documented on 8 of 8 families.
 unchanged. *Migration*: a driver that does not yet implement the field must refuse a
 non-empty value per value (`NotSupportedError`); none may ignore it.
 
-**Neutrality evidence**: IOS-XE `ip address <a> <m> secondary`; Junos OS several equal
-`address` statements with `primary` / `preferred` markers; SR OS secondary addresses with an
-`Address Type` in the detail read; Comware 7 `ip address … sub` (`display ip interface`
-prints `Primary` or `Sub`); FortiOS `config secondaryip`; RouterOS one equal row per
-address. Partly: VRP (`… sub`) and OneOS6 (`… secondary`), read from the configuration only.
+**Neutrality evidence**: IOS-XE `ip address <a> <m> secondary`; Junos OS several equal `address`
+statements with `primary` / `preferred` markers; SR OS secondary addresses with an `Address Type`
+in the detail read; Comware 7 `ip address … sub` (`display ip interface` prints `Primary` or
+`Sub`); FortiOS `config secondaryip`; RouterOS one equal row per address. Partly: VRP (`… sub`)
+and OneOS6 (`… secondary`), read from the configuration only.
 
 **Verification**: `get_interface` and `list_interfaces` are the paired reads.
 
@@ -341,10 +350,10 @@ yet implement the field must refuse a non-`None` value per value (`NotSupportedE
 may ignore it, or the route lands in the default table.
 
 **Neutrality evidence**: IOS-XE `ip route vrf <v> …`; VRP and Comware 7 `ip route-static
-vpn-instance <v> …`; Junos OS `routing-instances <n> routing-options static`; SR OS static
-routes under a routed service; FortiOS `config router static` with `set vrf <0-63>` (the
-instance is a number, carried as text); RouterOS `/ip route` with `routing-table=<vrf>`;
-OneOS6 `ip route [vrf <name>] …`.
+vpn-instance <v> …`; Junos OS `routing-instances <n> routing-options static`; SR OS static routes
+under a routed service; FortiOS `config router static` with `set vrf <0-63>` (the instance is a
+number, carried as text); RouterOS `/ip route` with `routing-table=<vrf>`; OneOS6 `ip route [vrf
+<name>] …`.
 
 **Verification**: `list_static_routes` is the paired read; `RoutingRead` shows the route
 installed in the instance.
@@ -390,12 +399,12 @@ A new mandatory member with its own read record, as `BgpConfig` beside `BgpPeerS
 authors*: a released switch driver adds the member or the stub `raise
 NotSupportedError("redundancy group status")`.
 
-**Neutrality evidence**: IOS-XE `show standby`, `show vrrp brief`, `show vrrp detail` (three
-state vocabularies); VRP `display vrrp` (Master, Backup or Initialize, master IP, running
-priority, preempt); Junos OS `show vrrp detail`; SR OS `show router vrrp instance`; Comware
-7 `display vrrp verbose`; OneOS6 `show vrrp interface <if>`. Partly: FortiOS `get router
-info vrrp` and RouterOS `/interface vrrp` print state, priority and preemption but no
-current master. A forced switchover is documented as a command on none.
+**Neutrality evidence**: IOS-XE `show standby`, `show vrrp brief`, `show vrrp detail` (three state
+vocabularies); VRP `display vrrp` (Master, Backup or Initialize, master IP, running priority,
+preempt); Junos OS `show vrrp detail`; SR OS `show router vrrp instance`; Comware 7 `display vrrp
+verbose`; OneOS6 `show vrrp interface <if>`. Partly: FortiOS `get router info vrrp` and RouterOS
+`/interface vrrp` print state, priority and preemption but no current master. A forced switchover
+is documented as a command on none.
 
 ### P9 — capability protocol `TrafficShaping`: per-class counters
 
@@ -434,13 +443,13 @@ Documented on 5 of 8, all three trigger families among them; partly on 3.
 driver authors*: a released appliance driver adds the member or the stub `raise
 NotSupportedError("per-class counters")`; the appliance families are expected to refuse.
 
-**Neutrality evidence**: IOS-XE `show policy-map interface` (per direction and class:
-packets, bytes, queue drops in packets, policer counts); VRP `display traffic policy
-statistics interface … verbose classifier-base` (matched, passed, dropped; needs `statistic
-enable` on the policy); Junos OS `show interfaces queue` (per egress queue); RouterOS `queue
-tree print stats` (drops in packets); OneOS6 `show policy-interface [input | output]`.
-Partly: SR OS (per queue, no match counter); Comware 7 (`Matched` only, drops where the
-class polices); FortiOS (per class id, egress only, no match counter).
+**Neutrality evidence**: IOS-XE `show policy-map interface` (per direction and class: packets,
+bytes, queue drops in packets, policer counts); VRP `display traffic policy statistics interface …
+verbose classifier-base` (matched, passed, dropped; needs `statistic enable` on the policy); Junos
+OS `show interfaces queue` (per egress queue); RouterOS `queue tree print stats` (drops in
+packets); OneOS6 `show policy-interface [input | output]`. Partly: SR OS (per queue, no match
+counter); Comware 7 (`Matched` only, drops where the class polices); FortiOS (per class id, egress
+only, no match counter).
 
 ### P10 — WhiteBox extension `SiteToSiteVpnWhiteBox.reset_tunnel`, and `VpnPeerStatus.uptime_seconds`
 
@@ -480,12 +489,12 @@ the 7 with a reset.
 extension; appliance drivers satisfy the base alone.
 
 **Neutrality evidence**: IOS-XE `clear crypto sa peer <ip>` (the read prints remaining key
-lifetime, not uptime); VRP `reset ipsec sa remote`, then `reset ike sa` ("Holding time");
-Junos OS `clear security ike security-associations <peer>` (remaining lifetime); SR OS
-`clear ipsec tunnel <name>` (an absolute "Established" time); Comware 7 `reset ipsec sa
-remote <ip>` (remaining duration); FortiOS `diagnose vpn ike gateway clear name <name>`
-("created: n s ago"); OneOS6 `clear crypto sa remote <address>` ("Life/Active Time").
-Partly: RouterOS, whose clears act on all peers; its `active-peers` read prints `uptime`.
+lifetime, not uptime); VRP `reset ipsec sa remote`, then `reset ike sa` ("Holding time"); Junos OS
+`clear security ike security-associations <peer>` (remaining lifetime); SR OS `clear ipsec tunnel
+<name>` (an absolute "Established" time); Comware 7 `reset ipsec sa remote <ip>` (remaining
+duration); FortiOS `diagnose vpn ike gateway clear name <name>` ("created: n s ago"); OneOS6
+`clear crypto sa remote <address>` ("Life/Active Time"). Partly: RouterOS, whose clears act on all
+peers; its `active-peers` read prints `uptime`.
 
 **Verification**: `reset_tunnel` is a lever. It is confirmed by the peer's `uptime_seconds`
 restarting in `get_vpn_peers` where the family publishes one, and otherwise by a capture
@@ -519,11 +528,10 @@ The reference drivers that cover one level align to the sentence.
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: numeric levels with per-level command authorisation on IOS-XE, VRP
-and OneOS6 (partly: the per-level form is not printed in full); level roles with per-line
-command authorisation on Comware 7; login classes on Junos OS; named profiles on SR OS and
-FortiOS; policy groups on RouterOS. FortiOS and RouterOS document no per-command
-authorisation.
+**Neutrality evidence**: numeric levels with per-level command authorisation on IOS-XE, VRP and
+OneOS6 (partly: the per-level form is not printed in full); level roles with per-line command
+authorisation on Comware 7; login classes on Junos OS; named profiles on SR OS and FortiOS; policy
+groups on RouterOS. FortiOS and RouterOS document no per-command authorisation.
 
 **Verification**: `get_command_authorization` is the paired read; the effect is observed by
 logging in from the test host as operators of different levels.
@@ -549,8 +557,7 @@ class ProbeConfig:
 @dataclass(frozen=True)
 class ProbeState:
     reachable: bool | None         # the plane's own current verdict; None = no result yet
-    rtt_ms: float | None
-    loss_percent: float | None
+    rtt_ms: float | None; loss_percent: float | None
 
 class ReachabilityProbe(Protocol):
     def set_probe(self, probe: ProbeConfig) -> None: ...
@@ -570,23 +577,19 @@ a family that also needs an egress interface derives it from its route to *targe
 left `None` on a write reads back as the value the device holds, which may be the family's
 default. A family that numbers its probes keeps the name in the probe's free label, and the
 driver allocates the number. A value the family cannot hold (a per-probe timeout, an
-instance) is refused per value.
-
-`reachable` is the plane's own current verdict for the probe. The number of lost echoes
-before it flips is the family's and is not set by this member; a test waits for the verdict,
-which is a `testoperations` concern. `rtt_ms` and `loss_percent` are the figures the family
-prints for the probe (the latest echo or a mean; a round or a window), as the driver states;
-each is `None` where the family publishes none. No time of the last change: some families
-print a time, some an elapsed duration. The state does not reuse `PathMetrics`, as the
-design note proposed: its `jitter_ms` and `link_name` are required, and an echo probe has
-neither.
-
-`StaticRoute.probe` names a probe of this capability. The route is withdrawn while that
-probe is unreachable, and installed otherwise; the effect is read through `RoutingRead`. The
-probe must exist: the field does not create it, and a test removes the route before the
-probe. A family that cannot bind a route to a named probe refuses a non-`None` value per
-value. This is the one binding proposed: the general track object, which lets other features
-follow a probe, stays out of scope.
+instance) is refused per value. `reachable` is the plane's own current verdict for the
+probe. The number of lost echoes before it flips is the family's and is not set by this
+member; a test waits for the verdict, which is a `testoperations` concern. `rtt_ms` and
+`loss_percent` are the figures the family prints for the probe (the latest echo or a mean; a
+round or a window), as the driver states; each is `None` where the family publishes none. No
+time of the last change: some families print a time, some an elapsed duration. The state
+does not reuse `PathMetrics`, as the design note proposed: its `jitter_ms` and `link_name`
+are required, and an echo probe has neither. `StaticRoute.probe` names a probe of this
+capability. The route is withdrawn while that probe is unreachable, and installed otherwise;
+the effect is read through `RoutingRead`. The probe must exist: the field does not create
+it, and a test removes the route before the probe. A family that cannot bind a route to a
+named probe refuses a non-`None` value per value. This is the one binding proposed: the
+general track object, which lets other features follow a probe, stays out of scope.
 
 **Mechanism**: new capability
 No protocol owns a configured probe; the design rules it a sea-level capability (section
@@ -603,18 +606,17 @@ archetype that composes `StaticRoutes`, as P7. A released driver compiles unchan
 *Migration*: a driver that does not yet implement the field must refuse a non-`None` `probe`
 per value (`NotSupportedError`); none may ignore it.
 
-**Neutrality evidence**: IOS-XE `ip sla <n>` with `icmp-echo` and a schedule (numbered, with
-a free `tag`; state and last change print on a tracked object); VRP `nqa test-instance
-<admin> <name>`, `display nqa results`; Junos OS `services rpm probe <owner> test <name>`
-(no per-probe timeout); SR OS a named, continuous test, `show saa`; Comware 7 `nqa entry
-<admin> <tag>` (state on a track entry); FortiOS `config system link-monitor` with route
-updates disabled (a source interface is required); RouterOS `/tool/netwatch` (`status`,
-`since`); OneOS6 `rtr session <id>` with a schedule (numbered, with a free `tag`; no loss
-ratio; a scheduled probe cannot be edited). The verdict rule differs: one lost echo, a whole
-round, a number of consecutive failures or a loss percentage. The route binding: a track
-object on IOS-XE, VRP, Comware 7 and OneOS6; a tracking route on Junos OS; the monitor's
-route list on FortiOS (expressible). Not on SR OS (the route's own check, with no named
-probe) or RouterOS.
+**Neutrality evidence**: IOS-XE `ip sla <n>` with `icmp-echo` and a schedule (numbered, with a
+free `tag`; state and last change print on a tracked object); VRP `nqa test-instance <admin>
+<name>`, `display nqa results`; Junos OS `services rpm probe <owner> test <name>` (no per-probe
+timeout); SR OS a named, continuous test, `show saa`; Comware 7 `nqa entry <admin> <tag>` (state
+on a track entry); FortiOS `config system link-monitor` with route updates disabled (a source
+interface is required); RouterOS `/tool/netwatch` (`status`, `since`); OneOS6 `rtr session <id>`
+with a schedule (numbered, with a free `tag`; no loss ratio; a scheduled probe cannot be edited).
+The verdict rule differs: one lost echo, a whole round, a number of consecutive failures or a loss
+percentage. The route binding: a track object on IOS-XE, VRP, Comware 7 and OneOS6; a tracking
+route on Junos OS; the monitor's route list on FortiOS (expressible). Not on SR OS (the route's
+own check, with no named probe) or RouterOS.
 
 **Verification**: `get_probe` and `list_probes` are the paired reads of `set_probe` and
 `remove_probe`; `list_static_routes` is that of the field. `get_probe_state` is operational.
@@ -664,15 +666,14 @@ No protocol owns flow export. `SyslogConfig` is the neighbouring shape, not a ho
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: IOS-XE record, exporter, monitor and sampler objects, bound per
-interface and direction; VRP one global export configuration (versions 5, 9, 10), enabled
-per interface and direction; SR OS a collector with version and template set, per-interface
-sampling; Comware 7 one global collector, version 5 or 9; FortiOS `config system netflow`,
-one collector, no sampling rate and no version selector (the version is inferred); RouterOS
-`/ip traffic-flow` with targets (versions 1, 5, 9, IPFIX) and a global interface list.
-Partly: Junos OS (the recipe differs per platform line); OneOS6 (version 9 only, no
-sampling). The export source is an address on Junos OS, SR OS and FortiOS and an interface
-on Comware 7 and OneOS6.
+**Neutrality evidence**: IOS-XE record, exporter, monitor and sampler objects, bound per interface
+and direction; VRP one global export configuration (versions 5, 9, 10), enabled per interface and
+direction; SR OS a collector with version and template set, per-interface sampling; Comware 7 one
+global collector, version 5 or 9; FortiOS `config system netflow`, one collector, no sampling rate
+and no version selector (the version is inferred); RouterOS `/ip traffic-flow` with targets
+(versions 1, 5, 9, IPFIX) and a global interface list. Partly: Junos OS (the recipe differs per
+platform line); OneOS6 (version 9 only, no sampling). The export source is an address on Junos OS,
+SR OS and FortiOS and an interface on Comware 7 and OneOS6.
 
 **Verification**: `get_flow_export` is the paired read. The export itself is asserted by a
 capture toward the collector address; the harness needs no collector.
@@ -714,13 +715,13 @@ the physical port beneath several units. A member on `PortStatus` breaks release
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: VRP forced `speed` / `duplex` under `undo negotiation auto`,
-advertised `auto speed` / `auto duplex`; Junos OS `speed`, `link-mode`, `gigether-options
+**Neutrality evidence**: VRP forced `speed` / `duplex` under `undo negotiation auto`, advertised
+`auto speed` / `auto duplex`; Junos OS `speed`, `link-mode`, `gigether-options
 (no-)auto-negotiation`; SR OS port speed, duplex and auto-negotiate, with configured and
-operational values in `show port`; Comware 7 `speed`, `duplex`; RouterOS
-`auto-negotiation=no speed=<link mode>` and an `advertise` list; OneOS6 `speed`, `duplex`.
-Partly: IOS-XE (`speed`, `duplex`, `[no] negotiation auto`; the read sample is from a
-neighbouring release); FortiOS (one combined `set speed auto | 10full | …`).
+operational values in `show port`; Comware 7 `speed`, `duplex`; RouterOS `auto-negotiation=no
+speed=<link mode>` and an `advertise` list; OneOS6 `speed`, `duplex`. Partly: IOS-XE (`speed`,
+`duplex`, `[no] negotiation auto`; the read sample is from a neighbouring release); FortiOS (one
+combined `set speed auto | 10full | …`).
 
 **Verification**: `get_port_link` is the paired read; `PortStatus` on both ends of the link
 shows the negotiated outcome.
@@ -761,14 +762,13 @@ trigger families among them.
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: IOS-XE a QoS policy on `control-plane`, `show policy-map
-control-plane`; VRP `display cpu-defend statistics` (packet type, pass, drop); Junos OS a
-loopback filter with policers, and per-protocol `show ddos-protection protocols statistics`
-(platform-dependent); SR OS the control-processor filter (dropped, forwarded per entry);
-Comware 7 `display qos policy control-plane` (green and red packets per class); OneOS6 `show
-ddos-protection cpu-policer statistics`. Partly: FortiOS (a local-in filter and anomaly
-thresholds, no drop counter per class); RouterOS (firewall `input` rules with rate matchers,
-packets per rule).
+**Neutrality evidence**: IOS-XE a QoS policy on `control-plane`, `show policy-map control-plane`;
+VRP `display cpu-defend statistics` (packet type, pass, drop); Junos OS a loopback filter with
+policers, and per-protocol `show ddos-protection protocols statistics` (platform-dependent); SR OS
+the control-processor filter (dropped, forwarded per entry); Comware 7 `display qos policy
+control-plane` (green and red packets per class); OneOS6 `show ddos-protection cpu-policer
+statistics`. Partly: FortiOS (a local-in filter and anomaly thresholds, no drop counter per
+class); RouterOS (firewall `input` rules with rate matchers, packets per rule).
 
 ### P16 — capability protocol `ManagementServices`
 
@@ -814,12 +814,12 @@ family documents per-service state, and most have no single read of all services
 `ManagementBinding`; a family with no filter slot for `FTP` or `TFTP` refuses that binding
 per value, as for any service today.
 
-**Neutrality evidence**: Junos OS `system services` statements, present or absent; SR OS
-`show system security management` (no web or TFTP service). Partly: IOS-XE (per-service
-configuration lines; remote login is a per-line transport value); VRP (one status read per
-service; NETCONF not found); Comware 7 (per-service reads, none for Telnet); FortiOS
-(services are allowed per interface, with no global switch); RouterOS (`/ip service print`
-with a disabled flag; SNMP apart); OneOS6 (per-service reads; none lists all).
+**Neutrality evidence**: Junos OS `system services` statements, present or absent; SR OS `show
+system security management` (no web or TFTP service). Partly: IOS-XE (per-service configuration
+lines; remote login is a per-line transport value); VRP (one status read per service; NETCONF not
+found); Comware 7 (per-service reads, none for Telnet); FortiOS (services are allowed per
+interface, with no global switch); RouterOS (`/ip service print` with a disabled flag; SNMP
+apart); OneOS6 (per-service reads; none lists all).
 
 ### P17 — capability protocol `SnmpAgent`
 
@@ -866,13 +866,13 @@ No protocol owns the agent's configuration; `SnmpClient` is the test-side reader
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: IOS-XE `snmp-server community <string> [ro | rw] [<acl>]`, `show
-snmp community`; VRP `snmp-agent community` with an ACL (the community reads back as cipher
-text only); Junos OS `snmp community` with `clients` and `authorization`; SR OS a community
-with an access level and a source access list (the string is an encrypted leaf); Comware 7
-`snmp-agent community {read | write} … acl`; FortiOS `system snmp community` with `hosts`
-(no read-only or read-write field); RouterOS `/snmp community` with `address` and read and
-write access; OneOS6 `snmp set-read-community` / `set-write-community` with an ACL.
+**Neutrality evidence**: IOS-XE `snmp-server community <string> [ro | rw] [<acl>]`, `show snmp
+community`; VRP `snmp-agent community` with an ACL (the community reads back as cipher text only);
+Junos OS `snmp community` with `clients` and `authorization`; SR OS a community with an access
+level and a source access list (the string is an encrypted leaf); Comware 7 `snmp-agent community
+{read | write} … acl`; FortiOS `system snmp community` with `hosts` (no read-only or read-write
+field); RouterOS `/snmp community` with `address` and read and write access; OneOS6 `snmp
+set-read-community` / `set-write-community` with an ACL.
 
 **Verification**: `get_communities` is the paired read of the access levels and sources. The
 string and the source restriction are asserted from the test hosts with `SnmpClient`, which
@@ -888,8 +888,7 @@ signal, access-point name, session. No member reads it.
 **Proposed design**:
 ```python
 class CellularTechnology(StrEnum):
-    GSM = "gsm"; UMTS = "umts"; LTE = "lte"
-    NR_NSA = "nr_nsa"; NR_SA = "nr_sa"   # 5G non-standalone (LTE anchor, NR data); 5G standalone
+    GSM = "gsm"; UMTS = "umts"; LTE = "lte"; NR = "nr"   # one member per generation
 
 @dataclass(frozen=True)
 class CellularState:
@@ -897,11 +896,11 @@ class CellularState:
     operator: str | None           # the network's name
     plmn: str | None               # the network's MCC and MNC digits
     technology: CellularTechnology | None
+    nr_standalone: bool | None     # True = 5G standalone; False = non-standalone; else None
     rssi_dbm: float | None; rsrp_dbm: float | None; rsrq_db: float | None
     sinr_db: float | None          # what some families label SNR
     apn: str | None                # of the profile the session uses
-    ip_address: str | None
-    session_up: bool | None
+    ip_address: str | None; session_up: bool | None
 
 class CellularWan(Protocol):
     def get_cellular_state(self, interface: str) -> CellularState: ...
@@ -913,10 +912,12 @@ class CellularRouterDevice(ManagedRouterDevice, Protocol):
 `RoutedInterfaces` lists; the driver finds its modem. `KeyError` if absent. Every field is
 `None` where the family, or the technology in use, reports none: `operator` where it prints
 digits only, `plmn` where it prints a name only. `technology` is that of the data session.
-The two 5G modes are distinct members; where a family prints 5G without saying which mode,
-the field is `None` and the driver states that: a read never invents. No write: disabling
-the interface is `RoutedInterfaces.set_interface`. The tier is not registered: a test pins
-against it with `isinstance`, as the CPE gateway tiers.
+`NR` is any 5G connection, standalone or not. `nr_standalone` is `True` for 5G standalone
+and `False` for 5G non-standalone (an LTE anchor with NR data); it is `None` where the
+technology is not `NR`, and where the family does not publish the mode in a read. A
+configured mode setting is not a read of the mode: the driver does not derive the field from
+it. No write: disabling the interface is `RoutedInterfaces.set_interface`. The tier is not
+registered: a test pins against it with `isinstance`, as the CPE gateway tiers.
 
 **Mechanism**: new capability
 No protocol carries a cellular link.
@@ -928,17 +929,17 @@ satisfy the tier.
 
 **Affected**: none; new.
 
-**Neutrality evidence**: IOS-XE `show cellular <unit> network | radio | profile |
-connection` (platform-scoped); VRP `display cellular <n> all` (modem and SIM status,
-operator, RSSI, RSRP, RSRQ, SINR, APN, session status); Junos OS `show modem wireless
-network` (platform-scoped); Comware 7 `display cellular <n>`; FortiOS the modem status API
-reply (model-limited); RouterOS `/interface lte monitor` (`status`, `current-operator`,
-`data-class`, signal figures); OneOS6 `show cellular-radio network | context | profiles`.
-Not supported: SR OS, on the reviewed product lines. On 5G: OneOS6 prints the technology as
-`NR5G` with no mode in the read (the mode is a setting: `5g-mode { auto | sa | nsa }`);
-IOS-XE, VRP, Comware 7 and RouterOS document 5G hardware, but their printed read samples are
-LTE and show no 5G value; Junos OS and FortiOS document 3G and LTE only. No reviewed
-reference prints the standalone / non-standalone distinction in a read.
+**Neutrality evidence**: IOS-XE `show cellular <unit> network | radio | profile | connection`
+(platform-scoped); VRP `display cellular <n> all` (modem and SIM status, operator, RSSI, RSRP,
+RSRQ, SINR, APN, session status); Junos OS `show modem wireless network` (platform-scoped);
+Comware 7 `display cellular <n>`; FortiOS the modem status API reply (model-limited); RouterOS
+`/interface lte monitor` (`status`, `current-operator`, `data-class`, signal figures); OneOS6
+`show cellular-radio network | context | profiles`. Not supported: SR OS, on the reviewed product
+lines. On 5G: OneOS6 prints the technology as `NR5G` with no mode in the read (the mode is a
+setting: `5g-mode { auto | sa | nsa }`); IOS-XE, VRP, Comware 7 and RouterOS document 5G hardware,
+but their printed read samples are LTE and show no 5G value; Junos OS and FortiOS document 3G and
+LTE only. No reviewed family's documented read prints the standalone / non-standalone distinction
+today, so `nr_standalone` is `None` until a driver has a read that shows it.
 
 ### P19 — capability protocol `DslWan`, on the tier `DslRouterDevice`
 
@@ -981,13 +982,13 @@ three trigger families only. That meets the tier bar by count and by no margin.
 
 **Affected**: none; new.
 
-**Neutrality evidence**: IOS-XE `show controller vdsl` (modem status, trained mode, noise
-margin, speed; platform-scoped; the line is a controller, not an interface); VRP `display
-dsl interface` (training status, mode, rates, SNR margin). Partly: Junos OS (an ADSL status
-block in the interface read; VDSL2 fields not found); Comware 7 (`display dsl status
-interface atm`; ADSL and SHDSL modules only); FortiOS (the mode write on DSL models; the
-status read is listed with no vendor-printed output); OneOS6 (`show vdsl`, `show adsl`; the
-training-state spelling is not printed). Not supported: SR OS. Not found: RouterOS.
+**Neutrality evidence**: IOS-XE `show controller vdsl` (modem status, trained mode, noise margin,
+speed; platform-scoped; the line is a controller, not an interface); VRP `display dsl interface`
+(training status, mode, rates, SNR margin). Partly: Junos OS (an ADSL status block in the
+interface read; VDSL2 fields not found); Comware 7 (`display dsl status interface atm`; ADSL and
+SHDSL modules only); FortiOS (the mode write on DSL models; the status read is listed with no
+vendor-printed output); OneOS6 (`show vdsl`, `show adsl`; the training-state spelling is not
+printed). Not supported: SR OS. Not found: RouterOS.
 
 ### P20 — capability protocol `WanSession`, split from `WanConnection`, on the tier `PppRouterDevice`
 
@@ -1040,15 +1041,14 @@ documented on one trigger family.
 **Affected**: `CpeGatewayDevice` (unreleased): no driver change; its unreleased changelog
 row is amended and its design gets a dated delta.
 
-**Neutrality evidence**: IOS-XE `show pppoe session` (session id, state; no reset command
-found); Junos OS `show pppoe interfaces` (state, session id, uptime), `request pppoe
-disconnect` / `connect`; Comware 7 `display pppoe-client session summary`, `reset
-pppoe-client` (no address or uptime in the session read); RouterOS `/interface pppoe-client
-monitor` (`status`, `uptime`, addresses; no redial command printed). Partly: VRP (session
-summary and `reset pppoe-client`; no uptime); SR OS (a client only inside the virtual
-residential gateway); FortiOS (PPPoE as an interface mode, `execute interface
-pppoe-reconnect`; no session read); OneOS6 (`show pppoe interface status`, `clear interface
-dialer <n>`; no negotiated-address or uptime read found).
+**Neutrality evidence**: IOS-XE `show pppoe session` (session id, state; no reset command found);
+Junos OS `show pppoe interfaces` (state, session id, uptime), `request pppoe disconnect` /
+`connect`; Comware 7 `display pppoe-client session summary`, `reset pppoe-client` (no address or
+uptime in the session read); RouterOS `/interface pppoe-client monitor` (`status`, `uptime`,
+addresses; no redial command printed). Partly: VRP (session summary and `reset pppoe-client`; no
+uptime); SR OS (a client only inside the virtual residential gateway); FortiOS (PPPoE as an
+interface mode, `execute interface pppoe-reconnect`; no session read); OneOS6 (`show pppoe
+interface status`, `clear interface dialer <n>`; no negotiated-address or uptime read found).
 
 **Verification**: `reset_session` is a lever, confirmed as today by `get_wan_state` showing
 the status leave `CONNECTED` and return.
@@ -1074,8 +1074,6 @@ Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
 
 ## Maintainer decisions (2026-12-04)
 
-The nine points round 1 left open are decided, and each is written into its item.
-
 1. **P1**: outbound NAT lives on `NatRules`, shared with the SD-WAN appliance.
 2. **P2**: the translations read is included.
 3. **P9**: sparse records are accepted; `None` is "not published", and tests skip there.
@@ -1084,8 +1082,8 @@ The nine points round 1 left open are decided, and each is written into its item
 6. **P17**: communities only in 0.14.0; version 3 users follow with a v3 `SnmpClient`.
 7. **P20**: the `WanSession` split is accepted.
 8. **P14**: the combinations of `auto_negotiate` with the two values stand as drafted.
-9. **P18**: 5G standalone and non-standalone are distinct members of `CellularTechnology`.
-   P19's `DslLineStatus` and its open-valued `mode` stand as drafted.
+9. **P18**: generation-level technology; standalone or not as its own field. P19's
+   `DslLineStatus` and its open-valued `mode` stand as drafted.
 
 ## Release and migration
 
@@ -1136,7 +1134,8 @@ The nine points round 1 left open are decided, and each is written into its item
 
 ## Reviewer questions
 
-0. **Neutrality.** Vendor names appear only in Neutrality evidence; no request text is quoted.
+0. **Neutrality.** Vendor names appear only in Neutrality evidence; the request is cited by
+   intent id (the Summary table) and never quoted.
 1. **Recorded decisions.** The proposal amends the managed-router design, and each item says
    where: deferred rows become core; two white-box raw reads become typed reads (P2, P9);
    `clear_security_associations` becomes `reset_tunnel` (P10); the forced-failover candidate
