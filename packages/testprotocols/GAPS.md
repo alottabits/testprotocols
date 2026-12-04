@@ -854,8 +854,10 @@ landed on one member or record each: P5, `NetworkProbe.icmp_can_reach(vrf=)`, th
 echo is sent in; P7, `StaticRoute.vrf`, the instance a static route is written in, with `name`
 the one handle across instances and `list_static_routes` listing every instance. Both use the
 vocabulary of `RouteEntry.vrf`, `None` the default table, and neither creates an instance.
-The `vrf` selector on the reads and the instance fields on `RoutedInterfaces` and `Ospf` still
-wait for this entry's trigger (`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7).
+P12 adds a third, `ProbeConfig.vrf`, the instance a configured `ReachabilityProbe` probe runs
+in, in the same vocabulary. The `vrf` selector on the reads and the instance fields on
+`RoutedInterfaces` and `Ospf` still wait for this entry's trigger
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7, P12).
 
 ---
 
@@ -1162,6 +1164,18 @@ record (2026-10-24)", findings).
   `VpnPeerStatus.uptime_seconds`, the time since the association `reset_tunnel` tears down was
   established, `None` where the family prints no time for that association. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P10.
+
+- **2026-09-28 — `ReachabilityProbe` (configured probe + result series)** (deferred
+  2026-09-28): trigger fired — the approved managed-router request, intent I25, and its
+  proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
+  `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
+  `target`, ICMP echo only; `source`, an address the device holds; `interval_s`;
+  `timeout_ms`; `vrf`) and `ProbeState` (`reachable`, the plane's own verdict, `None` = no
+  result yet; `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
+  `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has
+  neither. `remove_probe` refuses while a static route follows the probe
+  (`StaticRoute.probe`); no time of the last change and no general track object. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
 
 ---
 
@@ -1512,17 +1526,6 @@ Implemented section).
 **Design notes (when picked up):**
 - Reuses `L7Firewall`, `ContentFiltering`, `ThreatPrevention` as-is (design §6 Security bundles).
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M14.
-
----
-
-## 2026-09-28 — `ReachabilityProbe` (configured probe + result series) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M15.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I25): the request asks for configured probes. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet; one-shot reachability is `NetworkProbe`.
-**Design notes (when picked up):**
-- The result record reuses `PathMetrics`; two members may share one model, never one member two meanings (SPLITS 2026-08-10).
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M15.
 
 ---
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import importlib
 import inspect
 
 from _helpers import assert_str_value, protocol_attrs, protocol_mro
@@ -404,3 +405,72 @@ def test_p11_operator_login_sentences() -> None:
         "get_accounting",
         "set_accounting",
     }
+
+
+def test_p12_reachability_probe() -> None:
+    import testprotocols
+    from testprotocols.models import ProbeConfig as exported_config
+    from testprotocols.models import ProbeState as exported_state
+    from testprotocols.models.router import ProbeConfig, ProbeState
+    from testprotocols.reachability_probe import ReachabilityProbe as P
+
+    assert exported_config is ProbeConfig and exported_state is ProbeState
+    assert testprotocols.ReachabilityProbe is P and "ReachabilityProbe" in testprotocols.__all__
+    assert _frozen(ProbeConfig) and _fields(ProbeConfig) == [
+        ("name", "str", M),
+        ("target", "str", M),
+        ("source", "str | None", None),
+        ("interval_s", "int", 60),
+        ("timeout_ms", "int | None", None),
+        ("vrf", "str | None", None),
+    ]
+    assert _frozen(ProbeState) and _fields(ProbeState) == [
+        ("reachable", "bool | None", M),
+        ("rtt_ms", "float | None", M),
+        ("loss_percent", "float | None", M),
+    ]
+    assert protocol_attrs(P) == {
+        "set_probe",
+        "get_probe",
+        "list_probes",
+        "remove_probe",
+        "get_probe_state",
+    }
+    removal = _doc(P.remove_probe)
+    assert "``ValueError`` naming the route" in removal and "removes nothing" in removal
+    assert "a read before the write" in removal  # status-refresh review note N3
+    assert "not a read-back" in removal
+    for member in (P.get_probe, P.remove_probe, P.get_probe_state):
+        assert "KeyError" in _doc(member)
+    write = _doc(P.set_probe)
+    for phrase in (
+        "creates or replaces the probe",
+        "leaves it running until it is removed",
+        "the as-found probe",
+        "records, in a ``lossy:`` line with its source, the window",
+        "in address form only",
+        "derives it from its route to *target*",
+        "reads back as the value the device holds",
+        "keeps the name in the probe's free label, and the driver allocates the number",
+        "is refused per value",
+    ):
+        assert phrase in write, phrase
+    assert "ICMP-echo probes only" in _doc(P.list_probes)
+    state = _doc(P.get_probe_state) + " " + _doc(ProbeState)
+    for phrase in (
+        "the plane's own current verdict",
+        "``None`` = no result yet",
+        "is the family's and is not set by this member",
+        "a ``testoperations`` concern",
+        "as the driver states",
+        "``None`` where the family publishes none",
+        "does not reuse ``PathMetrics``",
+    ):
+        assert phrase in state, phrase
+    module = _doc(importlib.import_module("testprotocols.reachability_probe"))
+    for phrase in (
+        "the general track object",
+        "``NetworkProbe``",
+        "the time a probe's state last changed",
+    ):
+        assert phrase in module, phrase

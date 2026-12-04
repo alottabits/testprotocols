@@ -114,7 +114,13 @@ from testprotocols.models.radius import (
     RadiusUser,
     ServiceStatus,
 )
-from testprotocols.models.router import ClassCounters, NatTranslation, OutboundNatRule
+from testprotocols.models.router import (
+    ClassCounters,
+    NatTranslation,
+    OutboundNatRule,
+    ProbeConfig,
+    ProbeState,
+)
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
     ApplicationMatch,
@@ -433,6 +439,8 @@ __all__ = [
     "PortRange",
     "PortStatusEntry",
     "PppoeCredentials",
+    "ProbeConfig",
+    "ProbeState",
     "ProcessInfo",
     "ProvisioningMode",
     "QoEResult",

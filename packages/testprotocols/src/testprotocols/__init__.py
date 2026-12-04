@@ -103,6 +103,7 @@ from testprotocols.port_status import PortStatus
 from testprotocols.qoe_browser import QoeBrowser
 from testprotocols.radius_client import RadiusClient
 from testprotocols.radius_server import RadiusServer
+from testprotocols.reachability_probe import ReachabilityProbe
 from testprotocols.routed_interfaces import RoutedInterfaces
 from testprotocols.router import Router
 from testprotocols.routing_read import RoutingRead
@@ -232,6 +233,7 @@ __all__ = [
     "QoeClientDevice",
     "RadiusClient",
     "RadiusServer",
+    "ReachabilityProbe",
     "RoutedInterfaces",
     "Router",
     "RoutingRead",

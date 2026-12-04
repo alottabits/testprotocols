@@ -48,6 +48,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("link_aggregation", "LinkAggregation", "set_group"),
     ("routed_interfaces", "RoutedInterfaces", "set_interface"),
     ("static_routes", "StaticRoutes", "add_static_route"),
+    ("reachability_probe", "ReachabilityProbe", "set_probe"),
     ("device_lifecycle", "DeviceLifecycle", "activate_image"),
     ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
     ("sdwan_policy_manager", "SdwanPolicyManager", "apply_policy"),

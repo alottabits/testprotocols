@@ -60,3 +60,38 @@ class ClassCounters:
     matched_bytes: int | None
     dropped_packets: int | None
     dropped_bytes: int | None
+
+
+@dataclass(frozen=True)
+class ProbeConfig:
+    """A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it.
+
+    *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
+    source address the device holds, in address form only. *interval_s* is the time between
+    probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
+    *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``,
+    ``None`` the default table.
+    """
+
+    name: str  # the key
+    target: str  # an IP address; ICMP echo only
+    source: str | None = None  # a source address the device holds
+    interval_s: int = 60
+    timeout_ms: int | None = None
+    vrf: str | None = None  # the routing instance; None = the default table
+
+
+@dataclass(frozen=True)
+class ProbeState:
+    """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
+
+    *reachable* is the plane's own current verdict for the probe; ``None`` = no result yet.
+    *rtt_ms* and *loss_percent* are the figures the family prints for the probe (the latest
+    echo or a mean; a round or a window), as the driver states; each is ``None`` where the
+    family publishes none. The record does not reuse ``PathMetrics``: its ``jitter_ms`` and
+    ``link_name`` are required, and an echo probe has neither.
+    """
+
+    reachable: bool | None  # the plane's own current verdict; None = no result yet
+    rtt_ms: float | None
+    loss_percent: float | None

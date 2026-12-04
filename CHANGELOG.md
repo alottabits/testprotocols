@@ -492,6 +492,18 @@ their tags and PR history.
   so the read confirms the lever; `None` where the family prints no time for that association
   (a driver never computes an uptime). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
+  device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
+  running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
+  `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
+  probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
+  name. No time of the last change, and no general track object.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+- **models** `testprotocols.models:ProbeConfig`, `ProbeState` — defined in
+  `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
+  `timeout_ms`, `vrf`) and its current result (`reachable`, `None` = no result yet; `rtt_ms`;
+  `loss_percent`), both frozen; the result does not reuse `PathMetrics`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
 
 #### Changed
 

@@ -1,0 +1,67 @@
+"""Reachability probe template — a probe the device keeps running, and its verdict.
+
+In scope: an ICMP-echo probe the device configures and keeps running until it is removed,
+keyed by name, and the probe's current verdict. A static route follows a probe through
+``StaticRoute.probe``. Out of scope: the general track object, by which a feature other than
+a static route follows a probe, and the time a probe's state last changed (some families print
+a time, some an elapsed duration). A one-shot reachability check is ``NetworkProbe``.
+"""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from testprotocols.models.router import ProbeConfig, ProbeState
+
+
+@runtime_checkable
+class ReachabilityProbe(Protocol):
+    """Abstract contract for configured reachability probes."""
+
+    def set_probe(self, probe: ProbeConfig) -> None:
+        """Create or replace a probe.
+
+        The member creates or replaces the probe ``probe.name`` and leaves it running until it is
+        removed. ``source`` is a source address the device holds, in address form only; a family
+        that also needs an egress interface derives it from its route to *target*. A field left
+        ``None`` on a write reads back as the value the device holds, which may be the family's
+        default. A family that numbers its probes keeps the name in the probe's free label, and
+        the driver allocates the number. A value the family cannot hold (a per-probe timeout, an
+        instance) is refused per value.
+
+        A family that replaces a probe by delete-and-re-create records, in a ``lossy:`` line with
+        its source, the window in which a route bound to the probe is withdrawn.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found probe where the family commits atomically, otherwise the steps applied
+        before the rejection.
+        """
+        ...
+
+    def get_probe(self, name: str) -> ProbeConfig:
+        """Return the probe *name*. Raises ``KeyError`` for an unknown name."""
+        ...
+
+    def list_probes(self) -> list[ProbeConfig]:
+        """Return every probe the device holds; ``[]`` = none. Reports ICMP-echo probes only."""
+        ...
+
+    def remove_probe(self, name: str) -> None:
+        """Remove the probe *name*. Raises ``KeyError`` for an unknown name.
+
+        While a static route follows the probe (``StaticRoute.probe``), the member refuses with a
+        ``ValueError`` naming the route, and removes nothing. Finding the routes that follow the
+        probe is a read before the write, not a read-back.
+        """
+        ...
+
+    def get_probe_state(self, name: str) -> ProbeState:
+        """Return the probe *name*'s current result. Raises ``KeyError`` for an unknown name.
+
+        ``reachable`` is the plane's own current verdict for the probe; ``None`` = no result yet.
+        The number of lost echoes before it flips is the family's and is not set by this member;
+        a test waits for the verdict, which is a ``testoperations`` concern. ``rtt_ms`` and
+        ``loss_percent`` are the figures the family prints for the probe, as the driver states;
+        each is ``None`` where the family publishes none.
+        """
+        ...
