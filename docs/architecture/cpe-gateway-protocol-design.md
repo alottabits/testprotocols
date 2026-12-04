@@ -1320,9 +1320,10 @@ None`, `get_members(bridge: str) -> list[BridgeMemberState]`.
 `BridgeConfig(name: str, stp_mode: StpMode | None)` carries no membership:
 `create_bridge` creates the bridge only, `add_member` / `remove_member` are the
 only writes of membership and `get_members` its read (one owner per concern, no
-coarser member defined by the two); `stp_mode` is `None` when spanning tree is off
-(the shared `StpMode` has no off value) and otherwise a value of
-`models/l2_common.py`'s enum. `BridgeMember(name: str, kind:
+coarser member defined by the two); `stp_mode` is a value of
+`models/l2_common.py`'s enum, `StpMode.OFF` when spanning tree is off; on a write
+`None` leaves the family's default as the device sets it, and on a read `None` is
+"not reported" (harmonisation P6, 2026-12-03 delta below). `BridgeMember(name: str, kind:
 BridgeMemberKind)` with `BridgeMemberKind` `PORT` or `WIRELESS_NETWORK`;
 `BridgeMemberState(member: BridgeMember, stp_state: StpPortState | None,
 link_up: bool | None)`, each `None` where the family publishes no such
@@ -1476,7 +1477,8 @@ the `vlan` part): `WanMode`, `WanIpv6Mode`, `WanStatus`,
 `WanConnectionConfig`, `PppoeCredentials`, `StaticAddressing`, `WanVlan`,
 `WanIpv6`, `WanConnectionState`, `DnsUpstream` (`address`, `port: int = 53`,
 `domain: str | None`), `DnsHostOverride` (`name`, `address`), `BridgeConfig`
-(`name`, `stp_mode: StpMode | None` from `models/l2_common.py`, `None` = off;
+(`name`, `stp_mode: StpMode | None` from `models/l2_common.py`, `StpMode.OFF` = off,
+`None` = the family's default on a write and not reported on a read;
 membership is read by `get_members`), `BridgeMember` (`name`, `kind`), `BridgeMemberState`
 (`member`, `stp_state: StpPortState | None`, `link_up: bool | None`),
 `LanHost` (`mac`, `ipv4_address: str | None`, `ipv6_addresses: tuple[str,
@@ -2982,3 +2984,73 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   none and raise `NotSupportedError` from the four. §8 column 1 records what
   `rollback_image` does with and without a pending activation. No manifest
   Outcome or placement changes.
+- **2026-12-03 — delta: `DeviceInfo` absence and `oui`; spanning tree off on a
+  bridge (harmonisation P1, P6).** The harmonisation proposal
+  (`docs/proposals/2026-12-02-harmonisation.md`, P1 and P6) changes three
+  passages of this design, which stand above as history except the two
+  `stp_mode` sentences, amended in place.
+  - §6 "The generic introductions": `manufacturer` and `serial_number` are
+    `str | None`, `None` where the family publishes no such field, and no
+    member raises for an unpublished field; a family whose management plane the
+    driver cannot reach still raises from every member. Column 2's two
+    properties, which raised, return `None`; the §9 stated risk on them lapses.
+  - §8 "Lossy mappings as built", column 5: the OUI no longer comes from the
+    first Ethernet port's current MAC, an address an operator can set. `oui` is
+    the vendor-assigned identifier, six upper-case hexadecimal digits, by the
+    source order the `DeviceInfo` docstring states: a published OUI field; the
+    address the vendor calls the base, chassis or system MAC; or, only on
+    hardware the vendor itself builds, a burned-in address the family prints as
+    permanent, marked as inferred; `None` otherwise. As a verification
+    outcome, not a rule of the contract, the reference drivers report an `oui`
+    from an address only where they establish vendor-built hardware (a positive
+    identification, a source that exists only on such hardware, or a documented
+    check of the vendor's virtual-product names), elsewhere `None`; a device's
+    own published manufacturer-OUI field is not derived from an address (the
+    proposal's Design delta (e)). Outcome on the five columns: a published
+    OUI field on columns 1, 3 and 4; on column 5 the first Ethernet port's
+    burned-in address, read-only,
+    inferred, and only on the vendor's own boards, else `None`; `None` on
+    column 2. `serial_number` is `None` on column 5 off the vendor's boards.
+  - §6 "Bridge" and the record list: `BridgeConfig.stp_mode` uses
+    `StpMode.OFF` for spanning tree off; on a write `None` leaves the family's
+    default, and on a read `None` is "not reported". Columns 2 and 5 write and
+    read `OFF` and send no spanning-tree option for `None`; columns 1 and 3,
+    which have no spanning-tree parameter, refuse `OFF` per value and read
+    `None`; column 4 refuses `create_bridge` whole.
+
+  No manifest Outcome or placement changes.
+- **2026-12-03 — delta: the other harmonisation items, as verified (P2, P10
+  and the rule alignments).** The same proposal and its `feat:` PR change
+  further lines of §8, which stand above as history. Each is a verification
+  outcome on the five reference drivers, not a new decision of this design.
+  - P10, `DeviceHealth.read_running_processes`: `ProcessInfo.cpu_time` is
+    `timedelta | None`. Column 2, whose service list carries no CPU time,
+    reports `None` for each row; the §8 line "no CPU time: zero" is
+    superseded. Two columns fill the time and two refuse the member, as
+    before.
+  - P2, `EventLogEntry.hostname`: a log line that carries no host reads
+    `""` on columns 2 and 5, which gave the device's own host name before
+    (the §8 column 2 line "each entry takes the board's `hostname`" is
+    superseded).
+  - `ImageSource.checksum_sha256`: 64 hexadecimal digits in either letter
+    case, compared lower-cased; any other text is a `ValueError` before any
+    request and before the per-value refusal of a checksum on a family that
+    verifies none.
+  - `InterfaceDhcp`: `DhcpMode.RELAY` with no relay targets is a `ValueError`
+    before any request on all five, before the per-value refusal of the relay
+    mode on the four that have none. The pool bounds' form and order, a
+    reserved range outside a given bound, and *network* or *gateway* given
+    alone are `ValueError` before any request; a bound outside the pool's
+    subnet is `ValueError` after the read of that subnet and before any
+    write. A given *network* and *gateway* are written as the pool on
+    columns 4 and 5; columns 1 to 3 serve the pool on the interface's own
+    subnet, accept that pair and refuse another per value.
+    `get_interface_dhcp` returns the pool's network and gateway in server
+    mode on all five: the pool's own subnet and router fields on columns 4
+    and 5, and on columns 1 to 3 the subnet and address of the interface the
+    pool serves.
+  - Every argument-only check precedes any request (the proposal's Design
+    delta (e)): among others the Wi-Fi band and the WAN prefix length are
+    read from the arguments before any device read.
+
+  No manifest Outcome or placement changes.

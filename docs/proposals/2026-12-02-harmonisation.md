@@ -1332,15 +1332,201 @@ The `feat:` PR does not owe either sentence, because `main` states otherwise.
   `FirewallRule` docstring says the address family is not a contract dimension and is inferred
   from each rule's CIDR fields. The `GAPS.md` IPv6 entry records the facts on `main` instead.
 
-### (d) Open: `LinkAggregationGroup.name`
+### (d) Decided: `LinkAggregationGroup.name`
 
-The proposal says: "the family's identifier form; another name refused per value". The
-reference families have two behaviours today:
+The maintainer decided on 2026-12-03: `name` is the group's description, a free name; a name
+in the family's identifier form is also accepted where the family has one. The families
+that refused a free name carry it as a description, the driver choosing the group number.
+Two exceptions are stated with the sentence. A family whose plane holds no description for
+a group, and whose identifier the caller chooses, refuses a name outside its identifier form
+per value. Where the plane assigns the group id itself and holds no name for a group, a free
+name is neither refused nor kept: the group is created under the assigned id, and the driver
+states the loss of the name. The `feat:` PR writes this on `LinkAggregationGroup`. This
+replaces the proposal's wording ("the family's identifier form; another name refused per
+value").
 
-- refuse a name outside the family's identifier form per value;
-- carry the name in a description, with the driver choosing the group number.
+How an identifier-form name is resolved is not part of the contract sentence; the reference
+drivers differ, by archetype, and the docstring points here. Of the 15 implementing driver
+modules (a module an L2 and an L3 column share counts once; two more refuse the member
+whole):
 
-One switch family's plane assigns the group id itself, and its driver states it. The
-maintainer decides which behaviour the contract states before the `feat:` PR. The `feat:` PR
-writes the sentence and aligns the other families. `LinkAggregationGroup` is unchanged until
-then.
+- the name is the group's description where the family's groups carry one (four
+  managed-switch drivers and six managed-router drivers);
+- on the four managed-switch drivers among them, a name in the family's identifier form
+  addresses the group of that number, whatever its description; any other name addresses
+  the group that holds it as its description, else a new group at the lowest free number;
+- on the six managed-router drivers among them, a name is matched against the held
+  descriptions, a group holding no description answering to its interface identifier; an
+  identifier-form name therefore addresses that group only while it holds no description,
+  and otherwise names a new group at the lowest free number, described by that text;
+- where a family's groups carry no description, the name is the group's identifier (one
+  managed-switch driver and two managed-router drivers);
+- the two exceptions above: one managed-switch driver refuses a name outside its identifier
+  form per value, and one creates the group under the plane-assigned id with the loss of the
+  name stated.
+
+### (e) Addendum (2026-12-03): the `feat:` PR's text, as the aligned reference drivers meet it
+
+Records only, like the sections above. The `feat:` PR writes each sentence of (b) and of the
+`feat:` list in "Driver-facing rules and text" in the form the reference drivers of the
+sets that compose the member meet after the corpus alignment. The introduction of
+"Driver-facing rules" no longer says that stronger forms are expected; it points here.
+
+**The rules as written.** In place of the flat "before any request" of rules i and ii,
+"Driver-facing rules" states the order of a driver's checks as four points: a check that
+depends only on the call's arguments comes before any request, reads included; a check that
+depends on what the device holds follows the read it needs and comes before any write;
+among checks that need the same information (the arguments alone, or the same read), a
+caller error ranks before a per-value refusal, the first point coming before this one (an
+argument-only refusal precedes a caller error that only a read can find: a call that is
+refused anyway is not read for); a member a family does not support at all refuses and
+sends nothing. The points order the checks a driver makes: a value a driver does not check is
+written to the device as given; text no family could accept is a caller error, and a value
+another family accepts and this one cannot express is a per-value refusal; a value outside
+the declared type of an argument (a plain string where the argument is typed as the
+enumeration itself) is outside the rules. The checks that depend on what the device
+holds are of kinds such as whether a named entry is already held, the held value of the
+setting the write changes (a held protocol deciding between a caller error and a refusal
+among them), and the address or subnet an interface holds.
+
+**The verification behind them.** Every reference driver meets the rules for the checks it
+makes. 3312 malformed-argument probes over the reference drivers of the four archetype sets,
+each beside a control call that differs from it only in the probed field, are pinned with
+their outcome in a committed inventory in the reference corpus, together with every public
+member. Where a driver checks the argument (854 probes), it raises `ValueError` before any
+request, reads included; where the member is not supported at all (498 probes), it is
+refused before any request. Where no check is made, the value is written as given, out of
+the rules' scope: 696 probes, and among others 86 numbers and 32 probe texts written as
+given, one CIDR form, and 197 of the probes whose member reads first, driven to their write.
+No probe that met the rules on the drivers before the check-order alignment fails them now.
+The calls compared between the two send the same requests: every probe's control call, and
+the pre-existing write-outcome, round-trip and contract-form tests.
+
+The probes do not show:
+
+- the kind of a per-value refusal of a malformed value (45 probes, not judged);
+- strings given where an argument is typed as an enumeration: outside the declared type and
+  outside the rules, not judged; at least 50 of them end in an error after a request, none a
+  `ValueError`, and keep their code;
+- probes whose control call the family refuses or rejects for another reason (the field in
+  any value, the control's own value, or a sibling field: 153 probes, which say nothing
+  about the probed check);
+- probes of a member that needs a tool absent from the test environment (2 probes);
+- checks against what the device holds;
+- the path past a read the test stub cannot take there (60 probes in 34 members), read by
+  hand.
+
+Other places that cite these figures refer here.
+
+Decisions taken for the rows of (b) that offered a choice:
+
+- `SdwanPolicyManager.set_active_active_vpn`: the family whose tunnels are always concurrent
+  raises; the full sentence lands ("raises where tunnels are always concurrent or never;
+  `False` refused per value").
+- `UplinkSelectionRule`: a preferred uplink the family cannot express is refused per value,
+  as is a match.
+- `ShapingRule` limits: the landed wording stands ("refused per value, or written in the
+  nearest form the family has with the loss stated"); one appliance family writes its
+  per-client limit in both directions with the loss stated.
+- `SyslogConfig.set_syslog_servers`: a family with a stated maximum number of destinations
+  refuses a longer list per value; "a fixed number of setting slots" goes.
+- `FirstHopSecurity`: the global scope is every VLAN, with the loss stated where the plane
+  has no global form; the switch family that refused `GLOBAL` maps it. The released
+  `set_dhcp_snooping` sentence that let a switch-wide-only product map `PER_VLAN` to
+  `GLOBAL` loses its mapping half: no reference driver maps, and those planes refuse
+  `PER_VLAN` per value after the caller-error check.
+- `InterfaceDhcpConfig`: in `RELAY` the relay targets are required; an empty list is a
+  caller error, as on `VlanConfig` (P4).
+- Rule i, "a stated loss of precision is admitted only where the design text names it":
+  deferred, not dropped. A `docs:` PR after 0.14.0 names the losses the switch and SD-WAN
+  appliance designs' drivers make and restores the sentence in "Per-value refusal"; until
+  then the rule points at the verification question "Faithful mapping and precise types".
+
+Sentences written narrower than (b), with the reason:
+
+- **Rules i and ii, "before any request".** Replaced by the order of checks above: "before
+  any request" holds for a check that depends only on the arguments; a check that needs what
+  the device holds comes after that read and before any write.
+- **Rule i, "every value the plane cannot express is refused per value", and "a driver
+  never approximates silently: it states each loss of precision where it makes it".** Not
+  written; the rule keeps "where a member's docstring says a value is refused per value".
+  Three switch families (five columns) write a voice VLAN on a non-access port as given,
+  each marking its source unverified: whether their plane applies a voice VLAN there is not
+  established, so neither a refusal nor a stated loss can be cited for it. `SwitchPort`
+  keeps its narrower sentence (a family with no voice VLAN on a port refuses it per value);
+  the other switch columns refuse it per value or refuse the member.
+- **`ApplicationCategory`: rule i.** Not written. Two router families match a category
+  through a group of that name the operator creates on the device, writing the member's
+  word as the group's name; each states the precondition, and where no such group exists
+  the rule matches nothing. That is neither a mapping nor a refusal, so the sentence holds
+  only under the precondition. `L7Rule` gains the sentence for its category match, which
+  holds on the five appliance families.
+- **`LinkAggregationGroup.name`**: as (d), with its two stated exceptions.
+
+Other differences from the proposal's wording, each in the `feat:` PR's text:
+
+- **`testoperations.pairs`.** The proposal has "a writer renders an unrestricted side as
+  `any`". The docstring adds "or in the plane's own spelling where the plane spells it
+  otherwise", since some planes write an unrestricted side as an unset field or a value
+  of their own, and it states that `""` in the `PortForwardRule` ports is no port given.
+- **Four docstring sentences on checks that depend only on the arguments,** which the
+  proposal does not list, say "before any request" where they landed with "before any
+  write": `AaaClient.update_server` (an accounting port given with *protocol* TACACS+),
+  `InterfaceDhcpConfig` (a reserved range outside the given bounds; bounds on a family
+  with no pool-bounds setting), and `WanConnection.set_wan_connection` with
+  `WanConnectionConfig` (parts that contradict the mode). They follow from the first
+  point of the check order.
+- **The `GAPS.md` IPv6 entry** also names `PortMapping` (`src_cidr`, `internal_host`),
+  which the proposal's list of address-text fields does not carry.
+- **Delta (a), the bullet "The example `RELAY` with no relay targets is dropped",** stands
+  as merged. A correction to it, recorded here only: what `main` refuses per value on
+  `VlanConfig` is `RELAY` itself, on every appliance family, for want of a target field,
+  not only `RELAY` with no relay targets.
+- **The redaction of secret values on the appliance drivers** landed narrower than the
+  alignment "Driver-facing rules and text" lists ("the redaction of secret values that the
+  gateway, switch and router drivers apply, ported to the appliance drivers"). The appliance
+  drivers elide URLs and free text in their error texts as the other sets' drivers do. The
+  redaction of secret lines those sets apply is not carried over: no appliance record field
+  is secret-typed, so there is no secret line to redact. It is carried over with the first
+  secret-typed field an appliance record gains.
+
+Outcomes of the verification, recorded for the reference drivers (no contract change).
+Some of them rest on a reading the maintainer has not yet confirmed; the `feat:` PR's
+description lists each. They are: when an `oui` from an address is reported at all, and
+with it the address label per slot, the system bridge MAC address, the scope of a
+hardware-model column, the step-2 count on the router set and the appliance outcome; and
+the network and gateway the 4 interface-subnet columns read. A reading overturned later is
+recorded as a dated delta, here and in the design records that cite this section.
+
+- **`DeviceInfo.oui`.** The reference drivers report an `oui` from an address only where
+  they establish vendor-built hardware: a positive identification, a source that exists
+  only on such hardware, or a documented check of the vendor's virtual-product names;
+  elsewhere they return `None`, the failure direction the rule's "never an address an
+  operator or hypervisor can set" points to. A device's own published manufacturer-OUI field
+  (step 1) is not derived from an address and needs no such check. A reference column that
+  is one hardware product line states that scope; a virtual image of the same operating
+  system is outside it. A factory-written address label per slot is read as a step-3
+  burned-in source on one family. On one family the address its vendor calls a system
+  bridge MAC address (the P1 evidence) is read as step 3 too. Step 2 names the base,
+  chassis or system MAC. The vendor reference describes this address only as the bridge
+  MAC address of the device, and does not say that it is the device's base, chassis or
+  system address, so the driver does not claim step 2 and marks the source inferred.
+- **P1 evidence, router families.** The line "an address the vendor text calls base or
+  chassis is published on 3 of 8" stands as the evidence read. The outcome: `oui` from the
+  base or chassis address (step 2) on one router family, from an inferred burned-in source on
+  the vendor's own hardware (step 3) on five, and `None` on two, for which neither a positive
+  identification of the vendor's hardware nor a documented check of its virtual-product names
+  was found. The Affected line's "3 families" for step 2 on the router set reads 1. Across
+  the 32 columns: a published field on 3, step 2 on 8, step 3 on 12, `None` on 8, refused on
+  1. One appliance family whose virtual-product name could not be read returns `None`, so
+  the controller-API device MAC is read on 6 columns, not 7. The managed-router and CPE
+  gateway designs record the change as dated deltas.
+- **`InterfaceDhcpConfig.network` and `gateway`.** The write sentences of the docstring,
+  unreleased, now hold on every reference column that implements `InterfaceDhcp`. So does
+  the read sentence of `get_interface_dhcp` (in server mode, the network and gateway of
+  the pool the device holds), on the 19 columns that implement the member: 15 read both
+  from the pool's own fields, and the 4 whose plane serves a pool only on the interface's
+  own subnet return that interface's subnet and address, the pair their write accepts.
+  Where a plane holds one of the two without the other, both read `None`. On one switch
+  column a pool written under a network other than the interface's is not found by the
+  read; the driver states it.

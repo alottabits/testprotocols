@@ -47,11 +47,17 @@ class MemoryUtilization:
 class ProcessInfo:
     """One running process: its *pid*, controlling terminal (*tty*, ``None`` when it has
     none), the CPU time it has used (*cpu_time*, whole seconds, not negative) and its
-    *command*."""
+    *command*.
+
+    *cpu_time* is ``None`` where the family prints no CPU time for the process, never ``0``
+    as a stand-in. A row stays one running process: a family that accounts CPU time per task
+    group or per group of services, or that prints process classes, has no process rows and
+    raises ``NotSupportedError`` from the process-list read.
+    """
 
     pid: int
     tty: str | None
-    cpu_time: timedelta
+    cpu_time: timedelta | None
     command: str
 
 
@@ -77,6 +83,14 @@ class EventLogEntry:
     program or facility tag (``None`` when the line has none) and *message* the rest of the
     line. *priority* is the ``<PRI>`` value (facility * 8 + severity, 0 to 191) when the line
     carries one, else ``None``.
+
+    Deprecated: ``""`` as "no host" in *hostname*; the field becomes ``str | None``, with
+    ``None`` where the log line carries no host. *hostname* reports the host the entry itself
+    carries: a driver never substitutes the device's own name, since a name the driver adds
+    from the device's configuration is not read from the entry, and a reader that needs the
+    device's name has it from the inventory. Until then a driver writes ``""`` where the line
+    carries no host. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     timestamp: str
@@ -95,7 +109,12 @@ class EventLogEntry:
 class ImageSource:
     """Where ``DeviceLifecycle.upgrade_firmware`` and ``stage_image`` fetch the image: its
     *url* and, where the caller wants the transfer verified, the image's *checksum_sha256*
-    (``None`` to skip the check)."""
+    (``None`` to skip the check).
+
+    *checksum_sha256* is 64 hexadecimal digits in either letter case, compared lower-cased;
+    any other text is a caller error (``docs/archetypes/README.md``, "Caller error"), raised
+    before the refusal of a family that verifies no checksum.
+    """
 
     url: str
     checksum_sha256: str | None = None

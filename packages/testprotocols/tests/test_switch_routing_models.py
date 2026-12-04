@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from _helpers import assert_str_value
 
 
@@ -21,6 +22,23 @@ def test_route_origin_and_backcompat() -> None:
         origin=RouteOrigin.STATIC,
     )
     assert e2.origin == "static"
+
+
+def test_route_origin_names_isis_rip_and_aggregate() -> None:
+    from testprotocols.models.wan_edge import RouteOrigin
+
+    assert_str_value(RouteOrigin.ISIS, "isis")
+    assert_str_value(RouteOrigin.RIP, "rip")
+    assert_str_value(RouteOrigin.AGGREGATE, "aggregate")
+    # the released members keep their values
+    assert [m.value for m in RouteOrigin][:6] == [
+        "unknown",
+        "static",
+        "connected",
+        "ospf",
+        "bgp",
+        "local",
+    ]
 
 
 def test_switch_routing_enums() -> None:
@@ -134,3 +152,11 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
     d = InterfaceDhcpConfig("vlan10")
     assert d.pool_start is None
     assert d.pool_end is None
+
+
+@pytest.mark.parametrize("word", ["eigrp", "kernel"])
+def test_route_origin_rejects_an_origin_the_vocabulary_excludes(word: str) -> None:
+    from testprotocols.models.wan_edge import RouteOrigin
+
+    with pytest.raises(ValueError):
+        RouteOrigin(word)

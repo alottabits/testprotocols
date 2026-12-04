@@ -274,6 +274,21 @@ def test_old_reader_matches_new_record_process(entry: dict[str, object]) -> None
     assert (record.pid, record.tty, record.command) == (entry["pid"], entry["tty"], entry["cmd"])
 
 
+def test_process_cpu_time_may_be_unreported() -> None:
+    """``None``: the family prints no CPU time for the process (never ``0``); still required
+    and in its released position; *pid* stays ``int``."""
+    record = ProcessInfo(pid=7, tty=None, cpu_time=None, command="init")
+    assert record.cpu_time is None
+    assert ProcessInfo(1, None, None, "sh").cpu_time is None
+    fields = dataclasses.fields(ProcessInfo)
+    assert [f.name for f in fields] == ["pid", "tty", "cpu_time", "command"]
+    assert fields[2].default is dataclasses.MISSING
+    assert fields[2].default_factory is dataclasses.MISSING
+    hints = get_type_hints(ProcessInfo)
+    assert hints["cpu_time"] == timedelta | None
+    assert hints["pid"] is int
+
+
 def test_process_cpu_time_beyond_a_day_uses_the_ps_day_prefix() -> None:
     # procps TIME is [DD-]hh:mm:ss
     assert _cpu_time("1-02:03:04") == timedelta(days=1, seconds=7384)

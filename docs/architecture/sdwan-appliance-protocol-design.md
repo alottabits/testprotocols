@@ -623,3 +623,29 @@ sample (new, low); `ApplianceVlans.get_dhcp_leases`: a lease table one of five
 reviewed families publishes (new, low); the 2026-06-11 appliance health entry gains an
 update (no uptime duration on any family; a boot time on three). `DeviceInfo.manufacturer` is a harmonisation
 candidate on an existing member and has no entry of its own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+five families; the record above stands as it was verified. P1: `DeviceInfo.manufacturer`
+returns `None` on all five instead of raising; `oui` is read on one family, from the
+controller's device MAC, inferred, after a cited check of the vendor's virtual-product
+names, and is `None` on four, three of which derived it from an address before. P3:
+`Telemetry.boot_time` is filled on three families and `None` on two. P4:
+`VlanConfig.relay_targets` is written in the plane's relay field on all five, which refused
+`RELAY` before, and `RELAY` with no relay targets is a `ValueError` before any request on
+all five; `VlanConfig.interface` is written and read on two families, read on one, and a
+named interface is refused per value on three. Driver-facing text met after alignment:
+`set_active_active_vpn` raises on the three families whose tunnels are always concurrent or
+never (one of them mapped the call to a tunnel-count setting before), `False` is refused per
+value on one and both values are written on one; a NAT rule kind a family binds to exactly
+one uplink refuses `"any"` per value; an `UplinkSelectionRule` match a family cannot express
+is refused per value (two families now check it against the plane's forms before any
+request), and so is a preferred uplink (one family dropped it with a stated loss before); an
+`L7Rule` category match with no counterpart in the family's catalogue is refused per value
+(one family wrote the neutral word before); the per-client `ShapingRule` limit one family
+writes in both directions keeps its stated loss. The appliance drivers elide URLs and
+free text in their error texts as the other sets' drivers do; the redaction of secret
+lines those sets apply is not carried over, since no appliance record field is
+secret-typed (the proposal's Design delta (2026-12-03) (e)). The date in the record's
+"Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
+one (the deprecation register's wording).

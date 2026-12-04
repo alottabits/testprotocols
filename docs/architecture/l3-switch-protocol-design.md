@@ -886,3 +886,43 @@ and `RedundancyGroup.virtual_ip` `""` on three); the 2026-06-14 `Vrf` / multi-VR
 an update (no switch member carries a VRF; the on-box planes address the default one).
 `DeviceInfo.manufacturer`, `RouteOrigin` and `RedundancyRole` are harmonisation candidates
 on existing members and vocabularies and have no entry of their own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer` and
+`serial_number` return `None` where the family publishes no field instead of raising
+(`manufacturer` read on two columns, `None` on five; `serial_number` `None` on one); `oui`
+is six upper-case hexadecimal digits, from the address the vendor calls the base or system
+MAC on four columns and from the controller's device MAC, inferred, on two, and `None` on
+the one column whose only source was an interface address. P5: `RouteOrigin.RIP` is read on
+five columns, `ISIS` on four and `AGGREGATE` on three (P5's evidence counted two: the
+third reads an IS-IS summary route as `AGGREGATE`, under P5's sentence on the origin a
+family's cited reference describes that way). P6: `SpanningTree.get_mode` reads
+`StpMode.OFF` on five columns; one column refuses `set_mode(StpMode.OFF)` per value. P8:
+`SwitchQos.get_trust_mode` is read on five columns and `get_dscp_cos_map` on five; the
+column that maps DSCP to a queue writes the map with its stated loss and refuses the read.
+P2: the column that printed an all-zero router id reports `""`;
+`GatewayRedundancy.set_group` with an empty virtual address writes a group holding none on
+three columns (on one of them only for a new group or one holding no address; a held group
+holding one is refused per value after the read) and is refused per value on three; an empty
+interface is refused per value on five, and the warm-spare column, which holds no interface,
+accepts an empty one and refuses any other per value. Driver-facing text met after
+alignment: `FirstHopSecurity`'s global scope is every VLAN, the column that refused `GLOBAL`
+mapping it with a stated loss; a per-VLAN call without its VLAN is a `ValueError` before any
+request on every column that implements the member (the record's line, "the drivers raise
+`ValueError`", held as verified on the columns with the per-VLAN scope; a switch-wide plane
+refused the scope per value first); `DhcpMode.RELAY` with no relay targets, a pool bound out
+of order or outside a given *network*, and *network* or *gateway* given alone are each a
+`ValueError` before any I/O on the six columns that implement `InterfaceDhcp`;
+`get_interface_dhcp` returns the pool's network and gateway in server mode on those six,
+from the pool's own fields on five and, on the one whose plane serves only the interface's
+own subnet, as that interface's subnet and address (on one of the five a pool written under
+a network other than the interface's is not found by the read, a limit the driver states); a
+group holding several virtual addresses reads back with its first;
+`LinkAggregationGroup.name` is carried as the group's description or as a free name on five
+columns, and on one the plane assigns the group id and the free name is dropped, a stated
+loss; a voice VLAN on a non-access port is refused on four columns and written as given on
+two, where whether the plane applies it there is not established. The 2026-10-23
+`LinkHealthReport.loss_percent` entry this record updated is closed (`GAPS.md`,
+"Implemented", 2026-12-03); its closure names the `RedundancyGroup.virtual_ip` sentinel the
+update recorded.

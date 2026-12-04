@@ -37,6 +37,12 @@ Format: one table row per deprecated item, under its package.
   removal has passed is removed (the item goes, or narrows as its replacement
   says) or carried forward.
 
+The rows 0.13.0 added (earliest removal 2027-04-15) are held to the removal release of the
+rows 0.14.0 adds, the first release 6 months after 0.14.0, and are not removed before it,
+so a consumer pinned below 0.13.0 migrates once
+(`docs/proposals/2026-12-02-harmonisation.md`, "Release and migration"). An earliest
+removal date is not a promise to remove on it.
+
 The design records behind the current rows are in
 `docs/architecture/precise-types-design.md` ("Deprecations").
 
@@ -143,6 +149,11 @@ The design records behind the current rows are in
 | `VpnPeerStatus.uplink` (`""`: not reported) | `str \| None`, `None` not reported (announced) | field | next release | next release + 6 months |
 | `InterfaceDhcpConfig.network` and `gateway` absent in server mode (the pool derived from the interface's address) | the given `network` and `gateway`; at removal both are required in server mode | field | next release | next release + 6 months |
 | `testprotocols.devices.cpe:CpeDevice` (registry key `linux_cpe`) | `testprotocols.devices.cpe_gateway:CpeGatewayDevice`, registry key `cpe_gateway` | class | next release | next release + 6 months |
+| `LinkHealthReport.loss_percent` (`0.0`: no sample), `route_installed` and `sla_compliant` (derived from the uplink's up state where the plane publishes no such flag or verdict) | `float \| None`, `bool \| None`; `None` no sample, or no flag or verdict published (announced) | field | next release | next release + 6 months |
+| `RedundancyGroup.virtual_ip` and `interface` (`""`: none) | `str \| None`; on a read `None` no virtual address or interface, or a pair whose standby member holds none; on a write (`GatewayRedundancy.set_group`) a group holding none where the family can hold one, refused per value elsewhere (announced) | field | next release | next release + 6 months |
+| `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and `tx_discards` (`0`: no counter of that kind) | `int \| None`, default `None`; `None` no counter of that kind (announced) | field | next release | next release + 6 months |
+| `OspfConfig.router_id` (`""`: the device chooses or publishes none) | `str \| None`, `None` the device chooses or publishes none (announced) | field | next release | next release + 6 months |
+| `EventLogEntry.hostname` (`""`: the log line carries no host) | `str \| None`, `None` the log line carries no host; never the device's own name (announced) | field | next release | next release + 6 months |
 
 **testoperations**
 

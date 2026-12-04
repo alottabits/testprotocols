@@ -3,6 +3,7 @@ stored as given. A new driver fills only the typed form of a text field: no warn
 
 from __future__ import annotations
 
+import dataclasses
 import typing
 import warnings
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from testprotocols.models import (
     Connection,
     DhcpOption,
     DhcpOptionType,
+    EventLogEntry,
     FirewallRule,
     FlowMatch,
     HostMatch,
@@ -29,18 +31,22 @@ from testprotocols.models import (
     MeasurementSpec,
     NatInboundAllow,
     NatRule,
+    OspfConfig,
     PortForwardRule,
     PortMapping,
     PortMatch,
     PortRange,
+    PortStatusEntry,
     QosClassifier,
     QosRule,
+    RedundancyGroup,
     RuleAction,
     RuleProtocol,
     SecurityAction,
     SecurityEvent,
     ShapingRule,
     SwitchAclRule,
+    Telemetry,
     ThreatCategory,
     TrafficMatch,
     TrafficSpec,
@@ -179,6 +185,26 @@ def test_released_records_keep_released_positions() -> None:
     assert event.ts == ""
     assert event.category is ThreatCategory.SCAN
     assert qos.match == ""
+
+
+def test_telemetry_built_as_released_reports_no_boot_time() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        positional = Telemetry(12.5, 3.0, 40.0)
+        unreported = Telemetry(None)
+    assert (positional.uptime_seconds, positional.cpu_load_percent) == (12.5, 3.0)
+    assert positional.mem_used_percent == 40.0
+    assert positional.boot_time is None
+    assert unreported.boot_time is None
+
+
+def test_telemetry_boot_time_is_the_last_field() -> None:
+    when = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    telemetry = Telemetry(None, boot_time=when)
+    assert (telemetry.uptime_seconds, telemetry.boot_time) == (None, when)
+    names = [f.name for f in dataclasses.fields(Telemetry)]
+    assert names == ["uptime_seconds", "cpu_load_percent", "mem_used_percent", "boot_time"]
+    assert typing.get_type_hints(Telemetry)["boot_time"] == datetime | None
 
 
 def test_released_defaults_carry_the_released_text() -> None:
@@ -481,3 +507,34 @@ def test_typed_only_managed_appliance_records_build() -> None:
         PortMatch,
         IpRangeMatch,
     )
+
+
+# The fields whose absence sentinel 0.14.0 announces (proposal P2): each keeps its released
+# annotation and default until the removal release; nothing lets a driver return `None`.
+_ANNOUNCED_SENTINEL_FIELDS: list[tuple[type, str, object, object]] = [
+    (LinkHealthReport, "loss_percent", float, dataclasses.MISSING),
+    (LinkHealthReport, "route_installed", bool, dataclasses.MISSING),
+    (LinkHealthReport, "sla_compliant", bool, dataclasses.MISSING),
+    (RedundancyGroup, "virtual_ip", str, dataclasses.MISSING),
+    (RedundancyGroup, "interface", str, dataclasses.MISSING),
+    (PortStatusEntry, "rx_errors", int, 0),
+    (PortStatusEntry, "tx_errors", int, 0),
+    (PortStatusEntry, "rx_discards", int, 0),
+    (PortStatusEntry, "tx_discards", int, 0),
+    (OspfConfig, "router_id", str, dataclasses.MISSING),
+    (EventLogEntry, "hostname", str, dataclasses.MISSING),
+]
+
+
+@pytest.mark.parametrize(
+    ("record", "name", "annotation", "default"),
+    _ANNOUNCED_SENTINEL_FIELDS,
+    ids=[f"{r.__name__}.{n}" for r, n, _, _ in _ANNOUNCED_SENTINEL_FIELDS],
+)
+def test_announced_sentinel_fields_keep_their_released_shape(
+    record: type, name: str, annotation: object, default: object
+) -> None:
+    assert typing.get_type_hints(record)[name] == annotation
+    held = {f.name: f for f in dataclasses.fields(record)}[name]
+    assert held.default == default
+    assert held.default_factory is dataclasses.MISSING

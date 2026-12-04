@@ -964,3 +964,15 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - The archive stays `bytes`, opaque to the contract; a family whose configuration is text hands that text encoded.
 **Migration impact:** `DeviceLifecycle` implementers add `list_images`, `stage_image`, `activate_image`, `rollback_image` (raising `NotSupportedError` where the family has no staged image) and accept the `replace` keyword (CHANGELOG, Breaking).
 **Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes.
+
+---
+
+## 2026-12-03 — `SyslogServer` and `SyslogRole` moved `testprotocols.models.sdwan_appliance` → `testprotocols.models.syslog`
+
+**Signal:** proposal `docs/proposals/2026-12-02-harmonisation.md` P9. `SyslogServer` is the record `SyslogConfig` takes and returns, and archetype classes of all four sets compose `SyslogConfig`, yet the record and its role enum were defined in the SD-WAN appliance model module, which tied a cross-set contract to one archetype's models.
+**Decision:** move — both are defined in the new module `testprotocols.models.syslog` and re-exported, unchanged, from `testprotocols.models.sdwan_appliance` and `testprotocols.models`.
+**Rationale:**
+- `SyslogServer.roles` is a `list[SyslogRole]`, so the two move together and the new module does not depend on the appliance module.
+- The re-exports are the same objects, so every released import, annotation and driver keeps working; no field changes.
+- The port refusal stays on the record; the destination-count refusal stays on `SyslogConfig.set_syslog_servers`.
+**Migration impact:** none. `syslog_config.py` imports the record from the new module; a consumer may keep either import (CHANGELOG, Changed).

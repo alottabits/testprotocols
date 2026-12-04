@@ -56,7 +56,8 @@ class L2Bridge(Protocol):
         ...
 
     def get_bridge(self, name: str) -> BridgeConfig:
-        """Return the bridge *name*; ``stp_mode`` is ``None`` when spanning tree is off.
+        """Return the bridge *name*; ``stp_mode`` is ``StpMode.OFF`` when spanning tree is off
+        and ``None`` where the family does not report it.
 
         Raises ``KeyError`` if no bridge named *name* exists.
         """

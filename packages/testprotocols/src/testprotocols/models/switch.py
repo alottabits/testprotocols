@@ -239,7 +239,23 @@ class StpPortConfig:
 
 @dataclass
 class LinkAggregationGroup:
-    """A link-aggregation group (LAG) by member ports + mode."""
+    """A link-aggregation group (LAG) by member ports + mode.
+
+    *name* is the group's description, a free name: a write addresses the group that
+    carries it, else creates one, the driver choosing its number where the plane numbers
+    groups; where a family's groups carry no description, *name* is the group's identifier.
+    A name in the family's identifier form (a group number, an aggregate interface's name)
+    is also accepted where the family has one; the reference drivers differ in how such a
+    name is resolved (``docs/proposals/2026-12-02-harmonisation.md``, "Design delta
+    (2026-12-03)", (d)), so a test that must hold across families passes a free name and
+    meets the two exceptions below.
+
+    Two exceptions. A family whose plane holds no description for a group, and whose
+    identifier the caller chooses, refuses a name outside its identifier form per value
+    (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane assigns the group
+    id itself and holds no name for a group, a free name is neither refused nor kept: the
+    group is created under the assigned id, and the driver states the loss of the name.
+    """
 
     name: str
     member_ports: list[str]
@@ -344,7 +360,14 @@ class LldpNeighbor:
 
 @dataclass
 class PortStatusEntry:
-    """Observed per-port link state and counters (read-only)."""
+    """Observed per-port link state and counters (read-only).
+
+    Deprecated: ``0`` as "no counter of that kind" in *rx_errors*, *tx_errors*,
+    *rx_discards* and *tx_discards*; the fields become ``int | None`` with the default
+    ``None``, meaning the family publishes no counter of that kind. Until then a family with
+    no such counter fills ``0``, which a reader cannot tell from a count of 0. Removal not
+    before the first release 6 months after the release that deprecates it.
+    """
 
     name: str
     link_state: LinkState

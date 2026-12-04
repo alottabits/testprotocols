@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from testprotocols._compat import deprecated
@@ -42,9 +43,17 @@ class LinkStatus:
 
 
 class RouteOrigin(StrEnum):
-    """How a route was learned. Seeded with the standardized origins; ``ISIS`` /
-    ``RIP`` grow on evidence (see GAPS.md). ``UNKNOWN`` is the back-compat default
-    for callers that do not classify the route."""
+    """How a route was learned. ``UNKNOWN`` is the back-compat default for callers that do
+    not classify the route.
+
+    A member is admitted where families of at least two vendors, in at least two archetype
+    sets, print it, and it names a routing protocol or a route kind, not the source the
+    forwarding table took the route from. ``CONNECTED`` and ``LOCAL`` are route kinds (a
+    route to an attached subnet; a route to an address the device holds). ``AGGREGATE`` is
+    a route the device itself originates as the summary of more specific routes it holds,
+    whatever protocol then advertises it; a driver maps the printed origin its cited
+    reference describes that way.
+    """
 
     UNKNOWN = "unknown"
     STATIC = "static"
@@ -52,11 +61,14 @@ class RouteOrigin(StrEnum):
     OSPF = "ospf"
     BGP = "bgp"
     LOCAL = "local"
+    ISIS = "isis"
+    RIP = "rip"
+    AGGREGATE = "aggregate"
 
 
 @dataclass(frozen=True)
 class Telemetry:
-    """A device's resource telemetry: uptime, CPU load and memory use.
+    """A device's resource telemetry: uptime, CPU load, memory use and boot time.
 
     *uptime_seconds* is the time since the device started, or ``None`` when the device
     reports no uptime (a cloud-managed appliance's management API may not; see
@@ -64,12 +76,19 @@ class Telemetry:
     for an uptime read is ``float | None``). It is required: a driver states ``None``
     rather than leaving it out. *cpu_load_percent* and *mem_used_percent* are ``None``
     when the device does not report them. Each value given is finite and not negative.
+
+    *boot_time* is the time the device last booted, timezone-aware, where the plane
+    publishes one, else ``None``; *uptime_seconds* stays the duration where the plane
+    publishes one. A driver fills whichever the plane gives, and never computes one from the
+    other with its own clock.
+
     Returned by ``Router.read_telemetry``.
     """
 
     uptime_seconds: float | None
     cpu_load_percent: float | None = None
     mem_used_percent: float | None = None
+    boot_time: datetime | None = None
 
 
 @dataclass
@@ -119,6 +138,15 @@ class LinkHealthReport:
     Deprecated: the plain ``str`` form of *state*; the field narrows to
     :class:`~testprotocols.models.UplinkState`. Removal not before the first release 6
     months after the release that deprecates it.
+
+    Deprecated: ``0.0`` as "no sample" in *loss_percent*, and a derived flag in
+    *route_installed* and *sla_compliant* where the plane publishes no such flag or verdict;
+    the fields become ``float | None`` and ``bool | None``, with ``None`` meaning no sample,
+    or no flag or verdict published. Until then ``0.0`` is either a measured loss of 0 or no
+    sample, which a reader cannot tell apart, and a family that publishes no such flag or
+    verdict fills the value it derives from the uplink's up state (which families do so is a
+    stated gap in the SD-WAN appliance design's verification record). Removal not before the
+    first release 6 months after the release that deprecates it.
     """
 
     state: UplinkState | str

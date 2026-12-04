@@ -14,6 +14,10 @@ class GatewayRedundancy(Protocol):
     Normalized to a virtual-IP + role group so VRRP, HSRP, and warm-spare map
     onto one concept. A product with no switch-side FHR raises
     unsupported-capability.
+
+    A group that holds several virtual addresses reads back (``list_groups``,
+    ``get_group``) with its first one in *virtual_ip*: the primary address, where the
+    family names one.
     """
 
     def list_groups(self) -> list[RedundancyGroup]:

@@ -5800,6 +5800,80 @@ charter operations).
   The §8 lists still hold 507 lines and 17 failure outcomes, counted by
   script. No grade, manifest Outcome or placement changes beyond the text of
   row M95; Status stays `verified`.
+- **2026-12-03 — delta: `DeviceInfo` absence and `oui` (harmonisation P1).**
+  The harmonisation proposal (`docs/proposals/2026-12-02-harmonisation.md`,
+  P1) changes two decisions of this design, which stand above as history: §6
+  "Modelling decisions", the `DeviceInfo` paragraph (a property whose field
+  the family does not print raises the unsupported case for `manufacturer`
+  and `serial_number`), and §8, the identity line of the reference-driver
+  outcome (`oui` is `None` on all eight, and nothing is derived from a
+  printed MAC address).
+  - `manufacturer` and `serial_number` are `str | None`, `None` where the
+    family prints no such field, and no member raises for an unprinted field.
+    `manufacturer` is read on three families and `None` on five;
+    `serial_number` is read on all eight, `None` on one family's devices that
+    are not its vendor's own boards.
+  - `oui` is the vendor-assigned identifier, six upper-case hexadecimal
+    digits, by the source order the `DeviceInfo` docstring states: a
+    published OUI field; the address the vendor calls the base, chassis or
+    system MAC; or, only on hardware the vendor itself builds, a burned-in
+    address the family prints as permanent, marked as inferred; never an
+    address an operator or hypervisor can set, and `None` on a virtual
+    platform. As a verification outcome, not a rule of the contract, the
+    reference drivers report an `oui` from an address only where they
+    establish vendor-built hardware (a positive identification, a source
+    that exists only on such hardware, or a documented check of the vendor's
+    virtual-product names); elsewhere they return `None` (the proposal's
+    Design delta (e)).
+  - Outcome on the eight families: the base or chassis address on one; an
+    inferred burned-in source on five, one of them a factory-written address
+    label per slot; `None` on two, for which neither a positive
+    identification of the vendor's hardware nor a documented check of its
+    virtual-product names was found. The proposal's evidence counted three
+    families that print an address their vendor calls base or chassis; its
+    Design delta records the outcome.
+
+  No §2 cell, manifest Outcome or placement changes; Status stays `verified`.
+- **2026-12-03 — delta: the other harmonisation items, as verified (P2, P5,
+  P10 and the rule alignments).** The same proposal and its `feat:` PR change
+  further lines of §8, which stand above as history. Each is a verification
+  outcome on the eight reference drivers, not a new decision of this design.
+  - P10, `DeviceHealth.read_running_processes`: `ProcessInfo.cpu_time` is
+    `timedelta | None`, so a process list that carries no CPU time is read,
+    each row with `None`. Two of the five families recorded above as refusing
+    the member return the list so; three keep refusing. This supersedes those
+    two families' "refused" lines, whose reason was a CPU time the family
+    prints in no published unit or not at all, the "refused before any I/O
+    on" five sentence of the shared outcome and, in the 2026-12-01
+    verification entry, the list of ten ✗ cells with its counts: of those
+    ten, the five `DeviceInfo.manufacturer` cells return `None` (the delta
+    above) and two of the five `read_running_processes` cells return the
+    list.
+  - P5, `RoutingRead`: `RouteOrigin.RIP` is read on all eight families,
+    `ISIS` on six and `AGGREGATE` on three (P5's evidence counted two:
+    the third reads an IS-IS summary route as `AGGREGATE`, under P5's
+    sentence on the origin a family's cited reference describes that
+    way). The eight per-family lines that
+    list RIP or IS-IS among the origins "read as UNKNOWN" are superseded for
+    those origins; an origin with no member still reads `UNKNOWN`, the loss
+    stated.
+  - P2, the sentinel fields: `EventLogEntry.hostname` is `""` on the four
+    families whose log line carries no host, where the driver gave the
+    device's configured host name before; a redundancy group holding several
+    virtual addresses reads back with its first, one family's driver aligned
+    to it; one family states the loss in its discard counters,
+    which it fills from the drops its interface read prints.
+    `GatewayRedundancy.set_group` with no virtual address writes a group
+    holding none on two families and is refused per value on six.
+  - Rule alignments: `DhcpMode.RELAY` with no relay targets is a `ValueError`
+    before any request on all eight; `SyslogConfig.set_syslog_servers` refuses a list past the
+    family's stated maximum per value, before any request, on the one family
+    that states one; `LinkAggregationGroup.name` is the group's description
+    on six families and its identifier on the two whose groups carry none
+    (the proposal's Design delta (d)); every argument-only check precedes
+    any request (the proposal's Design delta (e)).
+
+  No manifest Outcome or placement changes; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
