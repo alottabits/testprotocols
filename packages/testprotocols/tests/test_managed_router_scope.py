@@ -250,3 +250,93 @@ def test_p6_p7_p12_member_sentences() -> None:
     assert "the routes of every instance, each tagged with its ``vrf``" in _doc(
         StaticRoutes.list_static_routes
     )
+
+
+def test_p8_group_status() -> None:
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+    from testprotocols.models import RedundancyGroupStatus as status_export
+    from testprotocols.models import RedundancyState as state_export
+    from testprotocols.models.switch_routing import RedundancyGroupStatus, RedundancyState
+
+    assert state_export is RedundancyState and status_export is RedundancyGroupStatus
+    assert [(m.name, m.value) for m in RedundancyState] == [
+        ("ACTIVE", "active"),
+        ("STANDBY", "standby"),
+        ("INIT", "init"),
+        ("UNKNOWN", "unknown"),
+    ]
+    for member in RedundancyState:
+        assert_str_value(member, member.value)
+    assert _frozen(RedundancyGroupStatus) and _fields(RedundancyGroupStatus) == [
+        ("state", "RedundancyState", M),
+        ("active_address", "str | None", M),
+    ]
+    assert protocol_attrs(GatewayRedundancy) == {
+        "list_groups",
+        "get_group",
+        "set_group",
+        "get_group_status",
+    }
+    sig = inspect.signature(GatewayRedundancy.get_group_status)
+    assert list(sig.parameters) == ["self", "group_id"]
+    assert sig.return_annotation == "RedundancyGroupStatus"
+    doc = _doc(GatewayRedundancy.get_group_status)
+    for phrase in (
+        "Keyed as ``get_group``",
+        "Raises ``KeyError`` if the group is absent",
+        "the interface address of the member that is active now",
+        "this member's own when it is the active one",
+        "``None`` where the family does not print it",
+        "The priority and preemption in use are not read",
+        "No member forces a failover",
+        "``set_group`` with the roles changed",
+        "the group's interface set administratively down",
+    ):
+        assert phrase in doc, phrase
+    status_doc = _doc(RedundancyGroupStatus)
+    for phrase in (
+        "Observed state of one redundancy group",
+        "*state* is this member's state in the group",
+        "``None`` where the family does not print it",
+    ):
+        assert phrase in status_doc, phrase
+
+
+def test_p9_class_counters() -> None:
+    from testprotocols.models import ClassCounters as export
+    from testprotocols.models.router import ClassCounters
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    assert export is ClassCounters
+    assert _frozen(ClassCounters) and _fields(ClassCounters) == [
+        ("class_name", "str", M),
+        ("direction", "AclDirection", M),
+        ("matched_packets", "int | None", M),
+        ("matched_bytes", "int | None", M),
+        ("dropped_packets", "int | None", M),
+        ("dropped_bytes", "int | None", M),
+    ]
+    assert "get_class_counters" in protocol_attrs(TrafficShaping)
+    sig = inspect.signature(TrafficShaping.get_class_counters)
+    assert list(sig.parameters) == ["self", "uplink"]
+    assert sig.return_annotation == "list[ClassCounters]"
+    doc = _doc(TrafficShaping.get_class_counters)
+    for phrase in (
+        "One record per class and direction the family counts",
+        "the family's default class is not reported",
+        "the traffic classified into the class, dropped traffic included",
+        "everything the class discarded, by queue or by policer",
+        "A counter the family does not publish is ``None``",
+        "reports the queue's counters under the class the queue serves, and its driver states that",
+        "No member clears the counters: a test reads twice and subtracts",
+        "A family with no per-class counter refuses the member",
+    ):
+        assert phrase in doc, phrase
+    record = _doc(ClassCounters)
+    assert "``AclDirection``" in record  # note N4
+    for phrase in (
+        "*class_name* is the ``ShapingRule.name``",
+        "*direction* is ``INGRESS`` or ``EGRESS`` on the uplink",
+        "``None`` where the family does not publish it",
+    ):
+        assert phrase in record, phrase

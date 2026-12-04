@@ -1119,6 +1119,39 @@ record (2026-10-24)", findings).
   kind that cannot hold one refuses a non-empty tuple per value. IPv6 addresses stay with the
   2026-12-02 IPv6 entry. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P6.
 
+- **2026-12-04 — outbound source NAT (overload / PAT) on `NatRules`** (deferred 2026-12-04):
+  trigger fired — the approved managed-router request, intent I21, and its proposal. Landed as
+  `NatRules.set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` (`uplink`, the
+  key; `source_cidrs`; `translated_address`, `None` the uplink's own), ports always rewritten;
+  the one home is `NatRules`: on a device whose `NatRules` writes outbound rules,
+  `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P1.
+
+- **2026-12-04 — NAT translation read** (deferred 2026-12-04, from the per-class shaping
+  counters, NAT translation read, tunnel reset entry): trigger fired — the approved
+  managed-router request, intent I21, and its proposal. Landed as the typed read
+  `NatRules.get_translations() -> list[NatTranslation]`, dynamic and static translations,
+  `inside_address` always the inside host; no clear. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
+
+- **2026-09-28 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I9, and its proposal. Landed as
+  `GatewayRedundancy.get_group_status(group_id) -> RedundancyGroupStatus` (`state`, a
+  `RedundancyState`; `active_address`, the interface address of the member active now, `None`
+  where the family does not print it), keyed as `get_group`; a separate read record, not a
+  field on `RedundancyGroup`. No forced-failover member: a test forces one with `set_group` or
+  the group's interface set administratively down. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P8.
+
+- **2026-12-04 — per-class shaping counters** (deferred 2026-12-04, from the per-class shaping
+  counters, NAT translation read, tunnel reset entry): trigger fired — the approved
+  managed-router request, intent I12, and its proposal. Landed as the typed read
+  `TrafficShaping.get_class_counters(uplink) -> list[ClassCounters]`, one record per class and
+  direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
+  `dropped_bytes`, each `None` where unpublished); no clear, a test reads twice and subtracts;
+  a family with no per-class counter refuses the member. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1606,18 +1639,6 @@ proposed").
 
 ---
 
-## 2026-09-28 — first-hop redundancy operational state [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M47.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I9): the request asks for the live state of a redundancy group and a forced failover. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** `GatewayRedundancy` is configuration-only today, and the read has no proposal yet.
-**Design notes (when picked up):**
-- Which member is active per group, as an `extend` or a defaulted field on `RedundancyGroup`.
-- The forced failover is the `GatewayRedundancyWhiteBox` candidate (LEVELS.md open candidates).
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M47.
-
----
-
 ## 2026-10-06 — factory-reset scopes beyond the configuration erase [priority: low]
 
 **Signal:** `DeviceLifecycle.factory_reset` erases the configuration and keeps the software
@@ -1878,28 +1899,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ---
 
-## 2026-12-04 — outbound source NAT (overload / PAT) on `NatRules` [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I21) asks for outbound NAT. `NatRules` holds three lists (1:1, 1:Many and port forwards), and each serves an inbound mapping only; the managed-router design names source/overload NAT as one of the three NAT outcomes (`docs/architecture/managed-router-protocol-design.md` §6, "NAT").
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new member or record is a contract addition, with a proposal of its own.
-**Design notes (when picked up):**
-- An outbound rule names the inside source (a network or an interface) and the outside uplink; `OneToManyNatRule` carries no inside network.
-- The zone masquerade setting of `FirewallZones.set_zone_defaults` is another form of the same outcome; the proposal decides one home.
-**Cross-references:** `nat_rules.py`, `models/sdwan_appliance.py` (`OneToManyNatRule`), `firewall_zones.py`.
-
----
-
 ## 2026-12-04 — per-class shaping counters, NAT translation read, tunnel reset [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters (intent I12), reading NAT translations (intent I21), and resetting a tunnel, its security associations (intent I26). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates). `TrafficShaping` returns configuration only, so a shaping policy cannot be verified from the device.
+**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters (intent I12), reading NAT translations (intent I21), and resetting a tunnel, its security associations (intent I26). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates).
+**Update (2026-12-04, the managed-router scope proposal):** the per-class counters (P9) and the NAT translation read (P2) have landed and moved to `## Implemented`; the tunnel reset (P10) stays open here until it lands.
 **Trigger to act:** met: the request is the signal. Each waits for its proposal, not for demand.
-**Out of scope right now because:** only `BgpWhiteBox.reset_session` was seeded with the archetype; each of the three is a contract addition.
+**Out of scope right now because:** only `BgpWhiteBox.reset_session` was seeded with the archetype; the tunnel reset is a contract addition.
 **Design notes (when picked up):**
-- Per-class counters: a typed read (packets and bytes passed and dropped per class) is preferred to a raw dump, since a test asserts on the numbers.
-- NAT translations: a typed read of the translation table, and a clear, on the NAT white-box candidate.
 - Tunnel reset: `clear_security_associations(peer)` on the `SiteToSiteVpn` white-box candidate, or a member beside `Bgp.reset_session` in form.
-**Cross-references:** `LEVELS.md` (open candidates: `TrafficShapingWhiteBox`, the NAT white-box, `SiteToSiteVpnWhiteBox`); `traffic_shaping.py`, `nat_rules.py`, `site_to_site_vpn.py`.
+**Cross-references:** `LEVELS.md` (open candidate: `SiteToSiteVpnWhiteBox`); `site_to_site_vpn.py`.
 
 ---
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from testprotocols.models.sdwan_appliance import RuleProtocol
+from testprotocols.models.switch import AclDirection
 
 
 @dataclass(frozen=True)
@@ -38,3 +39,24 @@ class NatTranslation:
     translated_port: int | None
     destination_address: str | None  # the remote end; None where the entry has none
     destination_port: int | None
+
+
+@dataclass(frozen=True)
+class ClassCounters:
+    """One shaping class's counters in one direction, as ``TrafficShaping.get_class_counters``
+    reads them.
+
+    *class_name* is the ``ShapingRule.name``, as ``get_shaping_rules`` reports it.
+    *direction* is ``INGRESS`` or ``EGRESS`` on the uplink: the type is ``AclDirection``,
+    reused for its two values; its name is the access list's. *matched* counts the traffic
+    classified into the class, dropped traffic included; *dropped* is everything the class
+    discarded, by queue or by policer. Each counter is ``None`` where the family does not
+    publish it.
+    """
+
+    class_name: str  # ShapingRule.name, as get_shaping_rules reports it
+    direction: AclDirection  # INGRESS or EGRESS on the uplink
+    matched_packets: int | None
+    matched_bytes: int | None
+    dropped_packets: int | None
+    dropped_bytes: int | None

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.switch_routing import RedundancyGroup
+from testprotocols.models.switch_routing import RedundancyGroup, RedundancyGroupStatus
 
 
 @runtime_checkable
@@ -34,5 +34,20 @@ class GatewayRedundancy(Protocol):
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found group ``group.group_id`` (absent if it was absent) where the family
         commits atomically, otherwise the steps applied before the rejection.
+        """
+        ...
+
+    def get_group_status(self, group_id: int) -> RedundancyGroupStatus:
+        """Return the observed state of the redundancy group *group_id*: this member's state
+        and the member that is active now.
+
+        Keyed as ``get_group``. Raises ``KeyError`` if the group is absent. *active_address*
+        is the interface address of the member that is active now: this member's own when it
+        is the active one, and ``None`` where the family does not print it.
+
+        The priority and preemption in use are not read: ``RedundancyGroup`` sets neither.
+        No member forces a failover: a test forces one with the existing writes,
+        ``set_group`` with the roles changed, or the group's interface set administratively
+        down.
         """
         ...

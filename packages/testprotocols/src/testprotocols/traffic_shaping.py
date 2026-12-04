@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
+from testprotocols.models.router import ClassCounters
 from testprotocols.models.sdwan_appliance import BandwidthLimit, ShapingRule
 
 
@@ -115,4 +116,20 @@ class TrafficShaping(Protocol):
 
     def get_shaping_rules(self) -> list[ShapingRule]:
         """Return the shaping rules in evaluation order."""
+        ...
+
+    def get_class_counters(self, uplink: str) -> list[ClassCounters]:
+        """Return the per-class counters on the named WAN *uplink*.
+
+        One record per class and direction the family counts; the family's default class is
+        not reported. *matched* counts the traffic classified into the class, dropped traffic
+        included; *dropped* is everything the class discarded, by queue or by policer. A
+        counter the family does not publish is ``None``; a record that is mostly ``None`` is
+        accepted, and a test that needs the missing counter skips there.
+
+        A family that counts per queue reports the queue's counters under the class the queue
+        serves, and its driver states that. No member clears the counters: a test reads twice
+        and subtracts. A family with no per-class counter refuses the member
+        (``NotSupportedError``).
+        """
         ...

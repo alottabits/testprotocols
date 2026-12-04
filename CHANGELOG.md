@@ -251,6 +251,18 @@ their tags and PR history.
   keyword to it raises `TypeError`. Migration: add the four keywords, and raise
   `NotSupportedError` for a non-default value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
+  new mandatory member: the observed state of one redundancy group as a
+  `RedundancyGroupStatus`, keyed as `get_group` (`KeyError` if absent): this member's
+  `RedundancyState` and the interface address of the member active now. Migration: implement
+  it, or the stub `raise NotSupportedError("redundancy group status")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
+  mandatory member: per shaping class and direction on an uplink, the matched and dropped
+  packets and bytes as `ClassCounters` records, `None` for a counter the family does not
+  publish. Migration: implement it, or the stub
+  `raise NotSupportedError("per-class counters")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 
 #### Added
 
@@ -456,6 +468,15 @@ their tags and PR history.
   probe is unreachable. Migration: a driver that does not yet implement the field refuses a
   non-default value per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
+- **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
+  in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
+  `STANDBY`, `INIT`, `UNKNOWN`), and one group's observed `state` and `active_address`, frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+- **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
+  shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
+  `matched_bytes`, `dropped_packets`, `dropped_bytes`), frozen; `direction` reuses
+  `AclDirection` for its two values.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 
 #### Changed
 

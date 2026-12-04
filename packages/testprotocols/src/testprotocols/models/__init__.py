@@ -114,7 +114,7 @@ from testprotocols.models.radius import (
     RadiusUser,
     ServiceStatus,
 )
-from testprotocols.models.router import NatTranslation, OutboundNatRule
+from testprotocols.models.router import ClassCounters, NatTranslation, OutboundNatRule
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
     ApplicationMatch,
@@ -217,7 +217,9 @@ from testprotocols.models.switch_routing import (
     OspfNeighborStatus,
     OspfVersion,
     RedundancyGroup,
+    RedundancyGroupStatus,
     RedundancyRole,
+    RedundancyState,
     RoutedInterface,
 )
 from testprotocols.models.syslog import SyslogRole, SyslogServer
@@ -309,6 +311,7 @@ __all__ = [
     "CategoryMatch",
     "Chain",
     "ChannelWidth",
+    "ClassCounters",
     # firewall
     "Connection",
     "ConntrackStats",
@@ -446,7 +449,9 @@ __all__ = [
     "RadiusSession",
     "RadiusUser",
     "RedundancyGroup",
+    "RedundancyGroupStatus",
     "RedundancyRole",
+    "RedundancyState",
     "ReplayResult",
     "ReservedRange",
     "RouteEntry",

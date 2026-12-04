@@ -31,7 +31,9 @@ __all__ = [
     "OspfNeighborStatus",
     "OspfVersion",
     "RedundancyGroup",
+    "RedundancyGroupStatus",
     "RedundancyRole",
+    "RedundancyState",
     "ReservedRange",
     "RouteOrigin",
     "RoutedInterface",
@@ -231,3 +233,27 @@ class RedundancyGroup:
     virtual_ip: str
     role: RedundancyRole
     interface: str
+
+
+class RedundancyState(StrEnum):
+    """This member's state in a redundancy group, as ``GatewayRedundancy.get_group_status``
+    reads it."""
+
+    ACTIVE = "active"  # this member answers for the virtual address
+    STANDBY = "standby"  # it backs the active member up
+    INIT = "init"  # any state before active or standby (starting, interface down)
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class RedundancyGroupStatus:
+    """Observed state of one redundancy group (read-only).
+
+    *state* is this member's state in the group now; ``RedundancyGroup.role`` is the
+    configured side. *active_address* is the interface address of the member that is active
+    now: this member's own when it is the active one, ``None`` where the family does not
+    print it.
+    """
+
+    state: RedundancyState
+    active_address: str | None  # the address of the member that is active now
