@@ -11,11 +11,9 @@
 
 The managed-router archetype first ships in 0.14.0. About a third of the needs in its
 approved request are unserved on `main`. Some were deferred "until a test needs it",
-although the request asks for them. Some were mapped onto members that do not deliver them:
-`NatRules` holds inbound mappings only, `Ospf` and `GatewayRedundancy` read configuration
-only, `TrafficShaping` returns no counter. This proposal closes them before the first
-release, when an addition to the router's own capabilities costs no released driver
-anything, and while the unreleased `WanConnection` can still be split for free.
+although the request asks for them. Some were mapped onto members that do not deliver
+them. This proposal closes them before the first release, when an addition to the
+router's own capabilities costs no released driver anything.
 
 The principles, set by the maintainer on 2026-12-04:
 
@@ -28,10 +26,9 @@ The principles, set by the maintainer on 2026-12-04:
   value (`docs/archetypes/README.md`, "Per-value refusal"), never dropped. A read never
   invents: a field the family does not publish is `None`.
 
-There are 20 items. P1 to P11 add to existing capabilities, P12 to P17 are new core
-capabilities of `ManagedRouterDevice`, P18 to P20 are optional access tiers. Where an
-addition lands on a capability a released archetype also composes, **Affected** states the
-cost. Every item lands in 0.14.0.
+P1 to P11 add to existing capabilities, P12 to P17 are new core capabilities of
+`ManagedRouterDevice`, P18 to P20 are optional access tiers. Where an addition lands on a
+capability a released archetype also composes, **Affected** states the cost.
 
 Evidence is the vendors' published documentation for the eight ratified families of the
 managed-router design (`docs/architecture/managed-router-protocol-design.md`, section 1),
@@ -39,7 +36,8 @@ graded per family: *documented*, *partly* (the feature is documented, but a read
 or an action the shape uses was not found) or *not supported*. The *trigger families* are
 the three the design names. New records are frozen dataclasses in a new module
 `testprotocols.models.router`, except those placed beside the record they extend; each new
-protocol has a module named after it.
+protocol is `@runtime_checkable` and has a module named after it. A read-only item has no
+**Verification** paragraph: there is nothing to confirm.
 
 ## Items
 
@@ -56,18 +54,18 @@ router family only.
 ```python
 @dataclass(frozen=True)
 class OutboundNatRule:
-    name: str                               # the rule's handle
-    uplink: str                             # the WAN interface traffic leaves through
+    uplink: str                             # the WAN interface traffic leaves through; the key
     source_cidrs: tuple[str, ...] = ()      # inside sources translated; () = every inside source
     translated_address: str | None = None   # None = the uplink's own address; else one public address
 
 def set_outbound_rules(self, rules: list[OutboundNatRule]) -> None: ...
 def get_outbound_rules(self) -> list[OutboundNatRule]: ...
 ```
-
-Replace semantics, an unordered read and the failure-outcome sentence, as the three
-sibling lists. Port overload always; `translated_address` is a pool of one; no `"any"`
-uplink. A family refuses per value a non-empty `source_cidrs` it cannot narrow to, or a
+One rule per uplink, keyed by `uplink`; `set_outbound_rules` replaces the set, with an
+unordered read and the failure-outcome sentence of the three sibling lists. Port overload
+always; `translated_address` is a pool of one; no `"any"` uplink. How a family expresses
+the source limit (an access list the driver creates, a field of the rule) is the driver's
+concern. A family refuses per value a non-empty `source_cidrs` it cannot narrow to, or a
 `None` address where it cannot use the uplink's own; a family with no source NAT on its
 plane refuses both members. The router family that writes source NAT through the zone
 `masquerade` flag moves to this member; the flag stays for the CPE gateway.
@@ -114,7 +112,6 @@ class NatTranslation:
 
 def get_translations(self) -> list[NatTranslation]: ...
 ```
-
 An operational read of every entry the family's table holds at the time of the call.
 `RuleProtocol.ANY` is never reported; a port is `None` for a protocol without ports. No
 clear member: the clear is all-sessions on several families and disturbs other traffic. A
@@ -137,8 +134,6 @@ address and port); OneOS6 `show ip nat sessions`; Junos OS and FortiOS have no s
 table and read the session table filtered to NAT (`show security flow session nat`,
 `diagnose sys session list`). Partly: RouterOS, connection-tracking rows with original and
 reply tuples.
-
-**Verification**: a read-only member; nothing to confirm.
 
 ### P3 — capability protocol `Ospf`: neighbour state read
 
@@ -165,7 +160,6 @@ class OspfNeighborStatus:
 
 def get_ospf_neighbors(self) -> list[OspfNeighborStatus]: ...
 ```
-
 A family that prints the state with a designated-router role reports the state alone.
 `address`, `interface` and `uptime_seconds` are each `None` where the family does not print
 them. A family with no neighbour read refuses the member.
@@ -187,40 +181,35 @@ FortiOS `get router info ospf neighbor` (no uptime); RouterOS `/routing/ospf/nei
 interface). Partly: OneOS6, a trigger family: `show ip ospf neighbor [detail]` is
 documented, its output fields are not printed in the reference.
 
-**Verification**: a read-only member.
-
-### P4 — model `BgpPeerStatus`: uptime and transition count
+### P4 — model `BgpPeerStatus.uptime_seconds`
 
 **Item**: `P4`, model (`BgpPeerStatus`, released, read-only).
 
 **Need**: `BgpWhiteBox.reset_session` cannot be confirmed: a session that returns fast
 reads `ESTABLISHED` before and after (`GAPS.md`, 2026-10-06).
 
-**Proposed design**: two defaulted fields after `prefixes_received`:
+**Proposed design**: one defaulted field after `prefixes_received`:
 ```python
-uptime_seconds: int | None = None            # time in the current state
-established_transitions: int | None = None   # times the session reached or left established
+uptime_seconds: int | None = None   # time in the current session state
 ```
-
-`established_transitions` is the family's own count, as the family counts it: a test
-asserts that it moved, never on its value. Each is `None` where the family publishes none.
+`None` where the family publishes none. No transition counter (see "Out of scope").
 
 **Mechanism**: defaulted field
 A read-only record: released drivers compile unchanged.
 
 **Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`.
-Uptime is published on 8 of 8 families, a count on 6.
+Published on 8 of 8 families.
 
 **Affected**: every archetype that composes `Bgp` (the router, the SD-WAN appliance and
 twin, `L3SwitchRouted`). No driver must change.
 
-**Neutrality evidence**: IOS-XE, FortiOS and OneOS6 print "up for" and "Connections
-established N; dropped N" per neighbour; VRP "Up for" and "BGP Peer Up count"; Junos OS
-`Flaps` and `Last Up/Dwn`; SR OS `Up/Down` and `Num of Flaps`. Partly: Comware 7 (`Up/Down`,
-no counter) and RouterOS (session `uptime`, no counter).
+**Neutrality evidence**: IOS-XE, FortiOS and OneOS6 print "up for" per neighbour; VRP "Up
+for"; Junos OS `Last Up/Dwn`; SR OS, Comware 7 an `Up/Down` column; RouterOS the session's
+`uptime`. A count of resets or flaps is printed on six of them, under differing
+definitions, and on neither Comware 7 nor RouterOS.
 
-**Verification**: read-only fields. They are the observation that confirms the
-`reset_session` lever: an uptime lower than the time since the call, or a count that moved.
+**Verification**: a read-only field. It is the observation that confirms the
+`reset_session` lever: the uptime has restarted.
 
 ### P5 — capability protocol `NetworkProbe`: ping size, source and don't-fragment
 
@@ -238,9 +227,9 @@ def icmp_can_reach(
     dont_fragment: bool = False,
 ) -> bool: ...
 ```
-
 `size` has one meaning, the length of the IP packet; a driver converts it to the form its
-plane takes, and `None` is the family's default. A family that cannot set one of the three
+plane takes, and marks the conversion `inferred:` where the vendor does not state the
+plane's size semantics. `None` is the family's default. A family that cannot set one of the three
 refuses that value per value: a `size` it cannot convert exactly, a `source` given as an
 interface where it takes an address only, `dont_fragment=True` where it has no such option.
 
@@ -254,14 +243,8 @@ member with a result record would break `isinstance` for every released driver.
 **Affected**: `ManagedRouterDevice`, and four released archetypes (LAN client, measurement
 client, WAN server, CPE). *Breaking for driver authors*: a released driver still passes
 `isinstance`, but a call that passes a new keyword to it raises `TypeError`. Migration: add
-the three keywords and, where they are not implemented, refuse a non-default value:
-
-```python
-if size is not None or source is not None or dont_fragment:
-    raise NotSupportedError("ping size, source or don't-fragment")
-```
-
-`testoperations.waiting.await_reachability` passes none of the three and is unchanged.
+the three keywords and, where they are not implemented, raise `NotSupportedError` for a
+non-default value. `testoperations.waiting.await_reachability` passes none of the three.
 
 **Neutrality evidence**: IOS-XE `ping … size <n> df-bit source <address | interface>` (size
 is the whole datagram, inferred from the vendor's own trace); VRP and Comware 7 `ping -s
@@ -283,7 +266,6 @@ the payload (inferred); RouterOS, `size` is the IP packet (inferred), API names 
 ```python
 secondary_addresses: tuple[str, ...] = ()   # each "address/prefix-length"
 ```
-
 `ip_address` and `subnet` stay the primary. A write (`RoutedInterfaces.set_interface`)
 replaces the set; the read reports it in no particular order. A family or interface kind
 that cannot hold one refuses a non-empty tuple per value. On a family whose addresses are
@@ -317,7 +299,6 @@ served (`RouteEntry.vrf`); the write record has no instance.
 ```python
 vrf: str | None = None   # the routing instance; None = the default table
 ```
-
 The vocabulary is that of `RouteEntry.vrf`. The instance must exist: this member does not
 create it. A family that cannot write a route into an instance refuses a non-`None` value
 per value. `name` stays the one handle across instances, so `remove_static_route(name)` is
@@ -365,7 +346,6 @@ class RedundancyGroupStatus:
 
 def get_group_status(self, group_id: int) -> RedundancyGroupStatus: ...
 ```
-
 Keyed as `get_group`; `KeyError` if the group is absent. Each optional field is `None`
 where the family does not print it. No forced-failover member: a test forces a failover
 with existing writes (`set_group` with the roles changed, or the group's interface set
@@ -389,8 +369,6 @@ Comware 7 `display vrrp verbose`; OneOS6 `show vrrp interface <if>`. Partly: For
 router info vrrp` and RouterOS `/interface vrrp` print state, priority and preemption but
 no current master. A forced-switchover command is documented on one family only.
 
-**Verification**: a read-only member, and the read that shows a failover took place.
-
 ### P9 — capability protocol `TrafficShaping`: per-class counters
 
 **Item**: `P9`, capability protocol (`TrafficShaping`, released) and model.
@@ -412,7 +390,6 @@ class ClassCounters:
 
 def get_class_counters(self, uplink: str) -> list[ClassCounters]: ...
 ```
-
 One record per class and direction the family counts. A counter the family does not
 publish is `None`. A family that counts per queue reports the queue's counters under the
 class the queue serves, and its driver states that. No clear member: a test reads twice
@@ -437,8 +414,6 @@ enable` on the policy); Junos OS `show interfaces queue` (per egress queue); Rou
 output]`. Partly: SR OS (per queue, no match counter); Comware 7 (`Matched` only, drops
 where the class polices); FortiOS (per class id, egress only, no match counter).
 
-**Verification**: a read-only member.
-
 ### P10 — WhiteBox extension `SiteToSiteVpnWhiteBox.reset_tunnel`, and `VpnPeerStatus.uptime_seconds`
 
 **Item**: `P10`, WhiteBox extension (of `SiteToSiteVpn`, released) and model.
@@ -448,21 +423,18 @@ exists; no reset does, and a tunnel that returns fast reads `REACHABLE` before a
 
 **Proposed design**:
 ```python
-@runtime_checkable
 class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
     def reset_tunnel(self, peer: str) -> None: ...
 ```
-
 and one defaulted field on `VpnPeerStatus`, after `uplink`:
 
 ```python
 uptime_seconds: int | None = None   # time the tunnel to this peer has been up
 ```
-
 `reset_tunnel` tears down the tunnel to *peer* (its name as `get_vpn_peers` reports it);
 it re-establishes on its own. `KeyError` if *peer* is not a known peer. A family that can
 only reset every peer at once refuses the member. `uptime_seconds` is `None` where the
-family prints no uptime; a driver never computes one from a remaining lifetime. The name
+family prints only a remaining lifetime; a driver never computes an uptime from one. The name
 is not the design's `clear_security_associations`: on three families the peer object is
 not a security association.
 
@@ -545,9 +517,7 @@ class ProbeState:
     reachable: bool | None         # None = no result yet
     rtt_ms: float | None
     loss_percent: float | None
-    last_change: datetime | None   # when reachable last changed; timezone-aware
 
-@runtime_checkable
 class ReachabilityProbe(Protocol):
     def set_probe(self, probe: ProbeConfig) -> None: ...
     def get_probe(self, name: str) -> ProbeConfig: ...
@@ -555,10 +525,10 @@ class ReachabilityProbe(Protocol):
     def remove_probe(self, name: str) -> None: ...
     def get_probe_state(self, name: str) -> ProbeState: ...
 ```
-
 `set_probe` creates or replaces the probe `probe.name` and leaves it running until
 removed; the other three keyed members raise `KeyError` for an unknown name. A value the
-family cannot hold is refused per value; a state field it does not publish is `None`.
+family cannot hold is refused per value; a state field it does not publish is `None`. No
+time of the last change: some families print a time, some an elapsed duration.
 **No route or track binding** in this release: it differs on every family. A probe changes
 no forwarding, and the decision it would drive is observed through `RoutingRead`. The
 state does not reuse `PathMetrics`, as the design note proposed: its `jitter_ms` and
@@ -599,19 +569,18 @@ class FlowExportConfig:
     collector_address: str
     collector_port: int                  # required: the class has no single standard port
     protocol: FlowExportProtocol
-    interfaces: tuple[str, ...]          # the interfaces whose traffic is exported
+    interfaces: tuple[str, ...]          # interfaces whose received traffic is exported
     source: str | None = None            # the interface or address export packets leave from
     sampling_rate: int | None = None     # one packet in N; None = the family's default
 
-@runtime_checkable
 class FlowExport(Protocol):
     def set_flow_export(self, config: FlowExportConfig | None) -> None: ...
     def get_flow_export(self) -> FlowExportConfig | None: ...
 ```
-
 One collector. `set_flow_export(None)` removes the export, and the read is `None` when
-none is configured. A family refuses per value a protocol it does not export, a sampling
-rate it cannot set, and a subset of interfaces where it exports for all. The protocol is a
+none is configured. `interfaces` are the interfaces whose received (ingress) traffic is
+exported. A family that exports one protocol only refuses the others per value, as it
+does a sampling rate it cannot set and a subset of interfaces where it exports for all. The protocol is a
 field, where the design note called it a driver detail: the test decodes what it
 captures, and the families export different versions. No flow-cache read.
 
@@ -650,12 +619,10 @@ class PortLinkConfig:
     speed_mbps: int | None = None    # None = not restricted
     duplex: Duplex | None = None     # FULL or HALF; None = not restricted
 
-@runtime_checkable
 class PortLink(Protocol):
     def set_port_link(self, port: str, config: PortLinkConfig) -> None: ...
     def get_port_link(self, port: str) -> PortLinkConfig: ...
 ```
-
 *port* is a port name as `PortStatus` lists it; `KeyError` if absent. With
 `auto_negotiate=True`, both values `None` negotiates freely and a set value is the only one
 advertised. `auto_negotiate=False` forces the port to the speed and duplex given; both are
@@ -700,11 +667,9 @@ class ControlPlaneClassCounters:
     passed_packets: int | None
     dropped_packets: int | None
 
-@runtime_checkable
 class ControlPlaneProtection(Protocol):
     def get_control_plane_counters(self) -> list[ControlPlaneClassCounters]: ...
 ```
-
 `class_name` is the device's own word, an open value: the classes are fixed packet types
 on some families and user-defined on others. A counter the family does not publish is
 `None`; a family with no control-plane counter refuses the member. **No write**: the
@@ -730,13 +695,11 @@ Comware 7 `display qos policy control-plane` (green and red packets per class); 
 anomaly thresholds, no drop counter per class); RouterOS (firewall `input` rules with rate
 matchers, packets per rule).
 
-**Verification**: a read-only member.
-
 ### P16 — capability protocol `ManagementServices`
 
-**Item**: `P16`, capability protocol (new), core.
+**Item**: `P16`, capability protocol (new), core. Read only.
 
-**Need**: A test reads which management services the device runs and disables unused ones.
+**Need**: A posture test reads which management services the device runs.
 
 **Proposed design**:
 ```python
@@ -750,25 +713,21 @@ class ManagementServiceState:
     service: ManagementService
     enabled: bool
 
-@runtime_checkable
 class ManagementServices(Protocol):
     def list_services(self) -> list[ManagementServiceState]: ...
-    def set_service_enabled(self, service: ManagementService, enabled: bool) -> None: ...
 ```
-
-`list_services` lists the services the family has; a service it lacks is absent, and
-`set_service_enabled` refuses it per value. A driver refuses, before any write, to disable
-the service its own session uses. Out: password hashing, banners, timeouts and stored
-secrets, which stay verified from the test host. This is not the `ManagementAccess` bundle
-the design declined: one concern, a service on or off.
+A service is reported enabled when it is enabled on the device at all: on any interface,
+for a family that enables per interface. A service the family lacks, or whose state the
+driver cannot read, is omitted. No write in this release (see "Out of scope"). This is
+not the `ManagementAccess` bundle the design declined: one concern, a service on or off.
 
 **Mechanism**: new capability
 No protocol owns a service's enabled state. `AccessLists` filters a service; it does not
-turn one off.
+say whether one runs.
 
 **Placement**: promote (maintainer change) — `testprotocols.management_services`;
 `ManagedRouterDevice.management_services`, core. Documented on 2 of 8, partly on 6: every
-family documents per-service switches, and most have no single read of all services.
+family documents per-service state, and most have no single read of all services.
 
 **Affected**: `ManagedRouterDevice` only; unreleased. `ManagementService` is also the key
 of `ManagementBinding`; a family with no filter slot for `FTP` or `TFTP` refuses that
@@ -776,14 +735,10 @@ binding per value, as for any service today.
 
 **Neutrality evidence**: Junos OS `system services` statements, present or absent; SR OS
 `show system security management` (no web or TFTP service). Partly: IOS-XE (per-service
-lines; remote login is a per-line transport value; SNMP is on from its first configuration
-line); VRP (one status read per service; NETCONF enabling not found); Comware 7
-(per-service reads, none for Telnet); FortiOS (services are allowed per interface, with no
-global switch); RouterOS (`/ip service print` with a disabled flag; SNMP apart); OneOS6
-(per-service switches; Telnet cannot be re-enabled without a reboot).
-
-**Verification**: `list_services` is the paired read; a port scan from the test host shows
-the effect.
+configuration lines; remote login is a per-line transport value); VRP (one status read per
+service; NETCONF not found); Comware 7 (per-service reads, none for Telnet); FortiOS
+(services are allowed per interface, with no global switch); RouterOS (`/ip service print`
+with a disabled flag; SNMP apart); OneOS6 (per-service reads; none lists all).
 
 ### P17 — capability protocol `SnmpAgent`
 
@@ -797,46 +752,28 @@ answered only from the permitted sources.
 class SnmpAccess(StrEnum):
     READ_ONLY = "read_only"; READ_WRITE = "read_write"
 
-class SnmpAuthProtocol(StrEnum):
-    MD5 = "md5"; SHA1 = "sha1"; SHA224 = "sha224"
-    SHA256 = "sha256"; SHA384 = "sha384"; SHA512 = "sha512"
-
-class SnmpPrivProtocol(StrEnum):
-    DES = "des"; AES128 = "aes128"; AES192 = "aes192"; AES256 = "aes256"
-
 @dataclass(frozen=True)
 class SnmpCommunity:
-    name: str                                 # the community string
+    name: str | None                          # the community string; None only on a read
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()     # CIDRs that may use it; () = any source
 
-@dataclass(frozen=True)
-class SnmpUser:
-    name: str
-    auth_protocol: SnmpAuthProtocol
-    auth_secret: str | None                   # required on a write; None on every read
-    priv_protocol: SnmpPrivProtocol | None    # None = no privacy
-    priv_secret: str | None                   # required with privacy on a write; None on every read
-    access: SnmpAccess
-
-@runtime_checkable
 class SnmpAgent(Protocol):
     def set_communities(self, communities: list[SnmpCommunity]) -> None: ...
     def get_communities(self) -> list[SnmpCommunity]: ...
-    def set_users(self, users: list[SnmpUser]) -> None: ...
-    def get_users(self) -> list[SnmpUser]: ...
 ```
-
-Each write replaces its list. Reads report in no particular order and never return a
-secret, as `PppoeCredentials` reads. An algorithm, an access level or a source list the
-family cannot hold is refused per value.
+`set_communities` replaces the list; `name` is required on a write (`ValueError` for
+`None`). On a read, `name` is `None` where the plane returns the community only in
+encrypted form; an entry is then identified by its position in the list, which follows
+the order written, and by its `access` and `allowed_sources`. An access level or a source
+list the family cannot hold is refused per value. Communities only: version 3 users are
+out of scope for this release.
 
 **The source restriction lives on the community.** The design carried it on the
 `management` binding of `AccessLists` and rejected a per-service prefix list. The evidence
 reopens that: on most families the restriction attaches to the community, and three router
-reference drivers refuse the `management` binding for SNMP for that reason. They keep
-refusing it. A family with both an agent-wide filter and a per-community one keeps both,
-and neither member writes the other's object.
+reference drivers refuse that binding for SNMP for this reason; they keep refusing it. A
+family with both filters keeps both, and neither member writes the other's object.
 
 **Mechanism**: new capability
 No protocol owns the agent's configuration; `SnmpClient` is the test-side reader.
@@ -846,20 +783,17 @@ No protocol owns the agent's configuration; `SnmpClient` is the test-side reader
 
 **Affected**: `ManagedRouterDevice` only; unreleased.
 
-**Neutrality evidence**: IOS-XE `snmp-server community <string> [ro | rw] [<acl>]` and
-`snmp-server user … v3 auth … priv …` (access through a group); VRP `snmp-agent community`
-and `usm-user v3`, an ACL on each (the community reads back as cipher text only); Junos OS
-`snmp community` with `clients` and `authorization`, `v3 usm` and `vacm`; SR OS a community
-with an access level and a source access list (the string is an encrypted leaf); Comware 7
-`snmp-agent community {read | write} … acl`, `usm-user v3`; FortiOS `system snmp community`
-with `hosts`, `system snmp user` (no read-only or read-write field); RouterOS `/snmp
-community` with `address` and read and write access (a v3 user is a community row with a
-security level); OneOS6 `snmp set-read-community` / `set-write-community` with an ACL,
-`snmp user … v3`.
+**Neutrality evidence**: IOS-XE `snmp-server community <string> [ro | rw] [<acl>]`, `show
+snmp community`; VRP `snmp-agent community` with an ACL (the community reads back as
+cipher text only); Junos OS `snmp community` with `clients` and `authorization`; SR OS a
+community with an access level and a source access list (the string is an encrypted
+leaf); Comware 7 `snmp-agent community {read | write} … acl`; FortiOS `system snmp
+community` with `hosts` (no read-only or read-write field); RouterOS `/snmp community`
+with `address` and read and write access; OneOS6 `snmp set-read-community` /
+`set-write-community` with an ACL.
 
-**Verification**: `get_communities` and `get_users` are the paired reads. The source
-restriction is asserted from the test hosts with `SnmpClient`, which speaks version 2c: a
-v3 user's secrets have no test-side check today (see "Open for the maintainer").
+**Verification**: `get_communities` is the paired read. The source restriction is
+asserted from the test hosts with `SnmpClient`, which speaks version 2c.
 
 ### P18 — capability protocol `CellularWan`, on the tier `CellularRouterDevice`
 
@@ -887,15 +821,12 @@ class CellularState:
     ip_address: str | None
     session_up: bool | None
 
-@runtime_checkable
 class CellularWan(Protocol):
     def get_cellular_state(self, interface: str) -> CellularState: ...
 
-@runtime_checkable
 class CellularRouterDevice(ManagedRouterDevice, Protocol):
     cellular_wan: CellularWan
 ```
-
 *interface* is the cellular interface's name; `KeyError` if absent. Every field is `None`
 where the family, or the technology in use, reports none. No write: disabling the
 interface is `RoutedInterfaces.set_interface`. The tier is not registered: a test pins
@@ -919,8 +850,6 @@ reply (model-limited); RouterOS `/interface lte monitor` (`status`, `current-ope
 `data-class`, signal figures); OneOS6 `show cellular-radio network | context | profiles`.
 Not supported: SR OS, on the reviewed product lines.
 
-**Verification**: a read-only member.
-
 ### P19 — capability protocol `DslWan`, on the tier `DslRouterDevice`
 
 **Item**: `P19`, capability protocol (new) and archetype extension (optional tier). Read
@@ -943,17 +872,14 @@ class DslLineState:
     snr_margin_down_db: float | None
     snr_margin_up_db: float | None
 
-@runtime_checkable
 class DslWan(Protocol):
-    def get_dsl_state(self, interface: str) -> DslLineState: ...
+    def get_dsl_state(self, line: str) -> DslLineState: ...
 
-@runtime_checkable
 class DslRouterDevice(ManagedRouterDevice, Protocol):
     dsl_wan: DslWan
 ```
-
-*interface* is the DSL line's name as the family names it; `KeyError` if absent. `mode` is
-an open value. Every optional field is `None` where the family does not print it, and the
+*line* is the family's own name for the line (an interface on most, a controller on
+one); `KeyError` if absent. `mode` is an open value. Every optional field is `None` where the family does not print it, and the
 rates are `None` unless the line is up. Thin on purpose: the evidence is thin. Not
 registered, as P18. DSL fields on `PortStatusEntry` were rejected: on that released record
 they would be meaningless for every Ethernet port.
@@ -975,8 +901,6 @@ interface atm`; ADSL and SHDSL modules only); FortiOS (the mode write on DSL mod
 status read is listed with no vendor-printed output); OneOS6 (`show vdsl`, `show adsl`; the
 training-state spelling is not printed). Not supported: SR OS. Not found: RouterOS.
 
-**Verification**: a read-only member.
-
 ### P20 — capability protocol `WanSession`, split from `WanConnection`, on the tier `PppRouterDevice`
 
 **Item**: `P20`, capability protocol (split of the unreleased `WanConnection`) and
@@ -988,28 +912,24 @@ landed, unreleased, with exactly that read and that lever.
 
 **Proposed design**:
 ```python
-@runtime_checkable
 class WanSession(Protocol):
     def get_wan_state(self, name: str) -> WanConnectionState: ...
     def reset_session(self, name: str) -> None: ...
 
-@runtime_checkable
 class WanConnection(WanSession, Protocol):    # the gateway keeps composing this
     def set_wan_connection(self, config: WanConnectionConfig) -> None: ...
     def get_wan_connection(self, name: str) -> WanConnectionConfig: ...
     def list_wan_connections(self) -> list[WanConnectionConfig]: ...
 
-@runtime_checkable
 class PppRouterDevice(ManagedRouterDevice, Protocol):
     wan_session: WanSession
 ```
-
 The two members move to `WanSession` with signatures and records unchanged, and
 `WanConnection` inherits them, so the gateway and its drivers change nothing. On a router,
 *name* is the PPP-negotiated interface as `RoutedInterfaces` lists it. A router fills what
 `WanConnectionState` it has: a printed status is mapped onto `WanStatus`, and an address,
-resolver list or uptime it does not print is `None` or empty. A family with no session
-reset refuses `reset_session`. No session configuration on the router. Not registered, as
+resolver list or uptime it does not print is `None` or empty. A family with no documented
+session reset refuses `reset_session`. No session configuration on the router. Not registered, as
 P18.
 
 **Mechanism**: new capability
@@ -1040,22 +960,25 @@ showing the status leave `CONNECTED` and return.
 
 ## Out of scope
 
-- a route or track binding of a probe (P12);
+- a route or track binding of a probe, and the time a probe's state last changed (P12);
+- a BGP transition or flap counter (P4): the families that print one count different
+  things, so one field would hold several meanings;
+- a write of a service's enabled state (P16): the evidence is thin on most families, and
+  the write overlaps the SNMP agent's own enable;
+- SNMP version 3 users (P17): the package's `SnmpClient` speaks version 2c only, so a test
+  cannot verify a v3 user today;
 - a write of a control-plane limit (P15);
 - a clear of the NAT table or of any counter (P2, P9, P15);
-- password, banner, timeout and stored-secret posture (P16);
-- a flow-cache read (P13);
+- password, banner, timeout and stored-secret posture (P16); a flow-cache read (P13);
 - the IPv6 form of any item above;
 - cellular and DSL writes (P18, P19), and PPP session configuration on a router (P20);
-- any `testoperations` operation: the waits and sequences named under Verification are
-  candidates for a separate review.
+- any `testoperations` operation: the waits and sequences are for a separate review.
 
 Each gets, or keeps, a `GAPS.md` pointer naming this proposal.
 
 ## Open for the maintainer
 
-The shapes above are defaults chosen from the evidence. The maintainer is asked to
-confirm each point below, or take its alternative.
+Defaults chosen from the evidence; the maintainer confirms each, or takes its alternative.
 
 1. **P1, the home.** Default: on `NatRules`, because the appliance does source NAT too and
    reuse is the point; released appliance drivers add two members or two stubs.
@@ -1068,35 +991,24 @@ confirm each point below, or take its alternative.
    through `RoutingRead`. Alternative: wait for a binding, which has no shared shape yet.
 5. **P15, counters only.** Default: acceptable; the limit is provisioned on the test bed.
    Alternative: defer the capability until a write has one meaning.
-6. **P16, the scope.** Default: service state read and write; secrets and unsafe defaults
-   stay checked from the test host. Alternative: defer until the posture half has a shape.
-7. **P17, v3 users.** Default: in. Alternative: communities only, until `SnmpClient` can
-   verify a v3 user.
+6. **P16, read only.** Is a read-only services list enough for the posture tests?
+   Default: yes; a service is disabled by test-bed provisioning. Alternative: add the
+   write once its evidence and its overlap with the SNMP agent are settled.
+7. **P17, v3 users.** Default: out, because `SnmpClient` is version 2c only and a test
+   cannot verify a v3 user. Alternative: add them together with a v3 form of `SnmpClient`.
 8. **P20, the split.** Default: accept `WanSession`. Alternative: the design's separate
    `PppSession`.
-
-Points the drafter met while checking the decided shapes against the evidence. Each shape
-is written as decided; the default here is the drafter's.
-
-9. **P1 and P12, names.** Several families hold no name on a NAT rule, and two key a
-   probe by number. Default: for P1 the rule of `StaticRoute.name` (a family with no name
-   field accepts only the uplink's name and refuses another per value); for P12 a
-   driver-side mapping.
-10. **P13, direction.** The record does not say in which direction traffic on
-    `interfaces` is accounted, and several families bind per direction. Default: ingress
-    on each listed interface.
-11. **P14, the combinations** of `auto_negotiate` with the two values are the drafter's
+9. **P12, probe names.** Two families key a probe by number. Default: the driver maps
+   `ProbeConfig.name` to a number. Alternative: refuse a name that is not a number there.
+10. **P14, the combinations** of `auto_negotiate` with the two values are the drafter's
     reading of the decided record.
-12. **P17, the enum members and the community read.** The algorithm sets are the standard
-    ones (a triple-DES privacy user cannot be expressed). Two families read a community
-    back as cipher text only, so `get_communities` cannot return `name` there.
-13. **P18 and P19, the enum members** of `CellularTechnology`, and the meaning of
-    `DslLineStatus.UP`.
+11. **P18 and P19, the enum members** of `CellularTechnology`, and the meaning of
+    `DslLineStatus.UP`, are the drafter's.
 
 ## Release and migration
 
-- **All in 0.14.0**, with the harmonisation changes, before the archetype's first release.
-  0.14.0 is already a MINOR release.
+- **All in 0.14.0**, already a MINOR release, before the archetype's first release. No
+  deprecation and no register row: nothing released is renamed or retyped.
 - *Breaking for driver authors*: P1 and P2 (`NatRules`), P3 (`Ospf`), P5
   (`NetworkProbe.icmp_can_reach`), P8 (`GatewayRedundancy`), P9 (`TrafficShaping`), each
   with its stub as the migration line. They reach released drivers of the SD-WAN appliance
@@ -1107,7 +1019,6 @@ is written as decided; the default here is the drafter's.
   attributes: `probes`, `flow_export`, `port_link`, `control_plane`,
   `management_services`, `snmp_agent`), `ManagementService` (two members), `WanConnection`
   (extends `WanSession`), `OperatorLogin` (P11's sentence).
-- No deprecation and no register row: nothing released is renamed or retyped.
 - `GAPS.md` entries closed, each naming its item: 2026-09-28 `ReachabilityProbe` (P12),
   `FlowExport` (P13), interface speed / duplex / auto-negotiation writes (P14), first-hop
   redundancy operational state (P8), `PppSession` with 2026-09-29 `PppRouterDevice` (P20);
@@ -1115,10 +1026,10 @@ is written as decided; the default here is the drafter's.
   neighbour-state read (P3), on-box ping (P5), secondary addresses (P6), per-class shaping
   counters, NAT translation read, tunnel reset (P9, P2, P10).
 - `GAPS.md` entries narrowed to what is left out: 2026-09-28 SNMP-agent configuration
-  (P17; the interface operational-state half stays), control-plane protection (P15; the
-  write), management-plane posture (P16; secrets and defaults), `CellularRouterDevice` and
-  `CellularWan` (P18; writes), 2026-09-29 `DslRouterDevice` and 2026-09-28 `DslWan` (P19;
-  writes). 2026-06-14 `Vrf` stays open and gains a line naming P7.
+  (P17; v3 users and the interface operational-state half stay), control-plane protection
+  (P15; the write), management-plane posture (P16; the write, secrets and defaults),
+  `CellularRouterDevice` and `CellularWan` (P18; writes), 2026-09-29 `DslRouterDevice` and
+  2026-09-28 `DslWan` (P19; writes). 2026-06-14 `Vrf` stays open and names P7.
 - `LEVELS.md` records `SiteToSiteVpnWhiteBox`; the NAT white-box, `TrafficShapingWhiteBox`
   and `GatewayRedundancyWhiteBox` candidates are withdrawn, naming P2, P9 and P8.
 - The managed-router design document gets dated deltas, not a rewrite: section 6 (NAT,
@@ -1131,38 +1042,30 @@ is written as decided; the default here is the drafter's.
   P18 to P20 on the families that have them; the five appliance drivers P1, P2 and P9; the
   seven L3 switch columns P3 and P8. The host drivers P5 reaches are outside the corpus.
   `conformance` runs the corpus pinned to the `feat:` branch.
-- `testoperations` 0.14.0, in lockstep, changes nothing for this proposal.
 
 ## Reviewer questions
 
-0. **Neutrality.** Vendor and product names appear only in the Neutrality evidence blocks.
-   The request is cited as "the approved managed-router request"; nothing of it is quoted.
-1. **Recorded decisions.** The proposal amends the managed-router design, and says where:
-   deferred rows become core on the request's demand; two white-box raw reads become typed
-   reads (P2, P9); `clear_security_associations` becomes `reset_tunnel` (P10); the
-   forced-failover candidate is withdrawn (P8); the probe state does not reuse
-   `PathMetrics` (P12); the export protocol is a field (P13); the SNMP source restriction
-   moves to the community, reopened on the evidence stated there (P17); `PppSession`
-   becomes `WanSession` (P20). The tiers are built under the evidence bar as amended on
-   2026-10-19.
-2. **Vendor and tool neutrality.** The family list is the design's ratified one. Each item
-   grades all eight and marks the partly documented and unsupported ones.
-3. **Placement ladder.** One item is rung 1 (P11), three rung 3 (P4, P6, P7), one rung 4
-   (P10), six rung 5 (P1, P2, P3, P5, P8, P9), nine rung 6 (P12 to P20). Each item above
-   rung 2 says why no lower rung fits.
-4. **Correct home.** All in `testprotocols`. Waits, sequences and comparisons over time
-   are left to `testoperations`.
-5. **Overlap with capability protocols.** Checked per item: `NatRules` against the zone
-   `masquerade` flag (P1); `ReachabilityProbe` against `NetworkProbe` and `PathMetrics`
-   (P12); `PortLink` against `PortStatus`, `SwitchPorts` and `RoutedInterface` (P14);
-   `ControlPlaneProtection` and `ManagementServices` against `AccessLists` (P15, P16);
-   `SnmpAgent` against the `management` binding (P17); `WanSession` against
-   `WanConnection`, `DhcpClient` and `RoutedInterfaces` (P20).
+0. **Neutrality.** Vendor names appear only in Neutrality evidence; nothing of the request
+   is quoted.
+1. **Recorded decisions.** The proposal amends the managed-router design, and each item
+   says where: deferred rows become core; two white-box raw reads become typed reads (P2,
+   P9); `clear_security_associations` becomes `reset_tunnel` (P10); the forced-failover
+   candidate is withdrawn (P8); no `PathMetrics` reuse (P12); the export protocol is a
+   field (P13); the SNMP source restriction moves to the community (P17); `PppSession`
+   becomes `WanSession` (P20). Tiers follow the evidence bar as amended on 2026-10-19.
+2. **Vendor and tool neutrality.** Each item grades all eight families of the design's
+   ratified list and marks the partly documented and unsupported ones.
+3. **Placement ladder.** Rung 1: P11. Rung 3: P4, P6, P7. Rung 4: P10. Rung 5: P1, P2,
+   P3, P5, P8, P9. Rung 6: P12 to P20. Each item above rung 2 says why no lower fits.
+4. **Correct home.** All in `testprotocols`; waits and sequences go to `testoperations`.
+5. **Overlap with capability protocols.** Checked per item, and stated there: the zone
+   `masquerade` flag (P1), `NetworkProbe` and `PathMetrics` (P12), `PortStatus` and
+   `RoutedInterface` (P14), `AccessLists` (P15 to P17), `WanConnection` (P20).
 6. **Overlap with operations.** None exists for these members, and none is proposed.
-7. **One consumer, and why now.** The consumer is the approved request. The ratified
-   family list, the per-family evidence here and the reference corpus substitute for a
-   second consumer. Corpus impact: every core item is documented on a majority of the
-   eight, and on all three trigger families with these exceptions: P3 is partly documented
+7. **One consumer, and why now.** The consumer is the approved request; the ratified
+   family list, the evidence here and the reference corpus substitute for a second.
+   Corpus impact: every core item is documented on a majority of the eight, and on all
+   three trigger families with these exceptions: P3 is partly documented
    on one trigger family (the output fields), P14 on one (the read sample), P16 on all
    three (no single services read). The tiers: 7 of 8 (P18); 2 documented and 4 partly
    (P19); 8 for the read and 5 for the reset (P20). Why now: after 0.14.0 every addition
@@ -1171,30 +1074,25 @@ is written as decided; the default here is the drafter's.
 8. **Every write verifiable.** Each write has its paired read: `set_outbound_rules` /
    `get_outbound_rules`; `set_probe`, `remove_probe` / `get_probe`, `list_probes`;
    `set_flow_export` / `get_flow_export`; `set_port_link` / `get_port_link`;
-   `set_service_enabled` / `list_services`; `set_communities`, `set_users` /
-   `get_communities`, `get_users`; the fields of P6 and P7 through the released reads. Two
-   levers name their observation: `reset_tunnel` (the peer's uptime or state) and
-   `reset_session` (the status). Secrets are write-only by design, as `PppoeCredentials`.
-   The list replaces carry the siblings' failure-outcome sentence.
+   `set_communities` / `get_communities` (by position where the name reads back
+   encrypted); the fields of P6 and P7 through the released reads. Two levers name their
+   observation: `reset_tunnel` (the peer's uptime or state) and `reset_session` (the
+   status). The list replaces carry the siblings' failure-outcome sentence.
 9. **Precise types.** No `Any`, `object`, `dict` or bare tuple record. Closed sets are
-   enums. `str` holds open values only: names, addresses, `class_name` (P15), `mode`
-   (P19), `operator` (P18). Absence is `X | None`.
+   enums; `str` holds open values only (names, addresses, `class_name`, `mode`,
+   `operator`). Absence is `X | None`.
 10. **Proportionality.** Twenty items in one document because they have one origin (one
     request), one deadline (the archetype's first release) and one argument (free now,
-    breaking later); the format batches by originating use case. Each item is small: nine
-    protocols of one to five members, no transition code, no text/typed pair. Three enums
+    breaking later). Each item is small: nine protocols of one to five members, no
+    transition code, no text/typed pair. Three enums
     have an `UNKNOWN` member (`OspfNeighborState`, `RedundancyState`, `DslLineStatus`) for
     a printed state outside the set, as `BgpSessionState` has; none has `OTHER` or a
-    raw-word companion. The enums over vocabularies that vendors extend (`SnmpAuthProtocol`,
-    `SnmpPrivProtocol`, `CellularTechnology`, `FlowExportProtocol`) hold standard values
-    only; a reviewer may prefer an honest `str` there.
+    raw-word companion. `CellularTechnology` and `FlowExportProtocol` hold standard values
+    only. Where the evidence did not carry a field or a member, it was dropped (P4, P12,
+    P16, P17).
 11. **Method grain.** *Atomic*: the list replaces (P1, P17), and `set_probe` on a family
     that cannot edit a running probe, take several device steps on some families; the
-    window is the siblings', stated per family as a `lossy:` line. *Orthogonal*: three
-    overlaps are named and kept apart: P1 beside the zone `masquerade` flag; P16's `SNMP`
-    beside P17 on the family where the agent is on from its first configuration line;
-    P17's `allowed_sources` beside the `management` binding. *Covered*: core items meet
-    the core threshold with the exceptions under question 7, tier items the tier bar; a
-    family left out refuses. *Orchestration*: no member waits. Configure a probe, wait and
-    read; reset and confirm; read counters twice and subtract: each is a sequence for
-    `testoperations`.
+    window is the siblings', stated per family as a `lossy:` line. *Orthogonal*: two
+    overlaps are named and kept apart: P1 beside the zone `masquerade` flag, and P17's
+    `allowed_sources` beside the `management` binding. *Covered*: see question 7; a
+    family left out refuses. *Orchestration*: no member waits.
