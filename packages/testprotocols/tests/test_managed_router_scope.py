@@ -209,7 +209,8 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         "withdrawn while that probe is unreachable, and installed otherwise",
         "read through ``RoutingRead``",
         "the field does not create it",
-        "whether the route is installed is the family's",
+        "whether the route is installed is the family's; each driver records it in a"
+        " ``lossy:`` line with its source",
         "a test waits for a verdict",
         "A family that cannot bind a route to a named probe refuses a non-``None`` ``probe``",
     ):
@@ -242,7 +243,9 @@ def test_p6_p7_p12_member_sentences() -> None:
         "A *route* whose ``name`` is held in another instance raises ``ValueError``",
         "remove it first",
         "the same prefix cannot exist in two instances",
-        "the driver states that loss",
+        "a route whose prefix is held in another instance is refused per value"
+        " (``NotSupportedError``) instead",
+        "the driver states that loss in a ``lossy:`` line",
         "A non-``None`` ``vrf`` or ``probe`` the family cannot write is refused per value",
         "``NotSupportedError``",
     ):

@@ -861,9 +861,9 @@ class StaticRoute:
     none. The route is withdrawn while that probe is unreachable, and installed otherwise; the
     effect is read through ``RoutingRead``. The probe must exist: the field does not create
     it. While the probe's verdict is ``None`` (no result yet), whether the route is installed
-    is the family's, as the driver states, and a test waits for a verdict before it asserts
-    on the route. A family that cannot bind a route to a named probe refuses a non-``None``
-    ``probe`` per value.
+    is the family's; each driver records it in a ``lossy:`` line with its source, and a test
+    waits for a verdict before it asserts on the route. A family that cannot bind a route to a
+    named probe refuses a non-``None`` ``probe`` per value.
     """
 
     name: str
