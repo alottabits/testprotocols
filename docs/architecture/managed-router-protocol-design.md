@@ -5896,17 +5896,20 @@ charter operations).
   the last synchronisation"). No §2 cell, manifest Outcome or placement
   changes; Status stays `verified`.
 - **2026-12-04 — the triggers of the deferred rows, read against the
-  request.** By the maintainer's decision, the triggers of manifest rows M12,
-  M15, M16, M19 (its SNMP-agent half; the interface operational-state read
-  keeps its trigger), M39, M40, M41, M43, M44, M45, M47, M50 and M51, and of
-  the `GAPS.md` entry on confirming a BGP peer reset (2026-10-06,
-  "`BgpPeerStatus` has no flap or uptime observation"), are read as met by
-  the approved managed-router request: it asks for the outcome each of them
-  waits for, so each waits for its proposal, not for demand. xDSL (M44, M50)
-  rests on the request's device-class scope, not on a single intent. The
-  manifest rows stand as written, and each entry of
-  `packages/testprotocols/GAPS.md` carries the trigger as now read. No
-  manifest Outcome or placement changes; Status stays `verified`.
+  request.** By the maintainer's decision, the triggers of these manifest
+  rows are read as met by the approved managed-router request, cited by
+  intent id: M12 and M43 (intents I22 and I23); M15 (intent I25); M16
+  (intent I24); M19, its SNMP-agent half (intent I17; the interface
+  operational-state read keeps its trigger); M39 (intent I3); M40 (intent
+  I15); M41 (intent I14); M45 and M51 (intent I2); M47 (intent I9); and the
+  `GAPS.md` entry on confirming a BGP peer reset (2026-10-06, "`BgpPeerStatus`
+  has no flap or uptime observation"; intent I8). The request asks for the
+  outcome each of them waits for, so each waits for its proposal, not for
+  demand. xDSL (M44, M50) is read as met too: it rests on the request's
+  device-class scope, not on a numbered intent. The manifest rows stand as
+  written, and each entry of `packages/testprotocols/GAPS.md` carries the
+  trigger as now read. No manifest Outcome or placement changes; Status
+  stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

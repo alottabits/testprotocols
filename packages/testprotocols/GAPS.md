@@ -1367,7 +1367,7 @@ Implemented section).
 ## 2026-09-28 — `CellularRouterDevice` (cellular tier) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M12.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for cellular access. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** the tier and its capability (`CellularWan`) have no proposal yet.
 **Design notes (when picked up):**
 - Composes `CellularWan` (entry below; design §4). Split from the access-WAN tier on 2026-09-29: LTE without xDSL recurs.
@@ -1378,7 +1378,7 @@ Implemented section).
 ## 2026-09-29 — `DslRouterDevice` (xDSL tier) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M50.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access, which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** the tier and its capability (`DslWan`) have no proposal yet.
 **Design notes (when picked up):**
 - Composes `DslWan` (entry below; design §4).
@@ -1389,7 +1389,7 @@ Implemented section).
 ## 2026-09-29 — `PppRouterDevice` (PPP/PPPoE tier) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M51.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for PPP/PPPoE sessions. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** the tier and its capability (`PppSession`) have no proposal yet.
 **Design notes (when picked up):**
 - Composes `PppSession` (entry below; design §4). PPPoE rides xDSL and Ethernet or fibre access, so it is its own tier.
@@ -1434,7 +1434,7 @@ Implemented section).
 ## 2026-09-28 — `ReachabilityProbe` (configured probe + result series) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M15.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for configured probes. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I25): the request asks for configured probes. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** no proposal yet; one-shot reachability is `NetworkProbe`.
 **Design notes (when picked up):**
 - The result record reuses `PathMetrics`; two members may share one model, never one member two meanings (SPLITS 2026-08-10).
@@ -1445,7 +1445,7 @@ Implemented section).
 ## 2026-09-28 — `FlowExport` (exporter configuration) [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M16.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for flow export. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I24): the request asks for flow export. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** no proposal yet, and no harness-side collector to assert on the exported flows.
 **Design notes (when picked up):**
 - Protocol (NetFlow / IPFIX / sFlow) is a driver detail.
@@ -1484,7 +1484,7 @@ proposed").
 ## 2026-09-28 — interface operational-state read and SNMP-agent configuration [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M19.
-**Trigger to act:** for the SNMP-agent configuration, met (2026-12-04): the approved managed-router request asks for it. That half waits for its proposal, not for demand. For the interface operational-state read: a test that needs it.
+**Trigger to act:** for the SNMP-agent configuration, met (2026-12-04) (the approved managed-router request, intent I17): the request asks for it. That half waits for its proposal, not for demand. For the interface operational-state read: a test that needs it.
 **Out of scope right now because:** no proposal yet; the SNMP source restriction is already the `management` binding on `AccessLists`.
 **Design notes (when picked up):**
 - Operational state beyond `Router.get_wan_interface_status`; SNMP communities and v3 users.
@@ -1495,7 +1495,7 @@ proposed").
 ## 2026-09-28 — interface speed / duplex / auto-negotiation writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M39.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for the speed, duplex and negotiation settings of a physical interface. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I3): the request asks for the speed, duplex and negotiation settings of a physical interface. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** the read is `PortStatus`; the write has no proposal yet.
 **Design notes (when picked up):** see the design document, row M39.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M39.
@@ -1505,7 +1505,7 @@ proposed").
 ## 2026-09-28 — control-plane protection [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M40.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for protection of the router's own control plane under load. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I15): the request asks for protection of the router's own control plane under load. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** policy shapes differ per family, and the shape needs its proposal.
 **Design notes (when picked up):** see the design document, row M40.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M40.
@@ -1515,7 +1515,7 @@ proposed").
 ## 2026-09-28 — management-plane posture (unused services, stored secrets) [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M41.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for the security posture of the management plane (services, stored secrets). The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I14): the request asks for the security posture of the management plane (services, stored secrets). The entry waits for its proposal, not for demand.
 **Out of scope right now because:** no proposal yet; verified from the test host meanwhile.
 **Design notes (when picked up):** see the design document, row M41.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M41.
@@ -1525,7 +1525,7 @@ proposed").
 ## 2026-09-28 — `CellularWan` (tier capability) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M43.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for cellular access (with M12). The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access (with M12). The entry waits for its proposal, not for demand.
 **Out of scope right now because:** lands with its tier.
 **Design notes (when picked up):**
 - Modem radio and subscription state, cellular interface configuration.
@@ -1536,7 +1536,7 @@ proposed").
 ## 2026-09-28 — `DslWan` (tier capability) [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M44.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access (with M50). The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access (with M50), which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** lands with its tier.
 **Design notes (when picked up):**
 - xDSL line state and configuration.
@@ -1547,7 +1547,7 @@ proposed").
 ## 2026-09-28 — `PppSession` (tier capability) [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M45.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for PPP/PPPoE sessions (with M51). The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions (with M51). The entry waits for its proposal, not for demand.
 **Out of scope right now because:** lands with its tier.
 **Design notes (when picked up):**
 - PPP/PPPoE session configuration, status and reset.
@@ -1569,7 +1569,7 @@ proposed").
 ## 2026-09-28 — first-hop redundancy operational state [priority: medium]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M47.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for the live state of a redundancy group and a forced failover. The entry waits for its proposal, not for demand.
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I9): the request asks for the live state of a redundancy group and a forced failover. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** `GatewayRedundancy` is configuration-only today, and the read has no proposal yet.
 **Design notes (when picked up):**
 - Which member is active per group, as an `extend` or a defaulted field on `RedundancyGroup`.
@@ -1586,7 +1586,7 @@ received-prefix count, with no session uptime and no transition counter. `Bgp.re
 says the session drops and re-establishes, but a session that comes back fast reads
 `BgpSessionState.ESTABLISHED` before and after, so a reset cannot be confirmed through the
 capability.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for a routing
+**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I8): the request asks for a routing
 peer that re-establishes, and for a peer reset. The entry waits for its proposal, not for
 demand.
 **Out of scope right now because:** confirming a reset is temporal (a `testoperations`
@@ -1869,7 +1869,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — outbound source NAT (overload / PAT) on `NatRules` [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for outbound NAT. `NatRules` holds three lists (1:1, 1:Many and port forwards), and each serves an inbound mapping only; the managed-router design names source/overload NAT as one of the three NAT outcomes (`docs/architecture/managed-router-protocol-design.md` §6, "NAT").
+**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I21) asks for outbound NAT. `NatRules` holds three lists (1:1, 1:Many and port forwards), and each serves an inbound mapping only; the managed-router design names source/overload NAT as one of the three NAT outcomes (`docs/architecture/managed-router-protocol-design.md` §6, "NAT").
 **Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** a new member or record is a contract addition, with a proposal of its own.
 **Design notes (when picked up):**
@@ -1881,7 +1881,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — OSPF neighbour-state read [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for the peering state of dynamic routing peers. `Bgp` reads it (`get_bgp_neighbors`); `Ospf` has `set_ospf_config` and `get_ospf_config` only.
+**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I8) asks for the peering state of dynamic routing peers. `Bgp` reads it (`get_bgp_neighbors`); `Ospf` has `set_ospf_config` and `get_ospf_config` only.
 **Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** a new protocol member is breaking for driver authors and needs a proposal of its own; meanwhile a test infers an adjacency from the origins `RoutingRead.get_routing_table` returns.
 **Design notes (when picked up):**
@@ -1892,7 +1892,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — on-box ping: packet size, source interface and don't-fragment [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for an on-box ping with a packet size and a source interface, and for full-size packets that pass without fragmentation. `NetworkProbe.icmp_can_reach(host, count, timeout)` takes none of the three; `RoutedInterface.mtu` sets the MTU, and no member proves it from the router.
+**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intents I10 and I11) asks for an on-box ping with a packet size and a source interface, and for full-size packets that pass without fragmentation. `NetworkProbe.icmp_can_reach(host, count, timeout)` takes none of the three; `RoutedInterface.mtu` sets the MTU, and no member proves it from the router.
 **Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** new parameters on a released protocol member are breaking for driver authors and need a proposal of their own.
 **Design notes (when picked up):**
@@ -1903,7 +1903,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — secondary addresses on `RoutedInterface` [priority: low]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for secondary addressing. `RoutedInterface` carries one `ip_address`; the managed-router design records, per family, that secondary addresses are not carried (`docs/architecture/managed-router-protocol-design.md` §8).
+**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I20) asks for secondary addressing. `RoutedInterface` carries one `ip_address`; the managed-router design records, per family, that secondary addresses are not carried (`docs/architecture/managed-router-protocol-design.md` §8).
 **Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
 **Out of scope right now because:** a new field on a released record needs a proposal of its own.
 **Design notes (when picked up):**
@@ -1915,7 +1915,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — per-class shaping counters, NAT translation read, tunnel reset [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters, reading NAT translations, and resetting a tunnel (its security associations). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates). `TrafficShaping` returns configuration only, so a shaping policy cannot be verified from the device.
+**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters (intent I12), reading NAT translations (intent I21), and resetting a tunnel, its security associations (intent I26). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates). `TrafficShaping` returns configuration only, so a shaping policy cannot be verified from the device.
 **Trigger to act:** met: the request is the signal. Each waits for its proposal, not for demand.
 **Out of scope right now because:** only `BgpWhiteBox.reset_session` was seeded with the archetype; each of the three is a contract addition.
 **Design notes (when picked up):**
