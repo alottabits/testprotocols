@@ -976,3 +976,15 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - The re-exports are the same objects, so every released import, annotation and driver keeps working; no field changes.
 - The port refusal stays on the record; the destination-count refusal stays on `SyslogConfig.set_syslog_servers`.
 **Migration impact:** none. `syslog_config.py` imports the record from the new module; a consumer may keep either import (CHANGELOG, Changed).
+
+---
+
+## 2026-12-04 — `get_wan_state`, `reset_session` moved `WanConnection` → `WanSession` (base)
+
+**Signal:** proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20. A router that dials PPP or PPPoE upstream has a session state to read and a session to reset; the managed-router design planned a new `PppSession` for them, while the CPE gateway's unreleased `WanConnection` already carries exactly that read and that lever.
+**Decision:** move — the two members go to the new base `wan_session.WanSession` with their signatures and the `WanConnectionState` and `WanStatus` records unchanged (both stay in `testprotocols.models.cpe_gateway`); `WanConnection` inherits the base and keeps `set_wan_connection`, `get_wan_connection` and `list_wan_connections`. The docstrings of the two members and of `WanConnectionState` are reworded to serve both archetypes.
+**Rationale:**
+- One session read and one session reset for both archetypes: a separate `PppSession` would be a second `reset_session` and a second status vocabulary in one release.
+- Composing `WanConnection` whole on a router would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient`; the router composes the base alone, with no session configuration.
+- Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
+**Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).

@@ -226,6 +226,14 @@ their tags and PR history.
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
   publishes it; the seconds left in a lease carry one name); PR #113.
+- **protocol members** `testprotocols.wan_connection:WanConnection.get_wan_state`,
+  `reset_session` and the base `WanSession` — two members of a protocol this release adds,
+  changed on `main` before the release: both move, signatures unchanged, to the new base
+  `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so `WanConnection`
+  still has them. No released version carries the earlier shape, so a consumer of a released
+  version has nothing to do. Migration, only for a driver written against `main` since PR
+  #101: none; a `WanConnection` driver satisfies `WanSession` as it stands.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`
   — new mandatory members: outbound source NAT, one `OutboundNatRule` per uplink keyed by
   `uplink`, replaced as a set and read in no particular order; ports always rewritten, the
@@ -276,8 +284,18 @@ their tags and PR history.
   `isinstance`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M4, M5; PR #101.
 - **capability protocol** `testprotocols.wan_connection:WanConnection` — the gateway's WAN
   connection as one object with a mode (`set_wan_connection`, `get_wan_connection`,
-  `list_wan_connections`, `get_wan_state`, `reset_session`); the reset is the PPPoE session
-  reset and raises on the other modes. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M6; PR #101.
+  `list_wan_connections`); extends `WanSession`, which declares `get_wan_state` and
+  `reset_session` (on a gateway the reset is the PPPoE session reset and raises on the other
+  modes). Design `docs/architecture/cpe-gateway-protocol-design.md` M6;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PRs #101, #115.
+- **capability protocol** `testprotocols.wan_session:WanSession` — the read and the reset of
+  an upstream session, on a gateway connection or a router's PPP-negotiated interface:
+  `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`;
+  on a router `ipv4_address` from the interface's own address read where the session read
+  prints none), `reset_session` terminates and redials the session, confirmed by the status
+  leaving `CONNECTED` and returning; a family with no documented session reset refuses it.
+  Split off `WanConnection`, which inherits both members unchanged (`SPLITS.md` 2026-12-04).
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
 - **capability protocol** `testprotocols.dns_forwarder:DnsForwarder` — the gateway's forwarder:
   configured upstreams (a list replace, compared as a set; distinct from the resolvers the
   connection supplies), host overrides, rebind protection. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M7; PR #101.

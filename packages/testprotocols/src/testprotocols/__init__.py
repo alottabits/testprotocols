@@ -139,6 +139,7 @@ from testprotocols.usp_agent import UspAgent
 from testprotocols.vlan_client import VlanClient
 from testprotocols.wan_connection import WanConnection
 from testprotocols.wan_link_admin import WanLinkAdmin
+from testprotocols.wan_session import WanSession
 from testprotocols.wan_uplinks import WanUplinks
 from testprotocols.wifi_bss import WifiBss
 from testprotocols.wifi_client import WifiClient
@@ -281,6 +282,7 @@ __all__ = [
     "WanConnection",
     "WanLinkAdmin",
     "WanServerDevice",
+    "WanSession",
     "WanUplinks",
     "WifiBss",
     "WifiClient",

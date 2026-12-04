@@ -116,14 +116,19 @@ class WanConnectionConfig:
 
 @dataclass(frozen=True)
 class WanConnectionState:
-    """The connection's observed state, always filled by a read.
+    """The observed state of a WAN session, always filled by a read: a gateway's connection or
+    a router's PPP-negotiated interface (``WanSession.get_wan_state``).
 
-    Each address is ``None``, and *dns_servers* empty, while its address family is not
-    provisioned or *status* is anything but ``CONNECTED``. *dns_servers* are the resolvers the
-    connection supplies (a lease's or ``StaticAddressing.dns_servers``), not the forwarder's
-    configured upstreams. *lease_remaining_s* is ``None`` where the family publishes no lease
-    time; *provisioning_mode* is ``None`` only while neither family of addresses is up;
-    *uptime_s* is ``None`` where the family publishes no connection uptime.
+    *status* is the family's printed status mapped onto ``WanStatus``. An address is ``None``
+    only while its address family is not provisioned or *status* is anything but
+    ``CONNECTED``, and *dns_servers* is then empty: while it is ``CONNECTED`` the address of
+    each provisioned family is filled, on a router from the interface's own address read
+    where the session read prints none. *dns_servers* are the resolvers the session supplies
+    (a lease's, ``StaticAddressing.dns_servers`` or those the session negotiates), not the
+    forwarder's configured upstreams, and empty where the family prints none. *lease_remaining_s* is
+    ``None`` where the family publishes no lease time; *provisioning_mode* follows the
+    addresses filled, ``None`` only while neither family of addresses is up; *uptime_s* is
+    ``None`` where the family prints no session uptime.
     """
 
     status: WanStatus

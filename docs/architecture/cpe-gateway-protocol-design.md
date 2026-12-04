@@ -3064,3 +3064,17 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `lease_remaining_s`, the name `WanConnectionState` uses. The passages of §6
   that list the three fields stand above as history. No manifest Outcome or
   placement changes.
+- **2026-12-04 — delta: the session read and reset split into `WanSession`
+  (managed-router scope P20).** The proposal
+  (`docs/proposals/2026-12-04-managed-router-scope.md`, P20) moves
+  `get_wan_state` and `reset_session` of row M6 to a new base protocol,
+  `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so a
+  router composes the session read and reset without the connection's
+  configuration (`packages/testprotocols/SPLITS.md`, 2026-12-04). Signatures,
+  `WanConnectionState` and `WanStatus` are unchanged and stay in
+  `testprotocols.models.cpe_gateway`; the docstrings of the two members and
+  of the record are reworded to serve both archetypes, the `DHCP` and
+  `STATIC` sentences of `reset_session` scoped to a gateway connection. §6
+  "The WAN connection" stands above as history. The gateway archetype still
+  composes `wan_connection: WanConnection`, and no reference driver changes.
+  No manifest Outcome or placement changes.

@@ -657,3 +657,83 @@ def test_p17_snmp_agent() -> None:
         "by using it (``SnmpClient``), not by reading it back",
     ):
         assert phrase in read, phrase
+
+
+# The two moved members' signatures, recorded from ``main`` before the split (P20).
+_P20_SIGNATURES = {
+    "get_wan_state": "(self, name: 'str') -> 'WanConnectionState'",
+    "reset_session": "(self, name: 'str') -> 'None'",
+}
+
+
+def test_p20_wan_session_split() -> None:
+    from testprotocols.wan_connection import WanConnection
+    from testprotocols.wan_session import WanSession
+
+    assert protocol_attrs(WanSession) == {"get_wan_state", "reset_session"}
+    assert WanSession in protocol_mro(WanConnection)
+    assert protocol_attrs(WanConnection) == {
+        "set_wan_connection",
+        "get_wan_connection",
+        "list_wan_connections",
+        "get_wan_state",
+        "reset_session",
+    }
+    assert "get_wan_state" not in vars(WanConnection)
+    assert "reset_session" not in vars(WanConnection)
+    for member, expected in _P20_SIGNATURES.items():
+        assert str(inspect.signature(getattr(WanSession, member))) == expected, member
+        assert str(inspect.signature(getattr(WanConnection, member))) == expected, member
+
+    class SessionOnly:
+        def get_wan_state(self, name: str) -> object:
+            return None
+
+        def reset_session(self, name: str) -> None:
+            return None
+
+    assert isinstance(SessionOnly(), WanSession)
+    assert not isinstance(SessionOnly(), WanConnection)
+
+    state = _doc(WanSession.get_wan_state)
+    for phrase in (
+        "On a gateway *name* is the connection's name",
+        "on a router it is the PPP-negotiated interface as ``RoutedInterfaces`` lists it",
+        "A status the family prints in its own words is mapped onto ``WanStatus``",
+        "Where the session read prints no address, the driver fills ``ipv4_address`` from the "
+        "interface's own address read",
+        "not the forwarder's configured upstreams",
+        "the list is empty and ``uptime_s`` is ``None`` where the family prints neither",
+        "Raises ``KeyError``",
+    ):
+        assert phrase in state, phrase
+    lever = _doc(WanSession.reset_session)
+    for phrase in (
+        "Terminate and redial the session *name*",
+        "confirmed by ``get_wan_state`` showing the status leave ``CONNECTED`` and return",
+        "A family with no documented session reset raises ``NotSupportedError``",
+        "On a gateway connection in ``DHCP`` or ``STATIC`` mode raises ``NotSupportedError``",
+        "use ``dhcp_client`` (release and renew) for the lease and ``wan_admin``",
+        "Raises ``KeyError``",
+    ):
+        assert phrase in lever, phrase
+
+
+def test_p20_wan_connection_state_serves_both_archetypes() -> None:
+    from testprotocols.models import WanConnectionState
+    from testprotocols.models.cpe_gateway import WanConnectionState as home
+
+    assert WanConnectionState is home
+    record = _doc(home)
+    for phrase in (
+        "a gateway's connection or a router's PPP-negotiated interface",
+        "*status* is the family's printed status mapped onto ``WanStatus``",
+        "An address is ``None`` only while its address family is not provisioned or *status* "
+        "is anything but ``CONNECTED``",
+        "on a router from the interface's own address read where the session read prints none",
+        "*provisioning_mode* follows the addresses filled",
+        "``None`` only while neither family of addresses is up",
+        "empty where the family prints none",
+        "*uptime_s* is ``None`` where the family prints no session uptime",
+    ):
+        assert phrase in record, phrase
