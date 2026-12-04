@@ -504,6 +504,29 @@ their tags and PR history.
   `timeout_ms`, `vrf`) and its current result (`reachable`, `None` = no result yet; `rtt_ms`;
   `loss_percent`), both frozen; the result does not reuse `PathMetrics`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+- **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
+  to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
+  it back (`None` when none is configured). `interfaces` are those whose received (ingress)
+  traffic is exported; a protocol, sampling rate or interface subset the family cannot set is
+  refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
+  is not a member, and there is no flow-cache read.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+- **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
+  `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
+  one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
+  `source`, `sampling_rate`), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+- **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
+  negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
+  absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
+  negotiated result stays on `PortStatus`. A rejected step raises naming it, and the driver puts
+  nothing back.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+- **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
+  `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
+  is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
+  both values.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
 
 #### Changed
 

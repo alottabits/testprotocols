@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from testprotocols.models.sdwan_appliance import RuleProtocol
-from testprotocols.models.switch import AclDirection
+from testprotocols.models.switch import AclDirection, Duplex
 
 
 @dataclass(frozen=True)
@@ -95,3 +96,46 @@ class ProbeState:
     reachable: bool | None  # the plane's own current verdict; None = no result yet
     rtt_ms: float | None
     loss_percent: float | None
+
+
+class FlowExportProtocol(StrEnum):
+    """The export format of flow records, as ``FlowExportConfig.protocol`` names it."""
+
+    NETFLOW_V5 = "netflow_v5"
+    NETFLOW_V9 = "netflow_v9"
+    IPFIX = "ipfix"
+
+
+@dataclass(frozen=True)
+class FlowExportConfig:
+    """The export of flow records to one collector, as ``FlowExport`` writes and reads it.
+
+    *collector_address* and *collector_port* name the collector; the port is required, as the
+    class has no single standard port. *protocol* is the export format, a field because the
+    test decodes what it captures and the families export different versions. *interfaces* are
+    the interfaces whose received (ingress) traffic is exported. *source* is the source address
+    of export packets, an address the device holds, in address form only. *sampling_rate* is
+    one packet in N, 1 meaning every packet.
+    """
+
+    collector_address: str
+    collector_port: int  # required: the class has no single standard port
+    protocol: FlowExportProtocol
+    interfaces: tuple[str, ...]  # interfaces whose received traffic is exported
+    source: str | None = None  # the source address of export packets
+    sampling_rate: int | None = None  # one packet in N; 1 = every packet
+
+
+@dataclass(frozen=True)
+class PortLinkConfig:
+    """The configured speed, duplex and negotiation of a physical port, as ``PortLink`` holds it.
+
+    With ``auto_negotiate=True``, both values ``None`` negotiates freely and a set value is the
+    only one advertised. ``auto_negotiate=False`` forces the port to the speed and duplex given;
+    both are then required (``ValueError``). ``Duplex.AUTO`` is not a value of this record
+    (``ValueError``): *duplex* is ``Duplex.FULL`` or ``Duplex.HALF``, ``None`` not restricted.
+    """
+
+    auto_negotiate: bool
+    speed_mbps: int | None = None  # None = not restricted
+    duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted

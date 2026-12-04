@@ -474,3 +474,78 @@ def test_p12_reachability_probe() -> None:
         "the time a probe's state last changed",
     ):
         assert phrase in module, phrase
+
+
+def test_p13_flow_export() -> None:
+    from testprotocols.flow_export import FlowExport
+    from testprotocols.models.router import FlowExportConfig, FlowExportProtocol
+
+    assert [(m.name, m.value) for m in FlowExportProtocol] == [
+        ("NETFLOW_V5", "netflow_v5"),
+        ("NETFLOW_V9", "netflow_v9"),
+        ("IPFIX", "ipfix"),
+    ]
+    assert _frozen(FlowExportConfig) and _fields(FlowExportConfig) == [
+        ("collector_address", "str", M),
+        ("collector_port", "int", M),
+        ("protocol", "FlowExportProtocol", M),
+        ("interfaces", "tuple[str, ...]", M),
+        ("source", "str | None", None),
+        ("sampling_rate", "int | None", None),
+    ]
+    assert protocol_attrs(FlowExport) == {"set_flow_export", "get_flow_export"}
+    config = inspect.signature(FlowExport.set_flow_export).parameters["config"]
+    assert str(config.annotation) == "FlowExportConfig | None"
+    doc = _doc(FlowExport.set_flow_export)
+    assert "``None``" in doc and "received (ingress) traffic" in doc and "sFlow" in _doc(FlowExport)
+    for phrase in (
+        "One collector",
+        "``set_flow_export(None)`` removes the export",
+        "the as-found export",
+        "in address form only",
+        "cannot set it in that form refuses a non-``None`` value",
+        "reads back as the value the device holds",
+        "refuses the others per value",
+        "a sampling rate it cannot set",
+        "a subset of interfaces where it exports for all",
+        "source and destination address and port, protocol, input interface, packets and bytes",
+    ):
+        assert phrase in doc, phrase
+    assert "``None`` when none is configured" in _doc(FlowExport.get_flow_export)
+    module = _doc(FlowExport)
+    for phrase in ("not flow records", "No flow-cache read"):
+        assert phrase in module, phrase
+
+
+def test_p14_port_link() -> None:
+    from testprotocols.models.router import PortLinkConfig
+    from testprotocols.port_link import PortLink
+
+    assert _frozen(PortLinkConfig) and _fields(PortLinkConfig) == [
+        ("auto_negotiate", "bool", M),
+        ("speed_mbps", "int | None", None),
+        ("duplex", "Duplex | None", None),
+    ]
+    assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link"}
+    doc = _doc(PortLinkConfig)
+    for phrase in (
+        "``Duplex.AUTO`` is not a value of this record",
+        "``ValueError``",
+        "the only one advertised",
+        "both are then required",
+        "negotiates freely",
+        "forces the port to the speed and duplex given",
+    ):
+        assert phrase in doc, phrase
+    read = _doc(PortLink.get_port_link)
+    assert "the negotiated result stays on ``PortStatus``" in read
+    assert "reads ``auto_negotiate=True`` with both values ``None``" in read
+    write = _doc(PortLink.set_port_link)
+    for phrase in (
+        "as ``PortStatus`` lists it",
+        "``KeyError``",
+        "is refused per value",
+        "the as-found link setting of *port*",
+    ):
+        assert phrase in write, phrase
+    assert "``KeyError``" in read

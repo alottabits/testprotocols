@@ -59,6 +59,7 @@ from testprotocols.file_transfer import FileTransfer
 from testprotocols.firewall import Firewall, FirewallWhiteBox
 from testprotocols.firewall_zones import FirewallZones
 from testprotocols.first_hop_security import FirstHopSecurity
+from testprotocols.flow_export import FlowExport
 from testprotocols.gateway_redundancy import GatewayRedundancy
 from testprotocols.held_prefixes import HeldPrefixes
 from testprotocols.host_filter import HostFilter
@@ -97,6 +98,7 @@ from testprotocols.packet_injector import PacketInjector
 from testprotocols.pcap_capture import PcapCapture
 from testprotocols.pdu_controller import PduController
 from testprotocols.placement import PlacementPipe, PlacementPorts
+from testprotocols.port_link import PortLink
 from testprotocols.port_poe import PortPoe
 from testprotocols.port_security import PortSecurity
 from testprotocols.port_status import PortStatus
@@ -182,6 +184,7 @@ __all__ = [
     "FirewallWhiteBox",
     "FirewallZones",
     "FirstHopSecurity",
+    "FlowExport",
     "GatewayRedundancy",
     "HeldPrefixes",
     "HostFilter",
@@ -225,6 +228,7 @@ __all__ = [
     "PduController",
     "PlacementPipe",
     "PlacementPorts",
+    "PortLink",
     "PortPoe",
     "PortSecurity",
     "PortStatus",

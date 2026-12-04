@@ -116,8 +116,11 @@ from testprotocols.models.radius import (
 )
 from testprotocols.models.router import (
     ClassCounters,
+    FlowExportConfig,
+    FlowExportProtocol,
     NatTranslation,
     OutboundNatRule,
+    PortLinkConfig,
     ProbeConfig,
     ProbeState,
 )
@@ -349,6 +352,8 @@ __all__ = [
     "FhsTrustState",
     "FirewallRule",
     "FirewallRuleAction",
+    "FlowExportConfig",
+    "FlowExportProtocol",
     "FlowMatch",
     # networking
     "GroupRecord",
@@ -432,6 +437,7 @@ __all__ = [
     "PoeStatus",
     "PortAdminState",
     "PortForwardRule",
+    "PortLinkConfig",
     "PortMapping",
     "PortMappingProtocol",
     "PortMatch",

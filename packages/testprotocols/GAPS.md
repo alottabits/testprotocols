@@ -1177,6 +1177,23 @@ record (2026-10-24)", findings).
   (`StaticRoute.probe`); no time of the last change and no general track object. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
 
+- **2026-09-28 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I24, and its proposal. Landed as the
+  capability `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
+  (`collector_address`; `collector_port`, required; `protocol`; `interfaces`, whose received
+  traffic is exported; `source`, an address the device holds; `sampling_rate`, one packet in
+  N). One collector; `None` removes the export. The design note is reversed: the export
+  protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test decodes
+  what it captures. sFlow is not a member, and there is no flow-cache read. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
+
+- **2026-09-28 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
+  trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
+  the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
+  (`auto_negotiate`; `speed_mbps`; `duplex`, full or half, `None` = not restricted), keyed by
+  the port name `PortStatus` lists. The read is the configured setting; the negotiated result
+  stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1529,17 +1546,6 @@ Implemented section).
 
 ---
 
-## 2026-09-28 — `FlowExport` (exporter configuration) [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M16.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I24): the request asks for flow export. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet, and no harness-side collector to assert on the exported flows.
-**Design notes (when picked up):**
-- Protocol (NetFlow / IPFIX / sFlow) is a driver detail.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M16.
-
----
-
 ## 2026-09-28 — EIGRP-class proprietary IGP (plugin-local only) [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M17.
@@ -1576,16 +1582,6 @@ proposed").
 **Design notes (when picked up):**
 - Operational state beyond `Router.get_wan_interface_status`; SNMP communities and v3 users.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M19.
-
----
-
-## 2026-09-28 — interface speed / duplex / auto-negotiation writes [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M39.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I3): the request asks for the speed, duplex and negotiation settings of a physical interface. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the read is `PortStatus`; the write has no proposal yet.
-**Design notes (when picked up):** see the design document, row M39.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M39.
 
 ---
 
