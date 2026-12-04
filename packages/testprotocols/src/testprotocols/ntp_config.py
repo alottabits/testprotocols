@@ -35,8 +35,8 @@ class NtpConfig(Protocol):
     def get_sync_state(self) -> NtpSyncState:
         """Return the clock's synchronisation state, the effect of the server list.
 
-        ``server`` is the peer the clock follows; ``offset_ms`` and ``last_sync`` are ``None``
-        where the family publishes no such figure. Raises ``NotSupportedError`` where the
+        ``server`` is the peer the clock follows; ``offset_ms`` is ``None`` where the family
+        publishes no such figure. Raises ``NotSupportedError`` where the
         family publishes no synchronisation state at all.
         """
         ...

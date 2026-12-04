@@ -170,14 +170,14 @@ class RedundancyGroup:
 
     Behaviour is asserted via virtual-IP + role, not raw VRRP/HSRP internals.
 
+    ``""`` in *virtual_ip* or *interface* is "none": on a read, a group that prints no
+    virtual address (or no interface), or a pair whose standby member holds none; on a write
+    (``GatewayRedundancy.set_group``), a group holding none where the family can hold one,
+    refused per value elsewhere (``docs/archetypes/README.md``, "Per-value refusal").
+
     Deprecated: ``""`` as "none" in *virtual_ip* and *interface*; the fields become
-    ``str | None``. On a read, ``None`` is a group that prints no virtual address (or no
-    interface), or a pair whose standby member holds none. On a write
-    (``GatewayRedundancy.set_group``), ``None`` writes a group holding no virtual address, or
-    no interface, where the family can hold one, and is refused per value elsewhere
-    (``docs/archetypes/README.md``, "Per-value refusal"). Until then ``""`` carries both
-    meanings. Removal not before the first release 6 months after the release that
-    deprecates it.
+    ``str | None``, with ``None`` meaning none. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     group_id: int

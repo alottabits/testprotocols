@@ -221,7 +221,6 @@ def test_ntp_sync_state_extension() -> None:
         "status",
         "server",
         "offset_ms",
-        "last_sync",
     ]
 
 
@@ -232,7 +231,7 @@ def test_wps_cancel_and_state() -> None:
     assert {"cancel_wps", "get_wps_state"} <= protocol_attrs(WifiOnboarding)
     assert [m.name for m in WpsSessionState] == ["IDLE", "ACTIVE", "SUCCESS", "FAILED", "TIMEOUT"]
     assert [m.name for m in WpsMethod] == ["PUSH_BUTTON", "PIN"]
-    assert [f.name for f in dataclasses.fields(WpsState)] == ["session", "method", "remaining_s"]
+    assert [f.name for f in dataclasses.fields(WpsState)] == ["session", "method"]
     module_doc = inspect.getdoc(importlib.import_module("testprotocols.wifi_onboarding")) or ""
     assert "NotImplementedError" not in module_doc
 

@@ -215,6 +215,16 @@ their tags and PR history.
   minimum conforming implementation, where the family publishes no such read, is a stub
   raising `NotSupportedError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P8; PR #112.
+- **fields** `testprotocols.models:NtpSyncState.last_sync`, `WpsState.remaining_s`,
+  `AutoPortMappingEntry.remaining_lease_s`, `AutoPortMappingEntry.lease_remaining_s` — three
+  fields of records this release adds, changed on `main` before the release: `last_sync` and
+  `remaining_s` are removed, and `remaining_lease_s` is renamed `lease_remaining_s`, the name
+  `WanConnectionState` uses. No released version carries the earlier shape, so a consumer of
+  a released version has nothing to do. Migration, only for a driver written against `main`
+  since PR #101: build `NtpSyncState` and `WpsState` without the removed field, and fill
+  `lease_remaining_s`. no proposal (the maintainer's decision before the release: an
+  unreleased field no reference driver fills is added when a family publishes it, and the
+  seconds left in a lease carry one name); PR #113.
 
 #### Added
 
@@ -266,11 +276,13 @@ their tags and PR history.
   `AutoPortMappingEntry`, `UspTransport`, `UspController`, `UspAgentState` — the gateway
   records and vocabularies, every record frozen, every closed set a `StrEnum` (`Weekday` an
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
-  `UspAgentState` carries the agent's endpoint identifier only. `BridgeConfig.stp_mode`: on a
+  `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
+  `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
+  `BridgeConfig.stp_mode`: on a
   write `StpMode.OFF` disables spanning tree on the bridge and `None` leaves the family's
   default; on a read `None` is "not reported".
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
@@ -279,11 +291,13 @@ their tags and PR history.
   the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
   to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
-  synchronisation state beside `NtpServer`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PR #101.
+  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write and `None` on every read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
-  session state. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
+  session state: `session` and `method`.
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24; PR #66.

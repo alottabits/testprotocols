@@ -88,22 +88,17 @@ class FirewallRule:
     its enum. Removal not before the first release 6 months after the release that
     deprecates it.
 
-    The destination ports have two forms. *dst_ports* is a tuple of
-    :class:`~testprotocols.models.PortRange`, the empty tuple meaning any port.
-    *dst_port* is the released text form (a port number, a range like
-    ``"1024-65535"``, a comma list, or ``"any"``). A driver fills either
-    field, or both; when both are filled they describe the same ports. At least one
-    is filled: *dst_port* stays required, and a driver that fills only *dst_ports*
-    passes ``dst_port=None``.
+    The destination ports have two forms: *dst_ports*, a tuple of
+    :class:`~testprotocols.models.PortRange` (the empty tuple is any port), and *dst_port*,
+    the released text (a port number, a range like ``"1024-65535"``, a comma list, or
+    ``"any"``). A driver fills either form or both; *dst_port* stays required, ``None`` where
+    only *dst_ports* is filled. Read the ports with
+    ``testoperations.pairs.firewall_rule_dst_ports``; a rule built for a write member
+    (``PacketFilter.add_rule``) fills both forms.
 
     Deprecated: *dst_port*, the released text form; use *dst_ports*. At removal, *dst_port*
     goes and *dst_ports* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
-
-    A rule also flows into a driver (``PacketFilter.add_rule``). A caller building one
-    for a write member fills both forms until removal: a driver not yet updated reads
-    only *dst_port*. A driver implementing a write member reads *dst_ports* when it is
-    filled, else *dst_port*.
 
     *application* / *application_category* are L7 classifiers used by
     SD-WAN policy; they are ignored by simple packet-filter drivers.
@@ -144,26 +139,18 @@ class NatRule:
       an outside and inside address). Requires *translated_dst* (the
       inside address). Port fields must be empty.
 
-    The ports have two forms each: *dst_ports* (the match) and *translated_ports*
-    (the rewrite) are tuples of :class:`~testprotocols.models.PortRange`, the empty
-    tuple meaning no port (any, for the match). *dst_port* and *translated_port*
-    are the released text forms (``""`` for no port, also ``"any"``, a port number,
-    a range, or a comma list). A driver fills either field of a pair, or
-    both; when both are filled they describe the same ports. *dst_port* and
-    *translated_port* keep their released default ``""`` (no port); a driver that fills
-    only the typed form may pass ``None`` for the text, which reads as that default. At
-    removal, the text fields go and the typed fields default to ``()``, the typed form of
-    the released default, so a rule that never sets them keeps its meaning.
+    The ports have two forms each: *dst_ports* (the match) and *translated_ports* (the
+    rewrite), tuples of :class:`~testprotocols.models.PortRange` (the empty tuple is no
+    port; any port, for the match), and *dst_port* and *translated_port*, the released texts
+    (``""`` for no port, also ``"any"``, a port number, a range, or a comma list). A driver
+    fills either form or both; a text keeps its released default ``""``, or is ``None`` where
+    only the typed form is filled. Read the ports with
+    ``testoperations.pairs.nat_rule_dst_ports`` and ``nat_rule_translated_ports``; a rule
+    built for a write member (``Nat.add_nat_rule``) fills both forms.
 
     Deprecated: *dst_port* and *translated_port*, the released text forms; use *dst_ports*
     and *translated_ports*. Removal not before the first release 6 months after the release
     that deprecates it.
-
-    A rule also flows into a driver (``Nat.add_nat_rule``). A caller building one for a
-    write member fills both forms until removal: a driver not yet updated reads only the
-    text. A driver implementing a write member reads the typed form when it is filled,
-    else the text. A caller that fills only the typed form leaves the text at its
-    released default ``""``, and a driver not yet updated acts on that: no port.
 
     Deprecated: ``""`` as "absent" in *src_cidr*, *dst_cidr*, *translated_src* and
     *translated_dst*; the fields become ``str | None``, with ``None`` meaning absent, and

@@ -306,10 +306,8 @@ class WpsMethod(StrEnum):
 
 @dataclass(frozen=True)
 class WpsState:
-    """A BSS's WPS session: its *session* state, the *method* it was opened with (``None``
-    while ``IDLE``) and the seconds remaining in the window (``None`` while no window is
-    open or where the family publishes no remaining time)."""
+    """A BSS's WPS session: its *session* state and the *method* it was opened with (``None``
+    while ``IDLE``)."""
 
     session: WpsSessionState
     method: WpsMethod | None
-    remaining_s: int | None

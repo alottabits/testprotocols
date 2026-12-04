@@ -1567,3 +1567,11 @@ the per-VLAN call without its VLAN (`FirstHopSecurity`), the malformed digest
 `InterfaceDhcpConfig`). The dated 2026-12-03 paragraphs of the archetype design documents
 that say "before any request" record what the reference drivers do, and bind no other
 driver.
+
+**Docstrings shortened, meaning unchanged.** The same PR shortens three kinds of record
+docstring. `LinkAggregationGroup` keeps the meaning of (d) and its two exceptions, and no
+longer cites (d). The records with a text and a typed form of one value say what the two
+forms are and point to `testoperations.pairs` for the read; the rule itself stays in
+`CONTRIBUTING.md` ("Versioning"). The announced narrowings keep their `Deprecated:`
+sentence and at most one sentence of meaning: the two meanings of an empty
+`RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it.

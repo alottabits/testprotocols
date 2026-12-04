@@ -10,7 +10,6 @@ product name, vendor id, or ``native`` bucket appears in this module.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import StrEnum
 
 from testprotocols.models.l2_common import StpGuard
@@ -241,20 +240,14 @@ class StpPortConfig:
 class LinkAggregationGroup:
     """A link-aggregation group (LAG) by member ports + mode.
 
-    *name* is the group's description, a free name: a write addresses the group that
-    carries it, else creates one, the driver choosing its number where the plane numbers
-    groups; where a family's groups carry no description, *name* is the group's identifier.
-    A name in the family's identifier form (a group number, an aggregate interface's name)
-    is also accepted where the family has one; the reference drivers differ in how such a
-    name is resolved (``docs/proposals/2026-12-02-harmonisation.md``, "Design delta
-    (2026-12-03)", (d)), so a test that must hold across families passes a free name and
-    meets the two exceptions below.
-
-    Two exceptions. A family whose plane holds no description for a group, and whose
-    identifier the caller chooses, refuses a name outside its identifier form per value
-    (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane assigns the group
-    id itself and holds no name for a group, a free name is neither refused nor kept: the
-    group is created under the assigned id, and the driver states the loss of the name.
+    *name* is a free name, kept as the group's description: a write addresses the group that
+    carries it, else creates one. A name in the family's identifier form (a group number, an
+    aggregate interface's name) is also accepted where the family has one. Two exceptions. A
+    family whose groups hold no description, and whose identifier the caller chooses, refuses
+    a name outside its identifier form per value. A family whose plane assigns the group id
+    and holds no name creates the group under the assigned id and states the loss of the
+    name. A test that must hold across families passes a free name and allows for the two
+    exceptions.
     """
 
     name: str
@@ -306,26 +299,18 @@ class SwitchAclRule:
     ``dst_mac`` / ``vlan``) and the IP 5-tuple are all optional, so the same
     record serves both the L2 archetype and the L3 superset.
 
-    The ports have two forms each. ``src_ports`` and ``dst_ports`` are tuples of
-    :class:`PortRange`, the empty tuple meaning any port. ``src_port`` and
-    ``dst_port`` are the released text forms (``"any"``, a port, a range such as
-    ``"8000-8100"``, or a comma list). A driver fills either field of a
-    pair, or both; when both are filled they describe the same ports. The text fields
-    keep their released default ``"any"``; a driver that fills only the typed form may
-    pass ``None`` for the text, which reads as that default. At removal, the text fields
-    go and the typed fields default to ``()``, the typed form of the released default, so
-    a rule that never sets them keeps its meaning.
+    The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of
+    :class:`PortRange` (the empty tuple is any port), and ``src_port`` and ``dst_port``, the
+    released texts (``"any"``, a port, a range such as ``"8000-8100"``, or a comma list). A
+    driver fills either form or both; a text keeps its released default ``"any"``, or is
+    ``None`` where only the typed form is filled. Read the ports with
+    ``testoperations.pairs.switch_acl_rule_src_ports`` and ``switch_acl_rule_dst_ports``; a
+    rule built for a write member (``AccessLists.set_acl``, and the deprecated
+    ``SwitchAcl.set_acl``) fills both forms.
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
     deprecates it.
-
-    A rule also flows into a driver (``AccessLists.set_acl``, and the deprecated
-    ``SwitchAcl.set_acl``). A caller building one for a write member fills both forms
-    until removal: a driver not yet updated reads only the text. A driver implementing a
-    write member reads the typed form when it is filled, else the text. A caller that
-    fills only the typed form leaves the text at its released default ``"any"``, and a
-    driver not yet updated acts on that: any port.
 
     Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields
     narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any
@@ -364,9 +349,9 @@ class PortStatusEntry:
 
     Deprecated: ``0`` as "no counter of that kind" in *rx_errors*, *tx_errors*,
     *rx_discards* and *tx_discards*; the fields become ``int | None`` with the default
-    ``None``, meaning the family publishes no counter of that kind. Until then a family with
-    no such counter fills ``0``, which a reader cannot tell from a count of 0. Removal not
-    before the first release 6 months after the release that deprecates it.
+    ``None``, meaning the family publishes no counter of that kind. Until then such a family
+    fills ``0``. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     name: str
@@ -402,27 +387,20 @@ class QosClassifier:
 class QosRule:
     """A QoS classification rule (classifier -> DSCP/CoS marking).
 
-    The selected traffic has two forms. ``classifier`` is a :class:`QosClassifier`
-    (VLAN, protocol, source and destination port), or ``None`` for every frame or for
-    a selection a classifier cannot express. ``match`` is the released text form, a
-    vendor-neutral classifier expression (``""`` for every frame). The
-    released contract gave the text no grammar: free text is legal. The neutral
-    spelling of a classifier is a comma list of ``key=value`` terms: ``vlan``,
-    ``protocol``, ``srcPort`` / ``srcPortRange`` and ``dstPort`` / ``dstPortRange`` (a
-    port or an ``a-b`` range). A driver fills either field, or both; when both are
-    filled they describe the same traffic. ``match`` stays required, and a driver that
-    fills only ``classifier`` passes ``match=None``. ``classifier=None`` is itself a value
-    ("every frame"), so a rule with both fields ``None`` is read as every frame, not as
-    an unfilled pair.
+    The selected traffic has two forms: ``classifier``, a :class:`QosClassifier` (VLAN,
+    protocol, source and destination port), or ``None`` for every frame or for a selection
+    a classifier cannot express; and ``match``, the released text, a vendor-neutral
+    classifier expression (``""`` for every frame). The released contract gave the text no
+    grammar: free text is legal. The neutral spelling of a classifier is a comma list of
+    ``key=value`` terms: ``vlan``, ``protocol``, ``srcPort`` / ``srcPortRange`` and
+    ``dstPort`` / ``dstPortRange`` (a port or an ``a-b`` range). A driver fills either form
+    or both; ``match`` stays required, ``None`` where only ``classifier`` is filled. Read the
+    selection with ``testoperations.pairs.qos_rule_classifier``; a rule built for a write
+    member (``SwitchQos.set_rules``) fills both forms.
 
     Deprecated: ``match``, the released text form; use ``classifier``. At removal, ``match``
     goes and ``classifier`` becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
-
-    A rule also flows into a driver (``SwitchQos.set_rules``). A caller building one for
-    a write member fills both forms until removal: a driver not yet updated reads only
-    ``match``. A driver implementing a write member reads ``classifier`` when it is
-    filled, else ``match``.
 
     The driver maps the selection to its product's QoS classifier; ``dscp`` and
     ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
@@ -473,10 +451,9 @@ class NtpSyncStatus(StrEnum):
 @dataclass(frozen=True)
 class NtpSyncState:
     """The clock's synchronisation state beside the server list. *server* is the peer the
-    clock follows, ``None`` while it follows none; *offset_ms* and *last_sync* are ``None``
-    where the family publishes no such figure."""
+    clock follows, ``None`` while it follows none; *offset_ms* is ``None`` where the family
+    publishes no such figure."""
 
     status: NtpSyncStatus
     server: str | None
     offset_ms: float | None
-    last_sync: datetime | None

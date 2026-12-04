@@ -52,26 +52,17 @@ class L3Rule:
     (not as netfilter INPUT/OUTPUT/FORWARD chains). The CIDR fields take
     ``"any"`` when unconstrained.
 
-    The ports have two forms each. ``src_ports`` and ``dst_ports`` are tuples of
-    :class:`PortRange`, the empty tuple meaning any port. ``src_port`` and
-    ``dst_port`` are the released text forms (``"any"``, a port, a range such as
-    ``"8000-8100"``, or a comma list). A driver fills either field of a
-    pair, or both; when both are filled they describe the same ports. The text fields
-    keep their released default ``"any"``; a driver that fills only the typed form may
-    pass ``None`` for the text, which reads as that default. At removal, the text fields
-    go and the typed fields default to ``()``, the typed form of the released default, so
-    a rule that never sets them keeps its meaning.
+    The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of
+    :class:`PortRange` (the empty tuple is any port), and ``src_port`` and ``dst_port``, the
+    released texts (``"any"``, a port, a range such as ``"8000-8100"``, or a comma list). A
+    driver fills either form or both; a text keeps its released default ``"any"``, or is
+    ``None`` where only the typed form is filled. Read the ports with
+    ``testoperations.pairs.l3_rule_src_ports`` and ``l3_rule_dst_ports``; a rule built for a
+    write member (the ``L3Firewall.set_*_rules`` members) fills both forms.
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
     deprecates it.
-
-    A rule also flows into a driver (the ``L3Firewall.set_*_rules`` members). A caller
-    building one for a write member fills both forms until removal: a driver not yet
-    updated reads only the text. A driver implementing a write member reads the typed
-    form when it is filled, else the text. A caller that fills only the typed form leaves
-    the text at its released default ``"any"``, and a driver not yet updated acts on
-    that: any port.
 
     Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields become
     ``str | None``, with ``None`` meaning unconstrained, and ``"any"`` means unconstrained
@@ -110,12 +101,11 @@ class L7MatchType(StrEnum):
 class L7Rule:
     """A single application-aware (L7) firewall rule.
 
-    The match has two forms. *match* is a :data:`TrafficMatch`; *match_type* / *value*
-    are the released pair. A driver fills either form, or both, describing the same
-    match. At least one is filled: *match_type* and *value* stay required, and a driver
-    that fills only *match* passes ``None`` for both. A reader takes *match* when it is
-    filled, else the pair; a pair with either member ``None`` counts as not filled, so with
-    *match* unfilled too the reader raises ``ValueError`` naming the record and field.
+    The match has two forms: *match*, a :data:`TrafficMatch`, and *match_type* / *value*,
+    the released pair. A driver fills either form or both; the pair stays required, ``None``
+    for both where only *match* is filled. Read the match with
+    ``testoperations.pairs.l7_rule_match``; a rule built for a write member
+    (``L7Firewall.set_rules``) fills both forms.
 
     In the released pair, ``match_type`` selects the dimension; ``value`` carries the
     matched item. For ``HOST`` / ``PORT`` / ``IP_RANGE`` the value is a free string. For
@@ -129,12 +119,6 @@ class L7Rule:
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
-
-    A rule also flows into a driver (``L7Firewall.set_rules``). A caller building one for
-    a write member fills both forms until removal: a driver not yet updated reads only the
-    pair. A driver implementing a write member reads *match* when it is filled, else the
-    pair. A caller that fills only *match* passes ``None`` for the pair, which a driver
-    not yet updated cannot act on.
     """
 
     action: RuleAction
@@ -309,24 +293,16 @@ class BandwidthLimit:
 class ShapingRule:
     """A traffic-shaping rule — match a traffic class, then limit / mark / prioritize.
 
-    The match has two forms. *match* is a :data:`TrafficMatch`; *match_type* / *value*
-    are the released pair. A driver fills either form, or both, describing the same
-    match. At least one is filled: *match_type* and *value* stay required, and a driver
-    that fills only *match* passes ``None`` for both. A reader takes *match* when it is
-    filled, else the pair; a pair with either member ``None`` counts as not filled, so with
-    *match* unfilled too the reader raises ``ValueError`` naming the record and field. Both
-    forms use the L7 match vocabulary (by application, application category, host, port,
-    or IP range).
+    The match has two forms: *match*, a :data:`TrafficMatch`, and *match_type* / *value*,
+    the released pair. A driver fills either form or both; the pair stays required, ``None``
+    for both where only *match* is filled. Read the match with
+    ``testoperations.pairs.shaping_rule_match``; a rule built for a write member
+    (``TrafficShaping.set_shaping_rules``) fills both forms. Both forms use the L7 match
+    vocabulary (by application, application category, host, port, or IP range).
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
-
-    A rule also flows into a driver (``TrafficShaping.set_shaping_rules``). A caller
-    building one for a write member fills both forms until removal: a driver not yet
-    updated reads only the pair. A driver implementing a write member reads *match* when
-    it is filled, else the pair. A caller that fills only *match* passes ``None`` for the
-    pair, which a driver not yet updated cannot act on.
 
     ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
     DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
@@ -369,16 +345,15 @@ class NatInboundAllow:
 class PortForwardRule:
     """A port-forwarding (DNAT) rule — public port → internal host:port.
 
-    The ports have two forms each. *public_ports* and *local_ports* are tuples of
-    :class:`PortRange`; *public_port* and *local_port* are the released text forms (a
-    port, a range such as ``"8000-8100"``, or a comma list). A driver fills either field
-    of a pair, or both; when both are filled they describe the same ports. At least one
-    is filled: *public_port* and *local_port* stay required; a driver that fills only the
-    typed forms passes ``None`` for both
-    (``PortForwardRule(name, protocol, None, lan_ip, None, public_ports=..., local_ports=...)``).
-    Each port is read on its own: its typed form when it is filled, else its own text,
-    else ``ValueError`` naming the record and field. ``""`` and ``()`` mean no port given;
-    a family that forwards one port or one range refuses other values per value.
+    The ports have two forms each: *public_ports* and *local_ports*, tuples of
+    :class:`PortRange`, and *public_port* and *local_port*, the released texts (a port, a
+    range such as ``"8000-8100"``, or a comma list). A driver fills either form or both; the
+    texts stay required, ``None`` where only the typed form is filled. Read the ports with
+    ``testoperations.pairs.port_forward_rule_public_ports`` and
+    ``port_forward_rule_local_ports``; a rule built for a write member
+    (``NatRules.set_port_forwarding_rules``, ``OneToManyNatRule.port_forwards``) fills both
+    forms. ``""`` and ``()`` mean no port given; a family that forwards one port or one range
+    refuses other values per value.
 
     ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
@@ -388,13 +363,6 @@ class PortForwardRule:
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
     become required. Removal not before the first release 6 months after the release that
     deprecates it.
-
-    A rule also flows into a driver (``NatRules.set_port_forwarding_rules``, and
-    ``NatRules.set_one_to_many_rules`` through ``OneToManyNatRule.port_forwards``). A
-    caller building one for a write member fills both forms until removal: a driver not
-    yet updated reads only the text. A driver implementing a write member reads the typed
-    form when it is filled, else the text. A caller that fills only the typed forms
-    passes ``None`` for the text, which a driver not yet updated cannot act on.
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*, and ``["any"]`` as "any remote
     address" in *allowed_remote_cidrs*; *uplink* narrows to ``str | None``, with ``None``
@@ -568,15 +536,11 @@ class SecurityEvent:
     Carries only normalized fields for portable assertions — vendor signature
     ids and raw payloads are deliberately not modelled.
 
-    The time of the event has two forms. ``timestamp`` is when the event happened, a
-    :class:`~datetime.datetime`, or ``None`` when the product reports no time; a
-    timezone-naive value stays naive (no zone is assumed). ``ts`` is the released text
-    form, an ISO-8601 timestamp string (``""`` for none). A driver fills
-    either field, or both; when both are filled they describe the same instant. ``ts``
-    stays required, and a driver that fills only ``timestamp`` passes ``ts=None``.
-    ``timestamp=None`` is itself a value ("no time reported"), so an event with both
-    fields ``None`` is read as no time reported, not as an unfilled pair. At removal,
-    ``ts`` goes and ``timestamp`` becomes required.
+    The time of the event has two forms: ``timestamp``, a :class:`~datetime.datetime`
+    (``None`` when the product reports no time; a timezone-naive value stays naive), and
+    ``ts``, the released text, an ISO-8601 string (``""`` for none). A driver fills either
+    form or both; ``ts`` stays required, ``None`` where only ``timestamp`` is filled. Read
+    the time with ``testoperations.pairs.security_event_timestamp``.
 
     Deprecated: *ts*, the released text form; use *timestamp*. Removal not before the first
     release 6 months after the release that deprecates it.
@@ -795,26 +759,17 @@ class FlowMatch:
     unconstrained; ports may be a single port, a range (``"8000-8100"``),
     or a comma list.
 
-    The ports have two forms each. ``src_ports`` and ``dst_ports`` are tuples of
-    :class:`PortRange`, the empty tuple meaning any port. ``src_port`` and
-    ``dst_port`` are the released text forms. A driver fills either field of a pair, or
-    both; when both are filled they describe the same ports. The text fields keep their
-    released default ``"any"``; a driver that fills only the typed form may pass ``None``
-    for the text, which reads as that default. At removal, the text fields go and the
-    typed fields default to ``()``, the typed form of the released default, so a match
-    that never sets them keeps its meaning.
+    The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of
+    :class:`PortRange` (the empty tuple is any port), and ``src_port`` and ``dst_port``, the
+    released texts. A driver fills either form or both; a text keeps its released default
+    ``"any"``, or is ``None`` where only the typed form is filled. Read the ports with
+    ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``; a match built
+    for a write member (``SiteToSiteVpn.set_vpn_exclusions``, ``UplinkSelectionRule.match``)
+    fills both forms.
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
     deprecates it.
-
-    A match also flows into a driver (``SiteToSiteVpn.set_vpn_exclusions``, and
-    ``SdwanPolicyManager.set_uplink_selection`` through ``UplinkSelectionRule.match``). A
-    caller building one for a write member fills both forms until removal: a driver not
-    yet updated reads only the text. A driver implementing a write member reads the typed
-    form when it is filled, else the text. A caller that fills only the typed form leaves
-    the text at its released default ``"any"``, and a driver not yet updated acts on that:
-    any port.
 
     Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields
     narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any

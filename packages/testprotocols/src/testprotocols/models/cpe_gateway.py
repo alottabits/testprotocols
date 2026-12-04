@@ -275,7 +275,7 @@ class AutoMappingProtocol(StrEnum):
 @dataclass(frozen=True)
 class AutoPortMappingEntry:
     """One mapping a LAN host requested. *origin* is ``None`` where the family does not say
-    which protocol created the mapping; *remaining_lease_s* is ``None`` for a mapping without
+    which protocol created the mapping; *lease_remaining_s* is ``None`` for a mapping without
     a lease or where the family publishes none; *description* is ``None`` where the host gave
     none."""
 
@@ -284,7 +284,7 @@ class AutoPortMappingEntry:
     internal_host: str
     internal_port: int
     origin: AutoMappingProtocol | None
-    remaining_lease_s: int | None
+    lease_remaining_s: int | None
     description: str | None
 
 

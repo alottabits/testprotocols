@@ -5874,6 +5874,11 @@ charter operations).
     any request (the proposal's Design delta (e)).
 
   No manifest Outcome or placement changes; Status stays `verified`.
+- **2026-12-04 — delta: `NtpSyncState.last_sync` removed before the release
+  that first ships it.** The §6 and §8 lines on `NtpConfig.get_sync_state`
+  that name `last_sync` stand above as history: no family prints the time of
+  the last synchronisation, so the record carries status, server and offset.
+  No §2 cell, manifest Outcome or placement changes; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
