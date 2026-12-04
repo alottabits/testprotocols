@@ -607,7 +607,7 @@ their tags and PR history.
 - **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
   `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
   `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
-  reviewed families), not on a numbered intent of the request.
+  ratified family list), not on a numbered intent of the request.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
 - **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
   `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;

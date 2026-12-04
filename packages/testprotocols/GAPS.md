@@ -1091,20 +1091,20 @@ record (2026-10-24)", findings).
 
 - **2026-12-04 — OSPF neighbour-state read** (deferred 2026-12-04): trigger fired — the
   approved managed-router request, intent I8, and its proposal. Landed as
-  `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`,
-  `interface`, `state`, `uptime_seconds`), the state an `OspfNeighborState` seeded whole from
-  the RFC 2328 neighbour states plus `UNKNOWN`; a family with no neighbour read refuses the
-  member. No OSPF reset (proposal "Out of scope"). Proposal:
+  `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`, `interface`,
+  `state`, `uptime_seconds`), the state an `OspfNeighborState` seeded whole from the RFC 2328
+  neighbour states plus `UNKNOWN`; a family with no neighbour read refuses the member. No OSPF
+  reset (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
 
-- **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred
-  2026-10-06): trigger fired — the approved managed-router request, intent I8, and its
-  proposal. Landed as the defaulted field `BgpPeerStatus.uptime_seconds: int | None = None`,
-  the time since the session last reached `ESTABLISHED`, `None` while it is not established
-  and where the family prints no such time; no transition counter. A reset is confirmed by an
-  uptime that has restarted. A transition or flap counter is left out: the families that print
-  one count different things, so one field would hold several meanings (proposal "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
-  P4.
+- **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred 2026-10-06):
+  trigger fired — the approved managed-router request, intent I8, and its proposal. Landed as
+  the defaulted field `BgpPeerStatus.uptime_seconds: int | None = None`, the time since the
+  session last reached `ESTABLISHED`, `None` while it is not established and where the family
+  prints no such time; no transition counter. A reset is confirmed by an uptime that has
+  restarted. A transition or flap counter is left out: the families that print one count
+  different things, so one field would hold several meanings (proposal "Out of scope").
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P4.
 
 - **2026-12-04 — on-box ping: packet size, source interface and don't-fragment** (deferred
   2026-12-04): trigger fired — the approved managed-router request, intents I10 and I11, and
@@ -1135,9 +1135,8 @@ record (2026-10-24)", findings).
   counters, NAT translation read, tunnel reset entry): trigger fired — the approved
   managed-router request, intent I21, and its proposal. Landed as the typed read
   `NatRules.get_translations() -> list[NatTranslation]`, dynamic and static translations,
-  `inside_address` always the inside host; no clear of the table or of any counter
-  (proposal "Out of scope"). Proposal:
-  `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
+  `inside_address` always the inside host; no clear of the table or of any counter (proposal
+  "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
 
 - **2026-09-28 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
   fired — the approved managed-router request, intent I9, and its proposal. Landed as
@@ -1154,8 +1153,7 @@ record (2026-10-24)", findings).
   `TrafficShaping.get_class_counters(uplink) -> list[ClassCounters]`, one record per class and
   direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
   `dropped_bytes`, each `None` where unpublished); no clear (proposal "Out of scope"), a test
-  reads twice and subtracts;
-  a family with no per-class counter refuses the member. Proposal:
+  reads twice and subtracts; a family with no per-class counter refuses the member. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
 
 - **2026-12-04 — tunnel reset** (deferred 2026-12-04, from the per-class shaping counters, NAT
@@ -1173,25 +1171,24 @@ record (2026-10-24)", findings).
   2026-09-28): trigger fired — the approved managed-router request, intent I25, and its
   proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
   `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
-  `target`, ICMP echo only; `source`, an address the device holds; `interval_s`;
-  `timeout_ms`; `vrf`) and `ProbeState` (`reachable`, the plane's own verdict, `None` = no
-  result yet; `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
-  `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has
-  neither. `remove_probe` refuses while a static route follows the probe
-  (`StaticRoute.probe`); no time of the last change and no general track object by which a
-  feature other than a static route follows a probe (proposal "Out of scope"). Proposal:
+  `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
+  `vrf`) and `ProbeState` (`reachable`, the plane's own verdict, `None` = no result yet;
+  `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
+  `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has neither.
+  `remove_probe` refuses while a static route follows the probe (`StaticRoute.probe`); no time
+  of the last change and no general track object by which a feature other than a static route
+  follows a probe (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
 
-- **2026-09-28 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger
-  fired — the approved managed-router request, intent I24, and its proposal. Landed as the
-  capability `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
+- **2026-09-28 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger fired —
+  the approved managed-router request, intent I24, and its proposal. Landed as the capability
+  `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
   (`collector_address`; `collector_port`, required; `protocol`; `interfaces`, whose received
   traffic is exported; `source`, an address the device holds; `sampling_rate`, one packet in
   N). One collector; `None` removes the export. The design note is reversed: the export
-  protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test decodes
-  what it captures. sFlow is not a member, and there is no flow-cache read (proposal "Out of scope").
-  Proposal:
-  `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
+  protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test
+  decodes what it captures. sFlow is not a member, and there is no flow-cache read (proposal
+  "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
 
 - **2026-09-28 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
   trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as

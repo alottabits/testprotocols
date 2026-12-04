@@ -1049,9 +1049,9 @@ IPv6 web access is documented.
 
 **2026-12-04 — the SNMP source restriction moves to the community.** For
 SNMP, the rejection of a per-service source list above is reversed on new
-evidence: every reviewed family attaches a source list to the SNMP community,
-and the router reference drivers refuse the SNMP `management` binding. The
-restriction is `SnmpCommunity.allowed_sources` on the new core capability
+evidence: on most reviewed families the restriction attaches to the SNMP
+community, and three router reference drivers refuse the SNMP `management`
+binding for that reason; they keep refusing it. The restriction is `SnmpCommunity.allowed_sources` on the new core capability
 `SnmpAgent` (`docs/proposals/2026-12-04-managed-router-scope.md`, P17). A family with
 both filters keeps both, and neither `SnmpAgent.set_communities` nor
 `AccessLists.set_acl` writes the other's object. The `management` binding
@@ -5378,7 +5378,7 @@ M33; it is a per-family condition, accepted as M58–M61 were.
 | M42 | GAPS entry | update to `GAPS.md` 2026-06-14 (`Vrf`): the read field landed first (M21); the `vrf` selector on the reads and the configuration fields wait for that entry's trigger | record | core | no | accepted with conditions (C2), 2026-09-28 |
 | M43 | new protocol (tier) | `testprotocols:CellularWan` (modem radio and subscription state, cellular interface configuration) | new capability | tier — `CellularRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P18 (the read; the writes stay in `GAPS.md`), 2026-12-04 |
 | M44 | new protocol (tier) | `testprotocols:DslWan` (xDSL line state and configuration) | new capability | tier — `DslRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P19 (the read; the writes stay in `GAPS.md`), 2026-12-04 |
-| M45 | new protocol (tier) | `testprotocols:WanSession` (PPP/PPPoE session status and reset), split off the CPE gateway's `WanConnection`; planned as `PppSession` with session configuration, which is dropped on the router | new capability | tier — `PppRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P20 (`WanSession`; `SPLITS.md` 2026-12-04), 2026-12-04 |
+| M45 | new protocol (tier) | `testprotocols:WanSession` (PPP/PPPoE session status and reset), split off the CPE gateway's `WanConnection`; planned as `PppSession` with session configuration, which is dropped on the router | new capability | tier — `PppRouterDevice` | no | accepted with conditions (R2 C5), 2026-09-28; landed by proposal 2026-12-04 P20 (`WanSession`; `SPLITS.md` 2026-12-04), 2026-12-04; a split of the unreleased `WanConnection` (P20 Mechanism `extend`, rung 5; no released driver breaks) |
 | M46 | new protocol (tier) | `testprotocols:RouterVoice` (voice-port inventory and admin state, trunk registration, active calls) | new capability | tier-staged — the first voice-gateway test (with M13) | no | accepted with conditions (R2 C5), 2026-09-28 |
 | M47 | GAPS entry | first-hop redundancy operational state (which member is active per group) on `GatewayRedundancy`; the forced failover is the `GatewayRedundancyWhiteBox` candidate (§7, M20), withdrawn 2026-12-04 | record | core | no | accepted with conditions (R2 C9), 2026-09-28; landed by proposal 2026-12-04 P8 (`GatewayRedundancy.get_group_status`; its `GAPS.md` entry is under Implemented), 2026-12-04 |
 | M48 | SPLITS entry | `AccessLists` named away from the `PacketFilter` family, and why the two stay distinct (M6) | record | core | no | accepted with conditions (R2 C11), 2026-09-28 |
