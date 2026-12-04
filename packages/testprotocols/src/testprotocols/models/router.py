@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from testprotocols.models.sdwan_appliance import RuleProtocol
-from testprotocols.models.switch import AclDirection, Duplex
+from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 
 
 @dataclass(frozen=True)
@@ -139,3 +139,51 @@ class PortLinkConfig:
     auto_negotiate: bool
     speed_mbps: int | None = None  # None = not restricted
     duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted
+
+
+@dataclass(frozen=True)
+class ControlPlaneClassCounters:
+    """One control-plane class's counters, as ``ControlPlaneProtection`` reads them.
+
+    *class_name* is the family's own class, protocol or policer name, the device's own word: the
+    classes are fixed packet types on some families and user-defined on others. A counter the
+    family does not publish is ``None``.
+    """
+
+    class_name: str  # the family's own class, protocol or policer name
+    passed_packets: int | None  # None = not published
+    dropped_packets: int | None  # None = not published
+
+
+@dataclass(frozen=True)
+class ManagementServiceState:
+    """Whether the device accepts one management service, as ``ManagementServices`` reads it.
+
+    *enabled* is ``True`` when the device accepts the service on at least one interface or line,
+    an access filter aside; ``None`` where the family has the service but publishes no state for
+    it.
+    """
+
+    service: ManagementService
+    enabled: bool | None  # None = the family publishes no state for the service
+
+
+class SnmpAccess(StrEnum):
+    """The access level of an SNMP community, as ``SnmpCommunity.access`` names it."""
+
+    READ_ONLY = "read_only"
+    READ_WRITE = "read_write"
+
+
+@dataclass(frozen=True)
+class SnmpCommunity:
+    """One SNMP community, as ``SnmpAgent`` writes and reads it.
+
+    *name* is the community string, a secret: required on a write, ``None`` on every read.
+    *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
+    source.
+    """
+
+    name: str | None  # the community string; None on every read
+    access: SnmpAccess
+    allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source

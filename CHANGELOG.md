@@ -374,7 +374,11 @@ their tags and PR history.
   filters every management service, `ManagementBinding(service)` one service where the device
   filters it on its own (a device with a shared slot refuses it). The constraints (a VLAN id 1
   to 4094, a non-reserved interface name) are stated; a driver refuses another value.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+  `ManagementService`: `FTP` and `TFTP` added, file services a device may accept; a family with
+  no filter slot for one refuses that binding per value.
+  Design `docs/architecture/managed-router-protocol-design.md` M6;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added);
+  PRs #66, #115.
 - **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
   fallback, command authorization and accounting over `AaaClient` server names; a source is a
   `LoginSource = str | LocalAccounts`, where `LocalAccounts` is a plain `Enum` whose one member
@@ -527,6 +531,38 @@ their tags and PR history.
   is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
   both values.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+- **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
+  read of the device's own control-plane counters: `get_control_plane_counters` returns the
+  passed and dropped packets per class, the class named in the device's own word; a counter the
+  family does not publish is `None`, a device with no control-plane policy returns `[]`, and a
+  family with no control-plane counter refuses the member. No write: the limit is provisioned on
+  the test bed.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P15; PR #115.
+- **model** `testprotocols.models:ControlPlaneClassCounters` — defined in
+  `testprotocols.models.router`: `class_name`, `passed_packets` and `dropped_packets` (`None` =
+  not published), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P15; PR #115.
+- **capability protocol** `testprotocols.management_services:ManagementServices` — a read of
+  which management services the device accepts: `list_services` lists every service the family
+  has, `enabled` `True` when the device accepts it on at least one interface or line, an access
+  filter aside, `None` where the family publishes no state for it; a service the family lacks is
+  omitted. No write.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
+- **model** `testprotocols.models:ManagementServiceState` — defined in
+  `testprotocols.models.router`: `service` (a `ManagementService`) and `enabled`
+  (`bool | None`), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
+- **capability protocol** `testprotocols.snmp_agent:SnmpAgent` — the device's SNMP communities:
+  `set_communities` replaces the list (`name` required, `ValueError` for `None`; an access
+  level, a source list or a number of communities the family cannot hold refused per value; a
+  rejected step raises naming it, and the driver puts nothing back), `get_communities` reads the
+  access level and sources of each, in no particular order, with `name=None` on every family.
+  The source restriction lives on the community; version 3 users are not members.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+- **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
+  `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
+  (`name`, `None` on every read; `access`; `allowed_sources`, CIDRs, `()` = any source), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
 
 #### Changed
 

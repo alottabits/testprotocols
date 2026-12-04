@@ -99,7 +99,9 @@ class ManagementService(StrEnum):
 
     The contract's own neutral set, not a device's vocabulary: a service only
     one vendor offers cannot be expressed, by design. SCP and SFTP ride on SSH;
-    a web interface is HTTP and HTTPS.
+    a web interface is HTTP and HTTPS. FTP and TFTP are file services a device
+    may accept; a family with no filter slot for one refuses that
+    ``ManagementBinding`` per value, as for any service.
     """
 
     SSH = "ssh"
@@ -109,6 +111,8 @@ class ManagementService(StrEnum):
     NETCONF = "netconf"
     RESTCONF = "restconf"
     SNMP = "snmp"
+    FTP = "ftp"
+    TFTP = "tftp"
 
 
 @dataclass(frozen=True)

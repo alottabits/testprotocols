@@ -51,6 +51,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("reachability_probe", "ReachabilityProbe", "set_probe"),
     ("flow_export", "FlowExport", "set_flow_export"),
     ("port_link", "PortLink", "set_port_link"),
+    ("snmp_agent", "SnmpAgent", "set_communities"),
     ("device_lifecycle", "DeviceLifecycle", "activate_image"),
     ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
     ("sdwan_policy_manager", "SdwanPolicyManager", "apply_policy"),

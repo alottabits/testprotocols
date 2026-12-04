@@ -116,13 +116,17 @@ from testprotocols.models.radius import (
 )
 from testprotocols.models.router import (
     ClassCounters,
+    ControlPlaneClassCounters,
     FlowExportConfig,
     FlowExportProtocol,
+    ManagementServiceState,
     NatTranslation,
     OutboundNatRule,
     PortLinkConfig,
     ProbeConfig,
     ProbeState,
+    SnmpAccess,
+    SnmpCommunity,
 )
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
@@ -325,6 +329,7 @@ __all__ = [
     "Connection",
     "ConntrackStats",
     "ContentCategory",
+    "ControlPlaneClassCounters",
     # tr069
     "CpeConnectionStatus",
     "CpuLoad",
@@ -395,6 +400,7 @@ __all__ = [
     "MalwareMode",
     "ManagementBinding",
     "ManagementService",
+    "ManagementServiceState",
     # multicast
     "McastGroup",
     "McastSource",
@@ -482,6 +488,8 @@ __all__ = [
     "ShapingPriority",
     "ShapingRule",
     "SiteToSiteVpnConfig",
+    "SnmpAccess",
+    "SnmpCommunity",
     "SnmpValueType",
     # lifecycle
     "SoftwareImage",

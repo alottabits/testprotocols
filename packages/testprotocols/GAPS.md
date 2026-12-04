@@ -1194,6 +1194,34 @@ record (2026-10-24)", findings).
   the port name `PortStatus` lists. The read is the configured setting; the negotiated result
   stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
 
+- **2026-09-28 — control-plane protection: the counters read** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I15, and its proposal. Landed as the
+  capability `ControlPlaneProtection` (`get_control_plane_counters`, read only) over
+  `ControlPlaneClassCounters` (`class_name`, the device's own word; `passed_packets` and
+  `dropped_packets`, `None` = not published); a device with no control-plane policy returns
+  `[]`. The write of a control-plane limit stays open in the entry below. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P15.
+
+- **2026-09-28 — management-plane posture: the service states** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I14, and its proposal. Landed as the
+  capability `ManagementServices` (`list_services`, read only) over `ManagementServiceState`
+  (`service`; `enabled`, `True` when the device accepts the service on at least one interface
+  or line, an access filter aside, `None` where the family publishes no state); a service the
+  family lacks is omitted. `ManagementService` gains `FTP` and `TFTP`. The scan from the test
+  host stays the complementary check of what a host can reach. Stored secrets and defaults stay
+  open in the entry below; the write of a service's state is its own entry (2026-12-04).
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P16.
+
+- **2026-09-28 — SNMP-agent configuration: the communities** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I17, and its proposal. Landed as the
+  capability `SnmpAgent` (`set_communities`, which replaces the list, / `get_communities`) over
+  `SnmpCommunity` (`name`, the community string, required on a write and `None` on every read;
+  `access`, `SnmpAccess`; `allowed_sources`, CIDRs, `()` = any source). The design note is
+  reversed: the source restriction lives on the community, not on the `management` binding of
+  `AccessLists`; a family with both filters keeps both, and neither member writes the other's
+  object. Version 3 users and the interface operational-state read stay open in the entry
+  below. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P17.
+
 ---
 
 ## 2026-09-04 — budgeted BGP awaits (`await_bgp_session` / `await_learned_routes`) [priority: medium]
@@ -1574,32 +1602,32 @@ proposed").
 
 ---
 
-## 2026-09-28 — interface operational-state read and SNMP-agent configuration [priority: low]
+## 2026-09-28 — interface operational-state read and SNMP version 3 users [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M19.
-**Trigger to act:** for the SNMP-agent configuration, met (2026-12-04) (the approved managed-router request, intent I17): the request asks for it. That half waits for its proposal, not for demand. For the interface operational-state read: a test that needs it.
-**Out of scope right now because:** no proposal yet; the SNMP source restriction is already the `management` binding on `AccessLists`.
+**Trigger to act:** for SNMP version 3 users, a version 3 form of `SnmpClient`, with which they land as one piece. For the interface operational-state read: a test that needs it.
+**Out of scope right now because:** the communities landed as `SnmpAgent` (2026-12-04, Implemented); `SnmpClient` speaks version 2c only, so a test could not use a version 3 user it configured (`docs/proposals/2026-12-04-managed-router-scope.md`, P17 and "Out of scope").
 **Design notes (when picked up):**
-- Operational state beyond `Router.get_wan_interface_status`; SNMP communities and v3 users.
+- Operational state beyond `Router.get_wan_interface_status`; SNMP version 3 users beside the communities of `SnmpAgent`, verified by using them.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M19.
 
 ---
 
-## 2026-09-28 — control-plane protection [priority: low]
+## 2026-09-28 — control-plane protection: the limit write [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M40.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I15): the request asks for protection of the router's own control plane under load. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** policy shapes differ per family, and the shape needs its proposal.
+**Trigger to act:** a test that must set a control-plane limit itself rather than find it provisioned on the test bed.
+**Out of scope right now because:** the counters read landed as `ControlPlaneProtection` (2026-12-04, Implemented); the families protect the control plane by different mechanisms with no shared shape, and the limit is provisioned on the test bed (`docs/proposals/2026-12-04-managed-router-scope.md`, P15 and "Out of scope").
 **Design notes (when picked up):** see the design document, row M40.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M40.
 
 ---
 
-## 2026-09-28 — management-plane posture (unused services, stored secrets) [priority: low]
+## 2026-09-28 — management-plane posture: stored secrets and defaults [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M41.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I14): the request asks for the security posture of the management plane (services, stored secrets). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet; verified from the test host meanwhile.
+**Trigger to act:** a test that asserts on password, banner, timeout or stored-secret posture.
+**Out of scope right now because:** the service states landed as `ManagementServices` (2026-12-04, Implemented); password, banner, timeout and stored-secret posture are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P16 and "Out of scope"). The write of a service's state is its own entry (2026-12-04).
 **Design notes (when picked up):** see the design document, row M41.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M41.
 
@@ -1966,3 +1994,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A defaulted `last_sync: datetime | None = None` on `NtpSyncState`, `None` where the family prints no reference timestamp, added by a `feat:` change.
 - The driver fills it from the reference timestamp of the family's NTP status read, not from the server's clock.
 **Cross-references:** `ntp_config.py` (`NtpConfig.get_sync_state`), `models/switch.py` (`NtpSyncState`); RFC 5905 §7.3.
+
+---
+
+## 2026-12-04 — management-service activation write [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, P16 and maintainer decision 5. `ManagementServices.list_services` reads which management services the device accepts; no member sets them. Test-bed initialisation is expected to need that write.
+**Trigger to act:** a second family whose write of a service's state shows a shape common with the first.
+**Out of scope right now because:** the families show no common shape for setting which services are active; the write starts as a local definition in a consumer's plug-in when the need arrives.
+**Design notes (when picked up):**
+- One concern, a service on or off, keyed by `ManagementService`; not the management-access bundle the managed-router design declined.
+- The read that confirms it is `ManagementServices.list_services`.
+**Cross-references:** `management_services.py`, `models/router.py` (`ManagementServiceState`), `models/switch.py` (`ManagementService`); `docs/architecture/managed-router-protocol-design.md` M41.

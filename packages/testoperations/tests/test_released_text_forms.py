@@ -121,7 +121,7 @@ def test_parse_acl_binding(text: str, expected: AclBinding) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["", "vlan:0", "vlan:4095", "vlan:010", "vlan:+1", "management:ftp"]
+    "text", ["", "vlan:0", "vlan:4095", "vlan:010", "vlan:+1", "management:scp"]
 )
 def test_parse_acl_binding_refuses_a_malformed_text(text: str) -> None:
     with pytest.raises(ValueError, match="ACL binding"):

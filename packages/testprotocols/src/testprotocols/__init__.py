@@ -15,6 +15,7 @@ from testprotocols.bgp import Bgp, BgpWhiteBox
 from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.conntrack import Conntrack, ConntrackWhiteBox
 from testprotocols.content_filtering import ContentFiltering
+from testprotocols.control_plane_protection import ControlPlaneProtection
 from testprotocols.device_health import DeviceHealth
 from testprotocols.device_info import DeviceInfo
 from testprotocols.device_lifecycle import DeviceLifecycle
@@ -78,6 +79,7 @@ from testprotocols.l3_firewall import L3Firewall
 from testprotocols.l7_firewall import L7Firewall
 from testprotocols.link_aggregation import LinkAggregation
 from testprotocols.mac_table import MacTable
+from testprotocols.management_services import ManagementServices
 from testprotocols.multicast_client import MulticastClient
 from testprotocols.nat import Nat
 from testprotocols.nat_rules import NatRules
@@ -113,6 +115,7 @@ from testprotocols.sdwan_policy_manager import SdwanPolicyManager
 from testprotocols.sip_phone import SipPhone
 from testprotocols.sip_server import SipServer
 from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
+from testprotocols.snmp_agent import SnmpAgent
 from testprotocols.snmp_client import SnmpClient
 from testprotocols.spanning_tree import SpanningTree
 from testprotocols.static_routes import StaticRoutes
@@ -166,6 +169,7 @@ __all__ = [
     "ConntrackWhiteBox",
     "Console",
     "ContentFiltering",
+    "ControlPlaneProtection",
     "CpeDevice",
     "CpeGatewayDevice",
     "CpeGatewayMeshTier",
@@ -211,6 +215,7 @@ __all__ = [
     "LoginSource",
     "MacTable",
     "ManagedRouterDevice",
+    "ManagementServices",
     "MulticastClient",
     "Nat",
     "NatRules",
@@ -250,6 +255,7 @@ __all__ = [
     "SipServerDevice",
     "SiteToSiteVpn",
     "SiteToSiteVpnWhiteBox",
+    "SnmpAgent",
     "SnmpClient",
     "SpanningTree",
     "StaticRoutes",

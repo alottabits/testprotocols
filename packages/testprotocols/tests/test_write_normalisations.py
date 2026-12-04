@@ -51,6 +51,7 @@ STATED: list[tuple[str, str, str, str]] = [
     ),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config", "no hubs for any role but"),
     ("device_lifecycle", "DeviceLifecycle", "import_configuration", "not *archive* alone"),
+    ("snmp_agent", "SnmpAgent", "set_communities", "in no particular order"),
 ]
 
 

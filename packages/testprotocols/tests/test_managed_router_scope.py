@@ -549,3 +549,111 @@ def test_p14_port_link() -> None:
     ):
         assert phrase in write, phrase
     assert "``KeyError``" in read
+
+
+def test_p15_control_plane_counters() -> None:
+    from testprotocols.control_plane_protection import ControlPlaneProtection
+    from testprotocols.models import ControlPlaneClassCounters
+    from testprotocols.models.router import ControlPlaneClassCounters as home
+
+    assert ControlPlaneClassCounters is home
+    assert _frozen(home) and _fields(home) == [
+        ("class_name", "str", M),
+        ("passed_packets", "int | None", M),
+        ("dropped_packets", "int | None", M),
+    ]
+    assert protocol_attrs(ControlPlaneProtection) == {"get_control_plane_counters"}
+    read = _doc(ControlPlaneProtection.get_control_plane_counters)
+    for phrase in (
+        "returns ``[]``",
+        "the device's own word",
+        "A counter the family does not publish is ``None``",
+        "a family with no control-plane counter refuses the member",
+        "states in its driver which one it reads",
+    ):
+        assert phrase in read, phrase
+    cls = _doc(ControlPlaneProtection)
+    assert "No write" in cls and "provisioned on the test bed" in cls
+    record = _doc(home)
+    assert "the family's own class, protocol or policer name" in record
+
+
+def test_p16_management_services() -> None:
+    from testprotocols.management_services import ManagementServices
+    from testprotocols.models import ManagementServiceState
+    from testprotocols.models.router import ManagementServiceState as home
+    from testprotocols.models.switch import ManagementService
+
+    assert ManagementServiceState is home and _frozen(home)
+    assert [(m.name, m.value) for m in ManagementService] == [
+        ("SSH", "ssh"),
+        ("TELNET", "telnet"),
+        ("HTTP", "http"),
+        ("HTTPS", "https"),
+        ("NETCONF", "netconf"),
+        ("RESTCONF", "restconf"),
+        ("SNMP", "snmp"),
+        ("FTP", "ftp"),
+        ("TFTP", "tftp"),
+    ]
+    enum_doc = _doc(ManagementService)
+    assert "FTP and TFTP are file services" in enum_doc
+    assert "refuses that ``ManagementBinding`` per value" in enum_doc
+    assert _fields(home) == [
+        ("service", "ManagementService", M),
+        ("enabled", "bool | None", M),
+    ]
+    assert protocol_attrs(ManagementServices) == {"list_services"}
+    doc = _doc(ManagementServices.list_services)
+    for phrase in (
+        "Every service the family has is listed",
+        "on at least one interface or line, an access filter aside",
+        "publishes no state for it",
+        "A service the family lacks is omitted",
+    ):
+        assert phrase in doc, phrase
+    cls = _doc(ManagementServices)
+    assert "No write" in cls and "``AccessLists``" in cls
+
+
+def test_p17_snmp_agent() -> None:
+    from testprotocols.models import SnmpAccess, SnmpCommunity
+    from testprotocols.models.router import SnmpCommunity as home
+    from testprotocols.snmp_agent import SnmpAgent
+
+    assert SnmpCommunity is home
+    assert [(m.name, m.value) for m in SnmpAccess] == [
+        ("READ_ONLY", "read_only"),
+        ("READ_WRITE", "read_write"),
+    ]
+    assert_str_value(SnmpAccess.READ_WRITE, "read_write")
+    assert _frozen(home) and _fields(home) == [
+        ("name", "str | None", M),
+        ("access", "SnmpAccess", M),
+        ("allowed_sources", "tuple[str, ...]", ()),
+    ]
+    assert protocol_attrs(SnmpAgent) == {"set_communities", "get_communities"}
+    cls = _doc(SnmpAgent)
+    for phrase in (
+        "The source restriction lives on the community",
+        "neither member writes the other's object",
+        "communities only; version 3 users follow with a version 3 form of ``SnmpClient``",
+    ):
+        assert phrase in cls, phrase
+    write = _doc(SnmpAgent.set_communities)
+    for phrase in (
+        "Replace the device's SNMP communities",
+        "``name`` is required on a write (``ValueError`` for ``None``)",
+        "reports ``READ_ONLY`` and refuses ``READ_WRITE`` per value",
+        "An access level, a source list or a number of communities the family cannot hold is "
+        "refused per value",
+        "the as-found community list",
+    ):
+        assert phrase in write, phrase
+    read = _doc(SnmpAgent.get_communities)
+    for phrase in (
+        "``name=None`` on every family",
+        "in no particular order",
+        "by using it (``SnmpClient``), not by reading it back",
+    ):
+        assert phrase in read, phrase
