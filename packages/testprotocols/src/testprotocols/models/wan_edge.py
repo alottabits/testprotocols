@@ -144,8 +144,9 @@ class LinkHealthReport:
     the fields become ``float | None`` and ``bool | None``, with ``None`` meaning no sample,
     or no flag or verdict published. Until then ``0.0`` is a measured loss of 0 or no sample,
     and a family that publishes no such flag or verdict fills the value it derives from the
-    uplink's up state. Removal not before the first release 6 months after the release that
-    deprecates it.
+    uplink's up state (which families do so is a stated gap in the SD-WAN appliance design's
+    verification record). Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     state: UplinkState | str

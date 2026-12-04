@@ -176,8 +176,10 @@ class RedundancyGroup:
     refused per value elsewhere (``docs/archetypes/README.md``, "Per-value refusal").
 
     Deprecated: ``""`` as "none" in *virtual_ip* and *interface*; the fields become
-    ``str | None``, with ``None`` meaning none. Removal not before the first release 6 months
-    after the release that deprecates it.
+    ``str | None``, with ``None`` meaning none: on a write (``GatewayRedundancy.set_group``),
+    ``None`` writes a group holding none where the family can hold one, and is refused per
+    value elsewhere. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     group_id: int

@@ -3056,8 +3056,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   No manifest Outcome or placement changes.
 - **2026-12-04 — delta: three record fields, before the release that first
   ships them.** `NtpSyncState.last_sync` and `WpsState.remaining_s` are
-  removed: no reference driver fills either, and a field is added when a
-  family publishes it. `AutoPortMappingEntry.remaining_lease_s` is renamed
+  removed: no reference driver fills either. `remaining_s` is added when a
+  family publishes it; `last_sync` is re-added as a defaulted field when a
+  consumer needs it, and published evidence for it exists
+  (`packages/testprotocols/GAPS.md`, 2026-12-04, "`NtpSyncState`: the time of
+  the last synchronisation"). `AutoPortMappingEntry.remaining_lease_s` is renamed
   `lease_remaining_s`, the name `WanConnectionState` uses. The passages of §6
   that list the three fields stand above as history. No manifest Outcome or
   placement changes.

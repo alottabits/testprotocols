@@ -5884,9 +5884,29 @@ charter operations).
   No manifest Outcome or placement changes; Status stays `verified`.
 - **2026-12-04 — delta: `NtpSyncState.last_sync` removed before the release
   that first ships it.** The §6 and §8 lines on `NtpConfig.get_sync_state`
-  that name `last_sync` stand above as history: no family prints the time of
-  the last synchronisation, so the record carries status, server and offset.
-  No §2 cell, manifest Outcome or placement changes; Status stays `verified`.
+  that name `last_sync` stand above as history, with one correction. The §8
+  reason, that no family prints the time of the last synchronisation, does
+  not hold: RFC 5905 §7.3 defines the reference timestamp as the time the
+  system clock was last set or corrected, and the NTP status read of at least
+  one reviewed family prints it. What holds is that no reference driver fills
+  the field, so the record carries status, server and offset. `last_sync` is
+  re-added as a defaulted field when a consumer needs it, and the printed
+  reference timestamp is the published evidence for that re-addition
+  (`packages/testprotocols/GAPS.md`, 2026-12-04, "`NtpSyncState`: the time of
+  the last synchronisation"). No §2 cell, manifest Outcome or placement
+  changes; Status stays `verified`.
+- **2026-12-04 — the triggers of the deferred rows, read against the
+  request.** By the maintainer's decision, the triggers of manifest rows M12,
+  M15, M16, M19 (its SNMP-agent half; the interface operational-state read
+  keeps its trigger), M39, M40, M41, M43, M44, M45, M47, M50 and M51, and of
+  the `GAPS.md` entry on confirming a BGP peer reset (2026-10-06,
+  "`BgpPeerStatus` has no flap or uptime observation"), are read as met by
+  the approved managed-router request: it asks for the outcome each of them
+  waits for, so each waits for its proposal, not for demand. xDSL (M44, M50)
+  rests on the request's device-class scope, not on a single intent. The
+  manifest rows stand as written, and each entry of
+  `packages/testprotocols/GAPS.md` carries the trigger as now read. No
+  manifest Outcome or placement changes; Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

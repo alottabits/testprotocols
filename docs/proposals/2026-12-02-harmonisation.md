@@ -1539,7 +1539,9 @@ record fields that no release carries (`NtpSyncState.last_sync` and `WpsState.re
 removed, `AutoPortMappingEntry.remaining_lease_s` renamed `lease_remaining_s`); those are
 no item of this proposal, and are recorded in the dated 2026-12-04 deltas of
 `docs/architecture/cpe-gateway-protocol-design.md` and
-`docs/architecture/managed-router-protocol-design.md`. Sections (a) to (e) above stand as
+`docs/architecture/managed-router-protocol-design.md`. No reference driver fills
+either removed field; `last_sync` is re-added as a defaulted field when a consumer needs it
+(`packages/testprotocols/GAPS.md`, 2026-12-04). Sections (a) to (e) above stand as
 records and are not edited.
 
 ### (f) Two points of the check order become a recommended order
@@ -1566,21 +1568,27 @@ A rule with that little to show to a test author is advice to a driver author, n
 **What stands.** The paragraphs of (e) on the verification ("The verification behind them",
 "The probes do not show") stand as a record of what was measured on the reference drivers;
 "Driver-facing rules" points to (e) only for how far that measurement reaches: the reference
-drivers follow the recommended order for the checks they make, as far as (e) measured. A member docstring that states an order of its own keeps it:
-the per-VLAN call without its VLAN (`FirstHopSecurity`) and the malformed digest
-(`ImageSource.checksum_sha256`). `DhcpMode.RELAY` with no relay targets (`VlanConfig`,
-`InterfaceDhcpConfig`) is a `ValueError` before any write, as "Caller error" has it. The dated 2026-12-03 paragraphs of the archetype design documents
-that say "before any request" record what the reference drivers do, and bind no other
-driver.
+drivers follow the recommended order for the checks they make, as far as (e) measured. A
+member docstring that states an order of its own keeps it: the per-VLAN call without its
+VLAN (`FirstHopSecurity`) and the malformed digest (`ImageSource.checksum_sha256`), and the
+three that say "before any I/O": an accounting port given with TACACS+
+(`AaaClient.add_server`), pool bounds outside a given *network* (`InterfaceDhcpConfig`), and
+a checksum given to a family that publishes no SHA-256 check (`DeviceLifecycle.stage_image`).
+`DhcpMode.RELAY` with no relay targets (`VlanConfig`, `InterfaceDhcpConfig`) is a
+`ValueError` before any write, as "Caller error" has it. The dated 2026-12-03 paragraphs of
+the archetype design documents that say "before any request" record what the reference
+drivers do, and bind no other driver.
 
 **Docstrings shortened, meaning unchanged.** The same PR shortens three kinds of record
 docstring. `LinkAggregationGroup` keeps the meaning of (d) and its two exceptions, and no
-longer cites (d). The records with a text and a typed form of one value say what the two
+longer cites (d). `LinkHealthReport` keeps its pointer to the SD-WAN appliance design's
+verification record. The records with a text and a typed form of one value say what the two
 forms are and point to `testoperations.pairs` for the read; the rule itself stays in
 `CONTRIBUTING.md` ("Versioning"), which now also says that a driver filling both forms
 describes the same value in each. The announced narrowings keep their `Deprecated:`
 sentence and at most one sentence of meaning: the two meanings of an empty
-`RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it.
+`RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it, and
+the `Deprecated:` sentence keeps the outcome of `None` on `GatewayRedundancy.set_group`.
 
 **Four released members gain a stated meaning.** Decided by the maintainer for the same
 PR. Each sentence is in the member's or record's own docstring, and no rule of

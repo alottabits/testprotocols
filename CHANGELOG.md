@@ -222,9 +222,10 @@ their tags and PR history.
   `WanConnectionState` uses. No released version carries the earlier shape, so a consumer of
   a released version has nothing to do. Migration, only for a driver written against `main`
   since PR #101: build `NtpSyncState` and `WpsState` without the removed field, and fill
-  `lease_remaining_s`. no proposal (the maintainer's decision before the release: an
-  unreleased field no reference driver fills is added when a family publishes it, and the
-  seconds left in a lease carry one name); PR #113.
+  `lease_remaining_s`. no proposal (the maintainer's decision before the release: no
+  reference driver fills either removed field; `last_sync` is re-added as a defaulted field
+  when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
+  publishes it; the seconds left in a lease carry one name); PR #113.
 
 #### Added
 
@@ -278,9 +279,8 @@ their tags and PR history.
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
   `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
-  `BridgeConfig.stp_mode`: on a
-  write `StpMode.OFF` disables spanning tree on the bridge and `None` leaves the family's
-  default; on a read `None` is "not reported".
+  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
+  `None` leaves the family's default; on a read `None` is "not reported".
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
@@ -636,7 +636,8 @@ their tags and PR history.
   it can map, and states the loss where those do not cover every message; a driver whose
   replace left a held destination that receives no messages removes it; a driver that selects
   per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
-  destination and read back an empty list reports the roles it sends. Text the proposal
+  destination and read back an empty list reports the roles it sends; see *Consumer action*.
+  Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
@@ -648,7 +649,7 @@ their tags and PR history.
   inbound traffic is admitted; the driver states the loss (released: no meaning stated).
   Migration: a driver that dropped a non-empty list refuses it per value; a driver whose plane
   requires an allowance states the loss of the widest one it writes for an empty list, and
-  reads that rule back with the widest allowance. Text the proposal
+  reads that rule back with the widest allowance; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
@@ -659,12 +660,13 @@ their tags and PR history.
   field or a driver-side mapping").
   Migration: a driver on a family with no such field accepts the destination prefix as the
   name and refuses another per value; a driver that dropped the name, or kept it in a mapping
-  of its own, does the same. Text the proposal
+  of its own, does the same; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:NtpServer.prefer` — a family that cannot mark a preferred
   server refuses `prefer=True` per value, never dropping it (released: no meaning stated).
-  Migration: a driver that dropped `prefer=True` refuses it per value. Text the proposal
+  Migration: a driver that dropped `prefer=True` refuses it per value; see *Consumer
+  action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; PR #113.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
@@ -955,6 +957,26 @@ their tags and PR history.
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
+- **field** `testprotocols.models:SyslogServer.roles` — a caller that passes a role handles
+  `NotSupportedError` on a family that selects messages per role and cannot map it; a read
+  never returns an empty role list.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — a caller that passes a
+  non-empty list handles `NotSupportedError` on a family that cannot hold an allowance, where
+  the list was dropped before.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
+  names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
+  family with no name field.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **field** `testprotocols.models:NtpServer.prefer` — a caller that passes `prefer=True`
+  handles `NotSupportedError` on a family that cannot mark a preferred server, where the flag
+  was dropped before.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
+  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
 
 ### testoperations
 

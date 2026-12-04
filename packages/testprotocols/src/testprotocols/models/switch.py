@@ -241,13 +241,13 @@ class LinkAggregationGroup:
     """A link-aggregation group (LAG) by member ports + mode.
 
     *name* is a free name, kept as the group's description: a write addresses the group that
-    carries it, else creates one. A name in the family's identifier form (a group number, an
-    aggregate interface's name) is also accepted where the family has one. Two exceptions. A
-    family whose groups hold no description, and whose identifier the caller chooses, refuses
-    a name outside its identifier form per value. A family whose plane assigns the group id
-    and holds no name creates the group under the assigned id and states the loss of the
-    name. A test that must hold across families passes a free name and allows for the two
-    exceptions.
+    carries it, else creates one, the driver choosing its number where the plane numbers
+    groups. A name in the family's identifier form (a group number, an aggregate interface's
+    name) is also accepted where the family has one. Two exceptions. A family whose groups
+    hold no description, and whose identifier the caller chooses, refuses a name outside its
+    identifier form per value. A family whose plane assigns the group id and holds no name
+    creates the group under the assigned id and states the loss of the name. A test that
+    must hold across families passes a free name and allows for the two exceptions.
     """
 
     name: str

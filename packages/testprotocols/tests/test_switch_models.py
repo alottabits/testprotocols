@@ -109,3 +109,13 @@ def test_switch_records() -> None:
     assert QosRule(name="voip", match="vlan 10").dscp is None
     assert FhsBinding(mac="aa", ip="10.0.0.1", vlan=10, port="1").source == "dynamic_snooping"
     assert NtpServer(host="10.0.0.1").prefer is False
+
+
+def test_ntp_server_states_the_refusal_of_a_preferred_server() -> None:
+    from testprotocols.models.switch import NtpServer
+
+    doc = " ".join((NtpServer.__doc__ or "").split())
+    assert (
+        "A family that cannot mark a preferred server refuses ``prefer=True`` per value "
+        '(``docs/archetypes/README.md``, "Per-value refusal"); it is never dropped.' in doc
+    )

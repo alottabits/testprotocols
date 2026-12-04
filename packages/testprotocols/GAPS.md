@@ -1965,9 +1965,21 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — SD-WAN appliance and switch designs: no written list of test intents [priority: medium]
 
-**Signal:** the review before the 0.14.0 release. The CPE gateway and managed-router designs each rest on a request with numbered test intents. The SD-WAN appliance and the L2 and L3 switch designs predate the archetype track: each states its scope in a sentence, and none lists test intents (`docs/architecture/sdwan-appliance-protocol-design.md`, `l2-switch-protocol-design.md`, `l3-switch-protocol-design.md`).
-**Trigger to act:** the next change proposal to either archetype, or a breadth review of one.
+**Signal:** the review before the 0.14.0 release (PR #113; `docs/proposals/2026-12-02-harmonisation.md`, Design delta (2026-12-04) (f), records its decisions). The CPE gateway and managed-router designs each rest on a request with numbered test intents. The SD-WAN appliance and the L2 and L3 switch designs predate the archetype track: each states its scope in a sentence, and none lists test intents (`docs/architecture/sdwan-appliance-protocol-design.md`, `l2-switch-protocol-design.md`, `l3-switch-protocol-design.md`).
+**Trigger to act:** the next change proposal to one of these designs, or a breadth review of one.
 **Out of scope right now because:** an open item, not a capability: the breadth of these archetypes cannot be checked against a test scope until one is written.
 **Design notes (when picked up):**
 - A request in the form the archetype track uses (`docs/archetypes/README.md`, "The request"): abstracted test intents, each with the operations it exercises.
 **Cross-references:** `docs/archetypes/README.md` ("The request"); the three design documents above.
+
+---
+
+## 2026-12-04 — `NtpSyncState`: the time of the last synchronisation [priority: low]
+
+**Signal:** the review before the 0.14.0 release (PR #113). `NtpSyncState.last_sync` was removed before the release that would first have shipped it, because no reference driver fills it (`docs/architecture/managed-router-protocol-design.md` and `docs/architecture/cpe-gateway-protocol-design.md`, review records, 2026-12-04). The value is published: RFC 5905 §7.3 defines the reference timestamp as the time the system clock was last set or corrected, and the NTP status read of at least one reviewed family prints it.
+**Trigger to act:** a consumer test that asserts on when the clock was last synchronised.
+**Out of scope right now because:** no consumer asks for it, and no reference driver fills it.
+**Design notes (when picked up):**
+- A defaulted `last_sync: datetime | None = None` on `NtpSyncState`, `None` where the family prints no reference timestamp, added by a `feat:` change.
+- The driver fills it from the reference timestamp of the family's NTP status read, not from the server's clock.
+**Cross-references:** `ntp_config.py` (`NtpConfig.get_sync_state`), `models/switch.py` (`NtpSyncState`); RFC 5905 §7.3.

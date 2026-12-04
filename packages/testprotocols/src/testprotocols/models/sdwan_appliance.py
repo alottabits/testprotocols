@@ -390,10 +390,10 @@ class OneToOneNatRule:
     An empty *allowed_inbound* states no inbound allowance of the rule's own: whether inbound
     traffic passes is then the device's own firewall policy, and a test that needs inbound
     traffic admitted states an allowance. A family that cannot hold an allowance refuses a
-    non-empty list per value; it is never dropped. A family whose plane requires an allowance
-    on every rule writes the widest one for an empty list and reads that rule back with that
-    widest allowance, not as an empty list, so a test sees that inbound traffic is admitted;
-    the driver states the loss.
+    non-empty list per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
+    never dropped. A family whose plane requires an allowance on every rule writes the widest
+    one for an empty list and reads that rule back with that widest allowance, not as an
+    empty list, so a test sees that inbound traffic is admitted; the driver states the loss.
 
     ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
