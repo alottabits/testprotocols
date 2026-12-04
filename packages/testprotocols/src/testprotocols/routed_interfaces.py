@@ -35,6 +35,11 @@ class RoutedInterfaces(Protocol):
         Reading the interface back (``get_interface``): a device that does not print its default
         MTU reports it as ``None``, also when the write named it.
 
+        ``secondary_addresses`` replaces the interface's set of secondary addresses; reading the
+        interface back reports the secondary addresses in no particular order. A family or
+        interface kind that cannot hold a secondary address refuses a non-empty
+        ``secondary_addresses`` per value (``NotSupportedError``).
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found routed interface ``interface.name`` (absent if it was absent) where the
         family commits atomically, otherwise the steps applied before the rejection.

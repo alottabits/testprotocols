@@ -850,11 +850,27 @@ class StaticRoute:
     member is keyed by name).
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
     metrics/administrative distance, and per-route advertise flags grow on evidence.
+
+    ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
+    ``None`` is the default table. The instance must exist: this member does not create it.
+    A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
+    value. ``name`` stays the one handle across instances (``StaticRoutes``). A family that
+    numbers its instances reports instance 0 as ``None``.
+
+    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds
+    none. The route is withdrawn while that probe is unreachable, and installed otherwise; the
+    effect is read through ``RoutingRead``. The probe must exist: the field does not create
+    it. While the probe's verdict is ``None`` (no result yet), whether the route is installed
+    is the family's, as the driver states, and a test waits for a verdict before it asserts
+    on the route. A family that cannot bind a route to a named probe refuses a non-``None``
+    ``probe`` per value.
     """
 
     name: str
     destination_cidr: str
     next_hop: str
+    vrf: str | None = None
+    probe: str | None = None
 
 
 # --- BGP ---

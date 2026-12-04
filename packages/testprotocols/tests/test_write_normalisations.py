@@ -43,6 +43,12 @@ STATED: list[tuple[str, str, str, str]] = [
         "set_interface",
         "a device that does not print its default MTU reports it as ``None``",
     ),
+    (
+        "routed_interfaces",
+        "RoutedInterfaces",
+        "set_interface",
+        "secondary addresses in no particular order",
+    ),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config", "no hubs for any role but"),
     ("device_lifecycle", "DeviceLifecycle", "import_configuration", "not *archive* alone"),
 ]

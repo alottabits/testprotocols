@@ -22,6 +22,7 @@ from testprotocols.models import (
     FirewallRule,
     FlowMatch,
     HostMatch,
+    InterfaceMode,
     IpRangeMatch,
     L3Rule,
     L7MatchType,
@@ -40,11 +41,13 @@ from testprotocols.models import (
     QosClassifier,
     QosRule,
     RedundancyGroup,
+    RoutedInterface,
     RuleAction,
     RuleProtocol,
     SecurityAction,
     SecurityEvent,
     ShapingRule,
+    StaticRoute,
     SwitchAclRule,
     Telemetry,
     ThreatCategory,
@@ -185,6 +188,25 @@ def test_released_records_keep_released_positions() -> None:
     assert event.ts == ""
     assert event.category is ThreatCategory.SCAN
     assert qos.match == ""
+
+
+def test_routed_interface_and_static_route_keep_released_positions() -> None:
+    # The fields P6, P7 and P12 add come after the released ones: a released positional
+    # construction binds the same values, and the new fields take their defaults.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        iface = RoutedInterface(
+            "vlan10", InterfaceMode.SVI, "192.0.2.1", "192.0.2.0/24", 10, False, 1500
+        )
+        route = StaticRoute("r1", "198.51.100.0/24", "192.0.2.254")
+    assert (iface.vlan_id, iface.enabled, iface.mtu) == (10, False, 1500)
+    assert iface.secondary_addresses == ()
+    assert (route.name, route.destination_cidr, route.next_hop) == (
+        "r1",
+        "198.51.100.0/24",
+        "192.0.2.254",
+    )
+    assert (route.vrf, route.probe) == (None, None)
 
 
 def test_telemetry_built_as_released_reports_no_boot_time() -> None:

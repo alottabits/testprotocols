@@ -849,6 +849,14 @@ four archetype sets the review compared takes a VRF (only the read field `RouteE
 names one), so there is no multi-VRF shape to harmonise; the trigger and design notes are
 unchanged (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
 
+**Update (2026-12-04, the managed-router scope proposal):** the entry stays open. Two inputs
+landed on one member or record each: P5, `NetworkProbe.icmp_can_reach(vrf=)`, the instance an
+echo is sent in; P7, `StaticRoute.vrf`, the instance a static route is written in, with `name`
+the one handle across instances and `list_static_routes` listing every instance. Both use the
+vocabulary of `RouteEntry.vrf`, `None` the default table, and neither creates an instance.
+The `vrf` selector on the reads and the instance fields on `RoutedInterfaces` and `Ospf` still
+wait for this entry's trigger (`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7).
+
 ---
 
 ## 2026-06-14 — `Vxlan` / EVPN fabric [priority: low–medium]
@@ -1102,6 +1110,14 @@ record (2026-10-24)", findings).
   its address from `RoutedInterfaces.get_interface`), `vrf` (the routing instance, in the
   vocabulary of `RouteEntry.vrf`) and `dont_fragment`; a family refuses per value what it
   cannot set. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P5.
+
+- **2026-12-04 — secondary addresses on `RoutedInterface`** (deferred 2026-12-04): trigger
+  fired — the approved managed-router request, intent I20, and its proposal. Landed as the
+  defaulted field `RoutedInterface.secondary_addresses: tuple[str, ...] = ()` after `mtu`,
+  each `"address/prefix-length"`; `ip_address` and `subnet` stay the primary, a write
+  replaces the set and the read reports it in no particular order, and a family or interface
+  kind that cannot hold one refuses a non-empty tuple per value. IPv6 addresses stay with the
+  2026-12-02 IPv6 entry. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P6.
 
 ---
 
@@ -1871,18 +1887,6 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - An outbound rule names the inside source (a network or an interface) and the outside uplink; `OneToManyNatRule` carries no inside network.
 - The zone masquerade setting of `FirewallZones.set_zone_defaults` is another form of the same outcome; the proposal decides one home.
 **Cross-references:** `nat_rules.py`, `models/sdwan_appliance.py` (`OneToManyNatRule`), `firewall_zones.py`.
-
----
-
-## 2026-12-04 — secondary addresses on `RoutedInterface` [priority: low]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I20) asks for secondary addressing. `RoutedInterface` carries one `ip_address`; the managed-router design records, per family, that secondary addresses are not carried (`docs/architecture/managed-router-protocol-design.md` §8).
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new field on a released record needs a proposal of its own.
-**Design notes (when picked up):**
-- A defaulted field after the released ones, holding the secondary addresses with their prefix lengths; a family with no secondary addresses refuses a non-empty value per value.
-- IPv6 addresses on the interface are a separate question (the 2026-12-02 IPv6 entry above).
-**Cross-references:** `models/switch_routing.py` (`RoutedInterface`), `routed_interfaces.py`.
 
 ---
 

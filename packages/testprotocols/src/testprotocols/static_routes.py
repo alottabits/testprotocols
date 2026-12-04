@@ -40,6 +40,13 @@ class StaticRoutes(Protocol):
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
 
+        ``route.vrf`` is the routing instance the route is written in, and ``name`` is the one
+        handle across instances. A *route* whose ``name`` is held in another instance raises
+        ``ValueError``: remove it first. On a family whose route name is the destination
+        prefix, the same prefix cannot exist in two instances: the second route is refused by
+        that rule, and the driver states that loss. A non-``None`` ``vrf`` or ``probe`` the family
+        cannot write is refused per value (``NotSupportedError``).
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found route ``route.name`` (absent if it was absent) where the family commits
         atomically, otherwise the steps applied before the rejection.
@@ -57,6 +64,8 @@ class StaticRoutes(Protocol):
 
     def list_static_routes(self) -> list[StaticRoute]:
         """Return the configured static routes (config view, not the RIB).
+
+        These are the routes of every instance, each tagged with its ``vrf``.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.

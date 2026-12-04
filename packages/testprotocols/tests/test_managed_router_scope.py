@@ -175,3 +175,78 @@ def test_p5_ping_inputs() -> None:
         "``NotSupportedError``",
     ):
         assert phrase in doc, phrase
+
+
+def test_p6_p7_p12_defaulted_write_fields() -> None:
+    from testprotocols.models.sdwan_appliance import StaticRoute
+    from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
+
+    assert _fields(RoutedInterface)[-2:] == [
+        ("mtu", "int | None", None),
+        ("secondary_addresses", "tuple[str, ...]", ()),
+    ]
+    assert _fields(StaticRoute) == [
+        ("name", "str", M),
+        ("destination_cidr", "str", M),
+        ("next_hop", "str", M),
+        ("vrf", "str | None", None),
+        ("probe", "str | None", None),
+    ]
+    assert StaticRoute("r1", "198.51.100.0/24", "192.0.2.1") == StaticRoute(
+        "r1", "198.51.100.0/24", "192.0.2.1", None, None
+    )
+    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "192.0.2.1/32")
+    assert iface.secondary_addresses == ()
+    route = _doc(StaticRoute)
+    for phrase in (
+        "``RouteEntry.vrf``",
+        "``None`` is the default table",
+        "this member does not create it",
+        "A family that cannot write a route into an instance refuses a non-``None`` ``vrf``",
+        "``name`` stays the one handle across instances",
+        "reports instance 0 as ``None``",
+        "the name of a ``ReachabilityProbe`` probe the route follows",
+        "withdrawn while that probe is unreachable, and installed otherwise",
+        "read through ``RoutingRead``",
+        "the field does not create it",
+        "whether the route is installed is the family's",
+        "a test waits for a verdict",
+        "A family that cannot bind a route to a named probe refuses a non-``None`` ``probe``",
+    ):
+        assert phrase in route, phrase
+    iface_doc = _doc(RoutedInterface)
+    for phrase in (
+        'each ``"address/prefix-length"``',
+        "``ip_address`` and ``subnet`` stay the primary",
+        "A write (``RoutedInterfaces.set_interface``) replaces the set",
+        "the read reports it in no particular order",
+        "A family or interface kind that cannot hold one refuses a non-empty tuple per value",
+        "the driver's existing rule for the primary decides",
+    ):
+        assert phrase in iface_doc, phrase
+
+
+def test_p6_p7_p12_member_sentences() -> None:
+    from testprotocols.routed_interfaces import RoutedInterfaces
+    from testprotocols.static_routes import StaticRoutes
+
+    set_iface = _doc(RoutedInterfaces.set_interface)
+    for phrase in (
+        "``secondary_addresses`` replaces the interface's set of secondary addresses",
+        "secondary addresses in no particular order",
+        "cannot hold a secondary address refuses a non-empty ``secondary_addresses`` per value",
+    ):
+        assert phrase in set_iface, phrase
+    add = _doc(StaticRoutes.add_static_route)
+    for phrase in (
+        "A *route* whose ``name`` is held in another instance raises ``ValueError``",
+        "remove it first",
+        "the same prefix cannot exist in two instances",
+        "the driver states that loss",
+        "A non-``None`` ``vrf`` or ``probe`` the family cannot write is refused per value",
+        "``NotSupportedError``",
+    ):
+        assert phrase in add, phrase
+    assert "the routes of every instance, each tagged with its ``vrf``" in _doc(
+        StaticRoutes.list_static_routes
+    )

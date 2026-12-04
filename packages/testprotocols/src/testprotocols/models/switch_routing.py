@@ -77,6 +77,13 @@ class RoutedInterface:
     ``set_interface`` refuses per value an ``enabled`` that differs from what the device
     holds, and ``SwitchPorts.set_port`` is the lever. ``mtu`` is the configured IP MTU
     in bytes, ``None`` when the device default applies. See SPLITS.md.
+
+    ``secondary_addresses`` are the interface's further addresses, each
+    ``"address/prefix-length"``; ``ip_address`` and ``subnet`` stay the primary. A write
+    (``RoutedInterfaces.set_interface``) replaces the set; the read reports it in no
+    particular order. A family or interface kind that cannot hold one refuses a non-empty
+    tuple per value. On a family whose addresses are equal rows with no primary flag, the
+    driver's existing rule for the primary decides.
     """
 
     name: str
@@ -86,6 +93,7 @@ class RoutedInterface:
     vlan_id: int | None = None
     enabled: bool = True
     mtu: int | None = None
+    secondary_addresses: tuple[str, ...] = ()
 
 
 @dataclass
