@@ -116,3 +116,9 @@ normalized intent enters the package.
 `get_vlan` / `get_uplink`). Unsupported-capability per the framework
 convention where a product cannot comply (none expected across the five
 reviewed families). No new error types.
+
+**2026-12-04 — the route name.** `StaticRoute.name` is a free name where the family
+holds one (a name, description or comment field). A family with no such field accepts only
+the destination prefix as the name and refuses another name per value; the "driver-side
+mapping" of the passages above no longer applies (the harmonisation proposal's Design
+delta (2026-12-04) (f), the maintainer's decision). The record above stands as written.

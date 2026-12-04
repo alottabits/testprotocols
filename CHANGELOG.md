@@ -581,7 +581,7 @@ their tags and PR history.
   none.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P9; PR #112.
 - **behaviour** `DhcpMode.RELAY` in a `VlanConfig` with no relay targets — now a caller error,
-  `ValueError` before any request (released: `NotSupportedError`, every appliance family
+  `ValueError` before any write (released: `NotSupportedError`, every appliance family
   refusing `RELAY` for want of a target). Migration: pass `relay_targets` with `RELAY`; a
   caller that caught `NotSupportedError` for a relay with no targets catches `ValueError`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P4; PR #112.
@@ -603,9 +603,9 @@ their tags and PR history.
   delta (2026-12-04) (f), the maintainer's decision), no proposal item id; PRs #112, #113.
 - **field** `testprotocols.models:InterfaceDhcpConfig.relay_targets` — in `DhcpMode.RELAY` at
   least one relay target is required: `RELAY` with an empty list is a caller error,
-  `ValueError` before any request (released: not stated; reference families refused it per
+  `ValueError` before any write (released: not stated; reference families refused it per
   value, raised `ValueError` or wrote a relay with no target). Migration: pass `relay_targets`
-  with `RELAY`; a driver raises `ValueError` for an empty list before any request. Text the
+  with `RELAY`; a driver raises `ValueError` for an empty list before any write. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
 - **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
@@ -622,10 +622,13 @@ their tags and PR history.
   (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
   family's identifier form; another name refused per value"), no proposal item id; PR #112.
 - **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
-  receives every message the device sends; a family that selects messages per role refuses a
-  role it cannot map per value; a family that cannot select per destination sends every message
-  whatever the roles, and on a read reports the roles it sends, never an empty list (released:
-  no meaning stated). Migration: a driver that wrote no destination, or a destination that
+  receives every message the device sends; a family that selects messages per role writes
+  every role it can map for an empty list, reads those roles back, and refuses, per value, a
+  role it cannot map; a family with no selection per destination accepts any roles, sends each
+  destination what the device sends, and on a read reports the roles whose messages it sends,
+  at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
+  not report a destination the device holds that receives no messages (released: no meaning
+  stated). Migration: a driver that wrote no destination, or a destination that
   receives nothing, for an empty list sends every message to it; a driver that selects per role
   and ignored a role it cannot map refuses it per value; a driver that cannot select per
   destination and read back an empty list reports the roles it sends. Text the proposal

@@ -26,9 +26,11 @@ class SyslogServer:
     """A syslog destination and the log roles it receives.
 
     An empty *roles* list means the destination receives every message the device sends. A
-    family that selects messages per role refuses a role it cannot map per value. A family
-    that cannot select per destination sends every message whatever the roles, and on a read
-    reports the roles it sends, never an empty list.
+    family that selects messages per role writes every role it can map for an empty list,
+    reads those roles back, and refuses, per value, a role it cannot map. A family with no
+    selection per destination accepts any roles and sends each destination what the device
+    sends; on a read it reports the roles whose messages it sends, at least
+    ``SyslogRole.EVENT_LOG``, never an empty list.
 
     A family whose plane holds no port setting refuses a *port* other than the one it
     sends to per value (``docs/archetypes/README.md``, "Per-value refusal").

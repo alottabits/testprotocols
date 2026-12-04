@@ -113,7 +113,7 @@ class InterfaceDhcpConfig:
 
     In relay mode *relay_targets* holds the relay server addresses, at least one:
     ``DhcpMode.RELAY`` with an empty list is a caller error, ``ValueError`` before any
-    request (``docs/archetypes/README.md``, "Caller error").
+    write (``docs/archetypes/README.md``, "Caller error").
 
     Deprecated: a server-mode config without *network* and *gateway*, the pool derived from
     the interface's address; the two fields become required in server mode. Removal not

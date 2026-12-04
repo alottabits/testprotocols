@@ -42,5 +42,9 @@ class SyslogConfig(Protocol):
         ...
 
     def get_syslog_servers(self) -> list[SyslogServer]:
-        """Return the configured syslog destinations."""
+        """Return the configured syslog destinations.
+
+        A destination the device holds that receives no messages is not reported: an empty
+        *roles* list on a :class:`~testprotocols.models.SyslogServer` means every message.
+        """
         ...

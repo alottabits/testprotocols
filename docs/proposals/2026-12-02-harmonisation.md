@@ -1562,9 +1562,9 @@ A rule with that little to show to a test author is advice to a driver author, n
 "The probes do not show") stand as a record of what was measured on the reference drivers;
 "Driver-facing rules" no longer points to them. The reference drivers follow the recommended
 order for the checks they make. A member docstring that states an order of its own keeps it:
-the per-VLAN call without its VLAN (`FirstHopSecurity`), the malformed digest
-(`ImageSource.checksum_sha256`) and `DhcpMode.RELAY` with no relay targets (`VlanConfig`,
-`InterfaceDhcpConfig`). The dated 2026-12-03 paragraphs of the archetype design documents
+the per-VLAN call without its VLAN (`FirstHopSecurity`) and the malformed digest
+(`ImageSource.checksum_sha256`). `DhcpMode.RELAY` with no relay targets (`VlanConfig`,
+`InterfaceDhcpConfig`) is a `ValueError` before any write, as "Caller error" has it. The dated 2026-12-03 paragraphs of the archetype design documents
 that say "before any request" record what the reference drivers do, and bind no other
 driver.
 
@@ -1572,19 +1572,23 @@ driver.
 docstring. `LinkAggregationGroup` keeps the meaning of (d) and its two exceptions, and no
 longer cites (d). The records with a text and a typed form of one value say what the two
 forms are and point to `testoperations.pairs` for the read; the rule itself stays in
-`CONTRIBUTING.md` ("Versioning"). The announced narrowings keep their `Deprecated:`
+`CONTRIBUTING.md` ("Versioning"), which now also says that a driver filling both forms
+describes the same value in each. The announced narrowings keep their `Deprecated:`
 sentence and at most one sentence of meaning: the two meanings of an empty
 `RedundancyGroup.virtual_ip` or `interface` (P2) are now in the sentence before it.
 
 **Four released members gain a stated meaning.** Decided by the maintainer for the same
 PR. Each sentence is in the member's or record's own docstring, and no rule of
-"Driver-facing rules" changes. A reference driver that differs from a sentence is to be
-aligned in the reference corpus before the release.
+"Driver-facing rules" changes. The reference drivers that differed from a sentence are
+aligned in the reference corpus with this PR.
 
 - `SyslogServer.roles`: an empty list means the destination receives every message the
-  device sends. A family that selects messages per role refuses a role it cannot map per
-  value. A family that cannot select per destination sends every message whatever the
-  roles, and on a read reports the roles it sends, never an empty list.
+  device sends. A family that selects messages per role writes every role it can map for
+  an empty list, reads those roles back, and refuses, per value, a role it cannot map. A
+  family with no selection per destination accepts any roles and sends each destination
+  what the device sends; on a read it reports the roles whose messages it sends, at least
+  `SyslogRole.EVENT_LOG`, never an empty list. `SyslogConfig.get_syslog_servers` does not
+  report a destination the device holds that receives no messages.
 - `OneToOneNatRule.allowed_inbound`: an empty list states no inbound allowance of the
   rule's own, and whether inbound traffic passes is then the device's own firewall policy.
   A family that cannot hold an allowance refuses a non-empty list per value. A family whose
@@ -1596,7 +1600,9 @@ aligned in the reference corpus before the release.
 - `NtpServer.prefer`: a family that cannot mark a preferred server refuses `prefer=True`
   per value.
 
-In none of the four is a value the family cannot hold dropped.
+An inbound allowance, a route name and a preferred-server mark the family cannot hold
+are refused, never dropped. Syslog roles differ: a family with no selection per destination
+accepts them and sends more than was asked, and its read shows what it sends.
 `InterfaceDhcpConfig.pool_start` and `pool_end` need no new sentence: `None` bounds are the
 whole subnet, a write replaces the held configuration, and a read returns `None` where the
 pool is the whole subnet.

@@ -629,7 +629,7 @@ class VlanConfig:
 
     ``relay_targets`` are the relay server addresses, as in
     ``InterfaceDhcpConfig.relay_targets``. ``DhcpMode.RELAY`` with an empty list is a
-    caller error, ``ValueError`` before any request (``docs/archetypes/README.md``, "Caller
+    caller error, ``ValueError`` before any write (``docs/archetypes/README.md``, "Caller
     error").
 
     ``interface`` is the parent interface the VLAN is bound to, where the plane binds one.
