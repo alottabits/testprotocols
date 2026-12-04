@@ -114,6 +114,7 @@ from testprotocols.models.radius import (
     RadiusUser,
     ServiceStatus,
 )
+from testprotocols.models.router import NatTranslation, OutboundNatRule
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
     ApplicationMatch,
@@ -393,6 +394,8 @@ __all__ = [
     "NatInboundAllow",
     "NatMode",
     "NatRule",
+    # router
+    "NatTranslation",
     "NmapPort",
     "NmapPortState",
     "NmapResult",
@@ -405,6 +408,7 @@ __all__ = [
     "OspfConfig",
     "OspfInterfaceSettings",
     "OspfVersion",
+    "OutboundNatRule",
     "PacketStorm",
     "PageCompletion",
     "PathMetrics",

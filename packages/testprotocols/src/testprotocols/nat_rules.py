@@ -6,7 +6,8 @@ a whole — the outcome-keyed shape, distinct from the host-tier ``nat.Nat``
 (iptables SNAT/DNAT primitives, add/remove by name) used by the Linux digital
 twin.
 
-In scope: read/replace the 1:1, 1:Many, and port-forwarding rule lists.
+In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
+and the read of the translations the device holds.
 
 Out of scope: low-level iptables NAT primitives (see ``nat``), firewall rules
 (see ``l3_firewall`` / ``l7_firewall``).
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from testprotocols.models.router import NatTranslation, OutboundNatRule
 from testprotocols.models.sdwan_appliance import (
     OneToManyNatRule,
     OneToOneNatRule,
@@ -75,4 +77,58 @@ class NatRules(Protocol):
 
     def get_port_forwarding_rules(self) -> list[PortForwardRule]:
         """Return the port-forwarding rules."""
+        ...
+
+    def set_outbound_rules(self, rules: list[OutboundNatRule]) -> None:
+        """Replace the outbound source-NAT rule list with *rules*.
+
+        Inside hosts that leave through an uplink share one address, their ports rewritten. One
+        rule per uplink, keyed by ``uplink``; there is no ``"any"`` uplink. Ports are always
+        rewritten (port overload), and ``translated_address`` is a pool of one address, ``None``
+        meaning the uplink's own. The rule's inside is every routed interface other than
+        ``uplink``.
+
+        Traffic from a source outside a non-empty ``source_cidrs`` is not translated by the rule;
+        what the device then does with it is its own policy, and a family that drops it states
+        that in its driver. How a family expresses the source limit (an access list the driver
+        creates, a field of the rule) is the driver's concern.
+
+        A family refuses per value a non-empty ``source_cidrs`` it cannot narrow to, or a
+        ``None`` ``translated_address`` where it cannot use the uplink's own address. A family with
+        no source NAT on its plane refuses both members, this one and ``get_outbound_rules``.
+
+        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
+        outbound rules, ``FirewallZones.set_zone_defaults`` refuses ``masquerade=True`` per value.
+
+        Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found outbound rule list where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
+        ...
+
+    def get_outbound_rules(self) -> list[OutboundNatRule]:
+        """Return the outbound source-NAT rules, one per uplink, in no particular order.
+
+        A family with no source NAT on its plane refuses both members, this one and
+        ``set_outbound_rules``.
+        """
+        ...
+
+    def get_translations(self) -> list[NatTranslation]:
+        """Return every active translation the device reports at the time of the call.
+
+        An operational read, of dynamic and static translations alike. A configured static
+        mapping that the family's table lists with no flow is reported too, its ports and
+        destination ``None``. ``inside_address`` is always the host on the inside and
+        ``translated_address`` what the outside sees for it, whichever side opened the flow.
+
+        An entry of a protocol outside ``RuleProtocol`` is not reported, so ``protocol=None`` has
+        one meaning, an address-only entry. ``RuleProtocol.ANY`` is never reported; a port is
+        ``None`` for a protocol without ports.
+
+        No member clears the table: on several families the clear removes every session and
+        disturbs other traffic. A family that publishes no table refuses the member.
+        """
         ...

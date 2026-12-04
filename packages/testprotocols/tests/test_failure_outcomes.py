@@ -23,6 +23,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("nat_rules", "NatRules", "set_one_to_one_rules"),
     ("nat_rules", "NatRules", "set_one_to_many_rules"),
     ("nat_rules", "NatRules", "set_port_forwarding_rules"),
+    ("nat_rules", "NatRules", "set_outbound_rules"),
     ("traffic_shaping", "TrafficShaping", "set_shaping_rules"),
     ("traffic_shaping", "TrafficShaping", "set_uplink_bandwidth"),
     ("traffic_shaping", "TrafficShaping", "set_global_client_bandwidth"),

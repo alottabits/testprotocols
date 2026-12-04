@@ -226,6 +226,19 @@ their tags and PR history.
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
   publishes it; the seconds left in a lease carry one name); PR #113.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`
+  — new mandatory members: outbound source NAT, one `OutboundNatRule` per uplink keyed by
+  `uplink`, replaced as a set and read in no particular order; ports always rewritten, the
+  translated address a pool of one (`None`: the uplink's own). On a device whose `NatRules`
+  writes outbound rules, `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value.
+  Migration: implement both, or the stub `raise NotSupportedError("outbound NAT rules")` in
+  each.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+- **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
+  member: the active translations the device holds, dynamic and static, as `NatTranslation`
+  records, `inside_address` always the inside host. Migration: implement it, or the stub
+  `raise NotSupportedError("NAT translation read")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P2; PR #115.
 
 #### Added
 
@@ -406,6 +419,12 @@ their tags and PR history.
   the driver cannot classify. Migration: none for readers beyond *Consumer action*; see
   *Breaking for driver authors* for `SpanningTree.set_mode`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
+- **models** `testprotocols.models:OutboundNatRule`, `NatTranslation` — defined in the new
+  module `testprotocols.models.router`: an outbound source-NAT rule (`uplink`,
+  `source_cidrs`, `translated_address`) and one active translation (`protocol`,
+  `inside_address`, `inside_port`, `translated_address`, `translated_port`,
+  `destination_address`, `destination_port`), both frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; PR #115.
 
 #### Changed
 
@@ -690,6 +709,10 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; PR #112.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
+  docstring only: on a device whose `NatRules` writes outbound rules, the member refuses
+  `masquerade=True` per value; no signature change. Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
 
 #### Deprecated
 

@@ -36,6 +36,7 @@ STATED: list[tuple[str, str, str, str]] = [
     ("nat_rules", "NatRules", "set_one_to_one_rules", "mappings in no particular order"),
     ("nat_rules", "NatRules", "set_one_to_many_rules", "port forwards, in no particular order"),
     ("nat_rules", "NatRules", "set_port_forwarding_rules", "rules in no particular order"),
+    ("nat_rules", "NatRules", "set_outbound_rules", "rules in no particular order"),
     (
         "routed_interfaces",
         "RoutedInterfaces",
