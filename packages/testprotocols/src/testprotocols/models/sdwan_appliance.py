@@ -956,8 +956,8 @@ class UptimeStart(StrEnum):
     and its documentation does not say what starts it; a driver reports this rather than
     inferring a start. On ``VpnPeerStatus`` the clock is that of the key-exchange association
     with the peer: ``ESTABLISHED`` where the family's documentation states the time starts at
-    that association's establishment, ``UNSTATED`` where it does not say, and ``EARLIER`` is
-    not used.
+    that association's establishment, ``UNSTATED`` where it does not state which association
+    the time belongs to or what starts it, and ``EARLIER`` is not used.
     """
 
     ESTABLISHED = "established"

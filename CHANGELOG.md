@@ -267,8 +267,9 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
 - **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
   — four defaulted keyword-only inputs: the IP packet length, header included; a source
-  address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`; and
-  don't-fragment. A released driver still passes `isinstance`, but a call passing a new
+  address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`
+  (`None` the main table, which has no name; one the device does not hold raises `KeyError`);
+  and don't-fragment. A released driver still passes `isinstance`, but a call passing a new
   keyword to it raises `TypeError`. Migration: add the four keywords, and raise
   `NotSupportedError` for a non-default value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
@@ -568,12 +569,12 @@ their tags and PR history.
   running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
   `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
-  name. No time of the last change, and no general track object.
+  name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
 - **models** `testprotocols.models:ProbeConfig`, `ProbeState` — defined in
   `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
-  `timeout_ms`, `vrf`) and its current result (`reachable`, `None` = no result yet; `rtt_ms`;
-  `loss_percent`), both frozen; the result does not reuse `PathMetrics`. Caller errors on a
+  `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current result
+  (`reachable`, `None` = no result yet; `rtt_ms`; `loss_percent`), both frozen; the result does not reuse `PathMetrics`. Caller errors on a
   write (`ValueError`, before any request): an empty or blank *name* or one with a line break,
   a *target* or *source* that is not an address, a *source* of the other address family or
   unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an *interval_s* below 1, a negative

@@ -1628,7 +1628,8 @@ that fails loudly (2026-12-05).
 
 **P20 *Affected*, as now read.** As P20 states; `WanStatus` is unreleased, so the member is
 part of the new enum. A driver that raised for an unrecognised word reports `UNKNOWN`
-instead.
+instead. A router driver whose `reset_session` takes the interface administratively down and up
+refuses the member instead.
 
 **Why (P20, the session reset).** On one router family the session could be made to redial
 only by taking the interface administratively down and up. That is a different lever with a

@@ -635,8 +635,11 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert "so the read confirms the lever" not in record
     peer = VpnPeerStatus("hub", VpnPeerState.REACHABLE)
     assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
-    assert "On ``VpnPeerStatus`` the clock is that of the key-exchange association" in _doc(
-        UptimeStart
+    start_doc = _doc(UptimeStart)
+    assert "On ``VpnPeerStatus`` the clock is that of the key-exchange association" in start_doc
+    assert (
+        "``UNSTATED`` where it does not state which association the time belongs to or what"
+        " starts it" in start_doc
     )
     assert "KeyError" in lever and "can only reset every peer at once refuses" in lever
     for phrase in (
