@@ -293,7 +293,7 @@ their tags and PR history.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
-  publish. Migration: implement it, or the stub
+  publish; a family that counts per queue names the shared queue in `queue`. Migration: implement it, or the stub
   `raise NotSupportedError("per-class counters")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 
@@ -557,8 +557,13 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
-  `matched_bytes`, `dropped_packets`, `dropped_bytes`), frozen; `direction` reuses
-  `AclDirection` for its two values.
+  `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
+  `limiter_dropped_packets`, `limiter_dropped_bytes`, `queue_dropped_packets`,
+  `queue_dropped_bytes`), frozen; `direction` reuses `AclDirection` for its two values.
+  `queue` names the queue whose counters a record's queue-level figures are, shared by every
+  record naming it (`None`: every counter is the class's own); `limiter_dropped_*` are the
+  class's own rate-limiter drops; `queue_dropped_*` the drops in the queue; `dropped_*` the
+  family's printed total for the class only, never summed by a driver.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 - **white-box extension** `testprotocols.site_to_site_vpn:SiteToSiteVpnWhiteBox` —
   `reset_tunnel(peer)`: tears down the tunnel to *peer* (its name as `get_vpn_peers` reports

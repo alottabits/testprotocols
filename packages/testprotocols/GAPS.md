@@ -1166,7 +1166,9 @@ record (2026-10-24)", findings).
   managed-router request, intent I12, and its proposal. Landed as the typed read
   `TrafficShaping.get_class_counters(uplink) -> list[ClassCounters]`, one record per class and
   direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
-  `dropped_bytes`, each `None` where unpublished); no clear (proposal "Out of scope"), a test
+  `dropped_bytes`, each `None` where unpublished; and, by the maintainer's decision of
+  2026-12-05, `queue`, the shared queue a record's queue-level counters belong to, with
+  `limiter_dropped_*` and `queue_dropped_*` saying where a drop happened); no clear (proposal "Out of scope"), a test
   reads twice and subtracts; a family with no per-class counter refuses the member. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
 
@@ -2099,3 +2101,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - Raise where a decoded record lacks one of those fields, so the record guarantee of `FlowExport` is checkable on a device.
 - The protocol is `FlowExportConfig.protocol`; the capture comes from `PcapCapture` or the traffic controller.
 **Cross-references:** `flow_export.py`, `models/router.py` (`FlowExportConfig`, `FlowExportProtocol`), `pcap_capture.py`; the 2026-12-04 waits-and-sequences entry (this file).
+
+---
+
+## 2026-12-05 — per-class match counters on families that count per queue: evidence check [priority: low]
+
+**Signal:** `TrafficShaping.get_class_counters` names the shared queue in `ClassCounters.queue` (`docs/proposals/2026-12-04-managed-router-scope.md`, P9; maintainer decision 2026-12-05). On a family that counts per queue, rules that share a queue read one counter, so `matched_*` and `queue_dropped_*` are the queue's, not the class's. Some of these families may also keep a per-rule match counter on the classifier rule itself, which would give an exact per-class `matched_*` beside the shared queue figures; the reference drivers have not checked for one.
+**Trigger to act:** a test that needs an exact per-class match count on a family that counts per queue.
+**Out of scope right now because:** the record already marks the shared figures through `queue`, and a test that needs exact per-class figures requires `queue` to be `None` or uses `limiter_dropped_*`; a per-rule match counter is an evidence question per family, not a contract change.
+**Design notes (when picked up):**
+- Check, per family that counts per queue, whether the classifier rule has its own documented match counter, and on which read.
+- Where one exists, the driver reports it as `matched_*` with the queue figures still under `queue`; a record then mixes the class's own matched count with shared queue drops, which the field definitions already allow.
+**Cross-references:** `traffic_shaping.py` (`get_class_counters`), `models/router.py` (`ClassCounters`); the proposal's Design delta (2026-12-05), P9.

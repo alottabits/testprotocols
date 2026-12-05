@@ -644,6 +644,11 @@ def test_p9_class_counters() -> None:
         ("matched_bytes", "int | None", M),
         ("dropped_packets", "int | None", M),
         ("dropped_bytes", "int | None", M),
+        ("queue", "str | None", None),
+        ("limiter_dropped_packets", "int | None", None),
+        ("limiter_dropped_bytes", "int | None", None),
+        ("queue_dropped_packets", "int | None", None),
+        ("queue_dropped_bytes", "int | None", None),
     ]
     assert "get_class_counters" in protocol_attrs(TrafficShaping)
     sig = inspect.signature(TrafficShaping.get_class_counters)
@@ -653,10 +658,8 @@ def test_p9_class_counters() -> None:
     for phrase in (
         "One record per class and direction the family counts",
         "the family's default class is not reported",
-        "the traffic classified into the class, dropped traffic included",
-        "everything the class discarded, by queue or by policer",
+        "the class's own classified traffic, dropped traffic included",
         "A counter the family does not publish is ``None``",
-        "reports the queue's counters under the class the queue serves, and its driver states that",
         "No member clears the counters: a test reads twice and subtracts",
         "A family with no per-class counter refuses the member",
     ):
@@ -669,6 +672,38 @@ def test_p9_class_counters() -> None:
         "``None`` where the family does not publish it",
     ):
         assert phrase in record, phrase
+
+
+def test_p9_class_counters_queue_and_drop_origin() -> None:
+    from testprotocols.models.router import ClassCounters
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    # Maintainer decision 2026-12-05: a shared queue count is visible, and drops say where
+    # they happened.
+    record = _doc(ClassCounters)
+    doc = _doc(TrafficShaping.get_class_counters)
+    for text in (record, doc):
+        for phrase in (
+            "*queue* names the queue the record's queue-level counters belong to where the family"
+            " counts per queue: two records naming the same queue share those counters, and such"
+            " a queue may also count traffic the device's own classifiers put there. ``None``"
+            " means every counter in the record is the class's own.",
+            "*matched* counts the class's own classified traffic, dropped traffic included;"
+            " ``None`` where the family prints none for the class.",
+            "*dropped* is the family's printed total for the class itself (everything the class"
+            " discarded), set only where the family prints such a total for the class; a driver"
+            " never adds parts to make it, and it is ``None`` on a family that counts per queue.",
+            "*limiter_dropped* is what the class's own rate limiter (policer) discarded, always"
+            " the class's own.",
+            "*queue_dropped* is what was discarded in the queue (tail, early and rate-limit drops"
+            " of the queue): the class's own where *queue* is ``None``, shared otherwise.",
+            "A test that needs exact per-class figures requires *queue* to be ``None`` or uses"
+            " *limiter_dropped*.",
+        ):
+            assert phrase in text, phrase
+        assert "by queue or by policer" not in text
+    assert "and its driver states that" not in doc
+    assert "the record says so through *queue*" in doc
 
 
 def test_p10_tunnel_reset_and_uptime() -> None:

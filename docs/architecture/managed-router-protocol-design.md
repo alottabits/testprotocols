@@ -6181,6 +6181,15 @@ rows M44 and M50 land.
   member `NOT_REACHED` where it cannot tell the two apart; `None` keeps its
   one meaning (no verdict of its own). No manifest row changes. Status stays
   `verified`.
+- **2026-12-05 — delta: the class counters name a shared queue and say where
+  drops happened (P9).** The maintainer's decision of 2026-12-05, recorded in
+  the proposal's Design delta (2026-12-05): `ClassCounters` gains defaulted
+  `queue` (the queue a record's queue-level counters belong to, shared by
+  every record naming it; `None`, every counter the class's own),
+  `limiter_dropped_packets` / `_bytes` (the class's own rate limiter) and
+  `queue_dropped_packets` / `_bytes` (drops in the queue). `dropped_*` is the
+  family's printed total for the class only, never summed by a driver. No
+  manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

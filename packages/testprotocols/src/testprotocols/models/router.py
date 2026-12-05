@@ -75,10 +75,22 @@ class ClassCounters:
 
     *class_name* is the ``ShapingRule.name``, as ``get_shaping_rules`` reports it.
     *direction* is ``INGRESS`` or ``EGRESS`` on the uplink: the type is ``AclDirection``,
-    reused for its two values; its name is the access list's. *matched* counts the traffic
-    classified into the class, dropped traffic included; *dropped* is everything the class
-    discarded, by queue or by policer. Each counter is ``None`` where the family does not
-    publish it.
+    reused for its two values; its name is the access list's. Each counter is ``None`` where
+    the family does not publish it.
+
+    *matched* counts the class's own classified traffic, dropped traffic included; ``None`` where
+    the family prints none for the class. *dropped* is the family's printed total for the class
+    itself (everything the class discarded), set only where the family prints such a total for the
+    class; a driver never adds parts to make it, and it is ``None`` on a family that counts per
+    queue. *limiter_dropped* is what the class's own rate limiter (policer) discarded, always the
+    class's own. *queue_dropped* is what was discarded in the queue (tail, early and rate-limit
+    drops of the queue): the class's own where *queue* is ``None``, shared otherwise.
+
+    *queue* names the queue the record's queue-level counters belong to where the family counts per
+    queue: two records naming the same queue share those counters, and such a queue may also count
+    traffic the device's own classifiers put there. ``None`` means every counter in the record is
+    the class's own. A test that needs exact per-class figures requires *queue* to be ``None`` or
+    uses *limiter_dropped*.
     """
 
     class_name: str  # ShapingRule.name, as get_shaping_rules reports it
@@ -87,6 +99,11 @@ class ClassCounters:
     matched_bytes: int | None
     dropped_packets: int | None
     dropped_bytes: int | None
+    queue: str | None = None  # the queue the queue-level counters are; None = the class's own
+    limiter_dropped_packets: int | None = None  # discarded by the class's own rate limiter
+    limiter_dropped_bytes: int | None = None
+    queue_dropped_packets: int | None = None  # discarded in the queue (tail, early, rate-limit)
+    queue_dropped_bytes: int | None = None
 
 
 @dataclass(frozen=True)
