@@ -734,11 +734,19 @@ class VpnPeerStatus:
     maps the vendor's peer identifier). ``uplink`` names the local uplink
     carrying the tunnel when the product reports it, else ``""``.
 
-    *uptime_seconds* is the time since the association that ``reset_tunnel`` tears down
-    was established (``SiteToSiteVpnWhiteBox``), so the read confirms the lever. It is
-    ``None`` where the family prints no time for that association (none at all, a
-    remaining lifetime or a time of day only, or a time for another association): a
-    driver never computes an uptime.
+    *uptime_seconds* is the up time the family prints for the association with the peer that
+    a tunnel reset tears down (the key-exchange association), whether or not the family
+    offers ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it
+    (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
+    ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time
+    belongs to that association and starts at its establishment; ``UptimeStart.UNSTATED``
+    where the family prints a peer up time without stating which association it belongs to
+    or what starts it. ``UptimeStart.EARLIER`` is not used on this record. *uptime_start* is
+    set exactly when *uptime_seconds* is set and is ``None`` together with it; a driver
+    never fills *uptime_seconds* without it. Both are ``None`` where the family prints no
+    time for that association (none at all; a time known to belong to another association
+    (one replaced at every rekey), a remaining lifetime, or a time of day only): a driver
+    never computes an uptime.
 
     Deprecated: ``""`` as "not reported" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning not reported, and ``""`` means not reported
@@ -749,8 +757,8 @@ class VpnPeerStatus:
     name: str
     state: VpnPeerState
     uplink: str = ""
-    # seconds since the association `reset_tunnel` tears down was established
-    uptime_seconds: int | None = None
+    uptime_seconds: int | None = None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None
 
 
 # --- Path steering (uplink selection) ---
@@ -945,7 +953,10 @@ class UptimeStart(StrEnum):
     session runs on); it is never shorter than the ``ESTABLISHED`` time and restarts
     whenever the adjacency or session is lost. ``UNSTATED``: the family prints an up time
     and its documentation does not say what starts it; a driver reports this rather than
-    inferring a start.
+    inferring a start. On ``VpnPeerStatus`` the clock is that of the key-exchange association
+    with the peer: ``ESTABLISHED`` where the family's documentation states the time starts at
+    that association's establishment, ``UNSTATED`` where it does not say, and ``EARLIER`` is
+    not used.
     """
 
     ESTABLISHED = "established"

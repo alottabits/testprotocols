@@ -522,6 +522,9 @@ peers; its `active-peers` read prints `uptime`.
 restarting in `get_vpn_peers` where the family publishes one, and otherwise by a capture
 (`PcapCapture`) of the new key exchange with the peer on the uplink.
 
+*Amended 2026-12-05*: `VpnPeerStatus` carries `uptime_start` beside `uptime_seconds`, and the
+uptime is defined by the association, not the lever; see Design delta (2026-12-05).
+
 ### P11 — capability protocol `OperatorLogin`: docstring sentences on authorisation and accounting
 
 **Item**: `P11`, capability protocol (`OperatorLogin`, unreleased). No member, no parameter.
@@ -1317,6 +1320,9 @@ Outcome is recorded in Design delta (2026-12-05).
 *Amended 2026-12-05*: P3 and P4 were reshaped at the implementation PR (a start indicator
 beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
 
+*Amended 2026-12-05*: P10 was reshaped at the implementation PR (the uptime defined by the
+association, with a start indicator); its Outcome is recorded in Design delta (2026-12-05).
+
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
 (`docs/proposals/2026-12-04-managed-router-scope.md`) and the item ids P1–P20. The code
@@ -1540,15 +1546,16 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1, P3 and P4 only; no other item
-changes, and the sections above stand as records and are not edited, except the dated
-pointers to this section under P1, P3 and P4 and under Outcome.
+the review"). It changes the signatures and models of P1, P3, P4 and P10 only; no other
+item changes, and the sections above stand as records and are not edited, except the dated
+pointers to this section under P1, P3, P4 and P10 and under Outcome.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
 | P1 | Outbound source NAT is two member pairs with one meaning each. `set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` keep their signatures and serve a device whose outbound source translation is a table of rules: the list is the rules the member manages, rules it did not write are neither listed nor changed, and the empty list means it holds no rule, not that nothing is translated. New: `get_uplink_translation() -> list[UplinkTranslation]` and `set_uplink_translation(uplink: str, enabled: bool) -> None` over the new frozen record `UplinkTranslation(uplink: str, enabled: bool)` in `testprotocols.models.router`, for a device whose outbound source translation is a setting of each uplink: every uplink is listed, a default the device holds included, and a write changes that uplink only. A device of the other kind refuses a pair whole with `NotSupportedError`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P3 | A start indicator beside the uptime. `OspfNeighborStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged), over the new enum `UptimeStart` (`ESTABLISHED = "established"`, `EARLIER = "earlier"`, `UNSTATED = "unstated"`) in `testprotocols.models.sdwan_appliance`, re-exported by `testprotocols.models.switch_routing` and `testprotocols.models`. `uptime_seconds` is the up time the family prints for the neighbour; `uptime_start` says what started its clock: `ESTABLISHED`, the adjacency last reached `FULL` (`TWO_WAY` where that is its final state); `EARLIER`, an earlier stage of the same adjacency, never shorter and restarting on every loss; `UNSTATED`, the family's documentation does not say. `uptime_start` is set exactly when `uptime_seconds` is set; a driver never fills one without the other, never derives the time, and reports `ESTABLISHED` only where the family's documentation states that start. The earlier rule that a time from another start leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P10 | The uptime is defined by the association, and carries the same start indicator. `VpnPeerStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged in name, type, position and default). `uptime_seconds` is the up time the family prints for the association with the peer that a tunnel reset tears down (the key-exchange association), whether or not the family offers `reset_tunnel`; where it does, the read confirms it. `ESTABLISHED` where the family's documentation states the printed time belongs to that association and starts at its establishment; `UNSTATED` where the family prints a peer up time without stating which association it belongs to or what starts it; `EARLIER` is not used on this record. A time known to belong to another association (one replaced at every rekey), a remaining lifetime or a time of day leaves both `None`. The same set-together rule as P3 and P4; `UptimeStart`'s docstring gains one sentence for this record. `reset_tunnel` is unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 
 **Why.** One member read two ways across device kinds in the reference drivers: the rules
 the driver manages on a device with a rule table, and the translation state of each uplink
@@ -1584,3 +1591,18 @@ the documentation does not state.
 Verification of both items; `uptime_seconds` keeps its name, type, position and default, and
 is `None` while the adjacency or session is not established and where the family prints no
 up time.
+
+**Why (P10).** As accepted, the uptime was defined by the lever: the time since the
+association `reset_tunnel` tears down was established. A family without the lever then had no
+definition for the field, and a family whose printed time states no start had none either. The
+maintainer chose one meaning per member and a value that carries its meaning: the field is
+defined by the association, and `uptime_start` says whether the documentation states its start
+(2026-12-05).
+
+**P10 *Affected*, as now read.** As P10 states: `uptime_start` is defaulted and
+`uptime_seconds` is unreleased, so no driver must change; a driver that fills
+`uptime_seconds` fills `uptime_start` with it.
+
+**What stands (P10).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`reset_tunnel(peer)` and its sentences; `uptime_seconds` keeps its name, type, position and
+default, and a driver never computes an uptime.

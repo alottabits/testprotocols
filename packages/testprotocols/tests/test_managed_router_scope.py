@@ -555,7 +555,7 @@ def test_p9_class_counters() -> None:
 
 def test_p10_tunnel_reset_and_uptime() -> None:
     import testprotocols
-    from testprotocols.models.sdwan_appliance import VpnPeerStatus
+    from testprotocols.models.sdwan_appliance import UptimeStart, VpnPeerState, VpnPeerStatus
     from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
 
     assert SiteToSiteVpn in protocol_mro(SiteToSiteVpnWhiteBox)
@@ -563,20 +563,43 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert "reset_tunnel" not in protocol_attrs(SiteToSiteVpn)
     assert "SiteToSiteVpnWhiteBox" in testprotocols.__all__
     assert testprotocols.SiteToSiteVpnWhiteBox is SiteToSiteVpnWhiteBox
-    assert _fields(VpnPeerStatus)[-1] == ("uptime_seconds", "int | None", None)
+    assert _fields(VpnPeerStatus)[-2:] == [
+        ("uptime_seconds", "int | None", None),
+        ("uptime_start", "UptimeStart | None", None),
+    ]
+    assert _fields(VpnPeerStatus)[-3][0] == "uplink"
     sig = inspect.signature(SiteToSiteVpnWhiteBox.reset_tunnel)
     assert list(sig.parameters) == ["self", "peer"]
     assert sig.parameters["peer"].annotation == "str"
     assert sig.return_annotation == "None"
     record, lever = _doc(VpnPeerStatus), _doc(SiteToSiteVpnWhiteBox.reset_tunnel)
-    assert "the association that ``reset_tunnel`` tears down" in record  # review note N1
     assert "a driver never computes an uptime" in record
     assert "the tunnel was last established" not in record
+    assert "``None`` where the family prints no time for that association" in record
+    # Maintainer decision 2026-12-05: the uptime is defined by the association, not the lever.
     for phrase in (
-        "``None`` where the family prints no time for that association",
-        "so the read confirms the lever",
+        "the association with the peer that a tunnel reset tears down (the key-exchange"
+        " association), whether or not the family offers ``reset_tunnel``",
+        "where the family offers ``reset_tunnel``, the read confirms it",
+        "``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time"
+        " belongs to that association and starts at its establishment",
+        "``UptimeStart.UNSTATED`` where the family prints a peer up time without stating which"
+        " association it belongs to or what starts it",
+        "``UptimeStart.EARLIER`` is not used on this record",
+        "*uptime_start* is set exactly when *uptime_seconds* is set",
+        "never fills *uptime_seconds* without it",
+        "a time known to belong to another association (one replaced at every rekey)",
+        "a remaining lifetime",
+        "a time of day",
     ):
         assert phrase in record, phrase
+    assert "the association that ``reset_tunnel`` tears down" not in record
+    assert "so the read confirms the lever" not in record
+    peer = VpnPeerStatus("hub", VpnPeerState.REACHABLE)
+    assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
+    assert "On ``VpnPeerStatus`` the clock is that of the key-exchange association" in _doc(
+        UptimeStart
+    )
     assert "KeyError" in lever and "can only reset every peer at once refuses" in lever
     for phrase in (
         "its name as ``get_vpn_peers`` reports it",

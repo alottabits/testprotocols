@@ -172,9 +172,11 @@ three of the reviewed router families the peer object is not a security associat
 family that can only reset every peer at once refuses the member. What a reset tears down (the
 key exchange, the data associations, or both) is the family's, and is named in the driver.
 **Black-box impact:** none; no method moved out of `SiteToSiteVpn`. The confirming read is a
-defaulted field on the base's record, `VpnPeerStatus.uptime_seconds` (the time since the
-association `reset_tunnel` tears down was established, `None` where the family prints no time
-for that association).
+defaulted field on the base's record, `VpnPeerStatus.uptime_seconds` (the up time the family
+prints for the key-exchange association with the peer, whether or not the family offers
+`reset_tunnel`; `None` where the family prints no time for that association), beside
+`uptime_start`, what started that clock (`ESTABLISHED` or `UNSTATED`; maintainer decision
+2026-12-05, the proposal's Design delta (2026-12-05)).
 **Rationale:** a lever with no intent-level equivalent, as `BgpWhiteBox.reset_session`; no
 cloud-managed appliance publishes it, so a `SiteToSiteVpn` member would leave every appliance
 driver permanently unsupported.

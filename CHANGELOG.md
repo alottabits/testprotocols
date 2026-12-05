@@ -507,8 +507,9 @@ their tags and PR history.
   `uptime_seconds` value. `ESTABLISHED`, the adjacency last reached `FULL` or the session
   last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same adjacency or session,
   never shorter and restarting whenever it is lost; `UNSTATED`, the family prints an up time
-  whose start its documentation does not state.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3, P4; PR #115.
+  whose start its documentation does not state. On `VpnPeerStatus` the clock is that of the
+  key-exchange association with the peer, and `EARLIER` is not used.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3, P4, P10; PR #115.
 - **fields** `testprotocols.models:BgpPeerStatus.uptime_seconds` (`int | None = None`, after
   `prefixes_received`) and `uptime_start` (`UptimeStart | None = None`, after
   `uptime_seconds`) — the up time the family prints for the session, `None` while it is not
@@ -542,10 +543,16 @@ their tags and PR history.
   reset every peer at once refuses the member; what a reset tears down is the family's, named
   in the driver. Migration: none; a driver without a per-peer reset satisfies the base alone.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
-- **field** `testprotocols.models:VpnPeerStatus.uptime_seconds` — `int | None = None`, after
-  `uplink`: the seconds since the association that `reset_tunnel` tears down was established,
-  so the read confirms the lever; `None` where the family prints no time for that association
-  (a driver never computes an uptime). Migration: none.
+- **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
+  `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
+  time the family prints for the association with the peer that a tunnel reset tears down
+  (the key-exchange association), whether or not the family offers `reset_tunnel` (where it
+  does, the read confirms it), and what started that clock: `ESTABLISHED` where the family's
+  documentation states the time belongs to that association and starts at its
+  establishment, `UNSTATED` where it prints a peer up time without stating either, never
+  `EARLIER`; set exactly when `uptime_seconds` is set, both `None` where the family prints no
+  time for that association (a time known to belong to another association, a remaining
+  lifetime or a time of day included; a driver never computes an uptime). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
   device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it

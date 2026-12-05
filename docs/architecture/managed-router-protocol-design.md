@@ -6113,6 +6113,14 @@ rows M44 and M50 land.
   (`ESTABLISHED`, `EARLIER`, `UNSTATED`), set exactly when the time is set,
   in place of one strict meaning that left another span `None`. No manifest
   row changes. Status stays `verified`.
+- **2026-12-05 — delta: the VPN peer uptime is defined by the association
+  (P10).** The maintainer's decision of 2026-12-05, recorded in the
+  proposal's Design delta (2026-12-05): `VpnPeerStatus.uptime_seconds` is
+  the up time the family prints for the key-exchange association with the
+  peer, whether or not the family offers `reset_tunnel`, and the record
+  carries `uptime_start: UptimeStart | None = None` beside it
+  (`ESTABLISHED` or `UNSTATED`; `EARLIER` is not used there), set exactly
+  when the time is set. No manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

@@ -1175,8 +1175,11 @@ record (2026-10-24)", findings).
   `clear_security_associations(peer)`: the tunnel re-establishes on its own, `KeyError` for an
   unknown peer, a family that can only reset every peer at once refuses the member, and what a
   reset tears down is the family's, named in the driver. The confirming read is
-  `VpnPeerStatus.uptime_seconds`, the time since the association `reset_tunnel` tears down was
-  established, `None` where the family prints no time for that association. Proposal:
+  `VpnPeerStatus.uptime_seconds`, the up time the family prints for the key-exchange
+  association with the peer, whether or not the family offers `reset_tunnel`, beside
+  `uptime_start` (`ESTABLISHED` or `UNSTATED`; maintainer decision 2026-12-05, the proposal's
+  Design delta (2026-12-05)); both `None` where the family prints no time for that
+  association. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P10.
 
 - **2026-12-04 — `ReachabilityProbe` (configured probe + result series)** (deferred
