@@ -38,8 +38,13 @@ class WanIpv6Mode(StrEnum):
 
 
 class WanStatus(StrEnum):
-    """The connection's status, the TR-181 connection-status set; a family with its own
-    words maps them onto this set."""
+    """The connection's status, the TR-181 connection-status set plus ``UNKNOWN``; a family
+    with its own words maps them onto this set.
+
+    ``UNKNOWN``: the device printed a status this contract has no member for; a driver maps a
+    word it does not recognise to ``UNKNOWN``: it never raises for it and never reports it as
+    another status. A reply carrying no status at all still raises.
+    """
 
     UNCONFIGURED = "unconfigured"
     CONNECTING = "connecting"
@@ -47,6 +52,7 @@ class WanStatus(StrEnum):
     CONNECTED = "connected"
     DISCONNECTING = "disconnecting"
     DISCONNECTED = "disconnected"
+    UNKNOWN = "unknown"
 
 
 class ProvisioningMode(StrEnum):

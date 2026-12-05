@@ -947,8 +947,16 @@ def test_p20_wan_session_split() -> None:
         "the list is empty where the family prints none",
         "``uptime_s`` is ``None`` where the family prints no session uptime",
         "Raises ``KeyError``",
+        # Maintainer decision 2026-12-05: an unrecognised word is reported, on every archetype.
+        "A printed status word the driver does not recognise is reported as"
+        " ``WanStatus.UNKNOWN``: the driver never raises for it and never reports it as"
+        " another status. A reply that carries no status at all raises.",
+        "On a router, a session that is up while its interface holds no address yet reads"
+        " ``CONNECTING``",
     ):
         assert phrase in state, phrase
+    assert "On a router, a printed status" not in state
+    assert "cannot map raises" not in state
     lever = _doc(WanSession.reset_session)
     for phrase in (
         "Terminate and redial the session *name*",
@@ -959,6 +967,22 @@ def test_p20_wan_session_split() -> None:
         "Raises ``KeyError``",
     ):
         assert phrase in lever, phrase
+
+
+def test_wan_status_unknown() -> None:
+    from testprotocols.models.cpe_gateway import WanStatus
+
+    assert list(WanStatus)[-1] is WanStatus.UNKNOWN
+    assert_str_value(WanStatus.UNKNOWN, "unknown")
+    doc = _doc(WanStatus)
+    for phrase in (
+        "the TR-181 connection-status set plus ``UNKNOWN``",
+        "``UNKNOWN``: the device printed a status this contract has no member for",
+        "a driver maps a word it does not recognise to ``UNKNOWN``",
+        "it never raises for it and never reports it as another status",
+        "A reply carrying no status at all still raises",
+    ):
+        assert phrase in doc, phrase
 
 
 def test_p20_wan_connection_state_serves_both_archetypes() -> None:

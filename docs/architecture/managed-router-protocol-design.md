@@ -6121,6 +6121,13 @@ rows M44 and M50 land.
   carries `uptime_start: UptimeStart | None = None` beside it
   (`ESTABLISHED` or `UNSTATED`; `EARLIER` is not used there), set exactly
   when the time is set. No manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: an unrecognised WAN session status is `UNKNOWN`
+  (P20).** The maintainer's decision of 2026-12-05, recorded in the
+  proposal's Design delta (2026-12-05): `WanStatus` gains `UNKNOWN`, and
+  `WanSession.get_wan_state` reports a printed status word the driver does
+  not recognise as `UNKNOWN` on every archetype, in place of the router-only
+  rule that such a word raises; a reply that carries no status at all
+  raises. No manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

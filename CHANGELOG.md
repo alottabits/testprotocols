@@ -303,7 +303,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PRs #101, #115.
 - **capability protocol** `testprotocols.wan_session:WanSession` — the read and the reset of
   an upstream session, on a gateway connection or a router's PPP-negotiated interface:
-  `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`;
+  `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`,
+  an unrecognised status word reported as `UNKNOWN` and a reply with no status raising;
   on a router `ipv4_address` from the interface's own address read where the session read
   prints none), `reset_session` terminates and redials the session, confirmed by the status
   leaving `CONNECTED` and returning; a family with no documented session reset refuses it.
@@ -349,8 +350,11 @@ their tags and PR history.
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
   `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
   `None` leaves the family's default; on a read `None` is "not reported".
+  `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
+  contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
+  never raises for it and never reports it as another status.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
   load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either

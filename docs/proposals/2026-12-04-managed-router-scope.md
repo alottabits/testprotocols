@@ -1106,6 +1106,9 @@ interface status`, `clear interface dialer <n>`; no negotiated-address or uptime
 **Verification**: `reset_session` is a lever, confirmed as today by `get_wan_state` showing
 the status leave `CONNECTED` and return.
 
+*Amended 2026-12-05*: `WanStatus` gains `UNKNOWN`, the status `get_wan_state` reports for a
+printed word the driver does not recognise; see Design delta (2026-12-05).
+
 ## Out of scope
 
 - the general track object, by which a feature other than the static route of P12 follows a
@@ -1322,6 +1325,9 @@ beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
 
 *Amended 2026-12-05*: P10 was reshaped at the implementation PR (the uptime defined by the
 association, with a start indicator); its Outcome is recorded in Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P20 was reshaped at the implementation PR (`WanStatus.UNKNOWN` for an
+unrecognised status word); its Outcome is recorded in Design delta (2026-12-05).
 
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
@@ -1546,9 +1552,9 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1, P3, P4 and P10 only; no other
-item changes, and the sections above stand as records and are not edited, except the dated
-pointers to this section under P1, P3, P4 and P10 and under Outcome.
+the review"). It changes the signatures and models of P1, P3, P4, P10 and P20 only; no
+other item changes, and the sections above stand as records and are not edited, except the
+dated pointers to this section under P1, P3, P4, P10 and P20 and under Outcome.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
@@ -1556,6 +1562,7 @@ pointers to this section under P1, P3, P4 and P10 and under Outcome.
 | P3 | A start indicator beside the uptime. `OspfNeighborStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged), over the new enum `UptimeStart` (`ESTABLISHED = "established"`, `EARLIER = "earlier"`, `UNSTATED = "unstated"`) in `testprotocols.models.sdwan_appliance`, re-exported by `testprotocols.models.switch_routing` and `testprotocols.models`. `uptime_seconds` is the up time the family prints for the neighbour; `uptime_start` says what started its clock: `ESTABLISHED`, the adjacency last reached `FULL` (`TWO_WAY` where that is its final state); `EARLIER`, an earlier stage of the same adjacency, never shorter and restarting on every loss; `UNSTATED`, the family's documentation does not say. `uptime_start` is set exactly when `uptime_seconds` is set; a driver never fills one without the other, never derives the time, and reports `ESTABLISHED` only where the family's documentation states that start. The earlier rule that a time from another start leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P10 | The uptime is defined by the association, and carries the same start indicator. `VpnPeerStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged in name, type, position and default). `uptime_seconds` is the up time the family prints for the association with the peer that a tunnel reset tears down (the key-exchange association), whether or not the family offers `reset_tunnel`; where it does, the read confirms it. `ESTABLISHED` where the family's documentation states the printed time belongs to that association and starts at its establishment; `UNSTATED` where the family prints a peer up time without stating which association it belongs to or what starts it; `EARLIER` is not used on this record. A time known to belong to another association (one replaced at every rekey), a remaining lifetime or a time of day leaves both `None`. The same set-together rule as P3 and P4; `UptimeStart`'s docstring gains one sentence for this record. `reset_tunnel` is unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P20 | `WanStatus` (in `testprotocols.models.cpe_gateway`, unreleased) gains `UNKNOWN = "unknown"`, its last member: the device printed a status this contract has no member for. `get_wan_state`, on every archetype, reports a printed status word the driver does not recognise as `WanStatus.UNKNOWN`: the driver never raises for it and never reports it as another status; a reply that carries no status at all raises. The rule that an unmappable status raises, scoped to routers, is withdrawn. A session that is up while its interface holds no address yet still reads `CONNECTING` on a router. `WanStatus`'s docstring names the set as the TR-181 connection-status set plus `UNKNOWN`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 
 **Why.** One member read two ways across device kinds in the reference drivers: the rules
 the driver manages on a device with a rule table, and the translation state of each uplink
@@ -1606,3 +1613,17 @@ defined by the association, and `uptime_start` says whether the documentation st
 **What stands (P10).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
 `reset_tunnel(peer)` and its sentences; `uptime_seconds` keeps its name, type, position and
 default, and a driver never computes an uptime.
+
+**Why (P20).** A status word the driver did not recognise raised on a router and was not
+addressed on a gateway, so one read had two behaviours, and a raise hid the device's state
+from the test. The maintainer chose a value that carries its meaning: the word is reported as
+`UNKNOWN`, never guessed as another status, and a reply that carries no status is the one case
+that fails loudly (2026-12-05).
+
+**P20 *Affected*, as now read.** As P20 states; `WanStatus` is unreleased, so the member is
+part of the new enum. A driver that raised for an unrecognised word reports `UNKNOWN`
+instead.
+
+**What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
+Verification; `WanSession`'s split from `WanConnection`, both signatures and
+`WanConnectionState`.

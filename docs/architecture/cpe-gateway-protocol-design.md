@@ -3078,3 +3078,12 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   "The WAN connection" stands above as history. The gateway archetype still
   composes `wan_connection: WanConnection`, and no reference driver changes.
   No manifest Outcome or placement changes.
+- **2026-12-05 — delta: `WanStatus.UNKNOWN` (managed-router scope P20).** The
+  maintainer's decision of 2026-12-05, recorded in the proposal's Design
+  delta (2026-12-05): `WanStatus` of row M6 is the TR-181 connection-status
+  set plus `UNKNOWN = "unknown"`, its last member. `get_wan_state`, on a
+  gateway as on a router, reports a printed status word the driver does not
+  recognise as `UNKNOWN`: the driver never raises for it and never reports
+  it as another status; a reply that carries no status at all raises. §6
+  "The WAN connection" stands above as history. No manifest Outcome or
+  placement changes.
