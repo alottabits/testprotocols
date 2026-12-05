@@ -406,7 +406,8 @@ their tags and PR history.
   `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-05); PR #115.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
-  per status: `SYNCHRONISED` the clock follows a server; `UNSYNCHRONISED` NTP on with a server
+  per status: `SYNCHRONISED` the clock follows a server (`server` names it, `None` where the
+  family does not publish which; `None` under every other status); `UNSYNCHRONISED` NTP on with a server
   configured, following none; `DISABLED` NTP off or no server configured, never "configured
   but none reachable yet"; `UNKNOWN` a status word the driver does not recognise (maintainer
   decision 2026-12-05).

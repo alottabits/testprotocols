@@ -333,7 +333,8 @@ def test_ntp_sync_status_one_meaning_per_member() -> None:
         assert_str_value(m, m.name.lower())
     status = doc(NtpSyncStatus)
     for phrase in (
-        "``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it).",
+        "``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it where the"
+        " family publishes which).",
         "``UNSYNCHRONISED``: NTP is on and at least one server is configured, and the clock"
         " follows none (none reachable yet, none selected, or the device says it runs on its"
         " local clock).",
@@ -351,9 +352,15 @@ def test_ntp_sync_status_one_meaning_per_member() -> None:
     ):
         assert phrase in read, phrase
     assert (
-        "*server* is the peer the clock follows, set exactly when *status* is ``SYNCHRONISED``"
-        " and ``None`` otherwise" in doc(NtpSyncState)
-    )  # review M4
+        "*server* is the server the clock follows, set only when *status* is ``SYNCHRONISED``,"
+        " and ``None`` under ``SYNCHRONISED`` where the family does not publish which server it"
+        " follows; under every other status it is ``None``." in doc(NtpSyncState)
+    )  # controller correction of review M4
+    assert "set exactly when" not in doc(NtpSyncState)
+    assert (
+        "``SYNCHRONISED`` with ``server=None`` has one meaning: synchronised, the server not"
+        " published." in doc(NtpConfig.get_sync_state)
+    )
 
 
 def test_wps_cancel_and_state() -> None:

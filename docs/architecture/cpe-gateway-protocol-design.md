@@ -3132,7 +3132,8 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
   `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,
   and each member has one meaning. `SYNCHRONISED`: the clock follows a server
-  (`NtpSyncState.server` names it). `UNSYNCHRONISED`: NTP is on with at least
+  (`NtpSyncState.server` names it, `None` where the family does not publish
+  which; `None` under every other status). `UNSYNCHRONISED`: NTP is on with at least
   one server configured and the clock follows none (none reachable yet, none
   selected, or the device says it runs on its local clock). `DISABLED`: NTP
   is off or no server is configured, never "configured but none reachable

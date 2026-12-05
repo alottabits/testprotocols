@@ -449,12 +449,13 @@ class NtpServer:
 class NtpSyncStatus(StrEnum):
     """Whether the device's clock follows an NTP server; one meaning per member.
 
-    ``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it).
-    ``UNSYNCHRONISED``: NTP is on and at least one server is configured, and the clock follows
-    none (none reachable yet, none selected, or the device says it runs on its local clock).
-    ``DISABLED``: NTP is off, or no server is configured. It never means "configured but none
-    reachable yet". ``UNKNOWN``: the device printed a status word the driver does not
-    recognise; it is reported, never raised and never mapped to another member.
+    ``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it where the
+    family publishes which). ``UNSYNCHRONISED``: NTP is on and at least one server is
+    configured, and the clock follows none (none reachable yet, none selected, or the device
+    says it runs on its local clock). ``DISABLED``: NTP is off, or no server is configured. It
+    never means "configured but none reachable yet". ``UNKNOWN``: the device printed a status
+    word the driver does not recognise; it is reported, never raised and never mapped to
+    another member.
     """
 
     SYNCHRONISED = "synchronised"  # the clock follows a server
@@ -466,9 +467,10 @@ class NtpSyncStatus(StrEnum):
 @dataclass(frozen=True)
 class NtpSyncState:
     """The clock's synchronisation state beside the server list. *status* is an
-    ``NtpSyncStatus``; *server* is the peer the clock follows, set exactly when *status* is
-    ``SYNCHRONISED`` and ``None`` otherwise; *offset_ms* is ``None`` where the family publishes
-    no such figure."""
+    ``NtpSyncStatus``. *server* is the server the clock follows, set only when *status* is
+    ``SYNCHRONISED``, and ``None`` under ``SYNCHRONISED`` where the family does not publish
+    which server it follows; under every other status it is ``None``. *offset_ms* is the
+    clock's offset from that server, ``None`` where the family publishes no such figure."""
 
     status: NtpSyncStatus
     server: str | None
