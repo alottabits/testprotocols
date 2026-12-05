@@ -3087,3 +3087,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   it as another status; a reply that carries no status at all raises. §6
   "The WAN connection" stands above as history. No manifest Outcome or
   placement changes.
+- **2026-12-05 — delta: `reset_session` is a documented session reset only
+  (managed-router scope, P21).** The maintainer's decision of 2026-12-05,
+  recorded in the proposal's Design delta (2026-12-05): `reset_session` of
+  row M6 has one meaning, on a gateway as on a router, the family's
+  documented session reset; a family whose only way to make the session
+  redial is to take the connection administratively down and up refuses it,
+  and that lever is `wan_admin` (rows M28, M29), unchanged. No manifest
+  Outcome or placement changes.

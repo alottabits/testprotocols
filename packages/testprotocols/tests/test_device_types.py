@@ -703,5 +703,6 @@ def test_managed_router_aggregates_expected_capabilities() -> None:
         "control_plane",
         "management_services",
         "snmp_agent",
+        "wan_admin",
     }
     assert protocol_attrs(ManagedRouterDevice) == expected

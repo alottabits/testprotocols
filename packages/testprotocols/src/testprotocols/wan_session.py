@@ -47,11 +47,16 @@ class WanSession(Protocol):
 
         A lever on a gateway's ``PPPOE`` connection and on a router's PPP-negotiated
         interface, confirmed by ``get_wan_state`` showing the status leave ``CONNECTED`` and
-        return. A family with no documented session reset raises ``NotSupportedError`` and
-        sends nothing. On a gateway connection in ``DHCP`` or ``STATIC`` mode raises
-        ``NotSupportedError``: use ``dhcp_client`` (release and renew) for the lease and
-        ``wan_admin`` (down and up, with the connection's name as the label) for the
-        administrative state; their paired read on a gateway is ``get_wan_state``.
+        return. The member has one meaning, on a gateway as on a router: the family's
+        documented session reset. A family with no documented session reset raises
+        ``NotSupportedError`` and sends nothing. A family whose only way to make the session
+        redial is to take the connection or interface administratively down and up refuses the
+        member (``NotSupportedError``, nothing sent): that lever is ``WanLinkAdmin``
+        (``wan_admin``: ``bring_wan_down``, then ``bring_wan_up``). On a gateway connection in
+        ``DHCP`` or ``STATIC`` mode raises ``NotSupportedError``: use ``dhcp_client`` (release
+        and renew) for the lease and ``wan_admin`` (down and up, with the connection's name as
+        the label) for the administrative state; their paired read on a gateway is
+        ``get_wan_state``.
         Raises ``KeyError`` if no connection or interface named *name* exists.
         """
         ...

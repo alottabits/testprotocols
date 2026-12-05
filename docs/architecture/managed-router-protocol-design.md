@@ -6128,6 +6128,21 @@ rows M44 and M50 land.
   not recognise as `UNKNOWN` on every archetype, in place of the router-only
   rule that such a word raises; a reply that carries no status at all
   raises. No manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: `wan_admin` on the core; `reset_session` is a
+  documented session reset only (P21).** The maintainer's decision of
+  2026-12-05, recorded in the proposal's Design delta (2026-12-05) as P21:
+  `ManagedRouterDevice` composes `wan_admin: WanLinkAdmin`, the label the
+  name of a routed interface as `RoutedInterfaces` lists it (a
+  PPP-negotiated interface included), its paired read
+  `RoutedInterfaces.get_interface(label).enabled` and, for a PPP-negotiated
+  interface, `WanSession.get_wan_state`. `WanSession.reset_session` has one
+  meaning, the family's documented session reset; a family whose only way
+  to make the session redial is an administrative down and up refuses it.
+  §6 "Interface admin — one encoding, on the configured object" and the §4
+  note that `WanLinkAdmin` is not composed stand above as history; the
+  amendment is `SPLITS.md` 2026-12-05. `RoutedInterface.enabled` stays the
+  interface's administrative state. No manifest row changes. Status stays
+  `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
