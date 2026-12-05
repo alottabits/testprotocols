@@ -789,6 +789,7 @@ def test_p12_reachability_probe() -> None:
         ("verdict", "ProbeVerdict | None", M),
         ("rtt_ms", "float | None", M),
         ("loss_percent", "float | None", M),
+        ("figures_span", "ProbeSpan | None", None),
     ]
     assert protocol_attrs(P) == {
         "set_probe",
@@ -822,7 +823,6 @@ def test_p12_reachability_probe() -> None:
         "the plane's own current verdict",
         "is the family's and is not set by this member",
         "a ``testoperations`` concern",
-        "as the driver states",
         "``None`` where the family publishes none",
         "does not reuse ``PathMetrics``",
     ):
@@ -856,8 +856,8 @@ def test_probe_verdict_says_what_it_means() -> None:
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         for phrase in (
             "``None`` has one meaning: the family publishes no verdict of its own for this"
-            " probe; the driver never derives one (not from loss, a threshold or any other"
-            " field).",
+            " probe that the driver can report as a ``ProbeVerdict``; the driver never derives"
+            " one from the figures (not from loss, a threshold or another figure).",
             "A family that prints figures but no verdict returns them with ``verdict=None``, so"
             " a test that needs a verdict fails at once instead of waiting.",
         ):
@@ -866,6 +866,56 @@ def test_probe_verdict_says_what_it_means() -> None:
         assert "*reachable*" not in doc and "``reachable``" not in doc
     route = _doc(StaticRoute)
     assert "While the probe's verdict is ``ProbeVerdict.PENDING`` (no result yet)" in route
+
+
+def test_probe_figures_span_and_pending_never_unreachable() -> None:
+    from testprotocols.models import ProbeSpan as exported
+    from testprotocols.models.router import ProbeSpan, ProbeState, ProbeVerdict
+    from testprotocols.reachability_probe import ReachabilityProbe as P
+
+    # Maintainer decision 2026-12-05: the figures say what they cover, and "no result yet" is
+    # never reported as unreachable.
+    assert exported is ProbeSpan
+    assert [(m.name, m.value) for m in ProbeSpan] == [
+        ("LATEST_ECHO", "latest_echo"),
+        ("LAST_ROUND", "last_round"),
+        ("CURRENT_ROUND", "current_round"),
+        ("WINDOW", "window"),
+        ("UNSTATED", "unstated"),
+    ]
+    for m in ProbeSpan:
+        assert_str_value(m, m.value)
+    assert _fields(ProbeState)[-1] == ("figures_span", "ProbeSpan | None", None)
+    span_doc = _doc(ProbeSpan)
+    for phrase in (
+        "``LATEST_ECHO``: the latest single echo.",
+        "``LAST_ROUND``: the last completed round or test.",
+        "``CURRENT_ROUND``: the round in progress.",
+        "``WINDOW``: a window of several rounds.",
+        "``UNSTATED``: the family prints figures without stating what they cover.",
+    ):
+        assert phrase in span_doc, phrase
+    verdict_rule = (
+        "``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means"
+        " the probe is held and has produced no result yet. A family whose own verdict word"
+        " covers both reports ``UNREACHABLE`` only where a second documented value of the same"
+        " read shows a result exists, ``PENDING`` where that value shows none, and"
+        " ``verdict=None`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
+        " probe that may not have run."
+    )
+    for doc in (_doc(ProbeVerdict), _doc(ProbeState), _doc(P.get_probe_state)):
+        assert verdict_rule in doc
+    for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
+        for phrase in (
+            "``figures_span`` is the span the figures cover, a ``ProbeSpan``",
+            "It is set exactly when at least one figure is set, and ``None`` when neither is.",
+            "Both figures of one read cover the same span: where a family prints the two over"
+            " different spans, the driver reports the one whose span it can state and leaves"
+            " the other ``None``.",
+        ):
+            assert phrase in doc.replace("*figures_span*", "``figures_span``"), phrase
+        assert "the latest echo or a mean" not in doc
+        assert "as the driver states" not in doc
 
 
 def test_p13_flow_export() -> None:

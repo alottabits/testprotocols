@@ -1193,7 +1193,9 @@ record (2026-10-24)", findings).
   `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
   `vrf`) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
   `REACHABLE`, `UNREACHABLE`, or `PENDING` while no result exists yet, `None` where the family
-  publishes no verdict of its own (maintainer decision 2026-12-05); `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
+  publishes no verdict of its own (maintainer decision 2026-12-05), never `UNREACHABLE` for a
+  probe that may not have run; `rtt_ms`; `loss_percent`; `figures_span`, the `ProbeSpan` the
+  figures cover, set exactly when a figure is set (maintainer decision 2026-12-05)). The design note is reversed: the state does not reuse
   `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has neither.
   `remove_probe` refuses while a static route follows the probe (`StaticRoute.probe`); no time
   of the last change and no general track object by which a feature other than a static route

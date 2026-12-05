@@ -585,12 +585,15 @@ their tags and PR history.
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
-- **enum and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict` —
+- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
-  result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE`, `PENDING` while the probe
-  has produced no result yet — or `None` where the family publishes no verdict of its own,
-  never derived; `rtt_ms`; `loss_percent`), both frozen; the result does not reuse
+  result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
+  `PENDING` while the probe has produced no result yet — or `None` where the family publishes
+  no verdict of its own the driver can report, never derived from the figures; `rtt_ms`;
+  `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
+  `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both figures of
+  one read over the same span), both frozen; the result does not reuse
   `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
   blank *name* or one with a line break, a *target* or *source* that is not an address, a
   *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string

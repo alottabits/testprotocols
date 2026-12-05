@@ -6168,6 +6168,18 @@ rows M44 and M50 land.
   means the family publishes no verdict of its own, never derived. The §6
   text naming `reachable` stands above as history. No manifest row changes.
   Status stays `verified`.
+- **2026-12-05 — delta: the probe figures say what they cover; pending is
+  never reported as unreachable (P12).** The maintainer's decision of
+  2026-12-05, recorded in the proposal's Design delta (2026-12-05):
+  `ProbeState` gains a last field `figures_span: ProbeSpan | None = None`
+  (`LATEST_ECHO`, `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED`), set
+  exactly when `rtt_ms` or `loss_percent` is set, both figures of one read
+  over the same span. `UNREACHABLE` means the probe ran and found the target
+  unreachable; a family whose own verdict word covers both reports
+  `UNREACHABLE` only where a second documented value of the same read shows a
+  result exists, `PENDING` where it shows none, and `verdict=None` where it
+  cannot tell the two apart. No manifest row changes. Status stays
+  `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

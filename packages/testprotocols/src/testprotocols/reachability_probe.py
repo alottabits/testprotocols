@@ -64,12 +64,24 @@ class ReachabilityProbe(Protocol):
 
         ``verdict`` is the plane's own current verdict for the probe (``ProbeVerdict.PENDING``
         while the probe has produced no result yet). ``None`` has one meaning: the family
-        publishes no verdict of its own for this probe; the driver never derives one (not from
-        loss, a threshold or any other field). A family that prints figures but no verdict
-        returns them with ``verdict=None``, so a test that needs a verdict fails at once instead
-        of waiting. The number of lost echoes before it flips is the family's and is not set by
-        this member; a test waits for the verdict, which is a ``testoperations`` concern.
-        ``rtt_ms`` and ``loss_percent`` are the figures the family prints for the probe, as the
-        driver states; each is ``None`` where the family publishes none.
+        publishes no verdict of its own for this probe that the driver can report as a
+        ``ProbeVerdict``; the driver never derives one from the figures (not from loss, a
+        threshold or another figure). A family that prints figures but no verdict returns them
+        with ``verdict=None``, so a test that needs a verdict fails at once instead of waiting.
+        The number of lost echoes before it flips is the family's and is not set by this member;
+        a test waits for the verdict, which is a ``testoperations`` concern.
+
+        ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
+        probe is held and has produced no result yet. A family whose own verdict word covers both
+        reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
+        exists, ``PENDING`` where that value shows none, and ``verdict=None`` where it cannot tell
+        the two apart; never ``UNREACHABLE`` for a probe that may not have run.
+
+        ``rtt_ms`` and ``loss_percent`` are the figures the family prints for the probe; each is
+        ``None`` where the family publishes none. ``figures_span`` is the span the figures cover, a
+        ``ProbeSpan``. It is set exactly when at least one figure is set, and ``None`` when neither
+        is. Both figures of one read cover the same span: where a family prints the two over
+        different spans, the driver reports the one whose span it can state and leaves the other
+        ``None``.
         """
         ...

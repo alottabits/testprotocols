@@ -123,11 +123,32 @@ class ProbeVerdict(StrEnum):
 
     ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``PENDING``: the
     probe is held and has produced no result yet.
+
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means
+    the probe is held and has produced no result yet. A family whose own verdict word covers both
+    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
+    exists, ``PENDING`` where that value shows none, and ``verdict=None`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run.
     """
 
     REACHABLE = "reachable"
-    UNREACHABLE = "unreachable"
+    UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
     PENDING = "pending"  # the probe is held and has produced no result yet
+
+
+class ProbeSpan(StrEnum):
+    """What a probe's figures cover, as ``ProbeState.figures_span`` names it.
+
+    ``LATEST_ECHO``: the latest single echo. ``LAST_ROUND``: the last completed round or test.
+    ``CURRENT_ROUND``: the round in progress. ``WINDOW``: a window of several rounds.
+    ``UNSTATED``: the family prints figures without stating what they cover.
+    """
+
+    LATEST_ECHO = "latest_echo"  # the latest single echo
+    LAST_ROUND = "last_round"  # the last completed round or test
+    CURRENT_ROUND = "current_round"  # the round in progress
+    WINDOW = "window"  # a window of several rounds
+    UNSTATED = "unstated"  # the family prints figures without stating what they cover
 
 
 @dataclass(frozen=True)
@@ -136,18 +157,32 @@ class ProbeState:
 
     *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while
     the probe has produced no result yet). ``None`` has one meaning: the family publishes no
-    verdict of its own for this probe; the driver never derives one (not from loss, a threshold
-    or any other field). A family that prints figures but no verdict returns them with
-    ``verdict=None``, so a test that needs a verdict fails at once instead of waiting.
-    *rtt_ms* and *loss_percent* are the figures the family prints for the probe (the latest
-    echo or a mean; a round or a window), as the driver states; each is ``None`` where the
-    family publishes none. The record does not reuse ``PathMetrics``: its ``jitter_ms`` and
-    ``link_name`` are required, and an echo probe has neither.
+    verdict of its own for this probe that the driver can report as a ``ProbeVerdict``; the
+    driver never derives one from the figures (not from loss, a threshold or another figure).
+    A family that prints figures but no verdict returns them with ``verdict=None``, so a test
+    that needs a verdict fails at once instead of waiting.
+
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means
+    the probe is held and has produced no result yet. A family whose own verdict word covers both
+    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
+    exists, ``PENDING`` where that value shows none, and ``verdict=None`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run.
+
+    *rtt_ms* and *loss_percent* are the figures the family prints for the probe; each is
+    ``None`` where the family publishes none.
+    *figures_span* is the span the figures cover, a ``ProbeSpan``. It is set exactly when at
+    least one figure is set, and ``None`` when neither is. Both figures of one read cover the same
+    span: where a family prints the two over different spans, the driver reports the one whose
+    span it can state and leaves the other ``None``.
+
+    The record does not reuse ``PathMetrics``: its ``jitter_ms`` and ``link_name`` are
+    required, and an echo probe has neither.
     """
 
     verdict: ProbeVerdict | None  # the plane's own verdict; None = the family publishes none
     rtt_ms: float | None
     loss_percent: float | None
+    figures_span: ProbeSpan | None = None  # set exactly when rtt_ms or loss_percent is set
 
 
 class FlowExportProtocol(StrEnum):
