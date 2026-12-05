@@ -78,19 +78,21 @@ class ClassCounters:
     reused for its two values; its name is the access list's. Each counter is ``None`` where
     the family does not publish it.
 
-    *matched* counts the class's own classified traffic, dropped traffic included; ``None`` where
-    the family prints none for the class. *dropped* is the family's printed total for the class
-    itself (everything the class discarded), set only where the family prints such a total for the
-    class; a driver never adds parts to make it, and it is ``None`` on a family that counts per
-    queue. *limiter_dropped* is what the class's own rate limiter (policer) discarded, always the
-    class's own. *queue_dropped* is what was discarded in the queue (tail, early and rate-limit
-    drops of the queue): the class's own where *queue* is ``None``, shared otherwise.
+    *matched* counts the class's own classified traffic, dropped traffic included, and nothing else;
+    ``None`` where the family prints none for the class itself, as on a family that counts per
+    queue. *dropped* is the family's printed total for the class itself (everything the class
+    discarded), set only where the family prints such a total for the class; a driver never adds
+    parts to make it, and it is ``None`` on a family that counts per queue. *limiter_dropped* is
+    what the class's own rate limiter (policer) discarded, always the class's own. *queue_dropped*
+    is what was discarded in the queue (tail, early and rate-limit drops of the queue): the class's
+    own where *queue* is ``None``, shared otherwise. *queue_matched* is the traffic the queue
+    received: the class's own where *queue* is ``None``, shared otherwise.
 
     *queue* names the queue the record's queue-level counters belong to where the family counts per
     queue: two records naming the same queue share those counters, and such a queue may also count
     traffic the device's own classifiers put there. ``None`` means every counter in the record is
     the class's own. A test that needs exact per-class figures requires *queue* to be ``None`` or
-    uses *limiter_dropped*.
+    uses *matched* and *limiter_dropped*.
     """
 
     class_name: str  # ShapingRule.name, as get_shaping_rules reports it
@@ -104,6 +106,8 @@ class ClassCounters:
     limiter_dropped_bytes: int | None = None
     queue_dropped_packets: int | None = None  # discarded in the queue (tail, early, rate-limit)
     queue_dropped_bytes: int | None = None
+    queue_matched_packets: int | None = None  # the traffic the queue received
+    queue_matched_bytes: int | None = None
 
 
 @dataclass(frozen=True)

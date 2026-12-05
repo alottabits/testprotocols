@@ -1168,7 +1168,8 @@ record (2026-10-24)", findings).
   direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
   `dropped_bytes`, each `None` where unpublished; and, by the maintainer's decision of
   2026-12-05, `queue`, the shared queue a record's queue-level counters belong to, with
-  `limiter_dropped_*` and `queue_dropped_*` saying where a drop happened); no clear (proposal "Out of scope"), a test
+  `limiter_dropped_*` and `queue_dropped_*` saying where a drop happened, and
+  `queue_matched_*` the traffic the queue received, `matched_*` staying the class's own); no clear (proposal "Out of scope"), a test
   reads twice and subtracts; a family with no per-class counter refuses the member. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
 
@@ -2107,9 +2108,9 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-05 — per-class match counters on families that count per queue: evidence check [priority: low]
 
-**Signal:** `TrafficShaping.get_class_counters` names the shared queue in `ClassCounters.queue` (`docs/proposals/2026-12-04-managed-router-scope.md`, P9; maintainer decision 2026-12-05). On a family that counts per queue, rules that share a queue read one counter, so `matched_*` and `queue_dropped_*` are the queue's, not the class's. Some of these families may also keep a per-rule match counter on the classifier rule itself, which would give an exact per-class `matched_*` beside the shared queue figures; the reference drivers have not checked for one.
+**Signal:** `TrafficShaping.get_class_counters` names the shared queue in `ClassCounters.queue` (`docs/proposals/2026-12-04-managed-router-scope.md`, P9; maintainer decision 2026-12-05). On a family that counts per queue, rules that share a queue read one counter, reported as `queue_matched_*` and `queue_dropped_*`; `matched_*` is strictly the class's own classified traffic and is `None` there (maintainer decision 2026-12-05). Some of these families may also keep a per-rule match counter on the classifier rule itself, which would give an exact per-class `matched_*` beside the shared queue figures; the reference drivers have not checked for one.
 **Trigger to act:** a test that needs an exact per-class match count on a family that counts per queue.
-**Out of scope right now because:** the record already marks the shared figures through `queue`, and a test that needs exact per-class figures requires `queue` to be `None` or uses `limiter_dropped_*`; a per-rule match counter is an evidence question per family, not a contract change.
+**Out of scope right now because:** the record already marks the shared figures through `queue`, and a test that needs exact per-class figures requires `queue` to be `None` or uses `matched_*` and `limiter_dropped_*`; a per-rule match counter is an evidence question per family, not a contract change.
 **Design notes (when picked up):**
 - Check, per family that counts per queue, whether the classifier rule has its own documented match counter, and on which read.
 - Where one exists, the driver reports it as `matched_*` with the queue figures still under `queue`; a record then mixes the class's own matched count with shared queue drops, which the field definitions already allow.

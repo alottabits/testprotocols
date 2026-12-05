@@ -6187,9 +6187,11 @@ rows M44 and M50 land.
   `queue` (the queue a record's queue-level counters belong to, shared by
   every record naming it; `None`, every counter the class's own),
   `limiter_dropped_packets` / `_bytes` (the class's own rate limiter) and
-  `queue_dropped_packets` / `_bytes` (drops in the queue). `dropped_*` is the
-  family's printed total for the class only, never summed by a driver. No
-  manifest row changes. Status stays `verified`.
+  `queue_dropped_packets` / `_bytes` (drops in the queue) and
+  `queue_matched_packets` / `_bytes` (the traffic the queue received);
+  `matched_*` is strictly the class's own (`None` on a family that counts per
+  queue). `dropped_*` is the family's printed total for the class only, never
+  summed by a driver. No manifest row changes. Status stays `verified`.
 - **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
   tag.** The maintainer's decision of 2026-12-05, recorded in the CPE gateway
   design's delta of that date (the member's home, row M15 there):

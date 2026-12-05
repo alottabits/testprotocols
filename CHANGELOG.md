@@ -581,11 +581,13 @@ their tags and PR history.
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
   `limiter_dropped_packets`, `limiter_dropped_bytes`, `queue_dropped_packets`,
-  `queue_dropped_bytes`), frozen; `direction` reuses `AclDirection` for its two values.
+  `queue_dropped_bytes`, `queue_matched_packets`, `queue_matched_bytes`), frozen; `direction` reuses `AclDirection` for its two values.
   `queue` names the queue whose counters a record's queue-level figures are, shared by every
-  record naming it (`None`: every counter is the class's own); `limiter_dropped_*` are the
-  class's own rate-limiter drops; `queue_dropped_*` the drops in the queue; `dropped_*` the
-  family's printed total for the class only, never summed by a driver.
+  record naming it (`None`: every counter is the class's own); `matched_*` is strictly the
+  class's own classified traffic (`None` on a family that counts per queue); `queue_matched_*`
+  the traffic the queue received; `limiter_dropped_*` are the class's own rate-limiter drops;
+  `queue_dropped_*` the drops in the queue; `dropped_*` the family's printed total for the
+  class only, never summed by a driver.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 - **white-box extension** `testprotocols.site_to_site_vpn:SiteToSiteVpnWhiteBox` —
   `reset_tunnel(peer)`: tears down the tunnel to *peer* (its name as `get_vpn_peers` reports
