@@ -102,10 +102,55 @@ def test_p1_uplink_translation_record() -> None:
     from testprotocols.models.router import UplinkTranslation as home
 
     assert UplinkTranslation is home and _frozen(home)
-    assert _fields(home) == [("uplink", "str", M), ("enabled", "bool", M)]
+    assert _fields(home) == [("uplink", "str", M), ("state", "UplinkTranslationState | None", M)]
     lines = (inspect.getdoc(home) or "").splitlines()
     assert any(line.startswith("*uplink* ") for line in lines)
-    assert any(line.startswith("*enabled* ") for line in lines)
+    assert any(line.startswith("*state* ") for line in lines)
+
+
+def test_p1_uplink_translation_state() -> None:
+    from testprotocols.models import UplinkTranslationState as exported
+    from testprotocols.models.router import UplinkTranslation, UplinkTranslationState
+    from testprotocols.nat_rules import NatRules
+
+    # Maintainer decision 2026-12-05: an uplink's translation is a three-way value.
+    assert exported is UplinkTranslationState
+    assert [(m.name, m.value) for m in UplinkTranslationState] == [
+        ("OWN_ADDRESS", "own_address"),
+        ("UNTRANSLATED", "untranslated"),
+        ("OTHER", "other"),
+    ]
+    for m in UplinkTranslationState:
+        assert_str_value(m, m.value)
+    enum_doc = _doc(UplinkTranslationState)
+    for phrase in (
+        "``OWN_ADDRESS``: traffic leaving by the uplink is translated to the uplink's own address",
+        "``UNTRANSLATED``: it leaves untranslated",
+        "``OTHER``: it is translated another way (to a pool or another address)",
+    ):
+        assert phrase in enum_doc, phrase
+    none = (
+        "``None`` has one meaning: the device does not publish the translation state of this"
+        " uplink."
+    )
+    assert none in _doc(UplinkTranslation)
+    read = _doc(NatRules.get_uplink_translation)
+    for phrase in (
+        none,
+        "Every uplink the device holds is listed, each with its state: an uplink whose state is"
+        " ``OTHER`` or ``None`` does not make the read raise and is never left out.",
+    ):
+        assert phrase in read, phrase
+    assert "raises rather than being left out" not in read
+    write = _doc(NatRules.set_uplink_translation)
+    for phrase in (
+        "``enabled=True`` sets ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets"
+        " ``UplinkTranslationState.UNTRANSLATED``.",
+        "An uplink whose state is ``OTHER`` or ``None`` is refused per value"
+        " (``NotSupportedError``) before any write, naming the state: the member cannot restore"
+        " what it would replace, and cannot confirm a write it cannot read.",
+    ):
+        assert phrase in write, phrase
 
 
 def test_p1_uplink_translation_signatures() -> None:
@@ -145,7 +190,7 @@ def test_p1_one_meaning_per_member() -> None:
         doc = _doc(getattr(NatRules, name))
         assert f"{refusal}, this one and {sibling}, with ``NotSupportedError``" in doc, name
     read = _doc(NatRules.get_uplink_translation)
-    assert "Every uplink is listed" in read
+    assert "Every uplink the device holds is listed" in read
     assert "a default the device holds included" in read
     write = _doc(NatRules.set_uplink_translation)
     for phrase in (

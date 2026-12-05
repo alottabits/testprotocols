@@ -24,16 +24,30 @@ class OutboundNatRule:
     translated_address: str | None = None  # None = the uplink's own address; else one address
 
 
+class UplinkTranslationState(StrEnum):
+    """The outbound source translation of one uplink, as ``UplinkTranslation.state`` names it.
+
+    ``OWN_ADDRESS``: traffic leaving by the uplink is translated to the uplink's own address.
+    ``UNTRANSLATED``: it leaves untranslated. ``OTHER``: it is translated another way (to a
+    pool or another address).
+    """
+
+    OWN_ADDRESS = "own_address"  # translated to the uplink's own address
+    UNTRANSLATED = "untranslated"  # leaves untranslated
+    OTHER = "other"  # translated another way (to a pool or another address)
+
+
 @dataclass(frozen=True)
 class UplinkTranslation:
     """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
 
     *uplink* is the WAN interface traffic leaves through, the key.
-    *enabled* is whether traffic leaving by *uplink* is translated to the uplink's own address.
+    *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
+    ``None`` has one meaning: the device does not publish the translation state of this uplink.
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key
-    enabled: bool  # translated to the uplink's own address
+    state: UplinkTranslationState | None  # None = the device does not publish it
 
 
 @dataclass(frozen=True)

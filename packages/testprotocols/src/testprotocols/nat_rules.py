@@ -144,9 +144,11 @@ class NatRules(Protocol):
         For a device whose outbound source translation is a setting of each uplink. One entry per
         uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through, as
         ``OutboundNatRule.uplink`` and ``TrafficShaping.set_uplink_bandwidth`` name it.
-        ``enabled`` is whether traffic leaving by that uplink is translated to the uplink's own
-        address, a default the device holds included. Every uplink is listed: an uplink whose
-        state the driver cannot read raises rather than being left out.
+        ``state`` is how traffic leaving by that uplink is translated (``UplinkTranslationState``),
+        a default the device holds included. ``None`` has one meaning: the device does not
+        publish the translation state of this uplink. Every uplink the device holds is listed,
+        each with its state: an uplink whose state is ``OTHER`` or ``None`` does not make the read
+        raise and is never left out.
 
         A device whose outbound source translation is a table of rules refuses both members, this
         one and ``set_uplink_translation``, with ``NotSupportedError``, and carries
@@ -159,12 +161,14 @@ class NatRules(Protocol):
         """Turn outbound source translation on or off on *uplink*; no other uplink changes.
 
         For a device whose outbound source translation is a setting of each uplink. *uplink* is
-        an uplink name as ``get_uplink_translation`` reports it. ``enabled=True`` translates
-        traffic leaving by *uplink* to the uplink's own address; ``enabled=False`` stops it.
+        an uplink name as ``get_uplink_translation`` reports it. ``enabled=True`` sets
+        ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets
+        ``UplinkTranslationState.UNTRANSLATED``.
 
         Raises ``KeyError`` for an uplink the device does not hold, from the driver's own read,
-        before any write. An uplink whose translation is held in a form the driver does not write
-        is refused per value (``NotSupportedError``) before any write, and a device that cannot
+        before any write. An uplink whose state is ``OTHER`` or ``None`` is refused per value
+        (``NotSupportedError``) before any write, naming the state: the member cannot restore
+        what it would replace, and cannot confirm a write it cannot read. A device that cannot
         turn translation off on *uplink* refuses ``enabled=False`` per value before any write.
         Writing the state the uplink already reports sends no write.
 

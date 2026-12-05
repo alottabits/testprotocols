@@ -971,9 +971,13 @@ maintainer's decision of 2026-12-05, each kind of device has its own pair.
 source translation is a table of rules: the list is the rules the member
 manages, and the empty list means it holds no rule, not that nothing is
 translated. `get_uplink_translation` / `set_uplink_translation` over
-`UplinkTranslation` (`uplink`, `enabled`) serve a device whose outbound
-source translation is a setting of each uplink: every uplink is listed, a
-default the device holds included, and a write changes one uplink. A device
+`UplinkTranslation` (`uplink`, `state`) serve a device whose outbound
+source translation is a setting of each uplink: every uplink the device
+holds is listed with its `UplinkTranslationState` (`OWN_ADDRESS`,
+`UNTRANSLATED`, `OTHER`; `None` where the device does not publish it), a
+default the device holds included, and a write changes one uplink; an
+uplink whose state is `OTHER` or `None` is refused per value before any
+write. A device
 of the other kind refuses a pair whole with `NotSupportedError`
 (`docs/proposals/2026-12-04-managed-router-scope.md`, Design delta
 (2026-12-05)). The paragraph above stands as written.
@@ -6103,7 +6107,9 @@ rows M44 and M50 land.
   device whose outbound source translation is a table of rules, and the new
   `get_uplink_translation` / `set_uplink_translation` over
   `UplinkTranslation` a device whose outbound source translation is a setting
-  of each uplink; a device of the other kind refuses a pair whole. Dated
+  of each uplink, its `state` a three-way `UplinkTranslationState` or `None`
+  where the device does not publish it; a device of the other kind refuses a
+  pair whole. Dated
   paragraph in §6 "NAT"; no manifest row changes. Status stays `verified`.
 - **2026-12-05 — delta: the OSPF neighbour and BGP peer uptimes carry what
   started their clock (P3, P4).** The maintainer's decision of 2026-12-05,
