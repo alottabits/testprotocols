@@ -350,6 +350,7 @@ their tags and PR history.
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
   `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
   `None` leaves the family's default; on a read `None` is "not reported".
+  `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
   never raises for it and never reports it as another status.
@@ -366,7 +367,7 @@ their tags and PR history.
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
-  passwords required on a write and `None` on every read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
+  passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
@@ -623,7 +624,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
-  (`name`, `None` on every read; `access`; `allowed_sources`, CIDRs, `()` = any source), frozen.
+  (`name`, `None` on every read and left out of `repr`; `access`; `allowed_sources`, CIDRs,
+  `()` = any source), frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists

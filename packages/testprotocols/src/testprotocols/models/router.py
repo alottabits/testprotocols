@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from testprotocols.models.sdwan_appliance import RuleProtocol
@@ -196,12 +196,13 @@ class SnmpAccess(StrEnum):
 class SnmpCommunity:
     """One SNMP community, as ``SnmpAgent`` writes and reads it.
 
-    *name* is the community string, a secret: required on a write, ``None`` on every read.
+    *name* is the community string, a secret: required on a write, ``None`` on every read, and
+    left out of ``repr``.
     *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
     source.
     """
 
-    name: str | None  # the community string; None on every read
+    name: str | None = field(repr=False)  # the community string; None on every read
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
 

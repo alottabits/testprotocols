@@ -9,7 +9,7 @@ is part of the contract: no product name appears in this module.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import time
 from enum import IntEnum, StrEnum
 
@@ -67,11 +67,11 @@ class ProvisioningMode(StrEnum):
 class PppoeCredentials:
     """The PPPoE session's credentials. *password* is required on a write and ``None`` on
     every read: no family returns a stored secret, and the written value is confirmed by the
-    session reaching ``WanStatus.CONNECTED``. *service_name* is ``None`` when the session
-    accepts any access concentrator's service."""
+    session reaching ``WanStatus.CONNECTED``. *password* is left out of ``repr``.
+    *service_name* is ``None`` when the session accepts any access concentrator's service."""
 
     username: str
-    password: str | None
+    password: str | None = field(repr=False)
     service_name: str | None = None
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
@@ -44,13 +44,14 @@ class AcsConfig:
     not authenticate that direction. The two passwords are required on a write when the ACS
     authenticates and ``None`` on every read: no family returns a stored secret, and the
     written value is confirmed by ``Tr069Client.is_tr069_connected`` after the next inform.
+    Both passwords are left out of ``repr``.
     """
 
     enabled: bool
     url: str
     username: str | None
-    password: str | None
+    password: str | None = field(repr=False)
     periodic_inform_enabled: bool
     periodic_inform_interval_s: int
     connection_request_username: str | None
-    connection_request_password: str | None
+    connection_request_password: str | None = field(repr=False)
