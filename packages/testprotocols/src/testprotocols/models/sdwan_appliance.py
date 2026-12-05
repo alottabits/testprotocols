@@ -734,19 +734,20 @@ class VpnPeerStatus:
     maps the vendor's peer identifier). ``uplink`` names the local uplink
     carrying the tunnel when the product reports it, else ``""``.
 
-    *uptime_seconds* is the up time the family prints for the association with the peer that
-    a tunnel reset tears down (the key-exchange association), whether or not the family
-    offers ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it
-    (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
-    ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time
-    belongs to that association and starts at its establishment; ``UptimeStart.UNSTATED``
-    where the family prints a peer up time without stating which association it belongs to
-    or what starts it. ``UptimeStart.EARLIER`` is not used on this record. *uptime_start* is
-    set exactly when *uptime_seconds* is set and is ``None`` together with it; a driver
-    never fills *uptime_seconds* without it. Both are ``None`` where the family prints no
-    time for that association (none at all; a time known to belong to another association
-    (one replaced at every rekey), a remaining lifetime, or a time of day only): a driver
-    never computes an uptime.
+    *uptime_seconds* is the up time the family prints for the association with the peer that a
+    tunnel reset tears down (the key-exchange association), whether or not the family offers
+    ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it on every
+    such family: the reset tears down that association, so *uptime_seconds* restarts where the
+    family prints it (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
+    ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time belongs
+    to that association and starts at its establishment; ``UptimeStart.UNSTATED`` where the
+    family prints a peer up time without stating which association it belongs to or what starts
+    it. ``UptimeStart.EARLIER`` is not used on this record. *uptime_start* is set exactly when
+    *uptime_seconds* is set and is ``None`` together with it; a driver never fills
+    *uptime_seconds* without it. Both are ``None`` where the family prints no time for that
+    association (none at all; a time known to belong to another association (one replaced at
+    every rekey), a remaining lifetime, or a time of day only): a driver never computes an
+    uptime.
 
     Deprecated: ``""`` as "not reported" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning not reported, and ``""`` means not reported

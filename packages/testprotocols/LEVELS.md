@@ -169,12 +169,15 @@ and sees it re-form. It replaces the open candidate's `clear_security_associatio
 three of the reviewed router families the peer object is not a security association.
 **Methods:** `reset_tunnel(peer: str) -> None` — tears down the tunnel to *peer* (its name as
 `get_vpn_peers` reports it), which re-establishes on its own; `KeyError` for an unknown peer; a
-family that can only reset every peer at once refuses the member. What a reset tears down (the
-key exchange, the data associations, or both) is the family's, and is named in the driver.
+family that can only reset every peer at once refuses the member. It tears down the
+key-exchange association with the peer, and everything negotiated under it, so the tunnel is
+re-established from the key exchange; a family that can only clear the data associations of a
+peer refuses the member (maintainer decision 2026-12-05).
 **Black-box impact:** none; no method moved out of `SiteToSiteVpn`. The confirming read is a
 defaulted field on the base's record, `VpnPeerStatus.uptime_seconds` (the up time the family
 prints for the key-exchange association with the peer, whether or not the family offers
-`reset_tunnel`; `None` where the family prints no time for that association), beside
+`reset_tunnel`, restarting on every reset where the family prints it; `None` where the family
+prints no time for that association), beside
 `uptime_start`, what started that clock (`ESTABLISHED` or `UNSTATED`; maintainer decision
 2026-12-05, the proposal's Design delta (2026-12-05)).
 **Rationale:** a lever with no intent-level equivalent, as `BgpWhiteBox.reset_session`; no

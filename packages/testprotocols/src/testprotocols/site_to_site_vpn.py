@@ -143,12 +143,14 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
     def reset_tunnel(self, peer: str) -> None:
         """Tear down the tunnel to *peer* (its name as ``get_vpn_peers`` reports it).
 
-        The tunnel is torn down and it re-establishes on its own. Raises KeyError if *peer*
-        is not a known peer. A family that can only reset every peer at once refuses the
-        member. What a reset tears down (the key exchange, the data associations, or both)
-        is the family's, and is named in the driver.
+        The tunnel is torn down and it re-establishes on its own. The member tears down the
+        key-exchange association with the peer, and with it everything negotiated under it, so
+        the tunnel is re-established from the key exchange. Raises KeyError if *peer* is not a
+        known peer. A family that can only reset every peer at once refuses the member. A
+        family that can only clear the data associations of a peer refuses the member
+        (``NotSupportedError``, nothing sent).
 
-        The reset is confirmed by the peer's ``uptime_seconds`` restarting
-        (``VpnPeerStatus``), otherwise by a capture of the new key exchange.
+        The reset is confirmed by the peer's ``uptime_seconds`` restarting (``VpnPeerStatus``)
+        where the family prints it, otherwise by a capture of the new key exchange.
         """
         ...

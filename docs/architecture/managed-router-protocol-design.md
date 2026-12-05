@@ -6137,6 +6137,15 @@ rows M44 and M50 land.
   `RoutedInterfaces.set_interface`. §6 "Interface admin — one encoding" and
   `SPLITS.md` 2026-09-28 stand: `WanLinkAdmin` stays off the router. No
   manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: `reset_tunnel` tears down the key-exchange
+  association (P10).** The maintainer's decision of 2026-12-05, recorded in
+  the proposal's Design delta (2026-12-05): the reset tears down the
+  key-exchange association with the peer and everything negotiated under
+  it; a family that can only clear a peer's data associations refuses it.
+  The §7 sentence that what a reset tears down is the family's stands above
+  as history. `VpnPeerStatus.uptime_seconds` confirms the reset on every
+  family that offers it, where the family prints it. No manifest row
+  changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

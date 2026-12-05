@@ -603,12 +603,22 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert "KeyError" in lever and "can only reset every peer at once refuses" in lever
     for phrase in (
         "its name as ``get_vpn_peers`` reports it",
-        "it re-establishes on its own",
-        "is the family's, and is named in the driver",
-        "the peer's ``uptime_seconds`` restarting",
-        "a capture of the new key exchange",
+        # Maintainer decision 2026-12-05 (review I1): the reset has one meaning.
+        "The member tears down the key-exchange association with the peer, and with it"
+        " everything negotiated under it, so the tunnel is re-established from the key"
+        " exchange.",
+        "A family that can only clear the data associations of a peer refuses the member"
+        " (``NotSupportedError``, nothing sent).",
+        "The reset is confirmed by the peer's ``uptime_seconds`` restarting (``VpnPeerStatus``)"
+        " where the family prints it, otherwise by a capture of the new key exchange.",
     ):
         assert phrase in lever, phrase
+    assert "is the family's" not in lever and "data associations, or both" not in lever
+    assert (
+        "where the family offers ``reset_tunnel``, the read confirms it on every such family:"
+        " the reset tears down that association, so *uptime_seconds* restarts where the family"
+        " prints it" in record
+    )
 
 
 OPERATOR_LOGIN_ORDER_SENTENCE = (

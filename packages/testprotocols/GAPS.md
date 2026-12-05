@@ -1173,8 +1173,10 @@ record (2026-10-24)", findings).
   intent I26, and its proposal. Landed as the white-box lever
   `SiteToSiteVpnWhiteBox.reset_tunnel(peer)`, not the design's
   `clear_security_associations(peer)`: the tunnel re-establishes on its own, `KeyError` for an
-  unknown peer, a family that can only reset every peer at once refuses the member, and what a
-  reset tears down is the family's, named in the driver. The confirming read is
+  unknown peer, a family that can only reset every peer at once refuses the member, and the
+  reset tears down the key-exchange association with the peer and everything negotiated under
+  it, a family that can only clear a peer's data associations refusing it (maintainer decision
+  2026-12-05). The confirming read is
   `VpnPeerStatus.uptime_seconds`, the up time the family prints for the key-exchange
   association with the peer, whether or not the family offers `reset_tunnel`, beside
   `uptime_start` (`ESTABLISHED` or `UNSTATED`; maintainer decision 2026-12-05, the proposal's

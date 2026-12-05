@@ -548,8 +548,9 @@ their tags and PR history.
 - **white-box extension** `testprotocols.site_to_site_vpn:SiteToSiteVpnWhiteBox` —
   `reset_tunnel(peer)`: tears down the tunnel to *peer* (its name as `get_vpn_peers` reports
   it), which re-establishes on its own; `KeyError` for an unknown peer; a family that can only
-  reset every peer at once refuses the member; what a reset tears down is the family's, named
-  in the driver. Migration: none; a driver without a per-peer reset satisfies the base alone.
+  reset every peer at once refuses the member; it tears down the key-exchange association with
+  the peer and everything negotiated under it, and a family that can only clear a peer's data
+  associations refuses it. Migration: none; a driver without a per-peer reset satisfies the base alone.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
 - **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
   `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
