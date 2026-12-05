@@ -111,11 +111,15 @@ class NatRules(Protocol):
         Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
 
         For a device whose outbound source translation is a table of rules. The list is the rules
-        this member manages: rules the device holds that this member did not write are neither
-        listed nor changed, and the empty list means this member holds no rule, not that nothing
-        is translated. A device whose outbound source translation is a setting of each uplink
-        refuses both members, this one and ``get_outbound_rules``, with ``NotSupportedError``,
-        and carries ``get_uplink_translation`` / ``set_uplink_translation`` instead.
+        this member manages, the rules that carry the driver's name mark: a name the driver gives
+        every rule it creates, stated by the driver. A rule without the mark is neither listed nor
+        changed, whoever created it, and a rule with the mark is this member's, whoever created it:
+        the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
+        reach"). Within the marked rules, that rule's neutral and meaning-changing parameters apply
+        as written. The empty list means this member holds no rule, not that nothing is translated.
+        A device whose outbound source translation is a setting of each uplink refuses both members,
+        this one and ``get_outbound_rules``, with ``NotSupportedError``, and carries
+        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found outbound rule list where the family commits atomically, otherwise the
@@ -127,11 +131,15 @@ class NatRules(Protocol):
         """Return the outbound source-NAT rules, one per uplink, in no particular order.
 
         For a device whose outbound source translation is a table of rules. The list is the rules
-        this member manages: rules the device holds that this member did not write are neither
-        listed nor changed, and the empty list means this member holds no rule, not that nothing
-        is translated. A device whose outbound source translation is a setting of each uplink
-        refuses both members, this one and ``set_outbound_rules``, with ``NotSupportedError``,
-        and carries ``get_uplink_translation`` / ``set_uplink_translation`` instead.
+        this member manages, the rules that carry the driver's name mark: a name the driver gives
+        every rule it creates, stated by the driver. A rule without the mark is neither listed nor
+        changed, whoever created it, and a rule with the mark is this member's, whoever created it:
+        the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
+        reach"). Within the marked rules, that rule's neutral and meaning-changing parameters apply
+        as written. The empty list means this member holds no rule, not that nothing is translated.
+        A device whose outbound source translation is a setting of each uplink refuses both members,
+        this one and ``set_outbound_rules``, with ``NotSupportedError``, and carries
+        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.

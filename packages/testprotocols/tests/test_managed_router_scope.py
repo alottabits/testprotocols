@@ -209,6 +209,36 @@ def test_p1_one_meaning_per_member() -> None:
         assert "rather than a table" not in doc, name
         assert doc.count("setting of each uplink") == 1, name
         assert "translates by default reads as a rule" not in doc, name
+        # Maintainer decision 2026-12-05 (review I1): ownership rests on a mark, not authorship.
+        for phrase in (
+            "The list is the rules this member manages, the rules that carry the driver's name"
+            " mark: a name the driver gives every rule it creates, stated by the driver.",
+            "A rule without the mark is neither listed nor changed, whoever created it, and a"
+            " rule with the mark is this member's, whoever created it",
+            '(``docs/archetypes/README.md``, "Read and write reach")',
+        ):
+            assert phrase in doc, (name, phrase)
+        assert "did not write" not in doc, name
+
+
+def test_access_lists_ownership_by_mark() -> None:
+    import importlib
+
+    from testprotocols.access_lists import AccessLists
+
+    # Maintainer decision 2026-12-05 (review I1): ownership rests on a mark, not authorship.
+    for doc in (
+        _doc(importlib.import_module("testprotocols.access_lists")),
+        _doc(AccessLists.set_acl),
+    ):
+        assert "did not write" not in doc and "it wrote" not in doc
+        for phrase in (
+            "the objects that carry the driver's name mark (a name the driver gives every object"
+            " it creates, stated by the driver) are deleted, whoever created them; an object"
+            " without the mark stays, whoever created it",
+            '(``docs/archetypes/README.md``, "Read and write reach")',
+        ):
+            assert phrase in doc, phrase
 
 
 def test_p3_ospf_neighbours() -> None:

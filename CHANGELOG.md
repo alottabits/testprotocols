@@ -251,7 +251,8 @@ their tags and PR history.
   `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
   NAT, two pairs with one meaning each. For a device whose outbound source translation is a
   table of rules, one `OutboundNatRule` per uplink keyed by `uplink`, replaced as a set and
-  read in no particular order, the list being the rules the member manages (the empty list:
+  read in no particular order, the list being the rules the member manages, those carrying the
+  driver's name mark, whoever created them (the empty list:
   the member holds no rule, not that nothing is translated); ports always rewritten, the
   translated address a pool of one (`None`: the uplink's own). For a device whose outbound
   source translation is a setting of each uplink, one `UplinkTranslation` per uplink (every

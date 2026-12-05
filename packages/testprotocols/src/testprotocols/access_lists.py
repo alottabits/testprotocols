@@ -15,9 +15,12 @@ for an unmatched packet. A driver closes every non-empty list, in each address
 family the binding filters, with an explicit deny-all closing element of its
 own, never by leaving a list empty, and the read strips that element. An empty
 rule list removes the filter: the driver unbinds every slot it owns for the
-binding and deletes the objects it wrote, while objects it did not write stay.
-A binding left open to unmatched traffic reads back with a trailing allow-any
-rule, so a read of the written rules does not match them.
+binding, and the objects that carry the driver's name mark (a name the driver
+gives every object it creates, stated by the driver) are deleted, whoever
+created them; an object without the mark stays, whoever created it
+(``docs/archetypes/README.md``, "Read and write reach"). A binding left open
+to unmatched traffic reads back with a trailing allow-any rule, so a read of
+the written rules does not match them.
 """
 
 from __future__ import annotations
@@ -51,8 +54,11 @@ class AccessLists(Protocol):
         The first matching rule decides and traffic no rule matches is denied:
         a non-empty *rules* is closed in each address family the binding
         filters by the driver's own deny-all closing element. An empty *rules*
-        removes the filter: every slot the driver owns for the binding is
-        unbound and its objects are deleted; objects it did not write stay.
+        removes the filter: every slot the driver owns for the binding is unbound, and
+        the objects that carry the driver's name mark (a name the driver gives every
+        object it creates, stated by the driver) are deleted, whoever created them; an
+        object without the mark stays, whoever created it
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits

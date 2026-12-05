@@ -6207,6 +6207,16 @@ rows M44 and M50 land.
   does not recognise is the new last member `UNKNOWN`, never raised and never
   mapped to another member. The per-family `get_sync_state` notes above read
   under these meanings. No manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: managed objects are identified by the driver's name
+  mark.** The maintainer's decision of 2026-12-05 (review condition I1): the
+  rules `NatRules.set_outbound_rules` / `get_outbound_rules` manage, and the
+  objects `AccessLists.set_acl` deletes for an empty list, are those that
+  carry the driver's name mark, a name the driver gives every object it
+  creates, stated by the driver; an object without the mark is neither
+  listed nor changed, whoever created it. This is the mark exception of
+  "Read and write reach" (`docs/archetypes/README.md`). The §6 and per-family
+  text on objects the driver "did not write" reads under this. No manifest
+  row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
