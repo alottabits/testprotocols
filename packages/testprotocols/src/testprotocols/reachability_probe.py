@@ -27,7 +27,9 @@ class ReachabilityProbe(Protocol):
         ``None`` on a write reads back as the value the device holds, which may be the family's
         default. A family that numbers its probes keeps the name in the probe's free label, and
         the driver allocates the number. A value the family cannot hold (a per-probe timeout, an
-        instance) is refused per value. A ``vrf`` that is well-formed but that the device does
+        instance) is refused per value. The caller errors ``ProbeConfig`` states raise
+        ``ValueError`` before any request; a well-formed value the family cannot hold is
+        refused per value after them. A ``vrf`` that is well-formed but that the device does
         not hold raises ``KeyError``, from the driver's own read before any write; the member
         does not create it.
 

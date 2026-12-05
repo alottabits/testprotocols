@@ -463,6 +463,44 @@ def test_instance_or_probe_the_device_does_not_hold_is_key_error() -> None:
     )
 
 
+def test_probe_and_flow_export_caller_errors() -> None:
+    from testprotocols.flow_export import FlowExport
+    from testprotocols.models.router import FlowExportConfig, ProbeConfig
+    from testprotocols.reachability_probe import ReachabilityProbe
+
+    # Maintainer decision 2026-12-05: the caller errors are stated in the contract.
+    probe = _doc(ProbeConfig)
+    for phrase in (
+        "On a write these are caller errors (``ValueError``, before any request): a *name* that"
+        " is empty, blank or contains a line break; a *target* or *source* that is not an"
+        " address; a *source* of another address family than the *target*; a *source* of"
+        " ``0.0.0.0`` or ``::``; a *vrf* given as the empty string; an *interval_s* below 1;"
+        " a negative *timeout_ms*.",
+        "A well-formed value a family cannot hold is refused per value (``NotSupportedError``)"
+        " after these checks",
+    ):
+        assert phrase in probe, phrase
+    assert (
+        "The caller errors ``ProbeConfig`` states raise ``ValueError`` before any request; a"
+        " well-formed value the family cannot hold is refused per value after them."
+        in _doc(ReachabilityProbe.set_probe)
+    )
+    record = _doc(FlowExportConfig)
+    member = _doc(FlowExport.set_flow_export)
+    for doc in (record, member):
+        for phrase in (
+            "An empty *interfaces* is a caller error (``ValueError``): it does not mean every"
+            " interface, unlike the empty tuples elsewhere in the contract that mean any;"
+            " removal is ``set_flow_export(None)``.",
+            "A *collector_port* of 0 is a caller error (``ValueError``).",
+        ):
+            assert phrase in doc, phrase
+    assert (
+        "An interface name the device does not hold raises ``KeyError``, from the driver's own"
+        " read before any write." in member
+    )
+
+
 def test_p8_group_status() -> None:
     from testprotocols.gateway_redundancy import GatewayRedundancy
     from testprotocols.models import RedundancyGroupStatus as status_export

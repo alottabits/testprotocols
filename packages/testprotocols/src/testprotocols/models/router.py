@@ -82,8 +82,13 @@ class ProbeConfig:
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
     source address the device holds, in address form only. *interval_s* is the time between
     probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
-    An *interval_s* below 1 or a negative *timeout_ms* is a caller error (``ValueError``) on a
-    write; a *timeout_ms* of 0 is a value, refused per value where the family cannot set it.
+    On a write these are caller errors (``ValueError``, before any request): a *name* that is
+    empty, blank or contains a line break; a *target* or *source* that is not an address; a
+    *source* of another address family than the *target*; a *source* of ``0.0.0.0`` or ``::``;
+    a *vrf* given as the empty string; an *interval_s* below 1; a negative *timeout_ms*. A
+    well-formed value a family cannot hold is refused per value (``NotSupportedError``) after
+    these checks; a *timeout_ms* of 0 is a value, refused per value where the family cannot
+    set it.
     *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name
     in this contract: a driver refuses the family's own name or number for it per value
@@ -132,7 +137,10 @@ class FlowExportConfig:
     test decodes what it captures and the families export different versions. *interfaces* are
     the interfaces whose received (ingress) traffic is exported. *source* is the source address
     of export packets, an address the device holds, in address form only. *sampling_rate* is
-    one packet in N, 1 meaning every packet.
+    one packet in N, 1 meaning every packet. An empty *interfaces* is a caller error
+    (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
+    the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
+    is a caller error (``ValueError``).
     """
 
     collector_address: str

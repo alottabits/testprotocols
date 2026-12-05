@@ -573,19 +573,25 @@ their tags and PR history.
 - **models** `testprotocols.models:ProbeConfig`, `ProbeState` — defined in
   `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
   `timeout_ms`, `vrf`) and its current result (`reachable`, `None` = no result yet; `rtt_ms`;
-  `loss_percent`), both frozen; the result does not reuse `PathMetrics`.
+  `loss_percent`), both frozen; the result does not reuse `PathMetrics`. Caller errors on a
+  write (`ValueError`, before any request): an empty or blank *name* or one with a line break,
+  a *target* or *source* that is not an address, a *source* of the other address family or
+  unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an *interval_s* below 1, a negative
+  *timeout_ms*; a well-formed value the family cannot hold is refused per value after them.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
   it back (`None` when none is configured). `interfaces` are those whose received (ingress)
-  traffic is exported; a protocol, sampling rate or interface subset the family cannot set is
-  refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
+  traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
+  does not hold `KeyError` before any write; a protocol, sampling rate or interface subset the
+  family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
   is not a member, and there is no flow-cache read.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`), frozen.
+  `source`, `sampling_rate`), frozen. An empty `interfaces` is a caller error (`ValueError`),
+  not every interface (removal is `set_flow_export(None)`), as is a `collector_port` of 0.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if

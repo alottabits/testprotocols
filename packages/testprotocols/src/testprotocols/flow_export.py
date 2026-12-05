@@ -25,13 +25,18 @@ class FlowExport(Protocol):
         """Configure the export of flow records, or remove it.
 
         One collector. ``set_flow_export(None)`` removes the export. ``interfaces`` are the
-        interfaces whose received (ingress) traffic is exported. ``source`` is a source address
-        the device holds, in address form only; a family that cannot set it in that form refuses
-        a non-``None`` value. A field left ``None`` on a write reads back as the value the device
-        holds, which may be the family's default. A family that exports one protocol only refuses
-        the others per value, as it does a sampling rate it cannot set and a subset of interfaces
-        where it exports for all. Under each protocol a record carries at least source and
-        destination address and port, protocol, input interface, packets and bytes.
+        interfaces whose received (ingress) traffic is exported. An empty *interfaces* is a
+        caller error (``ValueError``): it does not mean every interface, unlike the empty tuples
+        elsewhere in the contract that mean any; removal is ``set_flow_export(None)``. An
+        interface name the device does not hold raises ``KeyError``, from the driver's own read
+        before any write. A *collector_port* of 0 is a caller error (``ValueError``). ``source``
+        is a source address the device holds, in address form only; a family that cannot set it
+        in that form refuses a non-``None`` value. A field left ``None`` on a write reads back
+        as the value the device holds, which may be the family's default. A family that exports
+        one protocol only refuses the others per value, as it does a sampling rate it cannot set
+        and a subset of interfaces where it exports for all. Under each protocol a record
+        carries at least source and destination address and port, protocol, input interface,
+        packets and bytes.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found export where the family commits atomically, otherwise the steps applied
