@@ -1,0 +1,667 @@
+# Proposal: unambiguous members
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-05 |
+| Use case | `pre-release-sweep` — give each released member whose meaning differs by device group one meaning, before 0.14.0 |
+| Round | 1 |
+| Status | `under review` |
+
+## Summary
+
+A cross-archetype sweep of the contracts against the reference drivers (2026-12-05, before
+the 0.14.0 release) looked for members that hold a different meaning on different device
+groups, where a test passes on one group and is silently wrong on another. This proposal
+carries the six findings that change members released in 0.13.0. The maintainer has decided
+each of them; the findings on records new in 0.14.0 are handled in the managed-router scope
+work and are not repeated here.
+
+The items apply the maintainer's rules of 2026-12-05:
+
+> one meaning per member — split it, or the group that does not fit refuses; a value carries
+> its meaning (no `None` / `0` / `""` / bool with two meanings; an unrecognised device word
+> reads as an unknown member, never raised, never mapped to a real state); ask for what the
+> caller can choose, tag what the device fixes; identity is the device's own key with every
+> part that makes it unique; nothing invented, derived or summed by a driver.
+
+| Item | Member | Released in 0.13.0 | Mechanism |
+| --- | --- | --- | --- |
+| P1 | `TrafficShaping` uplink bandwidth: a limit, and a new declared-capacity pair | `set_uplink_bandwidth`, `get_uplink_bandwidth` | extend |
+| P2 | `UplinkState` / `UplinkStatus`: usability only, the role and the basis beside it | both | deprecate |
+| P3 | the uplink name, one identity in every member; `UplinkStatus.transport` | every member named | defaulted field |
+| P4 | `UplinkSelectionSettings` and the default uplink: values that carry their meaning | the record, `get_default_uplink`, `set_default_uplink` | deprecate |
+| P5 | `SwitchQos.set_rules`: an explicit port scope; `set_trust_mode` sets trust only | `set_rules`, `set_trust_mode` | extend |
+| P6 | VPN peer identity: one name per site, one record per peer and local uplink | `VpnPeerStatus`, `VpnHub`, `get_vpn_path_metrics` | driver-only |
+
+Release status is read from the tag `v0.13.0`. Several members these items touch are new
+since then (`get_uplink_limits`, `BandwidthLimit`, `SwitchQos.get_trust_mode`,
+`SiteToSiteVpnWhiteBox.reset_tunnel`, the uptime fields of `VpnPeerStatus`, the NAT
+`UplinkTranslation` and `OutboundNatRule` records); they change here without a deprecation.
+Vendor and tool names appear only in Neutrality evidence. A "device group" below is a set of
+reviewed families that express the member the same way.
+
+## Items
+
+### P1 — capability protocol `TrafficShaping`: uplink limit and declared capacity
+
+**Item**: `P1`, capability protocol (`TrafficShaping`, released) and model.
+
+**Need**: `set_uplink_bandwidth` holds two meanings. On one group it writes a limit the device
+enforces: a shaper or policer caps the uplink's traffic. On the other it writes the link's
+declared capacity: the figure the device schedules or steers against, which caps nothing. A
+third case writes the uplink direction as a limit and the downlink direction as a reference
+figure that limits nothing. The read inherits the fold: a link whose capacity the device
+measures itself reads as `BandwidthLimit(0, 0)`, which the contract defines as "unlimited".
+No existing member carries the declared capacity: `set_global_client_bandwidth` is per client,
+and `ShapingRule.bandwidth_limit_kbps` is per class, both limits.
+
+*How a test is misled today.* "Set 10 Mbit/s on the uplink, run iperf, assert at most 10
+Mbit/s" passes on the enforcing group and fails on the declaring group, with no refusal. A
+capture-and-restore through `set(get())` switches an automatically measured link to a manual
+setting.
+
+**Proposed design**:
+```python
+@dataclass(frozen=True)
+class UplinkCapacity:
+    """The capacity declared for an uplink, the figure the device schedules or steers
+    against; it limits no traffic. Both values are positive (a driver refuses another)."""
+
+    down_kbps: int
+    up_kbps: int
+
+# TrafficShaping, signatures of the released pair unchanged
+def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None: ...
+def get_uplink_limits(self) -> dict[str, BandwidthLimit]: ...
+
+# TrafficShaping, new
+def set_uplink_capacity(self, uplink: str, capacity: UplinkCapacity | None) -> None: ...
+def get_uplink_capacities(self) -> dict[str, UplinkCapacity | None]: ...
+```
+`set_uplink_bandwidth` and `get_uplink_limits` keep one meaning: a limit the device enforces
+on the uplink's traffic. A family whose uplink setting is only a declared capacity refuses
+both members whole (`NotSupportedError`). A family that enforces a limit in one direction and
+not in the other refuses per value a non-zero limit in the direction it cannot enforce
+(`docs/archetypes/README.md`, "Per-value refusal"); `0` stays "no limit in that direction".
+`get_uplink_bandwidth`, deprecated since this cycle, follows `get_uplink_limits`.
+
+`set_uplink_capacity` declares the capacity of *uplink*; `None` removes the declaration, so
+that the device measures the link's capacity itself. `get_uplink_capacities` lists every
+uplink: an `UplinkCapacity` where one is declared, `None` where the device measures the
+capacity itself. A family with no automatic measurement refuses `None` per value; one that
+declares a capacity in one direction only refuses per value a record it cannot hold. A write
+rejected at any step raises naming the step, and the driver puts nothing back; the state is
+then the as-found declaration where the family commits atomically, otherwise the steps applied
+before the rejection (the sentence of the released sibling writes). Whether a family's
+declared capacity also caps traffic is a device fact: a family whose declaration is shown to
+cap traffic implements the limit pair on that setting, and a family with two separate
+settings implements both pairs. One device setting has one writer.
+
+**Mechanism**: extend
+Two new members on the protocol that owns uplink bandwidth. A defaulted field on
+`BandwidthLimit` would give that record the two meanings this item separates, and a flag
+parameter on `set_uplink_bandwidth` would keep one member with two effects. No new capability:
+`TrafficShaping` owns the concern, and every archetype that composes it has families on both
+sides.
+
+**Placement**: promote (maintainer change) — `testprotocols.traffic_shaping`;
+`UplinkCapacity` in `testprotocols.models.sdwan_appliance`, beside `BandwidthLimit`; a
+`SPLITS.md` entry (one member's two meanings become two pairs, as the outbound NAT split).
+
+**Affected**: `TrafficShaping`, composed by `SdwanApplianceDevice` (released) and
+`ManagedRouterDevice` (unreleased). *Breaking for driver authors*: every driver adds the new
+pair, or the stub `raise NotSupportedError("uplink capacity")` in each. The drivers of the
+controller-managed appliances whose setting is a declared capacity move it to the new pair and
+refuse the limit pair; one router driver refuses a non-zero downlink limit per value; the
+read of one appliance driver stops reporting a measured link as unlimited. Released in 0.13.0:
+`set_uplink_bandwidth` and `get_uplink_bandwidth` (the tuple read); `get_uplink_limits` and
+`BandwidthLimit` are new in 0.14.0.
+
+**Neutrality evidence**: an enforced limit: Meraki MX `limitUp` / `limitDown`; IOS-XE, Junos OS,
+VRP, Comware 7, SR OS and RouterOS a shaper or policer on the WAN interface; FortiOS and
+FortiGate `inbandwidth` / `outbandwidth`. A declared capacity: VeloCloud `bwMeasurement:
+USER_DEFINED` with `upstreamMbps`, the figure its path selection uses;
+Prisma SD-WAN `bw_config_mode: manual` with `link_bw_down` / `link_bw_up`, and an automatic
+mode that measures the link. Mixed: OneOS6 `bandwidth-in` is the figure the input policy is
+computed against and does not limit downstream traffic. Unverified: Catalyst SD-WAN
+`bandwidthUpstream` / `bandwidthDownstream` on the transport interface, documented as a
+reference value; whether it caps traffic is the open device check below.
+
+**Migration**: old shape — `set_uplink_bandwidth` writes "a limit" that a declaring family
+filled with its declared capacity; new shape — the limit pair is enforced limits only, the
+capacity pair carries the declaration. The signatures are unchanged, so the narrowing is
+effective at once, as the narrowing of `0` in this cycle. Migration line: a driver whose
+setting is a declared capacity implements `set_uplink_capacity` / `get_uplink_capacities` on
+it and raises `NotSupportedError` from the limit pair; every other driver adds the stub. A test
+that used the limit pair for a declaring family moves to the capacity pair.
+
+**Verification**: `get_uplink_limits` is the paired read of `set_uplink_bandwidth`, and
+`get_uplink_capacities` of `set_uplink_capacity`. A limit is observed by a throughput
+measurement through the uplink; a declared capacity by the read alone, since it caps nothing.
+
+### P2 — model `UplinkState` and `UplinkStatus`: usability, role and basis
+
+**Item**: `P2`, model (`UplinkState`, `UplinkStatus`, released, read-only).
+
+**Need**: `UplinkState.UP` means "carrying traffic" on one group, "the health check passes"
+on another, "the interface is up" on a third and "the control plane reports the interface
+up" on a fourth. `STANDBY` is a role, not a state, and only the groups that publish a role
+can report it. `DEGRADED` holds "forwarding but impaired" and "still connecting", which a test
+must tell apart. A word the driver does not map raises today, and the whole `get_uplinks`
+fails with it, so the test sees no uplink at all; `WanStatus` gained `UNKNOWN` for the same
+case in this cycle.
+
+*How a test is misled today.* "Both uplinks are `UP`" fails in failover mode on a family that
+reports the backup as `STANDBY`, and passes on a family that reports health-check liveness.
+"After wan1 is pulled, wan2 becomes `UP`" is a transition on the first and a no-op on the
+second.
+
+**Proposed design**:
+```python
+class UplinkState(StrEnum):
+    UP = "up"                        # usable: the uplink can forward, whatever its role
+    DEGRADED = "degraded"            # forwarding, but impaired; nothing else
+    CONNECTING = "connecting"        # new: coming up, not yet forwarding
+    DOWN = "down"
+    STANDBY = "standby"              # deprecated: UP with carrying_traffic=False
+    NOT_CONNECTED = "not_connected"
+    UNKNOWN = "unknown"              # usability unknown, an unrecognised word included
+
+class UplinkStateBasis(StrEnum):
+    HEALTH_CHECK = "health_check"    # an active probe of the path (a health or SLA check)
+    INTERFACE = "interface"          # the WAN interface's operational flag
+    COMPOSITE = "composite"          # the family's own uplink status, from inputs it does not separate
+    UNSTATED = "unstated"            # the family does not state what its status reflects
+
+@dataclass
+class UplinkStatus:                  # released fields unchanged; two defaulted fields added
+    name: str
+    state: UplinkState
+    ip: str = ""
+    gateway: str = ""
+    public_ip: str = ""
+    primary_dns: str = ""
+    carrying_traffic: bool | None = None                       # None = the family publishes no role
+    state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
+```
+`state` says only whether the uplink is usable. `UP`: it can forward, whether or not it
+carries traffic now. `DEGRADED`: it forwards but is impaired, and nothing else. `CONNECTING`:
+it is coming up and does not forward yet. `DOWN` and `NOT_CONNECTED` keep their meanings.
+`UNKNOWN`: the driver cannot say whether the uplink is usable, because the product says it
+cannot determine it or because the product printed a word the driver does not map; an
+unrecognised word reads `UNKNOWN` and never fails the list. `carrying_traffic` is the role:
+`True` where the family reports the uplink as carrying traffic, `False` where it reports it
+held in reserve, `None` where the family publishes no role. `state_basis` is set with `state`
+and says what the state reflects; a driver never derives the state from another basis. A
+driver not yet updated leaves `UNSTATED`, which is true of it.
+
+**Mechanism**: deprecate
+`STANDBY` is a member with one released meaning that the new shape moves to a field; it stays
+declared for the period. The two fields are defaulted (rung 3), and `CONNECTING` is an added
+member, but the narrowed meanings of `UP`, `DEGRADED` and `UNKNOWN` change what released
+drivers report, which a defaulted field does not cover.
+
+**Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`; the
+design of the SD-WAN appliance gets a dated delta for its `UplinkState` list.
+
+**Affected**: `UplinkStatus` through `WanUplinks.get_uplinks` / `get_uplink` on
+`SdwanApplianceDevice` (released); `LinkStatus.state` and `LinkHealthReport.state`, which
+take `UplinkState | str`, read the narrowed meanings too. Every appliance driver changes its
+state mapping and fills the basis; the drivers that publish a role fill `carrying_traffic`;
+drivers that test `is UplinkState.UP` internally follow. Released in 0.13.0: `UplinkState`
+and `UplinkStatus`; `UplinkStateBasis`, `CONNECTING` and the two fields are new.
+
+**Neutrality evidence**: a role word: Meraki MX `active` (carrying traffic) and `ready`
+(connected, held in reserve), with `connecting` for a link coming up and `not connected`, `failed`;
+VeloCloud link `state` `STABLE`, `UNSTABLE` (forwarding but impaired), `STANDBY`, `DEAD`,
+`DISCONNECTED`, and `QUIET` and `INITIAL`, which the drivers refuse today. A health check:
+FortiGate SD-WAN health-check member `status` (`up` / `down`); a member no health check
+measures has no state. The interface flag: Prisma SD-WAN element WAN interface `operational`.
+The control plane's view: Catalyst SD-WAN WAN interface `operation-state` from the control
+monitor. Basis proposed: FortiGate `HEALTH_CHECK`; Prisma SD-WAN `INTERFACE`; Meraki MX,
+VeloCloud and Catalyst SD-WAN `COMPOSITE`. Role published: Meraki MX, VeloCloud; none:
+FortiGate, Prisma SD-WAN, Catalyst SD-WAN.
+
+**Migration**: old shape — `UP` and `DEGRADED` each held several meanings, `STANDBY` a role,
+an unmapped word raised; new shape — usability only, the role in `carrying_traffic`, the basis
+in `state_basis`. `STANDBY` is deprecated: during the period a driver may still report it, with
+its released meaning (usable, held in reserve) and `carrying_traffic=False` beside it; an
+updated driver reports `UP` with `carrying_traffic=False`; at removal the member goes. A
+reader that tested `STANDBY` tests `carrying_traffic is False`. The narrowed meanings of `UP`,
+`DEGRADED` and `UNKNOWN` are effective at once (*Breaking for driver authors*): a driver maps a
+coming-up word to `CONNECTING` and an unmapped word to `UNKNOWN`. Register row on the field
+that carries the member (`UplinkStatus.state`, `STANDBY` → `UP` with `carrying_traffic`), kind
+`field`.
+
+### P3 — rule: the uplink name; model `UplinkStatus.transport`
+
+**Item**: `P3`, model (`UplinkStatus`, released) and capability protocol (a docstring rule on
+every member that takes or returns an uplink).
+
+**Need**: the contract defines no uplink name beyond the example `"wan1"`, and the groups key
+different members by different things: the WAN interface name in the status read, a link
+label in the overlay path metrics, an object id in the peer read, a transport label (shared by
+several interfaces) in the steering rules, the default uplink, the shaping and the NAT. A join
+of one member's uplink with another's never matches, and a write keyed by a shared label acts
+on every interface carrying it.
+
+*How a test is misled today.* `get_vpn_path_metrics` reads an uplink missing from its result
+as "no tunnel rode it"; on a family that keys it by link label, every name from `get_uplinks`
+is missing, so a test concludes that no overlay is up. A steering rule written with one
+uplink reads back with another that shares its label, and steers over both.
+
+**Proposed design**: one sentence in `testprotocols.wan_uplinks`, cited by every member below:
+the uplink name is the name `get_uplinks()` reports for the uplink, the device's own key for
+the WAN interface, and every member that takes or returns an uplink uses that name. Where a
+family keys a member's device data by a label, a colour or an object id, the driver
+translates between that key and the uplink name. Where the translation is not one-to-one, a
+write is refused per value (`NotSupportedError` naming the uplink and the label), and a read
+raises naming the label rather than reporting an uplink it cannot name. And one defaulted
+field on `UplinkStatus`, after the fields of P2:
+```python
+transport: str | None = None   # the family's transport label or colour; None = it has none
+```
+`transport` is readable, never a key: two uplinks may share it. The members the rule binds:
+`WanUplinks.get_uplinks` / `get_uplink` (`UplinkStatus.name`); `TrafficShaping`
+`set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`, `get_class_counters` and
+P1's pair; `SiteToSiteVpn.get_vpn_path_metrics` (the keys and `PathMetrics.link_name`);
+`VpnPeerStatus.uplink` (P6); `UplinkSelectionRule.preferred_uplink`,
+`UplinkSelectionSettings.default_uplink`, `SdwanPolicyManager.get_default_uplink` /
+`set_default_uplink` (P4); `NatRules.get_uplink_translation` / `set_uplink_translation`
+(`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of `PortForwardRule`,
+`OneToOneNatRule` and `OneToManyNatRule`.
+
+**Mechanism**: defaulted field
+`transport` is a defaulted field on a read-only record; released drivers compile unchanged. The
+identity rule changes no signature: it is a docstring rule the drivers apply (rung 1), and
+it narrows what the drivers of the label-keyed group may do.
+
+**Placement**: promote (maintainer change) — `testprotocols.wan_uplinks` (the rule),
+`testprotocols.models.sdwan_appliance` (the field), with a cross-reference in each bound
+member's docstring.
+
+**Affected**: `SdwanApplianceDevice` (released) and `ManagedRouterDevice` (unreleased), through
+the members listed. No signature changes. The drivers of the label-keyed appliance group
+change: the overlay path metrics of one, the peer read and the steering of another, every
+uplink-keyed member of a third (whose status read is already being re-keyed to interface
+names). Released in 0.13.0: every member listed except `get_class_counters`, the NAT
+uplink-translation pair and `OutboundNatRule`, which are new in 0.14.0.
+
+**Neutrality evidence**: consistent today: Meraki MX (the uplink `interface` everywhere) and
+FortiGate (the member `interface`; the peer read's phase-1 `interface`). VeloCloud: the status
+read and the shaping use the edge `interface`; the overlay path metrics key by `linkName`, a
+user label. Prisma SD-WAN: the status read uses the site WAN interface `name`; the peer read
+gives the element interface's object id; steering writes the circuit label, a category shared
+by every WAN interface carrying it. Catalyst SD-WAN: every member uses the tunnel colour, a
+transport label several interfaces can share; the colour is what `transport` carries there,
+and the circuit label on Prisma SD-WAN.
+
+**Migration**: old shape — "the uplink" undefined, each member keyed as the family's data is
+keyed; new shape — one key, the status read's name; labels readable as `transport`. Effective
+at once for the drivers it narrows (*Breaking for driver authors*, the signatures unchanged):
+a driver translates each label-keyed member through its uplink list and refuses a value it
+cannot translate one-to-one. A test that compared a member's uplink with a label compares it
+with `get_uplinks()` names, and reads a label from `transport`.
+
+**Verification**: read-only; the rule makes the reads joinable, and a write's paired read
+names the uplink the write took.
+
+### P4 — model `UplinkSelectionSettings`, and `SdwanPolicyManager` default uplink
+
+**Item**: `P4`, model (`UplinkSelectionSettings`, released, frozen) and capability protocol
+(`SdwanPolicyManager.get_default_uplink` / `set_default_uplink`, released).
+
+**Need**: the record's three fields are required values with no way to say "the device holds
+no such setting", so drivers fill them by invention. `default_uplink` with no default
+configured reads as `""` on one family, as the first link on another (a name it makes up
+because it uses every link), and as the lowest-cost or lowest-priority member on two others,
+each inferred. `load_balancing_enabled` reads a different quantity on each family: a network flag for internet
+traffic; more than one member at the lowest priority, overlay included; any path rule
+allowing more than one path; an overlay multipath limit above one; and a constant `True`.
+`active_active_vpn` is a constant `True` on the families that have no such setting.
+
+*How a test is misled today.* The record documents itself as a restore target. On the family
+that names its first link as the default, a capture-and-restore writes a default that did not
+exist, so `set(get())` changes the device. A test asserting `load_balancing_enabled` after
+`set_default_uplink` checks a different quantity on each family.
+
+**Proposed design**:
+```python
+@dataclass(frozen=True)
+class UplinkSelectionSettings:
+    default_uplink: str             # "" = no single default (announced); str | None at removal
+    load_balancing_enabled: bool | None
+    active_active_vpn: bool | None
+
+def get_default_uplink(self) -> str: ...                  # "" = no single default (announced)
+def set_default_uplink(self, uplink: str | None) -> None: ...
+```
+After the period `default_uplink` and `get_default_uplink` are `str | None`. `None` (until
+then `""`) means the device holds no single default and uses every uplink; a driver never
+names a default by position or by inference from a cost or priority. `load_balancing_enabled`
+has one definition: default-routed internet traffic is shared across more than one uplink.
+`None` where the family publishes no such setting; a quantity of the overlay alone (a
+multipath limit) is not reported here. `active_active_vpn` is the setting
+`set_active_active_vpn` writes; `None` where the family has no such setting (its tunnels are
+concurrent, or not, by design), never a constant. `set_default_uplink(None)` removes the single
+default, so every uplink is used; a family that always holds one default refuses `None` per
+value. The uplink names follow P3.
+
+**Mechanism**: deprecate
+Retypes of released values. `default_uplink` and the return of `get_default_uplink` are values
+coming out: the `""` placeholder is announced and the type narrows at removal ("Shape 6:
+announced only"). The two booleans have no placeholder to announce: they widen to
+`bool | None` at once under the no-period exception (`docs/architecture/precise-types-design.md`):
+a reviewed family reports no value for each, and a twin field would leave the released `bool`
+required and still unfillable. The `set_default_uplink` parameter is a value going in, and its
+widening is the first step of "widen, then narrow"; nothing narrows later.
+
+**Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`,
+`testprotocols.sdwan_policy_manager`; a row in `DEPRECATIONS.md`.
+
+**Affected**: `SdwanPolicyManager`, composed by `SdwanApplianceDevice` and the Linux
+`SdwanRouterDevice` twin (both released). Every settings reader changes; the drivers that
+invent a default or a constant change substantively; a driver adds `None` handling to
+`set_default_uplink` or refuses it per value. Readers of the two booleans see `bool | None`.
+Released in 0.13.0: the record and both members.
+
+**Neutrality evidence**: Meraki MX the network flag `loadBalancingEnabled` for internet traffic
+and a configured primary uplink. FortiGate the member `priority`, the default being the
+lowest-priority member, and load sharing among members of equal priority, overlay members
+included. Prisma SD-WAN path policies allowing more than one active path, and a circuit cost
+from which the default was inferred. Catalyst SD-WAN the overlay ECMP limit, an overlay
+quantity, and no name read for the default when none is configured. VeloCloud uses every link, with no default uplink
+and no load-balancing setting. Tunnels always concurrent: Prisma SD-WAN, VeloCloud, Catalyst
+SD-WAN.
+
+**Migration**: old shape — three required values, filled by invention where the device has no
+setting; new shape — `default_uplink` `""` then `None` for "no single default", the two
+booleans `None` for "no such setting", `set_default_uplink` accepting `None`. *Deprecated*:
+`default_uplink` and the `get_default_uplink` return (`""`: no single default), narrowing to
+`str | None`, earliest removal six months after 0.14.0. *Breaking for driver authors*:
+`load_balancing_enabled`, `active_active_vpn` (`bool | None`, a driver fills `None` where the
+family has no such setting) and `set_default_uplink(uplink: str | None)` (a driver accepts
+`None` or refuses it per value). *Consumer action*: a reader handles `None` in the two
+booleans; a restore passes `settings.default_uplink or None` to `set_default_uplink` until
+removal.
+
+**Verification**: `get_default_uplink` and `get_uplink_selection_settings` are the paired reads
+of `set_default_uplink`; `get_uplink_selection_settings` of `set_active_active_vpn`.
+
+### P5 — capability protocol `SwitchQos`: rule scope, and trust mode alone
+
+**Item**: `P5`, capability protocol (`SwitchQos`, released).
+
+**Need**: the classification rules take effect in four different places: switch-wide; on
+every switch of a shared network object; only on the ports whose trust mode is DSCP, the driver
+having tied the rules to the trust mode; and nowhere until a binding the contract does not
+write names them. `get_rules` confirms the write on all four. On the trust-coupled group,
+`set_trust_mode` also detaches the rules from the port, a second effect its paired read does
+not show.
+
+*How a test is misled today.* "Set a rule marking DSCP 46, send traffic, capture" marks on the
+switch-wide group, only on DSCP-trust ports on the trust-coupled group, and nothing on the
+binding group; `get_rules` reads the rule back on all of them.
+
+**Proposed design**:
+```python
+class PortScope(StrEnum):
+    ALL = "all"                       # every port of this switch
+
+def set_rules(self, rules: list[QosRule], ports: PortScope | list[str] = PortScope.ALL) -> None: ...
+def get_rules(self) -> list[QosRule]: ...                  # unchanged
+def get_rule_ports(self) -> PortScope | list[str]: ...     # new: the scope the rules apply on
+def set_trust_mode(self, port: str, mode: QosTrustMode) -> None: ...   # signature unchanged
+```
+The switch holds one rule list and one port set. `set_rules` replaces the list and the scope
+together: `PortScope.ALL` is every port of this switch, otherwise the rules take effect on the
+ports named and on no other. An empty port list is a `ValueError`, and a port the switch does
+not have a `KeyError`, both before any write. `get_rule_ports` returns the scope the rules take
+effect on, `PortScope.ALL` or the ports in the family's order (compared as a set). A family that
+attaches the rules switch-wide only refuses a port list per value. A family that cannot make
+the rules take effect refuses the member. A family whose rules live in a shared object (several
+switches) refuses unless it narrows them to this switch. `set_trust_mode` changes only the trust
+mode of the port; the rules' attachment does not follow it. The failure-outcome sentence of the
+released `set_rules` stays and covers the scope.
+
+**Mechanism**: extend
+A new parameter (defaulted, so callers are unchanged) and a new read on the protocol that owns
+the rules. Without the parameter the member would need a second meaning per group; a defaulted
+field on `QosRule` would give each rule a scope the device does not hold per rule; a new
+capability would split one concern.
+
+**Placement**: promote (maintainer change) — `testprotocols.switch_qos`; `PortScope` in
+`testprotocols.models.switch`. The design of the L2 switch gets a dated delta for
+`switch_qos`.
+
+**Affected**: `SwitchQos`, composed by `L2Switch` (released) and through it the L3 switch
+archetypes. *Breaking for driver authors*: every switch driver adds the parameter and the read;
+the stub refuses a port list per value and raises `NotSupportedError` from `get_rule_ports`. The trust-coupled
+drivers stop tying the rules to the trust mode; the binding-group driver binds the rules or
+refuses the member; the shared-object drivers narrow or refuse. Released in 0.13.0:
+`set_rules`, `get_rules`, `set_trust_mode`; `get_trust_mode` and the sentence on the family's
+convention are new in 0.14.0 and are replaced.
+
+**Neutrality evidence**: switch-wide: Aruba CX `policy_in_cfg` on the system; FortiSwitch
+`ingress-interface-all`. A shared network object: Meraki MS (the network's QoS rules apply to
+every switch of the network); Omada narrows its rules to one switch by `deviceList`. Tied to the
+trust mode by the drivers: Arista EOS and Catalyst (access switch), whose drivers attach the
+policy only to ports trusting DSCP. Nowhere until bound: Junos EX, whose filter marks nothing
+until an interface binding names it.
+
+**Migration**: old shape — the rules apply where the family's convention puts them, and the
+trust write may move them; new shape — the caller names the scope, the read shows it, and the
+trust write changes trust only. Callers that pass no `ports` keep today's call and get every
+port of the switch, the released expectation. Effective at once for drivers (*Breaking for
+driver authors*): migration line as the stub above, and the trust-coupled drivers decouple.
+
+**Verification**: `get_rules` and `get_rule_ports` are the paired reads of `set_rules`;
+`get_trust_mode` of `set_trust_mode`. The marking is observed by a capture on a port inside
+and one outside the scope.
+
+### P6 — rule: VPN peer identity and multiplicity
+
+**Item**: `P6`, model (`VpnPeerStatus`, `VpnHub`, released) and capability protocol
+(`SiteToSiteVpn.get_vpn_peers`, `get_vpn_path_metrics`, released;
+`SiteToSiteVpnWhiteBox.reset_tunnel`): a docstring rule, no signature change.
+
+**Need**: a hub and a peer are named by different keys on the same family (a network id for
+the hub and a network name for the peer; a site id for the hub and a system address for the
+peer), so the peer a spoke was told to reach is never found by name. One family returns one
+record per VPN link, repeating a site with mixed states; another folds several sessions into
+one record, reachable if any is up.
+
+*How a test is misled today.* "After `set_vpn_config(SPOKE, hubs=[H])` the peer H is
+`REACHABLE`" never finds H on a family with different keys (loud). "Every peer
+`REACHABLE`" passes on the folding family with one of two transports down (silent). Taking the
+first record of a site on the repeating family reads an arbitrary link.
+
+**Proposed design**: the records keep their fields; their docstrings and the members' state
+the rule.
+```python
+@dataclass
+class VpnPeerStatus:
+    name: str                          # the name VpnHub.name takes for the same site
+    state: VpnPeerState                # of the tunnels to that peer over this local uplink
+    uplink: str = ""                   # the local uplink (P3); "" not reported, str | None at removal (announced)
+    uptime_seconds: int | None = None
+    uptime_start: UptimeStart | None = None
+```
+`VpnPeerStatus.name` is the name `VpnHub.name` takes for the same site: one namespace per
+family. A driver that cannot map the peer's identifier to that name refuses `get_vpn_peers`
+(`NotSupportedError`) rather than report a name no hub write can take. `get_vpn_peers` returns
+one record per peer and local uplink, `(name, uplink)` unique: nothing folded across uplinks,
+nothing repeated. Where the family does not report the local uplink, the record's `uplink` is
+not reported and there is one record per peer. `get_vpn_path_metrics(peer=...)` and
+`reset_tunnel(peer)` take that name and act on the peer as a whole: the metrics are of every
+tunnel to that peer, per local uplink; the reset tears down the key-exchange association with
+the peer over every local uplink. `uplink` follows P3, and the narrowing of its `""` to
+`str | None`, already announced in this cycle, stands. The uptime fields are per record, so a
+reset is confirmed on each `(name, uplink)` record.
+
+**Mechanism**: driver-only
+No signature or field changes: the records and members keep their shapes, and the rule is
+stated in their docstrings. It narrows what the drivers of the families above may report, which
+is recorded as a narrowing effective at once.
+
+**Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`,
+`testprotocols.site_to_site_vpn`; the design of the site-to-site VPN gets a dated delta for
+the peer name.
+
+**Affected**: `SiteToSiteVpn` on `SdwanApplianceDevice` (released) and `ManagedRouterDevice`
+(unreleased). The appliance drivers that name hub and peer by different keys map them to one
+name; those that repeat or fold records report one per peer and uplink; one router driver states that its hub and peer names are
+both the peer's tunnel address, one namespace. Released in 0.13.0: `VpnPeerStatus` (`name`,
+`state`, `uplink`), `VpnHub`, `get_vpn_peers`, `get_vpn_path_metrics`; `reset_tunnel` and the
+uptime fields are new in 0.14.0.
+
+**Neutrality evidence**: different keys: Meraki MX names a hub by `hubId` (a network id) and a
+peer by `networkName`; Catalyst SD-WAN a hub by `site-id` and a peer by `system-ip`. One
+namespace already: IOS-XE, the peer's NBMA address for both. Per
+link, repeated: Prisma SD-WAN returns one record per VPN link, the same site id repeated. Folded:
+Catalyst SD-WAN folds the BFD sessions to a peer into one record.
+
+**Migration**: old shape — "the peer's testbed-level site name", unbound to the hub's name,
+with multiplicity unstated; new shape — the hub's name, one record per `(name, uplink)`.
+*Breaking for driver authors*, effective at once, the signatures unchanged: a driver maps its
+peer identifier to the name its hub write takes, or refuses the read; it reports one record per
+peer and local uplink. A test that de-duplicated peers by name, or picked the first record,
+selects by `(name, uplink)`.
+
+**Verification**: read-only, apart from `reset_tunnel`, a lever confirmed by the `uptime_seconds`
+of each `(name, uplink)` record of the peer restarting, or by a capture of the new key exchange.
+
+## Out of scope
+
+- the probe figures' span and verdict, the per-queue class counters, the CPU load's scope and
+  window, and `NtpSyncStatus`: the sweep's findings on members new in 0.14.0, handled in the
+  managed-router scope work;
+- `WanStatus`: already carries `UNKNOWN`, and its further members wait for an evidence sweep of
+  the printed status words;
+- `Router.get_link_health(wan_label)` and the keys of `Router.get_wan_path_metrics`: whether
+  P3's rule binds them on a device that composes both protocols is an open point below;
+- any `testoperations` operation: a reader or wait over the new fields is for a separate review.
+
+## Release and migration
+
+- **All in 0.14.0**, already a MINOR release.
+- *Breaking for driver authors*: P1 (`set_uplink_capacity`, `get_uplink_capacities`, stub
+  `raise NotSupportedError("uplink capacity")`; the limit pair narrowed to enforced limits); P2
+  (the narrowed `UP`, `DEGRADED`, `UNKNOWN`); P3 (the identity rule); P4 (the two booleans,
+  `set_default_uplink(uplink: str | None)`); P5 (the `ports` parameter, `get_rule_ports`, the
+  trust decoupling); P6 (the identity and multiplicity rule). Each carries its migration line
+  as written in the item.
+- *Added*: `UplinkCapacity` (P1); `UplinkStateBasis`, `UplinkState.CONNECTING`,
+  `UplinkStatus.carrying_traffic`, `UplinkStatus.state_basis` (P2); `UplinkStatus.transport`
+  (P3); `PortScope` (P5).
+- *Deprecated*, each with a `DEPRECATIONS.md` row, earliest removal six months after 0.14.0:
+  `UplinkState.STANDBY` (P2, on the row of `UplinkStatus.state`); `""` as "no single default"
+  in `UplinkSelectionSettings.default_uplink` and the `SdwanPolicyManager.get_default_uplink`
+  return (P4, announced).
+- *Consumer action*: P4 (the booleans read `bool | None`); P2 (a reader of `STANDBY` moves to
+  `carrying_traffic`).
+- Unreleased rows amended in place, never doubled: `get_uplink_limits`, `BandwidthLimit` (P1);
+  `get_trust_mode` and the `set_rules` attachment sentence (P5); `reset_tunnel` and the
+  `VpnPeerStatus` uptime fields (P6).
+- `SPLITS.md`: one entry for P1. Dated deltas in the designs of the SD-WAN appliance (P2,
+  P4), the L2 switch (P5), the site-to-site VPN (P6) and the managed router (P1).
+- Reference corpus, before the `feat:` PR merges: every appliance and router driver implements
+  or refuses P1's pair with its cited source; every appliance driver P2 to P4 and P6; every
+  switch driver P5; the open device checks below are recorded per family as checks, not
+  guessed.
+
+## Reviewer questions
+
+0. **Neutrality.** Vendor and tool names appear only in Neutrality evidence. The use case is a
+   neutral sweep id; no consumer is named.
+1. **Recorded decisions.** The items amend: the SD-WAN appliance design's `UplinkState` list
+   (P2); the site-to-site VPN design's "peer site name (normalized; plugin maps)" (P6), now
+   bound to the hub's name; the harmonisation proposal's P8 `get_trust_mode`, kept, and the
+   attachment sentence of this cycle, replaced (P5); the managed-router scope proposal's P10,
+   whose `reset_tunnel` now acts on the peer over every uplink (P6). The narrowings of `0` in
+   `set_uplink_bandwidth` and of `WanStatus` in this cycle are the precedent for a narrowing
+   effective at once (P1, P2). New evidence for each reopening is the item's Need.
+2. **Vendor and tool neutrality.** Each item grades the families of its domain's reviewed list:
+   the SD-WAN appliance families (P1 to P4, P6), the managed-router families (P1, P6) and the
+   switch families (P5), and names which family falls in which group.
+3. **Placement ladder.** Rung 1: P6 (and P3's rule). Rung 3: P3's field. Rung 5: P1 and P5
+   (`extend`), P2 and P4 (`deprecate`). No rung 6: every concern has an owning protocol. Each
+   item says why no lower rung fits.
+4. **Correct home.** All in `testprotocols`; nothing is plugin-local, because the divergence is
+   in the contract's meaning, which every consumer reads.
+5. **Overlap with capability protocols.** P1's capacity pair beside the limit pair, the
+   per-client limit and the per-class limit (checked, none declares a capacity); P5's scope
+   beside `set_trust_mode`, whose overlap is removed; P3 beside `Router`'s WAN labels (open
+   point).
+6. **Overlap with operations.** None exists for these members, and none is proposed.
+7. **One consumer, and why now.** The evidence is the divergence itself: the reference drivers
+   of each domain's reviewed families, as named in each item's Neutrality evidence, read one
+   member in several ways, and a test written against one group is silently wrong on another.
+   Why now: every member here is released, so each change costs a deprecation of six months or
+   a breaking row; 0.14.0 is already a MINOR release with breaking rows on these same protocols
+   (`TrafficShaping`, `SwitchQos`, `SiteToSiteVpn`, the `VpnPeerStatus` uplink), and the
+   members of this cycle that the items touch (`get_uplink_limits`, `BandwidthLimit`,
+   `get_trust_mode`, `reset_tunnel`) change free before the release and would each need a
+   deprecation after it. The corpus drivers these items touch are being revised for 0.14.0
+   anyway.
+8. **Every write verifiable.** `set_uplink_bandwidth` / `get_uplink_limits`;
+   `set_uplink_capacity` / `get_uplink_capacities` (P1); `set_default_uplink` /
+   `get_default_uplink` and `get_uplink_selection_settings`, `set_active_active_vpn` /
+   `get_uplink_selection_settings` (P4); `set_rules` / `get_rules` and `get_rule_ports`,
+   `set_trust_mode` / `get_trust_mode` (P5). `reset_tunnel` is a lever confirmed per
+   `(name, uplink)` record (P6). P2 and P3 change reads only. `set_uplink_capacity` and
+   `set_rules` carry the failure-outcome sentence of the sibling writes; a family that attaches
+   the rules to ports in a second device step states that step's window as a `lossy:` line.
+9. **Precise types.** Closed sets are enums (`UplinkStateBasis`, `PortScope`, the
+   `UplinkState` additions); `transport` is `str`, an open value (user labels on one family);
+   absence is `X | None`, with the announced `""` of P4 the only placeholder, and that only for
+   the period. `UplinkCapacity` is a frozen dataclass. `PortScope` replaces a string `"all"`,
+   because the precise-types rule admits no `Literal`.
+10. **Proportionality.** Six items with one origin (the sweep) and one deadline (0.14.0). No
+    enum gains `OTHER` or a raw-word companion: an unmapped uplink word reads `UNKNOWN`, as
+    `WanStatus` does. One enum has one member (`PortScope`), the price of typing the scope
+    precisely. No transition code: the deprecations are stated (C1 to C6).
+11. **Method grain.** *Atomic*: `set_rules` replaces the list and the scope; a family that
+    takes two steps states the window. *Orthogonal*: P5 ends the one overlap the sweep found,
+    the trust write moving the rules; P1 keeps one writer per device setting where a family's
+    capacity also caps. *Covered*: each split member is refused by the group it does not fit,
+    and the refusals are named per item. *Orchestration*: no member waits and none prescribes a
+    call order.
+
+## Open points for the maintainer
+
+Each is a choice made here where the decided shape left a detail open; the document is written
+with the choice shown.
+
+1. **P1, the capacity check.** Whether the declared capacity of the family marked unverified
+   in P1 caps traffic is a device check. Until it is made, that family implements the capacity
+   pair and refuses the limit pair. Where one device setting proves to be both a capacity and a
+   cap, the family implements the limit pair on it and refuses the capacity pair, so that one
+   setting has one writer.
+2. **P1, `None` in the capacity read.** `None` is "no declared capacity; the device measures
+   the capacity itself". A family whose undeclared figure is not measured (it takes the
+   interface speed) is proposed to read `None` too and to state that in a `lossy:` line, rather
+   than adding a member.
+3. **P1, one direction.** `UplinkCapacity` has two required values; a family that declares one
+   direction only refuses the record per value. The alternative is `int | None` per direction.
+4. **P2, the basis enum.** Named `UplinkStateBasis`, with `HEALTH_CHECK`, `INTERFACE`,
+   `COMPOSITE` and `UNSTATED`, and a field `state_basis` defaulting to `UNSTATED` (not
+   `None`, so the field holds one "not stated"). The control-plane monitor's state on one family
+   is placed under `COMPOSITE`; if its documentation shows it is a liveness probe, it moves to
+   `HEALTH_CHECK`.
+5. **P2, the `STANDBY` register row.** The deprecation of an enum member is recorded on the
+   row of the field that carries it (`UplinkStatus.state`, kind `field`): the parity check
+   reads an enum named in a row as the replacement type, not as its subject.
+6. **P3, the router WAN labels.** Whether the identity rule also binds
+   `Router.get_link_health(wan_label)` and the keys of `Router.get_wan_path_metrics` where a
+   device composes both protocols. Proposed: not in this proposal (out of scope above).
+7. **P4, the booleans.** `load_balancing_enabled` and `active_active_vpn` widen at once under
+   the no-period exception; the alternative is a rename-then-reclaim with a temporary name for
+   the period.
+8. **P5, the names.** `PortScope.ALL` for the decided `"all"`, `get_rule_ports` for the paired
+   read, returning `PortScope | list[str]`. With no rules held, the read returns the scope last
+   held; a family that keeps no scope without rules returns `PortScope.ALL`.
+9. **P6, several sessions per pair.** Where a family holds several sessions for one peer and
+   local uplink (one per remote transport), the record's state is the family's state for the
+   pair where it prints one; where it prints only per-session states that disagree, the record
+   reads `VpnPeerState.UNKNOWN`, never a state derived from some of them.
