@@ -104,18 +104,34 @@ class ProbeConfig:
     vrf: str | None = None  # the routing instance; None = the main table
 
 
+class ProbeVerdict(StrEnum):
+    """The plane's own verdict for a configured probe, as ``ProbeState.verdict`` carries it.
+
+    ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``PENDING``: the
+    probe is held and has produced no result yet.
+    """
+
+    REACHABLE = "reachable"
+    UNREACHABLE = "unreachable"
+    PENDING = "pending"  # the probe is held and has produced no result yet
+
+
 @dataclass(frozen=True)
 class ProbeState:
     """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
 
-    *reachable* is the plane's own current verdict for the probe; ``None`` = no result yet.
+    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while
+    the probe has produced no result yet). ``None`` has one meaning: the family publishes no
+    verdict of its own for this probe; the driver never derives one (not from loss, a threshold
+    or any other field). A family that prints figures but no verdict returns them with
+    ``verdict=None``, so a test that needs a verdict fails at once instead of waiting.
     *rtt_ms* and *loss_percent* are the figures the family prints for the probe (the latest
     echo or a mean; a round or a window), as the driver states; each is ``None`` where the
     family publishes none. The record does not reuse ``PathMetrics``: its ``jitter_ms`` and
     ``link_name`` are required, and an echo probe has neither.
     """
 
-    reachable: bool | None  # the plane's own current verdict; None = no result yet
+    verdict: ProbeVerdict | None  # the plane's own verdict; None = the family publishes none
     rtt_ms: float | None
     loss_percent: float | None
 

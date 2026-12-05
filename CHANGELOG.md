@@ -581,14 +581,17 @@ their tags and PR history.
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
-- **models** `testprotocols.models:ProbeConfig`, `ProbeState` — defined in
-  `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
-  `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current result
-  (`reachable`, `None` = no result yet; `rtt_ms`; `loss_percent`), both frozen; the result does not reuse `PathMetrics`. Caller errors on a
-  write (`ValueError`, before any request): an empty or blank *name* or one with a line break,
-  a *target* or *source* that is not an address, a *source* of the other address family or
-  unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an *interval_s* below 1, a negative
-  *timeout_ms*; a well-formed value the family cannot hold is refused per value after them.
+- **enum and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict` —
+  defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
+  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
+  result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE`, `PENDING` while the probe
+  has produced no result yet — or `None` where the family publishes no verdict of its own,
+  never derived; `rtt_ms`; `loss_percent`), both frozen; the result does not reuse
+  `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
+  blank *name* or one with a line break, a *target* or *source* that is not an address, a
+  *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string
+  *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
+  cannot hold is refused per value after them.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads

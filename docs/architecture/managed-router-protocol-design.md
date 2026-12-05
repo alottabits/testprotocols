@@ -6155,6 +6155,13 @@ rows M44 and M50 land.
   instances, and the per-value refusal of a prefix held in another instance
   on a prefix-named family, are withdrawn. No manifest row changes. Status
   stays `verified`.
+- **2026-12-05 — delta: the probe verdict says what it means (P12).** The
+  maintainer's decision of 2026-12-05, recorded in the proposal's Design
+  delta (2026-12-05): `ProbeState.reachable` is replaced by `verdict:
+  ProbeVerdict | None` (`REACHABLE`, `UNREACHABLE`, `PENDING`); `None`
+  means the family publishes no verdict of its own, never derived. The §6
+  text naming `reachable` stands above as history. No manifest row changes.
+  Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

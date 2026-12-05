@@ -741,7 +741,7 @@ def test_p12_reachability_probe() -> None:
         ("vrf", "str | None", None),
     ]
     assert _frozen(ProbeState) and _fields(ProbeState) == [
-        ("reachable", "bool | None", M),
+        ("verdict", "ProbeVerdict | None", M),
         ("rtt_ms", "float | None", M),
         ("loss_percent", "float | None", M),
     ]
@@ -775,7 +775,6 @@ def test_p12_reachability_probe() -> None:
     state = _doc(P.get_probe_state) + " " + _doc(ProbeState)
     for phrase in (
         "the plane's own current verdict",
-        "``None`` = no result yet",
         "is the family's and is not set by this member",
         "a ``testoperations`` concern",
         "as the driver states",
@@ -790,6 +789,38 @@ def test_p12_reachability_probe() -> None:
         "the time a probe's state last changed",
     ):
         assert phrase in module, phrase
+
+
+def test_probe_verdict_says_what_it_means() -> None:
+    from testprotocols.models import ProbeVerdict as exported
+    from testprotocols.models.router import ProbeState, ProbeVerdict
+    from testprotocols.models.sdwan_appliance import StaticRoute
+    from testprotocols.reachability_probe import ReachabilityProbe as P
+
+    # Maintainer decision 2026-12-05: the verdict carries its meaning; None means one thing.
+    assert exported is ProbeVerdict
+    assert [(m.name, m.value) for m in ProbeVerdict] == [
+        ("REACHABLE", "reachable"),
+        ("UNREACHABLE", "unreachable"),
+        ("PENDING", "pending"),
+    ]
+    for m in ProbeVerdict:
+        assert_str_value(m, m.value)
+    assert _fields(ProbeState)[0] == ("verdict", "ProbeVerdict | None", M)
+    assert "``PENDING``: the probe is held and has produced no result yet" in _doc(ProbeVerdict)
+    for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
+        for phrase in (
+            "``None`` has one meaning: the family publishes no verdict of its own for this"
+            " probe; the driver never derives one (not from loss, a threshold or any other"
+            " field).",
+            "A family that prints figures but no verdict returns them with ``verdict=None``, so"
+            " a test that needs a verdict fails at once instead of waiting.",
+        ):
+            assert phrase in doc, phrase
+        assert "no result yet" not in doc or "``ProbeVerdict.PENDING``" in doc
+        assert "*reachable*" not in doc and "``reachable``" not in doc
+    route = _doc(StaticRoute)
+    assert "While the probe's verdict is ``ProbeVerdict.PENDING`` (no result yet)" in route
 
 
 def test_p13_flow_export() -> None:

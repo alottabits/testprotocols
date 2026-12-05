@@ -1190,8 +1190,9 @@ record (2026-10-24)", findings).
   proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
   `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
   `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
-  `vrf`) and `ProbeState` (`reachable`, the plane's own verdict, `None` = no result yet;
-  `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
+  `vrf`) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
+  `REACHABLE`, `UNREACHABLE`, or `PENDING` while no result exists yet, `None` where the family
+  publishes no verdict of its own (maintainer decision 2026-12-05); `rtt_ms`; `loss_percent`). The design note is reversed: the state does not reuse
   `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has neither.
   `remove_probe` refuses while a static route follows the probe (`StaticRoute.probe`); no time
   of the last change and no general track object by which a feature other than a static route
@@ -2063,7 +2064,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — waits and sequences over the managed-router scope members [priority: low]
 
-**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.reachable` leaving `None`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.verdict` leaving `PENDING`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
 **Trigger to act:** a consumer test that needs one of these waits, or a second test that repeats the same sequence.
 **Out of scope right now because:** waits and sequences are `testoperations`, and the proposal leaves every `testoperations` operation to a separate review; the members state no call order and no member waits.
 **Design notes (when picked up):**

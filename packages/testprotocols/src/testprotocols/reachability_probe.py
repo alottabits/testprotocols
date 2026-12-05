@@ -62,10 +62,14 @@ class ReachabilityProbe(Protocol):
     def get_probe_state(self, name: str) -> ProbeState:
         """Return the probe *name*'s current result. Raises ``KeyError`` for an unknown name.
 
-        ``reachable`` is the plane's own current verdict for the probe; ``None`` = no result yet.
-        The number of lost echoes before it flips is the family's and is not set by this member;
-        a test waits for the verdict, which is a ``testoperations`` concern. ``rtt_ms`` and
-        ``loss_percent`` are the figures the family prints for the probe, as the driver states;
-        each is ``None`` where the family publishes none.
+        ``verdict`` is the plane's own current verdict for the probe (``ProbeVerdict.PENDING``
+        while the probe has produced no result yet). ``None`` has one meaning: the family
+        publishes no verdict of its own for this probe; the driver never derives one (not from
+        loss, a threshold or any other field). A family that prints figures but no verdict
+        returns them with ``verdict=None``, so a test that needs a verdict fails at once instead
+        of waiting. The number of lost echoes before it flips is the family's and is not set by
+        this member; a test waits for the verdict, which is a ``testoperations`` concern.
+        ``rtt_ms`` and ``loss_percent`` are the figures the family prints for the probe, as the
+        driver states; each is ``None`` where the family publishes none.
         """
         ...
