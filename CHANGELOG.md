@@ -52,20 +52,27 @@ their tags and PR history.
   publishes only the push-button start. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
 - **protocol members** `testprotocols.device_management:DeviceManagement.read_cpu_load`,
   `get_seconds_uptime`, `is_online`, `read_memory_utilization`, `read_running_processes`,
-  `read_log_entries`, `testprotocols.device_health:DeviceHealth.read_cpu_load` —
-  `read_cpu_load(scope: CpuScope)` is a new mandatory member returning a
-  `CpuLoad` for the scope the caller asks (`CONTROL_PLANE` or `ALL_CPUS`, refused per value
-  where the family does not publish that quantity; `ANY`, the family's figure tagged with what
-  it covers; `UNSTATED` a caller error; maintainer decision 2026-12-05); the
+  `read_log_entries`, `read_load_average`, `testprotocols.device_health:DeviceHealth.read_cpu_load`,
+  `read_load_average`, `testprotocols.models.device_management:CpuLoad.percent`,
+  `percent_scope`, `load_average_1m` —
+  `read_cpu_load(scope: CpuScope)` is a new mandatory member returning
+  the processor-usage percentage as a `CpuLoad` for the scope the caller asks (`CONTROL_PLANE`
+  or `ALL_CPUS`, refused per value where the family publishes no percentage for it; `ANY`, the
+  family's percentage tagged with what it covers, refused only where the family publishes none;
+  `UNSTATED` a caller error); `read_load_average() -> LoadAverage` is a new mandatory member,
+  the kernel's load average, a read of its own because it has no scope, refused whole where the
+  family publishes none (maintainer decision 2026-12-05). `CpuLoad`, unreleased, is the
+  percentage only: `percent: float` and `percent_scope: CpuScope` required, no
+  `load_average_1m`. The
   other five are unchanged in name, signature and meaning and are now declared by the new
   read-only base `testprotocols.device_health:DeviceHealth`, which `DeviceManagement` extends,
   so a conformance check sees them through the base (the base's docstrings for
   `get_seconds_uptime`, `read_memory_utilization` and `read_running_processes` add that a
-  closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement `read_cpu_load` (the
-  host's one-minute load average as `load_average_1m` whatever the scope, `percent` `None`
-  unless the host publishes a usage figure, a scope it does not publish refused per value);
-  nothing changes for the five; `get_load_avg` is unchanged.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PR #101.
+  closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement
+  `read_load_average` (the host's load averages) and `read_cpu_load` (refused per value for a
+  scope whose percentage the host does not publish); nothing changes for the five;
+  `get_load_avg` is unchanged.
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PRs #101, #115.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.list_images`,
   `stage_image`, `activate_image`, `rollback_image` — new mandatory members: the staged image
   lifecycle beside `upgrade_firmware`; `stage_image(image: ImageSource) -> str` takes the same
@@ -356,7 +363,8 @@ their tags and PR history.
   `list_accounts`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M13; PR #101.
 - **capability protocol** `testprotocols.device_health:DeviceHealth` — the read-only health a
   device publishes about itself (`is_online`, `get_seconds_uptime`, `read_cpu_load`,
-  `read_memory_utilization`, `read_running_processes`, `read_log_entries`), split off
+  `read_load_average`, `read_memory_utilization`, `read_running_processes`,
+  `read_log_entries`), split off
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
@@ -380,10 +388,11 @@ their tags and PR history.
   never raises for it and never reports it as another status.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
-- **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
-  load (`percent`, `load_average_1m`, each `None` where unpublished, and the defaulted
-  `percent_scope`, a `CpuScope` set exactly when `percent` is, never `ANY`, and
-  `percent_window_s`, the window in seconds, `None` where the family states none) and the
+- **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
+  the processor-usage percentage (`percent`; `percent_scope`, a `CpuScope`, never `ANY`; and
+  the defaulted `percent_window_s`, the window in seconds, `None` where the family states
+  none), the kernel's load average (`one_minute`; the defaulted `five_minute` and
+  `fifteen_minute`, `None` where the family prints only the one-minute figure) and the
   firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
   letter case, compared lower-cased; any other text is a caller error, raised before a family's

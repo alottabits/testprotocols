@@ -1,14 +1,14 @@
 """Device health — the read-only health a device publishes about itself.
 
 The reads a closed product publishes without a host shell: whether it is
-online, its uptime, its processor load, its memory, its process list and its
-event log. Split off ``DeviceManagement`` (``SPLITS.md`` 2026-10-20), which
+online, its uptime, its processor usage and load average, its memory, its
+process list and its event log. Split off ``DeviceManagement`` (``SPLITS.md`` 2026-10-20), which
 inherits it, so every implementer of the host-shaped protocol satisfies this
 base while a closed product composes the base alone — the decision recorded
 in ``GAPS.md`` 2026-06-11 and the ``RoutingRead`` precedent (a read-only
 protocol split off ``Router``).
 
-In scope: online check, uptime, processor load, memory, processes, event log.
+In scope: online check, uptime, processor usage, load average, memory, processes, event log.
 
 Out of scope: the host-shaped reads (``get_file_content``, ``get_board_logs``,
 ``get_boottime_log`` — see ``device_management``), the levers (reboot, factory
@@ -23,6 +23,7 @@ from testprotocols.models.device_management import (
     CpuLoad,
     CpuScope,
     EventLogEntry,
+    LoadAverage,
     MemoryUtilization,
     ProcessInfo,
 )
@@ -42,20 +43,27 @@ class DeviceHealth(Protocol):
         ...
 
     def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
-        """Return the device's processor load over *scope*.
+        """Return the device's processor-usage percentage over *scope*.
 
-        ``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that does
-        not publish it, including one that does not state what its figure covers, refuses per
-        value (``NotSupportedError``) before any request. ``scope=ANY`` returns the family's
-        figure, ``percent_scope`` saying what it covers (``UNSTATED`` where the family does not
-        say). ``scope=UNSTATED`` is a caller error (``ValueError``). ``percent_scope`` is never
-        ``ANY``. ``percent_window_s`` is the window the figure covers, ``None`` where the
-        family states none.
+        ``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that
+        publishes no percentage for it, including one that does not state what its figure
+        covers, refuses per value (``NotSupportedError``) before any request. ``scope=ANY``
+        returns the family's percentage, ``percent_scope`` saying what it covers (``UNSTATED``
+        where the family does not say); it is refused only where the family publishes no
+        percentage at all. ``scope=UNSTATED`` is a caller error (``ValueError``).
+        ``percent_scope`` is never ``ANY``. ``percent_window_s`` is the window the figure covers,
+        ``None`` where the family states none. The kernel's load average is its own read,
+        ``read_load_average``: it has no scope.
+        """
+        ...
 
-        ``percent`` is the family's processor-usage figure; ``load_average_1m`` is the kernel's
-        one-minute load average whatever the scope asked. Each is ``None`` where the family
-        publishes no such figure; a family that publishes neither figure raises
-        ``NotSupportedError``.
+    def read_load_average(self) -> LoadAverage:
+        """Return the kernel's load average.
+
+        A read of its own beside ``read_cpu_load``: it has no scope, so it is never part of a
+        scoped processor figure. The five- and fifteen-minute figures are ``None`` where the
+        family prints only the one-minute figure; a family that publishes none refuses the
+        member (``NotSupportedError``).
         """
         ...
 

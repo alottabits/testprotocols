@@ -32,20 +32,32 @@ class CpuScope(StrEnum):
 
 @dataclass(frozen=True)
 class CpuLoad:
-    """A device's processor load, as ``DeviceHealth.read_cpu_load`` reads it.
+    """A device's processor-usage percentage, as ``DeviceHealth.read_cpu_load`` reads it.
 
-    *percent* is the family's processor-usage figure for the scope asked, and *load_average_1m*
-    the kernel's one-minute load average, each ``None`` where the family publishes no such
-    figure. *percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or
-    ``UNSTATED``, never ``ANY``; it is set exactly when *percent* is set. *percent_window_s*
-    is the window *percent* covers, in seconds; ``None`` where the family states none, a
-    "current" figure with no stated window included, and ``None`` when *percent* is ``None``.
+    *percent* is the family's processor-usage figure for the scope asked. *percent_scope* is
+    what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or ``UNSTATED``, never ``ANY``.
+    *percent_window_s* is the window *percent* covers, in seconds; ``None`` where the family
+    states none, a "current" figure with no stated window included. The kernel's load average
+    is not a field: it has no scope, and ``DeviceHealth.read_load_average`` reads it.
     """
 
-    percent: float | None
-    load_average_1m: float | None
-    percent_scope: CpuScope | None = None  # set exactly when percent is set; never ANY
+    percent: float
+    percent_scope: CpuScope  # never ANY
     percent_window_s: float | None = None  # None = the family states no window
+
+
+@dataclass(frozen=True)
+class LoadAverage:
+    """The kernel's load average, as ``DeviceHealth.read_load_average`` reads it.
+
+    *one_minute*, *five_minute* and *fifteen_minute* are the averages over those periods, as
+    the kernel prints them together; the five- and fifteen-minute figures are ``None`` where
+    the family prints only the one-minute figure.
+    """
+
+    one_minute: float
+    five_minute: float | None = None
+    fifteen_minute: float | None = None
 
 
 @dataclass(frozen=True)

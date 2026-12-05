@@ -93,7 +93,8 @@ class CpeGatewayDevice(BaseDeviceProtocol, Protocol):
     # EXTENDED — model as today; manufacturer, serial number, OUI, hardware and software
     # version added
     info: DeviceInfo
-    # NEW (split off DeviceManagement) — uptime, online state, load, memory, processes, log
+    # NEW (split off DeviceManagement) — uptime, online state, CPU usage, load average, memory,
+    # processes, log
     health: DeviceHealth
     # reuse — log export
     syslog: SyslogConfig

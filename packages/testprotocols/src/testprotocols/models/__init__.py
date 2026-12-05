@@ -36,6 +36,7 @@ from testprotocols.models.device_management import (
     CpuScope,
     EventLogEntry,
     ImageSource,
+    LoadAverage,
     MemoryUtilization,
     ProcessInfo,
     SyslogSeverity,
@@ -409,6 +410,7 @@ __all__ = [
     "LinkState",
     "LinkStatus",
     "LldpNeighbor",
+    "LoadAverage",
     # l2_common
     "MacTableEntry",
     "MalwareConfig",

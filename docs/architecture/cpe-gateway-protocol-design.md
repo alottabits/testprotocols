@@ -3112,6 +3112,22 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   figure cannot see forwarding load, and the caller knows which quantity it
   needs. `read_cpu_load` and `CpuLoad` are unreleased. §6 "Health" stands
   above as history. No manifest Outcome or placement changes.
+- **2026-12-05 — delta: the load average is its own read.** The maintainer's
+  decision of 2026-12-05 (review condition I4), at PR #115: `read_cpu_load`
+  returns the processor-usage percentage only, and `CpuLoad` is `percent:
+  float`, `percent_scope: CpuScope` and `percent_window_s: float | None =
+  None`, with no `load_average_1m`. A family that publishes no percentage
+  for the asked scope refuses per value; `ANY` is refused only where the
+  family publishes no percentage at all. `DeviceHealth` (row M14) gains
+  `read_load_average() -> LoadAverage` (`one_minute: float`, `five_minute`
+  and `fifteen_minute: float | None = None`: the kernel prints the three
+  together, as the column 2 evidence [40] shows), refused whole where the
+  family publishes none. Why: one read carried two quantities, and the load
+  average has no scope, so a scoped request to a family with only a load
+  average had two readings, a refusal or a `CpuLoad` with no percentage.
+  The overturn above (the three load averages as a record) is met by
+  `LoadAverage`. Rows M14 and M15 read with these shapes; no manifest
+  Outcome or placement changes.
 - **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
   `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
   `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,

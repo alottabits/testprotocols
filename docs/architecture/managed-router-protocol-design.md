@@ -6219,6 +6219,13 @@ rows M44 and M50 land.
   "Read and write reach" (`docs/archetypes/README.md`). The §6 and per-family
   text on objects the driver "did not write" reads under this. No manifest
   row changes. Status stays `verified`.
+- **2026-12-05 — delta: the load average is its own read.** The
+  maintainer's decision of 2026-12-05, recorded in the CPE gateway design's
+  delta of that date (rows M14 and M15 there): `read_cpu_load(scope)`
+  returns the processor-usage percentage only, and `DeviceHealth` gains
+  `read_load_average() -> LoadAverage`. A router family that prints no
+  kernel load average refuses that member. No manifest row changes. Status
+  stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

@@ -138,6 +138,7 @@ def test_device_health_split() -> None:
         "is_online",
         "get_seconds_uptime",
         "read_cpu_load",
+        "read_load_average",
         "read_memory_utilization",
         "read_running_processes",
         "read_log_entries",
@@ -153,7 +154,6 @@ def test_cpu_load_record() -> None:
 
     assert [f.name for f in dataclasses.fields(CpuLoad)] == [
         "percent",
-        "load_average_1m",
         "percent_scope",
         "percent_window_s",
     ]
@@ -183,7 +183,8 @@ def test_cpu_load_scope_and_window() -> None:
     for m in CpuScope:
         assert_str_value(m, m.value)
     fields = {f.name: (str(f.type), f.default) for f in dataclasses.fields(CpuLoad)}
-    assert fields["percent_scope"] == ("CpuScope | None", None)
+    assert fields["percent"] == ("float", dataclasses.MISSING)
+    assert fields["percent_scope"] == ("CpuScope", dataclasses.MISSING)
     assert fields["percent_window_s"] == ("float | None", None)
     assert str(inspect.signature(DeviceHealth.read_cpu_load)) == (
         "(self, scope: 'CpuScope') -> 'CpuLoad'"
@@ -199,24 +200,48 @@ def test_cpu_load_scope_and_window() -> None:
     record = doc(CpuLoad)
     for phrase in (
         "*percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or"
-        " ``UNSTATED``, never ``ANY``; it is set exactly when *percent* is set.",
+        " ``UNSTATED``, never ``ANY``.",
         "*percent_window_s* is the window *percent* covers, in seconds; ``None`` where the"
         ' family states none, a "current" figure with no stated window included',
     ):
         assert phrase in record, phrase
-    assert "and ``None`` when *percent* is ``None``" in record  # review M4
+    assert "load_average_1m" not in record
     assert "routing engine" not in doc(CpuScope)  # review M5
     read = doc(DeviceHealth.read_cpu_load)
     for phrase in (
-        "``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that does"
-        " not publish it, including one that does not state what its figure covers, refuses"
-        " per value (``NotSupportedError``) before any request.",
-        "``scope=ANY`` returns the family's figure, ``percent_scope`` saying what it covers"
-        " (``UNSTATED`` where the family does not say).",
+        "``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that"
+        " publishes no percentage for it, including one that does not state what its figure"
+        " covers, refuses per value (``NotSupportedError``) before any request.",
+        "``scope=ANY`` returns the family's percentage, ``percent_scope`` saying what it covers"
+        " (``UNSTATED`` where the family does not say); it is refused only where the family"
+        " publishes no percentage at all.",
         "``scope=UNSTATED`` is a caller error (``ValueError``).",
         "``percent_scope`` is never ``ANY``.",
-        "``load_average_1m`` is the kernel's one-minute load average whatever the scope asked",
-        "a family that publishes neither figure raises ``NotSupportedError``",
+        "The kernel's load average is its own read, ``read_load_average``",
+    ):
+        assert phrase in read, phrase
+    assert "load_average_1m" not in read
+
+
+def test_load_average_read() -> None:
+    """Maintainer decision 2026-12-05 (review I4): the load average is its own read."""
+    from testprotocols.device_health import DeviceHealth
+    from testprotocols.models import LoadAverage as exported
+    from testprotocols.models.device_management import LoadAverage
+
+    assert exported is LoadAverage
+    assert LoadAverage.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
+    assert [(f.name, str(f.type), f.default) for f in dataclasses.fields(LoadAverage)] == [
+        ("one_minute", "float", dataclasses.MISSING),
+        ("five_minute", "float | None", None),
+        ("fifteen_minute", "float | None", None),
+    ]
+    assert str(inspect.signature(DeviceHealth.read_load_average)) == "(self) -> 'LoadAverage'"
+    read = " ".join((inspect.getdoc(DeviceHealth.read_load_average) or "").split())
+    for phrase in (
+        "the kernel's load average",
+        "it has no scope",
+        "a family that publishes none refuses the member (``NotSupportedError``)",
     ):
         assert phrase in read, phrase
 
