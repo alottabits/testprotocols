@@ -2071,3 +2071,28 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A wait for a probe verdict before a test asserts on a route that follows the probe.
 - A reset confirmed by an uptime lower than the time since the call, or by the status leaving and returning.
 **Cross-references:** `reachability_probe.py`, `site_to_site_vpn.py` (`SiteToSiteVpnWhiteBox`), `wan_session.py`, `models/sdwan_appliance.py` (`BgpPeerStatus`, `VpnPeerStatus`); the 2026-09-04 budgeted-BGP-awaits entry (this file).
+
+---
+
+## 2026-12-05 — outbound source NAT on a family with two source-NAT modes: the table mode only [priority: low]
+
+**Signal:** the reference drivers of the managed-router scope (`docs/proposals/2026-12-04-managed-router-scope.md`, P1; maintainer decision 2026-12-05). One reviewed family holds its outbound source NAT in one of two device-wide modes: a translation set on each forwarding policy, or a device-wide table of source-NAT rules. `NatRules.set_outbound_rules` / `get_outbound_rules` are implemented for the table mode only; a device in the per-policy mode refuses both members with `NotSupportedError`, naming the mode. Putting the device in the table mode is a testbed precondition, not a member of the contract.
+**Trigger to act:** a test that needs outbound source NAT on such a device kept in the per-policy mode.
+**Out of scope right now because:** in the per-policy mode the translation is a setting of each forwarding policy, which no member of `NatRules` or `FirewallZones` reads or writes; mapping it onto the rule table would give the member a second meaning, and changing the device's mode from a NAT member would change every policy's behaviour.
+**Design notes (when picked up):**
+- A per-policy translation is a property of the policy, so its home is the capability that owns the forwarding policy, not `NatRules`.
+- The mode itself stays a testbed precondition unless a test must switch it.
+**Cross-references:** `nat_rules.py` (`set_outbound_rules`, `get_outbound_rules`, the one-writer sentence), `firewall_zones.py`; the proposal's Design delta (2026-12-05), P1.
+
+---
+
+## 2026-12-05 — decode captured flow-export packets into one neutral flow record (`testoperations`) [priority: low]
+
+**Signal:** `FlowExport.set_flow_export` guarantees that under each protocol a record carries at least the source and destination address and port, the protocol, the input interface, packets and bytes (`docs/proposals/2026-12-04-managed-router-scope.md`, P13). The guarantee is asserted by a capture toward the collector, and nothing turns that capture into something a test can compare (maintainer decision 2026-12-05).
+**Trigger to act:** a consumer test that asserts on exported flow records; not for the 0.14.0 release.
+**Out of scope right now because:** it is a `testoperations` helper, and the proposal leaves every `testoperations` operation to a separate review.
+**Design notes (when picked up):**
+- Decode NetFlow v5, NetFlow v9 (with its templates) and IPFIX packets from a capture into one neutral flow record: source and destination address and port, protocol, input interface, packets, bytes.
+- Raise where a decoded record lacks one of those fields, so the record guarantee of `FlowExport` is checkable on a device.
+- The protocol is `FlowExportConfig.protocol`; the capture comes from `PcapCapture` or the traffic controller.
+**Cross-references:** `flow_export.py`, `models/router.py` (`FlowExportConfig`, `FlowExportProtocol`), `pcap_capture.py`; the 2026-12-04 waits-and-sequences entry (this file).
