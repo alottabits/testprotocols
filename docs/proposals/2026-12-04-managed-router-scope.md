@@ -1107,11 +1107,8 @@ interface status`, `clear interface dialer <n>`; no negotiated-address or uptime
 the status leave `CONNECTED` and return.
 
 *Amended 2026-12-05*: `WanStatus` gains `UNKNOWN`, the status `get_wan_state` reports for a
-printed word the driver does not recognise; see Design delta (2026-12-05).
-
-*Amended 2026-12-05*: `reset_session` is the family's documented session reset only, and the
-administrative toggle is the new core attribute `wan_admin`; see Design delta (2026-12-05),
-P21.
+printed word the driver does not recognise, and `reset_session` is the family's documented
+session reset only; see Design delta (2026-12-05).
 
 ## Out of scope
 
@@ -1331,11 +1328,7 @@ beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
 association, with a start indicator); its Outcome is recorded in Design delta (2026-12-05).
 
 *Amended 2026-12-05*: P20 was reshaped at the implementation PR (`WanStatus.UNKNOWN` for an
-unrecognised status word); its Outcome is recorded in Design delta (2026-12-05).
-
-*Amended 2026-12-05*: an item P21 was added at the implementation PR (`ManagedRouterDevice`
-composes `WanLinkAdmin` as `wan_admin`); it exists in Design delta (2026-12-05) only, and the
-items above are not renumbered.
+unrecognised status word; `reset_session` a documented session reset only); its Outcome is recorded in Design delta (2026-12-05).
 
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
@@ -1560,10 +1553,9 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1, P3, P4, P10 and P20 only, and adds
-one item, P21, numbered after P20 in this section only; no other item changes, and the
-sections above stand as records and are not edited, except the dated pointers to this section
-under P1, P3, P4, P10 and P20 and under Outcome.
+the review"). It changes the signatures and models of P1, P3, P4, P10 and P20 only; no
+other item changes, and the sections above stand as records and are not edited, except the
+dated pointers to this section under P1, P3, P4, P10 and P20 and under Outcome.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
@@ -1572,7 +1564,7 @@ under P1, P3, P4, P10 and P20 and under Outcome.
 | P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P10 | The uptime is defined by the association, and carries the same start indicator. `VpnPeerStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged in name, type, position and default). `uptime_seconds` is the up time the family prints for the association with the peer that a tunnel reset tears down (the key-exchange association), whether or not the family offers `reset_tunnel`; where it does, the read confirms it. `ESTABLISHED` where the family's documentation states the printed time belongs to that association and starts at its establishment; `UNSTATED` where the family prints a peer up time without stating which association it belongs to or what starts it; `EARLIER` is not used on this record. A time known to belong to another association (one replaced at every rekey), a remaining lifetime or a time of day leaves both `None`. The same set-together rule as P3 and P4; `UptimeStart`'s docstring gains one sentence for this record. `reset_tunnel` is unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P20 | `WanStatus` (in `testprotocols.models.cpe_gateway`, unreleased) gains `UNKNOWN = "unknown"`, its last member: the device printed a status this contract has no member for. `get_wan_state`, on every archetype, reports a printed status word the driver does not recognise as `WanStatus.UNKNOWN`: the driver never raises for it and never reports it as another status; a reply that carries no status at all raises. The rule that an unmappable status raises, scoped to routers, is withdrawn. A session that is up while its interface holds no address yet still reads `CONNECTING` on a router. `WanStatus`'s docstring names the set as the TR-181 connection-status set plus `UNKNOWN`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
-| P21 | New: `ManagedRouterDevice` gains the core attribute `wan_admin: WanLinkAdmin` (after `snmp_agent`), the released capability composed unchanged in its members. On a router *label* is the name of a routed interface as `RoutedInterfaces` lists it, a PPP-negotiated interface included; `bring_wan_down` sets it administratively down and `bring_wan_up` up; `KeyError` for a label the device does not hold, from the driver's own read before any write; the state already held sends no write; a single-step state write, a rejection raising and leaving the interface as found. The paired read is `RoutedInterfaces.get_interface(label).enabled`, and for a PPP-negotiated interface `WanSession.get_wan_state` too. `WanSession.reset_session` (P20) has one meaning, the family's documented session reset, on a gateway as on a router: a family whose only way to make the session redial is to take the connection or interface administratively down and up refuses the member (`NotSupportedError`, nothing sent), and that lever is `wan_admin` (down, then up). | accepted (added at the implementation PR) | 2026-12-05 |
+| P20 | `reset_session` has one meaning, on a gateway as on a router: the family's documented session reset. A family whose only way to make the session redial is an administrative down and up refuses the member (`NotSupportedError`, nothing sent); that lever is, on a gateway, `wan_admin` (`WanLinkAdmin`: down, then up), and on a router the interface's administrative state (`RoutedInterface.enabled`, written by `RoutedInterfaces.set_interface`). The administrative toggle is a different lever with a different failure state, and the router already has one writer for it, so `WanLinkAdmin` stays off the router (`SPLITS.md` 2026-09-28). Signature unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 
 **Why.** One member read two ways across device kinds in the reference drivers: the rules
 the driver manages on a device with a rule table, and the translation state of each uplink
@@ -1634,27 +1626,14 @@ that fails loudly (2026-12-05).
 part of the new enum. A driver that raised for an unrecognised word reports `UNKNOWN`
 instead.
 
+**Why (P20, the session reset).** On one router family the session could be made to redial
+only by taking the interface administratively down and up. That is a different lever with a
+different failure state (an interface left down when the second step is rejected, not a
+session left down); folding it into `reset_session` would give the member two meanings. The
+maintainer kept one meaning per member and a wrong call that fails loudly, and pointed to the
+lever each archetype already has; on a router the interface's administrative state keeps its
+one writer, `RoutedInterfaces.set_interface` (2026-12-05).
+
 **What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
 Verification; `WanSession`'s split from `WanConnection`, both signatures and
 `WanConnectionState`.
-
-**Why (P21).** On one router family `reset_session` could be done only by taking the
-interface administratively down and up. That is a different lever with a different failure
-state (an interface left down when the second step is rejected, not a session left down), and
-the archetype had no member for it, so the reading folded it into the session reset. The
-maintainer chose one meaning per member, a value that carries its meaning, and a wrong call
-that fails loudly rather than being quietly accommodated: the session reset stays the
-documented one, and the toggle is its own member (2026-12-05).
-
-**P21 *Affected*, as now read.** Every `ManagedRouterDevice` driver adds the attribute,
-implementing both members or refusing them with `NotSupportedError`; the archetype is
-unreleased (CHANGELOG, the temporary *Breaking for driver authors* row). A router driver whose
-`reset_session` was an administrative toggle refuses it and implements `wan_admin`. The
-gateway archetype already composes `wan_admin` and changes nothing; the design's "one
-encoding" decision for interface administration (`SPLITS.md` 2026-09-28) is amended by
-`SPLITS.md` 2026-12-05.
-
-**What stands (P20, P21).** P20's Need, Mechanism, Placement, Neutrality evidence and
-Verification, and `reset_session`'s signature; `WanLinkAdmin`'s members and its gateway and
-host-substrate text; `RoutedInterface.enabled` as the interface's administrative state, written
-by `RoutedInterfaces.set_interface`.

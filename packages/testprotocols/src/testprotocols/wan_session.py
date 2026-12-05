@@ -50,9 +50,11 @@ class WanSession(Protocol):
         return. The member has one meaning, on a gateway as on a router: the family's
         documented session reset. A family with no documented session reset raises
         ``NotSupportedError`` and sends nothing. A family whose only way to make the session
-        redial is to take the connection or interface administratively down and up refuses the
-        member (``NotSupportedError``, nothing sent): that lever is ``WanLinkAdmin``
-        (``wan_admin``: ``bring_wan_down``, then ``bring_wan_up``). On a gateway connection in
+        redial is an administrative down and up refuses the member (``NotSupportedError``,
+        nothing sent): that lever is, on a gateway, ``wan_admin`` (``WanLinkAdmin``:
+        ``bring_wan_down``, then ``bring_wan_up``), and on a router the interface's
+        administrative state (``RoutedInterface.enabled``, written by
+        ``RoutedInterfaces.set_interface``). On a gateway connection in
         ``DHCP`` or ``STATIC`` mode raises ``NotSupportedError``: use ``dhcp_client`` (release
         and renew) for the lease and ``wan_admin`` (down and up, with the connection's name as
         the label) for the administrative state; their paired read on a gateway is

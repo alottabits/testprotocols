@@ -52,7 +52,6 @@ from testprotocols.snmp_agent import SnmpAgent
 from testprotocols.static_routes import StaticRoutes
 from testprotocols.syslog_config import SyslogConfig
 from testprotocols.traffic_shaping import TrafficShaping
-from testprotocols.wan_link_admin import WanLinkAdmin
 from testprotocols.wan_session import WanSession
 
 
@@ -107,9 +106,6 @@ class ManagedRouterDevice(BaseDeviceProtocol, Protocol):
     """Which management services the device accepts, read only."""
     snmp_agent: SnmpAgent
     """The SNMP communities of the device's own agent."""
-    wan_admin: WanLinkAdmin
-    """Administrative down and up of a routed interface, by name; the lever for a
-    session the family can make redial only by an administrative toggle."""
 
 
 register_device_type("managed_router", ManagedRouterDevice)

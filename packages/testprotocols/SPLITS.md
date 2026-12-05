@@ -988,15 +988,3 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - Composing `WanConnection` whole on a router would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient`; the router composes the base alone, with no session configuration.
 - Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
 **Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).
-
----
-
-## 2026-12-05 — `WanLinkAdmin` composed by the managed router (`wan_admin`)
-
-**Signal:** proposal `docs/proposals/2026-12-04-managed-router-scope.md`, Design delta (2026-12-05), P21; the maintainer's decision of 2026-12-05. On one router family the only way to make a PPP session redial is to take the interface administratively down and up. `WanSession.reset_session` read that toggle as a session reset, a different lever with a different failure state, and the archetype had no member for it. The 2026-09-28 entry above kept `WanLinkAdmin` off the router, the toggle being encoded once, as `RoutedInterface.enabled` written by `RoutedInterfaces.set_interface`.
-**Decision:** keep — `WanLinkAdmin` unchanged in its members; composed by `ManagedRouterDevice` as the core attribute `wan_admin`, with the name of a routed interface as `RoutedInterfaces` lists it as the label (a PPP-negotiated interface included). `reset_session` has one meaning, the family's documented session reset; a family whose only way to make the session redial is the administrative toggle refuses it.
-**Rationale:**
-- One meaning per member: a session reset and an administrative down-and-up are different levers, so they are two members, and a wrong call fails loudly (`NotSupportedError`) rather than being quietly accommodated.
-- `wan_admin` sets one interface's administrative state and nothing else; its paired read on a router is `RoutedInterfaces.get_interface(label).enabled`, and for a PPP-negotiated interface `WanSession.get_wan_state` too. `RoutedInterface.enabled` stays the interface's administrative state on the configured object, and `set_interface` keeps writing it as the 2026-09-28 entry states; the router now carries the toggle as a lever as well, as the gateway does.
-**Migration impact:**
-- `testprotocols`: `ManagedRouterDevice` gains `wan_admin: WanLinkAdmin`; the module and member docstrings of `wan_link_admin.py` state the router composition. `ManagedRouterDevice` is not in a released version (CHANGELOG, Added). A router driver adds the attribute, implementing both members or refusing them with `NotSupportedError`. `testoperations`: unaffected.

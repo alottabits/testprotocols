@@ -227,19 +227,19 @@ their tags and PR history.
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
   publishes it; the seconds left in a lease carry one name); PR #113.
 - **protocol members** `testprotocols.devices.router:ManagedRouterDevice.probes`,
-  `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent`, `wan_admin`
-  and `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
+  `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent` and
+  `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
   `WanSession` — members of two protocols this release adds, changed on `main` before the
-  release: the managed router gains seven core attributes (`ReachabilityProbe`, `FlowExport`,
-  `PortLink`, `ControlPlaneProtection`, `ManagementServices`, `SnmpAgent`, `WanLinkAdmin`),
-  and the two `WanConnection` members move, signatures unchanged, to the new base
+  release: the managed router gains six core attributes (`ReachabilityProbe`, `FlowExport`,
+  `PortLink`, `ControlPlaneProtection`, `ManagementServices`, `SnmpAgent`), and the two
+  `WanConnection` members move, signatures unchanged, to the new base
   `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so `WanConnection`
   still has them. No released version carries the earlier shape, so a consumer of a released
   version has nothing to do. Migration, only for a driver written against `main` since PR #66
-  or #101: a `ManagedRouterDevice` driver adds the seven attributes, each a capability that
+  or #101: a `ManagedRouterDevice` driver adds the six attributes, each a capability that
   implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
   needs nothing, as it satisfies `WanSession` as it stands.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20, P21; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`,
   `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
   NAT, two pairs with one meaning each. For a device whose outbound source translation is a
@@ -309,7 +309,8 @@ their tags and PR history.
   prints none), `reset_session` terminates and redials the session, confirmed by the status
   leaving `CONNECTED` and returning; it is the family's documented session reset only, and a
   family with none, or whose only way to make the session redial is an administrative down
-  and up (`WanLinkAdmin`, `wan_admin`), refuses it.
+  and up, refuses it (that lever is `wan_admin` on a gateway, `RoutedInterface.enabled`
+  through `RoutedInterfaces.set_interface` on a router).
   Split off `WanConnection`, which inherits both members unchanged (`SPLITS.md` 2026-12-04).
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
 - **capability protocol** `testprotocols.dns_forwarder:DnsForwarder` — the gateway's forwarder:
@@ -376,11 +377,10 @@ their tags and PR history.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
-  (`ControlPlaneProtection`), `management_services` (`ManagementServices`), `snmp_agent`
-  (`SnmpAgent`) and `wan_admin` (`WanLinkAdmin`, administrative down and up of a routed
-  interface by name, the paired read `RoutedInterfaces.get_interface(label).enabled`).
+  (`ControlPlaneProtection`), `management_services` (`ManagementServices`) and `snmp_agent`
+  (`SnmpAgent`).
   Design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24;
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P21; PRs #66, #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17; PRs #66, #115.
 - **capability protocols** `testprotocols.nat_rules:NatRules`, `testprotocols.wan_uplinks:WanUplinks`
   and `testprotocols.aaa_client:AaaClient` — the de-branded names of `ApplianceNat`,
   `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
@@ -677,12 +677,11 @@ their tags and PR history.
 - **docstrings** `testprotocols.wan_link_admin:WanLinkAdmin`, `testprotocols.wifi_mesh:WifiMesh`,
   `testprotocols.tr069_client:Tr069Client.force_inform`,
   `testprotocols.wifi_onboarding:WifiOnboarding` — the WAN lever is published by closed
-  gateways too, not only by the Linux twin (`SPLITS.md` 2026-10-20), and composed by the
-  managed router with a routed interface's name as the label (`SPLITS.md` 2026-12-05); the
-  mesh and onboarding modules state the documented unsupported case (`NotSupportedError`)
-  instead of `NotImplementedError`; `force_inform` says what it provokes and names no vendor command or
+  gateways too, not only by the Linux twin (`SPLITS.md` 2026-10-20); the mesh and onboarding
+  modules state the documented unsupported case (`NotSupportedError`) instead of
+  `NotImplementedError`; `force_inform` says what it provokes and names no vendor command or
   daemon. Text only, no change to a signature. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M28, M33, M22, M24;
-  PRs #101, #115.
+  PR #101.
 - **attributes** `testprotocols.devices.sdwan:SdwanApplianceDevice.appliance_nat` and `uplinks`,
   `testprotocols.devices.switch:L2Switch.radius` — now annotated `NatRules`, `WanUplinks` and
   `AaaClient`, the same classes as the released `ApplianceNat`, `ApplianceUplinks` and

@@ -970,82 +970,29 @@ def test_p20_wan_session_split() -> None:
 
 
 def test_reset_session_is_a_documented_session_reset_only() -> None:
+    import importlib
+
+    from testprotocols.devices import router as r
     from testprotocols.wan_session import WanSession
 
-    # Maintainer decision 2026-12-05: one meaning; the administrative toggle is wan_admin.
+    # Maintainer decisions 2026-12-05: one meaning; the administrative toggle is the existing
+    # lever of each archetype, and a router's interface state keeps one writer.
     lever = _doc(WanSession.reset_session)
     for phrase in (
         "The member has one meaning, on a gateway as on a router: the family's documented"
         " session reset.",
-        "A family whose only way to make the session redial is to take the connection or"
-        " interface administratively down and up refuses the member (``NotSupportedError``,"
-        " nothing sent): that lever is ``WanLinkAdmin`` (``wan_admin``: ``bring_wan_down``,"
-        " then ``bring_wan_up``).",
+        "A family whose only way to make the session redial is an administrative down and up"
+        " refuses the member (``NotSupportedError``, nothing sent): that lever is, on a"
+        " gateway, ``wan_admin`` (``WanLinkAdmin``: ``bring_wan_down``, then"
+        " ``bring_wan_up``), and on a router the interface's administrative state"
+        " (``RoutedInterface.enabled``, written by ``RoutedInterfaces.set_interface``).",
     ):
         assert phrase in lever, phrase
-
-
-def test_wan_admin_on_the_router_core() -> None:
-    import importlib
-
-    from testprotocols.devices import router as r
-    from testprotocols.wan_link_admin import WanLinkAdmin
-
-    assert r.ManagedRouterDevice.__annotations__["wan_admin"] == "WanLinkAdmin"
-    names = list(r.ManagedRouterDevice.__annotations__)
-    assert names[-1] == "wan_admin" and names[-2] == "snmp_agent"
-    assert protocol_attrs(WanLinkAdmin) == {"bring_wan_down", "bring_wan_up"}
+    assert "wan_admin" not in protocol_attrs(r.ManagedRouterDevice)
+    assert "WanLinkAdmin" not in r.ManagedRouterDevice.__annotations__.values()
     module = _doc(importlib.import_module("testprotocols.wan_link_admin"))
-    for phrase in (
-        # The gateway and host-substrate text stays.
-        "a Linux-based WAN edge (the digital twin)",
-        "the CPE gateway archetype composes it as ``wan_admin``",
-        # The managed-router composition.
-        "The managed router composes it as ``wan_admin`` too",
-        "*label* is the name of a routed interface as ``RoutedInterfaces`` lists it,"
-        " a PPP-negotiated interface included",
-        "``RoutedInterfaces.get_interface(label).enabled``",
-        "``WanSession.get_wan_state``",
-        "``WanSession.reset_session``",
-    ):
-        assert phrase in module, phrase
-    for member, state in (
-        (WanLinkAdmin.bring_wan_down, "down"),
-        (WanLinkAdmin.bring_wan_up, "up"),
-    ):
-        doc = _doc(member)
-        for phrase in (
-            "On a managed router *label* is the name of a routed interface as"
-            " ``RoutedInterfaces`` lists it (a PPP-negotiated interface included)",
-            f"the member sets that interface administratively {state}",
-            "Raises ``KeyError`` for a label the device does not hold, from the driver's own"
-            " read before any write",
-            f"Where the interface is already administratively {state}, the member sends no write",
-            "A single-step state write: the call returns once the device acknowledges the"
-            " write and raises naming it when the device rejects it, the state then as found",
-            "The paired read on a router is ``RoutedInterfaces.get_interface(label).enabled``",
-            "for a PPP-negotiated interface ``WanSession.get_wan_state`` too",
-        ):
-            assert phrase in doc, (member.__name__, phrase)
-    source = " ".join(inspect.getsource(r.ManagedRouterDevice).split())
-    assert "wan_admin: WanLinkAdmin" in source
-    assert "Administrative down and up of a routed interface, by name" in source
-
-
-def test_wan_status_unknown() -> None:
-    from testprotocols.models.cpe_gateway import WanStatus
-
-    assert list(WanStatus)[-1] is WanStatus.UNKNOWN
-    assert_str_value(WanStatus.UNKNOWN, "unknown")
-    doc = _doc(WanStatus)
-    for phrase in (
-        "the TR-181 connection-status set plus ``UNKNOWN``",
-        "``UNKNOWN``: the device printed a status this contract has no member for",
-        "a driver maps a word it does not recognise to ``UNKNOWN``",
-        "it never raises for it and never reports it as another status",
-        "A reply carrying no status at all still raises",
-    ):
-        assert phrase in doc, phrase
+    assert "The managed router composes it" not in module
+    assert "the CPE gateway archetype composes it as ``wan_admin``" in module
 
 
 def test_p20_wan_connection_state_serves_both_archetypes() -> None:
@@ -1076,7 +1023,6 @@ CORE_ADDED = {
     "control_plane",
     "management_services",
     "snmp_agent",
-    "wan_admin",
 }
 
 

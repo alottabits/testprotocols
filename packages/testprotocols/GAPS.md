@@ -1251,9 +1251,9 @@ record (2026-10-24)", findings).
   not registered. No session configuration on a router (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P20. `reset_session` is the family's
   documented session reset only (maintainer decision 2026-12-05): a family whose only way to
-  make the session redial is an administrative down and up refuses it, and that toggle is the
-  core attribute `wan_admin: WanLinkAdmin` (`SPLITS.md` 2026-12-05; the proposal's Design
-  delta (2026-12-05), P21).
+  make the session redial is an administrative down and up refuses it; on a router that lever
+  is `RoutedInterface.enabled`, written by `RoutedInterfaces.set_interface` (the proposal's
+  Design delta (2026-12-05), P20).
 
 - **2026-12-04 — `CellularRouterDevice` (cellular tier) and `CellularWan` (tier capability):
   the read** (deferred 2026-09-28): trigger fired — the approved managed-router request,
