@@ -931,6 +931,24 @@ class BgpConfig:
     advertised_networks: list[str] = field(default_factory=list[str])
 
 
+class UptimeStart(StrEnum):
+    """What started the clock of an ``uptime_seconds`` value.
+
+    ``ESTABLISHED``: the adjacency last reached ``FULL`` (``TWO_WAY`` where that is its
+    final state), or the session last reached ``ESTABLISHED`` — the time a test may compare
+    against "up for at least N seconds". ``EARLIER``: an earlier stage of the same adjacency
+    or session (for example two-way for an OSPF neighbour, or the transport connection a BGP
+    session runs on); it is never shorter than the ``ESTABLISHED`` time and restarts
+    whenever the adjacency or session is lost. ``UNSTATED``: the family prints an up time
+    and its documentation does not say what starts it; a driver reports this rather than
+    inferring a start.
+    """
+
+    ESTABLISHED = "established"
+    EARLIER = "earlier"
+    UNSTATED = "unstated"
+
+
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
@@ -938,16 +956,22 @@ class BgpPeerStatus:
     ``prefixes_received`` is ``None`` when the product does not report a
     count.
 
-    ``uptime_seconds`` is the time since the session last reached ``ESTABLISHED``:
-    ``None`` while it is not established, and where the family prints no such time. A
-    family whose column also runs while the session is down is reported only for an
-    established session. A time the family prints for another span (the age of the
-    transport connection the session runs on) is not this time: the driver leaves the
-    field ``None``.
+    ``uptime_seconds`` is the up time the family prints for the session: ``None`` while it
+    is not established, and where the family prints no such time. ``uptime_start`` says
+    what started its clock; with ``UptimeStart.ESTABLISHED`` it is the time since the
+    session last reached ``ESTABLISHED``. A family whose column also runs while the
+    session is down is reported only for an established session. ``uptime_start`` is set
+    exactly when ``uptime_seconds`` is set and is ``None`` together with it; a driver never
+    fills ``uptime_seconds`` without it, never derives the time, and reports
+    ``UptimeStart.ESTABLISHED`` only where the family's documentation states that start. A
+    comparison of two reads of the same peer for "was it lost in between" holds for
+    ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting
+    that clock on a loss, which the documentation does not state.
     """
 
     peer_ip: str
     remote_as: int
     state: BgpSessionState
     prefixes_received: int | None = None
-    uptime_seconds: int | None = None  # seconds since the session was last established
+    uptime_seconds: int | None = None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None

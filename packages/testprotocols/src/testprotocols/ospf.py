@@ -39,11 +39,12 @@ class Ospf(Protocol):
         """Return the state of every OSPF neighbour (operational read).
 
         A family that prints the state with a designated-router role reports the state alone.
-        ``uptime_seconds`` is the time since the adjacency was last established (it reached
-        ``FULL``, or ``TWO_WAY`` where that is its final state): ``None`` while it is not
-        established, and where the family prints no such time. A time the family prints from
-        another start (two-way for a ``FULL`` neighbour) is not this time: the driver leaves
-        the field ``None``. ``address`` and ``interface`` are each ``None`` where the family
-        does not print them. A family with no neighbour read refuses the member.
+        ``uptime_seconds`` is the up time the family prints for the adjacency, and
+        ``uptime_start`` says what started that clock; with ``UptimeStart.ESTABLISHED`` it is
+        the time since the adjacency was last established (it reached ``FULL``, or
+        ``TWO_WAY`` where that is its final state). Both are ``None`` while it is not
+        established, and where the family prints no such time. ``address`` and ``interface``
+        are each ``None`` where the family does not print them. A family with no neighbour
+        read refuses the member.
         """
         ...

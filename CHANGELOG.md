@@ -496,11 +496,24 @@ their tags and PR history.
 - **enum and model** `testprotocols.models:OspfNeighborState`, `OspfNeighborStatus` — defined
   in `testprotocols.models.switch_routing`: the RFC 2328 neighbour states seeded whole, plus
   `UNKNOWN` for a printed state that maps to none; one neighbour's `router_id`, `address`,
-  `interface`, `state` and `uptime_seconds`, frozen.
+  `interface`, `state`, `uptime_seconds` and `uptime_start`, frozen. `uptime_seconds` is the
+  up time the family prints, `None` while the adjacency is not established and where the
+  family prints none; `uptime_start` (`UptimeStart | None = None`) says what started its
+  clock and is set exactly when `uptime_seconds` is set.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
-- **field** `testprotocols.models:BgpPeerStatus.uptime_seconds` — `int | None = None`, after
-  `prefixes_received`: the seconds since the session last reached `ESTABLISHED`; `None` while
-  it is not established, and where the family prints no such time. Migration: none.
+- **enum** `testprotocols.models:UptimeStart` — defined in `testprotocols.models.sdwan_appliance`
+  (re-exported by `testprotocols.models.switch_routing`): what started the clock of an
+  `uptime_seconds` value. `ESTABLISHED`, the adjacency last reached `FULL` or the session
+  last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same adjacency or session,
+  never shorter and restarting whenever it is lost; `UNSTATED`, the family prints an up time
+  whose start its documentation does not state.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3, P4; PR #115.
+- **fields** `testprotocols.models:BgpPeerStatus.uptime_seconds` (`int | None = None`, after
+  `prefixes_received`) and `uptime_start` (`UptimeStart | None = None`, after
+  `uptime_seconds`) — the up time the family prints for the session, `None` while it is not
+  established and where the family prints none, and what started that clock, set exactly
+  when `uptime_seconds` is set; a driver never derives the time and reports `ESTABLISHED`
+  only where the family's documentation states that start. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P4; PR #115.
 - **fields** `testprotocols.models:RoutedInterface.secondary_addresses` (`tuple[str, ...] = ()`,
   after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, after

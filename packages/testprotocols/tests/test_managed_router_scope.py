@@ -193,6 +193,7 @@ def test_p3_ospf_neighbours() -> None:
         ("interface", "str | None", M),
         ("state", "OspfNeighborState", M),
         ("uptime_seconds", "int | None", M),
+        ("uptime_start", "UptimeStart | None", None),
     ]
     assert protocol_attrs(Ospf) == {"set_ospf_config", "get_ospf_config", "get_ospf_neighbors"}
     doc = _doc(Ospf.get_ospf_neighbors)
@@ -214,14 +215,67 @@ def test_p3_ospf_neighbours() -> None:
 def test_p4_bgp_uptime() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    assert _fields(BgpPeerStatus)[-1] == ("uptime_seconds", "int | None", None)
-    assert _fields(BgpPeerStatus)[-2][0] == "prefixes_received"
-    assert BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.ESTABLISHED).uptime_seconds is None
+    assert _fields(BgpPeerStatus)[-2:] == [
+        ("uptime_seconds", "int | None", None),
+        ("uptime_start", "UptimeStart | None", None),
+    ]
+    assert _fields(BgpPeerStatus)[-3][0] == "prefixes_received"
+    peer = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.ESTABLISHED)
+    assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
     doc = _doc(BgpPeerStatus)
     assert "``None`` while it is not established" in doc
     assert "since the session last reached ``ESTABLISHED``" in doc
     assert "and where the family prints no such time" in doc
     assert "reported only for an established session" in doc
+
+
+def test_p3_p4_uptime_start() -> None:
+    from testprotocols.models import UptimeStart as reexported
+    from testprotocols.models.sdwan_appliance import UptimeStart
+    from testprotocols.models.switch_routing import UptimeStart as via_switch_routing
+
+    assert reexported is UptimeStart and via_switch_routing is UptimeStart
+    assert [m.name for m in UptimeStart] == ["ESTABLISHED", "EARLIER", "UNSTATED"]
+    for m in UptimeStart:
+        assert_str_value(m, m.name.lower())
+    doc = _doc(UptimeStart)
+    assert "What started the clock of an ``uptime_seconds`` value" in doc
+    assert "``ESTABLISHED``: the adjacency last reached ``FULL`` (``TWO_WAY`` where that is" in doc
+    assert "or the session last reached ``ESTABLISHED``" in doc
+    assert 'compare against "up for at least N seconds"' in doc
+    assert "``EARLIER``: an earlier stage of the same adjacency or session" in doc
+    assert "never shorter than the ``ESTABLISHED`` time" in doc
+    assert "restarts whenever the adjacency or session is lost" in doc
+    assert "``UNSTATED``: the family prints an up time" in doc
+    assert "its documentation does not say what starts it" in doc
+    assert "reports this rather than inferring a start" in doc
+
+
+def test_p3_p4_uptime_start_rule_on_both_records() -> None:
+    from testprotocols.models.sdwan_appliance import BgpPeerStatus
+    from testprotocols.models.switch_routing import OspfNeighborStatus
+    from testprotocols.ospf import Ospf
+
+    # Each record keeps its own field markup: emphasis on the OSPF record, literal on BGP.
+    for record, mark in ((OspfNeighborStatus, "*"), (BgpPeerStatus, "``")):
+        doc = _doc(record)
+        name = record.__name__
+        start, seconds = f"{mark}uptime_start{mark}", f"{mark}uptime_seconds{mark}"
+        assert f"{start} is set exactly when {seconds} is set" in doc, name
+        assert f"never fills {seconds} without it" in doc, name
+        assert "never derives the time" in doc, name
+        assert "``UptimeStart.ESTABLISHED`` only where the family's documentation" in doc, name
+        assert "was it lost in between" in doc, name
+        assert "holds for ``ESTABLISHED`` and ``EARLIER``" in doc, name
+        assert "for ``UNSTATED`` it rests on the family restarting that clock" in doc, name
+    # The strict reading (a time from another start leaves the field ``None``) is gone.
+    for obj in (OspfNeighborStatus, BgpPeerStatus, Ospf.get_ospf_neighbors):
+        doc = _doc(obj)
+        assert "is not this time" not in doc, obj
+        assert "the driver leaves the field ``None``" not in doc, obj
+        assert "the driver leaves the field" not in doc, obj
+    member = _doc(Ospf.get_ospf_neighbors)
+    assert "``uptime_start`` says what started that clock" in member
 
 
 def test_p5_ping_inputs() -> None:

@@ -1092,17 +1092,22 @@ record (2026-10-24)", findings).
 - **2026-12-04 — OSPF neighbour-state read** (deferred 2026-12-04): trigger fired — the
   approved managed-router request, intent I8, and its proposal. Landed as
   `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`, `interface`,
-  `state`, `uptime_seconds`), the state an `OspfNeighborState` seeded whole from the RFC 2328
-  neighbour states plus `UNKNOWN`; a family with no neighbour read refuses the member. No OSPF
-  reset (proposal "Out of scope"). Proposal:
+  `state`, `uptime_seconds`, `uptime_start`), the state an `OspfNeighborState` seeded whole
+  from the RFC 2328 neighbour states plus `UNKNOWN`, the up time beside an `UptimeStart` that
+  says what started its clock (maintainer decision 2026-12-05, the proposal's Design delta
+  (2026-12-05)); a family with no neighbour read refuses the member. No OSPF reset (proposal
+  "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
 
 - **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred 2026-10-06):
   trigger fired — the approved managed-router request, intent I8, and its proposal. Landed as
-  the defaulted field `BgpPeerStatus.uptime_seconds: int | None = None`, the time since the
-  session last reached `ESTABLISHED`, `None` while it is not established and where the family
-  prints no such time; no transition counter. A reset is confirmed by an uptime that has
-  restarted. A transition or flap counter is left out: the families that print one count
+  the defaulted fields `BgpPeerStatus.uptime_seconds: int | None = None`, the up time the
+  family prints for the session, `None` while it is not established and where the family
+  prints no such time, and `uptime_start: UptimeStart | None = None`, what started that clock
+  (`ESTABLISHED`, `EARLIER` or `UNSTATED`; maintainer decision 2026-12-05, the proposal's
+  Design delta (2026-12-05)); no transition counter. A reset is confirmed by an uptime that
+  has restarted, which holds for `ESTABLISHED` and `EARLIER`; for `UNSTATED` it rests on the
+  family restarting the clock on a loss, which its documentation does not state. A transition or flap counter is left out: the families that print one count
   different things, so one field would hold several meanings (proposal "Out of scope").
   Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P4.
 

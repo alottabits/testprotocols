@@ -6105,6 +6105,14 @@ rows M44 and M50 land.
   `UplinkTranslation` a device whose outbound source translation is a setting
   of each uplink; a device of the other kind refuses a pair whole. Dated
   paragraph in §6 "NAT"; no manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: the OSPF neighbour and BGP peer uptimes carry what
+  started their clock (P3, P4).** The maintainer's decision of 2026-12-05,
+  recorded in the proposal's Design delta (2026-12-05): devices print these
+  up times for different spans, so `OspfNeighborStatus` and `BgpPeerStatus`
+  carry `uptime_start: UptimeStart | None = None` beside `uptime_seconds`
+  (`ESTABLISHED`, `EARLIER`, `UNSTATED`), set exactly when the time is set,
+  in place of one strict meaning that left another span `None`. No manifest
+  row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

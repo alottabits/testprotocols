@@ -18,6 +18,7 @@ from testprotocols.models.sdwan_appliance import (
     DhcpOption,
     DhcpReservation,
     ReservedRange,
+    UptimeStart,
 )
 from testprotocols.models.wan_edge import RouteOrigin  # re-export
 
@@ -37,6 +38,7 @@ __all__ = [
     "ReservedRange",
     "RouteOrigin",
     "RoutedInterface",
+    "UptimeStart",
 ]
 
 
@@ -200,18 +202,23 @@ class OspfNeighborStatus:
 
     *state* is the neighbour state alone, without a designated-router role.
     *uptime_seconds* is ``None`` while the adjacency is not established, and where the
-    family prints no such time. It is the time since the adjacency was last established: a
-    time the family prints from another start (an earlier state of the same adjacency, such
-    as two-way for a ``FULL`` neighbour) is not this time, and the driver leaves the field
-    ``None``. *address* and *interface* are each ``None`` where the family does not print
-    them.
+    family prints no such time. Otherwise it is the up time the family prints for the
+    neighbour, and *uptime_start* says what started its clock. *uptime_start* is set exactly
+    when *uptime_seconds* is set and is ``None`` together with it; a driver never fills
+    *uptime_seconds* without it, never derives the time, and reports
+    ``UptimeStart.ESTABLISHED`` only where the family's documentation states that start. A
+    comparison of two reads of the same neighbour for "was it lost in between" holds for
+    ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting that
+    clock on a loss, which the documentation does not state. *address* and *interface* are
+    each ``None`` where the family does not print them.
     """
 
     router_id: str
     address: str | None  # the neighbour's interface address
     interface: str | None  # the local interface the adjacency is on
     state: OspfNeighborState
-    uptime_seconds: int | None  # seconds since the adjacency was last established
+    uptime_seconds: int | None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None
 
 
 @dataclass

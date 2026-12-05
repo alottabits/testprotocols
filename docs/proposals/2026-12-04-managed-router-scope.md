@@ -211,6 +211,9 @@ info ospf neighbor` (no uptime); RouterOS `/routing/ospf/neighbor` (no interface
 a trigger family: `show ip ospf neighbor [detail]` is documented, its output fields are not
 printed in the reference.
 
+*Amended 2026-12-05*: `OspfNeighborStatus` carries `uptime_start` beside `uptime_seconds`,
+what started the clock; see Design delta (2026-12-05).
+
 ### P4 — model `BgpPeerStatus.uptime_seconds`
 
 **Item**: `P4`, model (`BgpPeerStatus`, released, read-only).
@@ -243,6 +246,9 @@ Comware 7 nor RouterOS.
 
 **Verification**: a read-only field. It is the observation that confirms the `reset_session`
 lever: the uptime has restarted.
+
+*Amended 2026-12-05*: `BgpPeerStatus` carries `uptime_start` beside `uptime_seconds`, what
+started the clock; see Design delta (2026-12-05).
 
 ### P5 — capability protocol `NetworkProbe`: ping size, source, instance and don't-fragment
 
@@ -1308,6 +1314,9 @@ Every item above is revised in place. The maintainer agreed the resolutions on 2
 *Amended 2026-12-05*: P1 was reshaped at the implementation PR (two member pairs); its
 Outcome is recorded in Design delta (2026-12-05).
 
+*Amended 2026-12-05*: P3 and P4 were reshaped at the implementation PR (a start indicator
+beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
+
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
 (`docs/proposals/2026-12-04-managed-router-scope.md`) and the item ids P1–P20. The code
@@ -1531,13 +1540,15 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1 only; no other item changes, and
-the sections above stand as records and are not edited, except the two dated pointers to
-this section under P1 and under Outcome.
+the review"). It changes the signatures and models of P1, P3 and P4 only; no other item
+changes, and the sections above stand as records and are not edited, except the dated
+pointers to this section under P1, P3 and P4 and under Outcome.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
 | P1 | Outbound source NAT is two member pairs with one meaning each. `set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` keep their signatures and serve a device whose outbound source translation is a table of rules: the list is the rules the member manages, rules it did not write are neither listed nor changed, and the empty list means it holds no rule, not that nothing is translated. New: `get_uplink_translation() -> list[UplinkTranslation]` and `set_uplink_translation(uplink: str, enabled: bool) -> None` over the new frozen record `UplinkTranslation(uplink: str, enabled: bool)` in `testprotocols.models.router`, for a device whose outbound source translation is a setting of each uplink: every uplink is listed, a default the device holds included, and a write changes that uplink only. A device of the other kind refuses a pair whole with `NotSupportedError`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P3 | A start indicator beside the uptime. `OspfNeighborStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged), over the new enum `UptimeStart` (`ESTABLISHED = "established"`, `EARLIER = "earlier"`, `UNSTATED = "unstated"`) in `testprotocols.models.sdwan_appliance`, re-exported by `testprotocols.models.switch_routing` and `testprotocols.models`. `uptime_seconds` is the up time the family prints for the neighbour; `uptime_start` says what started its clock: `ESTABLISHED`, the adjacency last reached `FULL` (`TWO_WAY` where that is its final state); `EARLIER`, an earlier stage of the same adjacency, never shorter and restarting on every loss; `UNSTATED`, the family's documentation does not say. `uptime_start` is set exactly when `uptime_seconds` is set; a driver never fills one without the other, never derives the time, and reports `ESTABLISHED` only where the family's documentation states that start. The earlier rule that a time from another start leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 
 **Why.** One member read two ways across device kinds in the reference drivers: the rules
 the driver manages on a device with a rule table, and the translation state of each uplink
@@ -1556,3 +1567,20 @@ stub in all four. `FirewallZones` (released): unchanged from P1, one docstring s
 **What stands.** P1's Need, Mechanism, Placement, Neutrality evidence and Verification
 (`get_outbound_rules` is the paired read of `set_outbound_rules`; `get_uplink_translation`
 is the paired read of `set_uplink_translation`), the one-writer sentence and C1.
+
+**Why (P3, P4).** Devices print the up time of an OSPF neighbour or a BGP peer for different
+spans: some from the established state, some from an earlier stage, some without saying. The
+maintainer chose a value that carries its meaning over a strict single meaning (a device
+that prints another span reads `None`) or a loose one (any printed span) (2026-12-05).
+
+**P3 and P4 *Affected*, as now read.** P3: as P3 states; `OspfNeighborStatus` is unreleased,
+so the field is part of the new record. P4: every archetype that composes `Bgp`, as P4
+states; `uptime_start` is defaulted and `uptime_seconds` is unreleased, so no driver must
+change. A test that compares two reads for "was it lost in between" holds for `ESTABLISHED`
+and `EARLIER`; for `UNSTATED` it rests on the family restarting the clock on a loss, which
+the documentation does not state.
+
+**What stands (P3, P4).** The Need, Mechanism, Placement, Neutrality evidence and
+Verification of both items; `uptime_seconds` keeps its name, type, position and default, and
+is `None` while the adjacency or session is not established and where the family prints no
+up time.
