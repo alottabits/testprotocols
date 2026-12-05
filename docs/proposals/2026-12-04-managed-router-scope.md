@@ -358,6 +358,9 @@ that in a `lossy:` line, so a test with overlapping prefixes skips there. A fami
 numbers its instances reports instance 0 as `None`. P12 adds a second defaulted field,
 `probe`, after this one.
 
+*Amended 2026-12-05*: a static route is identified by its name within its instance, and
+`remove_static_route` gains `vrf`; see Design delta (2026-12-05).
+
 **Mechanism**: defaulted field
 The field `GAPS.md` (2026-06-14, `Vrf`) pre-designed, on this one record only.
 
@@ -1325,6 +1328,10 @@ Outcome is recorded in Design delta (2026-12-05).
 *Amended 2026-12-05*: P3 and P4 were reshaped at the implementation PR (a start indicator
 beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
 
+*Amended 2026-12-05*: P7 was reshaped at the implementation PR (a route identified by its
+name within its instance; `remove_static_route(name, vrf=None)`); its Outcome is recorded in
+Design delta (2026-12-05).
+
 *Amended 2026-12-05*: P10 was reshaped at the implementation PR (the uptime defined by the
 association, with a start indicator; the reset tears down that association); its Outcome is recorded in Design delta (2026-12-05).
 
@@ -1554,15 +1561,16 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1, P3, P4, P10 and P20 only; no
+the review"). It changes the signatures and models of P1, P3, P4, P7, P10 and P20 only; no
 other item changes, and the sections above stand as records and are not edited, except the
-dated pointers to this section under P1, P3, P4, P10 and P20 and under Outcome.
+dated pointers to this section under P1, P3, P4, P7, P10 and P20 and under Outcome.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
 | P1 | Outbound source NAT is two member pairs with one meaning each. `set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` keep their signatures and serve a device whose outbound source translation is a table of rules: the list is the rules the member manages, rules it did not write are neither listed nor changed, and the empty list means it holds no rule, not that nothing is translated. New: `get_uplink_translation() -> list[UplinkTranslation]` and `set_uplink_translation(uplink: str, enabled: bool) -> None` over the new frozen record `UplinkTranslation(uplink: str, enabled: bool)` in `testprotocols.models.router`, for a device whose outbound source translation is a setting of each uplink: every uplink is listed, a default the device holds included, and a write changes that uplink only. A device of the other kind refuses a pair whole with `NotSupportedError`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P3 | A start indicator beside the uptime. `OspfNeighborStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged), over the new enum `UptimeStart` (`ESTABLISHED = "established"`, `EARLIER = "earlier"`, `UNSTATED = "unstated"`) in `testprotocols.models.sdwan_appliance`, re-exported by `testprotocols.models.switch_routing` and `testprotocols.models`. `uptime_seconds` is the up time the family prints for the neighbour; `uptime_start` says what started its clock: `ESTABLISHED`, the adjacency last reached `FULL` (`TWO_WAY` where that is its final state); `EARLIER`, an earlier stage of the same adjacency, never shorter and restarting on every loss; `UNSTATED`, the family's documentation does not say. `uptime_start` is set exactly when `uptime_seconds` is set; a driver never fills one without the other, never derives the time, and reports `ESTABLISHED` only where the family's documentation states that start. The earlier rule that a time from another start leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P7 | A static route is identified by its name within its routing instance. `add_static_route(route)` creates the route, or updates it in place if a route named `route.name` exists in `route.vrf` (`None` = the main table); a route of the same name in another instance is a different route and is not touched. `StaticRoutes.remove_static_route(name: str, vrf: str \| None = None) -> None` (released member, new defaulted parameter): removes the route of that name in that instance; `vrf=None` is the main table, whose own name the family refuses per value; a `vrf` the device does not hold raises `KeyError`; a name not held in that instance raises `KeyError` as before; routes of that name in other instances are not touched. `list_static_routes` lists every instance, each route with its `vrf`, `(vrf, name)` unique. Withdrawn: `name` as the one handle across instances, the `ValueError` for a name held in another instance, and, on a family whose route name is the destination prefix, the per-value refusal of a prefix held in another instance: there the name is the prefix within the instance. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P10 | The uptime is defined by the association, and carries the same start indicator. `VpnPeerStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged in name, type, position and default). `uptime_seconds` is the up time the family prints for the association with the peer that a tunnel reset tears down (the key-exchange association), whether or not the family offers `reset_tunnel`; where it does, the read confirms it. `ESTABLISHED` where the family's documentation states the printed time belongs to that association and starts at its establishment; `UNSTATED` where the family prints a peer up time without stating which association it belongs to or what starts it; `EARLIER` is not used on this record. A time known to belong to another association (one replaced at every rekey), a remaining lifetime or a time of day leaves both `None`. The same set-together rule as P3 and P4; `UptimeStart`'s docstring gains one sentence for this record. `reset_tunnel` has one meaning: it tears down the key-exchange association with the peer, and with it everything negotiated under it, so the tunnel is re-established from the key exchange; a family that can only clear the data associations of a peer refuses the member (`NotSupportedError`, nothing sent). The sentence that what a reset tears down is the family's is withdrawn, so the read confirms the lever on every family that offers it: `uptime_seconds` restarts where the family prints it. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P20 | `WanStatus` (in `testprotocols.models.cpe_gateway`, unreleased) gains `UNKNOWN = "unknown"`, its last member: the device printed a status this contract has no member for. `get_wan_state`, on every archetype, reports a printed status word the driver does not recognise as `WanStatus.UNKNOWN`: the driver never raises for it and never reports it as another status; a reply that carries no status at all raises. The rule that an unmappable status raises, scoped to routers, is withdrawn. A session that is up while its interface holds no address yet still reads `CONNECTING` on a router. `WanStatus`'s docstring names the set as the TR-181 connection-status set plus `UNKNOWN`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
 | P20 | `reset_session` has one meaning, on a gateway as on a router: the family's documented session reset. A family whose only way to make the session redial is an administrative down and up refuses the member (`NotSupportedError`, nothing sent); that lever is, on a gateway, `wan_admin` (`WanLinkAdmin`: down, then up), and on a router the interface's administrative state (`RoutedInterface.enabled`, written by `RoutedInterfaces.set_interface`). The administrative toggle is a different lever with a different failure state, and the router already has one writer for it, so `WanLinkAdmin` stays off the router (`SPLITS.md` 2026-09-28). Signature unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
@@ -1642,3 +1650,18 @@ one writer, `RoutedInterfaces.set_interface` (2026-12-05).
 **What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
 Verification; `WanSession`'s split from `WanConnection`, both signatures and
 `WanConnectionState`.
+
+**Why (P7).** Devices key a static route by its instance and its prefix; a name is a label.
+Uniqueness of the name across the whole device was a constraint of this contract only, and on
+a family whose route name is the prefix it refused the same prefix in a second instance, which
+is what instances are for. The maintainer chose to be specific: a route is identified by its
+name and its instance (2026-12-05).
+
+**P7 *Affected*, as now read.** `remove_static_route` is a released member: every
+`StaticRoutes` driver adds the defaulted `vrf` parameter (CHANGELOG, *Breaking for driver
+authors*); a caller of the released form is unaffected and removes from the main table. A
+driver that refused a name or prefix held in another instance accepts it as another route.
+
+**What stands (P7).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`StaticRoute`'s fields, their order and defaults; the instance must exist and is not created;
+a family that cannot write a route into an instance refuses a non-`None` `vrf` per value.

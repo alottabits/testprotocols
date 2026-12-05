@@ -859,12 +859,14 @@ class UplinkSelectionSettings:
 class StaticRoute:
     """A testbed-owned static route.
 
-    ``name`` is the per-entry CRUD handle (``remove_static_route(name)``): a free name
-    where the family holds one (a name, description or comment field). A family with no such
-    field accepts only the destination prefix as the name and refuses another name per value
-    (``docs/archetypes/README.md``, "Per-value refusal"); a name is never dropped. On such a
-    family a second ``add_static_route`` for the same prefix updates that route in place (the
-    member is keyed by name).
+    ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
+    ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
+    another route. The name is a free name where the family holds one (a name, description or
+    comment field). A family with no such field accepts only the destination prefix as the name
+    and refuses another name per value (``docs/archetypes/README.md``, "Per-value refusal"); a
+    name is never dropped. On such a family a second ``add_static_route`` for the same prefix
+    in the same instance updates that route in place (the member is keyed by name within the
+    instance).
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
     metrics/administrative distance, and per-route advertise flags grow on evidence.
 
@@ -875,8 +877,7 @@ class StaticRoute:
     the main table as ``None``, never by a name. The instance must exist: this member does not
     create it.
     A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
-    value. ``name`` stays the one handle across instances (``StaticRoutes``). A family that
-    numbers its instances reports instance 0 as ``None``.
+    value. A family that numbers its instances reports instance 0 as ``None``.
 
     ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds
     none. The route is withdrawn while that probe is unreachable, and installed otherwise; the

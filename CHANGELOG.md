@@ -273,6 +273,15 @@ their tags and PR history.
   keyword to it raises `TypeError`. Migration: add the four keywords, and raise
   `NotSupportedError` for a non-default value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route(vrf)` — a
+  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified by
+  its name within its routing instance, and the member removes the route of that name in that
+  instance (`None` the main table; a `vrf` the device does not hold raises `KeyError`), leaving
+  routes of that name in other instances untouched. `add_static_route` updates in place only a
+  route of that name in `route.vrf`. A caller of the released form is unaffected and removes
+  from the main table. Migration: add the parameter, and raise `NotSupportedError` for a
+  non-`None` value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
   new mandatory member: the observed state of one redundancy group as a
   `RedundancyGroupStatus`, keyed as `get_group` (`KeyError` if absent): this member's
@@ -531,8 +540,9 @@ their tags and PR history.
   `next_hop`) — the interface's further addresses, each `"address/prefix-length"`, written as
   a set and read in no particular order, `ip_address` and `subnet` staying the primary; the
   routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
-  main table (a driver refuses the family's own name or number for it per value), `name` the
-  one handle across instances and `list_static_routes` listing every instance; and the name
+  main table (a driver refuses the family's own name or number for it per value), the route
+  identified by its name within that instance and `list_static_routes` listing every
+  instance, `(vrf, name)` unique; and the name
   of a `ReachabilityProbe` probe the route follows, withdrawn while the probe is unreachable;
   a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
   non-default value per value (`NotSupportedError`); none may ignore it.

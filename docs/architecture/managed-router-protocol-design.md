@@ -6146,6 +6146,15 @@ rows M44 and M50 land.
   as history. `VpnPeerStatus.uptime_seconds` confirms the reset on every
   family that offers it, where the family prints it. No manifest row
   changes. Status stays `verified`.
+- **2026-12-05 — delta: a static route is its name within its instance
+  (P7).** The maintainer's decision of 2026-12-05, recorded in the
+  proposal's Design delta (2026-12-05): `(vrf, name)` identifies a static
+  route. `add_static_route` updates in place only a route of that name in
+  `route.vrf`; `StaticRoutes.remove_static_route` gains `vrf: str | None =
+  None` (the main table); the rule that `name` is the one handle across
+  instances, and the per-value refusal of a prefix held in another instance
+  on a prefix-named family, are withdrawn. No manifest row changes. Status
+  stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

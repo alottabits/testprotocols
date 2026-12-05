@@ -29,9 +29,12 @@ class StaticRoutes(Protocol):
     """Abstract contract for a WAN edge's testbed-managed static routes."""
 
     def add_static_route(self, route: StaticRoute) -> None:
-        """Create the route, or update it in place if ``route.name`` exists.
+        """Create the route ``route.name`` in ``route.vrf``, or update it in place.
 
-        Idempotent by name — repeating a call converges to the same state.
+        Creates the route, or updates it in place if a route named ``route.name`` exists in
+        ``route.vrf`` (``None`` = the main table). A route of the same name in another instance
+        is a different route and is not touched. Idempotent by name within the instance —
+        repeating a call converges to the same state.
 
         Reading the routes back (``list_static_routes``) reports them in no particular order,
         and a destination written with host bits set may read back network-normalised (host
@@ -40,36 +43,38 @@ class StaticRoutes(Protocol):
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
 
-        ``route.vrf`` is the routing instance the route is written in, and ``name`` is the one
-        handle across instances. A *route* whose ``name`` is held in another instance raises
-        ``ValueError``: remove it first. On a family whose route name is the destination
-        prefix, the same prefix cannot exist in two instances: a route whose prefix is held in
-        another instance is refused per value (``NotSupportedError``) instead, and the driver
-        states that loss in a ``lossy:`` line. A non-``None`` ``vrf`` or ``probe`` the family
+        ``route.vrf`` is the routing instance the route is written in. On a family whose route
+        name is the destination prefix, the name is the prefix within the instance: the same
+        prefix in two instances is two routes. A non-``None`` ``vrf`` or ``probe`` the family
         cannot write is refused per value (``NotSupportedError``). A ``vrf`` or ``probe`` that is
         well-formed but that the device does not hold raises ``KeyError``, from the driver's own
         read before any write; it is neither a ``ValueError`` nor a refusal, and the member
         creates neither.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
-        is then the as-found route ``route.name`` (absent if it was absent) where the family commits
-        atomically, otherwise the steps applied before the rejection.
+        is then the as-found route ``route.name`` in ``route.vrf`` (absent if it was absent) where
+        the family commits atomically, otherwise the steps applied before the rejection.
         """
         ...
 
-    def remove_static_route(self, name: str) -> None:
-        """Remove the route named *name*.
+    def remove_static_route(self, name: str, vrf: str | None = None) -> None:
+        """Remove the route named *name* in the instance *vrf*.
 
-        Raises KeyError if no route with that name exists. For the name a family reserves for
-        the overlay's default route (``add_static_route``) it raises ``KeyError`` too: that route
-        is not a static route.
+        ``vrf=None`` is the main table; the main table has no name in this contract, so the
+        family's own name or number for it is refused per value (``NotSupportedError``) before
+        any write. A ``vrf`` the device does not hold raises ``KeyError``, from the driver's own
+        read before any write. Raises KeyError if no route with that name exists in that
+        instance. For the name a family reserves for the overlay's default route
+        (``add_static_route``) it raises ``KeyError`` too: that route is not a static route.
+        Routes of that name in other instances are not touched.
         """
         ...
 
     def list_static_routes(self) -> list[StaticRoute]:
         """Return the configured static routes (config view, not the RIB).
 
-        These are the routes of every instance, each tagged with its ``vrf``.
+        These are the routes of every instance, each with its ``vrf``; ``(vrf, name)`` is unique
+        in the list.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.

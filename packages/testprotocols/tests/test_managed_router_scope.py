@@ -355,7 +355,6 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         "``RouteEntry.vrf``",
         "this member does not create it",
         "A family that cannot write a route into an instance refuses a non-``None`` ``vrf``",
-        "``name`` stays the one handle across instances",
         "reports instance 0 as ``None``",
         "the name of a ``ReachabilityProbe`` probe the route follows",
         "withdrawn while that probe is unreachable, and installed otherwise",
@@ -392,19 +391,56 @@ def test_p6_p7_p12_member_sentences() -> None:
         assert phrase in set_iface, phrase
     add = _doc(StaticRoutes.add_static_route)
     for phrase in (
-        "A *route* whose ``name`` is held in another instance raises ``ValueError``",
-        "remove it first",
-        "the same prefix cannot exist in two instances",
-        "a route whose prefix is held in another instance is refused per value"
-        " (``NotSupportedError``) instead",
-        "the driver states that loss in a ``lossy:`` line",
         "A non-``None`` ``vrf`` or ``probe`` the family cannot write is refused per value",
         "``NotSupportedError``",
     ):
         assert phrase in add, phrase
-    assert "the routes of every instance, each tagged with its ``vrf``" in _doc(
-        StaticRoutes.list_static_routes
-    )
+
+
+def test_static_route_is_identified_by_name_within_its_instance() -> None:
+    from testprotocols.models.sdwan_appliance import StaticRoute
+    from testprotocols.static_routes import StaticRoutes
+
+    # Maintainer decision 2026-12-05: a route is its name within its routing instance.
+    sig = inspect.signature(StaticRoutes.remove_static_route)
+    assert list(sig.parameters) == ["self", "name", "vrf"]
+    assert sig.parameters["vrf"].default is None
+    assert sig.parameters["vrf"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert sig.parameters["vrf"].annotation == "str | None"
+    assert sig.return_annotation == "None"
+    add = _doc(StaticRoutes.add_static_route)
+    for phrase in (
+        "Creates the route, or updates it in place if a route named ``route.name`` exists in"
+        " ``route.vrf`` (``None`` = the main table).",
+        "A route of the same name in another instance is a different route and is not touched.",
+        "On a family whose route name is the destination prefix, the name is the prefix within"
+        " the instance: the same prefix in two instances is two routes.",
+    ):
+        assert phrase in add, phrase
+    for gone in (
+        "one handle across instances",
+        "held in another instance",
+        "remove it first",
+        "cannot exist in two instances",
+    ):
+        assert gone not in add, gone
+        assert gone not in _doc(StaticRoute), gone
+    remove = _doc(StaticRoutes.remove_static_route)
+    for phrase in (
+        "Remove the route named *name* in the instance *vrf*",
+        "``vrf=None`` is the main table",
+        "the family's own name or number for it is refused per value (``NotSupportedError``)",
+        "A ``vrf`` the device does not hold raises ``KeyError``",
+        "Raises KeyError if no route with that name exists in that instance",
+        "Routes of that name in other instances are not touched.",
+    ):
+        assert phrase in remove, phrase
+    listing = _doc(StaticRoutes.list_static_routes)
+    assert "the routes of every instance, each with its ``vrf``" in listing
+    assert "``(vrf, name)`` is unique in the list" in listing
+    record = _doc(StaticRoute)
+    assert "``name`` is the per-entry CRUD handle within ``vrf``" in record
+    assert "``(vrf, name)`` identifies the route" in record
 
 
 def test_vrf_main_table_is_none_only() -> None:
@@ -452,7 +488,6 @@ def test_instance_or_probe_the_device_does_not_hold_is_key_error() -> None:
         "A ``vrf`` or ``probe`` that is well-formed but that the device does not hold raises"
         " ``KeyError``, from the driver's own read before any write" in add
     )
-    assert "A *route* whose ``name`` is held in another instance raises ``ValueError``" in add
     assert (
         "A ``vrf`` that is well-formed but that the device does not hold raises ``KeyError``,"
         " from the driver's own read before any write" in _doc(ReachabilityProbe.set_probe)
