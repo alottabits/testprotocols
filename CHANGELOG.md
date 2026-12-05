@@ -240,13 +240,20 @@ their tags and PR history.
   implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
   needs nothing, as it satisfies `WanSession` as it stands.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
-- **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`
-  — new mandatory members: outbound source NAT, one `OutboundNatRule` per uplink keyed by
-  `uplink`, replaced as a set and read in no particular order; ports always rewritten, the
-  translated address a pool of one (`None`: the uplink's own). On a device whose `NatRules`
+- **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`,
+  `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
+  NAT, two pairs with one meaning each. For a device whose outbound source translation is a
+  table of rules, one `OutboundNatRule` per uplink keyed by `uplink`, replaced as a set and
+  read in no particular order, the list being the rules the member manages (the empty list:
+  the member holds no rule, not that nothing is translated); ports always rewritten, the
+  translated address a pool of one (`None`: the uplink's own). For a device whose outbound
+  source translation is a setting of each uplink, one `UplinkTranslation` per uplink (every
+  uplink listed, a default the device holds included), set one uplink at a time. A device of
+  the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound rules, `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value.
-  Migration: implement both, or the stub `raise NotSupportedError("outbound NAT rules")` in
-  each.
+  Migration: implement the pair that fits the device and the stub
+  `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
+  all four.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
@@ -479,11 +486,12 @@ their tags and PR history.
   the driver cannot classify. Migration: none for readers beyond *Consumer action*; see
   *Breaking for driver authors* for `SpanningTree.set_mode`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
-- **models** `testprotocols.models:OutboundNatRule`, `NatTranslation` — defined in the new
-  module `testprotocols.models.router`: an outbound source-NAT rule (`uplink`,
-  `source_cidrs`, `translated_address`) and one active translation (`protocol`,
-  `inside_address`, `inside_port`, `translated_address`, `translated_port`,
-  `destination_address`, `destination_port`), both frozen.
+- **models** `testprotocols.models:OutboundNatRule`, `UplinkTranslation`, `NatTranslation` —
+  defined in the new module `testprotocols.models.router`: an outbound source-NAT rule
+  (`uplink`, `source_cidrs`, `translated_address`), the outbound source translation of one
+  uplink (`uplink`, `enabled`) and one active translation (`protocol`, `inside_address`,
+  `inside_port`, `translated_address`, `translated_port`, `destination_address`,
+  `destination_port`), all frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; PR #115.
 - **enum and model** `testprotocols.models:OspfNeighborState`, `OspfNeighborStatus` — defined
   in `testprotocols.models.switch_routing`: the RFC 2328 neighbour states seeded whole, plus

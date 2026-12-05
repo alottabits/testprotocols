@@ -4,11 +4,13 @@ Defines the abstract contract for a device's NAT surfaces: 1:1 NAT, 1:Many
 (PAT), port-forwarding (DNAT) and outbound source NAT (port overload). Each is a
 list read and replaced as a whole — the outcome-keyed shape, distinct from the
 host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by name) used
-by the Linux digital twin. A typed read reports the translations the device
-holds.
+by the Linux digital twin — except outbound source NAT on a device where it is a
+setting of each uplink, read per uplink and set one uplink at a time. A typed
+read reports the translations the device holds.
 
 In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
-and the read of the translations the device holds.
+the per-uplink outbound translation setting, and the read of the translations the device
+holds.
 
 Out of scope: low-level iptables NAT primitives (see ``nat``), firewall rules
 (see ``l3_firewall`` / ``l7_firewall``).
@@ -20,7 +22,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.router import NatTranslation, OutboundNatRule
+from testprotocols.models.router import NatTranslation, OutboundNatRule, UplinkTranslation
 from testprotocols.models.sdwan_appliance import (
     OneToManyNatRule,
     OneToOneNatRule,
@@ -33,7 +35,8 @@ class NatRules(Protocol):
     """Abstract contract for a device's NAT rule sets.
 
     Four rule lists (1:1, 1:Many, port forwarding and outbound source NAT), each replaced
-    whole, and the read of the translations the device holds.
+    whole; outbound source translation as a setting of each uplink, for a device that holds it
+    that way; and the read of the translations the device holds.
     """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
@@ -107,12 +110,12 @@ class NatRules(Protocol):
 
         Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
 
-        On a device whose outbound translation is a setting of each uplink rather than a table of
-        rules, the list is that setting: an uplink no rule names does not translate, the empty
-        list turns translation off on every uplink, and a device that cannot turn it off on an
-        uplink refuses per value, naming the uplink. On a device whose outbound translation is a
-        table of rules, the list is the rules this member manages, and the empty list removes
-        them all.
+        For a device whose outbound source translation is a table of rules. The list is the rules
+        this member manages: rules the device holds that this member did not write are neither
+        listed nor changed, and the empty list means this member holds no rule, not that nothing
+        is translated. A device whose outbound source translation is a setting of each uplink
+        refuses both members, this one and ``get_outbound_rules``, with ``NotSupportedError``,
+        and carries ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found outbound rule list where the family commits atomically, otherwise the
@@ -123,17 +126,56 @@ class NatRules(Protocol):
     def get_outbound_rules(self) -> list[OutboundNatRule]:
         """Return the outbound source-NAT rules, one per uplink, in no particular order.
 
-        On a device whose outbound translation is a setting of each uplink, the list is the
-        device's translation state per uplink: an uplink that translates by default reads as a
-        rule although no rule was written, the empty list means no uplink translates, and a state
-        the driver cannot read raises instead of reading as an empty list.
-
-        On a device whose outbound translation is a table of rules, the list is the rules this
-        member manages: translation the device holds in another form is not listed, and the
-        empty list means the driver holds no rule, not that no uplink translates.
+        For a device whose outbound source translation is a table of rules. The list is the rules
+        this member manages: rules the device holds that this member did not write are neither
+        listed nor changed, and the empty list means this member holds no rule, not that nothing
+        is translated. A device whose outbound source translation is a setting of each uplink
+        refuses both members, this one and ``set_outbound_rules``, with ``NotSupportedError``,
+        and carries ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.
+        """
+        ...
+
+    def get_uplink_translation(self) -> list[UplinkTranslation]:
+        """Return the outbound source translation of every uplink, in no particular order.
+
+        For a device whose outbound source translation is a setting of each uplink. One entry per
+        uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through, as
+        ``OutboundNatRule.uplink`` and ``TrafficShaping.set_uplink_bandwidth`` name it.
+        ``enabled`` is whether traffic leaving by that uplink is translated to the uplink's own
+        address, a default the device holds included. Every uplink is listed: an uplink whose
+        state the driver cannot read raises rather than being left out.
+
+        A device whose outbound source translation is a table of rules refuses both members, this
+        one and ``set_uplink_translation``, with ``NotSupportedError``, and carries
+        ``get_outbound_rules`` / ``set_outbound_rules`` instead. A family with no source NAT on
+        its plane refuses both members.
+        """
+        ...
+
+    def set_uplink_translation(self, uplink: str, enabled: bool) -> None:
+        """Turn outbound source translation on or off on *uplink*; no other uplink changes.
+
+        For a device whose outbound source translation is a setting of each uplink. *uplink* is
+        an uplink name as ``get_uplink_translation`` reports it. ``enabled=True`` translates
+        traffic leaving by *uplink* to the uplink's own address; ``enabled=False`` stops it.
+
+        Raises ``KeyError`` for an uplink the device does not hold, from the driver's own read,
+        before any write. An uplink whose translation is held in a form the driver does not write
+        is refused per value (``NotSupportedError``) before any write, and a device that cannot
+        turn translation off on *uplink* refuses ``enabled=False`` per value before any write.
+        Writing the state the uplink already reports sends no write.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found translation of *uplink* where the family commits atomically, otherwise
+        the steps applied before the rejection.
+
+        A device whose outbound source translation is a table of rules refuses both members, this
+        one and ``get_uplink_translation``, with ``NotSupportedError``, and carries
+        ``set_outbound_rules`` / ``get_outbound_rules`` instead. A family with no source NAT on
+        its plane refuses both members.
         """
         ...
 

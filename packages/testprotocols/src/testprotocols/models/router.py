@@ -25,6 +25,18 @@ class OutboundNatRule:
 
 
 @dataclass(frozen=True)
+class UplinkTranslation:
+    """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
+
+    *uplink* is the WAN interface traffic leaves through, the key.
+    *enabled* is whether traffic leaving by *uplink* is translated to the uplink's own address.
+    """
+
+    uplink: str  # the WAN interface traffic leaves through; the key
+    enabled: bool  # translated to the uplink's own address
+
+
+@dataclass(frozen=True)
 class NatTranslation:
     """One active address translation the device holds, as ``NatRules.get_translations`` reads.
 

@@ -1126,10 +1126,15 @@ record (2026-10-24)", findings).
 - **2026-12-04 — outbound source NAT (overload / PAT) on `NatRules`** (deferred 2026-12-04):
   trigger fired — the approved managed-router request, intent I21, and its proposal. Landed as
   `NatRules.set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` (`uplink`, the
-  key; `source_cidrs`; `translated_address`, `None` the uplink's own), ports always rewritten;
-  the one home is `NatRules`: on a device whose `NatRules` writes outbound rules,
-  `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value. Proposal:
-  `docs/proposals/2026-12-04-managed-router-scope.md`, P1.
+  key; `source_cidrs`; `translated_address`, `None` the uplink's own), ports always rewritten,
+  for a device whose outbound source translation is a table of rules, and as
+  `NatRules.get_uplink_translation` / `set_uplink_translation` over `UplinkTranslation`
+  (`uplink`, the key; `enabled`) for a device whose outbound source translation is a setting
+  of each uplink; a device of the other kind refuses a pair whole (maintainer decision
+  2026-12-05, the proposal's Design delta (2026-12-05)). The one home is `NatRules`: on a
+  device whose `NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses
+  `masquerade=True` per value. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
+  P1.
 
 - **2026-12-04 — NAT translation read** (deferred 2026-12-04, from the per-class shaping
   counters, NAT translation read, tunnel reset entry): trigger fired — the approved

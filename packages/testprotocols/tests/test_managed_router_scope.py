@@ -63,6 +63,8 @@ def test_p1_p2_members_and_the_one_writer_sentence() -> None:
         "get_port_forwarding_rules",
         "set_outbound_rules",
         "get_outbound_rules",
+        "get_uplink_translation",
+        "set_uplink_translation",
         "get_translations",
     }
     assert "refuses ``masquerade=True`` per value" in _doc(NatRules.set_outbound_rules)
@@ -93,6 +95,75 @@ def test_p1_p2_outbound_meaning_sentences() -> None:
     for text in (_doc(nat_rules).split(".")[0], _doc(NatRules)):
         assert "outbound source NAT" in text, text
         assert "translation" in text, text
+
+
+def test_p1_uplink_translation_record() -> None:
+    from testprotocols.models import UplinkTranslation
+    from testprotocols.models.router import UplinkTranslation as home
+
+    assert UplinkTranslation is home and _frozen(home)
+    assert _fields(home) == [("uplink", "str", M), ("enabled", "bool", M)]
+    lines = (inspect.getdoc(home) or "").splitlines()
+    assert any(line.startswith("*uplink* ") for line in lines)
+    assert any(line.startswith("*enabled* ") for line in lines)
+
+
+def test_p1_uplink_translation_signatures() -> None:
+    from testprotocols.nat_rules import NatRules
+
+    sig = {
+        name: str(inspect.signature(getattr(NatRules, name)))
+        for name in (
+            "get_uplink_translation",
+            "set_uplink_translation",
+            "set_outbound_rules",
+            "get_outbound_rules",
+        )
+    }
+    assert sig == {
+        "get_uplink_translation": "(self) -> 'list[UplinkTranslation]'",
+        "set_uplink_translation": "(self, uplink: 'str', enabled: 'bool') -> 'None'",
+        "set_outbound_rules": "(self, rules: 'list[OutboundNatRule]') -> 'None'",
+        "get_outbound_rules": "(self) -> 'list[OutboundNatRule]'",
+    }
+
+
+def test_p1_one_meaning_per_member() -> None:
+    from testprotocols.nat_rules import NatRules
+
+    table = "A device whose outbound source translation is a table of rules refuses both members"
+    per_uplink = (
+        "A device whose outbound source translation is a setting of each uplink refuses both "
+        "members"
+    )
+    for name, refusal, sibling in (
+        ("get_uplink_translation", table, "``set_uplink_translation``"),
+        ("set_uplink_translation", table, "``get_uplink_translation``"),
+        ("set_outbound_rules", per_uplink, "``get_outbound_rules``"),
+        ("get_outbound_rules", per_uplink, "``set_outbound_rules``"),
+    ):
+        doc = _doc(getattr(NatRules, name))
+        assert f"{refusal}, this one and {sibling}, with ``NotSupportedError``" in doc, name
+    read = _doc(NatRules.get_uplink_translation)
+    assert "Every uplink is listed" in read
+    assert "a default the device holds included" in read
+    write = _doc(NatRules.set_uplink_translation)
+    for phrase in (
+        "no other uplink changes",
+        "Raises ``KeyError`` for an uplink the device does not hold",
+        "refuses ``enabled=False`` per value",
+        "Writing the state the uplink already reports sends no write",
+    ):
+        assert phrase in write, phrase
+    for name in ("set_outbound_rules", "get_outbound_rules"):
+        doc = _doc(getattr(NatRules, name))
+        assert "holds no rule, not that nothing is translated" in doc, name
+        assert "neither listed nor changed" in doc, name
+        # The two-reading wording of the earlier text is gone: the per-uplink device appears
+        # only in the refusal sentence.
+        assert "rather than a table" not in doc, name
+        assert doc.count("setting of each uplink") == 1, name
+        assert "translates by default reads as a rule" not in doc, name
 
 
 def test_p3_ospf_neighbours() -> None:

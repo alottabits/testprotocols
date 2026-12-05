@@ -962,6 +962,22 @@ P1 and P2). Outbound translation has one writer per device: on a device whose
 `masquerade=True` per value (P1); the CPE and CPE gateway archetypes keep the
 flag. The record above stands as written.
 
+**2026-12-05 — outbound source NAT in two pairs, one meaning each.** The
+rule list above read two ways across the reference drivers: the rules the
+driver manages on a device with a rule table, and the translation state of
+each uplink on a device where translation is a setting of the uplink. By the
+maintainer's decision of 2026-12-05, each kind of device has its own pair.
+`set_outbound_rules` / `get_outbound_rules` serve a device whose outbound
+source translation is a table of rules: the list is the rules the member
+manages, and the empty list means it holds no rule, not that nothing is
+translated. `get_uplink_translation` / `set_uplink_translation` over
+`UplinkTranslation` (`uplink`, `enabled`) serve a device whose outbound
+source translation is a setting of each uplink: every uplink is listed, a
+default the device holds included, and a write changes one uplink. A device
+of the other kind refuses a pair whole with `NotSupportedError`
+(`docs/proposals/2026-12-04-managed-router-scope.md`, Design delta
+(2026-12-05)). The paragraph above stands as written.
+
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`
 precedent), and **both have an existing contract**:
@@ -6081,6 +6097,14 @@ rows M44 and M50 land.
   until the reference drivers implement or refuse each member with its cited
   source, which binds the `feat:` PR (review condition C7). Status stays
   `verified`.
+- **2026-12-05 — delta: outbound source NAT split in two pairs (P1).** The
+  maintainer's decision of 2026-12-05, recorded in the proposal's Design
+  delta (2026-12-05): `set_outbound_rules` / `get_outbound_rules` serve a
+  device whose outbound source translation is a table of rules, and the new
+  `get_uplink_translation` / `set_uplink_translation` over
+  `UplinkTranslation` a device whose outbound source translation is a setting
+  of each uplink; a device of the other kind refuses a pair whole. Dated
+  paragraph in §6 "NAT"; no manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

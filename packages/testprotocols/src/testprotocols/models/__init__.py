@@ -131,6 +131,7 @@ from testprotocols.models.router import (
     ProbeState,
     SnmpAccess,
     SnmpCommunity,
+    UplinkTranslation,
 )
 from testprotocols.models.sdwan_appliance import (
     ApplicationCategory,
@@ -528,6 +529,7 @@ __all__ = [
     "UplinkSelectionRule",
     "UplinkState",
     "UplinkStatus",
+    "UplinkTranslation",
     "UrlRules",
     "UspAgentState",
     "UspController",

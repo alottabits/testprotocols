@@ -112,6 +112,9 @@ only, never an interface address.
 **Verification**: `get_outbound_rules` is the paired read. The effect on traffic is shown by
 a capture on the uplink, or by P2.
 
+*Amended 2026-12-05*: P1 is now two member pairs, the rule list above and a per-uplink
+translation pair; see Design delta (2026-12-05).
+
 ### P2 — capability protocol `NatRules`: translation table read
 
 **Item**: `P2`, capability protocol (`NatRules`) and model.
@@ -1302,6 +1305,9 @@ Every item above is revised in place. The maintainer agreed the resolutions on 2
 | P19 | accepted with conditions | 2026-12-04 | C6, C7 |
 | P20 | accepted with conditions | 2026-12-04 | C7 |
 
+*Amended 2026-12-05*: P1 was reshaped at the implementation PR (two member pairs); its
+Outcome is recorded in Design delta (2026-12-05).
+
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
 (`docs/proposals/2026-12-04-managed-router-scope.md`) and the item ids P1–P20. The code
@@ -1521,3 +1527,32 @@ Two imprecisions, both notes:
 - **N7 (P18):** `nr_standalone` contradicts the Summary's "no field that no reviewed family can fill"; maintainer decision 9 records the choice. Either add the exception to the Summary bullet, or drop the field until a family's read prints the mode and keep a `GAPS.md` pointer.
 - **N8 (P19):** The intent table gives P19 no intent. Say plainly that the tier stands on the evidence bar (a majority of the ratified list), not on the request.
 - **N9 (P12):** State what a bound route does while `ProbeState.reachable` is `None` (no result yet). Families differ on a track's initial state.
+
+## Design delta (2026-12-05)
+
+A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
+the review"). It changes the signatures and models of P1 only; no other item changes, and
+the sections above stand as records and are not edited, except the two dated pointers to
+this section under P1 and under Outcome.
+
+| Item | Change | Outcome | Date |
+| --- | --- | --- | --- |
+| P1 | Outbound source NAT is two member pairs with one meaning each. `set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` keep their signatures and serve a device whose outbound source translation is a table of rules: the list is the rules the member manages, rules it did not write are neither listed nor changed, and the empty list means it holds no rule, not that nothing is translated. New: `get_uplink_translation() -> list[UplinkTranslation]` and `set_uplink_translation(uplink: str, enabled: bool) -> None` over the new frozen record `UplinkTranslation(uplink: str, enabled: bool)` in `testprotocols.models.router`, for a device whose outbound source translation is a setting of each uplink: every uplink is listed, a default the device holds included, and a write changes that uplink only. A device of the other kind refuses a pair whole with `NotSupportedError`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+
+**Why.** One member read two ways across device kinds in the reference drivers: the rules
+the driver manages on a device with a rule table, and the translation state of each uplink
+on a device where translation is a setting of the uplink. The maintainer chose one meaning
+per member and a whole-member refusal over a portable ambiguous member (2026-12-05): an
+ambiguous implementation that passes is harder to catch than an unambiguous one that fails
+loudly, and the test design knows which kind of device it targets.
+
+**P1 *Affected*, as now read.** `ManagedRouterDevice` (unreleased) and
+`SdwanApplianceDevice` (released). *Breaking for driver authors*: a released appliance
+driver adds the four members, implementing the pair that fits its device and the stub
+`raise NotSupportedError("outbound NAT rules")` in each member of the other pair, or the
+stub in all four. `FirewallZones` (released): unchanged from P1, one docstring sentence on
+`set_zone_defaults`, no signature change; no CPE or CPE gateway driver changes.
+
+**What stands.** P1's Need, Mechanism, Placement, Neutrality evidence and Verification
+(`get_outbound_rules` is the paired read of `set_outbound_rules`; `get_uplink_translation`
+is the paired read of `set_uplink_translation`), the one-writer sentence and C1.
