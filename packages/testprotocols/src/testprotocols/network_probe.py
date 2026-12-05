@@ -63,7 +63,9 @@ class NetworkProbe(Protocol):
         device's main table. The main table has no name in this contract: a
         driver refuses the family's own name or number for it per value
         (``NotSupportedError``) before any request, the message pointing to
-        ``None``.
+        ``None``. A ``vrf`` that is well-formed but that the device does not
+        hold raises ``KeyError``, from the driver's own read before any
+        request.
 
         *dont_fragment* forbids fragmentation of the echo requests.
 

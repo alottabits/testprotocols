@@ -46,7 +46,10 @@ class StaticRoutes(Protocol):
         prefix, the same prefix cannot exist in two instances: a route whose prefix is held in
         another instance is refused per value (``NotSupportedError``) instead, and the driver
         states that loss in a ``lossy:`` line. A non-``None`` ``vrf`` or ``probe`` the family
-        cannot write is refused per value (``NotSupportedError``).
+        cannot write is refused per value (``NotSupportedError``). A ``vrf`` or ``probe`` that is
+        well-formed but that the device does not hold raises ``KeyError``, from the driver's own
+        read before any write; it is neither a ``ValueError`` nor a refusal, and the member
+        creates neither.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found route ``route.name`` (absent if it was absent) where the family commits

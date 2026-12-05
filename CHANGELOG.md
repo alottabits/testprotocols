@@ -523,7 +523,8 @@ their tags and PR history.
   routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
   main table (a driver refuses the family's own name or number for it per value), `name` the
   one handle across instances and `list_static_routes` listing every instance; and the name
-  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe is unreachable. Migration: a driver that does not yet implement the field refuses a
+  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe is unreachable;
+  a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
   non-default value per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined

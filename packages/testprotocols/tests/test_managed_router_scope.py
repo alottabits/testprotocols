@@ -441,6 +441,28 @@ def test_vrf_main_table_is_none_only() -> None:
         assert "default table" not in doc and "global table" not in doc, name
 
 
+def test_instance_or_probe_the_device_does_not_hold_is_key_error() -> None:
+    from testprotocols.network_probe import NetworkProbe
+    from testprotocols.reachability_probe import ReachabilityProbe
+    from testprotocols.static_routes import StaticRoutes
+
+    # Maintainer decision 2026-12-05: a well-formed name the device does not hold is KeyError.
+    add = _doc(StaticRoutes.add_static_route)
+    assert (
+        "A ``vrf`` or ``probe`` that is well-formed but that the device does not hold raises"
+        " ``KeyError``, from the driver's own read before any write" in add
+    )
+    assert "A *route* whose ``name`` is held in another instance raises ``ValueError``" in add
+    assert (
+        "A ``vrf`` that is well-formed but that the device does not hold raises ``KeyError``,"
+        " from the driver's own read before any write" in _doc(ReachabilityProbe.set_probe)
+    )
+    assert (
+        "A ``vrf`` that is well-formed but that the device does not hold raises ``KeyError``,"
+        " from the driver's own read before any request" in _doc(NetworkProbe.icmp_can_reach)
+    )
+
+
 def test_p8_group_status() -> None:
     from testprotocols.gateway_redundancy import GatewayRedundancy
     from testprotocols.models import RedundancyGroupStatus as status_export
