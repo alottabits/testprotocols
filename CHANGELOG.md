@@ -797,6 +797,16 @@ their tags and PR history.
   package), and adds a dated update to four entries that stand. Text only; no signature,
   annotation or driver changes. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `fix:` PR ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **behaviour** the driver-facing rule `Read and write reach` — `docs/archetypes/README.md`,
+  "Driver-facing rules", gains a fifth rule: a paired read and write reach the same
+  parameters, a write changing only what its read reports and keeping every other parameter
+  of the object; an unreported parameter is *neutral* (reported object, preserved on a write)
+  or *meaning-changing* (the read leaves the object out, the write leaves it alone, and a write
+  that would overwrite or remove it is refused per value before any write); `set(get())` sends
+  no write, a replace-style write replaces only reported objects, and who created an object
+  plays no part unless a member defines ownership by a mark. Each driver states its neutral
+  parameters per member in a `lossy:` line. Text only; no signature changes. The maintainer's
+  decision of 2026-12-05, no proposal item id; PR #115.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
   `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,

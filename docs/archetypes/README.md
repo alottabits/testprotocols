@@ -273,10 +273,11 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Four named rules every driver of a capability follows, beside the properties
+Five named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
-proposal's rules i to iv. A member's docstring cites a rule by its name
+proposal's rules i to iv, and "Read and write reach" (the maintainer's
+decision of 2026-12-05). A member's docstring cites a rule by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
@@ -337,6 +338,31 @@ Design delta (2026-12-03) (e) measured.
   duration (a wait, a timeout or a measurement window, as `WifiRf.scan` and
   `SiteToSiteVpn.get_vpn_path_metrics` do) is not such a read: it takes
   that duration.
+- **Read and write reach.** A paired read and write reach the same
+  parameters. A write changes only the parameters its read reports; every
+  other parameter of the object keeps the value it holds: the driver
+  updates in place, and where the family can only recreate an object, the
+  driver carries the other values across or refuses the write. A change
+  outside the read's reach could not be confirmed by the read.
+
+  A parameter the record has no field for is one of two kinds. A
+  *neutral* parameter does not change what the reported fields mean (a
+  timeout, a description): the object is reported, and a write preserves
+  the parameter. A *meaning-changing* parameter would make the reported
+  fields state something the device does not do (a further match
+  condition on a rule, a narrower view on a community): the object cannot
+  be reported truthfully, so the read leaves it out, the write leaves it
+  alone, and a write that would have to overwrite or remove it is refused
+  per value (`NotSupportedError`) before any write, naming the object.
+
+  It follows that writing back what the read returned (`set(get())`)
+  sends no write; a replace-style write (`set_x(list)`) replaces and
+  removes only objects its read reports; removing a reported object
+  removes it whole, its neutral parameters included; and who created an
+  object plays no part: an object the record describes is reported and
+  managed whoever wrote it, except where a member's docstring defines
+  ownership by a mark the driver writes. The driver states per member,
+  in a `lossy:` line, which unreported parameters it treats as neutral.
 
 ## What the archetype reviewer asks
 
