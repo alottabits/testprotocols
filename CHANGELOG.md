@@ -589,8 +589,9 @@ their tags and PR history.
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
-  `PENDING` while the probe has produced no result yet — or `None` where the family publishes
-  no verdict of its own the driver can report, never derived from the figures; `rtt_ms`;
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
+  while the probe has produced no result yet — or `None` where the family publishes no verdict
+  of its own, never derived; `rtt_ms`;
   `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
   `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both figures of
   one read over the same span), both frozen; the result does not reuse

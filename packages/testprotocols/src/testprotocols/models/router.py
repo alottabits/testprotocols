@@ -121,18 +121,22 @@ class ProbeConfig:
 class ProbeVerdict(StrEnum):
     """The plane's own verdict for a configured probe, as ``ProbeState.verdict`` carries it.
 
-    ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``PENDING``: the
-    probe is held and has produced no result yet.
+    ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``NOT_REACHED``: the
+    family reports the target as not reached and its word covers both "the probe ran and found it
+    unreachable" and "the probe has produced no result yet"; the driver cannot tell which.
+    ``PENDING``: the probe is held and has produced no result yet.
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means
-    the probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
+    probe is held and has produced no result yet. A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``verdict=None`` where it cannot tell the
-    two apart; never ``UNREACHABLE`` for a probe that may not have run.
+    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
+    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
     """
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
+    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result yet
     PENDING = "pending"  # the probe is held and has produced no result yet
 
 
@@ -156,17 +160,17 @@ class ProbeState:
     """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
 
     *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while
-    the probe has produced no result yet). ``None`` has one meaning: the family publishes no
-    verdict of its own for this probe that the driver can report as a ``ProbeVerdict``; the
-    driver never derives one from the figures (not from loss, a threshold or another figure).
-    A family that prints figures but no verdict returns them with ``verdict=None``, so a test
-    that needs a verdict fails at once instead of waiting.
+    the probe has produced no result yet). ``None`` has one meaning: the family publishes no verdict
+    of its own for this probe; the driver never derives one (not from loss, a threshold or any other
+    field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
+    test that needs a verdict fails at once instead of waiting.
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means
-    the probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
+    probe is held and has produced no result yet. A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``verdict=None`` where it cannot tell the
-    two apart; never ``UNREACHABLE`` for a probe that may not have run.
+    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
+    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
 
     *rtt_ms* and *loss_percent* are the figures the family prints for the probe; each is
     ``None`` where the family publishes none.

@@ -6177,8 +6177,9 @@ rows M44 and M50 land.
   over the same span. `UNREACHABLE` means the probe ran and found the target
   unreachable; a family whose own verdict word covers both reports
   `UNREACHABLE` only where a second documented value of the same read shows a
-  result exists, `PENDING` where it shows none, and `verdict=None` where it
-  cannot tell the two apart. No manifest row changes. Status stays
+  result exists, `PENDING` where it shows none, and the new `ProbeVerdict`
+  member `NOT_REACHED` where it cannot tell the two apart; `None` keeps its
+  one meaning (no verdict of its own). No manifest row changes. Status stays
   `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)

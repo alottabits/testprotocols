@@ -847,6 +847,7 @@ def test_probe_verdict_says_what_it_means() -> None:
     assert [(m.name, m.value) for m in ProbeVerdict] == [
         ("REACHABLE", "reachable"),
         ("UNREACHABLE", "unreachable"),
+        ("NOT_REACHED", "not_reached"),
         ("PENDING", "pending"),
     ]
     for m in ProbeVerdict:
@@ -856,8 +857,8 @@ def test_probe_verdict_says_what_it_means() -> None:
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         for phrase in (
             "``None`` has one meaning: the family publishes no verdict of its own for this"
-            " probe that the driver can report as a ``ProbeVerdict``; the driver never derives"
-            " one from the figures (not from loss, a threshold or another figure).",
+            " probe; the driver never derives one (not from loss, a threshold or any other"
+            " field).",
             "A family that prints figures but no verdict returns them with ``verdict=None``, so"
             " a test that needs a verdict fails at once instead of waiting.",
         ):
@@ -900,9 +901,17 @@ def test_probe_figures_span_and_pending_never_unreachable() -> None:
         " the probe is held and has produced no result yet. A family whose own verdict word"
         " covers both reports ``UNREACHABLE`` only where a second documented value of the same"
         " read shows a result exists, ``PENDING`` where that value shows none, and"
-        " ``verdict=None`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
-        " probe that may not have run."
+        " ``NOT_REACHED`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
+        " probe that may not have run, and never ``None`` (it does publish a verdict). A test"
+        ' that needs "the probe ran and failed" requires ``UNREACHABLE``.'
     )
+    assert (
+        "``NOT_REACHED``: the family reports the target as not reached and its word covers both"
+        ' "the probe ran and found it unreachable" and "the probe has produced no result'
+        ' yet"; the driver cannot tell which.' in _doc(ProbeVerdict)
+    )
+    for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
+        assert "that the driver can report as a ``ProbeVerdict``" not in doc
     for doc in (_doc(ProbeVerdict), _doc(ProbeState), _doc(P.get_probe_state)):
         assert verdict_rule in doc
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
