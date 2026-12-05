@@ -9,6 +9,7 @@ from testoperations.device_management import wait_for_reboot_completion
 from testprotocols.device_health import DeviceHealth
 from testprotocols.models.device_management import (
     CpuLoad,
+    CpuScope,
     EventLogEntry,
     MemoryUtilization,
     ProcessInfo,
@@ -46,7 +47,7 @@ def test_a_health_only_fake_that_never_comes_back_raises() -> None:
         def get_seconds_uptime(self) -> float:
             return 1.0
 
-        def read_cpu_load(self) -> CpuLoad:
+        def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
             return CpuLoad(None, None)
 
         def read_memory_utilization(self) -> MemoryUtilization:
@@ -76,7 +77,7 @@ def test_accepts_a_health_only_fake() -> None:
         def get_seconds_uptime(self) -> float:
             return 1.0
 
-        def read_cpu_load(self) -> CpuLoad:
+        def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
             return CpuLoad(None, None)
 
         def read_memory_utilization(self) -> MemoryUtilization:

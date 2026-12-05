@@ -6190,6 +6190,15 @@ rows M44 and M50 land.
   `queue_dropped_packets` / `_bytes` (drops in the queue). `dropped_*` is the
   family's printed total for the class only, never summed by a driver. No
   manifest row changes. Status stays `verified`.
+- **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
+  tag.** The maintainer's decision of 2026-12-05, recorded in the CPE gateway
+  design's delta of that date (the member's home, row M15 there):
+  `DeviceHealth.read_cpu_load` takes a required `scope: CpuScope`, and
+  `CpuLoad` gains `percent_scope` and `percent_window_s`. A router family
+  that prints a control-processor figure answers `CONTROL_PLANE` and refuses
+  `ALL_CPUS` unless it prints that too. The §6 sketch naming
+  `read_cpu_load()` stands above as history. No manifest row changes. Status
+  stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

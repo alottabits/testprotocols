@@ -50,14 +50,19 @@ their tags and PR history.
   publishes only the push-button start. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
 - **protocol members** `testprotocols.device_management:DeviceManagement.read_cpu_load`,
   `get_seconds_uptime`, `is_online`, `read_memory_utilization`, `read_running_processes`,
-  `read_log_entries` — `read_cpu_load` is a new mandatory member returning a `CpuLoad`; the
+  `read_log_entries`, `testprotocols.device_health:DeviceHealth.read_cpu_load` —
+  `read_cpu_load(scope: CpuScope)` is a new mandatory member returning a
+  `CpuLoad` for the scope the caller asks (`CONTROL_PLANE` or `ALL_CPUS`, refused per value
+  where the family does not publish that quantity; `ANY`, the family's figure tagged with what
+  it covers; `UNSTATED` a caller error; maintainer decision 2026-12-05); the
   other five are unchanged in name, signature and meaning and are now declared by the new
   read-only base `testprotocols.device_health:DeviceHealth`, which `DeviceManagement` extends,
   so a conformance check sees them through the base (the base's docstrings for
   `get_seconds_uptime`, `read_memory_utilization` and `read_running_processes` add that a
   closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement `read_cpu_load` (the
-  host's one-minute load average as `load_average_1m`, `percent` `None` unless the host
-  publishes a usage figure); nothing changes for the five; `get_load_avg` is unchanged.
+  host's one-minute load average as `load_average_1m` whatever the scope, `percent` `None`
+  unless the host publishes a usage figure, a scope it does not publish refused per value);
+  nothing changes for the five; `get_load_avg` is unchanged.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PR #101.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.list_images`,
   `stage_image`, `activate_image`, `rollback_image` — new mandatory members: the staged image
@@ -372,12 +377,20 @@ their tags and PR history.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
 - **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
-  load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
+  load (`percent`, `load_average_1m`, each `None` where unpublished, and the defaulted
+  `percent_scope`, a `CpuScope` set exactly when `percent` is, never `ANY`, and
+  `percent_window_s`, the window in seconds, `None` where the family states none) and the
+  firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
   letter case, compared lower-cased; any other text is a caller error, raised before a family's
   per-value refusal of a checksum. Design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
   the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
-  to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112.
+  to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112, #115.
+- **enum** `testprotocols.models:CpuScope` — defined in `testprotocols.models.device_management`:
+  what a processor-usage figure covers, asked for by `DeviceHealth.read_cpu_load` and reported
+  by `CpuLoad.percent_scope` (`CONTROL_PLANE`, `ALL_CPUS`; `ANY` request only; `UNSTATED`
+  result only). no proposal; maintainer decision 2026-12-05, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-05); PR #115.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.

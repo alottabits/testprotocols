@@ -3096,3 +3096,18 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   documented session reset; a family whose only way to make the session
   redial is an administrative down and up refuses it, and on a gateway that lever is `wan_admin` (rows M28, M29), unchanged. No
   manifest Outcome or placement changes.
+- **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
+  tag.** The maintainer's decision of 2026-12-05 (the caller asks for what it
+  can choose; the device tags what it fixes), at PR #115: `read_cpu_load` of
+  row M15 takes a required `scope: CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`,
+  `ANY` request only, `UNSTATED` result only). `CONTROL_PLANE` and `ALL_CPUS`
+  return that quantity or are refused per value before any request,
+  including where the family does not state what its figure covers; `ANY`
+  returns the family's figure tagged; `UNSTATED` is a caller error. `CpuLoad`
+  gains the defaulted `percent_scope` (set exactly when `percent` is, never
+  `ANY`) and `percent_window_s` (`None` where the family states no window).
+  `load_average_1m` is the kernel's figure whatever the scope. Why: families
+  print the figure over different scopes and windows, a control-plane-only
+  figure cannot see forwarding load, and the caller knows which quantity it
+  needs. `read_cpu_load` and `CpuLoad` are unreleased. §6 "Health" stands
+  above as history. No manifest Outcome or placement changes.

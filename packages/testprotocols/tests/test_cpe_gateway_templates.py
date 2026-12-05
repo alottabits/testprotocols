@@ -151,8 +151,72 @@ def test_device_health_split() -> None:
 def test_cpu_load_record() -> None:
     from testprotocols.models.device_management import CpuLoad
 
-    assert [f.name for f in dataclasses.fields(CpuLoad)] == ["percent", "load_average_1m"]
+    assert [f.name for f in dataclasses.fields(CpuLoad)] == [
+        "percent",
+        "load_average_1m",
+        "percent_scope",
+        "percent_window_s",
+    ]
     assert CpuLoad.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
+
+
+def test_cpu_load_scope_and_window() -> None:
+    """Maintainer decision 2026-12-05: the caller asks for the scope it can choose; the device
+    tags the window it fixes."""
+    import inspect
+
+    from _helpers import assert_str_value
+    from testprotocols.device_health import DeviceHealth
+    from testprotocols.models import CpuScope as exported
+    from testprotocols.models.device_management import CpuLoad, CpuScope
+
+    def doc(obj: object) -> str:
+        return " ".join((inspect.getdoc(obj) or "").split())
+
+    assert exported is CpuScope
+    assert [(m.name, m.value) for m in CpuScope] == [
+        ("CONTROL_PLANE", "control_plane"),
+        ("ALL_CPUS", "all_cpus"),
+        ("ANY", "any"),
+        ("UNSTATED", "unstated"),
+    ]
+    for m in CpuScope:
+        assert_str_value(m, m.value)
+    fields = {f.name: (str(f.type), f.default) for f in dataclasses.fields(CpuLoad)}
+    assert fields["percent_scope"] == ("CpuScope | None", None)
+    assert fields["percent_window_s"] == ("float | None", None)
+    assert str(inspect.signature(DeviceHealth.read_cpu_load)) == (
+        "(self, scope: 'CpuScope') -> 'CpuLoad'"
+    )
+    scope_doc = doc(CpuScope)
+    for phrase in (
+        "``CONTROL_PLANE``: the control plane or control processor (a routing engine is one).",
+        "``ALL_CPUS``: every processor of the device combined, forwarding included.",
+        "``ANY``: request only, the family's figure, whatever it covers.",
+        "``UNSTATED``: result only, the family does not state what its figure covers.",
+    ):
+        assert phrase in scope_doc, phrase
+    record = doc(CpuLoad)
+    for phrase in (
+        "*percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or"
+        " ``UNSTATED``, never ``ANY``; it is set exactly when *percent* is set.",
+        "*percent_window_s* is the window *percent* covers, in seconds; ``None`` where the"
+        ' family states none, a "current" figure with no stated window included.',
+    ):
+        assert phrase in record, phrase
+    read = doc(DeviceHealth.read_cpu_load)
+    for phrase in (
+        "``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that does"
+        " not publish it, including one that does not state what its figure covers, refuses"
+        " per value (``NotSupportedError``) before any request.",
+        "``scope=ANY`` returns the family's figure, ``percent_scope`` saying what it covers"
+        " (``UNSTATED`` where the family does not say).",
+        "``scope=UNSTATED`` is a caller error (``ValueError``).",
+        "``percent_scope`` is never ``ANY``.",
+        "``load_average_1m`` is the kernel's one-minute load average whatever the scope asked",
+        "a family that publishes neither figure raises ``NotSupportedError``",
+    ):
+        assert phrase in read, phrase
 
 
 def test_device_info_identity_properties() -> None:

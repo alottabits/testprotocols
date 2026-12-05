@@ -33,6 +33,7 @@ from testprotocols.models.cpe_gateway import (
 )
 from testprotocols.models.device_management import (
     CpuLoad,
+    CpuScope,
     EventLogEntry,
     ImageSource,
     MemoryUtilization,
@@ -344,6 +345,7 @@ __all__ = [
     # tr069
     "CpeConnectionStatus",
     "CpuLoad",
+    "CpuScope",
     # dhcp
     "DHCPTraceData",
     "DHCPV6TraceData",

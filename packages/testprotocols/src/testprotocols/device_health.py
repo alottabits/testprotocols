@@ -21,6 +21,7 @@ from typing import Protocol, runtime_checkable
 
 from testprotocols.models.device_management import (
     CpuLoad,
+    CpuScope,
     EventLogEntry,
     MemoryUtilization,
     ProcessInfo,
@@ -40,12 +41,21 @@ class DeviceHealth(Protocol):
         publishes no uptime."""
         ...
 
-    def read_cpu_load(self) -> CpuLoad:
-        """Return the device's processor load.
+    def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
+        """Return the device's processor load over *scope*.
 
-        ``percent`` is the family's processor-usage figure and ``load_average_1m`` the
-        kernel's one-minute load average, each ``None`` where the family publishes no such
-        figure; a family that publishes neither raises ``NotSupportedError``.
+        ``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that does
+        not publish it, including one that does not state what its figure covers, refuses per
+        value (``NotSupportedError``) before any request. ``scope=ANY`` returns the family's
+        figure, ``percent_scope`` saying what it covers (``UNSTATED`` where the family does not
+        say). ``scope=UNSTATED`` is a caller error (``ValueError``). ``percent_scope`` is never
+        ``ANY``. ``percent_window_s`` is the window the figure covers, ``None`` where the
+        family states none.
+
+        ``percent`` is the family's processor-usage figure; ``load_average_1m`` is the kernel's
+        one-minute load average whatever the scope asked. Each is ``None`` where the family
+        publishes no such figure; a family that publishes neither figure raises
+        ``NotSupportedError``.
         """
         ...
 
