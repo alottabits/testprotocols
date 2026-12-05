@@ -59,7 +59,11 @@ class NetworkProbe(Protocol):
         ``RoutedInterfaces.get_interface``.
 
         *vrf* is the routing instance the echo is sent in, in the vocabulary
-        of ``RouteEntry.vrf``; ``None`` is the default table.
+        of ``RouteEntry.vrf``; ``None`` means no instance is named — the
+        device's main table. The main table has no name in this contract: a
+        driver refuses the family's own name or number for it per value
+        (``NotSupportedError``) before any request, the message pointing to
+        ``None``.
 
         *dont_fragment* forbids fragmentation of the echo requests.
 

@@ -381,7 +381,8 @@ their tags and PR history.
 - **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer)`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M25, M38; PR #66.
 - **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
-  `testprotocols.models:RouteEntry.vrf` (`None`, the global table). `set_interface` writes
+  `testprotocols.models:RouteEntry.vrf` (`None`, the main table, which has no name in this
+  contract: a read never reports it by a name). `set_interface` writes
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
@@ -520,9 +521,9 @@ their tags and PR history.
   `next_hop`) — the interface's further addresses, each `"address/prefix-length"`, written as
   a set and read in no particular order, `ip_address` and `subnet` staying the primary; the
   routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
-  default table, `name` the one handle across instances and `list_static_routes` listing every
-  instance; and the name of a `ReachabilityProbe` probe the route follows, withdrawn while the
-  probe is unreachable. Migration: a driver that does not yet implement the field refuses a
+  main table (a driver refuses the family's own name or number for it per value), `name` the
+  one handle across instances and `list_static_routes` listing every instance; and the name
+  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe is unreachable. Migration: a driver that does not yet implement the field refuses a
   non-default value per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined

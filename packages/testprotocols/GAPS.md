@@ -853,11 +853,13 @@ unchanged (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
 landed on one member or record each: P5, `NetworkProbe.icmp_can_reach(vrf=)`, the instance an
 echo is sent in; P7, `StaticRoute.vrf`, the instance a static route is written in, with `name`
 the one handle across instances and `list_static_routes` listing every instance. Both use the
-vocabulary of `RouteEntry.vrf`, `None` the default table, and neither creates an instance.
+vocabulary of `RouteEntry.vrf`, `None` the main table, and neither creates an instance.
 P12 adds a third, `ProbeConfig.vrf`, the instance a configured `ReachabilityProbe` probe runs
 in, in the same vocabulary. The `vrf` selector on the reads and the instance fields on
 `RoutedInterfaces` and `Ospf` still wait for this entry's trigger
-(`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7, P12).
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7, P12). The main table has no
+name in this vocabulary (maintainer decision 2026-12-05): a driver refuses the family's own
+name or number for it per value, and a read reports it as `None`.
 
 ---
 

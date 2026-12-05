@@ -84,8 +84,11 @@ class ProbeConfig:
     probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
     An *interval_s* below 1 or a negative *timeout_ms* is a caller error (``ValueError``) on a
     write; a *timeout_ms* of 0 is a value, refused per value where the family cannot set it.
-    *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``,
-    ``None`` the default table.
+    *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``;
+    ``None`` means no instance is named — the device's main table. The main table has no name
+    in this contract: a driver refuses the family's own name or number for it per value
+    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
+    the main table as ``None``, never by a name.
     """
 
     name: str  # the key
@@ -93,7 +96,7 @@ class ProbeConfig:
     source: str | None = None  # a source address the device holds
     interval_s: int = 60
     timeout_ms: int | None = None
-    vrf: str | None = None  # the routing instance; None = the default table
+    vrf: str | None = None  # the routing instance; None = the main table
 
 
 @dataclass(frozen=True)

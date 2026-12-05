@@ -353,7 +353,6 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
     route = _doc(StaticRoute)
     for phrase in (
         "``RouteEntry.vrf``",
-        "``None`` is the default table",
         "this member does not create it",
         "A family that cannot write a route into an instance refuses a non-``None`` ``vrf``",
         "``name`` stays the one handle across instances",
@@ -406,6 +405,40 @@ def test_p6_p7_p12_member_sentences() -> None:
     assert "the routes of every instance, each tagged with its ``vrf``" in _doc(
         StaticRoutes.list_static_routes
     )
+
+
+def test_vrf_main_table_is_none_only() -> None:
+    from testprotocols.models.router import ProbeConfig
+    from testprotocols.models.sdwan_appliance import StaticRoute
+    from testprotocols.models.wan_edge import RouteEntry
+    from testprotocols.network_probe import NetworkProbe
+
+    # Maintainer decision 2026-12-05: the main routing table has no name in this contract.
+    named = "``None`` means no instance is named — the device's main table"
+    no_name = "The main table has no name in this contract"
+    read = "a read reports the main table as ``None``, never by a name"
+    writes = {
+        "StaticRoute": (_doc(StaticRoute), "before any write"),
+        "ProbeConfig": (_doc(ProbeConfig), "before any write"),
+        "icmp_can_reach": (_doc(NetworkProbe.icmp_can_reach), "before any request"),
+    }
+    for name, (doc, before) in writes.items():
+        refusal = (
+            "a driver refuses the family's own name or number for it per value"
+            f" (``NotSupportedError``) {before}, the message pointing to ``None``"
+        )
+        for phrase in (named, no_name, refusal):
+            assert phrase in doc, (name, phrase)
+    reads = {
+        "StaticRoute": _doc(StaticRoute),
+        "ProbeConfig": _doc(ProbeConfig),
+        "RouteEntry": _doc(RouteEntry),
+    }
+    for name, doc in reads.items():
+        assert read in doc, name
+    assert named in reads["RouteEntry"] and no_name in reads["RouteEntry"]
+    for name, doc in [*((n, d) for n, (d, _) in writes.items()), *reads.items()]:
+        assert "default table" not in doc and "global table" not in doc, name
 
 
 def test_p8_group_status() -> None:

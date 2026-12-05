@@ -860,7 +860,11 @@ class StaticRoute:
     metrics/administrative distance, and per-route advertise flags grow on evidence.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
-    ``None`` is the default table. The instance must exist: this member does not create it.
+    ``None`` means no instance is named — the device's main table. The main table has no name
+    in this contract: a driver refuses the family's own name or number for it per value
+    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
+    the main table as ``None``, never by a name. The instance must exist: this member does not
+    create it.
     A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
     value. ``name`` stays the one handle across instances (``StaticRoutes``). A family that
     numbers its instances reports instance 0 as ``None``.
