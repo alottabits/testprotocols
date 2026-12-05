@@ -45,6 +45,8 @@ class NetworkProbe(Protocol):
         destination.
 
         *size* is the length of the IP packet in bytes, header included.
+        A *size* too small to hold the IP and ICMP echo headers (below 28
+        for IPv4) is a caller error (``ValueError``).
         ``size`` has one meaning: a driver converts it to the form its plane
         takes, and marks the conversion ``inferred:`` where the vendor does
         not state the plane's size semantics. A family whose reference states

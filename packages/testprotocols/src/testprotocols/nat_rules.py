@@ -107,6 +107,13 @@ class NatRules(Protocol):
 
         Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
 
+        On a device whose outbound translation is a setting of each uplink rather than a table of
+        rules, the list is that setting: an uplink no rule names does not translate, the empty
+        list turns translation off on every uplink, and a device that cannot turn it off on an
+        uplink refuses per value, naming the uplink. On a device whose outbound translation is a
+        table of rules, the list is the rules this member manages, and the empty list removes
+        them all.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found outbound rule list where the family commits atomically, otherwise the
         steps applied before the rejection.
@@ -115,6 +122,15 @@ class NatRules(Protocol):
 
     def get_outbound_rules(self) -> list[OutboundNatRule]:
         """Return the outbound source-NAT rules, one per uplink, in no particular order.
+
+        On a device whose outbound translation is a setting of each uplink, the list is the
+        device's translation state per uplink: an uplink that translates by default reads as a
+        rule although no rule was written, the empty list means no uplink translates, and a state
+        the driver cannot read raises instead of reading as an empty list.
+
+        On a device whose outbound translation is a table of rules, the list is the rules this
+        member manages: translation the device holds in another form is not listed, and the
+        empty list means the driver holds no rule, not that no uplink translates.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.

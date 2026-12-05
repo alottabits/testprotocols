@@ -200,8 +200,11 @@ class OspfNeighborStatus:
 
     *state* is the neighbour state alone, without a designated-router role.
     *uptime_seconds* is ``None`` while the adjacency is not established, and where the
-    family prints no such time. *address* and *interface* are each ``None`` where the
-    family does not print them.
+    family prints no such time. It is the time since the adjacency was last established: a
+    time the family prints from another start (an earlier state of the same adjacency, such
+    as two-way for a ``FULL`` neighbour) is not this time, and the driver leaves the field
+    ``None``. *address* and *interface* are each ``None`` where the family does not print
+    them.
     """
 
     router_id: str

@@ -941,7 +941,9 @@ class BgpPeerStatus:
     ``uptime_seconds`` is the time since the session last reached ``ESTABLISHED``:
     ``None`` while it is not established, and where the family prints no such time. A
     family whose column also runs while the session is down is reported only for an
-    established session.
+    established session. A time the family prints for another span (the age of the
+    transport connection the session runs on) is not this time: the driver leaves the
+    field ``None``.
     """
 
     peer_ip: str

@@ -70,6 +70,8 @@ class ProbeConfig:
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
     source address the device holds, in address form only. *interval_s* is the time between
     probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
+    An *interval_s* below 1 or a negative *timeout_ms* is a caller error (``ValueError``) on a
+    write; a *timeout_ms* of 0 is a value, refused per value where the family cannot set it.
     *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``,
     ``None`` the default table.
     """
@@ -208,8 +210,9 @@ class CellularState:
 
     Every field is ``None`` where the family, or the technology in use, reports none. *operator*
     is the network's name, ``None`` where the family prints digits only; *plmn* is the network's
-    MCC and MNC digits, ``None`` where it prints a name only. *technology* is that of the data
-    session. *nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone
+    MCC and MNC digits, ``None`` where it prints a name only. *plmn* is the MCC followed by the
+    MNC, digits only with no separator. *technology* is that of the data session.
+    *nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone
     (an LTE anchor with NR data); it is ``None`` where *technology* is not ``NR``, and where the
     family does not publish the mode in a read. A configured mode setting is not a read of the
     mode: the driver does not derive the field from it. *sinr_db* is what some families label

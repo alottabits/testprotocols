@@ -28,9 +28,11 @@ class WanSession(Protocol):
 
         On a gateway *name* is the connection's name (``WanConnectionConfig.name``); on a
         router it is the PPP-negotiated interface as ``RoutedInterfaces`` lists it. A status
-        the family prints in its own words is mapped onto ``WanStatus``. Where the session
-        read prints no address, the driver fills ``ipv4_address`` from the interface's own
-        address read, so the rule of ``WanConnectionState`` holds on both. ``dns_servers``
+        the family prints in its own words is mapped onto ``WanStatus``. A printed status the
+        driver cannot map raises rather than being reported as another status, and a session
+        that is up while its interface holds no address yet reads ``CONNECTING``. Where the
+        session read prints no address, the driver fills ``ipv4_address`` from the interface's
+        own address read, so the rule of ``WanConnectionState`` holds on both. ``dns_servers``
         are the resolvers the session supplies, not the forwarder's configured upstreams
         (``dns_forwarder.get_upstreams``), and the list is empty where the family prints
         none; ``uptime_s`` is ``None`` where the family prints no session uptime.

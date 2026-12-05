@@ -5439,9 +5439,9 @@ M12, M43, M44, M45, M50 and M51 to their tiers; each Outcome names the item
 that landed it, and each `GAPS.md` entry is closed under Implemented or
 narrowed to what is left out. M45 is `WanSession`, which carries the PPPoE
 session reset in place of `PppSession`, with no session configuration on the
-router (P20). The tier rows M44 and M50 land only if the router reference
-drivers implement `DslWan.get_dsl_state` on at least five of the eight
-families (review condition C6); otherwise they return to `tier-staged`.
+router (P20). Review condition C6 is met: the router reference drivers
+implement `DslWan.get_dsl_state` on five of the eight families, so the tier
+rows M44 and M50 land.
 
 ## Review record
 

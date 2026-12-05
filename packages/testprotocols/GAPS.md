@@ -1138,7 +1138,7 @@ record (2026-10-24)", findings).
   `inside_address` always the inside host; no clear of the table or of any counter (proposal
   "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
 
-- **2026-09-28 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
+- **2026-12-04 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
   fired — the approved managed-router request, intent I9, and its proposal. Landed as
   `GatewayRedundancy.get_group_status(group_id) -> RedundancyGroupStatus` (`state`, a
   `RedundancyState`; `active_address`, the interface address of the member active now, `None`
@@ -1167,7 +1167,7 @@ record (2026-10-24)", findings).
   established, `None` where the family prints no time for that association. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P10.
 
-- **2026-09-28 — `ReachabilityProbe` (configured probe + result series)** (deferred
+- **2026-12-04 — `ReachabilityProbe` (configured probe + result series)** (deferred
   2026-09-28): trigger fired — the approved managed-router request, intent I25, and its
   proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
   `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
@@ -1180,7 +1180,7 @@ record (2026-10-24)", findings).
   follows a probe (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
 
-- **2026-09-28 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger fired —
+- **2026-12-04 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger fired —
   the approved managed-router request, intent I24, and its proposal. Landed as the capability
   `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
   (`collector_address`; `collector_port`, required; `protocol`; `interfaces`, whose received
@@ -1190,14 +1190,14 @@ record (2026-10-24)", findings).
   decodes what it captures. sFlow is not a member, and there is no flow-cache read (proposal
   "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
 
-- **2026-09-28 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
+- **2026-12-04 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
   trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
   the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
   (`auto_negotiate`; `speed_mbps`; `duplex`, full or half, `None` = not restricted), keyed by
   the port name `PortStatus` lists. The read is the configured setting; the negotiated result
   stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
 
-- **2026-09-28 — control-plane protection: the counters read** (deferred 2026-09-28): trigger
+- **2026-12-04 — control-plane protection: the counters read** (deferred 2026-09-28): trigger
   fired — the approved managed-router request, intent I15, and its proposal. Landed as the
   capability `ControlPlaneProtection` (`get_control_plane_counters`, read only) over
   `ControlPlaneClassCounters` (`class_name`, the device's own word; `passed_packets` and
@@ -1205,7 +1205,7 @@ record (2026-10-24)", findings).
   `[]`. The write of a control-plane limit stays open in the entry below. Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P15.
 
-- **2026-09-28 — management-plane posture: the service states** (deferred 2026-09-28): trigger
+- **2026-12-04 — management-plane posture: the service states** (deferred 2026-09-28): trigger
   fired — the approved managed-router request, intent I14, and its proposal. Landed as the
   capability `ManagementServices` (`list_services`, read only) over `ManagementServiceState`
   (`service`; `enabled`, `True` when the device accepts the service on at least one interface
@@ -1215,7 +1215,7 @@ record (2026-10-24)", findings).
   open in the entry below; the write of a service's state is its own entry (2026-12-04).
   Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P16.
 
-- **2026-09-28 — SNMP-agent configuration: the communities** (deferred 2026-09-28): trigger
+- **2026-12-04 — SNMP-agent configuration: the communities** (deferred 2026-09-28): trigger
   fired — the approved managed-router request, intent I17, and its proposal. Landed as the
   capability `SnmpAgent` (`set_communities`, which replaces the list, / `get_communities`) over
   `SnmpCommunity` (`name`, the community string, required on a write and `None` on every read;
@@ -1225,7 +1225,7 @@ record (2026-10-24)", findings).
   object. Version 3 users and the interface operational-state read stay open in the entry
   below. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P17.
 
-- **2026-09-28 — `PppSession` (tier capability), with 2026-09-29 `PppRouterDevice` (PPP/PPPoE
+- **2026-12-04 — `PppSession` (tier capability), with 2026-09-29 `PppRouterDevice` (PPP/PPPoE
   tier)** (deferred 2026-09-28 and 2026-09-29): trigger fired — the approved managed-router
   request, intent I2, and its proposal. The design note is reversed: there is no `PppSession`.
   The read and the reset of a session were split off the CPE gateway's `WanConnection` into
@@ -1236,7 +1236,7 @@ record (2026-10-24)", findings).
   not registered. No session configuration on a router (proposal "Out of scope"). Proposal:
   `docs/proposals/2026-12-04-managed-router-scope.md`, P20.
 
-- **2026-09-28 — `CellularRouterDevice` (cellular tier) and `CellularWan` (tier capability):
+- **2026-12-04 — `CellularRouterDevice` (cellular tier) and `CellularWan` (tier capability):
   the read** (deferred 2026-09-28): trigger fired — the approved managed-router request,
   intents I22 and I23, and its proposal. Landed as the capability `CellularWan`
   (`get_cellular_state`, read only, keyed by the cellular data interface `RoutedInterfaces`
@@ -1247,17 +1247,16 @@ record (2026-10-24)", findings).
   (`cellular_wan: CellularWan`), not registered. The writes stay open in the entries below.
   Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P18.
 
-- **2026-09-29 — `DslRouterDevice` (xDSL tier) and 2026-09-28 `DslWan` (tier capability):
+- **2026-12-04 — `DslRouterDevice` (xDSL tier) and 2026-09-28 `DslWan` (tier capability):
   the read** (deferred 2026-09-29 and 2026-09-28): trigger fired — its proposal; the tier
   stands on the evidence bar (a majority of the reviewed families), not on the request.
   Landed as the capability `DslWan` (`get_dsl_state`, read only, keyed by the family's own
   name for the line) over `DslLineState` (`state`, a `DslLineStatus`; `mode`, the trained
   standard in the family's own word; rates and noise margins, the rates `None` unless the line
   is up), and as the tier `DslRouterDevice` (`dsl_wan: DslWan`), not registered. The writes
-  stay open in the entries below. The tier ships only if the router reference drivers implement
-  `get_dsl_state` on at least five of the eight families (review condition C6); otherwise this
-  entry is withdrawn, the tier stays `tier-staged`, and the two entries below return to their
-  earlier text. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P19.
+  stay open in the entries below. Review condition C6 is met: the router reference drivers
+  implement `get_dsl_state` on five of the eight families, so the tier ships. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P19.
 
 ---
 
