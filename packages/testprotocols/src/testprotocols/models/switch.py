@@ -447,18 +447,28 @@ class NtpServer:
 
 
 class NtpSyncStatus(StrEnum):
-    """Whether the device's clock follows an NTP server."""
+    """Whether the device's clock follows an NTP server; one meaning per member.
 
-    SYNCHRONISED = "synchronised"
-    UNSYNCHRONISED = "unsynchronised"
-    DISABLED = "disabled"
+    ``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it).
+    ``UNSYNCHRONISED``: NTP is on and at least one server is configured, and the clock follows
+    none (none reachable yet, none selected, or the device says it runs on its local clock).
+    ``DISABLED``: NTP is off, or no server is configured. It never means "configured but none
+    reachable yet". ``UNKNOWN``: the device printed a status word the driver does not
+    recognise; it is reported, never raised and never mapped to another member.
+    """
+
+    SYNCHRONISED = "synchronised"  # the clock follows a server
+    UNSYNCHRONISED = "unsynchronised"  # on and configured, following none
+    DISABLED = "disabled"  # off, or no server configured
+    UNKNOWN = "unknown"  # a status word the driver does not recognise
 
 
 @dataclass(frozen=True)
 class NtpSyncState:
-    """The clock's synchronisation state beside the server list. *server* is the peer the
-    clock follows, ``None`` while it follows none; *offset_ms* is ``None`` where the family
-    publishes no such figure."""
+    """The clock's synchronisation state beside the server list. *status* is an
+    ``NtpSyncStatus``; *server* is the peer the clock follows, set when *status* is
+    ``SYNCHRONISED`` and ``None`` while the clock follows none; *offset_ms* is ``None`` where
+    the family publishes no such figure."""
 
     status: NtpSyncStatus
     server: str | None

@@ -280,12 +280,50 @@ def test_ntp_sync_state_extension() -> None:
     from testprotocols.ntp_config import NtpConfig
 
     assert protocol_attrs(NtpConfig) == {"set_ntp_servers", "get_ntp_servers", "get_sync_state"}
-    assert [m.name for m in NtpSyncStatus] == ["SYNCHRONISED", "UNSYNCHRONISED", "DISABLED"]
+    assert [m.name for m in NtpSyncStatus] == [
+        "SYNCHRONISED",
+        "UNSYNCHRONISED",
+        "DISABLED",
+        "UNKNOWN",
+    ]
     assert [f.name for f in dataclasses.fields(NtpSyncState)] == [
         "status",
         "server",
         "offset_ms",
     ]
+
+
+def test_ntp_sync_status_one_meaning_per_member() -> None:
+    """Maintainer decision 2026-12-05: one meaning per member, plus ``UNKNOWN``."""
+    from _helpers import assert_str_value
+    from testprotocols.models.switch import NtpSyncState, NtpSyncStatus
+    from testprotocols.ntp_config import NtpConfig
+
+    def doc(obj: object) -> str:
+        return " ".join((inspect.getdoc(obj) or "").split())
+
+    for m in NtpSyncStatus:
+        assert_str_value(m, m.name.lower())
+    status = doc(NtpSyncStatus)
+    for phrase in (
+        "``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it).",
+        "``UNSYNCHRONISED``: NTP is on and at least one server is configured, and the clock"
+        " follows none (none reachable yet, none selected, or the device says it runs on its"
+        " local clock).",
+        '``DISABLED``: NTP is off, or no server is configured. It never means "configured but'
+        ' none reachable yet".',
+        "``UNKNOWN``: the device printed a status word the driver does not recognise; it is"
+        " reported, never raised and never mapped to another member.",
+    ):
+        assert phrase in status, phrase
+    read = doc(NtpConfig.get_sync_state)
+    for phrase in (
+        "``status`` is an ``NtpSyncStatus``, each member with the one meaning its docstring gives",
+        "a status word the driver does not recognise is ``UNKNOWN``, never raised and never"
+        " mapped to another member; a reply that carries no status at all raises.",
+    ):
+        assert phrase in read, phrase
+    assert "``SYNCHRONISED``" in doc(NtpSyncState)
 
 
 def test_wps_cancel_and_state() -> None:

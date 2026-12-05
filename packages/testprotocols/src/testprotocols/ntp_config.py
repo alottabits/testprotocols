@@ -35,8 +35,11 @@ class NtpConfig(Protocol):
     def get_sync_state(self) -> NtpSyncState:
         """Return the clock's synchronisation state, the effect of the server list.
 
+        ``status`` is an ``NtpSyncStatus``, each member with the one meaning its docstring
+        gives: a status word the driver does not recognise is ``UNKNOWN``, never raised and
+        never mapped to another member; a reply that carries no status at all raises.
         ``server`` is the peer the clock follows; ``offset_ms`` is ``None`` where the family
-        publishes no such figure. Raises ``NotSupportedError`` where the
-        family publishes no synchronisation state at all.
+        publishes no such figure. Raises ``NotSupportedError`` where the family publishes no
+        synchronisation state at all.
         """
         ...

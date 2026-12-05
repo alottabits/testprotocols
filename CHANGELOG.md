@@ -41,9 +41,11 @@ their tags and PR history.
   mandatory members: the CPE's own ACS configuration as an `AcsConfig`, the passwords `None` on
   every read. Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
-  member: the clock's synchronisation state as an `NtpSyncState`. Migration: implement it,
+  member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
+  does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
+  raises. Migration: implement it,
   raising `NotSupportedError` where the device publishes no synchronisation state. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23;
-  PR #101.
+  PRs #101, #115.
 - **protocol members** `testprotocols.wifi_onboarding:WifiOnboarding.cancel_wps`,
   `get_wps_state` — new mandatory members: close the open WPS window, read the session state as
   a `WpsState`. Migration: implement both, raising `NotSupportedError` where the device
@@ -392,8 +394,12 @@ their tags and PR history.
   result only). no proposal; maintainer decision 2026-12-05, design
   `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-05); PR #115.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
-  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.
+  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
+  per status: `SYNCHRONISED` the clock follows a server; `UNSYNCHRONISED` NTP on with a server
+  configured, following none; `DISABLED` NTP off or no server configured, never "configured
+  but none reachable yet"; `UNKNOWN` a status word the driver does not recognise (maintainer
+  decision 2026-12-05).
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113, #115.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS

@@ -3111,3 +3111,19 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   figure cannot see forwarding load, and the caller knows which quantity it
   needs. `read_cpu_load` and `CpuLoad` are unreleased. §6 "Health" stands
   above as history. No manifest Outcome or placement changes.
+- **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
+  `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
+  `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,
+  and each member has one meaning. `SYNCHRONISED`: the clock follows a server
+  (`NtpSyncState.server` names it). `UNSYNCHRONISED`: NTP is on with at least
+  one server configured and the clock follows none (none reachable yet, none
+  selected, or the device says it runs on its local clock). `DISABLED`: NTP
+  is off or no server is configured, never "configured but none reachable
+  yet". `UNKNOWN`: a status word the driver does not recognise, reported,
+  never raised and never mapped to another member; a reply with no status
+  raises. Why: one family reported `DISABLED` for a client configured with no
+  server reachable yet, and another mapped every unrecognised word to
+  `UNSYNCHRONISED`. The per-family `get_sync_state` notes that map "anything
+  else" to `UNSYNCHRONISED` are superseded: a word outside the listed set
+  reads `UNKNOWN`. `NtpSyncStatus` is unreleased. No manifest Outcome or
+  placement changes.

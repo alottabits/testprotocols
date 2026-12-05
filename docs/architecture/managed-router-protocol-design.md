@@ -6199,6 +6199,14 @@ rows M44 and M50 land.
   `ALL_CPUS` unless it prints that too. The §6 sketch naming
   `read_cpu_load()` stands above as history. No manifest row changes. Status
   stays `verified`.
+- **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
+  `UNKNOWN`.** The maintainer's decision of 2026-12-05, recorded in the CPE
+  gateway design's delta of that date (the type's home, row M23 there):
+  `DISABLED` means NTP off or no server configured, never configured with no
+  server reachable yet, which is `UNSYNCHRONISED`; a status word the driver
+  does not recognise is the new last member `UNKNOWN`, never raised and never
+  mapped to another member. The per-family `get_sync_state` notes above read
+  under these meanings. No manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
