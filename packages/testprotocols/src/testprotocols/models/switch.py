@@ -466,9 +466,9 @@ class NtpSyncStatus(StrEnum):
 @dataclass(frozen=True)
 class NtpSyncState:
     """The clock's synchronisation state beside the server list. *status* is an
-    ``NtpSyncStatus``; *server* is the peer the clock follows, set when *status* is
-    ``SYNCHRONISED`` and ``None`` while the clock follows none; *offset_ms* is ``None`` where
-    the family publishes no such figure."""
+    ``NtpSyncStatus``; *server* is the peer the clock follows, set exactly when *status* is
+    ``SYNCHRONISED`` and ``None`` otherwise; *offset_ms* is ``None`` where the family publishes
+    no such figure."""
 
     status: NtpSyncStatus
     server: str | None

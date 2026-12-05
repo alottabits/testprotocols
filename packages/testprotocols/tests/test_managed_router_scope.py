@@ -402,7 +402,7 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         "A family that cannot write a route into an instance refuses a non-``None`` ``vrf``",
         "reports instance 0 as ``None``",
         "the name of a ``ReachabilityProbe`` probe the route follows",
-        "withdrawn while that probe is unreachable, and installed otherwise",
+        "withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE``",
         "read through ``RoutingRead``",
         "the field does not create it",
         "whether the route is installed is the family's; each driver records it in a"
@@ -726,6 +726,7 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert sig.parameters["peer"].annotation == "str"
     assert sig.return_annotation == "None"
     record, lever = _doc(VpnPeerStatus), _doc(SiteToSiteVpnWhiteBox.reset_tunnel)
+    assert "The tunnel is torn down and it re-establishes on its own." in lever  # review M7
     assert "a driver never computes an uptime" in record
     assert "the tunnel was last established" not in record
     assert "``None`` where the family prints no time for that association" in record
@@ -901,7 +902,22 @@ def test_probe_verdict_says_what_it_means() -> None:
         assert "no result yet" not in doc or "``ProbeVerdict.PENDING``" in doc
         assert "*reachable*" not in doc and "``reachable``" not in doc
     route = _doc(StaticRoute)
-    assert "While the probe's verdict is ``ProbeVerdict.PENDING`` (no result yet)" in route
+    # Review I3: NOT_REACHED is carried into the route binding.
+    assert (
+        "The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or"
+        " ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``"
+    ) in route
+    assert (
+        "While the verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict"
+        " (``None``), whether the route is installed is the family's; each driver records it in"
+        " a ``lossy:`` line with its source"
+    ) in route
+    assert "unreachable, and installed otherwise" not in route
+    for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
+        assert (
+            "(``ProbeVerdict.PENDING`` while the probe has produced no result yet, where the"
+            " family's read shows that; see ``ProbeVerdict.NOT_REACHED``)"
+        ) in doc
 
 
 def test_probe_figures_span_and_pending_never_unreachable() -> None:

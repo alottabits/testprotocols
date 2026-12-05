@@ -176,9 +176,10 @@ class ProbeSpan(StrEnum):
 class ProbeState:
     """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
 
-    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while
-    the probe has produced no result yet). ``None`` has one meaning: the family publishes no verdict
-    of its own for this probe; the driver never derives one (not from loss, a threshold or any other
+    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while the
+    probe has produced no result yet, where the family's read shows that; see
+    ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of its
+    own for this probe; the driver never derives one (not from loss, a threshold or any other
     field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
     test that needs a verdict fails at once instead of waiting.
 

@@ -1343,13 +1343,15 @@ shared queue and says where drops happened); its Outcome is recorded in Design d
 (2026-12-05).
 
 *Amended 2026-12-05*: P10 was reshaped at the implementation PR (the uptime defined by the
-association, with a start indicator; the reset tears down that association); its Outcome is recorded in Design delta (2026-12-05).
+association, with a start indicator; the reset tears down that association); its Outcome is
+recorded in Design delta (2026-12-05).
 
 *Amended 2026-12-05*: P12 was reshaped at the implementation PR (`ProbeState.verdict` over
 `ProbeVerdict`); its Outcome is recorded in Design delta (2026-12-05).
 
 *Amended 2026-12-05*: P20 was reshaped at the implementation PR (`WanStatus.UNKNOWN` for an
-unrecognised status word; `reset_session` a documented session reset only); its Outcome is recorded in Design delta (2026-12-05).
+unrecognised status word; `reset_session` a documented session reset only); its Outcome is
+recorded in Design delta (2026-12-05).
 
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
@@ -1574,9 +1576,12 @@ Two imprecisions, both notes:
 ## Design delta (2026-12-05)
 
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
-the review"). It changes the signatures and models of P1, P3, P4, P7, P9, P10, P12 and P20 only;
-no other item changes, and the sections above stand as records and are not edited, except the
+the review"). It changes the signatures and models of P1, P3, P4, P7, P9, P10, P12 and P20
+only; no other item changes, and the sections above stand as records and are not edited, except the
 dated pointers to this section under P1, P3, P4, P7, P9, P10, P12 and P20 and under Outcome.
+Records only, no signature or model change: the implementation PR also adds caller-error
+(`ValueError`) and `KeyError` sentences to members of P12 and P13, under the driver-facing
+rules of `docs/archetypes/README.md`.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
@@ -1628,6 +1633,21 @@ Verification of both items; `uptime_seconds` keeps its name, type, position and 
 is `None` while the adjacency or session is not established and where the family prints no
 up time.
 
+**Why (P7).** Devices key a static route by its instance and its prefix; a name is a label.
+Uniqueness of the name across the whole device was a constraint of this contract only, and on
+a family whose route name is the prefix it refused the same prefix in a second instance, which
+is what instances are for. The maintainer chose to be specific: a route is identified by its
+name and its instance (2026-12-05).
+
+**P7 *Affected*, as now read.** `remove_static_route` is a released member: every
+`StaticRoutes` driver adds the defaulted `vrf` parameter (CHANGELOG, *Breaking for driver
+authors*); a caller of the released form is unaffected and removes from the main table. A
+driver that refused a name or prefix held in another instance accepts it as another route.
+
+**What stands (P7).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`StaticRoute`'s fields, their order and defaults; the instance must exist and is not created;
+a family that cannot write a route into an instance refuses a non-`None` `vrf` per value.
+
 **Why (P9).** Rules that share a queue read one counter, and the record gave no sign of it,
 so a test asserting on one class read every class's traffic in that queue. One driver summed
 the rule's own limiter drops with the shared queue drops into `dropped_*`, a figure that was
@@ -1661,6 +1681,23 @@ whose per-peer reset clears only the data associations refuses `reset_tunnel`.
 `reset_tunnel(peer)`'s signature, the per-peer and `KeyError` sentences; `uptime_seconds` keeps its name, type, position and
 default, and a driver never computes an uptime.
 
+**Why (P12).** `None` had to carry both "no result yet" and "no verdict published", so a
+family that prints a probe's figures but no verdict of its own could not report them: it
+refused the whole read, or a test would wait on a `None` that never changes. With a pending
+member, `None` keeps one meaning and the figures stay readable (2026-12-05). The figures
+covered four different spans across families, so a threshold assertion after an impairment
+was timing-dependent per family; and two families reported a probe as unreachable before it
+had run (2026-12-05).
+
+**P12 *Affected*, as now read.** `ProbeState` is unreleased: a driver fills `verdict` from the
+family's own verdict, `PENDING` before the first result, and `None` with the figures where the
+family publishes no verdict, and `NOT_REACHED` where the family's word cannot tell a probe
+that has not run from an unreachable target; it fills `figures_span` beside any figure it reports.
+
+**What stands (P12).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`ProbeConfig`, the members of `ReachabilityProbe`, `rtt_ms` and `loss_percent`, and the record
+not reusing `PathMetrics`.
+
 **Why (P20).** A status word the driver did not recognise raised on a router and was not
 addressed on a gateway, so one read had two behaviours, and a raise hid the device's state
 from the test. The maintainer chose a value that carries its meaning: the word is reported as
@@ -1683,35 +1720,3 @@ one writer, `RoutedInterfaces.set_interface` (2026-12-05).
 **What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
 Verification; `WanSession`'s split from `WanConnection`, both signatures and
 `WanConnectionState`.
-
-**Why (P7).** Devices key a static route by its instance and its prefix; a name is a label.
-Uniqueness of the name across the whole device was a constraint of this contract only, and on
-a family whose route name is the prefix it refused the same prefix in a second instance, which
-is what instances are for. The maintainer chose to be specific: a route is identified by its
-name and its instance (2026-12-05).
-
-**P7 *Affected*, as now read.** `remove_static_route` is a released member: every
-`StaticRoutes` driver adds the defaulted `vrf` parameter (CHANGELOG, *Breaking for driver
-authors*); a caller of the released form is unaffected and removes from the main table. A
-driver that refused a name or prefix held in another instance accepts it as another route.
-
-**What stands (P7).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
-`StaticRoute`'s fields, their order and defaults; the instance must exist and is not created;
-a family that cannot write a route into an instance refuses a non-`None` `vrf` per value.
-
-**Why (P12).** `None` had to carry both "no result yet" and "no verdict published", so a
-family that prints a probe's figures but no verdict of its own could not report them: it
-refused the whole read, or a test would wait on a `None` that never changes. With a pending
-member, `None` keeps one meaning and the figures stay readable (2026-12-05). The figures
-covered four different spans across families, so a threshold assertion after an impairment
-was timing-dependent per family; and two families reported a probe as unreachable before it
-had run (2026-12-05).
-
-**P12 *Affected*, as now read.** `ProbeState` is unreleased: a driver fills `verdict` from the
-family's own verdict, `PENDING` before the first result, and `None` with the figures where the
-family publishes no verdict, and `NOT_REACHED` where the family's word cannot tell a probe
-that has not run from an unreachable target; it fills `figures_span` beside any figure it reports.
-
-**What stands (P12).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
-`ProbeConfig`, the members of `ReachabilityProbe`, `rtt_ms` and `loss_percent`, and the record
-not reusing `PathMetrics`.

@@ -288,7 +288,8 @@ their tags and PR history.
   instance (`None` the main table; a `vrf` the device does not hold raises `KeyError`), leaving
   routes of that name in other instances untouched. `add_static_route` updates in place only a
   route of that name in `route.vrf`. A caller of the released form is unaffected and removes
-  from the main table. Migration: add the parameter, and raise `NotSupportedError` for a
+  from the main table. A released driver still passes `isinstance`, but a call passing `vrf`
+  to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
   non-`None` value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
@@ -566,7 +567,8 @@ their tags and PR history.
   main table (a driver refuses the family's own name or number for it per value), the route
   identified by its name within that instance and `list_static_routes` listing every
   instance, `(vrf, name)` unique; and the name
-  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe is unreachable;
+  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING` or `None` (a `lossy:` line);
   a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
   non-default value per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.

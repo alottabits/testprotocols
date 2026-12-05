@@ -184,7 +184,7 @@ prints no time for that association), beside
 cloud-managed appliance publishes it, so a `SiteToSiteVpn` member would leave every appliance
 driver permanently unsupported.
 **Drivers expected to satisfy:** managed-router drivers on families with a per-peer reset
-(seven of the eight reviewed); appliances with a console.
+of the key-exchange association; appliances with a console.
 **Drivers expected NOT to satisfy:** dashboard-only appliances; families that can only reset
 every peer at once.
 

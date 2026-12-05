@@ -190,7 +190,7 @@ def test_cpu_load_scope_and_window() -> None:
     )
     scope_doc = doc(CpuScope)
     for phrase in (
-        "``CONTROL_PLANE``: the control plane or control processor (a routing engine is one).",
+        "``CONTROL_PLANE``: the control plane or control processor.",
         "``ALL_CPUS``: every processor of the device combined, forwarding included.",
         "``ANY``: request only, the family's figure, whatever it covers.",
         "``UNSTATED``: result only, the family does not state what its figure covers.",
@@ -201,9 +201,11 @@ def test_cpu_load_scope_and_window() -> None:
         "*percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or"
         " ``UNSTATED``, never ``ANY``; it is set exactly when *percent* is set.",
         "*percent_window_s* is the window *percent* covers, in seconds; ``None`` where the"
-        ' family states none, a "current" figure with no stated window included.',
+        ' family states none, a "current" figure with no stated window included',
     ):
         assert phrase in record, phrase
+    assert "and ``None`` when *percent* is ``None``" in record  # review M4
+    assert "routing engine" not in doc(CpuScope)  # review M5
     read = doc(DeviceHealth.read_cpu_load)
     for phrase in (
         "``scope=CONTROL_PLANE`` or ``scope=ALL_CPUS`` returns that quantity; a family that does"
@@ -323,7 +325,10 @@ def test_ntp_sync_status_one_meaning_per_member() -> None:
         " mapped to another member; a reply that carries no status at all raises.",
     ):
         assert phrase in read, phrase
-    assert "``SYNCHRONISED``" in doc(NtpSyncState)
+    assert (
+        "*server* is the peer the clock follows, set exactly when *status* is ``SYNCHRONISED``"
+        " and ``None`` otherwise" in doc(NtpSyncState)
+    )  # review M4
 
 
 def test_wps_cancel_and_state() -> None:

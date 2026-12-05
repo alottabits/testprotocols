@@ -3094,8 +3094,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   recorded in the proposal's Design delta (2026-12-05): `reset_session` of
   row M6 has one meaning, on a gateway as on a router, the family's
   documented session reset; a family whose only way to make the session
-  redial is an administrative down and up refuses it, and on a gateway that lever is `wan_admin` (rows M28, M29), unchanged. No
-  manifest Outcome or placement changes.
+  redial is an administrative down and up refuses it, and on a gateway that
+  lever is `wan_admin` (rows M28, M29), unchanged. No manifest Outcome or
+  placement changes.
 - **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
   tag.** The maintainer's decision of 2026-12-05 (the caller asks for what it
   can choose; the device tags what it fixes), at PR #115: `read_cpu_load` of

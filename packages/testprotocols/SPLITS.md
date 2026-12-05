@@ -885,6 +885,11 @@ keeps its host-shaped members and `get_load_avg` unchanged. `read_cpu_load ->
 CpuLoad(percent, load_average_1m)` is added on the base, so it reaches
 `DeviceManagement` as one new member.
 
+**Update 2026-12-05:** before its first release the member became `read_cpu_load(scope:
+CpuScope) -> CpuLoad`, and `CpuLoad` gained `percent_scope` and `percent_window_s`
+(maintainer decision 2026-12-05; `docs/architecture/cpe-gateway-protocol-design.md`, delta
+2026-12-05). The split itself is unchanged.
+
 **Rationale:**
 - `GAPS.md` 2026-06-11: a closed product gets a small health protocol, not the
   host-shaped one; the gateway design is that product's first trigger.

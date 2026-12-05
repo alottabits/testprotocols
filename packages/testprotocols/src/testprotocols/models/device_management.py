@@ -18,10 +18,10 @@ class CpuScope(StrEnum):
     """What a processor-usage figure covers: asked for by ``DeviceHealth.read_cpu_load``,
     reported by ``CpuLoad.percent_scope``.
 
-    ``CONTROL_PLANE``: the control plane or control processor (a routing engine is one).
-    ``ALL_CPUS``: every processor of the device combined, forwarding included. ``ANY``: request
-    only, the family's figure, whatever it covers. ``UNSTATED``: result only, the family does
-    not state what its figure covers.
+    ``CONTROL_PLANE``: the control plane or control processor. ``ALL_CPUS``: every processor of
+    the device combined, forwarding included. ``ANY``: request only, the family's figure,
+    whatever it covers. ``UNSTATED``: result only, the family does not state what its figure
+    covers.
     """
 
     CONTROL_PLANE = "control_plane"  # the control plane or control processor
@@ -39,7 +39,7 @@ class CpuLoad:
     figure. *percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or
     ``UNSTATED``, never ``ANY``; it is set exactly when *percent* is set. *percent_window_s*
     is the window *percent* covers, in seconds; ``None`` where the family states none, a
-    "current" figure with no stated window included.
+    "current" figure with no stated window included, and ``None`` when *percent* is ``None``.
     """
 
     percent: float | None

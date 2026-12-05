@@ -62,14 +62,14 @@ class ReachabilityProbe(Protocol):
     def get_probe_state(self, name: str) -> ProbeState:
         """Return the probe *name*'s current result. Raises ``KeyError`` for an unknown name.
 
-        ``verdict`` is the plane's own current verdict for the probe (``ProbeVerdict.PENDING``
-        while the probe has produced no result yet). ``None`` has one meaning: the family
-        publishes no verdict of its own for this probe; the driver never derives one (not from
-        loss, a threshold or any other field). A family that prints figures but no verdict
-        returns them with ``verdict=None``, so a test that needs a verdict fails at once instead
-        of waiting.
-        The number of lost echoes before it flips is the family's and is not set by this member;
-        a test waits for the verdict, which is a ``testoperations`` concern.
+        ``verdict`` is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while
+        the probe has produced no result yet, where the family's read shows that; see
+        ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of
+        its own for this probe; the driver never derives one (not from loss, a threshold or any
+        other field). A family that prints figures but no verdict returns them with
+        ``verdict=None``, so a test that needs a verdict fails at once instead of waiting. The
+        number of lost echoes before it flips is the family's and is not set by this member; a test
+        waits for the verdict, which is a ``testoperations`` concern.
 
         ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
         probe is held and has produced no result yet. A family whose own verdict word covers both

@@ -879,13 +879,14 @@ class StaticRoute:
     A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
     value. A family that numbers its instances reports instance 0 as ``None``.
 
-    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds
-    none. The route is withdrawn while that probe is unreachable, and installed otherwise; the
-    effect is read through ``RoutingRead``. The probe must exist: the field does not create it.
-    While the probe's verdict is ``ProbeVerdict.PENDING`` (no result yet), whether the route is
-    installed is the family's; each driver records it in a ``lossy:`` line with its source, and
-    a test waits for a verdict before it asserts on the route. A family that cannot bind a route
-    to a named probe refuses a non-``None`` ``probe`` per value.
+    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds none.
+    The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
+    ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
+    is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
+    verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict (``None``),
+    whether the route is installed is the family's; each driver records it in a ``lossy:`` line with
+    its source, and a test waits for a verdict before it asserts on the route. A family that cannot
+    bind a route to a named probe refuses a non-``None`` ``probe`` per value.
     """
 
     name: str
