@@ -366,7 +366,8 @@ class PortForwardRule:
     ``OneToManyNatRule.port_forwards``) fills both forms. ``""`` and ``()`` mean no port
     given; a family that forwards one port or one range refuses other values per value.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
@@ -406,7 +407,8 @@ class OneToOneNatRule:
     one for an empty list and reads that rule back with that widest allowance, not as an
     empty list, so a test sees that inbound traffic is admitted; the driver states the loss.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
@@ -427,7 +429,8 @@ class OneToOneNatRule:
 class OneToManyNatRule:
     """A 1:many (PAT) mapping — one public IP, many port-based forwards.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
@@ -499,9 +502,14 @@ class UplinkStatus:
     traffic; ``False`` where the family reports it as not carrying traffic, with no reason
     implied (held in reserve, failed, disconnected or still coming up alike; *state* says
     which); ``None`` where no role is known: the family publishes none, or the driver does not
-    recognise the word (the *state* beside it reads ``UNKNOWN``). On a role-publishing family
-    every uplink therefore has a value, save one whose word the driver does not recognise: a
-    failed, disconnected or coming-up uplink reads ``False`` beside its *state*.
+    recognise the uplink's status word (the *state* beside it reads ``UNKNOWN``). On a
+    role-publishing family every uplink therefore has a value, save one whose word the driver
+    does not recognise. A failed, disconnected or coming-up uplink reads ``False`` beside its
+    *state*.
+
+    *name* is the uplink name (``testprotocols.wan_uplinks``). *transport* is the family's
+    transport label or colour, ``None`` where it has none; it is readable, never a key: two
+    uplinks may share it.
 
     *state_basis* is set with *state* and says what the state reflects (``UplinkStateBasis``);
     a driver never derives the state from another basis. The basis is per record: where the
@@ -533,6 +541,7 @@ class UplinkStatus:
     primary_dns: str = ""
     carrying_traffic: bool | None = None  # None = no role known
     state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
+    transport: str | None = None  # the family's transport label or colour; None = it has none
 
 
 # --- Threat prevention (IDS / IPS + malware) ---
@@ -795,7 +804,8 @@ class VpnPeerStatus:
 
     ``name`` is the peer's testbed-level site name (normalized; the plugin
     maps the vendor's peer identifier). ``uplink`` names the local uplink
-    carrying the tunnel when the product reports it, else ``""``.
+    carrying the tunnel when the product reports it, else ``""``; a name is the uplink name
+    (``testprotocols.wan_uplinks``).
 
     *uptime_seconds* is the up time the family prints for the association with the peer that a
     tunnel reset tears down (the key-exchange association), whether or not the family offers
@@ -883,7 +893,8 @@ class UplinkSelectionRule:
     via ``configure_sla_policy``), traffic matching ``match`` is steered to
     ``preferred_uplink`` while the class is met and fails over when it is
     breached. With ``performance_class=None`` the preference is static —
-    failover occurs only on uplink loss.
+    failover occurs only on uplink loss. ``preferred_uplink`` is the uplink name
+    (``testprotocols.wan_uplinks``).
 
     A match, a preferred uplink or a performance class the family cannot express is refused
     per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
@@ -908,6 +919,8 @@ class UplinkSelectionSettings:
     concurrently (``active_active_vpn`` — a prerequisite on some products for
     performance-class steering to evaluate at all). Frozen: a captured
     snapshot is a restore target, so it must not mutate after capture.
+
+    ``default_uplink`` is the uplink name (``testprotocols.wan_uplinks``).
     """
 
     default_uplink: str

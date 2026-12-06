@@ -113,10 +113,11 @@ class SiteToSiteVpn(Protocol):
     ) -> dict[str, PathMetrics]:
         """Return observed overlay path quality per local uplink.
 
-        Keyed by local uplink name (``PathMetrics.link_name`` repeats the
-        key); aggregated over every overlay peer, or over the single peer
-        named by *peer* (its testbed-level site name, as ``get_vpn_peers``
-        reports it). This is the **tunnel** quantity — the path quality the
+        Keyed by the uplink name (``testprotocols.wan_uplinks``) of the local
+        uplink (``PathMetrics.link_name`` repeats the key); aggregated over
+        every overlay peer, or over the single peer named by *peer* (its
+        testbed-level site name, as ``get_vpn_peers`` reports it). This is
+        the **tunnel** quantity — the path quality the
         product's own overlay steering evaluates — not the underlay probe
         metrics of ``Router.get_wan_path_metrics``.
 

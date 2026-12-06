@@ -94,12 +94,14 @@ class SdwanPolicyManager(Protocol):
 
         The default uplink carries all default-routed traffic that no
         uplink-selection rule steers elsewhere — e.g. ``"wan1"``. Vendor
-        drivers map this to their primary-uplink notion.
+        drivers map this to their primary-uplink notion. The name is the uplink name
+        (``testprotocols.wan_uplinks``).
         """
         ...
 
     def set_default_uplink(self, uplink: str) -> None:
-        """Set the network's default (primary) uplink to *uplink*.
+        """Set the network's default (primary) uplink to *uplink*, the uplink name
+        (``testprotocols.wan_uplinks``).
 
         Changes only which uplink carries default-routed traffic; the
         ordered uplink-selection rules (``set_uplink_selection``) are left

@@ -2200,6 +2200,10 @@ P2, `UplinkStatus.carrying_traffic`. The accepted text says that on a role-publi
 every uplink has a value, and that `None` is "the family publishes no role"; it gives no value
 for an uplink whose status word the driver does not recognise, where the state reads `UNKNOWN`
 and neither `False` nor `None` as written is true of the role. The implementation reads `None`
-there, and the field's `None` sentence is widened to "no role is known: the family publishes
-none, or the driver does not recognise the word" (the `state` beside it reads `UNKNOWN`). The
-maintainer's decision of 2026-12-06; no signature, default or member changes.
+there, and the field's `None` sentence is widened to "`None` where no role is known: the
+family publishes none, or the driver does not recognise the uplink's status word (the `state`
+beside it reads `UNKNOWN`)"; the field comment reads "None = no role known". The accepted
+sentence "On a role-publishing family every uplink therefore has a value" gains "save one whose
+word the driver does not recognise", and the list that follows it is its own sentence: "A
+failed, disconnected or coming-up uplink reads `False` beside its `state`." The maintainer's
+decision of 2026-12-06; no signature, default or member changes.

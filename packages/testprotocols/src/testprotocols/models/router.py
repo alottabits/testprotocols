@@ -13,7 +13,8 @@ from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 class OutboundNatRule:
     """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address.
 
-    One rule per uplink, keyed by *uplink*; ports are always rewritten (port overload).
+    One rule per uplink, keyed by *uplink*, the uplink name (``testprotocols.wan_uplinks``);
+    ports are always rewritten (port overload).
     *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
     inside source. *translated_address* is the one address the sources share (a pool of one),
     ``None`` meaning the uplink's own address.
@@ -43,7 +44,8 @@ class UplinkTranslationState(StrEnum):
 class UplinkTranslation:
     """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
 
-    *uplink* is the WAN interface traffic leaves through, the key.
+    *uplink* is the WAN interface traffic leaves through, the key: the uplink name
+    (``testprotocols.wan_uplinks``).
     *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
     ``None`` has one meaning: the device does not publish the translation state of this uplink.
     A translation word the driver does not recognise is ``UNKNOWN``, never ``None``.

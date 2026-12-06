@@ -37,7 +37,8 @@ class TrafficShaping(Protocol):
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
         """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*: a limit the device
-        enforces on the uplink's traffic (a shaper or policer caps it).
+        enforces on the uplink's traffic (a shaper or policer caps it). *uplink* is the uplink
+        name (``testprotocols.wan_uplinks``).
 
         *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before
         any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
@@ -66,7 +67,7 @@ class TrafficShaping(Protocol):
 
     def get_uplink_limits(self) -> dict[str, BandwidthLimit]:
         """Return ``{uplink: BandwidthLimit}`` for every uplink: a limit the device enforces on
-        the uplink's traffic.
+        the uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``).
 
         An uplink without a limit reads ``BandwidthLimit(0, 0)`` (unlimited); ``(0, 0)`` is never
         a measured or a declared capacity (a declared capacity is read by
@@ -79,6 +80,7 @@ class TrafficShaping(Protocol):
     def set_uplink_declared_capacity(self, uplink: str, capacity: UplinkCapacity) -> None:
         """Declare the capacity of the named WAN *uplink*: the figure the operator entered, which
         the device schedules or steers against and which limits no traffic (``UplinkCapacity``).
+        *uplink* is the uplink name (``testprotocols.wan_uplinks``).
 
         A value given is positive; a driver refuses another before any device I/O. ``None`` in a
         direction has one meaning, in the write and in the read: the operator declared nothing
@@ -107,7 +109,7 @@ class TrafficShaping(Protocol):
 
     def get_uplink_declared_capacities(self) -> dict[str, UplinkCapacity]:
         """Return ``{uplink: UplinkCapacity}``: the capacity the operator declared for each
-        uplink, which limits no traffic.
+        uplink, which limits no traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``).
 
         The read lists every uplink and always returns a record: a link whose capacity the device
         measures itself reads both directions ``None``. ``None`` in a direction means the operator
@@ -125,6 +127,7 @@ class TrafficShaping(Protocol):
     def get_uplink_bandwidth(self) -> dict[str, tuple[int, int]]:
         """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink: the fields of
         ``get_uplink_limits()``, enforced limits only; it refuses where that member refuses.
+        Keyed by the uplink name (``testprotocols.wan_uplinks``).
 
         Deprecated: use :meth:`get_uplink_limits`. Removal not before the first release 6 months
         after the release that deprecates it.
@@ -183,7 +186,8 @@ class TrafficShaping(Protocol):
         ...
 
     def get_class_counters(self, uplink: str) -> list[ClassCounters]:
-        """Return the per-class counters on the named WAN *uplink*.
+        """Return the per-class counters on the named WAN *uplink*, the uplink name
+        (``testprotocols.wan_uplinks``).
 
         One record per class and direction the family counts; the family's default class is
         not reported. A counter the family does not publish is ``None``; a record that is mostly

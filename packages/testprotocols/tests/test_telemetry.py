@@ -79,7 +79,9 @@ class _Router:
     def get_wan_path_metrics(self) -> dict[str, PathMetrics]:
         return {}
 
-    def get_link_health(self, wan_label: str) -> LinkHealthReport:
+    def get_link_health(
+        self, uplink: str | None = None, *, wan_label: str | None = None
+    ) -> LinkHealthReport:
         raise NotImplementedError
 
     def get_routing_table(self) -> list[RouteEntry]:

@@ -152,8 +152,9 @@ class NatRules(Protocol):
         """Return the outbound source translation of every uplink, in no particular order.
 
         For a device whose outbound source translation is a setting of each uplink. One entry per
-        uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through, as
-        ``OutboundNatRule.uplink`` and ``TrafficShaping.set_uplink_bandwidth`` name it.
+        uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through: the
+        uplink name (``testprotocols.wan_uplinks``), as ``OutboundNatRule.uplink`` and
+        ``TrafficShaping.set_uplink_bandwidth`` name it.
         ``state`` is how traffic leaving by that uplink is translated (``UplinkTranslationState``),
         a default the device holds included. ``None`` has one meaning: the device does not
         publish the translation state of this uplink. Every uplink the device holds is listed,
@@ -171,7 +172,8 @@ class NatRules(Protocol):
         """Turn outbound source translation on or off on *uplink*; no other uplink changes.
 
         For a device whose outbound source translation is a setting of each uplink. *uplink* is
-        an uplink name as ``get_uplink_translation`` reports it. ``enabled=True`` sets
+        the uplink name (``testprotocols.wan_uplinks``), as ``get_uplink_translation`` reports
+        it. ``enabled=True`` sets
         ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets
         ``UplinkTranslationState.UNTRANSLATED``.
 

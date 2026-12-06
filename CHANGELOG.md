@@ -355,6 +355,40 @@ their tags and PR history.
   meanings too. Migration: a driver maps a coming-up word to `CONNECTING` and an unmapped word to
   `UNKNOWN`, fills `state_basis`, and fills `carrying_traffic` where the family publishes a role.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+- **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` —
+  the parameter is renamed `uplink`, by deprecation, and takes the uplink name: the period
+  signature is `get_link_health(self, uplink: str | None = None, *, wan_label: str | None =
+  None)`. The released keyword `wan_label` keeps working for the period: a driver reads
+  whichever of the two is given, raises `ValueError` when both or neither is given, and warns
+  (`DeprecationWarning`, `stacklevel=2` from the member, so the warning names the caller's line)
+  when `wan_label` is used; nothing in `testprotocols` warns. A positional caller is unaffected.
+  Migration: every `Router` implementer adds the keyword-only `wan_label` beside the renamed
+  `uplink` and implements the period behaviour; at removal `uplink` becomes required and
+  `wan_label` goes.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+- **protocol members** `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink` and
+  every member that takes or returns an uplink — one uplink name, effective at once: the name
+  `get_uplinks()` reports for the uplink, the device's own key for the WAN interface (the rule
+  in the `testprotocols.wan_uplinks` module docstring, cited by each member). Bound:
+  `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
+  `get_class_counters`, `set_uplink_declared_capacity`, `get_uplink_declared_capacities`;
+  `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`);
+  `VpnPeerStatus.uplink`; `UplinkSelectionRule.preferred_uplink`,
+  `UplinkSelectionSettings.default_uplink`, `SdwanPolicyManager.get_default_uplink`,
+  `set_default_uplink`; `NatRules.get_uplink_translation`, `set_uplink_translation`
+  (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of
+  `PortForwardRule`, `OneToOneNatRule` and `OneToManyNatRule`; `Router.get_wan_path_metrics`
+  (its keys, which were "WAN interface names") and `Router.get_link_health` (its `uplink`).
+  `get_class_counters`, the NAT uplink-translation pair, `OutboundNatRule` and the
+  declared-capacity pair are new in this release and carry the rule from their first release.
+  Old shape: "the uplink" undefined, each member keyed as the family's data is keyed (a link
+  label, an object id, a transport label several interfaces share); new shape: one key, the
+  status read's name, a label readable as `UplinkStatus.transport`. Where the translation is
+  not one-to-one, a write is refused per value (`NotSupportedError` naming the uplink and the
+  label) and a read raises `NotSupportedError` naming the label. The signatures are unchanged.
+  Migration: a driver translates each label-keyed member through its uplink list and refuses a
+  value it cannot translate one-to-one.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
 
 #### Added
 
@@ -807,11 +841,16 @@ their tags and PR history.
   released fields. `carrying_traffic: bool | None = None` is the role: `True` where the family
   reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
   with no reason implied (`state` says which), `None` where no role is known: the family
-  publishes none, or the driver does not recognise the word (the `state` beside it reads
-  `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is set with `state`,
+  publishes none, or the driver does not recognise the uplink's status word (the `state`
+  beside it reads `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is set with `state`,
   per record; a driver never derives the state from another basis. Migration: see *Breaking for
   driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+- **field** `testprotocols.models:UplinkStatus.transport` — `str | None = None`, after
+  `state_basis`: the family's transport label or colour, `None` where it has none. Readable,
+  never a key: two uplinks may share it; a member keyed by an uplink takes the uplink name
+  (`testprotocols.wan_uplinks`).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
 
 #### Changed
 
@@ -1326,6 +1365,13 @@ their tags and PR history.
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.router:Router.get_link_health(wan_label)` — deprecated.
+  Replacement: `uplink`; at removal `uplink` becomes required and `wan_label` goes. During the
+  period a driver reads whichever of the two is given and warns (`DeprecationWarning`) when
+  `wan_label` is used. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1431,6 +1477,13 @@ their tags and PR history.
   (`carrying_traffic is False` alone also matches an uplink that is down). A reader that matches
   `UplinkState` exhaustively handles `CONNECTING`, which a type checker reports as unhandled.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+- **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` — a
+  keyword caller passes `uplink=`; a positional caller changes nothing. A consumer that runs
+  with warnings as errors migrates the call before it upgrades, or filters this
+  `DeprecationWarning` for the period (`filterwarnings`); the migrated call never warns. A test
+  that compared a member's uplink with a label compares it with `get_uplinks()` names, and
+  reads a label from `UplinkStatus.transport`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
 
 ### testoperations
 

@@ -13,7 +13,10 @@ from testprotocols.models.sdwan_appliance import UplinkState
 
 @dataclass
 class PathMetrics:
-    """Holds measured path quality metrics for a WAN link."""
+    """Holds measured path quality metrics for a WAN link.
+
+    *link_name* repeats the uplink name (``testprotocols.wan_uplinks``) the record is keyed by.
+    """
 
     latency_ms: float
     jitter_ms: float

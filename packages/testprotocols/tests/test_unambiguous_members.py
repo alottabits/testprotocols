@@ -165,7 +165,10 @@ def test_p2_basis_and_fields() -> None:
         "The basis is per record",
         "``state is UplinkState.UP and carrying_traffic is False``",
         # the widened ``None`` sentence: the proposal's Design delta (2026-12-07)
-        "no role is known: the family publishes none, or the driver does not recognise the word",
+        "no role is known: the family publishes none, or the driver does not recognise the"
+        " uplink's status word",
+        "save one whose word the driver does not recognise. A failed, disconnected or coming-up"
+        " uplink reads ``False``",
     ):
         assert fragment in doc
 
@@ -184,3 +187,111 @@ def test_p2_standby_is_stated_deprecated_on_the_three_fields() -> None:
         assert "the role is read from ``UplinkStatus.carrying_traffic``" in docs[name]
     assert "carrying_traffic=False``" in docs["UplinkStatus"]
     assert UplinkState("standby") is UplinkState.STANDBY
+
+
+# --- P3: the uplink name; UplinkStatus.transport; Router.get_link_health(uplink) ---
+
+_POINTER = "the uplink name (``testprotocols.wan_uplinks``)"
+
+# P3, "The members the rule binds", in the item's order: (module, owner, member or None).
+BOUND: list[tuple[str, str, str | None]] = [
+    ("testprotocols.wan_uplinks", "WanUplinks", "get_uplinks"),
+    ("testprotocols.wan_uplinks", "WanUplinks", "get_uplink"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "set_uplink_bandwidth"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "get_uplink_limits"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "get_uplink_bandwidth"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "get_class_counters"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "set_uplink_declared_capacity"),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "get_uplink_declared_capacities"),
+    ("testprotocols.site_to_site_vpn", "SiteToSiteVpn", "get_vpn_path_metrics"),
+    ("testprotocols.models.sdwan_appliance", "VpnPeerStatus", None),
+    ("testprotocols.models.sdwan_appliance", "UplinkSelectionRule", None),
+    ("testprotocols.models.sdwan_appliance", "UplinkSelectionSettings", None),
+    ("testprotocols.sdwan_policy_manager", "SdwanPolicyManager", "get_default_uplink"),
+    ("testprotocols.sdwan_policy_manager", "SdwanPolicyManager", "set_default_uplink"),
+    ("testprotocols.nat_rules", "NatRules", "get_uplink_translation"),
+    ("testprotocols.nat_rules", "NatRules", "set_uplink_translation"),
+    ("testprotocols.models.router", "UplinkTranslation", None),
+    ("testprotocols.models.router", "OutboundNatRule", None),
+    ("testprotocols.models.sdwan_appliance", "PortForwardRule", None),
+    ("testprotocols.models.sdwan_appliance", "OneToOneNatRule", None),
+    ("testprotocols.models.sdwan_appliance", "OneToManyNatRule", None),
+    ("testprotocols.router", "Router", "get_wan_path_metrics"),
+    ("testprotocols.router", "Router", "get_link_health"),
+]
+
+
+def test_p3_the_rule_sentence() -> None:
+    from testprotocols import wan_uplinks
+
+    doc = _doc(wan_uplinks)
+    for fragment in (
+        "the uplink name is the name ``get_uplinks()`` reports for the uplink, the device's own"
+        " key for the WAN interface",
+        "the driver translates between that key and the uplink name",
+        "a write is refused per value (``NotSupportedError`` naming the uplink and the label)",
+        "a read raises ``NotSupportedError`` naming the label",
+    ):
+        assert fragment in doc
+
+
+@pytest.mark.parametrize(("module", "owner", "member"), BOUND)
+def test_p3_every_bound_member_points_to_the_rule(
+    module: str, owner: str, member: str | None
+) -> None:
+    import importlib
+
+    target: object = getattr(importlib.import_module(module), owner)
+    if member is not None:
+        target = getattr(target, member)
+    assert _POINTER in _doc(target)
+
+
+def test_p3_transport() -> None:
+    from testprotocols.models import UplinkState, UplinkStatus
+
+    assert _fields(UplinkStatus)[8] == ("transport", "str | None", None)
+    assert len(_fields(UplinkStatus)) == 9
+    assert UplinkStatus("wan1", UplinkState.UP).transport is None
+    assert "readable, never a key: two uplinks may share it" in _doc(UplinkStatus)
+
+
+def test_p3_link_health_period_signature() -> None:
+    from testprotocols.models import LinkHealthReport
+    from testprotocols.router import Router
+
+    sig = inspect.signature(Router.get_link_health)
+    assert list(sig.parameters) == ["self", "uplink", "wan_label"]
+    uplink, wan_label = sig.parameters["uplink"], sig.parameters["wan_label"]
+    assert uplink.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD and uplink.default is None
+    assert wan_label.kind is inspect.Parameter.KEYWORD_ONLY and wan_label.default is None
+    assert uplink.annotation == wan_label.annotation == "str | None"
+
+    def _stub(self: object, *args: object, **kwargs: object) -> None:
+        return None
+
+    attrs = protocol_attrs(Router)
+
+    def released_get_link_health(self: object, wan_label: str) -> LinkHealthReport:
+        raise NotImplementedError
+
+    released = type(
+        "Released",
+        (),
+        {**dict.fromkeys(attrs, _stub), "get_link_health": released_get_link_health},
+    )
+    assert isinstance(released(), Router)
+    missing = type("Missing", (), dict.fromkeys(attrs - {"get_link_health"}, _stub))
+    assert not isinstance(missing(), Router)
+
+    doc = _doc(Router.get_link_health)
+    for fragment in (
+        "raises ``ValueError`` when both or neither is given",
+        "warns (``DeprecationWarning``) when *wan_label* is used",
+        "A positional caller is unaffected",
+        "the migrated call never warns",
+        "``stacklevel=2`` from the member",
+        "nothing in ``testprotocols`` warns",
+        "Deprecated: *wan_label*",
+    ):
+        assert fragment in doc

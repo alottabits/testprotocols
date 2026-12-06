@@ -39,11 +39,34 @@ class Router(Protocol):
         ...
 
     def get_wan_path_metrics(self) -> dict[str, PathMetrics]:
-        """Return a mapping of WAN interface names to measured path metrics."""
+        """Return a mapping of uplink names to measured path metrics.
+
+        Keyed by the uplink name (``testprotocols.wan_uplinks``); ``PathMetrics.link_name``
+        repeats the key.
+        """
         ...
 
-    def get_link_health(self, wan_label: str) -> LinkHealthReport:
-        """Return a comprehensive health report for the named WAN link."""
+    def get_link_health(
+        self, uplink: str | None = None, *, wan_label: str | None = None
+    ) -> LinkHealthReport:
+        """Return a comprehensive health report for the named WAN *uplink*.
+
+        *uplink* is the uplink name (``testprotocols.wan_uplinks``).
+
+        During the period the released keyword *wan_label* keeps working: a driver reads
+        whichever of the two is given, raises ``ValueError`` when both or neither is given, and
+        warns (``DeprecationWarning``) when *wan_label* is used. A positional caller is
+        unaffected: the first parameter keeps its position. Each implementing driver raises the
+        warning, attributed to the caller's line (``stacklevel=2`` from the member); nothing in
+        ``testprotocols`` warns. A consumer that runs with warnings as errors sees the warning
+        only on the deprecated call form: it migrates the call before it upgrades, or filters
+        this ``DeprecationWarning`` for the period (``filterwarnings``); the migrated call never
+        warns.
+
+        Deprecated: *wan_label*; use *uplink*, which takes the uplink name. At removal *uplink*
+        becomes required and *wan_label* goes. Removal not before the first release 6 months
+        after the release that deprecates it.
+        """
         ...
 
     def read_telemetry(self) -> Telemetry:

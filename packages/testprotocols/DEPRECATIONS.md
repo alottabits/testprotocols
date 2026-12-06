@@ -158,6 +158,7 @@ The design records behind the current rows are in
 | `UplinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP` with `carrying_traffic=False` | field | next release | next release + 6 months |
 | `LinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
 | `LinkHealthReport.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
+| `testprotocols.router:Router.get_link_health(wan_label)` | `uplink`; at removal `uplink` becomes required and `wan_label` goes | parameter | next release | next release + 6 months |
 
 **testoperations**
 
