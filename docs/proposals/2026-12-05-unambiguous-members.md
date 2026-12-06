@@ -5,7 +5,7 @@
 | Date | 2026-12-05 |
 | Use case | `pre-release-sweep` — give each released member whose meaning differs by device group one meaning, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -1130,7 +1130,9 @@ def get_vpn_session_metrics(self, timespan_s: int) -> list[VpnSessionMetrics]: .
 
 @dataclass(frozen=True)
 class VpnSessionMetrics:
-    """Overlay path quality of one session, as the device measures it over the window."""
+    """Overlay path quality of one session, as the device measures it over the window. A
+    record with no remote part may cover the sessions of its (name, uplink) pair, where the
+    device publishes one figure for the pair."""
 
     name: str                      # the peer, as VpnPeerStatus.name
     uplink: str | None             # the local uplink (P3); None = the family does not report it
@@ -1158,6 +1160,11 @@ so the two reads join; each key part has the meaning P6 gives it, and the key is
 list. One record per session the device holds a measurement for in the window; nothing is
 aggregated across sessions, peers or uplinks, and a session with no measurement in the window
 is absent (presence is evidence the session carried measured traffic, as in the released read).
+A family whose device publishes one figure for a peer and local uplink that covers several
+sessions reports one record per `(name, uplink)` with the device's own figure for the pair and
+the remote parts `None`, as P6 does for the peer record (maintainer decision of 2026-12-06); the
+record's docstring says that a record with no remote part may cover that pair's sessions. A
+driver never combines per-session figures itself, and the key stays unique.
 Each figure is the one the device publishes for the session over the window, `None` where the
 family does not publish that figure; a driver never computes one from others ("Nothing
 derived"). There is no `peer` filter: the caller selects by any key part. `timespan_s` keeps its
@@ -1166,8 +1173,11 @@ device, so it is a tag on the result ("Ask or tag"; maintainer decision of 2026-
 `figures_span`, named as `ProbeState.figures_span` is. `VpnMetricsSpan` is a result enum only
 (rule 2 of "The cannot-tell member"), and `UNSTATED` is its cannot-tell member. A probe the
 driver runs for the window reads `REQUESTED_WINDOW`. A test that compares figures across
-families requires the same span on both. An empty list
-means the device participates in no overlay. A family that publishes no per-session figure
+families requires the same span on both. `CURRENT` is kept for a family not yet seen on the
+session read: of the reviewed families, only FortiGate and FortiOS publish a current value,
+on the deprecated per-uplink read. An empty list means that no session had a measurement in the
+window, a device in no overlay included; a test that needs "no overlay" reads
+`get_vpn_peers`. A family that publishes no per-session figure
 refuses the member (`NotSupportedError`). During the period `VpnPeerStatus.uplink` reads `""`
 where the new record reads `None`; a test that joins the two treats them alike.
 
@@ -1181,7 +1191,12 @@ figures in the order of the released `PathMetrics`, then their tag.
 `get_vpn_path_metrics` is deprecated, earliest removal six months after 0.14.0. During the
 period it is implemented only where the device itself publishes a figure per local uplink
 (the figure the family's own overlay steering evaluates); a driver that would have to average
-or otherwise combine sessions refuses it at once (`NotSupportedError`).
+or otherwise combine sessions refuses it at once (`NotSupportedError`). Its period docstring
+replaces "aggregated over every overlay peer, or over the single peer named by *peer*" and "a
+windowed aggregate" with: the figure is the device's own per-uplink figure; *peer* is refused
+per value (`NotSupportedError`) where that figure is not a figure for the named peer; where the
+device publishes a current value rather than a figure over *timespan_s*, the driver says so in
+the docstring's `lossy:` line, or refuses the read.
 
 **Mechanism**: extend
 A new member on the protocol that owns the overlay (rung 5, breaking for every implementer,
@@ -1207,18 +1222,19 @@ publishes, or whose driver runs, a measurement per session; the other 4 refuse i
 `testoperations` operation calls either member. Released in 0.13.0: `get_vpn_path_metrics`,
 `PathMetrics`.
 
-**Neutrality evidence**: a per-session figure: Meraki MX (per peer and receiving uplink, the
-VPN statistics), VeloCloud (per peer path), Catalyst SD-WAN (application-route statistics by
-local colour, remote system address and remote colour), Prisma SD-WAN (the link-quality series
-per WAN interface filtered by remote site); IOS-XE, VRP, Comware 7, Junos OS and OneOS6 (a
-probe the driver runs per peer and tunnel). A per-uplink figure the device publishes: FortiGate
-and FortiOS (the SD-WAN health-check member's latency, jitter and loss), Prisma SD-WAN (the
-link-quality series per WAN interface). Neither: SR OS and RouterOS (no overlay path figure).
-The span, per family of the session read: `REQUESTED_WINDOW` for Meraki MX (`timespan`),
-VeloCloud (`interval`), Prisma SD-WAN (the one-minute datapoints of the window asked) and the
-five probe families (a probe the driver runs for the window); `DEVICE_WINDOW` for Catalyst
-SD-WAN (the BFD probes' polling window). FortiGate and FortiOS publish a current value
-(`CURRENT`), on the deprecated per-uplink read only.
+**Neutrality evidence**: a per-session figure: Meraki MX (the organisation VPN statistics, per
+peer and per `senderUplink` / `receiverUplink` pair, "getOrganizationApplianceVpnStats"),
+VeloCloud (per peer path), Catalyst SD-WAN (application-route statistics by local colour, remote
+system address and remote colour), Prisma SD-WAN (the link-quality series per WAN interface
+filtered by remote site); IOS-XE, VRP, Comware 7, Junos OS and OneOS6 (a probe the driver runs
+per peer and tunnel). A per-uplink figure the device publishes: FortiGate and FortiOS (the
+SD-WAN health-check member's latency, jitter and loss), Prisma SD-WAN (the link-quality series
+per WAN interface). Neither: SR OS and RouterOS (no overlay path figure). The span, per family
+of the session read: `REQUESTED_WINDOW` for Meraki MX (`timespan`), VeloCloud (`interval`),
+Prisma SD-WAN (the one-minute datapoints of the window asked) and the five probe families (a
+probe the driver runs for the window); `DEVICE_WINDOW` for Catalyst SD-WAN (the BFD probes'
+polling window). FortiGate and FortiOS publish a current value (`CURRENT`), on the deprecated
+per-uplink read only.
 
 **Migration**: old shape — per local uplink, aggregated over peers; new shape — per session,
 on the peer record's key. *Deprecated*: `get_vpn_path_metrics` (kind `member`); a caller moves
@@ -1249,7 +1265,14 @@ test of the deprecated read on a family whose driver now refuses it moves to the
   a separate review of it against question 12, across every member it touches. P5 follows the
   rule as it stands;
 - the split of `StpMode` into a request enum and a result enum: a `GAPS.md` entry with the
-  `feat:` PR (P8).
+  `feat:` PR (P8);
+- the breakdown of P11's session read on the probe families: there the read configures or
+  starts a probe, waits for the window and reads the result, an orchestration kept whole as the
+  released read already is. The breakdown (the `ReachabilityProbe` members, combined by a
+  `testoperations` operation that owns the wait and the cleanup) is a later item; a `GAPS.md`
+  pointer lands with the `feat:` PR;
+- a name for a rung-5 narrowing in `docs/proposals/README.md` (P7 records one as `extend`):
+  a separate `docs:` change.
 
 ## Release and migration
 
@@ -1296,9 +1319,9 @@ test of the deprecated read on a family whose driver now refuses it moves to the
   `get_vpn_path_metrics` moves to `get_vpn_session_metrics`). A consumer that runs with warnings
   as errors migrates the P3 and P5 calls before it upgrades, or filters their
   `DeprecationWarning` for the period.
-- `GAPS.md`: a new entry for the measured-capacity read (see "Out of scope") and one for the
-  `StpMode` request/result split, naming `BridgeConfig.stp_mode` too (P8), both landing with
-  the `feat:` PR.
+- `GAPS.md`: a new entry for the measured-capacity read (see "Out of scope"), one for the
+  `StpMode` request/result split, naming `BridgeConfig.stp_mode` too (P8), and a pointer for
+  the breakdown of the probe families' session read (P11), all landing with the `feat:` PR.
 - Unreleased rows amended in place, never doubled: `get_uplink_limits`, `BandwidthLimit` (P1);
   `get_trust_mode` and the `set_rules` attachment sentence (P5); `reset_tunnel` and the
   `VpnPeerStatus` uptime fields (P6); `ProbeVerdict`, `WpsSessionState`, `CellularTechnology`,
@@ -1549,9 +1572,12 @@ family with its source, and not guessed; until it is made, the driver acts as st
    gets one under the rule.
 6. **P10**: whether a reviewed CPE family documents a host medium beyond Ethernet and Wi-Fi,
    which then gets a member of its own.
-7. **P11**: for each family, whether its device publishes a per-session figure, a per-uplink
-   figure, or neither, and which `VpnMetricsSpan` its figures carry; the count and the span
-   mapping above are from the reference drivers' current sources.
+7. **P11**: for each family, whether its device publishes a per-session figure, a per-pair
+   figure, a per-uplink figure, or neither, and which `VpnMetricsSpan` its figures carry; the
+   count and the span mapping above are from the reference drivers' current sources. On the
+   family that publishes per `senderUplink` and `receiverUplink`, the sender uplink is the
+   local uplink (`uplink`) and `remote_transport` is filled from the receiver uplink; the check
+   confirms the direction from the family's documentation.
 
 ## Round 2 — response to conditions
 
@@ -1584,6 +1610,39 @@ C4 and C5 are resolved in it.
 | N9 (P8) | The Need now names only the administrative stop as a real state; the clearing and removed words are the cannot-tell case. | P8 Need |
 | N10 (P9) | A trigger (more than ten members admitted on one family's evidence alone, or an origin nameable only by a vendor's word), accepted by the maintainer as a prompt for the next proposal adding an origin to argue why the enum stays; the second subscriber word reads `SUBSCRIBER` only where its cited documentation says so, else `UNKNOWN` with a check. | P9 Proposed design |
 | N11 (P4) | A dated entry adds the two booleans to the no-period exception's instances. | P4 Placement; Release and migration |
+
+
+## Round 2 review — response to conditions
+
+The review of round 2 (2026-12-06) approved with conditions: P1 to P10 accepted, P11 accepted
+with conditions C1 to C3. Each is answered in this revision; the maintainer chose the first
+option of C1 (2026-12-06).
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P11) | A device figure for a `(name, uplink)` pair covering several sessions is one record with the remote parts `None`, the record's docstring saying so; a driver never combines per-session figures; the key stays unique. | P11 Proposed design |
+| C2 (P11) | `[]` means no session had a measurement in the window, a device in no overlay included; "no overlay" is read from `get_vpn_peers`. | P11 Proposed design |
+| C3 (P11) | The period docstring of `get_vpn_path_metrics`: the device's own per-uplink figure; `peer` refused per value where the figure is not for that peer; a current value stated in the `lossy:` line, or the read refused. | P11 Proposed design |
+| N1 (P11) | The evidence line names `senderUplink` / `receiverUplink`; device check 7 says the sender is the local uplink and `remote_transport` comes from the receiver. | P11 Neutrality evidence; Device checks 7 |
+| N2 (P11) | `CURRENT` is kept for a family not yet seen on the session read; FortiGate and FortiOS publish a current value on the deprecated read. | P11 Proposed design |
+| N3 (P11) | The probe families' read stays an orchestration kept whole; its breakdown is a later item, with a `GAPS.md` pointer. | Out of scope; Release and migration |
+| N4 (P7) | A name for a rung-5 narrowing is a separate `docs:` change. | Out of scope |
+
+## Outcome
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-06 | the item's device checks 1 and 2 |
+| P2 | accepted | 2026-12-06 | none |
+| P3 | accepted | 2026-12-06 | none |
+| P4 | accepted | 2026-12-06 | none |
+| P5 | accepted | 2026-12-06 | none |
+| P6 | accepted | 2026-12-06 | the item's device check 3 |
+| P7 | accepted | 2026-12-06 | the count of changing reference drivers per row, in its body |
+| P8 | accepted | 2026-12-06 | the item's device check 4; the `StpMode` `GAPS.md` entry |
+| P9 | accepted | 2026-12-06 | the item's device check 5 |
+| P10 | accepted | 2026-12-06 | the item's device check 6 |
+| P11 | accepted with conditions | 2026-12-06 | C1 to C3 of round 2, answered in this revision; the item's device check 7; the `GAPS.md` pointer for the probe families' read |
 
 ---
 
@@ -1761,3 +1820,162 @@ Per added or changed member, for checks (a) to (e):
 - **N9 (P8):** The Need lists "a session being cleared or removed" among the real states the released `UNKNOWN` wrongly holds, yet the design keeps those words under `UNKNOWN`, defensibly, as "no FSM state documented". Align the Need with the design.
 - **N10 (P9):** The fallback "if the enum grows out of hand" has no concrete trigger. Consider naming one. Also say what the driver does with the second subscriber word until device check 5 shows whether it is the same route kind.
 - **N11 (P4):** The precise-types design lists the instances of the no-period exception. Add the two booleans there with a dated entry.
+
+---
+
+## Review response (testprotocols review team, 2026-12-06)
+
+Re-review of round 2, scoped to the delta since eb2e098 and the conditions of the round-1 review. P11 is a new item (a new protocol member and model), so it gets a full review.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1 met: Mechanism corrected, counts stated, declared pair recorded as unsupported on all eight managed-router families, mixed family in device check 2 |
+| P2 | accept | yes | C2 met: `carrying_traffic` `False` has one meaning, no reason implied; the `STANDBY` migration tests `state` too |
+| P3 | accept | yes | delta answers notes only (named error, warnings-as-errors, rung text); no new finding |
+| P4 | accept | yes | C3 met, option (a): `default_uplink` is the designated primary, its traffic share stated against `load_balancing_enabled` |
+| P5 | accept | yes | C4 met: follows "Shared-object scope", so no reopening; C5 met: atomic replace used where the family documents one |
+| P6 | accept | yes | C6 met (`remote_device`, four-part key, device check 3); C7 met (each `None` is "the record names none") |
+| P7 | accept | yes | C8 met: Mechanism names the rung-5 narrowing |
+| P8 | accept | yes | C8 and C9 met; the added `set_mode` caller-error sentence is sound |
+| P9 | accept | yes | delta answers N10 only; no new finding |
+| P10 | accept | yes | carried from eb2e098 |
+| P11 | accept with conditions | yes | sound per-session read on the peer record's key; the empty list has two meanings (C2), a pair-level figure is unaddressed (C1), and the deprecated read's period text leaves `peer` and the window ambiguous (C3) |
+
+### 0. Neutrality
+
+The delta adds vendor and family names only inside Neutrality evidence blocks: P1, P2, P4, P5, P6 and P11. Outside them it says "the mixed family" (P1), "the two subscriber words" (P9) and uses generic uplink names (`wan1`, P11). Vendor names appear only in the appended round-1 review response, which is the review team's own text. The PR body asks for no verdict. The diff is still one added file under `docs/proposals/`. **Met.**
+
+### 1. Recorded decisions
+
+P5 now follows "Shared-object scope" (`docs/archetypes/README.md`). A shared-object family accepts `PortScope.ALL`, states the reach in a `lossy:` line, and refuses a port list it cannot narrow. A separate review of the rule is listed under Out of scope. The silent reopening is gone, so the decline is lifted.
+
+P11 deprecates `get_vpn_path_metrics`, a released member. That change is listed in the document's Reviewer question 1 and argued from the round-1 N6 finding, so it is not a silent reopening. The `StpMode` split is recorded for a `GAPS.md` entry, not made (P8), which is what C9 allowed.
+
+### 2. Vendor and tool neutrality
+
+P11 grades both recorded lists: the five SD-WAN appliance families and the eight managed-router families. Every one of the thirteen is placed: per-session figure, per-uplink figure, or neither. No list is improvised.
+
+One evidence line is weaker than the vendor's documentation. The item gives Meraki MX as "per peer and receiving uplink". The Dashboard API's organisation VPN statistics publish latency, loss, jitter and MOS per `senderUplink` and `receiverUplink` pair (checked 2026-12-06). So the remote transport can be named on that family (N1).
+
+### 3. Placement ladder walked
+
+- **P1, P3, P6, P7, P8:** C1, N5 and C8 are folded in. Every Mechanism line names the highest rung the item actually uses.
+- **P7** is recorded as `extend` with no member added. The document says why, and the round-1 condition asked only for the rung (N4).
+- **P11** `extend`, plus the deprecation of `get_vpn_path_metrics`: right rung. The item rejects the cheaper alternatives with reasons:
+  - a defaulted key field on `PathMetrics` cannot work, because a `dict` keyed by uplink cannot hold two sessions on one uplink;
+  - a `peer` parameter cannot select a remote device or transport;
+  - a new capability would split the overlay's reads.
+
+  No `testoperations` operation calls either member (checked in `PUBLIC_MAIN`), so no period fallback is needed.
+
+### 4. Correct home
+
+P11 is a contract read in `testprotocols.site_to_site_vpn`, with its model beside `VpnPeerStatus`. **Met.**
+
+### 5. Overlap with capability protocols
+
+- `VpnMetricsSpan` does not duplicate `ProbeSpan`. `ProbeSpan` names probe rounds (latest echo, last round, a window of rounds). `VpnMetricsSpan` names how the figures relate to the window the caller asked for. Those are different facts.
+- `Router.get_wan_path_metrics` stays the underlay read, as recorded in `SPLITS.md` (2026-08-10).
+
+No unseen overlap.
+
+### 6. Overlap with operations
+
+Reviewer question 6 now lists `set_subnet_advertised` and the helper behind `home_client`, which answers round-1 N7. No operation reads either metrics member. **Met.**
+
+### 7. One consumer, and why now
+
+The substitute accepted for P11 is neutrality evidence across both reviewed lists: the released read is combined by the driver on most families.
+
+**Corpus impact** (reference corpus, commit 1008aa9):
+
+- 11 of the 13 families implement `get_vpn_path_metrics` today (all 5 on the appliance, 6 of 8 on the managed router), and 2 refuse it. This matches the item.
+- The session read is reachable on 4 of 5 appliance families and 5 of 8 managed-router families. On the managed router that includes all three trigger families and is a majority of eight, which meets that archetype's core threshold.
+- The document's line "every reference driver P7 to P11 on the members it implements" covers the companion work.
+
+That work keeps the plugin driver shape and acknowledges every call: check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read nothing back after a write.
+
+### 8. Every write verifiable
+
+The delta adds no write. P11 is a read. P5's atomic-replace text keeps the failure-outcome sentence and adds no read-back. P8's `set_mode` sentence raises `ValueError` before any write. **Met.**
+
+### 9. Precise types
+
+`VpnSessionMetrics` is precisely typed:
+
+- the key parts are `str` or `str | None`;
+- the figures are `float | None`, with `None` meaning "not published";
+- `figures_span` is a closed result enum.
+
+`remote_device` is `str | None` with one stated meaning. **Met.**
+
+### 10. Proportionality
+
+- **P11:** after the change, a type checker catches a driver that returns a per-uplink `dict` where the caller expects session records. The span tag is a closed set the contract defines, with `UNSTATED` as its cannot-tell member and no `OTHER`.
+  - C5: a plain frozen dataclass with no `__post_init__`.
+  - C1: no runtime code.
+  - The cost is one member, one record, one four-member enum and a deprecation period.
+  - `yes`. One member, `CURRENT`, has no family on the session read according to the item's own evidence (N2).
+- **P9's trigger:** a prompt for the next proposal, not runtime code. `yes`.
+
+### 11. Method grain
+
+- **P5:** C5 is folded in. *Atomic* is now met.
+- **P11:** no write, so *Orthogonal* and *Covered* do not apply.
+  - *Orchestration:* on the five probe families, the read configures or starts a probe, waits for the window, and reads the result. The released read does the same, and the item keeps it whole (N3).
+
+### 12. Unambiguous members
+
+Escalated for P11. For P1 to P9, only the delta's changes are checked.
+
+- **P2, P4, P6:** each value now has one meaning (C2, C3, C7 met).
+  - P2's basis "per record" sentence gives a member no health check measures one value and one basis.
+  - P6's `remote_device` fills the missing key part on the family whose peer name is a site.
+- **P8:** `StpMode.UNKNOWN` on `set_mode` and on the `BridgeConfig` write is a caller error raised before any write, so the request side cannot carry the cannot-tell member until the split. No finding.
+- **P9:** the second subscriber word reads `SUBSCRIBER` only on its cited documentation, otherwise `UNKNOWN`. No finding.
+- **P11** (a): **the empty list has two meanings.** The item says "an empty list means the device participates in no overlay". It also says a session with no measurement in the window is absent. An overlay device whose sessions carried no measured traffic in the window therefore also returns `[]`, which reads as "no overlay" (C2).
+- **P11** (a): `uplink` `None` means "not reported", and a figure `None` means "not published". One meaning each. During the period the peer record's `""` is stated to read as the session record's `None`. No finding.
+- **P11** (b): `VpnMetricsSpan` is a result enum only, with `UNSTATED`. No finding.
+- **P11** (c): `timespan_s` is required and has no default. No finding.
+- **P11** (d): **a figure covering several sessions is unaddressed.** The key matches the peer record's key, and the docstring promises "one session". P6, however, explicitly lets a family that holds sessions per remote transport, but cannot name it, report one record per `(name, uplink)` with the device's own pair state. P11 has no matching sentence for a family whose device publishes one figure per `(name, uplink)` over several sessions. A driver can either report it with the remote parts `None`, which makes the record's "one session" false, or refuse. Both are plausible, so the same device reads two ways (C1).
+- **P11, the deprecated read during the period:** the released docstring says "aggregated over every overlay peer, or over the single peer named by *peer*" and "a windowed aggregate". The period keeps the read only where the device publishes its own per-uplink figure: the health-check figure on FortiGate and FortiOS, which the item itself calls a current value. Two consequences:
+  - With `peer` given, that figure is a figure for the named peer only where the health check happens to probe that peer.
+  - The figure does not cover `timespan_s`.
+
+  This is P11's own misled-test example, kept alive on the families that keep the read (C3).
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:131-160`, `:1536-1538` |
+| C2 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:246-250`, `:283-286`, `:296-299` |
+| C3 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:456-465`, `:504-505`, `:1278` |
+| C4 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:565-569`, `:1248-1250`, `:1340-1341` |
+| C5 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:569-572`, `:609-610` |
+| C6 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:661-662`, `:670-679`, `:1542-1544` |
+| C7 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:662-664`, `:678-679` |
+| C8 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:840-846`, `:947-952` |
+| C9 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:924-936`, `:1251-1252` |
+
+### Conditions
+
+- **C1 (P11):** State what a family does when its device publishes one figure for a peer and local uplink that covers several sessions, the way P6 states it for the peer record. Either:
+  - it reports one record per `(name, uplink)` with the device's own figure for the pair and the remote parts `None`, and the `VpnSessionMetrics` docstring says a record with no remote part may cover that pair's sessions; or
+  - it refuses the member.
+
+  The driver never combines per-session figures itself. Revise the record's docstring ("one session") to match.
+- **C2 (P11):** Give the empty list one meaning. For example: `[]` means no session had a measurement in the window, which includes a device in no overlay, and a test that needs "no overlay" reads `get_vpn_peers`. Do not say `[]` means "participates in no overlay".
+- **C3 (P11):** State the period docstring of `get_vpn_path_metrics` for the families that keep it:
+  - the figure is the device's own per-uplink figure;
+  - `peer` is refused per value (`NotSupportedError`) where that figure is not a figure for the named peer;
+  - where the device publishes a current value rather than a figure over `timespan_s`, the docstring says so, or the read is refused.
+
+  Replace "aggregated over every overlay peer" in that docstring.
+
+### Notes
+
+- **N1 (P11):** Meraki MX's organisation VPN statistics publish each figure per `senderUplink` and `receiverUplink` (Dashboard API v1, "getOrganizationApplianceVpnStats"), not per receiving uplink alone. Correct the evidence line, and say in device check 7 which of the two is the local uplink and that `remote_transport` is filled from the other.
+- **N2 (P11):** `VpnMetricsSpan.CURRENT` has no family on the session read in the item's evidence. The evidence places FortiGate and FortiOS on the deprecated read, which carries no tag. Name a family, or note that the member is kept for a family not yet seen.
+- **N3 (P11):** On the five probe families, the read configures or starts a probe, waits for the window, and reads the result. That is an orchestration kept whole. The breakdown would be the probe members of `ReachabilityProbe` combined by a `testoperations` operation that owns the wait and the cleanup. The released read already works this way, so a later item can take it up.
+- **N4 (P7):** `extend` in the README's ladder means "add a member". P7 adds none and records a docstring narrowing under that name, with the document saying why. Consider giving a rung-5 narrowing its own name in `docs/proposals/README.md`, so that future items do not stretch `extend`.
