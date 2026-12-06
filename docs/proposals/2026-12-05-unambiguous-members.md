@@ -17,7 +17,7 @@ members under the public rules the sweep produced (P7 to P9), and one that gives
 state enums new in 0.14.0 their cannot-tell member before the release (P10). Round 2 adds P11,
 the overlay metrics read per session, which the maintainer decided to fix here on the review of
 round 1. The maintainer has decided every item (2026-12-06, three walk-throughs); what is left
-is one open point and the device checks at the end. The other findings on records new in 0.14.0
+is the device checks at the end. The other findings on records new in 0.14.0
 were handled in the managed-router scope work (PR #115) and are not repeated here.
 
 The items apply the maintainer's rules of 2026-12-05:
@@ -1026,9 +1026,10 @@ the two subscriber words name the same route kind, each of the two drivers maps 
 access session the device terminates; otherwise the word reads `UNKNOWN`, listed with the
 driver as a check. If the enum grows out of hand, the field becomes plain text later (the
 maintainer's recorded fallback): a retype by deprecation, not part of this proposal. Proposed
-trigger, for the maintainer to confirm: the fallback is taken when the members admitted on one
-reviewed family's evidence alone would exceed ten (five of the seven above are), or when a
-printed origin can be named only by a vendor's word.
+trigger, a prompt to reconsider and not an automatic switch (maintainer decision of
+2026-12-06): when more than ten members are admitted on one reviewed family's evidence alone
+(five of the seven above are), or an origin can be named only by a vendor's word, the next
+proposal that adds an origin argues why the enum stays.
 
 **Mechanism**: extend
 Added members on a released result enum (an addition the contract surface check reports) and
@@ -1139,6 +1140,13 @@ class VpnSessionMetrics:
     jitter_ms: float | None
     loss_percent: float | None
     mos: float | None
+    figures_span: VpnMetricsSpan   # what the figures cover
+
+class VpnMetricsSpan(StrEnum):
+    REQUESTED_WINDOW = "requested_window"  # the figures cover the window the caller asked (timespan_s)
+    DEVICE_WINDOW = "device_window"        # the figures cover a window the device fixes, not the one asked
+    CURRENT = "current"                    # a current value; no window
+    UNSTATED = "unstated"                  # the family does not state what the figures cover
 
 # SiteToSiteVpn, released, deprecated
 def get_vpn_path_metrics(
@@ -1153,8 +1161,12 @@ is absent (presence is evidence the session carried measured traffic, as in the 
 Each figure is the one the device publishes for the session over the window, `None` where the
 family does not publish that figure; a driver never computes one from others ("Nothing
 derived"). There is no `peer` filter: the caller selects by any key part. `timespan_s` keeps its
-released meaning: the caller owns the freshness trade, and a family that reports current values
-rather than a window of *timespan_s* states that in a `lossy:` line, as today. An empty list
+released meaning: the caller owns the freshness trade. What the figures cover is fixed by the
+device, so it is a tag on the result ("Ask or tag"; maintainer decision of 2026-12-06):
+`figures_span`, named as `ProbeState.figures_span` is. `VpnMetricsSpan` is a result enum only
+(rule 2 of "The cannot-tell member"), and `UNSTATED` is its cannot-tell member. A probe the
+driver runs for the window reads `REQUESTED_WINDOW`. A test that compares figures across
+families requires the same span on both. An empty list
 means the device participates in no overlay. A family that publishes no per-session figure
 refuses the member (`NotSupportedError`). During the period `VpnPeerStatus.uplink` reads `""`
 where the new record reads `None`; a test that joins the two treats them alike.
@@ -1164,7 +1176,7 @@ The record follows the repository's conventions for a record new in this release
 annotations, no `__post_init__`, constraints stated in the docstring. Its fields carry no
 default: it is constructed by drivers only, each of which states every field, and a default
 would let a driver leave a key part unset by omission. The key parts come first, then the
-figures in the order of the released `PathMetrics`.
+figures in the order of the released `PathMetrics`, then their tag.
 
 `get_vpn_path_metrics` is deprecated, earliest removal six months after 0.14.0. During the
 period it is implemented only where the device itself publishes a figure per local uplink
@@ -1180,7 +1192,8 @@ two sessions on one uplink; a `peer` parameter cannot select a remote device or 
 new capability would split the overlay's reads.
 
 **Placement**: promote (maintainer change) — `testprotocols.site_to_site_vpn`;
-`VpnSessionMetrics` in `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`; a row in
+`VpnSessionMetrics` and `VpnMetricsSpan` in `testprotocols.models.sdwan_appliance`, beside
+`VpnPeerStatus`; a row in
 `DEPRECATIONS.md` (kind `member`); a dated delta in the site-to-site VPN design.
 
 **Affected**: `SiteToSiteVpn` on `SdwanApplianceDevice` (released) and `ManagedRouterDevice`
@@ -1201,9 +1214,11 @@ per WAN interface filtered by remote site); IOS-XE, VRP, Comware 7, Junos OS and
 probe the driver runs per peer and tunnel). A per-uplink figure the device publishes: FortiGate
 and FortiOS (the SD-WAN health-check member's latency, jitter and loss), Prisma SD-WAN (the
 link-quality series per WAN interface). Neither: SR OS and RouterOS (no overlay path figure).
-What the window covers differs: a current value (FortiGate, FortiOS), the probes' own window
-(Catalyst SD-WAN's polling interval), a window of one-minute datapoints (Prisma SD-WAN), a
-probe run for the window (the router families); see the open point.
+The span, per family of the session read: `REQUESTED_WINDOW` for Meraki MX (`timespan`),
+VeloCloud (`interval`), Prisma SD-WAN (the one-minute datapoints of the window asked) and the
+five probe families (a probe the driver runs for the window); `DEVICE_WINDOW` for Catalyst
+SD-WAN (the BFD probes' polling window). FortiGate and FortiOS publish a current value
+(`CURRENT`), on the deprecated per-uplink read only.
 
 **Migration**: old shape — per local uplink, aggregated over peers; new shape — per session,
 on the peer record's key. *Deprecated*: `get_vpn_path_metrics` (kind `member`); a caller moves
@@ -1256,7 +1271,8 @@ test of the deprecated read on a family whose driver now refuses it moves to the
   `testoperations.homing.HomeDetails.peers` (P6); `BgpPeerStatus.admin_stopped` (P8);
   `RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`, `VPN`, `CELLULAR` (P9);
   `UNKNOWN` on `ProbeVerdict`, `WpsSessionState`, `CellularTechnology`, `HostAttachment` (P10,
-  unreleased enums); `SiteToSiteVpn.get_vpn_session_metrics`, `VpnSessionMetrics` (P11).
+  unreleased enums); `SiteToSiteVpn.get_vpn_session_metrics`, `VpnSessionMetrics`,
+  `VpnMetricsSpan` (P11).
 - *Changed*: the docstrings of `BgpSessionState`, `VpnPeerState`, `RouteOrigin` (P8, P9), of
   the write members P7 lists, of `UplinkSelectionSettings.default_uplink` and
   `SdwanPolicyManager.get_default_uplink` (P4, the designated primary), of
@@ -1379,7 +1395,8 @@ test of the deprecated read on a family whose driver now refuses it moves to the
    `remote_device` and `remote_transport` are `str | None`, open values (the device's own
    identifier and transport name), each `None` with one meaning (the record names none);
    `admin_stopped` is `bool | None`, `None` = not published. `VpnSessionMetrics` is a plain
-   frozen dataclass with no defaults (C5), its figures `float | None`, `None` = not published.
+   frozen dataclass with no defaults (C5), its figures `float | None`, `None` = not published,
+   and its `figures_span` a closed result enum, `VpnMetricsSpan`.
    `UplinkCapacity` is a frozen dataclass whose `None` in a direction has one meaning (nothing
    declared), with no outer `None` on the pair. `PortScope` replaces a string `"all"`, because
    the precise-types rule admits no `Literal`.
@@ -1388,8 +1405,10 @@ test of the deprecated read on a family whose driver now refuses it moves to the
     raw-word companion: an unmapped word reads `UNKNOWN` (P2, P8 to P10), as `WanStatus` does.
     `RouteOrigin` grows by seven members (P9): the set names protocols and route kinds, a small
     vocabulary the reviewed families extend rarely, not an open vendor taxonomy; should it grow
-    out of hand, the field becomes text (the maintainer's fallback, with a proposed trigger in
-    P9). `BgpSessionState` gains no
+    out of hand, the field becomes text (the maintainer's fallback; its trigger, in P9, prompts
+    the next proposal that adds an origin to argue why the enum stays). `VpnMetricsSpan` (P11)
+    is a tag of four members, one of them the cannot-tell `UNSTATED`, not an `OTHER`.
+    `BgpSessionState` gains no
     cause member; the stop is a field (P8). One enum has one member (`PortScope`), the price of
     typing the scope precisely. No transition code in `testprotocols`: the deprecations are
     stated (C1 to C6).
@@ -1422,8 +1441,8 @@ test of the deprecated read on a family whose driver now refuses it moves to the
     - P9 and P10, *Values carry their meaning*: a member per printed value; `UNKNOWN`
       cannot-tell.
     - P11, *Identity*: the peer record's key; *One meaning*: a figure per session, nothing
-      combined. The operation checks (*Cannot-tell values*, *The caller's
-    choice*, *No mixed figures*) are applied to `verify_home` in P6.
+      combined; *Ask or tag*: the caller asks the window (`timespan_s`), and `figures_span`
+      tags what the device's figures cover.
 
 ## Maintainer decisions (2026-12-06)
 
@@ -1454,7 +1473,8 @@ Second walk-through, the same day:
 10. **P6, the peer key**: the device's own key, complete, `(name, uplink, remote_transport)`;
     `VpnPeerStatus.remote_transport: str | None = None`; one record per session, nothing folded,
     no `UNKNOWN` for disagreeing sessions; the peer name stays the handle of the metrics
-    (superseded by 19 and 20), the reset, `VpnHub` and the configuration pair. `testoperations.homing` follows the records.
+    (superseded by 19 and 20), the reset, `VpnHub` and the configuration pair.
+    `testoperations.homing` follows the records.
 11. **P8, BGP's non-FSM words**: mapped to the FSM state the family documents (a stopped session
     is `IDLE`), `UNKNOWN` where none is documented; `BgpPeerStatus.admin_stopped: bool | None =
     None`; no `ADMIN_DOWN`.
@@ -1493,19 +1513,18 @@ Third walk-through (2026-12-06), on the review of round 1:
     `feat:` PR adds a `GAPS.md` entry for the split and the `set_mode` caller-error sentence.
 22. **C1, C5, C7, C8**: folded as the reviewer states them. The drivers' deprecation warnings
     stay (N4), with the warnings-as-errors consumer addressed.
+23. **P11, what the figures cover**: a tag on the record, `VpnSessionMetrics.figures_span:
+    VpnMetricsSpan` (`REQUESTED_WINDOW`, `DEVICE_WINDOW`, `CURRENT`, `UNSTATED`), a result
+    enum only; a test comparing figures across families requires the same span.
+24. **P9, the fallback trigger**: accepted as a prompt to reconsider, not an automatic switch:
+    past the trigger, the next proposal that adds an origin argues why the enum stays.
 
 The `DeviceHealthWhiteBox` class-docstring sentence stays listed for the `feat:` PR (Release
 and migration).
 
 ## Open points for the maintainer
 
-1. **P11, what a session figure's window covers.** The families differ: a current value, the
-   probes' own polling window, a mean over the caller's window, a probe run for the window. A
-   test comparing figures across families compares different quantities. A tag on
-   `VpnSessionMetrics` saying what the figures cover (in the manner of `ProbeSpan`) would
-   carry it; this proposal does not invent one, and records the difference in each driver's
-   `lossy:` line until the maintainer decides. Also open: the proposed trigger for P9's
-   plain-text fallback (more than ten members admitted on one family's evidence alone).
+None. What remains unverified is a device check, listed below.
 
 ## Device checks
 
@@ -1531,8 +1550,8 @@ family with its source, and not guessed; until it is made, the driver acts as st
 6. **P10**: whether a reviewed CPE family documents a host medium beyond Ethernet and Wi-Fi,
    which then gets a member of its own.
 7. **P11**: for each family, whether its device publishes a per-session figure, a per-uplink
-   figure, or neither, and over what window; the count above is from the reference drivers'
-   current sources.
+   figure, or neither, and which `VpnMetricsSpan` its figures carry; the count and the span
+   mapping above are from the reference drivers' current sources.
 
 ## Round 2 — response to conditions
 
@@ -1563,7 +1582,7 @@ C4 and C5 are resolved in it.
 | N7 (P7) | The `testoperations.homing` docstrings are updated in the `feat:` PR; Reviewer question 6 is corrected. | P7 Affected; Reviewer question 6; Release and migration |
 | N8 (P7) | Not stated here: a count of the drivers that change per pair needs each driver's write read against the rule, which is the `feat:` PR's per-driver work. The `feat:` PR body states the count per row, with the families that stop satisfying a pair. | P7 Affected; Release and migration |
 | N9 (P8) | The Need now names only the administrative stop as a real state; the clearing and removed words are the cannot-tell case. | P8 Need |
-| N10 (P9) | A proposed trigger (more than ten members admitted on one family's evidence alone, or an origin nameable only by a vendor's word), left as an open point; the second subscriber word reads `SUBSCRIBER` only where its cited documentation says so, else `UNKNOWN` with a check. | P9 Proposed design; Open points |
+| N10 (P9) | A trigger (more than ten members admitted on one family's evidence alone, or an origin nameable only by a vendor's word), accepted by the maintainer as a prompt for the next proposal adding an origin to argue why the enum stays; the second subscriber word reads `SUBSCRIBER` only where its cited documentation says so, else `UNKNOWN` with a check. | P9 Proposed design |
 | N11 (P4) | A dated entry adds the two booleans to the no-period exception's instances. | P4 Placement; Release and migration |
 
 ---
