@@ -1175,9 +1175,10 @@ device, so it is a tag on the result ("Ask or tag"; maintainer decision of 2026-
 driver runs for the window reads `REQUESTED_WINDOW`. A test that compares figures across
 families requires the same span on both. `CURRENT` is kept for a family not yet seen on the
 session read: of the reviewed families, only the two that publish a per-uplink health-check
-figure publish a current value, on the deprecated per-uplink read (see Neutrality evidence). An empty list means that no session had a measurement in the
-window, a device in no overlay included; a test that needs "no overlay" reads
-`get_vpn_peers`. A family that publishes no per-session figure
+figure publish a current value, on the deprecated per-uplink read (see Neutrality evidence).
+An empty list means that no session had a measurement in the window, a device in no overlay
+included; a test that needs "no overlay" reads `get_vpn_peers`. A family that publishes no
+per-session figure
 refuses the member (`NotSupportedError`). During the period `VpnPeerStatus.uplink` reads `""`
 where the new record reads `None`; a test that joins the two treats them alike.
 
@@ -1577,8 +1578,7 @@ family with its source, and not guessed; until it is made, the driver acts as st
    count and the span mapping above are from the reference drivers' current sources. On the
    family that publishes per sender and receiver uplink (see Neutrality evidence), the sender
    uplink is the local uplink (`uplink`) and `remote_transport` is filled from the receiver
-   uplink; the check
-   confirms the direction from the family's documentation.
+   uplink; the check confirms the direction from the family's documentation.
 
 ## Round 2 — response to conditions
 
@@ -1980,3 +1980,216 @@ Escalated for P11. For P1 to P9, only the delta's changes are checked.
 - **N2 (P11):** `VpnMetricsSpan.CURRENT` has no family on the session read in the item's evidence. The evidence places FortiGate and FortiOS on the deprecated read, which carries no tag. Name a family, or note that the member is kept for a family not yet seen.
 - **N3 (P11):** On the five probe families, the read configures or starts a probe, waits for the window, and reads the result. That is an orchestration kept whole. The breakdown would be the probe members of `ReachabilityProbe` combined by a `testoperations` operation that owns the wait and the cleanup. The released read already works this way, so a later item can take it up.
 - **N4 (P7):** `extend` in the README's ladder means "add a member". P7 adds none and records a docstring narrowing under that name, with the document saying why. Consider giving a rung-5 narrowing its own name in `docs/proposals/README.md`, so that future items do not stretch `extend`.
+
+---
+
+## Review response (testprotocols review team, 2026-12-06)
+
+Not a status refresh: the push folds back C1 to C3 of the approve-with-conditions review on 9f19abf, but its new text names two vendors outside Neutrality evidence (question 0). That is a new blocking condition, so this review counts as a round.
+
+Apart from that, all three prior conditions are met and the delta adds no design. Once C1 below is fixed, the design decisions of the review on 9f19abf stand: P1 to P10 `accept`, P11 `accept` with its conditions discharged. The Outcome table already records exactly those decisions.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P2 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P3 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P4 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P5 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P6 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P7 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P8 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P9 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P10 | decline | yes | neutrality (C1); design: carried from 9f19abf, accept |
+| P11 | decline | yes | neutrality (C1); design: prior C1 to C3 met, no new design finding, so accept once C1 is fixed |
+
+### 0. Neutrality
+
+**Not met.** `docs/proposals/README.md` ("The neutrality rule"; field list, "Neutrality evidence") puts vendor and tool names "here and nowhere else". The delta names two vendors in contributor text outside any Neutrality evidence block:
+
+- `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1176-1178`, P11 **Proposed design**: "of the reviewed families, only FortiGate and FortiOS publish a current value".
+- `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1627`, the N2 row of "Round 2 review — response to conditions": "FortiGate and FortiOS publish a current value on the deprecated read".
+
+The rule makes this a blocking condition (C1). The same fact is already stated, correctly placed, in P11's Neutrality evidence at `:1236-1237`, so removing the names loses nothing.
+
+Everything else in the delta is in order:
+- the new Meraki MX operation name and field names sit inside P11's Neutrality evidence (`:1225-1226`);
+- "Out of scope", "Release and migration" and the Outcome name no vendor;
+- the vendor names in the appended round-2 review response (`:1826` on) are the review team's own text;
+- the PR body asks for no verdict.
+
+Device check 7 (`:1578`) and the N1 response row (`:1626`) quote one family's API field names. These are not vendor names, but they identify the vendor (N1).
+
+### 1. Recorded decisions
+
+The delta reopens no recorded decision. The C3 answer narrows the period docstring of the released `get_vpn_path_metrics` (`:1194-1199`), which the prior review asked for and which the document argues under its deprecation. The two new "Out of scope" entries (`:1269-1275`) defer work and decide nothing.
+
+### 2. Vendor and tool neutrality
+
+The P11 evidence now gives Meraki MX per `senderUplink` / `receiverUplink` pair (`:1225-1226`), which matches the vendor's documentation as checked on 2026-12-06 (prior N1). Device check 7 (`:1575-1580`) adds a "per-pair figure" category and leaves the sender/receiver direction to the check. That is the right place for an unverified direction. The thirteen-family grading is otherwise unchanged. Carried from 9f19abf.
+
+### 3. Placement ladder walked
+
+No member, signature or placement changed in the delta. Carried from 9f19abf.
+
+### 4. Correct home
+
+Carried from 9f19abf.
+
+### 5. Overlap with capability protocols
+
+Carried from 9f19abf.
+
+### 6. Overlap with operations
+
+Carried from 9f19abf. The new `GAPS.md` pointer (`:1322-1324`) names a later `testoperations` operation for the probe families' read. It is a pointer only, not an operation added here.
+
+### 7. One consumer, and why now
+
+Carried from 9f19abf. Corpus impact is unchanged: the delta changes no member a reference driver implements, and only adds the per-pair case to the session read's text.
+
+### 8. Every write verifiable
+
+The delta adds no write. Carried from 9f19abf.
+
+### 9. Precise types
+
+The delta changes no type. `VpnSessionMetrics` keeps its fields (`:1131-1151`). Carried from 9f19abf.
+
+### 10. Proportionality
+
+The delta adds no runtime code and no enum member. `VpnMetricsSpan.CURRENT` is now stated as kept for a family not yet seen on the session read (`:1176-1178`), which answers prior N2. Once C1 has removed the vendor names from that sentence, it stays a proportionate `yes`.
+
+### 11. Method grain
+
+The orchestration on the probe families stays whole, recorded as a later item with a `GAPS.md` pointer (`:1269-1273`, `:1322-1324`). That answers prior N3. No finding.
+
+### 12. Unambiguous members
+
+Only the delta's P11 changes are checked.
+
+- **(a), (d) per-pair figure** (`:1133-1135`, `:1163-1167`): a record whose remote parts are `None` stands for its `(name, uplink)` pair, one session or several, as the device publishes the figure. This is the same reading P6 gives the peer record (`:681-683`), so the two reads join on one key and no value means two things. The driver never combines figures, and the key stays unique. No finding.
+- **(a) empty list** (`:1178-1180`): `[]` now has one meaning, "no session had a measurement in the window", with "no overlay" read from `get_vpn_peers`. No finding.
+- **Deprecated read during the period** (`:1194-1199`):
+  - the figure is the device's own per-uplink figure;
+  - `peer` is refused per value where that figure is not a figure for that peer;
+  - a current value is stated in the driver's `lossy:` line, or the read is refused.
+
+  A test is no longer told "aggregate over peers" or "over the window" where neither holds. No finding.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1133-1135`, `:1163-1167` |
+| C2 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1178-1180` |
+| C3 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1194-1199` |
+
+### Conditions
+
+- **C1 (P1 to P11, neutrality):** Remove the vendor names from text outside Neutrality evidence:
+  - At `:1176-1178`, write for example "of the reviewed families, only the two that publish a per-uplink health-check figure publish a current value, on the deprecated per-uplink read (see Neutrality evidence)".
+  - At `:1627`, say the same without the names.
+
+  No design change is needed. Once this is fixed, the decisions above revert to those of the review on 9f19abf, which the Outcome table already records.
+
+### Notes
+
+- **N1 (P11):** Device check 7 (`:1578`) and the N1 response row (`:1626`) quote one family's field names (`senderUplink`, `receiverUplink`) outside Neutrality evidence. They are not vendor names, but they identify the vendor. Consider "the family that publishes per sender and receiver uplink (see Neutrality evidence)" in both places, to match the document's practice elsewhere ("the mixed family", "the two subscriber words").
+- **N2:** The header Status (`:9`) and the Outcome (`:1631-1645`) record decisions that this review does not yet confirm. Both are right once C1 is fixed. No change is needed if C1 is the only edit.
+
+---
+
+## Review response (testprotocols review team, 2026-12-06)
+
+This is an incremental re-review of the push after the request-changes review on e0bf533. The delta (13 changed lines, one file) answers that review's only condition, C1 on neutrality. It adds no member, signature, placement or recorded decision, so no item escalates.
+
+C1 is met, so the decisions of the review on 9f19abf are back in force: P1 to P10 `accept`, and P11 `accept` because its round-2 conditions C1 to C3 were discharged on e0bf533. The Outcome table already records these decisions.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P2 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P3 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P4 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P5 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P6 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P7 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P8 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P9 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P10 | accept | yes | neutrality fixed (prior C1 met); design carried from 9f19abf |
+| P11 | accept | yes | neutrality fixed (prior C1 met); round-2 C1 to C3 met on e0bf533; the delta's wording adds no design |
+
+### 0. Neutrality
+
+**Met.** The two vendor names the prior review found outside Neutrality evidence are gone:
+
+- P11 **Proposed design** (`pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1177-1178`) now reads "only the two that publish a per-uplink health-check figure publish a current value, on the deprecated per-uplink read (see Neutrality evidence)".
+- The N2 row of "Round 2 review — response to conditions" (`:1628`) says the same, without names.
+
+The new wording matches the evidence (`:1230-1232`). The evidence lists three per-uplink publishers. Two of them publish a health-check figure and one publishes a link-quality series. "Health-check" therefore picks out the same two families as "Affected" (`:1218-1219`). No fact is lost or changed.
+
+The delta also removes the one family's field names from device check 7 (`:1578`) and from the N1 row (`:1627`). Neither now identifies a vendor. A search of the head document finds vendor names only in Neutrality evidence blocks (P1 to P11) and in the review team's appended responses (`:1650` on). The PR body asks for no verdict.
+
+### 1. Recorded decisions
+
+The delta is wording only. It reopens no recorded decision. Carried from e0bf533.
+
+### 2. Vendor and tool neutrality
+
+The thirteen-family grading and the P11 evidence are unchanged. Device check 7 (`:1575-1581`) still leaves the sender/receiver direction to the check, now without naming the fields. Carried from e0bf533.
+
+### 3. Placement ladder walked
+
+No member, signature or placement changed. Carried from 9f19abf.
+
+### 4. Correct home
+
+Carried from 9f19abf.
+
+### 5. Overlap with capability protocols
+
+Carried from 9f19abf.
+
+### 6. Overlap with operations
+
+Carried from 9f19abf.
+
+### 7. One consumer, and why now
+
+Carried from 9f19abf. Corpus impact is unchanged: the delta changes no member that a reference driver implements.
+
+### 8. Every write verifiable
+
+The delta adds no write. Carried from 9f19abf.
+
+### 9. Precise types
+
+The delta changes no type. Carried from 9f19abf.
+
+### 10. Proportionality
+
+The delta adds no member, enum value or runtime code. The `VpnMetricsSpan.CURRENT` sentence keeps the meaning e0bf533 judged proportionate, now without vendor names: `yes`.
+
+### 11. Method grain
+
+No change. Carried from e0bf533.
+
+### 12. Unambiguous members
+
+The delta changes no member, field or value. The rewritten `CURRENT` sentence (`:1176-1178`) still says the member is kept for a family not yet seen on the session read. It gives no value a second meaning. No finding.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-05-unambiguous-members.md:1177-1178`, `:1628` |
+
+### Conditions
+
+None.
+
+### Notes
+
+- **N1 (P11):** The rewrapped lines are uneven: `:1178` runs past the document's line width, and `:1580` breaks after "uplink; the check". The rendered text is unaffected. Reflow them on any later edit.
+- **N2:** The appended record ends with the response to the round-2 review. The review on e0bf533, and this one, are not yet below it. Append both, as the earlier responses are, so the record shows why the neutrality wording changed.
