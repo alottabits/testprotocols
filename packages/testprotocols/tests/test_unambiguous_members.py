@@ -206,6 +206,8 @@ BOUND: list[tuple[str, str, str | None]] = [
     ("testprotocols.site_to_site_vpn", "SiteToSiteVpn", "get_vpn_path_metrics"),
     ("testprotocols.models.wan_edge", "PathMetrics", None),
     ("testprotocols.models.sdwan_appliance", "VpnPeerStatus", None),
+    ("testprotocols.site_to_site_vpn", "SiteToSiteVpn", "get_vpn_session_metrics"),
+    ("testprotocols.models.sdwan_appliance", "VpnSessionMetrics", None),
     ("testprotocols.models.sdwan_appliance", "UplinkSelectionRule", None),
     ("testprotocols.models.sdwan_appliance", "UplinkSelectionSettings", None),
     ("testprotocols.sdwan_policy_manager", "SdwanPolicyManager", "get_default_uplink"),
@@ -532,3 +534,124 @@ def test_p6_members() -> None:
     hub = _doc(VpnHub)
     assert "``name`` is the name ``VpnPeerStatus.name`` reports for the same site" in hub
     assert _fields(VpnHub) == [("name", "str", M), ("use_default_route", "bool", False)]
+
+
+# --- P11: overlay metrics per session; the per-uplink read deprecated ---
+
+
+def test_p11_record_and_span() -> None:
+    from testprotocols.models import VpnMetricsSpan, VpnSessionMetrics
+    from testprotocols.models.sdwan_appliance import VpnMetricsSpan as span_home
+    from testprotocols.models.sdwan_appliance import VpnSessionMetrics as home
+
+    assert VpnSessionMetrics is home and VpnMetricsSpan is span_home and _frozen(home)
+    assert _fields(home) == [
+        ("name", "str", M),
+        ("uplink", "str | None", M),
+        ("remote_device", "str | None", M),
+        ("remote_transport", "str | None", M),
+        ("latency_ms", "float | None", M),
+        ("jitter_ms", "float | None", M),
+        ("loss_percent", "float | None", M),
+        ("mos", "float | None", M),
+        ("figures_span", "VpnMetricsSpan", M),
+    ]
+    full = ("hub-a", "wan1", None, None, 12.5, 1.0, 0.0, None, VpnMetricsSpan.REQUESTED_WINDOW)
+    record = home(*full)
+    assert dataclasses.astuple(record) == full
+    no_defaults: Any = home
+    with pytest.raises(TypeError):
+        no_defaults(*full[:-1])
+    assert [(m.name, m.value) for m in VpnMetricsSpan] == [
+        ("REQUESTED_WINDOW", "requested_window"),
+        ("DEVICE_WINDOW", "device_window"),
+        ("CURRENT", "current"),
+        ("UNSTATED", "unstated"),
+    ]
+    for member in VpnMetricsSpan:
+        assert_str_value(member, member.value)
+    doc = _doc(home)
+    for fragment in (
+        "Overlay path quality of one session, as the device measures it over the window.",
+        "may cover the sessions of its (name, uplink) pair",
+        "where the device publishes one figure for the pair",
+        "``(name, uplink, remote_device, remote_transport)``",
+        "the record names no remote device",
+        "the record names no remote transport",
+        '"Nothing derived"',
+    ):
+        assert fragment in doc, fragment
+    span = _doc(VpnMetricsSpan)
+    assert "``UNSTATED`` is its cannot-tell member" in span
+    assert "A probe the driver runs for the window reads ``REQUESTED_WINDOW``" in span
+
+
+def test_p11_session_read() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    attrs = protocol_attrs(SiteToSiteVpn)
+    assert "get_vpn_session_metrics" in attrs
+    sig = inspect.signature(SiteToSiteVpn.get_vpn_session_metrics)
+    assert list(sig.parameters) == ["self", "timespan_s"]
+    assert sig.parameters["timespan_s"].annotation == "int"
+    assert sig.return_annotation == "list[VpnSessionMetrics]"
+    doc = _doc(SiteToSiteVpn.get_vpn_session_metrics)
+    for fragment in (
+        "One record per session the device holds a measurement for in the window",
+        "nothing is aggregated across sessions, peers or uplinks",
+        "the key is unique in the list",
+        "never computes one from others",
+        "whether from the samples of one session or across sessions",
+        "An empty list means that no session had a measurement in the window",
+        "reads ``get_vpn_peers``",
+        "requires the same span on both",
+        "refuses the member (``NotSupportedError``)",
+        "the caller selects by any key part",
+        "a test that joins the two treats them alike",
+    ):
+        assert fragment in doc, fragment
+
+    def _stub(self: object, *args: object) -> None:
+        return None
+
+    released = attrs - {"get_vpn_session_metrics"}
+    released_only = type("ReleasedOnly", (), dict.fromkeys(released, _stub))
+    complete = type("Complete", (), dict.fromkeys(attrs, _stub))
+    assert not isinstance(released_only(), SiteToSiteVpn)
+    assert isinstance(complete(), SiteToSiteVpn)
+
+
+_PATH_METRICS_MARKER = (
+    "Deprecated: use get_vpn_session_metrics. Removal not before the first release 6 months "
+    "after the release that deprecates it."
+)
+
+
+def test_p11_path_metrics_is_deprecated() -> None:
+    from pathlib import Path
+
+    from contract_surface import read_surface
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    root = Path(__file__).resolve().parents[3]
+    (vpn,) = [
+        s for s in read_surface(root).by_name("SiteToSiteVpn") if s.package == "testprotocols"
+    ]
+    path = vpn.members["get_vpn_path_metrics"]
+    assert path.deprecated and path.marker == _PATH_METRICS_MARKER
+    assert not vpn.members["get_vpn_session_metrics"].deprecated
+    sig = inspect.signature(SiteToSiteVpn.get_vpn_path_metrics)  # type: ignore[deprecated]  # the released member under test
+    assert list(sig.parameters) == ["self", "timespan_s", "peer"]
+    assert sig.parameters["peer"].default is None
+    assert sig.return_annotation == "dict[str, PathMetrics]"
+    doc = _doc(SiteToSiteVpn.get_vpn_path_metrics)  # type: ignore[deprecated]  # the released member under test
+    for fragment in (
+        "the device's own per-uplink figure",
+        "*peer* is refused per value (``NotSupportedError``)",
+        "``lossy:`` line, or refuses the read",
+        "a driver that would have to average or otherwise combine sessions refuses the member",
+        "the name ``VpnHub.name`` takes for the same site",
+    ):
+        assert fragment in doc, fragment
+    for gone in ("aggregated over every overlay peer", "a windowed aggregate", "testbed-level"):
+        assert gone not in doc, gone

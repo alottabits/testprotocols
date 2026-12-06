@@ -208,10 +208,13 @@ def test_released_records_keep_released_positions() -> None:
             ThreatCategory.SCAN,
         )  # fmt: skip
         qos = QosRule("q", "")
+        peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE, "wan1")
     assert rule.dst_port == "53"
     assert event.ts == ""
     assert event.category is ThreatCategory.SCAN
     assert qos.match == ""
+    assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "wan1")
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
 
 
 def test_routed_interface_and_static_route_keep_released_positions() -> None:

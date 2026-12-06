@@ -191,9 +191,11 @@ from testprotocols.models.sdwan_appliance import (
     UrlRules,
     VlanConfig,
     VpnHub,
+    VpnMetricsSpan,
     VpnPeerState,
     VpnPeerStatus,
     VpnRole,
+    VpnSessionMetrics,
     VpnSubnet,
 )
 from testprotocols.models.switch import (
@@ -559,9 +561,11 @@ __all__ = [
     "VlanConfig",
     "VlanDef",
     "VpnHub",
+    "VpnMetricsSpan",
     "VpnPeerState",
     "VpnPeerStatus",
     "VpnRole",
+    "VpnSessionMetrics",
     "VpnSubnet",
     "WanConnectionConfig",
     "WanConnectionState",

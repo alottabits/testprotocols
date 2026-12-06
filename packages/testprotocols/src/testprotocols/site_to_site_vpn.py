@@ -23,9 +23,10 @@ round-trip is intent-preserving even where the stored shape differs.
 
 In scope: overlay participation (role, hubs + default route, subnets),
 overlay exclusions (flow-level membership carve-outs — local breakout),
-peer status, and observed overlay path quality per local uplink
-(``get_vpn_path_metrics`` — the *tunnel* quantity, distinct from the
-underlay probe metrics on ``Router.get_wan_path_metrics``; see SPLITS.md).
+peer status, and observed overlay path quality per session
+(``get_vpn_session_metrics`` — the *tunnel* quantity, distinct from the
+underlay probe metrics on ``Router.get_wan_path_metrics``; see SPLITS.md),
+with the per-local-uplink read ``get_vpn_path_metrics`` deprecated.
 Overlay *membership* — which flows are in the overlay at all
 (role, hubs + default route, subnets, exclusions) — lives here; path
 selection *within* a domain (e.g. which overlay uplink, or which internet
@@ -41,10 +42,12 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from testprotocols._compat import deprecated
 from testprotocols.models.sdwan_appliance import (
     FlowMatch,
     SiteToSiteVpnConfig,
     VpnPeerStatus,
+    VpnSessionMetrics,
 )
 from testprotocols.models.wan_edge import PathMetrics
 
@@ -117,25 +120,73 @@ class SiteToSiteVpn(Protocol):
         """
         ...
 
+    def get_vpn_session_metrics(self, timespan_s: int) -> list[VpnSessionMetrics]:
+        """Return observed overlay path quality per session over the last *timespan_s* seconds.
+
+        One record per session the device holds a measurement for in the window, on the key of
+        the peer record, ``(name, uplink, remote_device, remote_transport)``, each part with the
+        meaning ``VpnPeerStatus`` gives it, so the two reads join (``VpnSessionMetrics``), and
+        ``uplink`` is the uplink name (``testprotocols.wan_uplinks``); nothing is aggregated
+        across sessions, peers or uplinks, and the key is unique in the list. A session with no
+        measurement in the window is absent: presence is evidence the session carried measured
+        traffic. A family whose device publishes one figure for a peer and local uplink that
+        covers several sessions reports one record per ``(name, uplink)`` with the device's own
+        figure for the pair and the remote parts ``None``; a driver never combines per-session
+        figures itself.
+
+        Each figure is the one the device publishes for the session over the window, ``None``
+        where the family does not publish that figure; a driver never computes one from others,
+        whether from the samples of one session or across sessions
+        (``docs/archetypes/README.md``, "Nothing derived"). There is no *peer* filter: the
+        caller selects by any key part. This is the **tunnel** quantity — the path quality the
+        product's own overlay steering evaluates — not the underlay probe metrics of
+        ``Router.get_wan_path_metrics``.
+
+        *timespan_s* is the window the caller asks: the caller owns the freshness/staleness
+        trade and sizes its observation intervals beyond the product's reporting lag. What the
+        figures cover is fixed by the device and stated on each record
+        (``VpnSessionMetrics.figures_span``); a test that compares figures across families
+        requires the same span on both.
+
+        An empty list means that no session had a measurement in the window, a device in no
+        overlay included; a test that needs "no overlay" reads ``get_vpn_peers``. A family that
+        publishes no per-session figure refuses the member (``NotSupportedError``). While
+        ``VpnPeerStatus.uplink`` reads ``""`` as "not reported" (deprecated), the peer record
+        reads ``""`` where this record reads ``None``; a test that joins the two treats them
+        alike.
+        """
+        ...
+
+    @deprecated(
+        "Deprecated: use get_vpn_session_metrics. Removal not before the first release 6 "
+        "months after the release that deprecates it.",
+        category=None,
+    )
     def get_vpn_path_metrics(
         self, timespan_s: int, peer: str | None = None
     ) -> dict[str, PathMetrics]:
         """Return observed overlay path quality per local uplink.
 
         Keyed by the uplink name (``testprotocols.wan_uplinks``) of the local
-        uplink (``PathMetrics.link_name`` repeats the key); aggregated over
-        every overlay peer, or over the single peer named by *peer* (its
-        testbed-level site name, as ``get_vpn_peers`` reports it). This is
-        the **tunnel** quantity — the path quality the product's own overlay
-        steering evaluates — not the underlay probe metrics of
+        uplink (``PathMetrics.link_name`` repeats the key). Each figure is the device's own
+        per-uplink figure, the one the product's own overlay steering evaluates; the member is
+        implemented only where the device itself publishes a figure per local uplink, and a
+        driver that would have to average or otherwise combine sessions refuses the member
+        (``NotSupportedError``). *peer* is refused per value (``NotSupportedError``) where that
+        figure is not a figure for the named peer; *peer* is a peer's name as
+        ``get_vpn_peers`` reports it, the name ``VpnHub.name`` takes for the same site. This is
+        the **tunnel** quantity, not the underlay probe metrics of
         ``Router.get_wan_path_metrics``.
 
-        *timespan_s* is explicit because products report this as a windowed
-        aggregate: the caller owns the freshness/staleness trade and sizes
-        its observation intervals beyond the product's reporting lag. An
-        uplink absent from the result carried no measured overlay path in
-        the window — presence is itself evidence a tunnel rode that uplink.
-        Empty dict when the device participates in no overlay.
+        *timespan_s* is the window the caller asks: the caller owns the freshness/staleness
+        trade and sizes its observation intervals beyond the product's reporting lag. Where the
+        device publishes a current value rather than a figure over *timespan_s*, the driver says
+        so in its docstring's ``lossy:`` line, or refuses the read. An uplink absent from the
+        result carried no measured overlay path in the window — presence is itself evidence a
+        tunnel rode that uplink. Empty dict when the device participates in no overlay.
+
+        Deprecated: use :meth:`get_vpn_session_metrics`. Removal not before the first release 6
+        months after the release that deprecates it.
         """
         ...
 
@@ -155,8 +206,8 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
 
         The tunnel is torn down and it re-establishes on its own. The member tears down the
         key-exchange association with the peer, and with it everything negotiated under it, so
-        the tunnel is re-established from the key exchange. It does so over every session
-        with the peer. Raises KeyError if *peer* is not a
+        the tunnel is re-established from the key exchange. The member tears it down over every
+        session with the peer. Raises KeyError if *peer* is not a
         known peer. A family that can only reset every peer at once refuses the member. A
         family that can only clear the data associations of a peer refuses the member
         (``NotSupportedError``, nothing sent).

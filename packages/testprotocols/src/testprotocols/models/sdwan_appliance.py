@@ -827,7 +827,8 @@ class VpnPeerStatus:
     itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints only
     per-session states: a driver never derives a pair's state from its sessions' states
     (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported
-    as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning.
+    as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning
+    (``docs/archetypes/README.md``, "Unrecognised word").
 
     *uptime_seconds* is the up time the family prints for the association with the peer that a
     tunnel reset tears down (the key-exchange association), whether or not the family offers
@@ -858,6 +859,54 @@ class VpnPeerStatus:
     uptime_start: UptimeStart | None = None
     remote_device: str | None = None  # None: the record names no remote device
     remote_transport: str | None = None  # None: the record names no remote transport
+
+
+class VpnMetricsSpan(StrEnum):
+    """What the figures of a ``VpnSessionMetrics`` record cover, fixed by the device.
+
+    A result enum only; ``UNSTATED`` is its cannot-tell member. A probe the driver runs for the
+    window reads ``REQUESTED_WINDOW``.
+    """
+
+    # the figures cover the window the caller asked (timespan_s)
+    REQUESTED_WINDOW = "requested_window"
+    # the figures cover a window the device fixes, not the one asked
+    DEVICE_WINDOW = "device_window"
+    # a current value; no window
+    CURRENT = "current"
+    # the family does not state what the figures cover
+    UNSTATED = "unstated"
+
+
+@dataclass(frozen=True)
+class VpnSessionMetrics:
+    """Overlay path quality of one session, as the device measures it over the window. A
+    record with no remote part may cover the sessions of its (name, uplink) pair, where the
+    device publishes one figure for the pair.
+
+    The record has the key of the peer record, ``(name, uplink, remote_device,
+    remote_transport)``, unique in the list, each part with the meaning ``VpnPeerStatus`` gives
+    it: ``name`` is the peer's name as ``VpnPeerStatus.name`` reports it; ``uplink`` names the
+    local uplink carrying the session, a name being the uplink name
+    (``testprotocols.wan_uplinks``), ``None`` where the family does not report it. Each ``None``
+    of a remote part has one meaning: on *remote_device*, the record names no remote device; on
+    *remote_transport*, the record names no remote transport.
+
+    Each figure is the one the device publishes for the session over the window, ``None`` where
+    the family does not publish that figure: a driver never computes one, whether from the
+    samples of one session or across sessions (``docs/archetypes/README.md``, "Nothing
+    derived"). *figures_span* says what the figures cover (``VpnMetricsSpan``).
+    """
+
+    name: str  # the peer, as VpnPeerStatus.name
+    uplink: str | None  # the local uplink (P3); None = the family does not report it
+    remote_device: str | None  # as VpnPeerStatus.remote_device
+    remote_transport: str | None  # as VpnPeerStatus.remote_transport
+    latency_ms: float | None  # None = the family does not publish this figure
+    jitter_ms: float | None
+    loss_percent: float | None
+    mos: float | None
+    figures_span: VpnMetricsSpan  # what the figures cover
 
 
 # --- Path steering (uplink selection) ---

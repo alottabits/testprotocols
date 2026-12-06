@@ -116,6 +116,8 @@ PROTOCOLS = [
             "get_vpn_peers",
             "get_vpn_exclusions",
             "set_vpn_exclusions",
+            "get_vpn_path_metrics",
+            "get_vpn_session_metrics",
         },
     ),
 ]

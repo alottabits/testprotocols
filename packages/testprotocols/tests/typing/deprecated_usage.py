@@ -29,6 +29,7 @@ from testprotocols.pcap_capture import PcapCapture
 from testprotocols.router import Router
 from testprotocols.sdwan_policy_manager import SdwanPolicyManager
 from testprotocols.sip_server import SipServer
+from testprotocols.site_to_site_vpn import SiteToSiteVpn
 from testprotocols.snmp_client import SnmpClient
 from testprotocols.traffic_shaping import TrafficShaping
 from testprotocols.wifi_client import WifiClient
@@ -52,6 +53,7 @@ def uses(
     router: Router,
     policy: SdwanPolicyManager,
     sip: SipServer,
+    vpn: SiteToSiteVpn,
     snmp: SnmpClient,
     shaping: TrafficShaping,
     wifi: WifiClient,
@@ -84,6 +86,7 @@ def uses(
         sip.get_rtpengine_stats,  # type: ignore[deprecated]  # the use under check
         sip.get_mwi_status,  # type: ignore[deprecated]  # the use under check
         sip.get_offline_messages,  # type: ignore[deprecated]  # the use under check
+        vpn.get_vpn_path_metrics,  # type: ignore[deprecated]  # the use under check
         snmp.execute_snmp_command,  # type: ignore[deprecated]  # the use under check
         shaping.get_uplink_bandwidth,  # type: ignore[deprecated]  # the use under check
         shaping.get_global_client_bandwidth,  # type: ignore[deprecated]  # the use under check

@@ -453,6 +453,31 @@ their tags and PR history.
   refuses the read; it reports one record per session, filling `remote_device` and
   `remote_transport` where its key has those parts.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
+  new mandatory member, `get_vpn_session_metrics(timespan_s: int) ->
+  list[VpnSessionMetrics]`: overlay path quality per session, on the peer record's key
+  `(name, uplink, remote_device, remote_transport)`, so the read joins `get_vpn_peers`. One
+  record per session the device holds a measurement for in the window; nothing is aggregated
+  across sessions, peers or uplinks, and the key is unique in the list. A device that
+  publishes one figure for a peer and local uplink covering several sessions is reported as one
+  record per `(name, uplink)` with the remote parts `None`. Each figure is the one the device
+  publishes for the session over the window, `None` where the family does not publish it; a
+  driver never computes one from others. No `peer` filter: the caller selects by any key part.
+  `[]` means no session had a measurement in the window; a family that publishes no
+  per-session figure refuses the member (`NotSupportedError`). Migration: every
+  `SiteToSiteVpn` implementer adds the member, or the stub
+  `raise NotSupportedError("VPN session metrics")`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` —
+  deprecated, and for the period implemented only where the device itself publishes a figure
+  per local uplink, effective at once. Old shape: per local uplink, "aggregated over every
+  overlay peer, or over the single peer named by *peer*", a windowed aggregate a driver could
+  make; new shape: the device's own per-uplink figure; *peer* refused per value
+  (`NotSupportedError`) where that figure is not a figure for the named peer; a current value
+  rather than a figure over `timespan_s` stated in the driver's `lossy:` line, or the read
+  refused. The signature is unchanged. Migration: a driver that combines sessions refuses it at
+  once (`NotSupportedError`).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
 
 #### Added
 
@@ -933,6 +958,18 @@ their tags and PR history.
   record names no remote transport. With `name` and `uplink` they make the session's key.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **enum and model** `testprotocols.models:VpnMetricsSpan`, `VpnSessionMetrics` — defined in
+  `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`. `VpnSessionMetrics` (frozen,
+  no defaults): `name`, `uplink`, `remote_device`, `remote_transport` (the peer record's key,
+  each part with the meaning `VpnPeerStatus` gives it, `uplink` `None` where the family does
+  not report it), then `latency_ms`, `jitter_ms`, `loss_percent`, `mos` (each `float | None`,
+  `None` where the family does not publish the figure) and `figures_span`; a record with no
+  remote part may cover the sessions of its `(name, uplink)` pair, where the device publishes
+  one figure for the pair. `VpnMetricsSpan`, a result enum, says what the figures cover:
+  `REQUESTED_WINDOW` (the window the caller asked), `DEVICE_WINDOW` (a window the device
+  fixes), `CURRENT` (a current value, no window) and `UNSTATED` (its cannot-tell member).
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
 
 #### Changed
 
@@ -1484,6 +1521,13 @@ their tags and PR history.
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — deprecated.
+  Replacement: `get_vpn_session_metrics` (per session, on the peer record's key; the caller
+  selects by key). During the period the member is implemented only where the device itself
+  publishes a figure per local uplink; a driver that would have to combine sessions refuses it.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1616,6 +1660,11 @@ their tags and PR history.
   `(name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found by
   that name.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
+  reader moves to `get_vpn_session_metrics` and selects the records it needs by key; a test of
+  the deprecated read on a family whose driver now refuses it moves to the session read. A test
+  that compares figures across families requires the same `figures_span` on both.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
 
 ### testoperations
 
