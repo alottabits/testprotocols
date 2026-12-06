@@ -1170,16 +1170,18 @@ their tags and PR history.
   `set_uplink_translation`), the member refuses `masquerade=True` per value (maintainer
   decision 2026-12-06); no signature change. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
-- **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`
-  and `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` — the
-  designated primary: the uplink the family designates as primary, which carries all
+- **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` and
+  `set_default_uplink` — the designated primary: the uplink the family designates as primary, which carries all
   default-routed traffic that no uplink-selection rule steers elsewhere only while
   `load_balancing_enabled` is not `True`; with load balancing on, default-routed traffic is
   shared and the primary keeps its designation. This replaces the released sentence that the
   default uplink "carries all default-routed traffic"; the names are kept (maintainer decision
   2026-12-06). `""` means the family holds no primary; a driver never names one by position or
-  by inference from a cost or priority. Text only; the signatures are unchanged. Migration: a
-  driver that named a default by position, cost or priority reads `""`.
+  by inference from a cost or priority. `set_default_uplink` "changes only which uplink the
+  family designates as primary" (released: "which uplink carries default-routed traffic"). Text
+  only; the widening of the `set_default_uplink` parameter is under *Breaking for driver
+  authors*. Migration: a driver that named a default by position, cost or priority reads `""`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
 
 #### Deprecated
@@ -1525,8 +1527,11 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
 - **model** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings` — a reader handles
   `None` in `load_balancing_enabled` and `active_active_vpn`, which reads "the family has no
-  such setting"; a restore passes `settings.default_uplink or None` to `set_default_uplink`
-  until removal.
+  such setting". `default_uplink` (and `get_default_uplink`) is the designated primary, which
+  carries all default-routed traffic only while `load_balancing_enabled` is not `True`: a test
+  that relied on the default uplink carrying all default-routed traffic checks
+  `load_balancing_enabled is not True` first. A restore passes `settings.default_uplink or
+  None` to `set_default_uplink` until removal.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
 
 ### testoperations

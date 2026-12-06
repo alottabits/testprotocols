@@ -358,7 +358,11 @@ def test_p4_default_uplink_members() -> None:
     assert "a family that always holds one refuses ``None`` per value" in set_doc
     # the released paragraph on a preference several uplinks share stays
     assert "the other uplinks sharing it are moved below *uplink*" in set_doc
-    for doc in (get_doc, set_doc):
-        assert "The default uplink carries all default-routed traffic" not in doc
-    # positive control: the traffic share is stated, now against load balancing
+    # the released sentences are replaced; each replacement is pinned as the positive control
+    assert "The default uplink carries all default-routed traffic" not in get_doc
     assert "It carries all default-routed traffic that no uplink-selection rule" in get_doc
+    assert "Changes only which uplink carries default-routed traffic" not in set_doc
+    assert "Changes only which uplink the family designates as primary" in set_doc
+    assert set_doc.startswith(
+        "Set the network's default (primary) uplink, or remove it with ``None``."
+    )

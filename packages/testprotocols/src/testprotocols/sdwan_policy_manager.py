@@ -107,15 +107,15 @@ class SdwanPolicyManager(Protocol):
         ...
 
     def set_default_uplink(self, uplink: str | None) -> None:
-        """Set the network's default (primary) uplink to *uplink*, the uplink name
-        (``testprotocols.wan_uplinks``).
+        """Set the network's default (primary) uplink, or remove it with ``None``.
 
-        Changes only which uplink the family designates as primary; the ordered
-        uplink-selection rules (``set_uplink_selection``) are left untouched. Drivers reject
-        names the product cannot express (e.g. an uplink the appliance does not have) rather
-        than approximating. ``set_default_uplink(None)`` removes the primary; a family that
-        always holds one refuses ``None`` per value (``docs/archetypes/README.md``, "Per-value
-        refusal"). Paired reads: ``get_default_uplink`` and ``get_uplink_selection_settings``.
+        *uplink* is the uplink name (``testprotocols.wan_uplinks``). Changes only which uplink
+        the family designates as primary; the ordered uplink-selection rules
+        (``set_uplink_selection``) are left untouched. Drivers reject names the product cannot
+        express (e.g. an uplink the appliance does not have) rather than approximating.
+        ``set_default_uplink(None)`` removes the primary; a family that always holds one refuses
+        ``None`` per value (``docs/archetypes/README.md``, "Per-value refusal"). Paired reads:
+        ``get_default_uplink`` and ``get_uplink_selection_settings``.
 
         Where the family's primary-uplink notion is a preference several uplinks can
         share, the other uplinks sharing it are moved below *uplink*, which ends their
