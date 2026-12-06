@@ -1174,8 +1174,8 @@ device, so it is a tag on the result ("Ask or tag"; maintainer decision of 2026-
 (rule 2 of "The cannot-tell member"), and `UNSTATED` is its cannot-tell member. A probe the
 driver runs for the window reads `REQUESTED_WINDOW`. A test that compares figures across
 families requires the same span on both. `CURRENT` is kept for a family not yet seen on the
-session read: of the reviewed families, only FortiGate and FortiOS publish a current value,
-on the deprecated per-uplink read. An empty list means that no session had a measurement in the
+session read: of the reviewed families, only the two that publish a per-uplink health-check
+figure publish a current value, on the deprecated per-uplink read (see Neutrality evidence). An empty list means that no session had a measurement in the
 window, a device in no overlay included; a test that needs "no overlay" reads
 `get_vpn_peers`. A family that publishes no per-session figure
 refuses the member (`NotSupportedError`). During the period `VpnPeerStatus.uplink` reads `""`
@@ -1575,8 +1575,9 @@ family with its source, and not guessed; until it is made, the driver acts as st
 7. **P11**: for each family, whether its device publishes a per-session figure, a per-pair
    figure, a per-uplink figure, or neither, and which `VpnMetricsSpan` its figures carry; the
    count and the span mapping above are from the reference drivers' current sources. On the
-   family that publishes per `senderUplink` and `receiverUplink`, the sender uplink is the
-   local uplink (`uplink`) and `remote_transport` is filled from the receiver uplink; the check
+   family that publishes per sender and receiver uplink (see Neutrality evidence), the sender
+   uplink is the local uplink (`uplink`) and `remote_transport` is filled from the receiver
+   uplink; the check
    confirms the direction from the family's documentation.
 
 ## Round 2 — response to conditions
@@ -1623,8 +1624,8 @@ option of C1 (2026-12-06).
 | C1 (P11) | A device figure for a `(name, uplink)` pair covering several sessions is one record with the remote parts `None`, the record's docstring saying so; a driver never combines per-session figures; the key stays unique. | P11 Proposed design |
 | C2 (P11) | `[]` means no session had a measurement in the window, a device in no overlay included; "no overlay" is read from `get_vpn_peers`. | P11 Proposed design |
 | C3 (P11) | The period docstring of `get_vpn_path_metrics`: the device's own per-uplink figure; `peer` refused per value where the figure is not for that peer; a current value stated in the `lossy:` line, or the read refused. | P11 Proposed design |
-| N1 (P11) | The evidence line names `senderUplink` / `receiverUplink`; device check 7 says the sender is the local uplink and `remote_transport` comes from the receiver. | P11 Neutrality evidence; Device checks 7 |
-| N2 (P11) | `CURRENT` is kept for a family not yet seen on the session read; FortiGate and FortiOS publish a current value on the deprecated read. | P11 Proposed design |
+| N1 (P11) | The evidence line names the sender and receiver uplink fields; device check 7 says the sender is the local uplink and `remote_transport` comes from the receiver. | P11 Neutrality evidence; Device checks 7 |
+| N2 (P11) | `CURRENT` is kept for a family not yet seen on the session read; the two families that publish a per-uplink health-check figure publish a current value on the deprecated read (see Neutrality evidence). | P11 Proposed design |
 | N3 (P11) | The probe families' read stays an orchestration kept whole; its breakdown is a later item, with a `GAPS.md` pointer. | Out of scope; Release and migration |
 | N4 (P7) | A name for a rung-5 narrowing is a separate `docs:` change. | Out of scope |
 
