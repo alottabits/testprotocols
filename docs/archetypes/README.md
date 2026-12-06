@@ -273,11 +273,11 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Five named rules every driver of a capability follows, beside the properties
+Seven named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
-proposal's rules i to iv, and "Read and write reach" (the maintainer's
-decision of 2026-12-05). A member's docstring cites a rule by its name
+proposal's rules i to iv, and "Read and write reach", "Unrecognised word" and
+"Nothing derived" (the maintainer's decisions of 2026-12-05). A member's docstring cites a rule by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
@@ -371,6 +371,28 @@ Design delta (2026-12-03) (e) measured.
   maintainer's decision of 2026-12-05, recorded in the Design delta of that
   date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
   body of PR #115.
+- **Unrecognised word.** Where a record's state or status enum has an
+  `UNKNOWN` member, a word of the device that the driver's mapping does not
+  hold is reported as `UNKNOWN`. The driver does not raise on it and does
+  not map it to the nearest state: a test that needs a state requires that
+  state, and `UNKNOWN` is none. A reply the driver cannot use is a different
+  case, and fails as "Acknowledged calls" requires: one it cannot parse, one
+  that lacks the field, and an unrecognised word for an enum that has no
+  `UNKNOWN` member. The mapping cites its source word by word; a word the
+  family documents and the driver leaves to `UNKNOWN` for want of a
+  recorded reply is listed with the driver as a check still to make.
+- **Nothing derived.** A field holds the figure the device publishes for
+  that meaning. The driver does not sum, subtract, scale or substitute
+  figures of another meaning to fill it (a queue's total from the counters
+  of classes with a different scope; a rate from a counter and an assumed
+  interval; a coverage the device does not state), unless the family's
+  documentation states the relation, which the driver then cites. Where the
+  device publishes no figure, the field is `None` where the record gives
+  `None` that meaning, or carries the member that says so (`UNSTATED`);
+  otherwise the value or the member is refused ("Per-value refusal"). It is
+  never `0`, an empty string or a guess. A refusal made for want of
+  evidence, where the family may well publish the figure, is listed with
+  the driver as a check still to make.
 
 ## What the archetype reviewer asks
 
@@ -464,6 +486,10 @@ verdicts of `docs/proposals/README.md`.
 11. **Method grain.** As proposal question 11, over the ratified family
     list and the capabilities every archetype composing the design's
     capabilities holds.
+12. **Unambiguous members.** As proposal question 12, over the ratified
+    family list: where the matrix shows families holding a concern in
+    different forms, the design has one member per form, and the matrix
+    cell of a family that does not hold a form is ✗ for that member.
 
 **Verification** (`archetype:` PR with package source):
 
@@ -512,6 +538,15 @@ verdicts of `docs/proposals/README.md`.
     condition. A device resource the drivers find two members writing,
     which the design does not show as split or refused, is a condition
     folded back into the design.
+11. **Unambiguous members in the corpus.** Design question 12 applied to
+    the reference implementations, with the driver-facing rules
+    "Unrecognised word" and "Nothing derived". A driver that fills a field
+    with a figure of another meaning, reports a real state for a word it
+    does not recognise, defaults a choice the contract made the caller's,
+    or returns a key that is not the device's own, is a condition. Where
+    two reference drivers fill one member with different meanings, the
+    member is split or tagged in the design, and the finding is folded
+    back.
 
 **Verification record** (`docs:` PR on a design document):
 

@@ -900,7 +900,8 @@ composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEP
 `device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md` 2026-12-06), the
 placement ladder's rung 4, which fits a read only some families publish. `DeviceManagement`
 extends it, a host always having the figure; the deprecation of `get_load_avg` is unchanged.
-The split itself is unchanged.
+
+The 2026-10-20 split itself is unchanged by both updates.
 
 **Rationale:**
 - `GAPS.md` 2026-06-11: a closed product gets a small health protocol, not the

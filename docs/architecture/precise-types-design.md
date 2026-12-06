@@ -182,6 +182,44 @@ shapes below are the only ones used.
   for both packages. The dev group requires `mypy>=1.17`: `deprecated` came in mypy 1.14
   and `exhaustive-match` in 1.17, and an unknown code in `enable_error_code` fails the run.
 
+## The cannot-tell member
+
+*Added 2026-12-06 (maintainer decision of 2026-12-05; the PR #115 review, note N3 of the
+proposal reviewer's first round, asked for the pattern to be recorded here).*
+
+A closed enum that a driver fills from what the device says may carry one member that names
+no value and says the driver cannot tell. It comes in two spellings, by what is missing:
+
+- **`UNKNOWN`**, on a state or status enum: which of the enum's states applies is not
+  known. Either the device says so itself (a link with no health data yet, the precedent
+  `UplinkState.UNKNOWN` of "WAN-edge models" below), or it printed a word the driver's
+  mapping does not hold. Further instances: `WanStatus.UNKNOWN`, `NtpSyncStatus.UNKNOWN`,
+  `UplinkTranslationState.UNKNOWN`. For a word it does not recognise the driver reports
+  the member instead of raising and instead of the nearest state
+  (`docs/archetypes/README.md`, "Unrecognised word").
+- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does
+  not say the property the tag names. Instances: `CpuCoverage.UNSTATED`,
+  `ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`.
+
+Neither is an `OTHER` member, which the proportionality question rejects
+(`docs/proposals/README.md`, question 10). `OTHER` stands for real values the enum does not
+name, so an enum that needs it enumerates an open vocabulary and should be a `str`. The
+cannot-tell member stands for no value: the set of values stays closed, and the member says
+which of them applies is not known. Three rules keep it from becoming an `OTHER`:
+
+1. It is never the name for a state the device does report and the enum lacks. A state a
+   reviewed family reports is a member of its own, or the enum is not closed.
+2. It is a member of result enums only. An enum a caller passes has no cannot-tell member;
+   where the caller may leave the choice to the device, that is an explicit member of the
+   request enum (`CpuScope.ANY`), and the request and the result are two enums
+   (`CpuScope`, `CpuCoverage`).
+3. It carries no companion field for the unrecognised word. A test that needs a state
+   requires that state; the word itself is the driver's to log.
+
+A released enum without the member gains it as an added enum member, which the contract
+surface check reports as an addition; a consumer that matches the enum exhaustively adds
+the case.
+
 ## Deprecation shapes
 
 Each retype names one of these shapes. A deprecation is stated, not implemented:
