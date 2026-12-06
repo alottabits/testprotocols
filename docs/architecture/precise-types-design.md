@@ -214,7 +214,8 @@ the set is closed, and the member states a fact about the device: the uplink's t
 translated, and not to the uplink's own address
 (`docs/architecture/managed-router-protocol-design.md`, "2026-12-05 — outbound source NAT in
 two pairs, one meaning each", the maintainer's decision of that date). That enum carries
-`UNKNOWN` beside it, for a translation word the driver does not recognise.
+`UNKNOWN` beside it, for a translation word the driver does not recognise (the same document,
+"2026-12-06 — one writer covers both pairs").
 
 Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 

@@ -252,7 +252,9 @@ The review answers these questions, in this order, for every item:
    item's Mechanism.
 10. **Proportionality.** Does each typing or contract change strengthen the
     static checks enough to justify its maintenance cost? The review flags:
-    an `Enum` with an `OTHER` member, or a raw-word companion beside it; an
+    an `Enum` with an `OTHER` member that stands for device words the enum
+    does not name (a member naming a closed remaining case is not one:
+    question 12), or a raw-word companion beside it; an
     enum over a vocabulary that vendors extend; runtime transition,
     coercion or validation code in `testprotocols`; and a precise type
     forced where an honest `str` (the device's own word, an open value) is
