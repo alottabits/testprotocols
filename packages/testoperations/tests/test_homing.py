@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Iterable
 from unittest.mock import MagicMock
 
 import pytest
+from testoperations import homing
 from testoperations.homing import (
     HomeAssignment,
     HomeDetails,
@@ -124,6 +126,7 @@ def test_verify_home_all_true_when_defined_advertised_and_peers_reachable() -> N
             defined_subnet="10.1.30.0/24",
             defined_gateway="10.1.30.1",
             peer_states={"ermelo": VpnPeerState.REACHABLE, "amsterdam": VpnPeerState.REACHABLE},
+            peers=tuple(target_vpn.get_vpn_peers.return_value),
         ),
     )
 
@@ -182,6 +185,139 @@ def test_verify_home_released_dict_reads_through_the_record_with_a_warning() -> 
         assert v["details"] == released["details"]
     with pytest.warns(DeprecationWarning):
         assert v == released
+
+
+# ------------------------------------------------- verify_home: the records as read (P6)
+
+
+def _verify(peers: list[VpnPeerStatus]) -> HomeVerification:
+    vlan = _vlan()
+    target_lan = MagicMock()
+    target_lan.get_vlan.return_value = vlan
+    target_vpn = _vpn_mock([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
+    target_vpn.get_vpn_peers.return_value = peers
+    return verify_home(vlan, target_lan, target_vpn)
+
+
+def _differing() -> list[VpnPeerStatus]:
+    """``hub-a`` on two uplinks with different states; ``hub-b`` on one, reachable."""
+    return [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+    ]
+
+
+def test_verify_home_keeps_every_record_as_read() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert isinstance(details.peers, tuple)
+    assert len(details.peers) == 3
+    assert all(got is read for got, read in zip(details.peers, records, strict=True))
+
+
+def test_peer_states_holds_the_state_a_names_records_share() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert details.peer_states == {
+        "hub-a": VpnPeerState.UNREACHABLE,
+        "hub-b": VpnPeerState.REACHABLE,
+    }
+
+
+def test_peer_states_leaves_out_a_name_whose_records_differ() -> None:
+    details = _verify(_differing()).details
+
+    assert "hub-b" in details.peer_states  # positive control
+    assert details.peer_states["hub-b"] is VpnPeerState.REACHABLE
+    assert "hub-a" not in details.peer_states
+    assert VpnPeerState.UNKNOWN not in details.peer_states.values()
+    assert dict(details.peer_states) == {"hub-b": VpnPeerState.REACHABLE}
+
+
+def test_an_unknown_record_makes_peers_reachable_false_and_counts_as_no_state() -> None:
+    v = _verify(
+        [
+            VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+            VpnPeerStatus(name="hub-b", state=VpnPeerState.UNKNOWN, uplink="wan1"),
+        ]
+    )
+
+    assert v.peers_reachable is False
+    assert len(v.details.peers) == 2  # positive control: both records are there
+    assert not any(p.state is VpnPeerState.UNREACHABLE for p in v.details.peers)
+
+
+def test_no_overlay_reads_false() -> None:
+    v = _verify([])
+
+    assert v.peers_reachable is False
+    assert v.details.peers == ()
+    assert v.details.peer_states == {}
+
+
+def test_the_released_details_dict_follows_peer_states() -> None:
+    v = _verify(_differing())
+
+    with pytest.warns(DeprecationWarning):
+        details = v["details"]
+
+    assert details == {
+        "defined_subnet": "10.1.30.0/24",
+        "defined_gateway": "10.1.30.1",
+        "peer_states": {"hub-b": "reachable"},
+    }
+
+
+def test_reading_peer_states_or_peers_never_warns() -> None:
+    v = _verify(_differing())
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert v.details.peer_states == {"hub-b": VpnPeerState.REACHABLE}
+        assert len(v.details.peers) == 3
+
+
+def test_home_details_built_as_released_has_no_peers() -> None:
+    assert HomeDetails(None, None, {}) == HomeDetails(None, None, {}, ())
+    assert HomeDetails(None, None, {}).peers == ()
+
+
+def _collapsed(obj: object) -> str:
+    doc: str | None = getattr(obj, "__doc__", None)
+    return " ".join((doc or "").split())
+
+
+def test_homing_docstrings_rest_on_the_reach_rule() -> None:
+    reach_texts = (homing, homing._set_advertise, set_subnet_advertised)  # pyright: ignore[reportPrivateUsage]  # the private helper's docstring is pinned too
+    for obj in reach_texts:
+        doc = _collapsed(obj)
+        assert '"Read and write reach"' in doc, obj
+        assert "replaced whole" not in doc, obj
+        assert "whole-replace" not in doc, obj
+
+    doc = _collapsed(verify_home)
+    assert doc.startswith("Appliance-side verification"), doc
+    assert "MX" not in doc
+    assert "``VpnPeerState.REACHABLE``" in doc
+    assert "never counts as reachable and never as unreachable" in doc
+    assert "selects no subset of the records" in doc
+
+    details_doc = _collapsed(HomeDetails)
+    assert "Deprecated: ``peer_states``" in details_doc
+    assert "a name whose records differ is left out of the mapping" in details_doc
 
 
 def _appliance(name: str, defined_vlan_ids: Iterable[int] = ()) -> MagicMock:

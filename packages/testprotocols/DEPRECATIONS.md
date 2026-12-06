@@ -175,3 +175,4 @@ The design records behind the current rows are in
 | reading `IperfSession`, `HomeVerification` or `FlowPair` as the released dict (indexing, `get`, `in`, `len`, `keys`, `items`, `values`, iteration, `==` a dict, `as_dict()`) | the record's fields; the mapping access is removed | member | 0.13.0 | 2027-04-15 |
 | `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` | `capture_filter` (`CaptureFilter`); at removal `filters` goes | parameter | next release | next release + 6 months |
 | `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments | `display_filter`, `fields`; at removal `opts` goes | parameter | next release | next release + 6 months |
+| `testoperations.homing:HomeDetails.peer_states` | `peers` (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes | field | next release | next release + 6 months |

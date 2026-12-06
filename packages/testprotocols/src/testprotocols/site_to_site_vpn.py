@@ -206,9 +206,9 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
 
         The tunnel is torn down and it re-establishes on its own. The member tears down the
         key-exchange association with the peer, and with it everything negotiated under it, so
-        the tunnel is re-established from the key exchange. The member tears it down over every
-        session with the peer. Raises KeyError if *peer* is not a
-        known peer. A family that can only reset every peer at once refuses the member. A
+        the tunnel is re-established from the key exchange. The member tears the association
+        down over every session with the peer. Raises KeyError if *peer* is not a known peer.
+        A family that can only reset every peer at once refuses the member. A
         family that can only clear the data associations of a peer refuses the member
         (``NotSupportedError``, nothing sent).
 

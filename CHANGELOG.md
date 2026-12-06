@@ -372,8 +372,8 @@ their tags and PR history.
   in the `testprotocols.wan_uplinks` module docstring, cited by each member). Bound:
   `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
   `get_class_counters`, `set_uplink_declared_capacity`, `get_uplink_declared_capacities`;
-  `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`);
-  `VpnPeerStatus.uplink`; `UplinkSelectionRule.preferred_uplink`,
+  `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`) and
+  `get_vpn_session_metrics` (`VpnSessionMetrics.uplink`); `VpnPeerStatus.uplink`; `UplinkSelectionRule.preferred_uplink`,
   `UplinkSelectionSettings.default_uplink`, `SdwanPolicyManager.get_default_uplink`,
   `set_default_uplink`; `NatRules.get_uplink_translation`, `set_uplink_translation`
   (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of
@@ -1680,6 +1680,11 @@ their tags and PR history.
   binding text. Each goes in the release that removes its text fields. Migration: none.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M87;
   PR #66.
+- **field** `testoperations.homing:HomeDetails.peers` — `tuple[VpnPeerStatus, ...] = ()`,
+  after `peer_states`: every record `get_vpn_peers` returned, in the order read, unchanged
+  (`verify_home` fills it; a `HomeDetails` built with the released three fields reads `()`).
+  Migration: a reader of `peer_states` moves to `peers` (see *Deprecated*).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 #### Changed
 
@@ -1707,6 +1712,23 @@ their tags and PR history.
   plane spells it otherwise. Text only; no reader changes. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
   and text"), no proposal item id; PR #112.
+- **operation** `testoperations.homing:verify_home` — `details.peer_states` holds, for each peer
+  name, the state its records share, and leaves out a name whose records differ, where it kept
+  the state of the name's last record; it never maps such a name to `VpnPeerState.UNKNOWN`. A
+  record that reads `VpnPeerState.UNKNOWN` counts as no state: it never counts as reachable
+  and never as unreachable, and makes `peers_reachable` `False` ("not every record reads
+  reachable"). `peers_reachable` keeps its released meaning (every record `REACHABLE`; no
+  overlay reads `False`), and the released `details` dict follows `peer_states`, its keys
+  unchanged. The docstring states the operation's three checks and reads "Appliance-side"
+  where it named a product.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **docstrings** `testoperations.homing:set_subnet_advertised`, with the module docstring and
+  the helper behind `home_client` — they rest on "Read and write reach"
+  (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
+  `SiteToSiteVpn` contract)": `set_vpn_config` writes the fields `get_vpn_config` reports,
+  and a subnet absent from the record that the read reports is removed. The behaviour holds.
+  Text only.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 
 #### Deprecated
 
@@ -1720,6 +1742,13 @@ their tags and PR history.
   the first release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M93;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testoperations.homing:HomeDetails.peer_states` — deprecated. Replacement: `peers`
+  (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes. During the
+  period the mapping holds, for each peer name, the state its records share; a name whose
+  records differ is left out of the mapping. Reading the field never warns. Earliest removal:
+  the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1741,6 +1770,15 @@ their tags and PR history.
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M94; PR #66.
+
+#### Consumer action
+
+- **field** `testoperations.homing:HomeDetails.peer_states` — a reader moves to `peers`, and a
+  test selects a peer's records by the complete key `(name, uplink, remote_device,
+  remote_transport)`; a test that read `peer_states[name]` for a peer with several records
+  found the state of whichever record came last, and now finds the name absent where its
+  records differ.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 ## [0.13.0] — 2026-10-15
 

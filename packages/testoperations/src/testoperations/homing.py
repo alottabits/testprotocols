@@ -1,8 +1,10 @@
 """Overlay-participation operations over the sdwan_appliance surface.
 
-Two families share this module because both edit the same whole-replace
-site-to-site VPN configuration (``SiteToSiteVpn.set_vpn_config`` takes the
-complete overlay participation):
+Two families share this module because both edit the site-to-site VPN
+configuration through its paired read and write (``SiteToSiteVpn.get_vpn_config``
+/ ``set_vpn_config``; ``docs/archetypes/README.md``, "Read and write reach"):
+``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a subnet
+absent from the record that the read reports is removed. The two families:
 
 - **Client homing** (``home_client`` / ``realize`` / ``verify_home``): homing a
   client to a location = define the client's fixed LAN VLAN on that location's
@@ -31,6 +33,7 @@ from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     VlanConfig,
     VpnPeerState,
+    VpnPeerStatus,
     VpnSubnet,
 )
 from testprotocols.site_to_site_vpn import SiteToSiteVpn
@@ -41,12 +44,22 @@ from testoperations._released import ReleasedMapping
 @dataclass(frozen=True)
 class HomeDetails:
     """What :func:`verify_home` read: the VLAN's *defined_subnet* and *defined_gateway* (each
-    ``None`` when the VLAN is not defined on the appliance) and the overlay's *peer_states*
-    by peer name."""
+    ``None`` when the VLAN is not defined on the appliance), the overlay's *peer_states* by
+    peer name, and *peers*, every record ``get_vpn_peers`` returned, in the order read and
+    unchanged (``()`` in a record built with the released three fields).
+
+    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. A peer has
+    one record per session (``VpnPeerStatus``), so during the period the mapping holds, for
+    each peer name, the state its records share; a name whose records differ is left out of
+    the mapping, so that the mapping never states a state no record has. Reading the field
+    never warns. At removal ``peer_states`` goes and ``peers`` stays. Removal not before the
+    first release 6 months after the release that deprecates it.
+    """
 
     defined_subnet: str | None
     defined_gateway: str | None
     peer_states: Mapping[str, VpnPeerState]
+    peers: tuple[VpnPeerStatus, ...] = ()
 
     def released_form(self) -> dict[str, object]:  # object: deprecated form kept until removal
         """The released ``details`` dict."""
@@ -94,8 +107,10 @@ def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
 def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* is advertised (or not), leaving role/hubs intact.
 
-    The overlay config is replaced whole (protocol contract), so we filter the
-    subnet out and re-add it with the desired flag — idempotent either way.
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a subnet
+    absent from the record that the read reports is removed
+    (``docs/archetypes/README.md``, "Read and write reach"), so this filters the
+    subnet out and re-adds it with the desired flag — idempotent either way.
 
     Withdrawing **drops** the subnet's entry: the homing callers remove the
     subnet's VLAN definition in the same operation, so the subnet is no longer
@@ -114,8 +129,10 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
 def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* carries *advertise*; all else preserved.
 
-    The overlay configuration is replaced whole (the ``SiteToSiteVpn``
-    contract), so this reads it, changes exactly one thing and writes it back:
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a
+    subnet absent from the record that the read reports is removed
+    (``docs/archetypes/README.md``, "Read and write reach"), so this reads the
+    configuration, changes exactly one thing and writes the record back:
 
     - an entry for *subnet* that already exists keeps its position and takes
       the requested flag;
@@ -155,13 +172,33 @@ def verify_home(
     target_lan: ApplianceVlans,
     target_vpn: SiteToSiteVpn,
 ) -> HomeVerification:
-    """MX-side verification that *vlan* is homed on the target appliance.
+    """Appliance-side verification that *vlan* is homed on the target appliance.
 
     Reads (no writes): the VLAN is defined with the expected subnet/gateway, its
-    subnet is advertised into the overlay, and every VPN peer is REACHABLE.
-    ``peers_reachable`` is observational — empty peer list (no overlay) reads as
-    False. The in-guest half (gateway reachability from the test namespace) is
-    the plugin's ``verify_homing``; the caller composes the two vantage points.
+    subnet is advertised into the overlay, and every record ``get_vpn_peers``
+    returns reads ``VpnPeerState.REACHABLE``. ``peers_reachable`` is
+    observational — an empty peer list (no overlay) reads as False. The in-guest
+    half (gateway reachability from the test namespace) is the plugin's
+    ``verify_homing``; the caller composes the two vantage points.
+
+    ``details.peers`` holds every record ``get_vpn_peers`` returned, in the order
+    read, unchanged; the deprecated ``details.peer_states`` holds, for each peer
+    name, the state its records share, and leaves out a name whose records differ
+    (:class:`HomeDetails`).
+
+    - *Cannot-tell values.* The verdict acts on ``VpnPeerState.REACHABLE``; a
+      record that reads ``VpnPeerState.UNKNOWN`` never counts as reachable and
+      never as unreachable: it makes ``peers_reachable``
+      ``False``, which says "not every record reads reachable", never "a peer is
+      unreachable" (a caller that asserts unreachability reads the records'
+      ``state`` for ``VpnPeerState.UNREACHABLE``).
+    - *The caller's choice.* The members it composes (``get_vlan``,
+      ``get_vpn_config``, ``get_vpn_peers``) take no choice the capability makes
+      the caller name, and the operation makes none and selects no subset of the
+      records.
+    - *No mixed figures.* ``peers_reachable`` combines one field of one member
+      with one meaning (each session's reachability) into "every record
+      reachable", and ``details.peers`` keeps each record as read.
 
     Returns a :class:`HomeVerification`. The released dict (keys ``vlan_defined``,
     ``subnet_advertised``, ``peers_reachable``, ``details``) still reads through the record
@@ -178,7 +215,7 @@ def verify_home(
     cfg = target_vpn.get_vpn_config()
     subnet_advertised = any(s.subnet == vlan.subnet and s.advertise for s in cfg.subnets)
 
-    peers = target_vpn.get_vpn_peers()
+    peers = tuple(target_vpn.get_vpn_peers())
     peers_reachable = bool(peers) and all(p.state is VpnPeerState.REACHABLE for p in peers)
 
     return HomeVerification(
@@ -188,9 +225,25 @@ def verify_home(
         details=HomeDetails(
             defined_subnet=None if defined is None else defined.subnet,
             defined_gateway=None if defined is None else defined.appliance_ip,
-            peer_states={p.name: p.state for p in peers},
+            peer_states=_shared_states(peers),
+            peers=peers,
         ),
     )
+
+
+def _shared_states(peers: tuple[VpnPeerStatus, ...]) -> dict[str, VpnPeerState]:
+    """For each peer name, the state its records share; a name whose records differ is left
+    out (no state is derived for it, and it is not mapped to ``VpnPeerState.UNKNOWN``)."""
+    states: dict[str, VpnPeerState] = {}
+    differing: set[str] = set()
+    for p in peers:
+        if p.name in differing:
+            continue
+        held = states.setdefault(p.name, p.state)
+        if held is not p.state:
+            del states[p.name]
+            differing.add(p.name)
+    return states
 
 
 def home_client(
