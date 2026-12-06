@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
+from testprotocols.models.router import ClassCounters
 from testprotocols.models.sdwan_appliance import BandwidthLimit, ShapingRule
 
 
@@ -115,4 +116,34 @@ class TrafficShaping(Protocol):
 
     def get_shaping_rules(self) -> list[ShapingRule]:
         """Return the shaping rules in evaluation order."""
+        ...
+
+    def get_class_counters(self, uplink: str) -> list[ClassCounters]:
+        """Return the per-class counters on the named WAN *uplink*.
+
+        One record per class and direction the family counts; the family's default class is
+        not reported. A counter the family does not publish is ``None``; a record that is mostly
+        ``None`` is accepted, and a test that needs the missing counter skips there.
+
+        *matched* counts the class's own classified traffic, dropped traffic included, and nothing
+        else; ``None`` where the family prints none for the class itself, as on a family that counts
+        per queue. *dropped* is the family's printed total for the class itself (everything the
+        class discarded), set only where the family prints such a total for the class; a driver
+        never adds parts to make it, and it is ``None`` on a family that counts per queue.
+        *limiter_dropped* is what the class's own rate limiter (policer) discarded, always the
+        class's own. *queue_dropped* is what was discarded in the queue (tail, early and rate-limit
+        drops of the queue): the class's own where *queue* is ``None``, shared otherwise.
+        *queue_matched* is the traffic the queue received: the class's own where *queue* is
+        ``None``, shared otherwise.
+
+        A family that counts per queue reports each class the queue serves, and the record says so
+        through *queue*. *queue* names the queue the record's queue-level counters belong to where
+        the family counts per queue: two records naming the same queue share those counters, and
+        such a queue may also count traffic the device's own classifiers put there. ``None`` means
+        every counter in the record is the class's own. A test that needs exact per-class figures
+        requires *queue* to be ``None`` or uses *matched* and *limiter_dropped*.
+
+        No member clears the counters: a test reads twice and subtracts. A family with no
+        per-class counter refuses the member (``NotSupportedError``).
+        """
         ...

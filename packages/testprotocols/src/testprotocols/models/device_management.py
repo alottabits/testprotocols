@@ -11,17 +11,63 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
-from enum import IntEnum
+from enum import IntEnum, StrEnum
+
+
+class CpuScope(StrEnum):
+    """The processor-usage figure a caller asks ``DeviceHealth.read_cpu_load`` for.
+
+    ``CONTROL_PLANE``: the control plane or control processor. ``ALL_CPUS``: every processor of
+    the device combined, forwarding included. ``ANY``: the family's figure, whatever it covers.
+    What the returned figure covers is a ``CpuCoverage``.
+    """
+
+    CONTROL_PLANE = "control_plane"  # the control plane or control processor
+    ALL_CPUS = "all_cpus"  # every processor of the device combined, forwarding included
+    ANY = "any"  # the family's figure, whatever it covers
+
+
+class CpuCoverage(StrEnum):
+    """What a returned processor-usage figure covers, as ``CpuLoad.percent_scope`` reports it.
+
+    ``CONTROL_PLANE``: the control plane or control processor. ``ALL_CPUS``: every processor of
+    the device combined, forwarding included. ``UNSTATED``: the family does not state what its
+    figure covers. The request side is ``CpuScope``.
+    """
+
+    CONTROL_PLANE = "control_plane"  # the control plane or control processor
+    ALL_CPUS = "all_cpus"  # every processor of the device combined, forwarding included
+    UNSTATED = "unstated"  # the family does not state what its figure covers
 
 
 @dataclass(frozen=True)
 class CpuLoad:
-    """A device's processor load: *percent*, the family's processor-usage figure, and
-    *load_average_1m*, the kernel's one-minute load average, each ``None`` where the family
-    publishes no such figure."""
+    """A device's processor-usage percentage, as ``DeviceHealth.read_cpu_load`` reads it.
 
-    percent: float | None
-    load_average_1m: float | None
+    *percent* is the family's processor-usage figure for the scope asked. *percent_scope* is
+    what *percent* covers, a ``CpuCoverage``: ``CONTROL_PLANE``, ``ALL_CPUS`` or ``UNSTATED``.
+    *percent_window_s* is the window *percent* covers, in seconds; ``None`` where the family
+    states none, a "current" figure with no stated window included. The kernel's load average
+    is not a field: it has no scope, and ``DeviceHealthWhiteBox.read_load_average`` reads it.
+    """
+
+    percent: float
+    percent_scope: CpuCoverage  # what the figure covers
+    percent_window_s: float | None = None  # None = the family states no window
+
+
+@dataclass(frozen=True)
+class LoadAverage:
+    """The kernel's load average, as ``DeviceHealthWhiteBox.read_load_average`` reads it.
+
+    *one_minute*, *five_minute* and *fifteen_minute* are the averages over those periods, as
+    the kernel prints them together; the five- and fifteen-minute figures are ``None`` where
+    the family prints only the one-minute figure.
+    """
+
+    one_minute: float
+    five_minute: float | None = None
+    fifteen_minute: float | None = None
 
 
 @dataclass(frozen=True)

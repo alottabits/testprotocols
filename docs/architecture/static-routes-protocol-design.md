@@ -128,3 +128,12 @@ concerns one of the five reviewed appliance families and one family of the L3-sw
 managed-router family holds a name. On a family with no such field a second
 `add_static_route` for the same prefix updates that route in place (the member is keyed by
 name). The record above stands as written.
+
+**2026-12-05 — the route is its name within its instance.** With `StaticRoute.vrf`
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P7), a route is identified by its name
+within its routing instance: `add_static_route` updates in place only a route of that name in
+`route.vrf`, `remove_static_route(name, vrf=None)` removes the route of that name in that
+instance, and `list_static_routes` lists every instance, `(vrf, name)` unique. On a family
+whose route name is the destination prefix, the name is the prefix within the instance (the
+maintainer's decision, recorded in the proposal's Design delta (2026-12-05)). The passages
+above, which key a route by name alone, stand as written for the main table.

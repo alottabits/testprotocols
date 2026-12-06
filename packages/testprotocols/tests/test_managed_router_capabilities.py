@@ -310,6 +310,8 @@ def test_acl_bindings_and_login_sources_are_plain_types() -> None:
         "netconf",
         "restconf",
         "snmp",
+        "ftp",
+        "tftp",
     ]
     assert inspect.signature(AccessLists.set_acl).parameters["binding"].annotation == "AclBinding"
     assert typing.get_args(LoginSource) == (str, LocalAccounts)

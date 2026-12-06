@@ -18,6 +18,7 @@ from testprotocols.models.sdwan_appliance import (
     DhcpOption,
     DhcpReservation,
     ReservedRange,
+    UptimeStart,
 )
 from testprotocols.models.wan_edge import RouteOrigin  # re-export
 
@@ -27,12 +28,17 @@ __all__ = [
     "InterfaceMode",
     "OspfConfig",
     "OspfInterfaceSettings",
+    "OspfNeighborState",
+    "OspfNeighborStatus",
     "OspfVersion",
     "RedundancyGroup",
+    "RedundancyGroupStatus",
     "RedundancyRole",
+    "RedundancyState",
     "ReservedRange",
     "RouteOrigin",
     "RoutedInterface",
+    "UptimeStart",
 ]
 
 
@@ -75,6 +81,13 @@ class RoutedInterface:
     ``set_interface`` refuses per value an ``enabled`` that differs from what the device
     holds, and ``SwitchPorts.set_port`` is the lever. ``mtu`` is the configured IP MTU
     in bytes, ``None`` when the device default applies. See SPLITS.md.
+
+    ``secondary_addresses`` are the interface's further addresses, each
+    ``"address/prefix-length"``; ``ip_address`` and ``subnet`` stay the primary. A write
+    (``RoutedInterfaces.set_interface``) replaces the set; the read reports it in no
+    particular order. A family or interface kind that cannot hold one refuses a non-empty
+    tuple per value. On a family whose addresses are equal rows with no primary flag, the
+    driver's existing rule for the primary decides.
     """
 
     name: str
@@ -84,6 +97,7 @@ class RoutedInterface:
     vlan_id: int | None = None
     enabled: bool = True
     mtu: int | None = None
+    secondary_addresses: tuple[str, ...] = ()
 
 
 @dataclass
@@ -164,6 +178,49 @@ class OspfConfig:
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
 
 
+class OspfNeighborState(StrEnum):
+    """State of an OSPF neighbour.
+
+    The RFC 2328 neighbour states, seeded whole: a protocol-standard vocabulary, not a
+    vendor taxonomy. ``UNKNOWN`` is a printed state that maps to none of these.
+    """
+
+    DOWN = "down"
+    ATTEMPT = "attempt"
+    INIT = "init"
+    TWO_WAY = "two_way"
+    EXSTART = "exstart"
+    EXCHANGE = "exchange"
+    LOADING = "loading"
+    FULL = "full"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class OspfNeighborStatus:
+    """Observed state of one OSPF neighbour (read-only).
+
+    *state* is the neighbour state alone, without a designated-router role.
+    *uptime_seconds* is ``None`` while the adjacency is not established, and where the
+    family prints no such time. Otherwise it is the up time the family prints for the
+    neighbour, and *uptime_start* says what started its clock. *uptime_start* is set exactly
+    when *uptime_seconds* is set and is ``None`` together with it; a driver never fills
+    *uptime_seconds* without it, never derives the time, and reports
+    ``UptimeStart.ESTABLISHED`` only where the family's documentation states that start. A
+    comparison of two reads of the same neighbour for "was it lost in between" holds for
+    ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting that
+    clock on a loss, which the documentation does not state. *address* and *interface* are
+    each ``None`` where the family does not print them.
+    """
+
+    router_id: str
+    address: str | None  # the neighbour's interface address
+    interface: str | None  # the local interface the adjacency is on
+    state: OspfNeighborState
+    uptime_seconds: int | None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None
+
+
 @dataclass
 class RedundancyGroup:
     """A first-hop-redundancy group — virtual IP + role on an interface.
@@ -186,3 +243,27 @@ class RedundancyGroup:
     virtual_ip: str
     role: RedundancyRole
     interface: str
+
+
+class RedundancyState(StrEnum):
+    """This member's state in a redundancy group, as ``GatewayRedundancy.get_group_status``
+    reads it."""
+
+    ACTIVE = "active"  # this member answers for the virtual address
+    STANDBY = "standby"  # it backs the active member up
+    INIT = "init"  # any state before active or standby (starting, interface down)
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class RedundancyGroupStatus:
+    """Observed state of one redundancy group (read-only).
+
+    *state* is this member's state in the group now; ``RedundancyGroup.role`` is the
+    configured side. *active_address* is the interface address of the member that is active
+    now: this member's own when it is the active one, ``None`` where the family does not
+    print it.
+    """
+
+    state: RedundancyState
+    active_address: str | None  # the address of the member that is active now

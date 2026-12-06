@@ -29,6 +29,7 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
                 "CONNECTED",
                 "DISCONNECTING",
                 "DISCONNECTED",
+                "UNKNOWN",
             ),
         ),
         (m.ProvisioningMode, ("IPV4", "IPV6", "DUAL_STACK")),

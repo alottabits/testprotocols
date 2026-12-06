@@ -3064,3 +3064,117 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `lease_remaining_s`, the name `WanConnectionState` uses. The passages of §6
   that list the three fields stand above as history. No manifest Outcome or
   placement changes.
+- **2026-12-04 — delta: the session read and reset split into `WanSession`
+  (managed-router scope P20).** The proposal
+  (`docs/proposals/2026-12-04-managed-router-scope.md`, P20) moves
+  `get_wan_state` and `reset_session` of row M6 to a new base protocol,
+  `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so a
+  router composes the session read and reset without the connection's
+  configuration (`packages/testprotocols/SPLITS.md`, 2026-12-04). Signatures,
+  `WanConnectionState` and `WanStatus` are unchanged and stay in
+  `testprotocols.models.cpe_gateway`; the docstrings of the two members and
+  of the record are reworded to serve both archetypes, the `DHCP` and
+  `STATIC` sentences of `reset_session` scoped to a gateway connection. §6
+  "The WAN connection" stands above as history. The gateway archetype still
+  composes `wan_connection: WanConnection`, and no reference driver changes.
+  No manifest Outcome or placement changes.
+- **2026-12-05 — delta: `WanStatus.UNKNOWN` (managed-router scope P20).** The
+  maintainer's decision of 2026-12-05, recorded in the proposal's Design
+  delta (2026-12-05): `WanStatus` of row M6 is the TR-181 connection-status
+  set plus `UNKNOWN = "unknown"`, its last member. `get_wan_state`, on a
+  gateway as on a router, reports a printed status word the driver does not
+  recognise as `UNKNOWN`: the driver never raises for it and never reports
+  it as another status; a reply that carries no status at all raises. §6
+  "The WAN connection" stands above as history. The per-family
+  `get_wan_state` note that maps any other word to `DISCONNECTED` is
+  superseded: a word outside its listed set reads `UNKNOWN`. No manifest
+  Outcome or placement changes.
+- **2026-12-05 — delta: `reset_session` is a documented session reset only
+  (managed-router scope P20).** The maintainer's decision of 2026-12-05,
+  recorded in the proposal's Design delta (2026-12-05): `reset_session` of
+  row M6 has one meaning, on a gateway as on a router, the family's
+  documented session reset; a family whose only way to make the session
+  redial is an administrative down and up refuses it, and on a gateway that
+  lever is `wan_admin` (rows M28, M29), unchanged. No manifest Outcome or
+  placement changes.
+- **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
+  tag** (superseded below in part: the load average is its own read). The maintainer's decision of 2026-12-05 (the caller asks for what it
+  can choose; the device tags what it fixes), at PR #115: `read_cpu_load` of
+  row M15 takes a required `scope: CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`,
+  `ANY` request only, `UNSTATED` result only). `CONTROL_PLANE` and `ALL_CPUS`
+  return that quantity or are refused per value before any request,
+  including where the family does not state what its figure covers; `ANY`
+  returns the family's figure tagged; `UNSTATED` is a caller error. `CpuLoad`
+  gains the defaulted `percent_scope` (set exactly when `percent` is, never
+  `ANY`) and `percent_window_s` (`None` where the family states no window).
+  `load_average_1m` is the kernel's figure whatever the scope. Why: families
+  print the figure over different scopes and windows, a control-plane-only
+  figure cannot see forwarding load, and the caller knows which quantity it
+  needs. `read_cpu_load` and `CpuLoad` are unreleased. §6 "Health" stands
+  above as history. No manifest Outcome or placement changes.
+- **2026-12-05 — delta: the load average is its own read.** The maintainer's
+  decision of 2026-12-05 (condition I4 of the pre-PR review of this branch,
+  2026-12-05, recorded with PR #115), at PR #115: `read_cpu_load`
+  returns the processor-usage percentage only, and `CpuLoad` is `percent:
+  float`, `percent_scope: CpuScope` and `percent_window_s: float | None =
+  None`, with no `load_average_1m`. A family that publishes no percentage
+  for the asked scope refuses per value; `ANY` is refused only where the
+  family publishes no percentage at all. `DeviceHealth` (row M14) gains
+  `read_load_average() -> LoadAverage` (`one_minute: float`, `five_minute`
+  and `fifteen_minute: float | None = None`: the kernel prints the three
+  together, as the column 2 evidence [40] shows), refused whole where the
+  family publishes none. Why: one read carried two quantities, and the load
+  average has no scope, so a scoped request to a family with only a load
+  average had two readings, a refusal or a `CpuLoad` with no percentage.
+  The overturn above (the three load averages as a record) is met by
+  `LoadAverage`. Rows M14 and M15 read with these shapes; no manifest
+  Outcome or placement changes. (Superseded below in part: the load average
+  left `DeviceHealth` on 2026-12-06.)
+- **2026-12-06 — delta: the load average is an optional capability;
+  `get_load_avg` deprecated.** The maintainer's decision of 2026-12-06 (PR
+  #115 review, proposal-leg C2, code-leg C3): `read_load_average` leaves
+  `DeviceHealth` (row M14) for the new capability protocol
+  `load_average.LoadAverageRead`, carried only by a device that publishes a
+  kernel load average. It is not an archetype attribute and not a tier: a
+  driver of the gateway or the router may carry it on its `health` object,
+  and a test checks `isinstance(device.health, LoadAverageRead)`. The host
+  protocol `DeviceManagement` composes it, and its `get_load_avg` (row M15)
+  is deprecated in favour of `read_load_average().one_minute`. Why: the read
+  is implemented by one router and one gateway reference family, below the
+  core threshold, and a one-member tier below the majority would stay
+  `tier-staged` (`docs/archetypes/README.md`); the overlap with the released
+  `get_load_avg` is resolved by deprecation. No manifest Outcome or placement
+  changes. *Amended 2026-12-06 (PR #115 review round 2, C1, option 1):* the
+  capability form was withdrawn the same day, because the placement ladder's
+  rung 4 fits: the read is the white-box extension
+  `device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md`
+  2026-12-06), a driver whose family publishes no load average does not
+  carry it, a test checks `isinstance(device.health, DeviceHealthWhiteBox)`,
+  and `DeviceManagement` extends it (a host that hides the figure refuses
+  the member). `LoadAverageRead` was never released.
+- **2026-12-06 — delta: the CPU scope asked and the coverage reported are
+  two enums.** The maintainer's decision of 2026-12-06 (PR #115 review,
+  proposal-leg note N1): `CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`, `ANY`) is
+  the parameter type of `read_cpu_load`, and the new `CpuCoverage`
+  (`CONTROL_PLANE`, `ALL_CPUS`, `UNSTATED`) the type of
+  `CpuLoad.percent_scope`, so the type checker catches a request for
+  `UNSTATED` and a result of `ANY`; the caller error for `scope=UNSTATED`
+  goes, as the type no longer admits it. The field keeps its name. No
+  manifest Outcome or placement changes.
+- **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
+  `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
+  `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,
+  and each member has one meaning. `SYNCHRONISED`: the clock follows a server
+  (`NtpSyncState.server` names it, `None` where the family does not publish
+  which; `None` under every other status). `UNSYNCHRONISED`: NTP is on with at least
+  one server configured and the clock follows none (none reachable yet, none
+  selected, or the device says it runs on its local clock). `DISABLED`: NTP
+  is off or no server is configured, never "configured but none reachable
+  yet". `UNKNOWN`: a status word the driver does not recognise, reported,
+  never raised and never mapped to another member; a reply with no status
+  raises. Why: one family reported `DISABLED` for a client configured with no
+  server reachable yet, and another mapped every unrecognised word to
+  `UNSYNCHRONISED`. The per-family `get_sync_state` notes that map "anything
+  else" to `UNSYNCHRONISED` are superseded: a word outside the listed set
+  reads `UNKNOWN`. `NtpSyncStatus` is unreleased. No manifest Outcome or
+  placement changes.

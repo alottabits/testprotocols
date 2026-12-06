@@ -112,6 +112,9 @@ only, never an interface address.
 **Verification**: `get_outbound_rules` is the paired read. The effect on traffic is shown by
 a capture on the uplink, or by P2.
 
+*Amended 2026-12-05*: P1 is now two member pairs, the rule list above and a per-uplink
+translation pair; see Design delta (2026-12-05).
+
 ### P2 — capability protocol `NatRules`: translation table read
 
 **Item**: `P2`, capability protocol (`NatRules`) and model.
@@ -208,6 +211,9 @@ info ospf neighbor` (no uptime); RouterOS `/routing/ospf/neighbor` (no interface
 a trigger family: `show ip ospf neighbor [detail]` is documented, its output fields are not
 printed in the reference.
 
+*Amended 2026-12-05*: `OspfNeighborStatus` carries `uptime_start` beside `uptime_seconds`,
+what started the clock; see Design delta (2026-12-05).
+
 ### P4 — model `BgpPeerStatus.uptime_seconds`
 
 **Item**: `P4`, model (`BgpPeerStatus`, released, read-only).
@@ -240,6 +246,9 @@ Comware 7 nor RouterOS.
 
 **Verification**: a read-only field. It is the observation that confirms the `reset_session`
 lever: the uptime has restarted.
+
+*Amended 2026-12-05*: `BgpPeerStatus` carries `uptime_start` beside `uptime_seconds`, what
+started the clock; see Design delta (2026-12-05).
 
 ### P5 — capability protocol `NetworkProbe`: ping size, source, instance and don't-fragment
 
@@ -349,6 +358,9 @@ that in a `lossy:` line, so a test with overlapping prefixes skips there. A fami
 numbers its instances reports instance 0 as `None`. P12 adds a second defaulted field,
 `probe`, after this one.
 
+*Amended 2026-12-05*: a static route is identified by its name within its instance, and
+`remove_static_route` gains `vrf`; see Design delta (2026-12-05).
+
 **Mechanism**: defaulted field
 The field `GAPS.md` (2026-06-14, `Vrf`) pre-designed, on this one record only.
 
@@ -445,6 +457,9 @@ counts per queue reports the queue's counters under the class the queue serves, 
 driver states that. No clear member: a test reads twice and subtracts. A family with no
 per-class counter refuses the member.
 
+*Amended 2026-12-05*: `ClassCounters` names a shared queue and says where drops happened
+(`queue`, `limiter_dropped_*`, `queue_dropped_*`); see Design delta (2026-12-05).
+
 **Mechanism**: extend
 The design placed this as a white-box raw dump; a typed read, for the reason under P2.
 
@@ -512,6 +527,10 @@ peers; its `active-peers` read prints `uptime`.
 **Verification**: `reset_tunnel` is a lever. It is confirmed by the peer's `uptime_seconds`
 restarting in `get_vpn_peers` where the family publishes one, and otherwise by a capture
 (`PcapCapture`) of the new key exchange with the peer on the uplink.
+
+*Amended 2026-12-05*: `VpnPeerStatus` carries `uptime_start` beside `uptime_seconds`, and the
+uptime is defined by the association, not the lever; `reset_tunnel` tears down that
+association; see Design delta (2026-12-05).
 
 ### P11 — capability protocol `OperatorLogin`: docstring sentences on authorisation and accounting
 
@@ -643,6 +662,9 @@ own check, with no named probe) or RouterOS.
 
 **Verification**: `get_probe` and `list_probes` are the paired reads of `set_probe` and
 `remove_probe`; `list_static_routes` is that of the field. `get_probe_state` is operational.
+
+*Amended 2026-12-05*: `ProbeState.reachable` is replaced by `verdict: ProbeVerdict | None`;
+see Design delta (2026-12-05).
 
 ### P13 — capability protocol `FlowExport`
 
@@ -1094,6 +1116,10 @@ interface status`, `clear interface dialer <n>`; no negotiated-address or uptime
 **Verification**: `reset_session` is a lever, confirmed as today by `get_wan_state` showing
 the status leave `CONNECTED` and return.
 
+*Amended 2026-12-05*: `WanStatus` gains `UNKNOWN`, the status `get_wan_state` reports for a
+printed word the driver does not recognise, and `reset_session` is the family's documented
+session reset only; see Design delta (2026-12-05).
+
 ## Out of scope
 
 - the general track object, by which a feature other than the static route of P12 follows a
@@ -1283,17 +1309,17 @@ Every item above is revised in place. The maintainer agreed the resolutions on 2
 | --- | --- | --- | --- |
 | P1 | accepted with conditions | 2026-12-04 | C7 |
 | P2 | accepted with conditions | 2026-12-04 | C7 |
-| P3 | accepted with conditions | 2026-12-04 | C7; the item's device check |
+| P3 | accepted with conditions | 2026-12-04 | C7; the item's device check. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P4 | accepted with conditions | 2026-12-04 | C7 |
-| P5 | accepted with conditions | 2026-12-04 | C7; the item's device check |
-| P6 | accepted with conditions | 2026-12-04 | C7 |
-| P7 | accepted with conditions | 2026-12-04 | C7 |
-| P8 | accepted with conditions | 2026-12-04 | C7 |
+| P5 | accepted with conditions | 2026-12-04 | C7; the item's device check. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P6 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P7 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P8 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P9 | accepted with conditions | 2026-12-04 | C7 |
 | P10 | accepted with conditions | 2026-12-04 | C7 |
 | P11 | accepted | 2026-12-04 | none |
 | P12 | accepted with conditions | 2026-12-04 | C3 (the `lossy:` line), C7 |
-| P13 | accepted with conditions | 2026-12-04 | C7 |
+| P13 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P14 | accepted with conditions | 2026-12-04 | C7 |
 | P15 | accepted with conditions | 2026-12-04 | C7 |
 | P16 | accepted with conditions | 2026-12-04 | C7 |
@@ -1301,6 +1327,31 @@ Every item above is revised in place. The maintainer agreed the resolutions on 2
 | P18 | accepted with conditions | 2026-12-04 | C7 |
 | P19 | accepted with conditions | 2026-12-04 | C6, C7 |
 | P20 | accepted with conditions | 2026-12-04 | C7 |
+
+*Amended 2026-12-05*: P1 was reshaped at the implementation PR (two member pairs); its
+Outcome is recorded in Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P3 and P4 were reshaped at the implementation PR (a start indicator
+beside the uptime); their Outcome is recorded in Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P7 was reshaped at the implementation PR (a route identified by its
+name within its instance; `remove_static_route(name, vrf=None)`); its Outcome is recorded in
+Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P9 was reshaped at the implementation PR (`ClassCounters` names a
+shared queue and says where drops happened); its Outcome is recorded in Design delta
+(2026-12-05).
+
+*Amended 2026-12-05*: P10 was reshaped at the implementation PR (the uptime defined by the
+association, with a start indicator; the reset tears down that association); its Outcome is
+recorded in Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P12 was reshaped at the implementation PR (`ProbeState.verdict` over
+`ProbeVerdict`); its Outcome is recorded in Design delta (2026-12-05).
+
+*Amended 2026-12-05*: P20 was reshaped at the implementation PR (`WanStatus.UNKNOWN` for an
+unrecognised status word; `reset_session` a documented session reset only); its Outcome is
+recorded in Design delta (2026-12-05).
 
 C1, C2, C4 and C5 are answered in this document, as is the sentence C3 asks for. C6, C7
 and the `lossy:` line of C3 are carried to the `feat:` PR, which cites this document's path
@@ -1521,3 +1572,176 @@ Two imprecisions, both notes:
 - **N7 (P18):** `nr_standalone` contradicts the Summary's "no field that no reviewed family can fill"; maintainer decision 9 records the choice. Either add the exception to the Summary bullet, or drop the field until a family's read prints the mode and keep a `GAPS.md` pointer.
 - **N8 (P19):** The intent table gives P19 no intent. Say plainly that the tier stands on the evidence bar (a majority of the ratified list), not on the request.
 - **N9 (P12):** State what a bound route does while `ProbeState.reachable` is `None` (no result yet). Families differ on a track's initial state.
+
+## Design delta (2026-12-05)
+
+A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
+the review"). It changes the signatures and models of P1, P3, P4, P7, P9, P10, P12 and P20
+only; no other item changes, and the sections above stand as records and are not edited, except the
+dated pointers to this section under P1, P3, P4, P7, P9, P10, P12 and P20 and under Outcome,
+and the waiver notes in the Outcome table's last column (2026-12-06).
+Records only, no signature or model change: the implementation PR also adds caller-error
+(`ValueError`) and `KeyError` sentences to members of P12 and P13, under the driver-facing
+rules of `docs/archetypes/README.md`.
+Adopted 2026-12-05 (maintainer decision): the driver-facing rule "Read and write reach"
+(`docs/archetypes/README.md`), a paired read and write reach the same parameters. It binds
+the members the release that adds it adds and the members not yet released; a released
+member is brought under it by the released-members proposal announced in PR #115, and until
+then keeps the behaviour its docstring states.
+
+| Item | Change | Outcome | Date |
+| --- | --- | --- | --- |
+| P1 | Outbound source NAT is two member pairs with one meaning each. `set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` keep their signatures and serve a device whose outbound source translation is a table of rules: the list is the rules the member manages, the rules that carry the driver's name mark (a name the driver gives every rule it creates, stated by the driver); a rule without the mark is neither listed nor changed, whoever created it, and a rule with the mark is the member's, whoever created it (the exception for a mark the driver writes in `docs/archetypes/README.md`, "Read and write reach"; maintainer decision 2026-12-05); the empty list means it holds no rule, not that nothing is translated. New: `get_uplink_translation() -> list[UplinkTranslation]` and `set_uplink_translation(uplink: str, enabled: bool) -> None` over the new frozen record `UplinkTranslation(uplink: str, state: UplinkTranslationState | None)` and the new enum `UplinkTranslationState` (`OWN_ADDRESS`, `UNTRANSLATED`, `OTHER`, and `UNKNOWN` for a translation word the driver does not recognise, never raised and never mapped, maintainer decision 2026-12-06) in `testprotocols.models.router`, for a device whose outbound source translation is a setting of each uplink: every uplink the device holds is listed with its state, a default the device holds included, `None` meaning only that the device does not publish the state of that uplink; `enabled=True` sets `OWN_ADDRESS` and `enabled=False` `UNTRANSLATED`, a write changes that uplink only, and an uplink whose state is `OTHER`, `UNKNOWN` or `None` is refused per value (`NotSupportedError`) before any write, naming the state. A device of the other kind refuses a pair whole with `NotSupportedError`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P3 | A start indicator beside the uptime. `OspfNeighborStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged), over the new enum `UptimeStart` (`ESTABLISHED = "established"`, `EARLIER = "earlier"`, `UNSTATED = "unstated"`) in `testprotocols.models.sdwan_appliance`, re-exported by `testprotocols.models.switch_routing` and `testprotocols.models`. `uptime_seconds` is the up time the family prints for the neighbour; `uptime_start` says what started its clock: `ESTABLISHED`, the adjacency last reached `FULL` (`TWO_WAY` where that is its final state); `EARLIER`, an earlier stage of the same adjacency, never shorter and restarting on every loss; `UNSTATED`, the family's documentation does not say. `uptime_start` is set exactly when `uptime_seconds` is set; a driver never fills one without the other, never derives the time, and reports `ESTABLISHED` only where the family's documentation states that start. The earlier rule that a time from another start leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P4 | The same start indicator on `BgpPeerStatus`: `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged); `ESTABLISHED`, the session last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same session (the transport connection it runs on), never shorter and restarting on every loss; `UNSTATED` as for P3. The same set-together, no-derivation and `ESTABLISHED`-only-where-documented rules; the rule that a time for another span leaves the field `None` is withdrawn. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P7 | A static route is identified by its name within its routing instance. `add_static_route(route)` creates the route, or updates it in place if a route named `route.name` exists in `route.vrf` (`None` = the main table); a route of the same name in another instance is a different route and is not touched. `StaticRoutes.remove_static_route(name: str, vrf: str \| None = None) -> None` (released member, new defaulted parameter): removes the route of that name in that instance; `vrf=None` is the main table, whose own name the family refuses per value; a `vrf` the device does not hold raises `KeyError`; a name not held in that instance raises `KeyError` as before; routes of that name in other instances are not touched. `list_static_routes` lists every instance, each route with its `vrf`, `(vrf, name)` unique. Withdrawn: `name` as the one handle across instances, the `ValueError` for a name held in another instance, and, on a family whose route name is the destination prefix, the per-value refusal of a prefix held in another instance: there the name is the prefix within the instance. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P9 | The class counters name a shared queue and say where drops happened. `ClassCounters` keeps its fields, order and names and gains, appended and defaulted to `None`: `queue: str \| None` (the queue the record's queue-level counters belong to where the family counts per queue; two records naming the same queue share those counters, and such a queue may also count traffic the device's own classifiers put there; `None`: every counter in the record is the class's own), `limiter_dropped_packets` / `limiter_dropped_bytes: int \| None` (discarded by the class's own rate limiter, always the class's own) `queue_dropped_packets` / `queue_dropped_bytes: int \| None` (discarded in the queue: tail, early and rate-limit drops of the queue; the class's own where `queue` is `None`, shared otherwise) and `queue_matched_packets` / `queue_matched_bytes: int \| None` (the traffic the queue received, shared likewise). `dropped_*` is the family's printed total for the class itself, set only where the family prints one; a driver never adds parts to make it (`None` on a family that counts per queue). `matched_*` is strictly the class's own classified traffic, `None` where the family prints none for the class itself, as on a family that counts per queue. `get_class_counters`: a family that counts per queue says so through `queue`, replacing "its driver states that"; a test that needs exact per-class figures requires `queue` to be `None` or uses `matched_*` and the limiter fields. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P10 | The uptime is defined by the association, and carries the same start indicator. `VpnPeerStatus` gains `uptime_start: UptimeStart \| None = None`, directly after `uptime_seconds` (unchanged in name, type, position and default). `uptime_seconds` is the up time the family prints for the association with the peer that a tunnel reset tears down (the key-exchange association), whether or not the family offers `reset_tunnel`; where it does, the read confirms it. `ESTABLISHED` where the family's documentation states the printed time belongs to that association and starts at its establishment; `UNSTATED` where the family prints a peer up time without stating which association it belongs to or what starts it; `EARLIER` is not used on this record. A time known to belong to another association (one replaced at every rekey), a remaining lifetime or a time of day leaves both `None`. The same set-together rule as P3 and P4; `UptimeStart`'s docstring gains one sentence for this record. `reset_tunnel` has one meaning: it tears down the key-exchange association with the peer, and with it everything negotiated under it, so the tunnel is re-established from the key exchange; a family that can only clear the data associations of a peer refuses the member (`NotSupportedError`, nothing sent). The sentence that what a reset tears down is the family's is withdrawn, so the read confirms the lever on every family that offers it: `uptime_seconds` restarts where the family prints it. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P12 | The probe verdict says what it means. `ProbeState.reachable: bool \| None` is replaced, in the same first position, by `verdict: ProbeVerdict \| None` over the new enum `ProbeVerdict` (`REACHABLE = "reachable"`, `UNREACHABLE = "unreachable"`, `PENDING = "pending"`, the probe held and no result yet) in `testprotocols.models.router`, re-exported by `testprotocols.models`. `None` has one meaning: the family publishes no verdict of its own for this probe; the driver never derives one (not from loss, a threshold or any other field). `rtt_ms` and `loss_percent` are unchanged; a family that prints figures but no verdict returns them with `verdict=None`, so a test that needs a verdict fails at once instead of waiting. `StaticRoute.probe`'s sentence on the time before a result reads `ProbeVerdict.PENDING`. `UNREACHABLE` means the probe ran and found the target unreachable: a family whose own verdict word covers both ("down" before the first result) reports `UNREACHABLE` only where a second documented value of the same read shows a result exists, `PENDING` where that value shows none, and the new member `NOT_REACHED = "not_reached"` (after `UNREACHABLE`) where it cannot tell the two apart; never `None`, which keeps its one meaning, as the family does publish a verdict. A test that needs "the probe ran and failed" requires `UNREACHABLE`. New last field `figures_span: ProbeSpan \| None = None` over the new enum `ProbeSpan` (`LATEST_ECHO`, `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED`), re-exported: set exactly when at least one figure is set; both figures of one read cover the same span, and where a family prints them over different spans the driver reports the one whose span it can state and leaves the other `None`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P20 | `WanStatus` (in `testprotocols.models.cpe_gateway`, unreleased) gains `UNKNOWN = "unknown"`, its last member: the device printed a status this contract has no member for. `get_wan_state`, on every archetype, reports a printed status word the driver does not recognise as `WanStatus.UNKNOWN`: the driver never raises for it and never reports it as another status; a reply that carries no status at all raises. The rule that an unmappable status raises, scoped to routers, is withdrawn. A session that is up while its interface holds no address yet still reads `CONNECTING` on a router. `WanStatus`'s docstring names the set as the TR-181 connection-status set plus `UNKNOWN`. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+| P20 | `reset_session` has one meaning, on a gateway as on a router: the family's documented session reset. A family whose only way to make the session redial is an administrative down and up refuses the member (`NotSupportedError`, nothing sent); that lever is, on a gateway, `wan_admin` (`WanLinkAdmin`: down, then up), and on a router the interface's administrative state (`RoutedInterface.enabled`, written by `RoutedInterfaces.set_interface`). The administrative toggle is a different lever with a different failure state, and the router already has one writer for it, so `WanLinkAdmin` stays off the router (`SPLITS.md` 2026-09-28). Signature unchanged. | accepted (reshaped at the implementation PR) | 2026-12-05 |
+
+**Why.** One member read two ways across device kinds in the reference drivers: the rules
+the driver manages on a device with a rule table, and the translation state of each uplink
+on a device where translation is a setting of the uplink. The maintainer chose one meaning
+per member and a whole-member refusal over a portable ambiguous member (2026-12-05): an
+ambiguous implementation that passes is harder to catch than an unambiguous one that fails
+loudly, and the test design knows which kind of device it targets. The uplink's state is a
+three-way value (maintainer decision 2026-12-05): a true/false value could state neither a
+pool-translated uplink nor one whose state the device does not publish, so one driver raised
+and another would have had to raise or hide an uplink.
+
+**P1 *Affected*, as now read.** `ManagedRouterDevice` (unreleased) and
+`SdwanApplianceDevice` (released). *Breaking for driver authors*: a released appliance
+driver adds the four members, implementing the pair that fits its device and the stub
+`raise NotSupportedError("outbound NAT rules")` in each member of the other pair, or the
+stub in all four. `FirewallZones` (released): unchanged from P1, one docstring sentence on
+`set_zone_defaults`, no signature change; no CPE or CPE gateway driver changes.
+
+**What stands.** P1's Need, Mechanism, Placement, Neutrality evidence and Verification
+(`get_outbound_rules` is the paired read of `set_outbound_rules`; `get_uplink_translation`
+is the paired read of `set_uplink_translation`), the one-writer sentence and C1. The
+one-writer sentence is widened to both pairs on 2026-12-06 (managed-router design §6,
+"2026-12-06 — one writer covers both pairs").
+
+**Why (P3, P4).** Devices print the up time of an OSPF neighbour or a BGP peer for different
+spans: some from the established state, some from an earlier stage, some without saying. The
+maintainer chose a value that carries its meaning over a strict single meaning (a device
+that prints another span reads `None`) or a loose one (any printed span) (2026-12-05).
+
+**P3 and P4 *Affected*, as now read.** P3: as P3 states; `OspfNeighborStatus` is unreleased,
+so the field is part of the new record. P4: every archetype that composes `Bgp`, as P4
+states; `uptime_start` is defaulted and `uptime_seconds` is unreleased, so no driver must
+change. A test that compares two reads for "was it lost in between" holds for `ESTABLISHED`
+and `EARLIER`; for `UNSTATED` it rests on the family restarting the clock on a loss, which
+the documentation does not state.
+
+**What stands (P3, P4).** The Need, Mechanism, Placement, Neutrality evidence and
+Verification of both items; `uptime_seconds` keeps its name, type, position and default, and
+is `None` while the adjacency or session is not established and where the family prints no
+up time.
+
+**Why (P7).** Devices key a static route by its instance and its prefix; a name is a label.
+Uniqueness of the name across the whole device was a constraint of this contract only, and on
+a family whose route name is the prefix it refused the same prefix in a second instance, which
+is what instances are for. The maintainer chose to be specific: a route is identified by its
+name and its instance (2026-12-05).
+
+**P7 *Affected*, as now read.** `remove_static_route` is a released member: every
+`StaticRoutes` driver adds the defaulted `vrf` parameter (CHANGELOG, *Breaking for driver
+authors*); a caller of the released form is unaffected and removes from the main table. A
+driver that refused a name or prefix held in another instance accepts it as another route.
+
+**What stands (P7).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`StaticRoute`'s fields, their order and defaults; the instance must exist and is not created;
+a family that cannot write a route into an instance refuses a non-`None` `vrf` per value.
+
+**Why (P9).** Rules that share a queue read one counter, and the record gave no sign of it,
+so a test asserting on one class read every class's traffic in that queue. One driver summed
+the rule's own limiter drops with the shared queue drops into `dropped_*`, a figure that was
+neither the class's nor the queue's. The maintainer chose to name the queue and keep each drop
+where it happened (2026-12-05). `matched_*` then still had two meanings, the class's own on one
+family and the queue's on another, so the queue's figure became `queue_matched_*` and
+`matched_*` the class's own only (2026-12-05).
+
+**P9 *Affected*, as now read.** `ClassCounters` is unreleased; `get_class_counters` is a new
+member. A driver of a family that counts per queue fills `queue`, `queue_matched_*` and
+`queue_dropped_*` and leaves `matched_*` and `dropped_*` `None`; a driver whose class polices fills `limiter_dropped_*`; no driver
+sums parts into `dropped_*`.
+
+**What stands (P9).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+the signature of `get_class_counters`, the existing fields of `ClassCounters` in their order,
+`direction` reusing `AclDirection`, no clear member, and the whole-member refusal.
+
+**Why (P10).** As accepted, the uptime was defined by the lever: the time since the
+association `reset_tunnel` tears down was established. A family without the lever then had no
+definition for the field, and a family whose printed time states no start had none either. The
+maintainer chose one meaning per member and a value that carries its meaning: the field is
+defined by the association, and `uptime_start` says whether the documentation states its start
+(2026-12-05). The reset then had to tear down that same association, or the read would not
+confirm it: the maintainer gave `reset_tunnel` one meaning, the key-exchange association, and
+a family that can only clear data associations refuses it (2026-12-05).
+
+**P10 *Affected*, as now read.** As P10 states: `uptime_start` is defaulted and
+`uptime_seconds` is unreleased, so no driver must change for the field; a driver that fills
+`uptime_seconds` fills `uptime_start` with it. `SiteToSiteVpnWhiteBox` is unreleased: a driver
+whose per-peer reset clears only the data associations refuses `reset_tunnel`.
+
+**What stands (P10).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`reset_tunnel(peer)`'s signature, the per-peer and `KeyError` sentences; `uptime_seconds` keeps its name, type, position and
+default, and a driver never computes an uptime.
+
+**Why (P12).** `None` had to carry both "no result yet" and "no verdict published", so a
+family that prints a probe's figures but no verdict of its own could not report them: it
+refused the whole read, or a test would wait on a `None` that never changes. With a pending
+member, `None` keeps one meaning and the figures stay readable (2026-12-05). The figures
+covered four different spans across families, so a threshold assertion after an impairment
+was timing-dependent per family; and two families reported a probe as unreachable before it
+had run (2026-12-05).
+
+**P12 *Affected*, as now read.** `ProbeState` is unreleased: a driver fills `verdict` from the
+family's own verdict, `PENDING` before the first result, and `None` with the figures where the
+family publishes no verdict, and `NOT_REACHED` where the family's word cannot tell a probe
+that has not run from an unreachable target; it fills `figures_span` beside any figure it reports.
+
+**What stands (P12).** The Need, Mechanism, Placement, Neutrality evidence and Verification;
+`ProbeConfig`, the members of `ReachabilityProbe`, `rtt_ms` and `loss_percent`, and the record
+not reusing `PathMetrics`.
+
+**Why (P20).** A status word the driver did not recognise raised on a router and was not
+addressed on a gateway, so one read had two behaviours, and a raise hid the device's state
+from the test. The maintainer chose a value that carries its meaning: the word is reported as
+`UNKNOWN`, never guessed as another status, and a reply that carries no status is the one case
+that fails loudly (2026-12-05).
+
+**P20 *Affected*, as now read.** As P20 states; `WanStatus` is unreleased, so the member is
+part of the new enum. A driver that raised for an unrecognised word reports `UNKNOWN`
+instead. A router driver whose `reset_session` takes the interface administratively down and up
+refuses the member instead.
+
+**Why (P20, the session reset).** On one router family the session could be made to redial
+only by taking the interface administratively down and up. That is a different lever with a
+different failure state (an interface left down when the second step is rejected, not a
+session left down); folding it into `reset_session` would give the member two meanings. The
+maintainer kept one meaning per member and a wrong call that fails loudly, and pointed to the
+lever each archetype already has; on a router the interface's administrative state keeps its
+one writer, `RoutedInterfaces.set_interface` (2026-12-05).
+
+**What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
+Verification; `WanSession`'s split from `WanConnection`, both signatures and
+`WanConnectionState`.
+
+**Maintainer waiver (2026-12-06), PR #115.** The maintainer relaxes these bindings of the
+Outcome for this `feat:` PR; every other binding stands. Each waived refusal stays a refusal
+(`NotSupportedError`) until the evidence named arrives, and lifting it is a driver change, not a
+contract change.
+
+| Item | Binding | Waiver |
+| --- | --- | --- |
+| P3 | The item's device check: the first recorded device output of the family whose OSPF neighbour read is partly documented | Waived; that family refuses `Ospf.get_ospf_neighbors` until an output is recorded. |
+| P5 | The item's device check of the `size` conversion | Waived; the conversion stays an `inferred:` line. |
+| P13 | C7's cited absence for a refusal that rests on a document not reached: `FlowExport.set_flow_export` and `get_flow_export` on one router family | Waived; both stay refused pending the document. |
+| P3 | The same, on one L3-switch column: the OSPF neighbour read | Waived; it stays refused pending the document. |
+| P8 | The same, on that column: `GatewayRedundancy.get_group_status` | Waived; it stays refused pending the document. |
+| P7 | The same, on that column: a non-`None` `StaticRoute.vrf` | Waived; it stays refused per value pending the document. |
+| P6 | The same, on that column: a non-empty `RoutedInterface.secondary_addresses` | Waived; it stays refused per value pending the document. |

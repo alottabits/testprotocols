@@ -849,6 +849,19 @@ four archetype sets the review compared takes a VRF (only the read field `RouteE
 names one), so there is no multi-VRF shape to harmonise; the trigger and design notes are
 unchanged (`docs/proposals/2026-12-02-harmonisation.md`, "Not proposed").
 
+**Update (2026-12-04, the managed-router scope proposal):** the entry stays open. Two inputs
+landed on one member or record each: P5, `NetworkProbe.icmp_can_reach(vrf=)`, the instance an
+echo is sent in; P7, `StaticRoute.vrf`, the instance a static route is written in, the route
+identified by its name within that instance (`remove_static_route(name, vrf=None)`; maintainer
+decision 2026-12-05) and `list_static_routes` listing every instance. Both use the
+vocabulary of `RouteEntry.vrf`, `None` the main table, and neither creates an instance.
+P12 adds a third, `ProbeConfig.vrf`, the instance a configured `ReachabilityProbe` probe runs
+in, in the same vocabulary. The `vrf` selector on the reads and the instance fields on
+`RoutedInterfaces` and `Ospf` still wait for this entry's trigger
+(`docs/proposals/2026-12-04-managed-router-scope.md`, P5, P7, P12). The main table has no
+name in this vocabulary (maintainer decision 2026-12-05): a driver refuses the family's own
+name or number for it per value, and a read reports it as `None`.
+
 ---
 
 ## 2026-06-14 — `Vxlan` / EVPN fabric [priority: low–medium]
@@ -1078,6 +1091,202 @@ record (2026-10-24)", findings).
   `DEPRECATIONS.md`, `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and
   `tx_discards` (`field`, `next release`). Proposal:
   `docs/proposals/2026-12-02-harmonisation.md`, P2.
+
+- **2026-12-04 — OSPF neighbour-state read** (deferred 2026-12-04): trigger fired — the
+  approved managed-router request, intent I8, and its proposal. Landed as
+  `Ospf.get_ospf_neighbors() -> list[OspfNeighborStatus]` (`router_id`, `address`, `interface`,
+  `state`, `uptime_seconds`, `uptime_start`), the state an `OspfNeighborState` seeded whole
+  from the RFC 2328 neighbour states plus `UNKNOWN`, the up time beside an `UptimeStart` that
+  says what started its clock (maintainer decision 2026-12-05, the proposal's Design delta
+  (2026-12-05)); a family with no neighbour read refuses the member. No OSPF reset (proposal
+  "Out of scope"). Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P3.
+
+- **2026-12-04 — `BgpPeerStatus` has no flap or uptime observation** (deferred 2026-10-06):
+  trigger fired — the approved managed-router request, intent I8, and its proposal. Landed as
+  the defaulted fields `BgpPeerStatus.uptime_seconds: int | None = None`, the up time the
+  family prints for the session, `None` while it is not established and where the family
+  prints no such time, and `uptime_start: UptimeStart | None = None`, what started that clock
+  (`ESTABLISHED`, `EARLIER` or `UNSTATED`; maintainer decision 2026-12-05, the proposal's
+  Design delta (2026-12-05)); no transition counter. A reset is confirmed by an uptime that
+  has restarted, which holds for `ESTABLISHED` and `EARLIER`; for `UNSTATED` it rests on the
+  family restarting the clock on a loss, which its documentation does not state. A transition or flap counter is left out: the families that print one count
+  different things, so one field would hold several meanings (proposal "Out of scope").
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P4.
+
+- **2026-12-04 — on-box ping: packet size, source interface and don't-fragment** (deferred
+  2026-12-04): trigger fired — the approved managed-router request, intents I10 and I11, and
+  its proposal. Landed as four defaulted keyword-only inputs on
+  `NetworkProbe.icmp_can_reach`: `size` (the IP packet length, header included), `source` (a
+  source address the device holds, address form only; a test wanting an interface passes
+  its address from `RoutedInterfaces.get_interface`), `vrf` (the routing instance, in the
+  vocabulary of `RouteEntry.vrf`) and `dont_fragment`; a family refuses per value what it
+  cannot set. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P5.
+
+- **2026-12-04 — secondary addresses on `RoutedInterface`** (deferred 2026-12-04): trigger
+  fired — the approved managed-router request, intent I20, and its proposal. Landed as the
+  defaulted field `RoutedInterface.secondary_addresses: tuple[str, ...] = ()` after `mtu`,
+  each `"address/prefix-length"`; `ip_address` and `subnet` stay the primary, a write
+  replaces the set and the read reports it in no particular order, and a family or interface
+  kind that cannot hold one refuses a non-empty tuple per value. IPv6 addresses stay with the
+  2026-12-02 IPv6 entry. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P6.
+
+- **2026-12-04 — outbound source NAT (overload / PAT) on `NatRules`** (deferred 2026-12-04):
+  trigger fired — the approved managed-router request, intent I21, and its proposal. Landed as
+  `NatRules.set_outbound_rules` / `get_outbound_rules` over `OutboundNatRule` (`uplink`, the
+  key; `source_cidrs`; `translated_address`, `None` the uplink's own), ports always rewritten,
+  for a device whose outbound source translation is a table of rules, and as
+  `NatRules.get_uplink_translation` / `set_uplink_translation` over `UplinkTranslation`
+  (`uplink`, the key; `state`, an `UplinkTranslationState` of `OWN_ADDRESS`, `UNTRANSLATED`
+  `OTHER` or `UNKNOWN`, `None` where the device does not publish it) for a device whose outbound source translation is a setting
+  of each uplink; a device of the other kind refuses a pair whole (maintainer decision
+  2026-12-05, the proposal's Design delta (2026-12-05)). The one home is `NatRules`: on a
+  device whose `NatRules` writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
+  `masquerade=True` per value (widened 2026-12-06, PR #115 review; managed-router design §6). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
+  P1.
+
+- **2026-12-04 — NAT translation read** (deferred 2026-12-04, from the per-class shaping
+  counters, NAT translation read, tunnel reset entry): trigger fired — the approved
+  managed-router request, intent I21, and its proposal. Landed as the typed read
+  `NatRules.get_translations() -> list[NatTranslation]`, dynamic and static translations,
+  `inside_address` always the inside host; no clear of the table or of any counter (proposal
+  "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P2.
+
+- **2026-12-04 — first-hop redundancy operational state** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I9, and its proposal. Landed as
+  `GatewayRedundancy.get_group_status(group_id) -> RedundancyGroupStatus` (`state`, a
+  `RedundancyState`; `active_address`, the interface address of the member active now, `None`
+  where the family does not print it), keyed as `get_group`; a separate read record, not a
+  field on `RedundancyGroup`. No forced-failover member: a test forces one with `set_group` or
+  the group's interface set administratively down. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P8.
+
+- **2026-12-04 — per-class shaping counters** (deferred 2026-12-04, from the per-class shaping
+  counters, NAT translation read, tunnel reset entry): trigger fired — the approved
+  managed-router request, intent I12, and its proposal. Landed as the typed read
+  `TrafficShaping.get_class_counters(uplink) -> list[ClassCounters]`, one record per class and
+  direction the family counts (`matched_packets`, `matched_bytes`, `dropped_packets`,
+  `dropped_bytes`, each `None` where unpublished; and, by the maintainer's decision of
+  2026-12-05, `queue`, the shared queue a record's queue-level counters belong to, with
+  `limiter_dropped_*` and `queue_dropped_*` saying where a drop happened, and
+  `queue_matched_*` the traffic the queue received, `matched_*` staying the class's own); no clear (proposal "Out of scope"), a test
+  reads twice and subtracts; a family with no per-class counter refuses the member. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P9.
+
+- **2026-12-04 — tunnel reset** (deferred 2026-12-04, from the per-class shaping counters, NAT
+  translation read, tunnel reset entry): trigger fired — the approved managed-router request,
+  intent I26, and its proposal. Landed as the white-box lever
+  `SiteToSiteVpnWhiteBox.reset_tunnel(peer)`, not the design's
+  `clear_security_associations(peer)`: the tunnel re-establishes on its own, `KeyError` for an
+  unknown peer, a family that can only reset every peer at once refuses the member, and the
+  reset tears down the key-exchange association with the peer and everything negotiated under
+  it, a family that can only clear a peer's data associations refusing it (maintainer decision
+  2026-12-05). The confirming read is
+  `VpnPeerStatus.uptime_seconds`, the up time the family prints for the key-exchange
+  association with the peer, whether or not the family offers `reset_tunnel`, beside
+  `uptime_start` (`ESTABLISHED` or `UNSTATED`; maintainer decision 2026-12-05, the proposal's
+  Design delta (2026-12-05)); both `None` where the family prints no time for that
+  association. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P10.
+
+- **2026-12-04 — `ReachabilityProbe` (configured probe + result series)** (deferred
+  2026-09-28): trigger fired — the approved managed-router request, intent I25, and its
+  proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
+  `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
+  `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
+  `vrf`) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
+  `REACHABLE`, `UNREACHABLE`, or `PENDING` while no result exists yet where the family's read
+  shows that, `None` where the family
+  publishes no verdict of its own (maintainer decision 2026-12-05), never `UNREACHABLE` for a
+  probe that may not have run (`NOT_REACHED` where the family's word cannot tell); `rtt_ms`; `loss_percent`; `figures_span`, the `ProbeSpan` the
+  figures cover, set exactly when a figure is set (maintainer decision 2026-12-05)). The design note is reversed: the state does not reuse
+  `PathMetrics`, whose `jitter_ms` and `link_name` are required, and an echo probe has neither.
+  `remove_probe` refuses while a static route follows the probe (`StaticRoute.probe`); no time
+  of the last change and no general track object by which a feature other than a static route
+  follows a probe (proposal "Out of scope"). Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P12.
+
+- **2026-12-04 — `FlowExport` (exporter configuration)** (deferred 2026-09-28): trigger fired —
+  the approved managed-router request, intent I24, and its proposal. Landed as the capability
+  `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
+  (`collector_address`; `collector_port`, required; `protocol`; `interfaces`, whose received
+  traffic is exported; `source`, an address the device holds; `sampling_rate`, one packet in
+  N). One collector; `None` removes the export. The design note is reversed: the export
+  protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test
+  decodes what it captures. sFlow is not a member, and there is no flow-cache read (proposal
+  "Out of scope"). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P13.
+
+- **2026-12-04 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
+  trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
+  the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
+  (`auto_negotiate`; `speed_mbps`; `duplex`, full or half, `None` = not restricted), keyed by
+  the port name `PortStatus` lists. The read is the configured setting; the negotiated result
+  stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
+
+- **2026-12-04 — control-plane protection: the counters read** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I15, and its proposal. Landed as the
+  capability `ControlPlaneProtection` (`get_control_plane_counters`, read only) over
+  `ControlPlaneClassCounters` (`class_name`, the device's own word; `passed_packets` and
+  `dropped_packets`, `None` = not published); a device with no control-plane policy returns
+  `[]`. The write of a control-plane limit stays open in the entry below. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P15.
+
+- **2026-12-04 — management-plane posture: the service states** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I14, and its proposal. Landed as the
+  capability `ManagementServices` (`list_services`, read only) over `ManagementServiceState`
+  (`service`; `enabled`, `True` when the device accepts the service on at least one interface
+  or line, an access filter aside, `None` where the family publishes no state); a service the
+  family lacks is omitted. `ManagementService` gains `FTP` and `TFTP`. The scan from the test
+  host stays the complementary check of what a host can reach. Stored secrets and defaults stay
+  open in the entry below; the write of a service's state is its own entry (2026-12-04).
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P16.
+
+- **2026-12-04 — SNMP-agent configuration: the communities** (deferred 2026-09-28): trigger
+  fired — the approved managed-router request, intent I17, and its proposal. Landed as the
+  capability `SnmpAgent` (`set_communities`, which replaces the list, / `get_communities`) over
+  `SnmpCommunity` (`name`, the community string, required on a write and `None` on every read;
+  `access`, `SnmpAccess`; `allowed_sources`, CIDRs, `()` = any source). The design note is
+  reversed: the source restriction lives on the community, not on the `management` binding of
+  `AccessLists`; a family with both filters keeps both, and neither member writes the other's
+  object. Version 3 users and the interface operational-state read stay open in the entry
+  below. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P17.
+
+- **2026-12-04 — `PppSession` (tier capability), with 2026-09-29 `PppRouterDevice` (PPP/PPPoE
+  tier)** (deferred 2026-09-28 and 2026-09-29): trigger fired — the approved managed-router
+  request, intent I2, and its proposal. The design note is reversed: there is no `PppSession`.
+  The read and the reset of a session were split off the CPE gateway's `WanConnection` into
+  the capability `WanSession` (`get_wan_state` / `reset_session`, over `WanConnectionState`;
+  `SPLITS.md` 2026-12-04), which `WanConnection` extends. On a router, *name* is the
+  PPP-negotiated interface `RoutedInterfaces` lists; a family with no documented session reset
+  refuses `reset_session`. The tier landed as `PppRouterDevice` (`wan_session: WanSession`),
+  not registered. No session configuration on a router (proposal "Out of scope"). Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P20. `reset_session` is the family's
+  documented session reset only (maintainer decision 2026-12-05): a family whose only way to
+  make the session redial is an administrative down and up refuses it; on a router that lever
+  is `RoutedInterface.enabled`, written by `RoutedInterfaces.set_interface` (the proposal's
+  Design delta (2026-12-05), P20).
+
+- **2026-12-04 — `CellularRouterDevice` (cellular tier) and `CellularWan` (tier capability):
+  the read** (deferred 2026-09-28): trigger fired — the approved managed-router request,
+  intents I22 and I23, and its proposal. Landed as the capability `CellularWan`
+  (`get_cellular_state`, read only, keyed by the cellular data interface `RoutedInterfaces`
+  lists) over `CellularState` (registration, operator name and PLMN digits, technology,
+  `nr_standalone`, signal figures, access-point name, address, session; every field `None`
+  where the family or the technology in use reports none) and `CellularTechnology` (one member
+  per generation: `GSM`, `UMTS`, `LTE`, `NR`), and as the tier `CellularRouterDevice`
+  (`cellular_wan: CellularWan`), not registered. The writes stay open in the entries below.
+  Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P18.
+
+- **2026-12-04 — `DslRouterDevice` (xDSL tier) and 2026-09-28 `DslWan` (tier capability):
+  the read** (deferred 2026-09-29 and 2026-09-28): trigger fired — its proposal; the tier
+  stands on the evidence bar (a majority of the reviewed families), not on the request.
+  Landed as the capability `DslWan` (`get_dsl_state`, read only, keyed by the family's own
+  name for the line) over `DslLineState` (`state`, a `DslLineStatus`; `mode`, the trained
+  standard in the family's own word; rates and noise margins, the rates `None` unless the line
+  is up), and as the tier `DslRouterDevice` (`dsl_wan: DslWan`), not registered. The writes
+  stay open in the entries below. Review condition C6 is met: the router reference drivers
+  implement `get_dsl_state` on five of the eight families, so the tier ships. Proposal:
+  `docs/proposals/2026-12-04-managed-router-scope.md`, P19.
 
 ---
 
@@ -1364,36 +1573,25 @@ Implemented section).
 
 ---
 
-## 2026-09-28 — `CellularRouterDevice` (cellular tier) [priority: medium]
+## 2026-09-28 — `CellularRouterDevice` (cellular tier): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M12.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`CellularWan`) have no proposal yet.
+**Trigger to act:** a test that must change a cellular setting itself.
+**Out of scope right now because:** the tier landed with its read (2026-12-04, Implemented); cellular writes are left out of that proposal, and disabling the interface is `RoutedInterfaces.set_interface` (`docs/proposals/2026-12-04-managed-router-scope.md`, P18 and "Out of scope").
 **Design notes (when picked up):**
-- Composes `CellularWan` (entry below; design §4). Split from the access-WAN tier on 2026-09-29: LTE without xDSL recurs.
+- The writes go on `CellularWan` (entry below; design §4); the tier composes it as it stands.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M12.
 
 ---
 
-## 2026-09-29 — `DslRouterDevice` (xDSL tier) [priority: medium]
+## 2026-09-29 — `DslRouterDevice` (xDSL tier): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M50.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access, which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`DslWan`) have no proposal yet.
+**Trigger to act:** a test that must change an xDSL setting itself.
+**Out of scope right now because:** the tier landed with its read (2026-12-04, Implemented); xDSL writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P19 and "Out of scope").
 **Design notes (when picked up):**
-- Composes `DslWan` (entry below; design §4).
+- The writes go on `DslWan` (entry below; design §4); the tier composes it as it stands.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M50.
-
----
-
-## 2026-09-29 — `PppRouterDevice` (PPP/PPPoE tier) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M51.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the tier and its capability (`PppSession`) have no proposal yet.
-**Design notes (when picked up):**
-- Composes `PppSession` (entry below; design §4). PPPoE rides xDSL and Ethernet or fibre access, so it is its own tier.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M51.
 
 ---
 
@@ -1431,28 +1629,6 @@ Implemented section).
 
 ---
 
-## 2026-09-28 — `ReachabilityProbe` (configured probe + result series) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M15.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I25): the request asks for configured probes. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet; one-shot reachability is `NetworkProbe`.
-**Design notes (when picked up):**
-- The result record reuses `PathMetrics`; two members may share one model, never one member two meanings (SPLITS 2026-08-10).
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M15.
-
----
-
-## 2026-09-28 — `FlowExport` (exporter configuration) [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M16.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I24): the request asks for flow export. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet, and no harness-side collector to assert on the exported flows.
-**Design notes (when picked up):**
-- Protocol (NetFlow / IPFIX / sFlow) is a driver detail.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M16.
-
----
-
 ## 2026-09-28 — EIGRP-class proprietary IGP (plugin-local only) [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M17.
@@ -1481,77 +1657,56 @@ proposed").
 
 ---
 
-## 2026-09-28 — interface operational-state read and SNMP-agent configuration [priority: low]
+## 2026-09-28 — interface operational-state read and SNMP version 3 users [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M19.
-**Trigger to act:** for the SNMP-agent configuration, met (2026-12-04) (the approved managed-router request, intent I17): the request asks for it. That half waits for its proposal, not for demand. For the interface operational-state read: a test that needs it.
-**Out of scope right now because:** no proposal yet; the SNMP source restriction is already the `management` binding on `AccessLists`.
+**Trigger to act:** for SNMP version 3 users, a version 3 form of `SnmpClient`, with which they land as one piece. For the interface operational-state read: a test that needs it.
+**Out of scope right now because:** the communities landed as `SnmpAgent` (2026-12-04, Implemented); `SnmpClient` speaks version 2c only, so a test could not use a version 3 user it configured (`docs/proposals/2026-12-04-managed-router-scope.md`, P17 and "Out of scope").
 **Design notes (when picked up):**
-- Operational state beyond `Router.get_wan_interface_status`; SNMP communities and v3 users.
+- Operational state beyond `Router.get_wan_interface_status`; SNMP version 3 users beside the communities of `SnmpAgent`, verified by using them.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M19.
 
 ---
 
-## 2026-09-28 — interface speed / duplex / auto-negotiation writes [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M39.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I3): the request asks for the speed, duplex and negotiation settings of a physical interface. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** the read is `PortStatus`; the write has no proposal yet.
-**Design notes (when picked up):** see the design document, row M39.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M39.
-
----
-
-## 2026-09-28 — control-plane protection [priority: low]
+## 2026-09-28 — control-plane protection: the limit write [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M40.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I15): the request asks for protection of the router's own control plane under load. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** policy shapes differ per family, and the shape needs its proposal.
+**Trigger to act:** a test that must set a control-plane limit itself rather than find it provisioned on the test bed.
+**Out of scope right now because:** the counters read landed as `ControlPlaneProtection` (2026-12-04, Implemented); the families protect the control plane by different mechanisms with no shared shape, and the limit is provisioned on the test bed (`docs/proposals/2026-12-04-managed-router-scope.md`, P15 and "Out of scope").
 **Design notes (when picked up):** see the design document, row M40.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M40.
 
 ---
 
-## 2026-09-28 — management-plane posture (unused services, stored secrets) [priority: low]
+## 2026-09-28 — management-plane posture: stored secrets and defaults [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M41.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I14): the request asks for the security posture of the management plane (services, stored secrets). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** no proposal yet; verified from the test host meanwhile.
+**Trigger to act:** a test that asserts on password, banner, timeout or stored-secret posture.
+**Out of scope right now because:** the service states landed as `ManagementServices` (2026-12-04, Implemented); password, banner, timeout and stored-secret posture are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P16 and "Out of scope"). The write of a service's state is its own entry (2026-12-04).
 **Design notes (when picked up):** see the design document, row M41.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M41.
 
 ---
 
-## 2026-09-28 — `CellularWan` (tier capability) [priority: medium]
+## 2026-09-28 — `CellularWan` (tier capability): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M43.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intents I22 and I23): the request asks for cellular access (with M12). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
+**Trigger to act:** a test that must change a cellular setting itself (with M12).
+**Out of scope right now because:** the read landed as `CellularWan.get_cellular_state` (2026-12-04, Implemented); cellular writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P18 and "Out of scope").
 **Design notes (when picked up):**
-- Modem radio and subscription state, cellular interface configuration.
+- Cellular interface configuration.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M43.
 
 ---
 
-## 2026-09-28 — `DslWan` (tier capability) [priority: low]
+## 2026-09-28 — `DslWan` (tier capability): the writes [priority: low]
 
 **Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M44.
-**Trigger to act:** met (2026-12-04): the approved managed-router request asks for xDSL access (with M50), which rests on the request's device-class scope, not on a numbered intent. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
+**Trigger to act:** a test that must change an xDSL setting itself (with M50).
+**Out of scope right now because:** the read landed as `DslWan.get_dsl_state` (2026-12-04, Implemented); xDSL writes are left out of that proposal (`docs/proposals/2026-12-04-managed-router-scope.md`, P19 and "Out of scope").
 **Design notes (when picked up):**
-- xDSL line state and configuration.
+- xDSL line configuration.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M44.
-
----
-
-## 2026-09-28 — `PppSession` (tier capability) [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M45.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I2): the request asks for PPP/PPPoE sessions (with M51). The entry waits for its proposal, not for demand.
-**Out of scope right now because:** lands with its tier.
-**Design notes (when picked up):**
-- PPP/PPPoE session configuration, status and reset.
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M45.
 
 ---
 
@@ -1563,47 +1718,6 @@ proposed").
 **Design notes (when picked up):**
 - Voice-port inventory and admin state, trunk registration, active calls; call-routing configuration deferred separately.
 **Cross-references:** `docs/architecture/managed-router-protocol-design.md` M46.
-
----
-
-## 2026-09-28 — first-hop redundancy operational state [priority: medium]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M47.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I9): the request asks for the live state of a redundancy group and a forced failover. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** `GatewayRedundancy` is configuration-only today, and the read has no proposal yet.
-**Design notes (when picked up):**
-- Which member is active per group, as an `extend` or a defaulted field on `RedundancyGroup`.
-- The forced failover is the `GatewayRedundancyWhiteBox` candidate (LEVELS.md open candidates).
-**Cross-references:** `docs/architecture/managed-router-protocol-design.md` M47.
-
----
-
-## 2026-10-06 — `BgpPeerStatus` has no flap or uptime observation [priority: low]
-
-**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §9
-(Write outcome). `BgpPeerStatus` carries the peer, its AS, the session state and the
-received-prefix count, with no session uptime and no transition counter. `Bgp.reset_session`
-says the session drops and re-establishes, but a session that comes back fast reads
-`BgpSessionState.ESTABLISHED` before and after, so a reset cannot be confirmed through the
-capability.
-**Trigger to act:** met (2026-12-04) (the approved managed-router request, intent I8): the request asks for a routing
-peer that re-establishes, and for a peer reset. The entry waits for its proposal, not for
-demand.
-**Out of scope right now because:** confirming a reset is temporal (a `testoperations`
-concern), and the field it needs has no proposal yet; the driver confirms only that the
-device acknowledged the reset.
-**Design notes (when picked up):**
-- A defaulted field on `BgpPeerStatus`: the session uptime in seconds, or a transition
-  counter, `None` where the family does not publish it (an `extend`).
-- Families that publish one: RouterOS names a BGP session uptime (`uptime=3d14h20m55s640ms`
-  on the session, inferred). The other reviewed families (IOS-XE, VRP, OneOS6, Junos, SR OS,
-  Comware, FortiOS) are not surveyed for it: their recorded evidence names the session state
-  and the device uptime only.
-- A reset is then confirmed by an uptime lower than the elapsed time since the call, or a
-  counter that moved.
-**Cross-references:** `bgp.py` (`reset_session`), `models/sdwan_appliance.py`
-(`BgpPeerStatus`), the 2026-09-04 budgeted-BGP-awaits entry (this file),
-`docs/architecture/managed-router-protocol-design.md` §9 (Write outcome).
 
 ---
 
@@ -1780,6 +1894,10 @@ address fields in place of the text; which one is decided when a consumer test n
 on one of these members. A typed field follows the deprecation shapes of
 `docs/architecture/precise-types-design.md` (widen, then narrow).
 
+**Update (2026-12-04, the managed-router scope proposal):** the entry stays open. That
+proposal leaves the IPv6 form of its items out, and each waits for this entry's trigger
+(`docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope").
+
 **Cross-references:** `models/firewall.py` (`FirewallRule`, `NatRule`, `PortMapping`), `models/switch.py`
 (`SwitchAclRule`), `models/sdwan_appliance.py` (`L3Rule`, `FlowMatch`, `PortForwardRule`,
 `OneToOneNatRule`, `OneToManyNatRule`, `NatInboundAllow`);
@@ -1867,65 +1985,6 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ---
 
-## 2026-12-04 — outbound source NAT (overload / PAT) on `NatRules` [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I21) asks for outbound NAT. `NatRules` holds three lists (1:1, 1:Many and port forwards), and each serves an inbound mapping only; the managed-router design names source/overload NAT as one of the three NAT outcomes (`docs/architecture/managed-router-protocol-design.md` §6, "NAT").
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new member or record is a contract addition, with a proposal of its own.
-**Design notes (when picked up):**
-- An outbound rule names the inside source (a network or an interface) and the outside uplink; `OneToManyNatRule` carries no inside network.
-- The zone masquerade setting of `FirewallZones.set_zone_defaults` is another form of the same outcome; the proposal decides one home.
-**Cross-references:** `nat_rules.py`, `models/sdwan_appliance.py` (`OneToManyNatRule`), `firewall_zones.py`.
-
----
-
-## 2026-12-04 — OSPF neighbour-state read [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I8) asks for the peering state of dynamic routing peers. `Bgp` reads it (`get_bgp_neighbors`); `Ospf` has `set_ospf_config` and `get_ospf_config` only.
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new protocol member is breaking for driver authors and needs a proposal of its own; meanwhile a test infers an adjacency from the origins `RoutingRead.get_routing_table` returns.
-**Design notes (when picked up):**
-- A read on `Ospf` returning one record per neighbour: the neighbour's router ID, the interface and the adjacency state, as a closed vocabulary.
-**Cross-references:** `ospf.py`, `bgp.py` (`get_bgp_neighbors`), `routing_read.py`.
-
----
-
-## 2026-12-04 — on-box ping: packet size, source interface and don't-fragment [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intents I10 and I11) asks for an on-box ping with a packet size and a source interface, and for full-size packets that pass without fragmentation. `NetworkProbe.icmp_can_reach(host, count, timeout)` takes none of the three; `RoutedInterface.mtu` sets the MTU, and no member proves it from the router.
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** new parameters on a released protocol member are breaking for driver authors and need a proposal of their own.
-**Design notes (when picked up):**
-- Keyword-only `size`, `source` and `dont_fragment` on `icmp_can_reach`, each `None` or `False` by default (an `extend`); a family that cannot set one refuses it per value.
-**Cross-references:** `network_probe.py`, `models/switch_routing.py` (`RoutedInterface.mtu`).
-
----
-
-## 2026-12-04 — secondary addresses on `RoutedInterface` [priority: low]
-
-**Signal:** the review before the 0.14.0 release. The request (the approved managed-router request, intent I20) asks for secondary addressing. `RoutedInterface` carries one `ip_address`; the managed-router design records, per family, that secondary addresses are not carried (`docs/architecture/managed-router-protocol-design.md` §8).
-**Trigger to act:** met: the request asks for it. The entry waits for its proposal, not for demand.
-**Out of scope right now because:** a new field on a released record needs a proposal of its own.
-**Design notes (when picked up):**
-- A defaulted field after the released ones, holding the secondary addresses with their prefix lengths; a family with no secondary addresses refuses a non-empty value per value.
-- IPv6 addresses on the interface are a separate question (the 2026-12-02 IPv6 entry above).
-**Cross-references:** `models/switch_routing.py` (`RoutedInterface`), `routed_interfaces.py`.
-
----
-
-## 2026-12-04 — per-class shaping counters, NAT translation read, tunnel reset [priority: medium]
-
-**Signal:** the review before the 0.14.0 release. The approved managed-router request asks for all three: reading per-class counters (intent I12), reading NAT translations (intent I21), and resetting a tunnel, its security associations (intent I26). The managed-router design lists each as a white-box candidate that lands on signal (`docs/architecture/managed-router-protocol-design.md` §7; `LEVELS.md`, open candidates). `TrafficShaping` returns configuration only, so a shaping policy cannot be verified from the device.
-**Trigger to act:** met: the request is the signal. Each waits for its proposal, not for demand.
-**Out of scope right now because:** only `BgpWhiteBox.reset_session` was seeded with the archetype; each of the three is a contract addition.
-**Design notes (when picked up):**
-- Per-class counters: a typed read (packets and bytes passed and dropped per class) is preferred to a raw dump, since a test asserts on the numbers.
-- NAT translations: a typed read of the translation table, and a clear, on the NAT white-box candidate.
-- Tunnel reset: `clear_security_associations(peer)` on the `SiteToSiteVpn` white-box candidate, or a member beside `Bgp.reset_session` in form.
-**Cross-references:** `LEVELS.md` (open candidates: `TrafficShapingWhiteBox`, the NAT white-box, `SiteToSiteVpnWhiteBox`); `traffic_shaping.py`, `nat_rules.py`, `site_to_site_vpn.py`.
-
----
-
 ## 2026-12-04 — `UspAgent.get_agent_state`: the agent's connection state is not readable [priority: low]
 
 **Signal:** the review before the 0.14.0 release. The CPE gateway request (issue #98, I21) asks to read the USP agent's state once it connects to the controller. `UspAgent.get_agent_state` returns a `UspAgentState` that carries the endpoint identifier only: the design dropped a `connected` field because no reviewed family publishes a connection state (`docs/architecture/cpe-gateway-protocol-design.md` §6).
@@ -1953,7 +2012,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 **Signal:** the review before the 0.14.0 release compared the reference drivers member by member. On three capabilities the same call does not mean the same thing on every reference family: the docstring does not decide the meaning, or not every reference driver follows it.
 - `TrafficShaping`: `set_uplink_bandwidth` is an enforced limit on some families and a declared link capacity on others; a `ShapingRule` limit applies per client on some and to the class as a whole on others.
 - `RoutingRead.get_routing_table`: some families return every routing instance, each entry tagged, as `RouteEntry` says, and some the default instance only.
-- The health reads: `CpuLoad.percent` is averaged over a different window per family; `MemoryUtilization.used_bytes` includes the page cache on some families and not on others; a `PortStatusEntry` counter of `0` stands for "not published" on some (already announced as `None`, `DEPRECATIONS.md`).
+- The health reads: `CpuLoad.percent` is averaged over a different window per family (*Update 2026-12-05*: settled by tags, not one window: `read_cpu_load(scope)` takes the scope the caller asks for, and `CpuLoad.percent_scope` / `percent_window_s` say what the figure covers, and the kernel's load average is its own read, the white-box `DeviceHealthWhiteBox.read_load_average` (2026-12-06); maintainer decision 2026-12-05); `MemoryUtilization.used_bytes` includes the page cache on some families and not on others; a `PortStatusEntry` counter of `0` stands for "not published" on some (already announced as `None`, `DEPRECATIONS.md`).
 **Trigger to act:** a cross-family test of the member.
 **Out of scope right now because:** each needs one meaning chosen, or confirmed, and the reference drivers aligned with it; 0.14.0 states one meaning for four other members and leaves these recorded.
 **Design notes (when picked up):**
@@ -1983,3 +2042,76 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A defaulted `last_sync: datetime | None = None` on `NtpSyncState`, `None` where the family prints no reference timestamp, added by a `feat:` change.
 - The driver fills it from the reference timestamp of the family's NTP status read, not from the server's clock.
 **Cross-references:** `ntp_config.py` (`NtpConfig.get_sync_state`), `models/switch.py` (`NtpSyncState`); RFC 5905 §7.3.
+
+---
+
+## 2026-12-04 — management-service activation write [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, P16 and maintainer decision 5. `ManagementServices.list_services` reads which management services the device accepts; no member sets them. Test-bed initialisation is expected to need that write.
+**Trigger to act:** a second family whose write of a service's state shows a shape common with the first.
+**Out of scope right now because:** the families show no common shape for setting which services are active; the write starts as a local definition in a consumer's plug-in when the need arrives.
+**Design notes (when picked up):**
+- One concern, a service on or off, keyed by `ManagementService`; not the management-access bundle the managed-router design declined.
+- The read that confirms it is `ManagementServices.list_services`.
+**Cross-references:** `management_services.py`, `models/router.py` (`ManagementServiceState`), `models/switch.py` (`ManagementService`); `docs/architecture/managed-router-protocol-design.md` M41.
+
+---
+
+## 2026-12-04 — PPP session configuration on a router [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, P20 and "Out of scope". `PppRouterDevice` composes `WanSession`, the read and the reset of a PPP or PPPoE session; no member on a router configures the session (credentials, service name, the interface it rides).
+**Trigger to act:** a router test that must set up a PPP or PPPoE session itself rather than find it provisioned on the test bed.
+**Out of scope right now because:** the proposal leaves PPP session configuration on a router out. Composing the gateway's `WanConnection` whole would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient` (`SPLITS.md` 2026-12-04).
+**Design notes (when picked up):**
+- A write of the PPP part alone, keyed by the PPP-negotiated interface `RoutedInterfaces` lists, beside `WanSession`; not `WanConnection` whole.
+- `PppoeCredentials` is the precedent for the secret: required on a write, `None` on every read, confirmed by the session reaching `WanStatus.CONNECTED`.
+**Cross-references:** `wan_session.py`, `wan_connection.py`, `models/cpe_gateway.py` (`PppoeCredentials`, `WanConnectionConfig`), `devices/router.py` (`PppRouterDevice`); `docs/architecture/managed-router-protocol-design.md` M45.
+
+---
+
+## 2026-12-04 — waits and sequences over the managed-router scope members [priority: low]
+
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.verdict` leaving `PENDING`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
+**Trigger to act:** a consumer test that needs one of these waits, or a second test that repeats the same sequence.
+**Out of scope right now because:** waits and sequences are `testoperations`, and the proposal leaves every `testoperations` operation to a separate review; the members state no call order and no member waits.
+**Design notes (when picked up):**
+- A wait for a probe verdict before a test asserts on a route that follows the probe.
+- A reset confirmed by an uptime lower than the time since the call, or by the status leaving and returning.
+**Cross-references:** `reachability_probe.py`, `site_to_site_vpn.py` (`SiteToSiteVpnWhiteBox`), `wan_session.py`, `models/sdwan_appliance.py` (`BgpPeerStatus`, `VpnPeerStatus`); the 2026-09-04 budgeted-BGP-awaits entry (this file).
+
+---
+
+## 2026-12-05 — outbound source NAT on a family with two source-NAT modes: the table mode only [priority: low]
+
+**Signal:** the reference drivers of the managed-router scope (`docs/proposals/2026-12-04-managed-router-scope.md`, P1; maintainer decision 2026-12-05). One reviewed family holds its outbound source NAT in one of two device-wide modes: a translation set on each forwarding policy, or a device-wide table of source-NAT rules. `NatRules.set_outbound_rules` / `get_outbound_rules` are implemented for the table mode only; a device in the per-policy mode refuses both members with `NotSupportedError`, naming the mode. Putting the device in the table mode is a testbed precondition, not a member of the contract.
+**Trigger to act:** a test that needs outbound source NAT on such a device kept in the per-policy mode.
+**Out of scope right now because:** in the per-policy mode the translation is a setting of each forwarding policy, which no member of `NatRules` or `FirewallZones` reads or writes; mapping it onto the rule table would give the member a second meaning, and changing the device's mode from a NAT member would change every policy's behaviour.
+**Design notes (when picked up):**
+- A per-policy translation is a property of the policy, so its home is the capability that owns the forwarding policy, not `NatRules`.
+- The mode itself stays a testbed precondition unless a test must switch it.
+**Cross-references:** `nat_rules.py` (`set_outbound_rules`, `get_outbound_rules`, the one-writer sentence), `firewall_zones.py`; the proposal's Design delta (2026-12-05), P1.
+
+---
+
+## 2026-12-05 — decode captured flow-export packets into one neutral flow record (`testoperations`) [priority: low]
+
+**Signal:** `FlowExport.set_flow_export` guarantees that under each protocol a record carries at least the source and destination address and port, the protocol, the input interface, packets and bytes (`docs/proposals/2026-12-04-managed-router-scope.md`, P13). The guarantee is asserted by a capture toward the collector, and nothing turns that capture into something a test can compare (maintainer decision 2026-12-05).
+**Trigger to act:** a consumer test that asserts on exported flow records; not for the 0.14.0 release.
+**Out of scope right now because:** it is a `testoperations` helper, and the proposal leaves every `testoperations` operation to a separate review.
+**Design notes (when picked up):**
+- Decode NetFlow v5, NetFlow v9 (with its templates) and IPFIX packets from a capture into one neutral flow record: source and destination address and port, protocol, input interface, packets, bytes.
+- Raise where a decoded record lacks one of those fields, so the record guarantee of `FlowExport` is checkable on a device.
+- The protocol is `FlowExportConfig.protocol`; the capture comes from `PcapCapture` or the traffic controller.
+**Cross-references:** `flow_export.py`, `models/router.py` (`FlowExportConfig`, `FlowExportProtocol`), `pcap_capture.py`; the 2026-12-04 waits-and-sequences entry (this file).
+
+---
+
+## 2026-12-05 — per-class match counters on families that count per queue: evidence check [priority: low]
+
+**Signal:** `TrafficShaping.get_class_counters` names the shared queue in `ClassCounters.queue` (`docs/proposals/2026-12-04-managed-router-scope.md`, P9; maintainer decision 2026-12-05). On a family that counts per queue, rules that share a queue read one counter, reported as `queue_matched_*` and `queue_dropped_*`; `matched_*` is strictly the class's own classified traffic and is `None` there (maintainer decision 2026-12-05). Some of these families may also keep a per-rule match counter on the classifier rule itself, which would give an exact per-class `matched_*` beside the shared queue figures; the reference drivers have not checked for one.
+**Trigger to act:** a test that needs an exact per-class match count on a family that counts per queue.
+**Out of scope right now because:** the record already marks the shared figures through `queue`, and a test that needs exact per-class figures requires `queue` to be `None` or uses `matched_*` and `limiter_dropped_*`; a per-rule match counter is an evidence question per family, not a contract change.
+**Design notes (when picked up):**
+- Check, per family that counts per queue, whether the classifier rule has its own documented match counter, and on which read.
+- Where one exists, the driver reports it as `matched_*` with the queue figures still under `queue`; a record then mixes the class's own matched count with shared queue drops, which the field definitions already allow.
+**Cross-references:** `traffic_shaping.py` (`get_class_counters`), `models/router.py` (`ClassCounters`); the proposal's Design delta (2026-12-05), P9.

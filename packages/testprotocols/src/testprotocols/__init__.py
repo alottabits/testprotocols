@@ -12,10 +12,12 @@ from testprotocols.appliance_vlans import ApplianceVlans
 from testprotocols.arp_client import ArpClient
 from testprotocols.auto_port_mapping import AutoPortMapping
 from testprotocols.bgp import Bgp, BgpWhiteBox
+from testprotocols.cellular_wan import CellularWan
 from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.conntrack import Conntrack, ConntrackWhiteBox
 from testprotocols.content_filtering import ContentFiltering
-from testprotocols.device_health import DeviceHealth
+from testprotocols.control_plane_protection import ControlPlaneProtection
+from testprotocols.device_health import DeviceHealth, DeviceHealthWhiteBox
 from testprotocols.device_info import DeviceInfo
 from testprotocols.device_lifecycle import DeviceLifecycle
 from testprotocols.device_management import DeviceManagement
@@ -38,7 +40,12 @@ from testprotocols.devices.infra import (
     ProvisionerDevice,
     TftpDevice,
 )
-from testprotocols.devices.router import ManagedRouterDevice
+from testprotocols.devices.router import (
+    CellularRouterDevice,
+    DslRouterDevice,
+    ManagedRouterDevice,
+    PppRouterDevice,
+)
 from testprotocols.devices.sdwan import SdwanApplianceDevice, SdwanRouterDevice
 from testprotocols.devices.switch import L2Switch, L3Switch, L3SwitchRouted
 from testprotocols.devices.traffic import (
@@ -55,10 +62,12 @@ from testprotocols.dhcp_server import DhcpServer
 from testprotocols.discovery import Discovery
 from testprotocols.dns_client import DnsClient
 from testprotocols.dns_forwarder import DnsForwarder
+from testprotocols.dsl_wan import DslWan
 from testprotocols.file_transfer import FileTransfer
 from testprotocols.firewall import Firewall, FirewallWhiteBox
 from testprotocols.firewall_zones import FirewallZones
 from testprotocols.first_hop_security import FirstHopSecurity
+from testprotocols.flow_export import FlowExport
 from testprotocols.gateway_redundancy import GatewayRedundancy
 from testprotocols.held_prefixes import HeldPrefixes
 from testprotocols.host_filter import HostFilter
@@ -77,6 +86,7 @@ from testprotocols.l3_firewall import L3Firewall
 from testprotocols.l7_firewall import L7Firewall
 from testprotocols.link_aggregation import LinkAggregation
 from testprotocols.mac_table import MacTable
+from testprotocols.management_services import ManagementServices
 from testprotocols.multicast_client import MulticastClient
 from testprotocols.nat import Nat
 from testprotocols.nat_rules import NatRules
@@ -97,19 +107,22 @@ from testprotocols.packet_injector import PacketInjector
 from testprotocols.pcap_capture import PcapCapture
 from testprotocols.pdu_controller import PduController
 from testprotocols.placement import PlacementPipe, PlacementPorts
+from testprotocols.port_link import PortLink
 from testprotocols.port_poe import PortPoe
 from testprotocols.port_security import PortSecurity
 from testprotocols.port_status import PortStatus
 from testprotocols.qoe_browser import QoeBrowser
 from testprotocols.radius_client import RadiusClient
 from testprotocols.radius_server import RadiusServer
+from testprotocols.reachability_probe import ReachabilityProbe
 from testprotocols.routed_interfaces import RoutedInterfaces
 from testprotocols.router import Router
 from testprotocols.routing_read import RoutingRead
 from testprotocols.sdwan_policy_manager import SdwanPolicyManager
 from testprotocols.sip_phone import SipPhone
 from testprotocols.sip_server import SipServer
-from testprotocols.site_to_site_vpn import SiteToSiteVpn
+from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
+from testprotocols.snmp_agent import SnmpAgent
 from testprotocols.snmp_client import SnmpClient
 from testprotocols.spanning_tree import SpanningTree
 from testprotocols.static_routes import StaticRoutes
@@ -133,6 +146,7 @@ from testprotocols.usp_agent import UspAgent
 from testprotocols.vlan_client import VlanClient
 from testprotocols.wan_connection import WanConnection
 from testprotocols.wan_link_admin import WanLinkAdmin
+from testprotocols.wan_session import WanSession
 from testprotocols.wan_uplinks import WanUplinks
 from testprotocols.wifi_bss import WifiBss
 from testprotocols.wifi_client import WifiClient
@@ -158,16 +172,20 @@ __all__ = [
     "BaseDeviceProtocol",
     "Bgp",
     "BgpWhiteBox",
+    "CellularRouterDevice",
+    "CellularWan",
     "ConfigOwnership",
     "Conntrack",
     "ConntrackWhiteBox",
     "Console",
     "ContentFiltering",
+    "ControlPlaneProtection",
     "CpeDevice",
     "CpeGatewayDevice",
     "CpeGatewayMeshTier",
     "CpeGatewayUspTier",
     "DeviceHealth",
+    "DeviceHealthWhiteBox",
     "DeviceInfo",
     "DeviceLifecycle",
     "DeviceManagement",
@@ -176,11 +194,14 @@ __all__ = [
     "Discovery",
     "DnsClient",
     "DnsForwarder",
+    "DslRouterDevice",
+    "DslWan",
     "FileTransfer",
     "Firewall",
     "FirewallWhiteBox",
     "FirewallZones",
     "FirstHopSecurity",
+    "FlowExport",
     "GatewayRedundancy",
     "HeldPrefixes",
     "HostFilter",
@@ -207,6 +228,7 @@ __all__ = [
     "LoginSource",
     "MacTable",
     "ManagedRouterDevice",
+    "ManagementServices",
     "MulticastClient",
     "Nat",
     "NatRules",
@@ -224,14 +246,17 @@ __all__ = [
     "PduController",
     "PlacementPipe",
     "PlacementPorts",
+    "PortLink",
     "PortPoe",
     "PortSecurity",
     "PortStatus",
+    "PppRouterDevice",
     "ProvisionerDevice",
     "QoeBrowser",
     "QoeClientDevice",
     "RadiusClient",
     "RadiusServer",
+    "ReachabilityProbe",
     "RoutedInterfaces",
     "Router",
     "RoutingRead",
@@ -243,6 +268,8 @@ __all__ = [
     "SipServer",
     "SipServerDevice",
     "SiteToSiteVpn",
+    "SiteToSiteVpnWhiteBox",
+    "SnmpAgent",
     "SnmpClient",
     "SpanningTree",
     "StaticRoutes",
@@ -268,6 +295,7 @@ __all__ = [
     "WanConnection",
     "WanLinkAdmin",
     "WanServerDevice",
+    "WanSession",
     "WanUplinks",
     "WifiBss",
     "WifiClient",

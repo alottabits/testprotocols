@@ -11,6 +11,11 @@ the reviewed families publishes it. Design:
 docs/architecture/cpe-gateway-protocol-design.md (§4, §6). It supersedes
 ``CpeDevice`` (registry key ``linux_cpe``), which stays registered for its
 deprecation period.
+
+The kernel's load average is the white-box extension ``DeviceHealthWhiteBox``,
+not a tier: too few reviewed families publish it. A driver whose family
+publishes it carries the extension on its ``health`` object, and a test checks
+``isinstance(device.health, DeviceHealthWhiteBox)`` before it reads.
 """
 
 from __future__ import annotations
@@ -93,7 +98,8 @@ class CpeGatewayDevice(BaseDeviceProtocol, Protocol):
     # EXTENDED — model as today; manufacturer, serial number, OUI, hardware and software
     # version added
     info: DeviceInfo
-    # NEW (split off DeviceManagement) — uptime, online state, load, memory, processes, log
+    # NEW (split off DeviceManagement) — uptime, online state, CPU usage, load average, memory,
+    # processes, log
     health: DeviceHealth
     # reuse — log export
     syslog: SyslogConfig

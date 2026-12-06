@@ -98,9 +98,10 @@ class RouteEntry:
     ``origin`` is default-backed so the WAN-edge ``Router.get_routing_table`` and
     ``Bgp.get_learned_routes`` producers stay source-compatible; the switch
     ``RoutingRead`` populates it. ``vrf`` names the routing instance the entry
-    belongs to, ``None`` for the global table; a driver whose device keeps several
-    tables returns every table's entries, each tagged. See SPLITS.md and GAPS.md
-    (``Vrf``).
+    belongs to; ``None`` means no instance is named — the device's main table. The
+    main table has no name in this contract: a read reports the main table as
+    ``None``, never by a name. A driver whose device keeps several tables returns
+    every table's entries, each tagged. See SPLITS.md and GAPS.md (``Vrf``).
 
     Deprecated: ``""`` as "not reported" in *gateway* and *interface*, and ``0`` as "no
     numeric metric" in *metric*; the fields narrow to ``str | None`` and ``int | None``,

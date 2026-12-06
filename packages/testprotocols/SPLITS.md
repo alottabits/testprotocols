@@ -885,6 +885,23 @@ keeps its host-shaped members and `get_load_avg` unchanged. `read_cpu_load ->
 CpuLoad(percent, load_average_1m)` is added on the base, so it reaches
 `DeviceManagement` as one new member.
 
+**Update 2026-12-05:** before its first release the member became `read_cpu_load(scope:
+CpuScope) -> CpuLoad`, and `CpuLoad` gained `percent_scope` and `percent_window_s`
+(maintainer decision 2026-12-05; `docs/architecture/cpe-gateway-protocol-design.md`, delta
+2026-12-05); later that day `CpuLoad` became the percentage only and the kernel's load average
+became a read of its own, `read_load_average() -> LoadAverage`. On 2026-12-06 that read left the
+base for the optional capability `load_average.LoadAverageRead`, which `DeviceManagement`
+composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`);
+`CpuLoad.percent_scope` became a `CpuCoverage`, the result-side enum beside the request-side
+`CpuScope`.
+
+**Update 2026-12-06:** the same day, before any release, the capability form was withdrawn
+(PR #115 review round 2, C1): the load-average read is the white-box extension
+`device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md` 2026-12-06), the
+placement ladder's rung 4, which fits a read only some families publish. `DeviceManagement`
+extends it, a host always having the figure; the deprecation of `get_load_avg` is unchanged.
+The split itself is unchanged.
+
 **Rationale:**
 - `GAPS.md` 2026-06-11: a closed product gets a small health protocol, not the
   host-shaped one; the gateway design is that product's first trigger.
@@ -976,3 +993,16 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - The re-exports are the same objects, so every released import, annotation and driver keeps working; no field changes.
 - The port refusal stays on the record; the destination-count refusal stays on `SyslogConfig.set_syslog_servers`.
 **Migration impact:** none. `syslog_config.py` imports the record from the new module; a consumer may keep either import (CHANGELOG, Changed).
+
+---
+
+## 2026-12-04 — `get_wan_state`, `reset_session` moved `WanConnection` → `WanSession` (base)
+
+**Signal:** proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20. A router that dials PPP or PPPoE upstream has a session state to read and a session to reset; the managed-router design planned a new `PppSession` for them, while the CPE gateway's unreleased `WanConnection` already carries exactly that read and that lever.
+**Decision:** move — the two members go to the new base `wan_session.WanSession` with their signatures and the `WanConnectionState` and `WanStatus` records unchanged (both stay in `testprotocols.models.cpe_gateway`); `WanConnection` inherits the base and keeps `set_wan_connection`, `get_wan_connection` and `list_wan_connections`. The docstrings of the two members and of `WanConnectionState` are reworded to serve both archetypes.
+**Rationale:**
+- One session read and one session reset for both archetypes: a separate `PppSession` would be a second `reset_session` and a second status vocabulary in one release.
+- Composing `WanConnection` whole on a router would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient`; the router composes the base alone, with no session configuration.
+- Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
+**Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).
+**Update 2026-12-05:** `WanStatus` gained `UNKNOWN` (a printed status word the driver does not recognise) and `reset_session` became a documented session reset only (proposal Design delta (2026-12-05), P20); the move itself is unchanged.

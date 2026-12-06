@@ -47,6 +47,7 @@ PROTOCOLS = [
             "is_online",
             "get_load_avg",
             "read_cpu_load",
+            "read_load_average",
             "get_memory_utilization",
             "read_memory_utilization",
             "read_running_processes",

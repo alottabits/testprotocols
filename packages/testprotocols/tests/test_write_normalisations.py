@@ -36,14 +36,22 @@ STATED: list[tuple[str, str, str, str]] = [
     ("nat_rules", "NatRules", "set_one_to_one_rules", "mappings in no particular order"),
     ("nat_rules", "NatRules", "set_one_to_many_rules", "port forwards, in no particular order"),
     ("nat_rules", "NatRules", "set_port_forwarding_rules", "rules in no particular order"),
+    ("nat_rules", "NatRules", "set_outbound_rules", "rules in no particular order"),
     (
         "routed_interfaces",
         "RoutedInterfaces",
         "set_interface",
         "a device that does not print its default MTU reports it as ``None``",
     ),
+    (
+        "routed_interfaces",
+        "RoutedInterfaces",
+        "set_interface",
+        "secondary addresses in no particular order",
+    ),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config", "no hubs for any role but"),
     ("device_lifecycle", "DeviceLifecycle", "import_configuration", "not *archive* alone"),
+    ("snmp_agent", "SnmpAgent", "set_communities", "in no particular order"),
 ]
 
 

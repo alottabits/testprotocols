@@ -9,7 +9,7 @@ is part of the contract: no product name appears in this module.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import time
 from enum import IntEnum, StrEnum
 
@@ -38,8 +38,13 @@ class WanIpv6Mode(StrEnum):
 
 
 class WanStatus(StrEnum):
-    """The connection's status, the TR-181 connection-status set; a family with its own
-    words maps them onto this set."""
+    """The connection's status, the TR-181 connection-status set plus ``UNKNOWN``; a family
+    with its own words maps them onto this set.
+
+    ``UNKNOWN``: the device printed a status this contract has no member for; a driver maps a
+    word it does not recognise to ``UNKNOWN``: it never raises for it and never reports it as
+    another status. A reply carrying no status at all still raises.
+    """
 
     UNCONFIGURED = "unconfigured"
     CONNECTING = "connecting"
@@ -47,6 +52,7 @@ class WanStatus(StrEnum):
     CONNECTED = "connected"
     DISCONNECTING = "disconnecting"
     DISCONNECTED = "disconnected"
+    UNKNOWN = "unknown"
 
 
 class ProvisioningMode(StrEnum):
@@ -61,11 +67,11 @@ class ProvisioningMode(StrEnum):
 class PppoeCredentials:
     """The PPPoE session's credentials. *password* is required on a write and ``None`` on
     every read: no family returns a stored secret, and the written value is confirmed by the
-    session reaching ``WanStatus.CONNECTED``. *service_name* is ``None`` when the session
-    accepts any access concentrator's service."""
+    session reaching ``WanStatus.CONNECTED``. *password* is left out of ``repr``.
+    *service_name* is ``None`` when the session accepts any access concentrator's service."""
 
     username: str
-    password: str | None
+    password: str | None = field(repr=False)
     service_name: str | None = None
 
 
@@ -116,14 +122,19 @@ class WanConnectionConfig:
 
 @dataclass(frozen=True)
 class WanConnectionState:
-    """The connection's observed state, always filled by a read.
+    """The observed state of a WAN session, always filled by a read: a gateway's connection or
+    a router's PPP-negotiated interface (``WanSession.get_wan_state``).
 
-    Each address is ``None``, and *dns_servers* empty, while its address family is not
-    provisioned or *status* is anything but ``CONNECTED``. *dns_servers* are the resolvers the
-    connection supplies (a lease's or ``StaticAddressing.dns_servers``), not the forwarder's
-    configured upstreams. *lease_remaining_s* is ``None`` where the family publishes no lease
-    time; *provisioning_mode* is ``None`` only while neither family of addresses is up;
-    *uptime_s* is ``None`` where the family publishes no connection uptime.
+    *status* is the family's printed status mapped onto ``WanStatus``. An address is ``None``
+    only while its address family is not provisioned or *status* is anything but
+    ``CONNECTED``, and *dns_servers* is then empty: while it is ``CONNECTED`` the address of
+    each provisioned family is filled, on a router from the interface's own address read
+    where the session read prints none. *dns_servers* are the resolvers the session supplies
+    (a lease's or ``StaticAddressing.dns_servers``), not the forwarder's configured upstreams,
+    and empty where the family prints none. *lease_remaining_s* is ``None`` where the family
+    publishes no lease time; *provisioning_mode* follows the addresses filled, ``None`` only
+    while neither family of addresses is up; *uptime_s* is ``None`` where the family prints
+    no session uptime.
     """
 
     status: WanStatus

@@ -1,0 +1,380 @@
+"""Records of the managed-router capabilities."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from testprotocols.models.sdwan_appliance import RuleProtocol
+from testprotocols.models.switch import AclDirection, Duplex, ManagementService
+
+
+@dataclass(frozen=True)
+class OutboundNatRule:
+    """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address.
+
+    One rule per uplink, keyed by *uplink*; ports are always rewritten (port overload).
+    *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
+    inside source. *translated_address* is the one address the sources share (a pool of one),
+    ``None`` meaning the uplink's own address.
+    """
+
+    uplink: str  # the WAN interface traffic leaves through; the key
+    source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
+    translated_address: str | None = None  # None = the uplink's own address; else one address
+
+
+class UplinkTranslationState(StrEnum):
+    """The outbound source translation of one uplink, as ``UplinkTranslation.state`` names it.
+
+    ``OWN_ADDRESS``: traffic leaving by the uplink is translated to the uplink's own address.
+    ``UNTRANSLATED``: it leaves untranslated. ``OTHER``: it is translated another way (to a
+    pool or another address). ``UNKNOWN``: the device printed a translation word the driver
+    does not recognise; it is reported, never raised and never mapped to another state.
+    """
+
+    OWN_ADDRESS = "own_address"  # translated to the uplink's own address
+    UNTRANSLATED = "untranslated"  # leaves untranslated
+    OTHER = "other"  # translated another way (to a pool or another address)
+    UNKNOWN = "unknown"  # a translation word the driver does not recognise
+
+
+@dataclass(frozen=True)
+class UplinkTranslation:
+    """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
+
+    *uplink* is the WAN interface traffic leaves through, the key.
+    *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
+    ``None`` has one meaning: the device does not publish the translation state of this uplink.
+    A translation word the driver does not recognise is ``UNKNOWN``, never ``None``.
+    """
+
+    uplink: str  # the WAN interface traffic leaves through; the key
+    state: UplinkTranslationState | None  # None = the device does not publish it
+
+
+@dataclass(frozen=True)
+class NatTranslation:
+    """One active address translation the device holds, as ``NatRules.get_translations`` reads.
+
+    *inside_address* is always the host on the inside and *translated_address* what the outside
+    sees for it, whichever side opened the flow. A port is ``None`` for a protocol without ports,
+    and the ports and destination are ``None`` for a static mapping listed with no flow.
+    """
+
+    protocol: RuleProtocol | None  # None = an address-only entry
+    inside_address: str  # the host on the inside, as it sends
+    inside_port: int | None
+    translated_address: str  # what the outside sees for it
+    translated_port: int | None
+    destination_address: str | None  # the remote end; None where the entry has none
+    destination_port: int | None
+
+
+@dataclass(frozen=True)
+class ClassCounters:
+    """One shaping class's counters in one direction, as ``TrafficShaping.get_class_counters``
+    reads them.
+
+    *class_name* is the ``ShapingRule.name``, as ``get_shaping_rules`` reports it.
+    *direction* is ``INGRESS`` or ``EGRESS`` on the uplink: the type is ``AclDirection``,
+    reused for its two values; its name is the access list's. Each counter is ``None`` where
+    the family does not publish it.
+
+    *matched* counts the class's own classified traffic, dropped traffic included, and nothing else;
+    ``None`` where the family prints none for the class itself, as on a family that counts per
+    queue. *dropped* is the family's printed total for the class itself (everything the class
+    discarded), set only where the family prints such a total for the class; a driver never adds
+    parts to make it, and it is ``None`` on a family that counts per queue. *limiter_dropped* is
+    what the class's own rate limiter (policer) discarded, always the class's own. *queue_dropped*
+    is what was discarded in the queue (tail, early and rate-limit drops of the queue): the class's
+    own where *queue* is ``None``, shared otherwise. *queue_matched* is the traffic the queue
+    received: the class's own where *queue* is ``None``, shared otherwise.
+
+    *queue* names the queue the record's queue-level counters belong to where the family counts per
+    queue: two records naming the same queue share those counters, and such a queue may also count
+    traffic the device's own classifiers put there. ``None`` means every counter in the record is
+    the class's own. A test that needs exact per-class figures requires *queue* to be ``None`` or
+    uses *matched* and *limiter_dropped*.
+    """
+
+    class_name: str  # ShapingRule.name, as get_shaping_rules reports it
+    direction: AclDirection  # INGRESS or EGRESS on the uplink
+    matched_packets: int | None
+    matched_bytes: int | None
+    dropped_packets: int | None
+    dropped_bytes: int | None
+    queue: str | None = None  # the queue the queue-level counters are; None = the class's own
+    limiter_dropped_packets: int | None = None  # discarded by the class's own rate limiter
+    limiter_dropped_bytes: int | None = None
+    queue_dropped_packets: int | None = None  # discarded in the queue (tail, early, rate-limit)
+    queue_dropped_bytes: int | None = None
+    queue_matched_packets: int | None = None  # the traffic the queue received
+    queue_matched_bytes: int | None = None
+
+
+@dataclass(frozen=True)
+class ProbeConfig:
+    """A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it.
+
+    *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
+    source address the device holds, in address form only. *interval_s* is the time between
+    probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
+    On a write these are caller errors (``ValueError``, before any request): a *name* that is
+    empty, blank or contains a line break; a *target* or *source* that is not an address; a
+    *source* of another address family than the *target*; a *source* of ``0.0.0.0`` or ``::``;
+    a *vrf* given as the empty string; an *interval_s* below 1; a negative *timeout_ms*. A
+    well-formed value a family cannot hold is refused per value (``NotSupportedError``) after
+    these checks; a *timeout_ms* of 0 is a value, refused per value where the family cannot
+    set it.
+    *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``;
+    ``None`` means no instance is named — the device's main table. The main table has no name
+    in this contract: a driver refuses the family's own name or number for it per value
+    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
+    the main table as ``None``, never by a name.
+    """
+
+    name: str  # the key
+    target: str  # an IP address; ICMP echo only
+    source: str | None = None  # a source address the device holds
+    interval_s: int = 60
+    timeout_ms: int | None = None
+    vrf: str | None = None  # the routing instance; None = the main table
+
+
+class ProbeVerdict(StrEnum):
+    """The plane's own verdict for a configured probe, as ``ProbeState.verdict`` carries it.
+
+    ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``NOT_REACHED``: the
+    family reports the target as not reached and its word covers both "the probe ran and found it
+    unreachable" and "the probe has produced no result yet"; the driver cannot tell which.
+    ``PENDING``: the probe is held and has produced no result yet.
+
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
+    probe is held and has produced no result yet. A family whose own verdict word covers both
+    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
+    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
+    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
+    """
+
+    REACHABLE = "reachable"
+    UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
+    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result yet
+    PENDING = "pending"  # the probe is held and has produced no result yet
+
+
+class ProbeSpan(StrEnum):
+    """What a probe's figures cover, as ``ProbeState.figures_span`` names it.
+
+    ``LATEST_ECHO``: the latest single echo. ``LAST_ROUND``: the last completed round or test.
+    ``CURRENT_ROUND``: the round in progress. ``WINDOW``: a window of several rounds.
+    ``UNSTATED``: the family prints figures without stating what they cover.
+    """
+
+    LATEST_ECHO = "latest_echo"  # the latest single echo
+    LAST_ROUND = "last_round"  # the last completed round or test
+    CURRENT_ROUND = "current_round"  # the round in progress
+    WINDOW = "window"  # a window of several rounds
+    UNSTATED = "unstated"  # the family prints figures without stating what they cover
+
+
+@dataclass(frozen=True)
+class ProbeState:
+    """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
+
+    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while the
+    probe has produced no result yet, where the family's read shows that; see
+    ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of its
+    own for this probe; the driver never derives one (not from loss, a threshold or any other
+    field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
+    test that needs a verdict fails at once instead of waiting.
+
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
+    probe is held and has produced no result yet. A family whose own verdict word covers both
+    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
+    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
+    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
+
+    *rtt_ms* and *loss_percent* are the figures the family prints for the probe; each is
+    ``None`` where the family publishes none.
+    *figures_span* is the span the figures cover, a ``ProbeSpan``. It is set exactly when at
+    least one figure is set, and ``None`` when neither is. Both figures of one read cover the same
+    span: where a family prints the two over different spans, the driver reports the one whose
+    span it can state and leaves the other ``None``.
+
+    The record does not reuse ``PathMetrics``: its ``jitter_ms`` and ``link_name`` are
+    required, and an echo probe has neither.
+    """
+
+    verdict: ProbeVerdict | None  # the plane's own verdict; None = the family publishes none
+    rtt_ms: float | None
+    loss_percent: float | None
+    figures_span: ProbeSpan | None = None  # set exactly when rtt_ms or loss_percent is set
+
+
+class FlowExportProtocol(StrEnum):
+    """The export format of flow records, as ``FlowExportConfig.protocol`` names it."""
+
+    NETFLOW_V5 = "netflow_v5"
+    NETFLOW_V9 = "netflow_v9"
+    IPFIX = "ipfix"
+
+
+@dataclass(frozen=True)
+class FlowExportConfig:
+    """The export of flow records to one collector, as ``FlowExport`` writes and reads it.
+
+    *collector_address* and *collector_port* name the collector; the port is required, as the
+    class has no single standard port. *protocol* is the export format, a field because the
+    test decodes what it captures and the families export different versions. *interfaces* are
+    the interfaces whose received (ingress) traffic is exported. *source* is the source address
+    of export packets, an address the device holds, in address form only. *sampling_rate* is
+    one packet in N, 1 meaning every packet. An empty *interfaces* is a caller error
+    (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
+    the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
+    is a caller error (``ValueError``).
+    """
+
+    collector_address: str
+    collector_port: int  # required: the class has no single standard port
+    protocol: FlowExportProtocol
+    interfaces: tuple[str, ...]  # interfaces whose received traffic is exported
+    source: str | None = None  # the source address of export packets
+    sampling_rate: int | None = None  # one packet in N; 1 = every packet
+
+
+@dataclass(frozen=True)
+class PortLinkConfig:
+    """The configured speed, duplex and negotiation of a physical port, as ``PortLink`` holds it.
+
+    With ``auto_negotiate=True``, both values ``None`` negotiates freely and a set value is the
+    only one advertised. ``auto_negotiate=False`` forces the port to the speed and duplex given;
+    both are then required (``ValueError``). ``Duplex.AUTO`` is not a value of this record
+    (``ValueError``): *duplex* is ``Duplex.FULL`` or ``Duplex.HALF``, ``None`` not restricted.
+    """
+
+    auto_negotiate: bool
+    speed_mbps: int | None = None  # None = not restricted
+    duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted
+
+
+@dataclass(frozen=True)
+class ControlPlaneClassCounters:
+    """One control-plane class's counters, as ``ControlPlaneProtection`` reads them.
+
+    *class_name* is the family's own class, protocol or policer name, the device's own word: the
+    classes are fixed packet types on some families and user-defined on others. A counter the
+    family does not publish is ``None``.
+    """
+
+    class_name: str  # the family's own class, protocol or policer name
+    passed_packets: int | None  # None = not published
+    dropped_packets: int | None  # None = not published
+
+
+@dataclass(frozen=True)
+class ManagementServiceState:
+    """Whether the device accepts one management service, as ``ManagementServices`` reads it.
+
+    *enabled* is ``True`` when the device accepts the service on at least one interface or line,
+    an access filter aside; ``None`` where the family has the service but publishes no state for
+    it.
+    """
+
+    service: ManagementService
+    enabled: bool | None  # None = the family publishes no state for the service
+
+
+class SnmpAccess(StrEnum):
+    """The access level of an SNMP community, as ``SnmpCommunity.access`` names it."""
+
+    READ_ONLY = "read_only"
+    READ_WRITE = "read_write"
+
+
+@dataclass(frozen=True)
+class SnmpCommunity:
+    """One SNMP community, as ``SnmpAgent`` writes and reads it.
+
+    *name* is the community string, a secret: required on a write, ``None`` on every read, and
+    left out of ``repr``.
+    *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
+    source.
+    """
+
+    name: str | None = field(repr=False)  # the community string; None on every read
+    access: SnmpAccess
+    allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
+
+
+class CellularTechnology(StrEnum):
+    """The radio technology of a cellular data session, one member per generation.
+
+    ``NR`` is any 5G connection, standalone or not; ``CellularState.nr_standalone`` tells the two
+    apart.
+    """
+
+    GSM = "gsm"
+    UMTS = "umts"
+    LTE = "lte"
+    NR = "nr"
+
+
+@dataclass(frozen=True)
+class CellularState:
+    """The state of a cellular data link, as ``CellularWan.get_cellular_state`` reads it.
+
+    Every field is ``None`` where the family, or the technology in use, reports none. *operator*
+    is the network's name, ``None`` where the family prints digits only; *plmn* is the network's
+    MCC and MNC digits, ``None`` where it prints a name only. *plmn* is the MCC followed by the
+    MNC, digits only with no separator. *technology* is that of the data session.
+    *nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone
+    (an LTE anchor with NR data); it is ``None`` where *technology* is not ``NR``, and where the
+    family does not publish the mode in a read. A configured mode setting is not a read of the
+    mode: the driver does not derive the field from it. *sinr_db* is what some families label
+    SNR. *apn* is that of the profile the session uses.
+    """
+
+    registered: bool | None
+    operator: str | None  # the network's name
+    plmn: str | None  # the network's MCC and MNC digits
+    technology: CellularTechnology | None
+    nr_standalone: bool | None  # True = 5G standalone; False = non-standalone; else None
+    rssi_dbm: float | None
+    rsrp_dbm: float | None
+    rsrq_db: float | None
+    sinr_db: float | None  # what some families label SNR
+    apn: str | None  # of the profile the session uses
+    ip_address: str | None
+    session_up: bool | None
+
+
+class DslLineStatus(StrEnum):
+    """The training state of an xDSL line, as ``DslLineState.state`` names it.
+
+    *state* ``UP`` means synchronised and carrying data.
+    """
+
+    UP = "up"
+    TRAINING = "training"
+    DOWN = "down"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class DslLineState:
+    """The state of an xDSL line, as ``DslWan.get_dsl_state`` reads it.
+
+    *mode* is the trained standard in the family's own word, an open value. Every optional field
+    is ``None`` where the family does not print it, and the rates are ``None`` unless the line is
+    up.
+    """
+
+    state: DslLineStatus  # UP = synchronised, carrying data
+    mode: str | None  # the trained standard, in the family's own word
+    downstream_kbps: int | None
+    upstream_kbps: int | None
+    snr_margin_down_db: float | None
+    snr_margin_up_db: float | None

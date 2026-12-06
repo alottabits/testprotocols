@@ -734,6 +734,21 @@ class VpnPeerStatus:
     maps the vendor's peer identifier). ``uplink`` names the local uplink
     carrying the tunnel when the product reports it, else ``""``.
 
+    *uptime_seconds* is the up time the family prints for the association with the peer that a
+    tunnel reset tears down (the key-exchange association), whether or not the family offers
+    ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it on every
+    such family: the reset tears down that association, so *uptime_seconds* restarts where the
+    family prints it (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
+    ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time belongs
+    to that association and starts at its establishment; ``UptimeStart.UNSTATED`` where the
+    family prints a peer up time without stating which association it belongs to or what starts
+    it. ``UptimeStart.EARLIER`` is not used on this record. *uptime_start* is set exactly when
+    *uptime_seconds* is set and is ``None`` together with it; a driver never fills
+    *uptime_seconds* without it. Both are ``None`` where the family prints no time for that
+    association (none at all; a time known to belong to another association (one replaced at
+    every rekey), a remaining lifetime, or a time of day only): a driver never computes an
+    uptime.
+
     Deprecated: ``""`` as "not reported" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning not reported, and ``""`` means not reported
     until then. Removal not before the first release 6 months after the release that
@@ -743,6 +758,8 @@ class VpnPeerStatus:
     name: str
     state: VpnPeerState
     uplink: str = ""
+    uptime_seconds: int | None = None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None
 
 
 # --- Path steering (uplink selection) ---
@@ -842,19 +859,41 @@ class UplinkSelectionSettings:
 class StaticRoute:
     """A testbed-owned static route.
 
-    ``name`` is the per-entry CRUD handle (``remove_static_route(name)``): a free name
-    where the family holds one (a name, description or comment field). A family with no such
-    field accepts only the destination prefix as the name and refuses another name per value
-    (``docs/archetypes/README.md``, "Per-value refusal"); a name is never dropped. On such a
-    family a second ``add_static_route`` for the same prefix updates that route in place (the
-    member is keyed by name).
+    ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
+    ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
+    another route. The name is a free name where the family holds one (a name, description or
+    comment field). A family with no such field accepts only the destination prefix as the name
+    and refuses another name per value (``docs/archetypes/README.md``, "Per-value refusal"); a
+    name is never dropped. On such a family a second ``add_static_route`` for the same prefix
+    in the same instance updates that route in place (the member is keyed by name within the
+    instance).
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
     metrics/administrative distance, and per-route advertise flags grow on evidence.
+
+    ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
+    ``None`` means no instance is named — the device's main table. The main table has no name
+    in this contract: a driver refuses the family's own name or number for it per value
+    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
+    the main table as ``None``, never by a name. The instance must exist: this member does not
+    create it.
+    A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
+    value. A family that numbers its instances reports instance 0 as ``None``.
+
+    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds none.
+    The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
+    ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
+    is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
+    verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict (``None``),
+    whether the route is installed is the family's; each driver records it in a ``lossy:`` line with
+    its source, and a test waits for a verdict before it asserts on the route. A family that cannot
+    bind a route to a named probe refuses a non-``None`` ``probe`` per value.
     """
 
     name: str
     destination_cidr: str
     next_hop: str
+    vrf: str | None = None
+    probe: str | None = None
 
 
 # --- BGP ---
@@ -907,15 +946,50 @@ class BgpConfig:
     advertised_networks: list[str] = field(default_factory=list[str])
 
 
+class UptimeStart(StrEnum):
+    """What started the clock of an ``uptime_seconds`` value.
+
+    ``ESTABLISHED``: the adjacency last reached ``FULL`` (``TWO_WAY`` where that is its
+    final state), or the session last reached ``ESTABLISHED`` — the time a test may compare
+    against "up for at least N seconds". ``EARLIER``: an earlier stage of the same adjacency
+    or session (for example two-way for an OSPF neighbour, or the transport connection a BGP
+    session runs on); it is never shorter than the ``ESTABLISHED`` time and restarts
+    whenever the adjacency or session is lost. ``UNSTATED``: the family prints an up time
+    and its documentation does not say what starts it; a driver reports this rather than
+    inferring a start. On ``VpnPeerStatus`` the clock is that of the key-exchange association
+    with the peer: ``ESTABLISHED`` where the family's documentation states the time starts at
+    that association's establishment, ``UNSTATED`` where it does not state which association
+    the time belongs to or what starts it, and ``EARLIER`` is not used.
+    """
+
+    ESTABLISHED = "established"
+    EARLIER = "earlier"
+    UNSTATED = "unstated"
+
+
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
 
     ``prefixes_received`` is ``None`` when the product does not report a
     count.
+
+    ``uptime_seconds`` is the up time the family prints for the session: ``None`` while it
+    is not established, and where the family prints no such time. ``uptime_start`` says
+    what started its clock; with ``UptimeStart.ESTABLISHED`` it is the time since the
+    session last reached ``ESTABLISHED``. A family whose column also runs while the
+    session is down is reported only for an established session. ``uptime_start`` is set
+    exactly when ``uptime_seconds`` is set and is ``None`` together with it; a driver never
+    fills ``uptime_seconds`` without it, never derives the time, and reports
+    ``UptimeStart.ESTABLISHED`` only where the family's documentation states that start. A
+    comparison of two reads of the same peer for "was it lost in between" holds for
+    ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting
+    that clock on a loss, which the documentation does not state.
     """
 
     peer_ip: str
     remote_as: int
     state: BgpSessionState
     prefixes_received: int | None = None
+    uptime_seconds: int | None = None  # seconds on the clock uptime_start names
+    uptime_start: UptimeStart | None = None

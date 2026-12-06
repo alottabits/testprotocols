@@ -163,6 +163,10 @@ class FirewallZones(Protocol):
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
 
+        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
+        outbound translation, by either pair (``set_outbound_rules`` or
+        ``set_uplink_translation``), this member refuses ``masquerade=True`` per value.
+
         Deprecated: the plain ``str`` form of *input_action*, *forward_action* and
         *output_action*; the parameter narrows to :class:`~testprotocols.models.DefaultAction`.
         Removal not before the first release 6 months after the release that deprecates it.

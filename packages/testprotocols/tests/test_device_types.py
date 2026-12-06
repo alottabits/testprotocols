@@ -697,5 +697,11 @@ def test_managed_router_aggregates_expected_capabilities() -> None:
         "health",
         "aaa",
         "operator_login",
+        "probes",
+        "flow_export",
+        "port_link",
+        "control_plane",
+        "management_services",
+        "snmp_agent",
     }
     assert protocol_attrs(ManagedRouterDevice) == expected

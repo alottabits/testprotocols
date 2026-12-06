@@ -41,24 +41,40 @@ their tags and PR history.
   mandatory members: the CPE's own ACS configuration as an `AcsConfig`, the passwords `None` on
   every read. Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
-  member: the clock's synchronisation state as an `NtpSyncState`. Migration: implement it,
+  member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
+  does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
+  raises. Migration: implement it,
   raising `NotSupportedError` where the device publishes no synchronisation state. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23;
-  PR #101.
+  PRs #101, #115.
 - **protocol members** `testprotocols.wifi_onboarding:WifiOnboarding.cancel_wps`,
   `get_wps_state` — new mandatory members: close the open WPS window, read the session state as
   a `WpsState`. Migration: implement both, raising `NotSupportedError` where the device
   publishes only the push-button start. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PR #101.
 - **protocol members** `testprotocols.device_management:DeviceManagement.read_cpu_load`,
   `get_seconds_uptime`, `is_online`, `read_memory_utilization`, `read_running_processes`,
-  `read_log_entries` — `read_cpu_load` is a new mandatory member returning a `CpuLoad`; the
+  `read_log_entries`, `read_load_average`, `testprotocols.device_health:DeviceHealth.read_cpu_load`,
+  `testprotocols.models.device_management:CpuLoad.percent`, `percent_scope`, `load_average_1m` —
+  `read_cpu_load(scope: CpuScope)` is a new mandatory member returning
+  the processor-usage percentage as a `CpuLoad` for the scope the caller asks (`CONTROL_PLANE`
+  or `ALL_CPUS`, refused per value where the family publishes no percentage for it; `ANY`, the
+  family's percentage tagged with what it covers, refused only where the family publishes none;
+  maintainer decision 2026-12-05). On `DeviceManagement` only,
+  `read_load_average() -> LoadAverage` is a new mandatory member: the host protocol extends the
+  new white-box extension `DeviceHealthWhiteBox`, the kernel's load average, a read of its own
+  because it has no scope; `DeviceHealth` does not carry it, so a `DeviceHealth`-only driver
+  is not asked for it, and a host that hides the figure refuses it (maintainer decisions
+  2026-12-06). `CpuLoad`, unreleased, is the
+  percentage only: `percent: float` and `percent_scope: CpuCoverage` required, no
+  `load_average_1m`. The
   other five are unchanged in name, signature and meaning and are now declared by the new
   read-only base `testprotocols.device_health:DeviceHealth`, which `DeviceManagement` extends,
   so a conformance check sees them through the base (the base's docstrings for
   `get_seconds_uptime`, `read_memory_utilization` and `read_running_processes` add that a
-  closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement `read_cpu_load` (the
-  host's one-minute load average as `load_average_1m`, `percent` `None` unless the host
-  publishes a usage figure); nothing changes for the five; `get_load_avg` is unchanged.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PR #101.
+  closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement
+  `read_cpu_load` (refused per value for a scope whose percentage the host does not publish),
+  and on `DeviceManagement` `read_load_average` (the host's load averages); nothing changes for
+  the five; `get_load_avg` is deprecated (*Deprecated*).
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PRs #101, #115.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.list_images`,
   `stage_image`, `activate_image`, `rollback_image` — new mandatory members: the staged image
   lifecycle beside `upgrade_firmware`; `stage_image(image: ImageSource) -> str` takes the same
@@ -226,6 +242,80 @@ their tags and PR history.
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
   publishes it; the seconds left in a lease carry one name); PR #113.
+- **protocol members** `testprotocols.devices.router:ManagedRouterDevice.probes`,
+  `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent` and
+  `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
+  `WanSession` — members of two protocols this release adds, changed on `main` before the
+  release: the managed router gains six core attributes (`ReachabilityProbe`, `FlowExport`,
+  `PortLink`, `ControlPlaneProtection`, `ManagementServices`, `SnmpAgent`), and the two
+  `WanConnection` members move, signatures unchanged, to the new base
+  `testprotocols.wan_session:WanSession`, which `WanConnection` extends, so `WanConnection`
+  still has them. No released version carries the earlier shape, so a consumer of a released
+  version has nothing to do. Migration, only for a driver written against `main` since PR #66
+  or #101: a `ManagedRouterDevice` driver adds the six attributes, each a capability that
+  implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
+  needs nothing, as it satisfies `WanSession` as it stands.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`,
+  `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
+  NAT, two pairs with one meaning each. For a device whose outbound source translation is a
+  table of rules, one `OutboundNatRule` per uplink keyed by `uplink`, replaced as a set and
+  read in no particular order, the list being the rules the member manages, those carrying the
+  driver's name mark, whoever created them (the empty list:
+  the member holds no rule, not that nothing is translated); ports always rewritten, the
+  translated address a pool of one (`None`: the uplink's own). For a device whose outbound
+  source translation is a setting of each uplink, one `UplinkTranslation` per uplink (every
+  uplink the device holds listed with its `UplinkTranslationState`, a default the device holds
+  included, `None` where the device does not publish it), set one uplink at a time, an uplink
+  whose state is `OTHER`, `UNKNOWN` (a translation word the driver does not recognise) or
+  `None` refused per value before any write. A device of
+  the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
+  writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
+  `masquerade=True` per value.
+  Migration: implement the pair that fits the device and the stub
+  `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
+  all four.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+- **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
+  member: the active translations the device holds, dynamic and static, as `NatTranslation`
+  records, `inside_address` always the inside host. Migration: implement it, or the stub
+  `raise NotSupportedError("NAT translation read")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P2; PR #115.
+- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member:
+  the state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without
+  a designated-router role. Migration: implement it, or the stub
+  `raise NotSupportedError("OSPF neighbour read")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
+  — four defaulted keyword-only inputs: the IP packet length, header included; a source
+  address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`
+  (`None` the main table, which has no name; one the device does not hold raises `KeyError`);
+  and don't-fragment. A released driver still passes `isinstance`, but a call passing a new
+  keyword to it raises `TypeError`. Migration: add the four keywords, and raise
+  `NotSupportedError` for a non-default value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route(vrf)` — a
+  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified by
+  its name within its routing instance, and the member removes the route of that name in that
+  instance (`None` the main table; a `vrf` the device does not hold raises `KeyError`), leaving
+  routes of that name in other instances untouched. `add_static_route` updates in place only a
+  route of that name in `route.vrf`. A caller of the released form is unaffected and removes
+  from the main table. A released driver still passes `isinstance`, but a call passing `vrf`
+  to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
+  non-`None` value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
+  new mandatory member: the observed state of one redundancy group as a
+  `RedundancyGroupStatus`, keyed as `get_group` (`KeyError` if absent): this member's
+  `RedundancyState` and the interface address of the member active now. Migration: implement
+  it, or the stub `raise NotSupportedError("redundancy group status")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
+  mandatory member: per shaping class and direction on an uplink, the matched and dropped
+  packets and bytes as `ClassCounters` records, `None` for a counter the family does not
+  publish; a family that counts per queue names the shared queue in `queue`. Migration: implement it, or the stub
+  `raise NotSupportedError("per-class counters")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
 
 #### Added
 
@@ -239,8 +329,22 @@ their tags and PR history.
   `isinstance`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M4, M5; PR #101.
 - **capability protocol** `testprotocols.wan_connection:WanConnection` — the gateway's WAN
   connection as one object with a mode (`set_wan_connection`, `get_wan_connection`,
-  `list_wan_connections`, `get_wan_state`, `reset_session`); the reset is the PPPoE session
-  reset and raises on the other modes. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M6; PR #101.
+  `list_wan_connections`); extends `WanSession`, which declares `get_wan_state` and
+  `reset_session` (on a gateway the reset is the PPPoE session reset and raises on the other
+  modes). Design `docs/architecture/cpe-gateway-protocol-design.md` M6;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PRs #101, #115.
+- **capability protocol** `testprotocols.wan_session:WanSession` — the read and the reset of
+  an upstream session, on a gateway connection or a router's PPP-negotiated interface:
+  `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`,
+  an unrecognised status word reported as `UNKNOWN` and a reply with no status raising;
+  on a router `ipv4_address` from the interface's own address read where the session read
+  prints none), `reset_session` terminates and redials the session, confirmed by the status
+  leaving `CONNECTED` and returning; it is the family's documented session reset only, and a
+  family with none, or whose only way to make the session redial is an administrative down
+  and up, refuses it (that lever is `wan_admin` on a gateway, `RoutedInterface.enabled`
+  through `RoutedInterfaces.set_interface` on a router).
+  Split off `WanConnection`, which inherits both members unchanged (`SPLITS.md` 2026-12-04).
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
 - **capability protocol** `testprotocols.dns_forwarder:DnsForwarder` — the gateway's forwarder:
   configured upstreams (a list replace, compared as a set; distinct from the resolvers the
   connection supplies), host overrides, rebind protection. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M7; PR #101.
@@ -266,6 +370,16 @@ their tags and PR history.
   `read_memory_utilization`, `read_running_processes`, `read_log_entries`), split off
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
+- **white-box extension** `testprotocols.device_health:DeviceHealthWhiteBox` — the kernel's
+  load average (`read_load_average() -> LoadAverage`), carried only by a driver whose family
+  publishes it: not a member of `DeviceHealth` and not an archetype attribute; on the managed
+  router and the CPE gateway such a driver carries it on its `health` object, and a test checks
+  `isinstance(device.health, DeviceHealthWhiteBox)`; a driver whose family publishes no load
+  average does not carry the extension. The host protocol `DeviceManagement` extends it.
+  Migration: none; a driver without the figure satisfies the base alone.
+  no proposal; maintainer decisions 2026-12-06, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); `LEVELS.md`
+  2026-12-06; PR #115.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
@@ -281,26 +395,51 @@ their tags and PR history.
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
   `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
   `None` leaves the family's default; on a read `None` is "not reported".
+  `PppoeCredentials.password` is left out of `repr`.
+  `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
+  contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
+  never raises for it and never reports it as another status.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113.
-- **models** `testprotocols.models.device_management:CpuLoad`, `ImageSource` — the processor
-  load (`percent`, `load_average_1m`, each `None` where unpublished) and the firmware image's
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
+- **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
+  the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
+  the defaulted `percent_window_s`, the window in seconds, `None` where the family states
+  none), the kernel's load average (`one_minute`; the defaulted `five_minute` and
+  `fifteen_minute`, `None` where the family prints only the one-minute figure) and the
+  firmware image's
   source (`url`, `checksum_sha256`). `checksum_sha256` is 64 hexadecimal digits in either
   letter case, compared lower-cased; any other text is a caller error, raised before a family's
   per-value refusal of a checksum. Design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
   the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
-  to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112.
+  to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112, #115.
+- **enums** `testprotocols.models:CpuScope`, `CpuCoverage` — defined in
+  `testprotocols.models.device_management`: the processor-usage figure a caller asks
+  `DeviceHealth.read_cpu_load` for (`CpuScope`: `CONTROL_PLANE`, `ALL_CPUS`, `ANY`) and what a
+  returned figure covers, as `CpuLoad.percent_scope` reports it (`CpuCoverage`:
+  `CONTROL_PLANE`, `ALL_CPUS`, `UNSTATED`); two enums, so the type checker catches a value
+  valid on one side only (maintainer decision 2026-12-06). no proposal; maintainer decision
+  2026-12-05, design `docs/architecture/cpe-gateway-protocol-design.md` M15 (deltas 2026-12-05,
+  2026-12-06); PR #115.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
-  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113.
+  synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
+  per status: `SYNCHRONISED` the clock follows a server (`server` names it, `None` where the
+  family does not publish which; `None` under every other status); `UNSYNCHRONISED` NTP on with a server
+  configured, following none; `DISABLED` NTP off or no server configured, never "configured
+  but none reachable yet"; `UNKNOWN` a status word the driver does not recognise (maintainer
+  decision 2026-12-05).
+  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113, #115.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
-  passwords required on a write and `None` on every read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
+  passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
-  core, registered `managed_router`.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24; PR #66.
+  core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
+  `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
+  (`ControlPlaneProtection`), `management_services` (`ManagementServices`) and `snmp_agent`
+  (`SnmpAgent`).
+  Design `docs/architecture/managed-router-protocol-design.md` M1, M23, M24;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17; PRs #66, #115.
 - **capability protocols** `testprotocols.nat_rules:NatRules`, `testprotocols.wan_uplinks:WanUplinks`
   and `testprotocols.aaa_client:AaaClient` — the de-branded names of `ApplianceNat`,
   `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
@@ -309,7 +448,8 @@ their tags and PR history.
 - **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer)`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M25, M38; PR #66.
 - **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
-  `testprotocols.models:RouteEntry.vrf` (`None`, the global table). `set_interface` writes
+  `testprotocols.models:RouteEntry.vrf` (`None`, the main table, which has no name in this
+  contract: a read never reports it by a name). `set_interface` writes
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
@@ -328,16 +468,21 @@ their tags and PR history.
 - **capability protocol** `testprotocols.access_lists:AccessLists` — ordered access lists bound
   to an `AclBinding` (an interface, a VLAN, or the device's own management services) per
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
-  the driver's own deny-all element, an empty list removes the filter, and a binding open to
-  unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl` keeps the released
-  `str` binding.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+  the driver's own deny-all element, an empty list removes the filter (the objects carrying the
+  driver's name mark are deleted, whoever created them; an object without the mark stays), and
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl`
+  keeps the released `str` binding.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PRs #66, #115.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
   filters it on its own (a device with a shared slot refuses it). The constraints (a VLAN id 1
   to 4094, a non-reserved interface name) are stated; a driver refuses another value.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+  `ManagementService`: `FTP` and `TFTP` added, file services a device may accept; a family with
+  no filter slot for one refuses that binding per value.
+  Design `docs/architecture/managed-router-protocol-design.md` M6;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added);
+  PRs #66, #115.
 - **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
   fallback, command authorization and accounting over `AaaClient` server names; a source is a
   `LoginSource = str | LocalAccounts`, where `LocalAccounts` is a plain `Enum` whose one member
@@ -346,9 +491,13 @@ their tags and PR history.
   family that copies a server's registry entry, a later `AaaClient.update_server` does not
   reach the copy, and the caller re-issues the write; on a family whose command authorization
   follows the login order, `set_command_authorization` accepts only the order the held login
-  order implies.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
-  PR #66.
+  order implies. The order applies to operators of every privilege level the family authorises
+  separately; the member sets where commands are authorised, never which level, class or
+  profile an operator holds. The accounting servers account the commands of every privilege
+  level the family accounts separately, and where the device holds different orders for
+  different levels, written by other means, each read reports that of the top privilege level.
+  Design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11; PRs #66, #115.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -406,6 +555,197 @@ their tags and PR history.
   the driver cannot classify. Migration: none for readers beyond *Consumer action*; see
   *Breaking for driver authors* for `SpanningTree.set_mode`.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PR #112.
+- **models** `testprotocols.models:OutboundNatRule`, `UplinkTranslation`, `NatTranslation` —
+  defined in the new module `testprotocols.models.router`: an outbound source-NAT rule
+  (`uplink`, `source_cidrs`, `translated_address`), the outbound source translation of one
+  uplink (`uplink`, `state: UplinkTranslationState | None`, with the enum
+  `UplinkTranslationState`: `OWN_ADDRESS`, `UNTRANSLATED`, `OTHER`, `UNKNOWN` for a word the
+  driver does not recognise; `None`: the device does not publish it) and one active translation (`protocol`, `inside_address`,
+  `inside_port`, `translated_address`, `translated_port`, `destination_address`,
+  `destination_port`), all frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; PR #115.
+- **enum and model** `testprotocols.models:OspfNeighborState`, `OspfNeighborStatus` — defined
+  in `testprotocols.models.switch_routing`: the RFC 2328 neighbour states seeded whole, plus
+  `UNKNOWN` for a printed state that maps to none; one neighbour's `router_id`, `address`,
+  `interface`, `state`, `uptime_seconds` and `uptime_start`, frozen. `uptime_seconds` is the
+  up time the family prints, `None` while the adjacency is not established and where the
+  family prints none; `uptime_start` (`UptimeStart | None = None`) says what started its
+  clock and is set exactly when `uptime_seconds` is set.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **enum** `testprotocols.models:UptimeStart` — defined in `testprotocols.models.sdwan_appliance`
+  (re-exported by `testprotocols.models.switch_routing`): what started the clock of an
+  `uptime_seconds` value. `ESTABLISHED`, the adjacency last reached `FULL` or the session
+  last reached `ESTABLISHED`; `EARLIER`, an earlier stage of the same adjacency or session,
+  never shorter and restarting whenever it is lost; `UNSTATED`, the family prints an up time
+  whose start its documentation does not state. On `VpnPeerStatus` the clock is that of the
+  key-exchange association with the peer, and `EARLIER` is not used.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3, P4, P10; PR #115.
+- **fields** `testprotocols.models:BgpPeerStatus.uptime_seconds` (`int | None = None`, after
+  `prefixes_received`) and `uptime_start` (`UptimeStart | None = None`, after
+  `uptime_seconds`) — the up time the family prints for the session, `None` while it is not
+  established and where the family prints none, and what started that clock, set exactly
+  when `uptime_seconds` is set; a driver never derives the time and reports `ESTABLISHED`
+  only where the family's documentation states that start. Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P4; PR #115.
+- **fields** `testprotocols.models:RoutedInterface.secondary_addresses` (`tuple[str, ...] = ()`,
+  after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, after
+  `next_hop`) — the interface's further addresses, each `"address/prefix-length"`, written as
+  a set and read in no particular order, `ip_address` and `subnet` staying the primary; the
+  routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
+  main table (a driver refuses the family's own name or number for it per value), the route
+  identified by its name within that instance and `list_static_routes` listing every
+  instance, `(vrf, name)` unique; and the name
+  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING` or `None` (a `lossy:` line);
+  a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
+  non-default value per value (`NotSupportedError`); none may ignore it.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
+- **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
+  in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
+  `STANDBY`, `INIT`, `UNKNOWN`), and one group's observed `state` and `active_address`, frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+- **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
+  shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
+  `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
+  `limiter_dropped_packets`, `limiter_dropped_bytes`, `queue_dropped_packets`,
+  `queue_dropped_bytes`, `queue_matched_packets`, `queue_matched_bytes`), frozen; `direction` reuses `AclDirection` for its two values.
+  `queue` names the queue whose counters a record's queue-level figures are, shared by every
+  record naming it (`None`: every counter is the class's own); `matched_*` is strictly the
+  class's own classified traffic (`None` on a family that counts per queue); `queue_matched_*`
+  the traffic the queue received; `limiter_dropped_*` are the class's own rate-limiter drops;
+  `queue_dropped_*` the drops in the queue; `dropped_*` the family's printed total for the
+  class only, never summed by a driver.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
+- **white-box extension** `testprotocols.site_to_site_vpn:SiteToSiteVpnWhiteBox` —
+  `reset_tunnel(peer)`: tears down the tunnel to *peer* (its name as `get_vpn_peers` reports
+  it), which re-establishes on its own; `KeyError` for an unknown peer; a family that can only
+  reset every peer at once refuses the member; it tears down the key-exchange association with
+  the peer and everything negotiated under it, and a family that can only clear a peer's data
+  associations refuses it. Migration: none; a driver without a per-peer reset satisfies the base alone.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+- **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
+  `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
+  time the family prints for the association with the peer that a tunnel reset tears down
+  (the key-exchange association), whether or not the family offers `reset_tunnel` (where it
+  does, the read confirms it), and what started that clock: `ESTABLISHED` where the family's
+  documentation states the time belongs to that association and starts at its
+  establishment, `UNSTATED` where it prints a peer up time without stating either, never
+  `EARLIER`; set exactly when `uptime_seconds` is set, both `None` where the family prints no
+  time for that association (a time known to belong to another association, a remaining
+  lifetime or a time of day included; a driver never computes an uptime). Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
+  device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
+  running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
+  `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
+  probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
+  name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
+  defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
+  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
+  result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
+  while the probe has produced no result yet — or `None` where the family publishes no verdict
+  of its own, never derived; `rtt_ms`;
+  `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
+  `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both figures of
+  one read over the same span), both frozen; the result does not reuse
+  `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
+  blank *name* or one with a line break, a *target* or *source* that is not an address, a
+  *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string
+  *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
+  cannot hold is refused per value after them.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115;
+  *proposed as* `testprotocols.models:ProbeState.reachable`.
+- **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
+  to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
+  it back (`None` when none is configured). `interfaces` are those whose received (ingress)
+  traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
+  does not hold `KeyError` before any write; a protocol, sampling rate or interface subset the
+  family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
+  is not a member, and there is no flow-cache read.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+- **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
+  `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
+  one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
+  `source`, `sampling_rate`), frozen. An empty `interfaces` is a caller error (`ValueError`),
+  not every interface (removal is `set_flow_export(None)`), as is a `collector_port` of 0.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+- **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
+  negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
+  absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
+  negotiated result stays on `PortStatus`. A rejected step raises naming it, and the driver puts
+  nothing back.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+- **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
+  `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
+  is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
+  both values.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+- **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
+  read of the device's own control-plane counters: `get_control_plane_counters` returns the
+  passed and dropped packets per class, the class named in the device's own word; a counter the
+  family does not publish is `None`, a device with no control-plane policy returns `[]`, and a
+  family with no control-plane counter refuses the member. No write: the limit is provisioned on
+  the test bed.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P15; PR #115.
+- **model** `testprotocols.models:ControlPlaneClassCounters` — defined in
+  `testprotocols.models.router`: `class_name`, `passed_packets` and `dropped_packets` (`None` =
+  not published), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P15; PR #115.
+- **capability protocol** `testprotocols.management_services:ManagementServices` — a read of
+  which management services the device accepts: `list_services` lists every service the family
+  has, `enabled` `True` when the device accepts it on at least one interface or line, an access
+  filter aside, `None` where the family publishes no state for it; a service the family lacks is
+  omitted. No write.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
+- **model** `testprotocols.models:ManagementServiceState` — defined in
+  `testprotocols.models.router`: `service` (a `ManagementService`) and `enabled`
+  (`bool | None`), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
+- **capability protocol** `testprotocols.snmp_agent:SnmpAgent` — the device's SNMP communities:
+  `set_communities` replaces the list (`name` required, `ValueError` for `None`; an access
+  level, a source list or a number of communities the family cannot hold refused per value; a
+  rejected step raises naming it, and the driver puts nothing back), `get_communities` reads the
+  access level and sources of each, in no particular order, with `name=None` on every family.
+  The source restriction lives on the community; version 3 users are not members.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+- **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
+  `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
+  (`name`, `None` on every read and left out of `repr`; `access`; `allowed_sources`, CIDRs,
+  `()` = any source), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+- **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
+  data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
+  (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
+  `RoutedInterfaces.set_interface`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+- **enum and model** `testprotocols.models:CellularTechnology`, `CellularState` — defined in
+  `testprotocols.models.router`: the technology of the data session, one member per generation
+  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), and the link's state (`registered`,
+  `operator`, `plmn`, `technology`, `nr_standalone`, `rssi_dbm`, `rsrp_dbm`, `rsrq_db`,
+  `sinr_db`, `apn`, `ip_address`, `session_up`), every field `None` where the family or the
+  technology in use reports none; `nr_standalone` is never derived from a configured mode
+  setting. Frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+- **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
+  `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
+  `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
+  ratified family list), not on a numbered intent of the request.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+- **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
+  `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;
+  `TRAINING`; `DOWN`; `UNKNOWN`), and the line's state (`state`; `mode`, the trained standard
+  in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
+  `snr_margin_down_db`, `snr_margin_up_db`, the rates `None` unless the line is up). Frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+- **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
+  `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
+  (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
+  a test pins against them with `isinstance`. `DslRouterDevice`, like `DslWan`, stands on the
+  evidence bar, not on a numbered intent of the request.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
 
 #### Changed
 
@@ -522,6 +862,19 @@ their tags and PR history.
   package), and adds a dated update to four entries that stand. Text only; no signature,
   annotation or driver changes. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `fix:` PR ("Driver-facing rules and text"), no proposal item id; PR #110.
+- **behaviour** the driver-facing rule `Read and write reach` — `docs/archetypes/README.md`,
+  "Driver-facing rules", gains a fifth rule: a paired read and write reach the same
+  parameters, a write changing only what its read reports and keeping every other parameter
+  of the object; an unreported parameter is *neutral* (reported object, preserved on a write)
+  or *meaning-changing* (the read leaves the object out, the write leaves it alone, and a write
+  that would overwrite or remove it is refused per value before any write); `set(get())` sends
+  no write, a replace-style write replaces only reported objects, and who created an object
+  plays no part unless a member defines ownership by a mark. Each driver states its neutral
+  parameters per member in a `lossy:` line. The rule binds the members this release adds and the
+  unreleased ones, whose drivers follow it; released members are brought under it by the
+  released-members proposal announced in PR #115, not by this change. No signature changes. The
+  maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
+  in the body of PR #115), no proposal item id; PR #115.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
   `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,
@@ -690,6 +1043,12 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; PR #112.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
+  docstring only: outbound translation has one writer per device, so on a device whose
+  `NatRules` writes outbound translation, by either pair (`set_outbound_rules` or
+  `set_uplink_translation`), the member refuses `masquerade=True` per value (maintainer
+  decision 2026-12-06); no signature change. Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
 
 #### Deprecated
 
@@ -702,6 +1061,11 @@ their tags and PR history.
   deprecated. Replacement: `verify_booting`. Earliest removal: the first release 6 months after
   the release that deprecates it. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M20, M36; register
   `packages/testprotocols/DEPRECATIONS.md`; PR #101.
+- **member** `testprotocols.device_management:DeviceManagement.get_load_avg` — deprecated.
+  Replacement: `read_load_average().one_minute`. Earliest removal: the first release 6 months
+  after the release that deprecates it. no proposal; maintainer decision 2026-12-06, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-06); register
+  `packages/testprotocols/DEPRECATIONS.md`; PR #115.
 - **alias** `testprotocols.appliance_nat:ApplianceNat` — deprecated. Replacement: `NatRules` (the
   same class). Earliest removal: the first release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M4;

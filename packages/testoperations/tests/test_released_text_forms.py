@@ -114,6 +114,8 @@ def test_parse_traffic_match_refuses_text_that_names_no_match(
         ("vlan:10", VlanBinding(10)),
         ("management", ManagementBinding()),
         ("management:ssh", ManagementBinding(ManagementService.SSH)),
+        ("management:ftp", ManagementBinding(ManagementService.FTP)),
+        ("management:tftp", ManagementBinding(ManagementService.TFTP)),
     ],
 )
 def test_parse_acl_binding(text: str, expected: AclBinding) -> None:
@@ -121,7 +123,7 @@ def test_parse_acl_binding(text: str, expected: AclBinding) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["", "vlan:0", "vlan:4095", "vlan:010", "vlan:+1", "management:ftp"]
+    "text", ["", "vlan:0", "vlan:4095", "vlan:010", "vlan:+1", "management:scp"]
 )
 def test_parse_acl_binding_refuses_a_malformed_text(text: str) -> None:
     with pytest.raises(ValueError, match="ACL binding"):

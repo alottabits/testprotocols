@@ -13,15 +13,28 @@ from __future__ import annotations
 from typing import Any, Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
-from testprotocols.device_health import DeviceHealth
+from testprotocols.device_health import DeviceHealthWhiteBox
 
 
 @runtime_checkable
-class DeviceManagement(DeviceHealth, Protocol):
-    """Abstract contract for device management and health monitoring operations."""
+class DeviceManagement(DeviceHealthWhiteBox, Protocol):
+    """Abstract contract for device management and health monitoring operations.
 
+    A host always has a kernel load average, so the host protocol extends the white-box
+    ``DeviceHealthWhiteBox`` rather than the base ``DeviceHealth``; a host that hides the
+    figure refuses ``read_load_average`` (``NotSupportedError``)."""
+
+    @deprecated(
+        "Deprecated: use read_load_average().one_minute. Removal not before the first "
+        "release 6 months after the release that deprecates it.",
+        category=None,
+    )
     def get_load_avg(self) -> float:
-        """Return the current 1-minute load average of the device."""
+        """Return the current 1-minute load average of the device.
+
+        Deprecated: use ``read_load_average().one_minute``. Removal not before the first
+        release 6 months after the release that deprecates it.
+        """
         ...
 
     @deprecated(
