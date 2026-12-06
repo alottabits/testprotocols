@@ -27,6 +27,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("nat_rules", "NatRules", "set_uplink_translation"),
     ("traffic_shaping", "TrafficShaping", "set_shaping_rules"),
     ("traffic_shaping", "TrafficShaping", "set_uplink_bandwidth"),
+    ("traffic_shaping", "TrafficShaping", "set_uplink_declared_capacity"),
     ("traffic_shaping", "TrafficShaping", "set_global_client_bandwidth"),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config"),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_exclusions"),

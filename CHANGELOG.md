@@ -178,11 +178,14 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_limits() -> dict[str, BandwidthLimit]`
   and `get_global_client_limit() -> BandwidthLimit` — new mandatory members, the
-  record-returning names of the tuple readers. `get_uplink_limits` lists every uplink; an
-  uplink without a limit reads `BandwidthLimit(0, 0)` (unlimited). Migration: implement them, and keep
+  record-returning names of the tuple readers. `get_uplink_limits` lists every uplink and reads
+  enforced limits only; an uplink without a limit reads `BandwidthLimit(0, 0)` (unlimited), which
+  is "no limit", never a measured or declared link, and a family whose uplink setting is only a
+  declared capacity refuses it. Migration: implement them, and keep
   `get_uplink_bandwidth` / `get_global_client_bandwidth`, returning the limits' fields as the
   released tuples, until their removal.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+  Design `docs/architecture/managed-router-protocol-design.md` M76;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #118.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.factory_reset(method)` —
   the reset now erases the configuration and keeps the software images (released: the scope
   was unstated). This narrows what a driver may do, effective at once: a reset that also
@@ -316,6 +319,31 @@ their tags and PR history.
   publish; a family that counts per queue names the shared queue in `queue`. Migration: implement it, or the stub
   `raise NotSupportedError("per-class counters")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_declared_capacity`,
+  `get_uplink_declared_capacities` — new mandatory members: the capacity the operator declared
+  for an uplink, per direction, as an `UplinkCapacity` (the figure the device schedules or
+  steers against; it limits no traffic). `None` in a direction, in the write and in the read:
+  the operator declared nothing for it; a record with both directions `None` removes the
+  declaration and leaves the link in the family's automatic mode; the read lists every uplink,
+  a link the device measures itself reading both directions `None`. A record with one
+  direction `None` is refused per value until a device shows the family accepts it.
+  Migration: a driver whose setting is a declared capacity implements the pair on it; every
+  other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in each.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
+  `get_uplink_limits`, `get_uplink_bandwidth` — the limit pair is enforced limits only. Old
+  shape: `set_uplink_bandwidth` writes "a limit" that a declaring family filled with its
+  declared capacity. New shape: the limit pair is enforced limits only, the capacity pair
+  carries the declaration; a family whose uplink setting is only a declared capacity refuses
+  both members whole (`NotSupportedError`), a family that enforces a limit in one direction
+  only refuses per value a non-zero limit in the other (`0` stays "no limit in that
+  direction"), and `get_uplink_bandwidth` follows `get_uplink_limits`. The signatures are
+  unchanged, so the narrowing is effective at once. Migration: a driver whose setting is a
+  declared capacity implements `set_uplink_declared_capacity` /
+  `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair;
+  every other driver adds the stub. A test that used the limit pair for a declaring family
+  moves to the capacity pair.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
 
 #### Added
 
@@ -513,9 +541,11 @@ their tags and PR history.
   address range; plain frozen records; the constraints are stated, a driver refuses another
   value.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M84; PR #66.
-- **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; `0` unlimited; not
-  negative (stated).
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+- **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; a limit the device
+  enforces only, never a declared or measured capacity (that is `UplinkCapacity`); `0`
+  unlimited; not negative (stated).
+  Design `docs/architecture/managed-router-protocol-design.md` M76;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #118.
 - **fields** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`None`) — the
   server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateway* the
   default gateway handed out. With both given the driver writes them as the pool and does not
@@ -746,6 +776,12 @@ their tags and PR history.
   a test pins against them with `isinstance`. `DslRouterDevice`, like `DslWan`, stands on the
   evidence bar, not on a numbered intent of the request.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
+- **model** `testprotocols.models:UplinkCapacity` — defined in
+  `testprotocols.models.sdwan_appliance`, beside `BandwidthLimit`: `down_kbps`, `up_kbps`, each
+  `int | None`, no defaults; the capacity the operator declared for an uplink, which limits no
+  traffic; a value given is positive (a driver refuses another), `None` the operator declared
+  nothing for that direction. Frozen.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
 
 #### Changed
 

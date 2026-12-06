@@ -282,11 +282,22 @@ class ShapingPriority(StrEnum):
 class BandwidthLimit:
     """A down/up bandwidth limit in kbps; ``0`` means unlimited in that direction.
 
-    Neither value is negative (a driver refuses a negative one).
+    A limit the device enforces, never a declared or measured capacity (a declared capacity is
+    an ``UplinkCapacity``). Neither value is negative (a driver refuses a negative one).
     """
 
     down_kbps: int
     up_kbps: int
+
+
+@dataclass(frozen=True)
+class UplinkCapacity:
+    """The capacity the operator declared for an uplink, per direction: the figure the device
+    schedules or steers against; it limits no traffic. A value given is positive (a driver
+    refuses another); None in a direction = the operator declared nothing for it."""
+
+    down_kbps: int | None
+    up_kbps: int | None
 
 
 @dataclass
