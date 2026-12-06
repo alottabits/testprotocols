@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import importlib.util
 import inspect
 
 import pytest
@@ -230,7 +231,7 @@ def test_cpu_load_scope_and_window() -> None:
         " (``UNSTATED`` where the family does not say); it is refused only where the family"
         " publishes no percentage at all.",
         "``percent_scope`` is a ``CpuCoverage``.",
-        "The kernel's load average is its own read, ``LoadAverageRead.read_load_average``",
+        "The kernel's load average is its own read, ``DeviceHealthWhiteBox.read_load_average``",
     ):
         assert phrase in read, phrase
     assert "load_average_1m" not in read
@@ -238,32 +239,54 @@ def test_cpu_load_scope_and_window() -> None:
 
 
 def test_load_average_read() -> None:
-    """Maintainer decision 2026-12-05 (review I4): the load average is its own read; and
-    2026-12-06 (PR #115 review, proposal C2, code C3): an optional capability, not a base
-    member, composed by ``DeviceManagement``, whose ``get_load_avg`` is deprecated."""
+    """Maintainer decision 2026-12-05 (review I4): the load average is its own read;
+    2026-12-06 (PR #115 review, proposal C2, code C3): not a base member, and ``get_load_avg``
+    is deprecated; and 2026-12-06 (PR #115 review round 2, C1, option 1): the read is the
+    white-box extension ``DeviceHealthWhiteBox``, which ``DeviceManagement`` extends."""
     import testprotocols
     from _helpers import protocol_mro
-    from testprotocols.device_health import DeviceHealth
+    from testprotocols.device_health import DeviceHealth, DeviceHealthWhiteBox
     from testprotocols.device_management import DeviceManagement
     from testprotocols.devices.cpe_gateway import CpeGatewayDevice
     from testprotocols.devices.router import ManagedRouterDevice
-    from testprotocols.load_average import LoadAverageRead
     from testprotocols.models import LoadAverage as exported
     from testprotocols.models.device_management import LoadAverage
 
-    assert testprotocols.LoadAverageRead is LoadAverageRead
-    assert protocol_attrs(LoadAverageRead) == {"read_load_average"}
+    assert testprotocols.DeviceHealthWhiteBox is DeviceHealthWhiteBox
+    assert not hasattr(testprotocols, "LoadAverageRead")
+    assert importlib.util.find_spec("testprotocols.load_average") is None
+    assert DeviceHealth in protocol_mro(DeviceHealthWhiteBox)
+    assert protocol_attrs(DeviceHealthWhiteBox) - protocol_attrs(DeviceHealth) == {
+        "read_load_average"
+    }
     assert "read_load_average" not in protocol_attrs(DeviceHealth)
-    assert LoadAverageRead in protocol_mro(DeviceManagement)
+    assert DeviceHealthWhiteBox in protocol_mro(DeviceManagement)
+
+    def fake_with(members: frozenset[str]) -> object:
+        def member(self: object, *args: object, **kwargs: object) -> None:
+            return None
+
+        return type("Fake", (), dict.fromkeys(members, member))()
+
+    health_only = fake_with(protocol_attrs(DeviceHealth))
+    assert isinstance(health_only, DeviceHealth)
+    assert not isinstance(health_only, DeviceHealthWhiteBox)
+    assert isinstance(fake_with(protocol_attrs(DeviceHealthWhiteBox)), DeviceHealthWhiteBox)
+
     for archetype in (ManagedRouterDevice, CpeGatewayDevice):
         assert "load_average" not in protocol_attrs(archetype)
         module_doc = " ".join(
             (inspect.getdoc(importlib.import_module(archetype.__module__)) or "").split()
         )
-        assert "``LoadAverageRead``" in module_doc, archetype
-        assert "isinstance(device.health, LoadAverageRead)" in module_doc, archetype
+        assert "``DeviceHealthWhiteBox``" in module_doc, archetype
+        assert "isinstance(device.health, DeviceHealthWhiteBox)" in module_doc, archetype
+        assert "LoadAverageRead" not in module_doc, archetype
     old = " ".join((inspect.getdoc(getattr(DeviceManagement, "get_load_avg")) or "").split())
     assert "Deprecated: use ``read_load_average().one_minute``" in old
+    host = " ".join((inspect.getdoc(DeviceManagement) or "").split())
+    assert (
+        "a host that hides the figure refuses ``read_load_average`` (``NotSupportedError``)" in host
+    )
 
     assert exported is LoadAverage
     assert LoadAverage.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
@@ -272,14 +295,16 @@ def test_load_average_read() -> None:
         ("five_minute", "float | None", None),
         ("fifteen_minute", "float | None", None),
     ]
-    assert str(inspect.signature(LoadAverageRead.read_load_average)) == "(self) -> 'LoadAverage'"
-    read = " ".join((inspect.getdoc(LoadAverageRead.read_load_average) or "").split())
+    signature = str(inspect.signature(DeviceHealthWhiteBox.read_load_average))
+    assert signature == "(self) -> 'LoadAverage'"
+    read = " ".join((inspect.getdoc(DeviceHealthWhiteBox.read_load_average) or "").split())
     for phrase in (
         "the kernel's load average",
         "it has no scope",
-        "a family that publishes none refuses the member (``NotSupportedError``)",
+        "A driver whose family publishes no load average does not carry the extension.",
     ):
         assert phrase in read, phrase
+    assert "refuses" not in read
 
 
 def test_device_info_identity_properties() -> None:

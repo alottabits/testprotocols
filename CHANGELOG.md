@@ -59,10 +59,11 @@ their tags and PR history.
   or `ALL_CPUS`, refused per value where the family publishes no percentage for it; `ANY`, the
   family's percentage tagged with what it covers, refused only where the family publishes none;
   maintainer decision 2026-12-05). On `DeviceManagement` only,
-  `read_load_average() -> LoadAverage` is a new mandatory member: the host protocol composes the
-  new optional capability `LoadAverageRead`, the kernel's load average, a read of its own
+  `read_load_average() -> LoadAverage` is a new mandatory member: the host protocol extends the
+  new white-box extension `DeviceHealthWhiteBox`, the kernel's load average, a read of its own
   because it has no scope; `DeviceHealth` does not carry it, so a `DeviceHealth`-only driver
-  is not asked for it (maintainer decision 2026-12-06). `CpuLoad`, unreleased, is the
+  is not asked for it, and a host that hides the figure refuses it (maintainer decisions
+  2026-12-06). `CpuLoad`, unreleased, is the
   percentage only: `percent: float` and `percent_scope: CpuCoverage` required, no
   `load_average_1m`. The
   other five are unchanged in name, signature and meaning and are now declared by the new
@@ -369,13 +370,16 @@ their tags and PR history.
   `read_memory_utilization`, `read_running_processes`, `read_log_entries`), split off
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
-- **capability protocol** `testprotocols.load_average:LoadAverageRead` — the kernel's load
-  average (`read_load_average() -> LoadAverage`), an optional capability carried only by a
-  device that publishes it: not a member of `DeviceHealth` and not an archetype attribute; on
-  the managed router and the CPE gateway a driver may carry it on its `health` object, and the
-  host protocol `DeviceManagement` composes it. A family that publishes none refuses the member.
-  no proposal; maintainer decision 2026-12-06, design
-  `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); PR #115.
+- **white-box extension** `testprotocols.device_health:DeviceHealthWhiteBox` — the kernel's
+  load average (`read_load_average() -> LoadAverage`), carried only by a driver whose family
+  publishes it: not a member of `DeviceHealth` and not an archetype attribute; on the managed
+  router and the CPE gateway such a driver carries it on its `health` object, and a test checks
+  `isinstance(device.health, DeviceHealthWhiteBox)`; a driver whose family publishes no load
+  average does not carry the extension. The host protocol `DeviceManagement` extends it.
+  Migration: none; a driver without the figure satisfies the base alone.
+  no proposal; maintainer decisions 2026-12-06, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); `LEVELS.md`
+  2026-12-06; PR #115.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.

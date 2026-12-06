@@ -3144,7 +3144,14 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   core threshold, and a one-member tier below the majority would stay
   `tier-staged` (`docs/archetypes/README.md`); the overlap with the released
   `get_load_avg` is resolved by deprecation. No manifest Outcome or placement
-  changes.
+  changes. *Amended 2026-12-06 (PR #115 review round 2, C1, option 1):* the
+  capability form was withdrawn the same day, because the placement ladder's
+  rung 4 fits: the read is the white-box extension
+  `device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md`
+  2026-12-06), a driver whose family publishes no load average does not
+  carry it, a test checks `isinstance(device.health, DeviceHealthWhiteBox)`,
+  and `DeviceManagement` extends it (a host that hides the figure refuses
+  the member). `LoadAverageRead` was never released.
 - **2026-12-06 — delta: the CPU scope asked and the coverage reported are
   two enums.** The maintainer's decision of 2026-12-06 (PR #115 review,
   proposal-leg note N1): `CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`, `ANY`) is

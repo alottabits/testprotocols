@@ -11,10 +11,10 @@ test pins against a tier with ``isinstance``. The other facets (WAN edge,
 integrated switching, voice, security bundles) land on consumer evidence; see
 docs/architecture/managed-router-protocol-design.md (§4, §12).
 
-The kernel's load average is the optional capability ``LoadAverageRead``, not a
-tier: too few reviewed families publish it. A driver whose family publishes it
-may carry it on its ``health`` object, and a test checks
-``isinstance(device.health, LoadAverageRead)`` before it reads.
+The kernel's load average is the white-box extension ``DeviceHealthWhiteBox``,
+not a tier: too few reviewed families publish it. A driver whose family
+publishes it carries the extension on its ``health`` object, and a test checks
+``isinstance(device.health, DeviceHealthWhiteBox)`` before it reads.
 """
 
 from __future__ import annotations

@@ -190,6 +190,32 @@ every peer at once.
 
 ---
 
+## 2026-12-06 — `DeviceHealthWhiteBox` seeded
+
+**Signal:** the PR #115 review, round 2, C1: the optional load-average read belongs on the
+cheapest rung of the placement ladder that fits, which is a white-box extension, not a
+capability of its own (maintainer decision 2026-12-06, option 1; the CPE gateway design's
+delta 2026-12-06, amended).
+**Methods:** `read_load_average() -> LoadAverage` — the kernel's one-, five- and
+fifteen-minute load averages, the five- and fifteen-minute figures `None` where the family
+prints only the one-minute figure. It has no scope, so it is never part of the scoped
+processor read `DeviceHealth.read_cpu_load`. A driver whose family publishes no load average
+does not carry the extension.
+**Black-box impact:** none; no method moved out of `DeviceHealth`, which never carried the
+read in a release. The host protocol `DeviceManagement` extends the white-box (a host always
+has the figure; a host that hides it refuses the member), and its released `get_load_avg` is
+deprecated in favour of `read_load_average().one_minute` (`DEPRECATIONS.md`).
+**Rationale:** only some reviewed families publish a kernel load average, too few for a base
+member and too few for a tier (`docs/archetypes/README.md`); a white-box extension is the
+rung for a read that only some drivers can back, and a test checks
+`isinstance(device.health, DeviceHealthWhiteBox)` before it reads.
+**Drivers expected to satisfy:** host-shaped drivers (`DeviceManagement`); router and gateway
+drivers whose family prints the kernel's load average on its console or shell.
+**Drivers expected NOT to satisfy:** families that publish only a processor-usage percentage,
+including dashboard-only appliances and data-model-only gateways.
+
+---
+
 ## Open candidates (signals received, action deferred)
 
 - **`RoutingReadWhiteBox(RoutingRead, Protocol)`** — 2026-09-28, managed-router design (`docs/architecture/managed-router-protocol-design.md` §7, M20). Raw RIB/FIB dump. *Drivers expected to satisfy:* router drivers and appliances with a console. *Drivers expected NOT to satisfy:* dashboard-only appliances. Seed on a consumer or reviewer signal.
@@ -234,7 +260,9 @@ every peer at once.
     `get_raw_forwarder_config() -> str`.
   - **`DeviceHealthWhiteBox(DeviceHealth, Protocol)`** — *Method:*
     `get_raw_process_table() -> str` (the host-shaped read `DeviceManagement`
-    keeps at sea level on the hosts).
+    keeps at sea level on the hosts). *Seeded 2026-12-06* with
+    `read_load_average` only (entry above); `get_raw_process_table` stays a
+    candidate.
   - **`Tr069ClientWhiteBox(Tr069Client, Protocol)`** — *Method:*
     `restart_client() -> None` (restart the management client without changing
     its configuration; the sea-level `force_inform` provokes a session, not a

@@ -17,7 +17,7 @@ from testprotocols.config_ownership import ConfigOwnership
 from testprotocols.conntrack import Conntrack, ConntrackWhiteBox
 from testprotocols.content_filtering import ContentFiltering
 from testprotocols.control_plane_protection import ControlPlaneProtection
-from testprotocols.device_health import DeviceHealth
+from testprotocols.device_health import DeviceHealth, DeviceHealthWhiteBox
 from testprotocols.device_info import DeviceInfo
 from testprotocols.device_lifecycle import DeviceLifecycle
 from testprotocols.device_management import DeviceManagement
@@ -85,7 +85,6 @@ from testprotocols.l2_bridge import L2Bridge
 from testprotocols.l3_firewall import L3Firewall
 from testprotocols.l7_firewall import L7Firewall
 from testprotocols.link_aggregation import LinkAggregation
-from testprotocols.load_average import LoadAverageRead
 from testprotocols.mac_table import MacTable
 from testprotocols.management_services import ManagementServices
 from testprotocols.multicast_client import MulticastClient
@@ -186,6 +185,7 @@ __all__ = [
     "CpeGatewayMeshTier",
     "CpeGatewayUspTier",
     "DeviceHealth",
+    "DeviceHealthWhiteBox",
     "DeviceInfo",
     "DeviceLifecycle",
     "DeviceManagement",
@@ -224,7 +224,6 @@ __all__ = [
     "L7Firewall",
     "LanClientDevice",
     "LinkAggregation",
-    "LoadAverageRead",
     "LocalAccounts",
     "LoginSource",
     "MacTable",

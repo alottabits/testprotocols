@@ -894,6 +894,12 @@ base for the optional capability `load_average.LoadAverageRead`, which `DeviceMa
 composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`);
 `CpuLoad.percent_scope` became a `CpuCoverage`, the result-side enum beside the request-side
 `CpuScope`.
+
+**Update 2026-12-06:** the same day, before any release, the capability form was withdrawn
+(PR #115 review round 2, C1): the load-average read is the white-box extension
+`device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md` 2026-12-06), the
+placement ladder's rung 4, which fits a read only some families publish. `DeviceManagement`
+extends it, a host always having the figure; the deprecation of `get_load_avg` is unchanged.
 The split itself is unchanged.
 
 **Rationale:**

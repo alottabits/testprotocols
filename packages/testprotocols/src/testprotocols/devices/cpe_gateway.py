@@ -12,10 +12,10 @@ docs/architecture/cpe-gateway-protocol-design.md (§4, §6). It supersedes
 ``CpeDevice`` (registry key ``linux_cpe``), which stays registered for its
 deprecation period.
 
-The kernel's load average is the optional capability ``LoadAverageRead``, not a
-tier: too few reviewed families publish it. A driver whose family publishes it
-may carry it on its ``health`` object, and a test checks
-``isinstance(device.health, LoadAverageRead)`` before it reads.
+The kernel's load average is the white-box extension ``DeviceHealthWhiteBox``,
+not a tier: too few reviewed families publish it. A driver whose family
+publishes it carries the extension on its ``health`` object, and a test checks
+``isinstance(device.health, DeviceHealthWhiteBox)`` before it reads.
 """
 
 from __future__ import annotations

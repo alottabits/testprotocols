@@ -6240,9 +6240,11 @@ rows M44 and M50 land.
 - **2026-12-06 — delta: the load average is an optional capability.** By
   the maintainer's decision of 2026-12-06, recorded in the CPE gateway
   design's delta of that date: `read_load_average` is not a member of
-  `DeviceHealth` but of the optional capability `LoadAverageRead`, which a
-  router driver whose family prints a kernel load average may carry on its
-  `health` object. The bullet above is superseded on that point. No
+  `DeviceHealth` but of the white-box extension `DeviceHealthWhiteBox`
+  (the capability form `LoadAverageRead` was withdrawn the same day, PR #115
+  review round 2, C1), which a router driver whose family prints a kernel
+  load average carries on its `health` object; a driver whose family prints
+  none does not carry it. The bullet above is superseded on that point. No
   manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
