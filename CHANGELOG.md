@@ -405,6 +405,38 @@ their tags and PR history.
   per value. The first step of "widen, then narrow" for a value going in; nothing narrows
   later. Migration: a driver accepts `None` or refuses it per value.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+- **protocol members** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)`,
+  `get_rule_ports` — the rules' scope is a request parameter, with its paired read.
+  `set_rules(rules, ports: PortScope | list[str] | None = None)` replaces the rule list and the
+  scope together: `PortScope.ALL` is every port of this switch, a port list the ports named and
+  no other; an empty port list with a non-empty rule list is a `ValueError`, a port the switch
+  does not have a `KeyError`, both before any write; `set_rules([], ...)` is accepted with any
+  scope. `get_rule_ports() -> PortScope | list[str]` returns the scope, `[]` when no rules are
+  held, and `set_rules(get_rules(), get_rule_ports())` always sends a call the member accepts.
+  Old shape: the rules applied where the family's convention put them (switch-wide, on every
+  switch of a shared network object, on the ports trusting DSCP, or nowhere until a binding
+  named them), and `get_rules` read them back on all four; new shape: the caller names the scope
+  and the read shows it. During the period a call without `ports` is accepted: the driver warns
+  (`DeprecationWarning`, `stacklevel=2` from the member, so the warning names the caller's line)
+  and acts as `PortScope.ALL`; nothing in `testprotocols` warns. A family that attaches the
+  rules switch-wide only refuses a port list per value; a family whose rules live in a shared
+  object follows "Shared-object scope": it accepts `PortScope.ALL`, states the network-wide
+  reach in a `lossy:` line and refuses per value a port list it cannot narrow; where the family
+  documents an atomic replace of the rules and the scope (one commit of a candidate
+  configuration; a configuration session), the driver uses it, and only a window it cannot avoid
+  is a `lossy:` line citing its source. The released failure-outcome sentence stays and covers
+  the scope. Migration: every switch driver adds the parameter, with the period's handling of a
+  call without it, and the read; the stub refuses a port list per value and raises
+  `NotSupportedError` from `get_rule_ports`. A driver whose rules mark nothing until a binding
+  names them binds the rules or refuses the member.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.set_trust_mode` — sets the port's
+  trust mode only, effective at once: the rules' attachment does not follow it. Old shape: where
+  a driver tied the rules to the trust mode, the trust write also attached or detached the rules
+  on the port, a second effect `get_trust_mode` did not show; new shape: trust only, the rules'
+  ports set by `set_rules` and read by `get_rule_ports`. The signature is unchanged. Migration:
+  the trust-coupled drivers stop tying the rules to the trust mode.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
 
 #### Added
 
@@ -867,6 +899,11 @@ their tags and PR history.
   never a key: two uplinks may share it; a member keyed by an uplink takes the uplink name
   (`testprotocols.wan_uplinks`).
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+- **enum** `testprotocols.models:PortScope` — defined in `testprotocols.models.switch`: where
+  the QoS classification rules take effect when not a list of ports, for `SwitchQos.set_rules`
+  and `SwitchQos.get_rule_ports`. One member, `ALL` (`"all"`), every port of this switch.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
 
 #### Changed
 
@@ -1015,16 +1052,14 @@ their tags and PR history.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.mac_table:MacTable.get_mac_table`,
   `testprotocols.port_security:PortSecurity.set_access_policy`,
-  `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.models:SwitchPort`, `QosRule`
-  and `OspfConfig` — `PER_VLAN` with no VLAN is a caller error on a family that has the
-  per-VLAN scope, and `GLOBAL` without a switch-wide form is every VLAN, stated, or refused per
-  value; an asynchronously computed table is returned complete or raises the
-  no-acknowledgement error; a policy type, an isolated port, a voice VLAN, a `cos` or
-  `OspfVersion.V3` the family cannot set is refused per value; QoS rules apply where the
-  family's convention attaches them, stated by the driver; a rule name the plane does not
-  store is dropped with the loss stated. Text only; the signatures are unchanged.
+  `testprotocols.models:SwitchPort`, `QosRule` and `OspfConfig` — `PER_VLAN` with no VLAN is a
+  caller error on a family that has the per-VLAN scope, and `GLOBAL` without a switch-wide form
+  is every VLAN, stated, or refused per value; an asynchronously computed table is returned
+  complete or raises the no-acknowledgement error; a policy type, an isolated port, a voice
+  VLAN, a `cos` or `OspfVersion.V3` the family cannot set is refused per value; a rule name the
+  plane does not store is dropped with the loss stated. Text only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
-  ("Driver-facing rules and text"), no proposal item id; PR #110.
+  ("Driver-facing rules and text"), no proposal item id; PRs #110, #118.
 - **docstrings** `testprotocols.router:Router.get_routing_table`,
   `testprotocols.access_lists:AccessLists.set_acl`,
   `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (and the module),
@@ -1172,10 +1207,10 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
 - **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` and
-  `set_default_uplink` — the designated primary: the uplink the family designates as primary, which carries all
-  default-routed traffic that no uplink-selection rule steers elsewhere only while
-  `load_balancing_enabled` is not `True`; with load balancing on, default-routed traffic is
-  shared and the primary keeps its designation. This replaces the released sentence that the
+  `set_default_uplink` — the designated primary: the uplink the family designates as primary,
+  which carries all default-routed traffic that no uplink-selection rule steers elsewhere only
+  while `load_balancing_enabled` is not `True`; with load balancing on, default-routed traffic
+  is shared and the primary keeps its designation. This replaces the released sentence that the
   default uplink "carries all default-routed traffic"; the names are kept (maintainer decision
   2026-12-06). `""` means the family holds no primary; a driver never names one by position or
   by inference from a cost or priority. `set_default_uplink` "changes only which uplink the
@@ -1413,6 +1448,13 @@ their tags and PR history.
   return annotation does not change before it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default
+  `None`) — deprecated. Replacement: `ports` required, `PortScope | list[str]`; at removal the
+  default goes. During the period a call without `ports` is accepted: the driver warns
+  (`DeprecationWarning`) and acts as `PortScope.ALL`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1533,6 +1575,13 @@ their tags and PR history.
   `load_balancing_enabled is not True` first. A restore passes `settings.default_uplink or
   None` to `set_default_uplink` until removal.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)` — a caller
+  adds `ports=PortScope.ALL` or the ports it means; during the period a call without `ports`
+  keeps working, warned, with every port of the switch. A consumer that runs with warnings as
+  errors migrates the call before it upgrades, or filters this `DeprecationWarning` for the
+  period (`filterwarnings`); the migrated call never warns. A test reads where the rules take
+  effect with `get_rule_ports`, and a trust write no longer moves them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
 
 ### testoperations
 

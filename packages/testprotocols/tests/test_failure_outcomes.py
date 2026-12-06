@@ -16,6 +16,8 @@ TAIL = " where the family commits atomically, otherwise the steps applied before
 TAILS: dict[tuple[str, str], str] = {
     ("SiteToSiteVpn", "set_vpn_exclusions"): TAIL[:-1]
     + ", the vendor rule kinds outside this contract included.",
+    # ``SwitchQos.set_rules`` keeps the released sentence and extends it to the scope (P5).
+    ("SwitchQos", "set_rules"): TAIL[:-1] + "; the sentence covers the scope.",
 }
 
 MEMBERS: list[tuple[str, str, str]] = [

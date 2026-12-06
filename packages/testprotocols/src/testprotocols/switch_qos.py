@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.switch import QosRule, QosTrustMode
+from testprotocols.models.switch import PortScope, QosRule, QosTrustMode
 
 
 @runtime_checkable
@@ -17,7 +17,12 @@ class SwitchQos(Protocol):
     """
 
     def set_trust_mode(self, port: str, mode: QosTrustMode) -> None:
-        """Set the QoS trust mode on *port*; paired read ``get_trust_mode``."""
+        """Set the QoS trust mode on *port*; paired read ``get_trust_mode``.
+
+        The write changes only the trust mode of the port; the rules' attachment does not
+        follow it: the ports the classification rules take effect on are set by ``set_rules``
+        and read by ``get_rule_ports``.
+        """
         ...
 
     def get_trust_mode(self, port: str) -> QosTrustMode:
@@ -56,20 +61,57 @@ class SwitchQos(Protocol):
         """
         ...
 
-    def set_rules(self, rules: list[QosRule]) -> None:
-        """Replace the ordered QoS classification rule list.
+    def set_rules(self, rules: list[QosRule], ports: PortScope | list[str] | None = None) -> None:
+        """Replace the ordered QoS classification rule list and the ports it takes effect on.
 
-        The rules apply where the family's convention attaches them (for example
-        switch-wide, on every switch of a shared network object, on the ports whose trust
-        mode attaches them, or nowhere until a filter binding names them); the driver
-        states where.
+        The switch holds one rule list and one port set; the write replaces the list and the
+        scope together. *ports* ``PortScope.ALL`` is every port of this switch; a list of
+        ports means the rules take effect on the ports named and on no other. An empty port
+        list with a non-empty rule list is a ``ValueError``, and a port the switch does not
+        have a ``KeyError``, both before any write. ``set_rules([], ...)`` is accepted with any
+        scope, ``[]`` included: with no rules there is nothing to take effect. Paired reads
+        ``get_rules`` and ``get_rule_ports``.
+
+        A family that attaches the rules switch-wide only refuses a port list per value
+        (``NotSupportedError``). A family that cannot make the rules take effect refuses the
+        member. A family whose rules live in a shared object (several switches) follows
+        "Shared-object scope" (``docs/archetypes/README.md``): it accepts ``PortScope.ALL``,
+        which does take effect on every port of this switch, states the network-wide reach in
+        a ``lossy:`` line, and refuses a port list per value where it cannot narrow the rules
+        to ports. Where the family's documented mechanism makes the replace of the rules and
+        the scope atomic (one commit of a candidate configuration; a configuration session),
+        the driver uses it; only a window the family cannot avoid is stated, in a ``lossy:``
+        line that cites its source.
+
+        During the period a call without *ports* (``None``, the default) is accepted: the
+        driver warns (``DeprecationWarning``) and acts as ``PortScope.ALL``. Each implementing
+        driver raises the warning, attributed to the caller's line (``stacklevel=2`` from the
+        member); nothing in ``testprotocols`` warns. A consumer that runs with warnings as
+        errors sees the warning only on the deprecated call form: it migrates the call before
+        it upgrades, or filters this ``DeprecationWarning`` for the period
+        (``filterwarnings``); the migrated call never warns.
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found rule list where the family
-        commits atomically, otherwise the steps applied before the rejection.
+        commits atomically, otherwise the steps applied before the rejection; the
+        sentence covers the scope.
+
+        Deprecated: a call without *ports*; pass ``PortScope.ALL`` or the ports meant. At
+        removal *ports* becomes required, ``PortScope | list[str]``, and the default goes.
+        Removal not before the first release 6 months after the release that deprecates it.
         """
         ...
 
     def get_rules(self) -> list[QosRule]:
         """Return the QoS classification rules."""
+        ...
+
+    def get_rule_ports(self) -> PortScope | list[str]:
+        """Return the scope the classification rules take effect on, as ``set_rules`` sets it.
+
+        ``PortScope.ALL`` (every port of this switch), or the ports in the family's order
+        (compared as a set), or ``[]`` when no rules are held: the rules take effect on no
+        port. Every value it returns has one meaning, and
+        ``set_rules(get_rules(), get_rule_ports())`` always sends a call the member accepts.
+        """
         ...

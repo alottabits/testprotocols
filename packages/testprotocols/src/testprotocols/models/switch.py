@@ -181,6 +181,16 @@ class QosTrustMode(StrEnum):
     UNTRUSTED = "untrusted"
 
 
+class PortScope(StrEnum):
+    """Where the QoS classification rules take effect, when not a list of ports
+    (``SwitchQos.set_rules``, ``SwitchQos.get_rule_ports``).
+
+    ``ALL`` is every port of this switch.
+    """
+
+    ALL = "all"
+
+
 class FhsTrustState(StrEnum):
     """First-hop-security trust level assigned to a port."""
 

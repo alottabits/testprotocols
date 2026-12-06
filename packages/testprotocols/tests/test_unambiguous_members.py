@@ -366,3 +366,82 @@ def test_p4_default_uplink_members() -> None:
     assert set_doc.startswith(
         "Set the network's default (primary) uplink, or remove it with ``None``."
     )
+
+
+# --- P5: SwitchQos rule scope; trust mode alone ---
+
+
+def test_p5_port_scope() -> None:
+    from testprotocols.models import PortScope
+    from testprotocols.models.switch import PortScope as home
+
+    assert PortScope is home
+    assert [(m.name, m.value) for m in home] == [("ALL", "all")]
+    for member in home:
+        assert_str_value(member, member.value)
+    assert "every port of this switch" in _doc(home)
+
+
+def test_p5_signatures() -> None:
+    from testprotocols.switch_qos import SwitchQos
+
+    write = inspect.signature(SwitchQos.set_rules)
+    assert list(write.parameters) == ["self", "rules", "ports"]
+    ports = write.parameters["ports"]
+    assert ports.annotation == "PortScope | list[str] | None"
+    assert ports.default is None
+    attrs = protocol_attrs(SwitchQos)
+    assert "get_rule_ports" in attrs
+    read = inspect.signature(SwitchQos.get_rule_ports)
+    assert list(read.parameters) == ["self"]
+    assert read.return_annotation == "PortScope | list[str]"
+    trust = inspect.signature(SwitchQos.set_trust_mode)
+    assert list(trust.parameters) == ["self", "port", "mode"]
+
+    def _stub(self: object, *args: object) -> None:
+        return None
+
+    complete = type("Complete", (), dict.fromkeys(attrs, _stub))
+    assert isinstance(complete(), SwitchQos)
+    missing = type("Missing", (), dict.fromkeys(attrs - {"get_rule_ports"}, _stub))
+    assert not isinstance(missing(), SwitchQos)
+
+
+def test_p5_docstrings() -> None:
+    from testprotocols.switch_qos import SwitchQos
+
+    rules = _doc(SwitchQos.set_rules)
+    for fragment in (
+        "replaces the list and the scope together",
+        "on the ports named and on no other",
+        "An empty port list with a non-empty rule list is a ``ValueError``",
+        "a port the switch does not have a ``KeyError``, both before any write",
+        "``set_rules([], ...)`` is accepted with any scope",
+        "acts as ``PortScope.ALL``",
+        '"Shared-object scope"',
+        "refuses a port list per value",
+        "the driver uses it",
+        "warns (``DeprecationWarning``)",
+        "``stacklevel=2`` from the member",
+        "nothing in ``testprotocols`` warns",
+        "the migrated call never warns",
+        "Deprecated: a call without *ports*",
+    ):
+        assert fragment in rules, fragment
+    failure = (
+        "A write rejected at any step raises naming the step; the driver puts nothing back. "
+        "The state is then the as-found rule list where the family commits atomically, "
+        "otherwise the steps applied before the rejection; the sentence covers the scope."
+    )
+    assert failure in rules
+    ports = _doc(SwitchQos.get_rule_ports)
+    assert "``[]`` when no rules are held" in ports
+    assert "always sends a call the member accepts" in ports
+    trust = _doc(SwitchQos.set_trust_mode)
+    assert "changes only the trust mode of the port; the rules' attachment does not follow it" in (
+        trust
+    )
+    docs = [_doc(SwitchQos)] + [_doc(getattr(SwitchQos, m)) for m in protocol_attrs(SwitchQos)]
+    assert all(docs) and "replaces the list and the scope together" in " ".join(docs)
+    for doc in docs:
+        assert "where the family's convention attaches them" not in doc

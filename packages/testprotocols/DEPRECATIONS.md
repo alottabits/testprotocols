@@ -161,6 +161,7 @@ The design records behind the current rows are in
 | `testprotocols.router:Router.get_link_health(wan_label)` | `uplink`; at removal `uplink` becomes required and `wan_label` goes | parameter | next release | next release + 6 months |
 | `UplinkSelectionSettings.default_uplink` (`""`: no primary) | `str \| None`, `None` no primary (announced) | field | next release | next release + 6 months |
 | `SdwanPolicyManager.get_default_uplink` return `str` (`""`: no primary) | `str \| None` (announced narrowing) | member | next release | next release + 6 months |
+| `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default `None`) | `ports` required, `PortScope \| list[str]` (narrows; at removal the default goes) | parameter | next release | next release + 6 months |
 
 **testoperations**
 

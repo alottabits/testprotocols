@@ -65,6 +65,7 @@ PROTOCOLS = [
             "get_dscp_cos_map",
             "set_rules",
             "get_rules",
+            "get_rule_ports",
         },
     ),
     (
