@@ -64,6 +64,7 @@ from testprotocols.models import (
     WifiRadioStats,
     WifiStation,
 )
+from testprotocols.models.sdwan_appliance import UplinkSelectionSettings
 
 # The origin/main FirewallRule fields only, with the port as released text.
 RELEASED_FIREWALL_RULE_KWARGS: dict[str, object] = {
@@ -130,6 +131,12 @@ RELEASED_APP_FLOW_KWARGS: dict[str, object] = {
     "bytes_received": 2,
 }
 
+RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS: dict[str, object] = {
+    "default_uplink": "wan1",
+    "load_balancing_enabled": True,
+    "active_active_vpn": False,
+}
+
 
 def _build[T](factory: Callable[..., T], kwargs: dict[str, object]) -> T:
     """*factory* called with *kwargs*, failing on any warning."""
@@ -173,6 +180,9 @@ def test_released_records_build_as_released() -> None:
 
     flow = _build(AppFlow, RELEASED_APP_FLOW_KWARGS)
     _stored_as_given(flow, RELEASED_APP_FLOW_KWARGS)
+
+    settings = _build(UplinkSelectionSettings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+    _stored_as_given(settings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
 
 
 def test_released_records_keep_released_positions() -> None:

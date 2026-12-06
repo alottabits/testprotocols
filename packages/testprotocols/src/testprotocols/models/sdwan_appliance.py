@@ -913,19 +913,37 @@ class UplinkSelectionRule:
 class UplinkSelectionSettings:
     """The scalar half of the uplink-selection surface (read-only snapshot).
 
-    The network-wide settings that frame the ordered rule list: which uplink
-    carries default-routed traffic, whether load balancing across uplinks is
-    on, and whether the overlay runs tunnels over all active uplinks
-    concurrently (``active_active_vpn`` — a prerequisite on some products for
-    performance-class steering to evaluate at all). Frozen: a captured
-    snapshot is a restore target, so it must not mutate after capture.
+    The network-wide settings that frame the ordered rule list: the designated
+    primary uplink, whether load balancing across uplinks is on, and whether the
+    overlay runs tunnels over all active uplinks concurrently (``active_active_vpn``
+    — a prerequisite on some products for performance-class steering to evaluate
+    at all). Frozen: a captured snapshot is a restore target, so it must not
+    mutate after capture.
 
-    ``default_uplink`` is the uplink name (``testprotocols.wan_uplinks``).
+    ``default_uplink`` is the uplink the family designates as primary, by the uplink name
+    (``testprotocols.wan_uplinks``). It carries all default-routed traffic that no
+    uplink-selection rule steers elsewhere only while ``load_balancing_enabled`` is not
+    ``True``; with load balancing on, default-routed traffic is shared and the primary keeps
+    its designation. ``""`` means the family holds no primary; a driver never names one by
+    position or by inference from a cost or priority.
+
+    ``load_balancing_enabled`` has one definition: default-routed internet traffic is shared
+    across more than one uplink. ``None`` where the family publishes no such setting; a
+    quantity of the overlay alone (a multipath limit) is not reported here.
+
+    ``active_active_vpn`` is the setting ``SdwanPolicyManager.set_active_active_vpn``
+    writes; ``None`` where the family has no such setting (its tunnels are concurrent, or
+    not, by design), never a constant.
+
+    Deprecated: ``""`` as "no primary" in *default_uplink*; the field becomes
+    ``str | None``, with ``None`` where the family holds no primary, and ``""`` means that
+    until then. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     default_uplink: str
-    load_balancing_enabled: bool
-    active_active_vpn: bool
+    load_balancing_enabled: bool | None
+    active_active_vpn: bool | None
 
 
 # --- Static routes ---

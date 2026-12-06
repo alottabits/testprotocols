@@ -389,6 +389,22 @@ their tags and PR history.
   Migration: a driver translates each label-keyed member through its uplink list and refuses a
   value it cannot translate one-to-one.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+- **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
+  `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
+  released positions. `load_balancing_enabled` has one definition: default-routed internet
+  traffic is shared across more than one uplink; a quantity of the overlay alone (a multipath
+  limit) is not reported here. `active_active_vpn` is the setting `set_active_active_vpn`
+  writes, never a constant. A type change of released fields with no deprecation period, under
+  the no-period exception (`docs/architecture/precise-types-design.md`): a reviewed family
+  reports no value for each, and a twin field would leave the released `bool` required and
+  still unfillable. Migration: a driver fills `None` where the family has no such setting.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink(uplink: str | None)`
+  — the parameter widens to `str | None` (released: `str`), effective at once:
+  `set_default_uplink(None)` removes the primary; a family that always holds one refuses `None`
+  per value. The first step of "widen, then narrow" for a value going in; nothing narrows
+  later. Migration: a driver accepts `None` or refuses it per value.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
 
 #### Added
 
@@ -842,9 +858,9 @@ their tags and PR history.
   reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
   with no reason implied (`state` says which), `None` where no role is known: the family
   publishes none, or the driver does not recognise the uplink's status word (the `state`
-  beside it reads `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is set with `state`,
-  per record; a driver never derives the state from another basis. Migration: see *Breaking for
-  driver authors*.
+  beside it reads `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is
+  set with `state`, per record; a driver never derives the state from another basis.
+  Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
 - **field** `testprotocols.models:UplinkStatus.transport` — `str | None = None`, after
   `state_basis`: the family's transport label or colour, `None` where it has none. Readable,
@@ -1154,6 +1170,17 @@ their tags and PR history.
   `set_uplink_translation`), the member refuses `masquerade=True` per value (maintainer
   decision 2026-12-06); no signature change. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+- **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`
+  and `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` — the
+  designated primary: the uplink the family designates as primary, which carries all
+  default-routed traffic that no uplink-selection rule steers elsewhere only while
+  `load_balancing_enabled` is not `True`; with load balancing on, default-routed traffic is
+  shared and the primary keeps its designation. This replaces the released sentence that the
+  default uplink "carries all default-routed traffic"; the names are kept (maintainer decision
+  2026-12-06). `""` means the family holds no primary; a driver never names one by position or
+  by inference from a cost or priority. Text only; the signatures are unchanged. Migration: a
+  driver that named a default by position, cost or priority reads `""`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
 
 #### Deprecated
 
@@ -1372,6 +1399,18 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`
+  (`""`: no primary) — deprecated. Replacement: `str | None`, `None` no primary (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotation does not change before it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` return
+  `str` (`""`: no primary) — deprecated. Replacement: `str | None` (announced narrowing).
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  return annotation does not change before it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1484,6 +1523,11 @@ their tags and PR history.
   that compared a member's uplink with a label compares it with `get_uplinks()` names, and
   reads a label from `UplinkStatus.transport`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+- **model** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings` — a reader handles
+  `None` in `load_balancing_enabled` and `active_active_vpn`, which reads "the family has no
+  such setting"; a restore passes `settings.default_uplink or None` to `set_default_uplink`
+  until removal.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
 
 ### testoperations
 

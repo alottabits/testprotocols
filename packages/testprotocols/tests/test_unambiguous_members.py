@@ -204,6 +204,7 @@ BOUND: list[tuple[str, str, str | None]] = [
     ("testprotocols.traffic_shaping", "TrafficShaping", "set_uplink_declared_capacity"),
     ("testprotocols.traffic_shaping", "TrafficShaping", "get_uplink_declared_capacities"),
     ("testprotocols.site_to_site_vpn", "SiteToSiteVpn", "get_vpn_path_metrics"),
+    ("testprotocols.models.wan_edge", "PathMetrics", None),
     ("testprotocols.models.sdwan_appliance", "VpnPeerStatus", None),
     ("testprotocols.models.sdwan_appliance", "UplinkSelectionRule", None),
     ("testprotocols.models.sdwan_appliance", "UplinkSelectionSettings", None),
@@ -231,6 +232,8 @@ def test_p3_the_rule_sentence() -> None:
         "the driver translates between that key and the uplink name",
         "a write is refused per value (``NotSupportedError`` naming the uplink and the label)",
         "a read raises ``NotSupportedError`` naming the label",
+        "and every member that takes or returns an uplink uses that name",
+        "so that a test tells an untranslatable label from a device failure",
     ):
         assert fragment in doc
 
@@ -295,3 +298,67 @@ def test_p3_link_health_period_signature() -> None:
         "Deprecated: *wan_label*",
     ):
         assert fragment in doc
+
+
+# --- P4: UplinkSelectionSettings and the default uplink ---
+
+
+def test_p4_settings_record() -> None:
+    from testprotocols.models.sdwan_appliance import UplinkSelectionSettings as home
+
+    assert _frozen(home)
+    assert _fields(home) == [
+        ("default_uplink", "str", M),
+        ("load_balancing_enabled", "bool | None", M),
+        ("active_active_vpn", "bool | None", M),
+    ]
+    named = home("wan1", True, False)
+    assert (named.default_uplink, named.load_balancing_enabled, named.active_active_vpn) == (
+        "wan1",
+        True,
+        False,
+    )
+    none = home("", None, None)
+    assert none.default_uplink == ""
+    assert none.load_balancing_enabled is None and none.active_active_vpn is None
+    doc = _doc(home)
+    for fragment in (
+        "the uplink the family designates as primary",
+        "only while ``load_balancing_enabled`` is not ``True``",
+        "a driver never names one by position or by inference from a cost or priority",
+        "default-routed internet traffic is shared across more than one uplink",
+        "a quantity of the overlay alone (a multipath limit) is not reported here",
+        "never a constant",
+    ):
+        assert fragment in doc
+
+
+def test_p4_default_uplink_members() -> None:
+    from testprotocols.sdwan_policy_manager import SdwanPolicyManager
+
+    read = inspect.signature(SdwanPolicyManager.get_default_uplink)
+    write = inspect.signature(SdwanPolicyManager.set_default_uplink)
+    assert read.return_annotation == "str"
+    assert list(write.parameters) == ["self", "uplink"]
+    uplink = write.parameters["uplink"]
+    assert uplink.annotation == "str | None"
+    assert uplink.default is inspect.Parameter.empty
+    get_doc = _doc(SdwanPolicyManager.get_default_uplink)
+    set_doc = _doc(SdwanPolicyManager.set_default_uplink)
+    for fragment in (
+        "the uplink the family designates as primary",
+        "only while ``load_balancing_enabled`` is not ``True``",
+        "a driver never names one by position or by inference from a cost or priority",
+    ):
+        assert fragment in get_doc
+    assert '``""``' in get_doc and "no single default" in get_doc
+    assert 'Deprecated: ``""`` as "no single default"' in get_doc
+    assert "the return type becomes ``str | None``" in get_doc
+    assert "``set_default_uplink(None)`` removes the primary" in set_doc
+    assert "a family that always holds one refuses ``None`` per value" in set_doc
+    # the released paragraph on a preference several uplinks share stays
+    assert "the other uplinks sharing it are moved below *uplink*" in set_doc
+    for doc in (get_doc, set_doc):
+        assert "The default uplink carries all default-routed traffic" not in doc
+    # positive control: the traffic share is stated, now against load balancing
+    assert "It carries all default-routed traffic that no uplink-selection rule" in get_doc

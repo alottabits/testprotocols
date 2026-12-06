@@ -117,9 +117,9 @@ class SiteToSiteVpn(Protocol):
         uplink (``PathMetrics.link_name`` repeats the key); aggregated over
         every overlay peer, or over the single peer named by *peer* (its
         testbed-level site name, as ``get_vpn_peers`` reports it). This is
-        the **tunnel** quantity — the path quality the
-        product's own overlay steering evaluates — not the underlay probe
-        metrics of ``Router.get_wan_path_metrics``.
+        the **tunnel** quantity — the path quality the product's own overlay
+        steering evaluates — not the underlay probe metrics of
+        ``Router.get_wan_path_metrics``.
 
         *timespan_s* is explicit because products report this as a windowed
         aggregate: the caller owns the freshness/staleness trade and sizes

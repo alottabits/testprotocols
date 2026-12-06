@@ -159,6 +159,8 @@ The design records behind the current rows are in
 | `LinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
 | `LinkHealthReport.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
 | `testprotocols.router:Router.get_link_health(wan_label)` | `uplink`; at removal `uplink` becomes required and `wan_label` goes | parameter | next release | next release + 6 months |
+| `UplinkSelectionSettings.default_uplink` (`""`: no primary) | `str \| None`, `None` no primary (announced) | field | next release | next release + 6 months |
+| `SdwanPolicyManager.get_default_uplink` return `str` (`""`: no primary) | `str \| None` (announced narrowing) | member | next release | next release + 6 months |
 
 **testoperations**
 

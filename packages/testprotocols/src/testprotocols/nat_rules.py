@@ -173,9 +173,8 @@ class NatRules(Protocol):
 
         For a device whose outbound source translation is a setting of each uplink. *uplink* is
         the uplink name (``testprotocols.wan_uplinks``), as ``get_uplink_translation`` reports
-        it. ``enabled=True`` sets
-        ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets
-        ``UplinkTranslationState.UNTRANSLATED``.
+        it. ``enabled=True`` sets ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False``
+        sets ``UplinkTranslationState.UNTRANSLATED``.
 
         Raises ``KeyError`` for an uplink the device does not hold, from the driver's own read,
         before any write. An uplink whose state is ``OTHER``, ``UNKNOWN`` or ``None`` is refused

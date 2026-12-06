@@ -92,21 +92,30 @@ class SdwanPolicyManager(Protocol):
     def get_default_uplink(self) -> str:
         """Return the name of the network's default (primary) uplink.
 
-        The default uplink carries all default-routed traffic that no
-        uplink-selection rule steers elsewhere — e.g. ``"wan1"``. Vendor
-        drivers map this to their primary-uplink notion. The name is the uplink name
-        (``testprotocols.wan_uplinks``).
+        It is the uplink the family designates as primary — e.g. ``"wan1"`` — by the uplink
+        name (``testprotocols.wan_uplinks``). It carries all default-routed traffic that no
+        uplink-selection rule steers elsewhere only while ``load_balancing_enabled`` is not
+        ``True`` (``get_uplink_selection_settings``); with load balancing on, default-routed
+        traffic is shared and the primary keeps its designation. ``""`` means no single
+        default: the family holds no primary, and a driver never names one by position or by
+        inference from a cost or priority.
+
+        Deprecated: ``""`` as "no single default"; the return type becomes ``str | None``,
+        with ``None`` where the family holds no primary, and ``""`` means that until then.
+        Removal not before the first release 6 months after the release that deprecates it.
         """
         ...
 
-    def set_default_uplink(self, uplink: str) -> None:
+    def set_default_uplink(self, uplink: str | None) -> None:
         """Set the network's default (primary) uplink to *uplink*, the uplink name
         (``testprotocols.wan_uplinks``).
 
-        Changes only which uplink carries default-routed traffic; the
-        ordered uplink-selection rules (``set_uplink_selection``) are left
-        untouched. Drivers reject names the product cannot express (e.g.
-        an uplink the appliance does not have) rather than approximating.
+        Changes only which uplink the family designates as primary; the ordered
+        uplink-selection rules (``set_uplink_selection``) are left untouched. Drivers reject
+        names the product cannot express (e.g. an uplink the appliance does not have) rather
+        than approximating. ``set_default_uplink(None)`` removes the primary; a family that
+        always holds one refuses ``None`` per value (``docs/archetypes/README.md``, "Per-value
+        refusal"). Paired reads: ``get_default_uplink`` and ``get_uplink_selection_settings``.
 
         Where the family's primary-uplink notion is a preference several uplinks can
         share, the other uplinks sharing it are moved below *uplink*, which ends their
