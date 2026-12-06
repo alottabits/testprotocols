@@ -982,6 +982,12 @@ of the other kind refuses a pair whole with `NotSupportedError`
 (`docs/proposals/2026-12-04-managed-router-scope.md`, Design delta
 (2026-12-05)). The paragraph above stands as written.
 
+**2026-12-06 — one writer covers both pairs.** By the maintainer's decision
+of 2026-12-06 (PR #115 review), outbound translation has one writer per
+device: on a device whose `NatRules` writes outbound translation, by either
+pair (`set_outbound_rules` or `set_uplink_translation`),
+`FirewallZones.set_zone_defaults` refuses `masquerade=True` per value.
+
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`
 precedent), and **both have an existing contract**:

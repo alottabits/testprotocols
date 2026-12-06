@@ -267,7 +267,8 @@ their tags and PR history.
   included, `None` where the device does not publish it), set one uplink at a time, an uplink
   whose state is `OTHER` or `None` refused per value before any write. A device of
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
-  writes outbound rules, `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value.
+  writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
+  `masquerade=True` per value.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
   all four.
@@ -1025,8 +1026,10 @@ their tags and PR history.
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; PR #112.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
-  docstring only: on a device whose `NatRules` writes outbound rules, the member refuses
-  `masquerade=True` per value; no signature change. Migration: none.
+  docstring only: outbound translation has one writer per device, so on a device whose
+  `NatRules` writes outbound translation, by either pair (`set_outbound_rules` or
+  `set_uplink_translation`), the member refuses `masquerade=True` per value (maintainer
+  decision 2026-12-06); no signature change. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
 
 #### Deprecated

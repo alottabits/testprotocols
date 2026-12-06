@@ -70,6 +70,19 @@ def test_p1_p2_members_and_the_one_writer_sentence() -> None:
     assert "refuses ``masquerade=True`` per value" in _doc(NatRules.set_outbound_rules)
     zone = _doc(FirewallZones.set_zone_defaults)
     assert "``NatRules``" in zone and "refuses ``masquerade=True`` per value" in zone
+    # Maintainer decision 2026-12-06 (PR #115 review, proposal C1): one writer covers both pairs.
+    either = (
+        "on a device whose ``NatRules`` writes outbound translation, by either pair"
+        " (``set_outbound_rules`` or ``set_uplink_translation``),"
+    )
+    for doc in (
+        _doc(NatRules.set_outbound_rules),
+        _doc(NatRules.set_uplink_translation),
+        zone,
+    ):
+        assert "Outbound translation has one writer per device" in doc
+        assert either in doc
+        assert "writes outbound rules," not in doc
     table = _doc(NatRules.get_translations)
     assert "``RuleProtocol.ANY`` is never reported" in table
     assert "whichever side opened the flow" in table

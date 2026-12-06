@@ -106,7 +106,9 @@ class NatRules(Protocol):
         no source NAT on its plane refuses both members, this one and ``get_outbound_rules``.
 
         Outbound translation has one writer per device: on a device whose ``NatRules`` writes
-        outbound rules, ``FirewallZones.set_zone_defaults`` refuses ``masquerade=True`` per value.
+        outbound translation, by either pair (``set_outbound_rules`` or
+        ``set_uplink_translation``), ``FirewallZones.set_zone_defaults`` refuses
+        ``masquerade=True`` per value.
 
         Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
 
@@ -188,6 +190,11 @@ class NatRules(Protocol):
         one and ``get_uplink_translation``, with ``NotSupportedError``, and carries
         ``set_outbound_rules`` / ``get_outbound_rules`` instead. A family with no source NAT on
         its plane refuses both members.
+
+        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
+        outbound translation, by either pair (``set_outbound_rules`` or
+        ``set_uplink_translation``), ``FirewallZones.set_zone_defaults`` refuses
+        ``masquerade=True`` per value.
         """
         ...
 
