@@ -987,6 +987,10 @@ of 2026-12-06 (PR #115 review), outbound translation has one writer per
 device: on a device whose `NatRules` writes outbound translation, by either
 pair (`set_outbound_rules` or `set_uplink_translation`),
 `FirewallZones.set_zone_defaults` refuses `masquerade=True` per value.
+By the maintainer's decision of the same day, `UplinkTranslationState`
+gains `UNKNOWN`, a translation word the driver does not recognise, never
+raised and never mapped to another state; `set_uplink_translation` refuses
+an uplink in that state per value, as for `OTHER`.
 
 ### ACL filtering vs. zone firewall — two shapes, both already modelled
 Two distinct concepts, kept separate (the `SwitchAcl`-vs-`FirewallZones`

@@ -29,12 +29,14 @@ class UplinkTranslationState(StrEnum):
 
     ``OWN_ADDRESS``: traffic leaving by the uplink is translated to the uplink's own address.
     ``UNTRANSLATED``: it leaves untranslated. ``OTHER``: it is translated another way (to a
-    pool or another address).
+    pool or another address). ``UNKNOWN``: the device printed a translation word the driver
+    does not recognise; it is reported, never raised and never mapped to another state.
     """
 
     OWN_ADDRESS = "own_address"  # translated to the uplink's own address
     UNTRANSLATED = "untranslated"  # leaves untranslated
     OTHER = "other"  # translated another way (to a pool or another address)
+    UNKNOWN = "unknown"  # a translation word the driver does not recognise
 
 
 @dataclass(frozen=True)
@@ -44,10 +46,7 @@ class UplinkTranslation:
     *uplink* is the WAN interface traffic leaves through, the key.
     *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
     ``None`` has one meaning: the device does not publish the translation state of this uplink.
-    A translation word the driver does not recognise is none of the three states and is not an
-    unpublished state, so it is never mapped to a state or to ``None``: the read raises for it,
-    as a read whose output does not parse fails (``docs/archetypes/README.md``, "Acknowledged
-    calls").
+    A translation word the driver does not recognise is ``UNKNOWN``, never ``None``.
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key

@@ -132,6 +132,7 @@ def test_p1_uplink_translation_state() -> None:
         ("OWN_ADDRESS", "own_address"),
         ("UNTRANSLATED", "untranslated"),
         ("OTHER", "other"),
+        ("UNKNOWN", "unknown"),
     ]
     for m in UplinkTranslationState:
         assert_str_value(m, m.value)
@@ -140,6 +141,8 @@ def test_p1_uplink_translation_state() -> None:
         "``OWN_ADDRESS``: traffic leaving by the uplink is translated to the uplink's own address",
         "``UNTRANSLATED``: it leaves untranslated",
         "``OTHER``: it is translated another way (to a pool or another address)",
+        "``UNKNOWN``: the device printed a translation word the driver does not recognise; it is"
+        " reported, never raised and never mapped to another state.",
     ):
         assert phrase in enum_doc, phrase
     none = (
@@ -147,19 +150,13 @@ def test_p1_uplink_translation_state() -> None:
         " uplink."
     )
     assert none in _doc(UplinkTranslation)
-    # PR #115 review note N2: an unrecognised word is neither a state nor "not published".
-    unrecognised = (
-        "A translation word the driver does not recognise is none of the three states and is"
-        " not an unpublished state, so it is never mapped to a state or to ``None``: the read"
-        " raises for it, as a read whose output does not parse fails"
-        ' (``docs/archetypes/README.md``, "Acknowledged calls").'
-    )
-    assert unrecognised in _doc(UplinkTranslation)
+    # Maintainer decision 2026-12-06 (PR #115 review note N2): an unrecognised word is UNKNOWN.
+    assert "the read raises for it" not in _doc(UplinkTranslation)
     read = _doc(NatRules.get_uplink_translation)
     for phrase in (
         none,
         "Every uplink the device holds is listed, each with its state: an uplink whose state is"
-        " ``OTHER`` or ``None`` does not make the read raise and is never left out.",
+        " ``OTHER``, ``UNKNOWN`` or ``None`` does not make the read raise and is never left out.",
     ):
         assert phrase in read, phrase
     assert "raises rather than being left out" not in read
@@ -167,7 +164,7 @@ def test_p1_uplink_translation_state() -> None:
     for phrase in (
         "``enabled=True`` sets ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets"
         " ``UplinkTranslationState.UNTRANSLATED``.",
-        "An uplink whose state is ``OTHER`` or ``None`` is refused per value"
+        "An uplink whose state is ``OTHER``, ``UNKNOWN`` or ``None`` is refused per value"
         " (``NotSupportedError``) before any write, naming the state: the member cannot restore"
         " what it would replace, and cannot confirm a write it cannot read.",
     ):

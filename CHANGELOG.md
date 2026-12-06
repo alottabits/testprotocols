@@ -265,7 +265,8 @@ their tags and PR history.
   source translation is a setting of each uplink, one `UplinkTranslation` per uplink (every
   uplink the device holds listed with its `UplinkTranslationState`, a default the device holds
   included, `None` where the device does not publish it), set one uplink at a time, an uplink
-  whose state is `OTHER` or `None` refused per value before any write. A device of
+  whose state is `OTHER`, `UNKNOWN` (a translation word the driver does not recognise) or
+  `None` refused per value before any write. A device of
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
@@ -544,8 +545,8 @@ their tags and PR history.
   defined in the new module `testprotocols.models.router`: an outbound source-NAT rule
   (`uplink`, `source_cidrs`, `translated_address`), the outbound source translation of one
   uplink (`uplink`, `state: UplinkTranslationState | None`, with the enum
-  `UplinkTranslationState`: `OWN_ADDRESS`, `UNTRANSLATED`, `OTHER`; `None`: the device does
-  not publish it) and one active translation (`protocol`, `inside_address`,
+  `UplinkTranslationState`: `OWN_ADDRESS`, `UNTRANSLATED`, `OTHER`, `UNKNOWN` for a word the
+  driver does not recognise; `None`: the device does not publish it) and one active translation (`protocol`, `inside_address`,
   `inside_port`, `translated_address`, `translated_port`, `destination_address`,
   `destination_port`), all frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; PR #115.

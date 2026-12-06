@@ -157,8 +157,8 @@ class NatRules(Protocol):
         ``state`` is how traffic leaving by that uplink is translated (``UplinkTranslationState``),
         a default the device holds included. ``None`` has one meaning: the device does not
         publish the translation state of this uplink. Every uplink the device holds is listed,
-        each with its state: an uplink whose state is ``OTHER`` or ``None`` does not make the read
-        raise and is never left out.
+        each with its state: an uplink whose state is ``OTHER``, ``UNKNOWN`` or ``None`` does not
+        make the read raise and is never left out.
 
         A device whose outbound source translation is a table of rules refuses both members, this
         one and ``set_uplink_translation``, with ``NotSupportedError``, and carries
@@ -176,11 +176,11 @@ class NatRules(Protocol):
         ``UplinkTranslationState.UNTRANSLATED``.
 
         Raises ``KeyError`` for an uplink the device does not hold, from the driver's own read,
-        before any write. An uplink whose state is ``OTHER`` or ``None`` is refused per value
-        (``NotSupportedError``) before any write, naming the state: the member cannot restore
-        what it would replace, and cannot confirm a write it cannot read. A device that cannot
-        turn translation off on *uplink* refuses ``enabled=False`` per value before any write.
-        Writing the state the uplink already reports sends no write.
+        before any write. An uplink whose state is ``OTHER``, ``UNKNOWN`` or ``None`` is refused
+        per value (``NotSupportedError``) before any write, naming the state: the member cannot
+        restore what it would replace, and cannot confirm a write it cannot read. A device that
+        cannot turn translation off on *uplink* refuses ``enabled=False`` per value before any
+        write. Writing the state the uplink already reports sends no write.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found translation of *uplink* where the family commits atomically, otherwise

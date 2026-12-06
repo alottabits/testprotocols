@@ -1138,7 +1138,7 @@ record (2026-10-24)", findings).
   for a device whose outbound source translation is a table of rules, and as
   `NatRules.get_uplink_translation` / `set_uplink_translation` over `UplinkTranslation`
   (`uplink`, the key; `state`, an `UplinkTranslationState` of `OWN_ADDRESS`, `UNTRANSLATED`
-  or `OTHER`, `None` where the device does not publish it) for a device whose outbound source translation is a setting
+  `OTHER` or `UNKNOWN`, `None` where the device does not publish it) for a device whose outbound source translation is a setting
   of each uplink; a device of the other kind refuses a pair whole (maintainer decision
   2026-12-05, the proposal's Design delta (2026-12-05)). The one home is `NatRules`: on a
   device whose `NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses
