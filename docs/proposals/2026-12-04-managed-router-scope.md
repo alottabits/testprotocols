@@ -1583,6 +1583,11 @@ and the waiver notes in the Outcome table's last column (2026-12-06).
 Records only, no signature or model change: the implementation PR also adds caller-error
 (`ValueError`) and `KeyError` sentences to members of P12 and P13, under the driver-facing
 rules of `docs/archetypes/README.md`.
+Adopted 2026-12-05 (maintainer decision): the driver-facing rule "Read and write reach"
+(`docs/archetypes/README.md`), a paired read and write reach the same parameters. It binds
+the members the release that adds it adds and the members not yet released; a released
+member is brought under it by the released-members proposal announced in PR #115, and until
+then keeps the behaviour its docstring states.
 
 | Item | Change | Outcome | Date |
 | --- | --- | --- | --- |
@@ -1615,7 +1620,9 @@ stub in all four. `FirewallZones` (released): unchanged from P1, one docstring s
 
 **What stands.** P1's Need, Mechanism, Placement, Neutrality evidence and Verification
 (`get_outbound_rules` is the paired read of `set_outbound_rules`; `get_uplink_translation`
-is the paired read of `set_uplink_translation`), the one-writer sentence and C1.
+is the paired read of `set_uplink_translation`), the one-writer sentence and C1. The
+one-writer sentence is widened to both pairs on 2026-12-06 (managed-router design §6,
+"2026-12-06 — one writer covers both pairs").
 
 **Why (P3, P4).** Devices print the up time of an OSPF neighbour or a BGP peer for different
 spans: some from the established state, some from an earlier stage, some without saying. The

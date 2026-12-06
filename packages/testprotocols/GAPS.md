@@ -1141,8 +1141,8 @@ record (2026-10-24)", findings).
   `OTHER` or `UNKNOWN`, `None` where the device does not publish it) for a device whose outbound source translation is a setting
   of each uplink; a device of the other kind refuses a pair whole (maintainer decision
   2026-12-05, the proposal's Design delta (2026-12-05)). The one home is `NatRules`: on a
-  device whose `NatRules` writes outbound rules, `FirewallZones.set_zone_defaults` refuses
-  `masquerade=True` per value. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
+  device whose `NatRules` writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
+  `masquerade=True` per value (widened 2026-12-06, PR #115 review; managed-router design §6). Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`,
   P1.
 
 - **2026-12-04 — NAT translation read** (deferred 2026-12-04, from the per-class shaping
