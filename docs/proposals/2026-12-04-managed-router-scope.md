@@ -1309,17 +1309,17 @@ Every item above is revised in place. The maintainer agreed the resolutions on 2
 | --- | --- | --- | --- |
 | P1 | accepted with conditions | 2026-12-04 | C7 |
 | P2 | accepted with conditions | 2026-12-04 | C7 |
-| P3 | accepted with conditions | 2026-12-04 | C7; the item's device check |
+| P3 | accepted with conditions | 2026-12-04 | C7; the item's device check. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P4 | accepted with conditions | 2026-12-04 | C7 |
-| P5 | accepted with conditions | 2026-12-04 | C7; the item's device check |
-| P6 | accepted with conditions | 2026-12-04 | C7 |
-| P7 | accepted with conditions | 2026-12-04 | C7 |
-| P8 | accepted with conditions | 2026-12-04 | C7 |
+| P5 | accepted with conditions | 2026-12-04 | C7; the item's device check. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P6 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P7 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
+| P8 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P9 | accepted with conditions | 2026-12-04 | C7 |
 | P10 | accepted with conditions | 2026-12-04 | C7 |
 | P11 | accepted | 2026-12-04 | none |
 | P12 | accepted with conditions | 2026-12-04 | C3 (the `lossy:` line), C7 |
-| P13 | accepted with conditions | 2026-12-04 | C7 |
+| P13 | accepted with conditions | 2026-12-04 | C7. Waived in part, 2026-12-06: see Design delta (2026-12-05), "Maintainer waiver (2026-12-06), PR #115". |
 | P14 | accepted with conditions | 2026-12-04 | C7 |
 | P15 | accepted with conditions | 2026-12-04 | C7 |
 | P16 | accepted with conditions | 2026-12-04 | C7 |
@@ -1578,7 +1578,8 @@ Two imprecisions, both notes:
 A reshape at the implementation PR (#115), recorded per `docs/proposals/README.md` ("After
 the review"). It changes the signatures and models of P1, P3, P4, P7, P9, P10, P12 and P20
 only; no other item changes, and the sections above stand as records and are not edited, except the
-dated pointers to this section under P1, P3, P4, P7, P9, P10, P12 and P20 and under Outcome.
+dated pointers to this section under P1, P3, P4, P7, P9, P10, P12 and P20 and under Outcome,
+and the waiver notes in the Outcome table's last column (2026-12-06).
 Records only, no signature or model change: the implementation PR also adds caller-error
 (`ValueError`) and `KeyError` sentences to members of P12 and P13, under the driver-facing
 rules of `docs/archetypes/README.md`.
@@ -1722,3 +1723,18 @@ one writer, `RoutedInterfaces.set_interface` (2026-12-05).
 **What stands (P20).** The Need, Mechanism, Placement, Neutrality evidence and
 Verification; `WanSession`'s split from `WanConnection`, both signatures and
 `WanConnectionState`.
+
+**Maintainer waiver (2026-12-06), PR #115.** The maintainer relaxes these bindings of the
+Outcome for this `feat:` PR; every other binding stands. Each waived refusal stays a refusal
+(`NotSupportedError`) until the evidence named arrives, and lifting it is a driver change, not a
+contract change.
+
+| Item | Binding | Waiver |
+| --- | --- | --- |
+| P3 | The item's device check: the first recorded device output of the family whose OSPF neighbour read is partly documented | Waived; that family refuses `Ospf.get_ospf_neighbors` until an output is recorded. |
+| P5 | The item's device check of the `size` conversion | Waived; the conversion stays an `inferred:` line. |
+| P13 | C7's cited absence for a refusal that rests on a document not reached: `FlowExport.set_flow_export` and `get_flow_export` on one router family | Waived; both stay refused pending the document. |
+| P3 | The same, on one L3-switch column: the OSPF neighbour read | Waived; it stays refused pending the document. |
+| P8 | The same, on that column: `GatewayRedundancy.get_group_status` | Waived; it stays refused pending the document. |
+| P7 | The same, on that column: a non-`None` `StaticRoute.vrf` | Waived; it stays refused per value pending the document. |
+| P6 | The same, on that column: a non-empty `RoutedInterface.secondary_addresses` | Waived; it stays refused per value pending the document. |
