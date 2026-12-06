@@ -16,7 +16,7 @@ carries the six findings that change members released in 0.13.0 (P1 to P6), thre
 that bring released members under the public rules the sweep produced (P7 to P9), and one that
 gives the result-only state enums new in 0.14.0 their cannot-tell member before the release
 (P10). The maintainer has decided every item (2026-12-06, two walk-throughs); what is left is
-the open point and the device checks at the end. The other findings on records new in 0.14.0
+the device checks at the end. The other findings on records new in 0.14.0
 were handled in the managed-router scope work (PR #115) and are not repeated here.
 
 The items apply the maintainer's rules of 2026-12-05:
@@ -646,8 +646,9 @@ class HomeDetails:
 `verify_home` fills `peers` with every record, in the order read, unchanged. `peers_reachable`
 keeps its released meaning: every record reads `VpnPeerState.REACHABLE`, and an empty list
 (no overlay) reads `False`. `peer_states` is deprecated: during the period it holds, for each
-peer name, the state its records share; what it holds for a name whose records differ is the
-open point below. The released `details` dict of `HomeVerification` (deprecated in 0.13.0, kept
+peer name, the state its records share; a name whose records differ is left out of the
+mapping, and the docstring says so, so that the mapping never states a state no record has
+(maintainer decision of 2026-12-06). The released `details` dict of `HomeVerification` (deprecated in 0.13.0, kept
 readable by `testoperations._released.ReleasedMapping`) is built from `peer_states` as before,
 so its keys are unchanged. Reading a field never warns (`_released`); the deprecation is
 stated in the docstring and the register. At removal `peer_states` goes and `peers` stays.
@@ -1209,19 +1210,20 @@ Second walk-through, the same day:
     the two-vendor rule goes; `UNKNOWN` = the origin is not known. Fallback: if the enum grows
     out of hand, the field becomes plain text later.
 13. **P10**: the result-only state enums new in 0.14.0 gain `UNKNOWN` before the release.
+14. **P6, `HomeDetails.peer_states` during the period**: a peer name whose records differ is
+    left out of the mapping; no state is derived for it and it is not mapped to `UNKNOWN`. The
+    released `details` dict follows.
+15. **P9, the names**: `SUBSCRIBER` and `CELLULAR` are accepted as proposed, and `EIGRP` is
+    admitted under its protocol's own name though one vendor's families print it. **P8**: the
+    administrative stop is evidenced for two families; for the others `admin_stopped` reads
+    `None` until the device check is made.
 
 The `DeviceHealthWhiteBox` class-docstring sentence stays listed for the `feat:` PR (Release
 and migration).
 
 ## Open points for the maintainer
 
-1. **P6, `HomeDetails.peer_states` during the period.** A peer name whose records all show one
-   state maps to it. For a name whose records differ: (a) the name is left out of the mapping,
-   and the docstring says so, so the mapping never states a state no record has; (b) the name
-   maps to `VpnPeerState.UNREACHABLE` where any record does, else to the state of the first
-   record, which is a derived state; (c) the name maps to `VpnPeerState.UNKNOWN`, which the
-   cannot-tell rule forbids (the records do tell). Recommended: (a). The released `details` dict
-   follows the choice.
+None. What remains unverified is a device check, listed below.
 
 ## Device checks
 
