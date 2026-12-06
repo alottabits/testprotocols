@@ -863,8 +863,11 @@ their tags and PR history.
   that would overwrite or remove it is refused per value before any write); `set(get())` sends
   no write, a replace-style write replaces only reported objects, and who created an object
   plays no part unless a member defines ownership by a mark. Each driver states its neutral
-  parameters per member in a `lossy:` line. Text only; no signature changes. The maintainer's
-  decision of 2026-12-05, no proposal item id; PR #115.
+  parameters per member in a `lossy:` line. The rule binds the members this release adds and the
+  unreleased ones, whose drivers follow it; released members are brought under it by the
+  released-members proposal announced in PR #115, not by this change. No signature changes. The
+  maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
+  in the body of PR #115), no proposal item id; PR #115.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
   `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,

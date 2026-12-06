@@ -1517,3 +1517,23 @@ def test_router_core_and_tiers() -> None:
     ppp = _doc(r.PppRouterDevice)
     assert "No session configuration on the router" in ppp
     assert "the PPP-negotiated interface" in ppp
+
+
+def test_reach_rule_states_whom_it_binds() -> None:
+    """Maintainer decision 2026-12-06 (PR #115 review, proposal C3)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    readme = " ".join((root / "docs" / "archetypes" / "README.md").read_text("utf-8").split())
+    for phrase in (
+        "**Whom the rule binds.** It binds the members the release that adds it adds and the"
+        " members not yet released.",
+        "A released member is brought under it by the released-members proposal announced in"
+        " PR #115, not by this rule; until then it keeps the behaviour its docstring states.",
+    ):
+        assert phrase in readme, phrase
+    changelog = " ".join((root / "CHANGELOG.md").read_text("utf-8").split())
+    start = changelog.index("**behaviour** the driver-facing rule `Read and write reach`")
+    row = changelog[start : changelog.index("- **", start + 5)]
+    assert "Text only; no signature changes." not in row
+    assert "released members are brought under it by the released-members proposal" in row

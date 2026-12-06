@@ -364,6 +364,14 @@ Design delta (2026-12-03) (e) measured.
   ownership by a mark the driver writes. The driver states per member,
   in a `lossy:` line, which unreported parameters it treats as neutral.
 
+  **Whom the rule binds.** It binds the members the release that adds it
+  adds and the members not yet released. A released member is brought
+  under it by the released-members proposal announced in PR #115, not by
+  this rule; until then it keeps the behaviour its docstring states. The
+  maintainer's decision of 2026-12-05, recorded in the Design delta of that
+  date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
+  body of PR #115.
+
 ## What the archetype reviewer asks
 
 The reviewer answers one set per stage, in order, with the response format and
