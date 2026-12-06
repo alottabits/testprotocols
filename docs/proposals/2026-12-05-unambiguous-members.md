@@ -12,9 +12,11 @@
 A cross-archetype sweep of the contracts against the reference drivers (2026-12-05, before
 the 0.14.0 release) looked for members that hold a different meaning on different device
 groups, where a test passes on one group and is silently wrong on another. This proposal
-carries the six findings that change members released in 0.13.0. The maintainer has decided
-each of them; the findings on records new in 0.14.0 are handled in the managed-router scope
-work and are not repeated here.
+carries the six findings that change members released in 0.13.0 (P1 to P6), and two items
+that bring released members under the public rules the sweep produced (P7, P8). The
+maintainer has decided P1 to P6; P7 and P8 leave their choices open where noted. The findings
+on records new in 0.14.0 were handled in the managed-router scope work (PR #115) and are not
+repeated here.
 
 The items apply the maintainer's rules of 2026-12-05:
 
@@ -24,14 +26,24 @@ The items apply the maintainer's rules of 2026-12-05:
 > caller can choose, tag what the device fixes; identity is the device's own key with every
 > part that makes it unique; nothing invented, derived or summed by a driver.
 
-| Item | Member | Released in 0.13.0 | Mechanism |
-| --- | --- | --- | --- |
-| P1 | `TrafficShaping` uplink bandwidth: a limit, and a new declared-capacity pair | `set_uplink_bandwidth`, `get_uplink_bandwidth` | extend |
-| P2 | `UplinkState` / `UplinkStatus`: usability only, the role and the basis beside it | both | deprecate |
-| P3 | the uplink name, one identity in every member; `UplinkStatus.transport`; `Router.get_link_health(uplink)` | every member named | deprecate |
-| P4 | `UplinkSelectionSettings` and the default uplink: values that carry their meaning | the record, `get_default_uplink`, `set_default_uplink` | deprecate |
-| P5 | `SwitchQos.set_rules`: a required port scope; `set_trust_mode` sets trust only | `set_rules`, `set_trust_mode` | extend |
-| P6 | VPN peer identity: one name per site, one record per peer and local uplink | `VpnPeerStatus`, `VpnHub`, `get_vpn_path_metrics` | driver-only |
+They are public as question 12, "Unambiguous members", of `docs/proposals/README.md`, with its
+four checks (One meaning, Values carry their meaning, Ask or tag, Identity), the driver-facing
+rules "Read and write reach", "Unrecognised word" and "Nothing derived" of
+`docs/archetypes/README.md`, and "The cannot-tell member" of
+`docs/architecture/precise-types-design.md`. Question 12 makes a defect in a released member
+a note and its correction a rung-5 change; this proposal is that correction, and each item
+names the check it rests on.
+
+| Item | Member | Released in 0.13.0 | Question 12 check | Mechanism |
+| --- | --- | --- | --- | --- |
+| P1 | `TrafficShaping` uplink bandwidth: a limit, and a new declared-capacity pair | `set_uplink_bandwidth`, `get_uplink_bandwidth` | One meaning | extend |
+| P2 | `UplinkState` / `UplinkStatus`: usability only, the role and the basis beside it | both | Values carry their meaning; Ask or tag | deprecate |
+| P3 | the uplink name, one identity in every member; `UplinkStatus.transport`; `Router.get_link_health(uplink)` | every member named | Identity | deprecate |
+| P4 | `UplinkSelectionSettings` and the default uplink: values that carry their meaning | the record, `get_default_uplink`, `set_default_uplink` | Values carry their meaning | deprecate |
+| P5 | `SwitchQos.set_rules`: a required port scope; `set_trust_mode` sets trust only | `set_rules`, `set_trust_mode` | Ask or tag; One meaning | extend |
+| P6 | VPN peer identity: one name per site, one record per peer and local uplink | `VpnPeerStatus`, `VpnHub`, `get_vpn_path_metrics` | Identity | driver-only |
+| P7 | released paired reads and writes under "Read and write reach" | the pairs listed in the item | One meaning (the rule) | driver-only |
+| P8 | the `UNKNOWN` members of released result enums, `BgpSessionState.UNKNOWN` first | `BgpSessionState`, `VpnPeerState`, `UplinkState`, `StpMode`, `RouteOrigin` | Values carry their meaning | driver-only |
 
 Release status is read from the tag `v0.13.0`. Several members these items touch are new
 since then (`get_uplink_limits`, `BandwidthLimit`, `SwitchQos.get_trust_mode`,
@@ -197,14 +209,17 @@ carries traffic now. `DEGRADED`: it forwards but is impaired, and nothing else. 
 it is coming up and does not forward yet. `DOWN` and `NOT_CONNECTED` keep their meanings.
 `UNKNOWN`: the driver cannot say whether the uplink is usable, because the product says it
 cannot determine it or because the product printed a word the driver does not map; an
-unrecognised word reads `UNKNOWN` and never fails the list. `carrying_traffic` is the role:
+unrecognised word reads `UNKNOWN` and never fails the list (`docs/archetypes/README.md`,
+"Unrecognised word"; `UNKNOWN` is a cannot-tell member, never an `OTHER`).
+`carrying_traffic` is the role:
 `True` where the family reports the uplink as carrying traffic, `False` where it reports it
 held in reserve, `None` where the family publishes no role. `state_basis` is set with `state`
 and says what the state reflects; a driver never derives the state from another basis.
 `CONTROL_CONNECTION` is the state of the uplink's control session to its controller, not a
 check of the data path; `COMPOSITE` is strictly a status the family mixes from inputs it does
-not separate. The field defaults to the enum value `UNSTATED`, as the CPU scope and probe span
-tags of this cycle do: a driver not yet updated leaves it, which is true of it.
+not separate. The field defaults to the enum value `UNSTATED`, as the result tags of this
+cycle do (`CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`): a driver not yet updated leaves it,
+which is true of it.
 
 **Mechanism**: deprecate
 `STANDBY` is a member with one released meaning that the new shape moves to a field; it stays
@@ -603,11 +618,163 @@ selects by `(name, uplink)`.
 **Verification**: read-only, apart from `reset_tunnel`, a lever confirmed by the `uptime_seconds`
 of each `(name, uplink)` record of the peer restarting, or by a capture of the new key exchange.
 
+### P7 — rule: released paired reads and writes under "Read and write reach"
+
+**Item**: `P7`, capability protocol (docstrings of released write members of the capabilities
+the four reference archetypes compose: the SD-WAN appliance, the L2 and L3 switches, the
+managed router and the CPE gateway): a docstring rule, no signature change.
+
+**Need**: "Read and write reach" (`docs/archetypes/README.md`) binds the members 0.14.0 adds and
+the members not yet released; a released member keeps the behaviour its docstring states
+until this proposal brings it under the rule ("Whom the rule binds"). Several released
+docstrings state or permit what the rule forbids: a write that resets parameters its read
+does not report ("create or replace"; a configuration "replaced whole"), a replace that
+removes objects its read does not report (a rule list replaced "wholesale"), and ownership by
+the creator ("testbed-owned").
+
+*How a test is misled today.* A test reads a routed interface, changes its address and writes
+the record back; on a family that can only recreate the interface, the write also resets a
+parameter the record does not hold, which no read shows. A test that writes back the rule list
+it read (`set(get())`) removes the rules the read left out because they carry a condition the
+record cannot state.
+
+**Proposed design**: each pair below gets the rule by name in its write's docstring
+(`docs/archetypes/README.md`, "Read and write reach"), and the contrary sentence is removed. The
+pairs were swept from the released members (tag `v0.13.0`) of every capability the four
+archetypes compose; the deprecated `SwitchAcl` is left out (its successor `AccessLists` is new
+in 0.14.0 and already bound).
+
+| Pair (released) | Released docstring | Change | Breaking for driver authors |
+| --- | --- | --- | --- |
+| `ApplianceVlans.set_vlan` / `get_vlan`; `GatewayRedundancy.set_group` / `get_group`; `InterfaceDhcp.set_interface_dhcp` / `get_interface_dhcp`; `LinkAggregation.set_group` / `list_groups`; `RoutedInterfaces.set_interface` / `get_interface`; `SwitchPorts.set_port` / `get_port` | "Create or replace" the object: permits a recreate that resets what the record does not hold | "Create the object, or update in place the parameters the record holds"; every other parameter keeps its value; a family that can only recreate carries the other values across or refuses | yes, a narrowing effective at once |
+| `PortSecurity.set_access_policy` / `get_access_policy`; `StormControl.set_config` / `get_config`; `SpanningTree.set_port_config` / `get_port_config` | "Apply" the record: says nothing of the parameters it does not hold | as above | yes, for a driver that resets them |
+| `Bgp.set_bgp_config` / `get_bgp_config` (`BgpConfig`, "read and replaced whole"); `Ospf.set_ospf_config` / `get_ospf_config`; `SiteToSiteVpn.set_vpn_config` / `get_vpn_config` ("replaces the previous state whole") | a configuration replaced whole: permits resetting a neighbour's, area's or hub's unreported parameters, and removing objects the read leaves out | the reported fields are written; an object in the record is created or updated in place, one absent is removed only if the read reports it; unreported parameters keep their values | yes |
+| `L3Firewall.set_outbound_rules`, `set_inbound_rules`, `set_vpn_rules` ("wholesale"); `L7Firewall.set_rules`; `NatRules.set_one_to_one_rules`, `set_one_to_many_rules`, `set_port_forwarding_rules` (released on `ApplianceNat`); `TrafficShaping.set_shaping_rules`; `SdwanPolicyManager.set_uplink_selection`; `ContentFiltering.set_blocked_categories`, `set_url_rules`; `NtpConfig.set_ntp_servers` (each with its `get_`) | a list replaced whole: permits removing entries its read does not report (a category outside `ContentCategory`, a rule with a condition the record cannot state) | replaces and removes only what its read reports; an unreported entry is left alone, and a write that would have to remove it is refused per value | yes |
+| `SyslogConfig.set_syslog_servers` / `get_syslog_servers` | released "replace the list"; this cycle added that the write "also removes a held destination that receives no messages (the one `get_syslog_servers` does not report)" | the added sentence is withdrawn: such a destination is left alone, as above | yes (the sentence is unreleased; the member is released) |
+| `StaticRoutes` / `StaticRoute` (class docstrings: "testbed-managed static routes", "A testbed-owned static route") | ownership by creator | "the static routes the device holds": every static route the record describes is listed and managed, whoever created it | yes, for a driver that lists or removes only its own routes |
+| `SwitchQos.set_rules` / `get_rules` | the attachment sentence of this cycle | brought under the rule by P5 | (P5) |
+
+The pairs that already conform, one line each:
+
+- `FirewallZones`: `set_zone_defaults` changes only the fields passed; the zone membership
+  members add or remove one member; `set_forwarding` writes one pair's action.
+- `Firewall` (the CPE gateway): port mappings are added, enabled and removed one by one;
+  `set_dmz_host` writes one value its read reports.
+- `SdwanPolicyManager.set_default_uplink` and `set_active_active_vpn` leave the rest
+  untouched; `get_sla_policies` reports policies whoever created them.
+- `SiteToSiteVpn.set_vpn_exclusions` leaves the exclusion kinds outside the contract unchanged.
+- `TrafficShaping.set_uplink_bandwidth` and `set_global_client_bandwidth` write one
+  direction's limit each.
+- `SwitchQos.set_dscp_cos_map`: its read reports every key, so the replace stays in reach;
+  `set_trust_mode` writes one port's mode (P5 decouples it).
+- `SwitchVlans.create_vlan`, `ThreatPrevention.set_intrusion` and `set_malware`, `PortPoe`,
+  `SpanningTree.set_mode` and `set_bridge_priority`, and the per-setting members of
+  `WifiRadio`, `WifiBss`, `WifiTransitions`, `WifiOnboarding` and `WifiMesh`: each writes one
+  value; the object members (`create_bss`, `delete_bss`, the ACL entries) act on one object.
+- the removals (`ApplianceVlans.delete_vlan`, `SwitchVlans.delete_vlan`,
+  `LinkAggregation.remove_group`, `FirewallZones.delete_zone`,
+  `StaticRoutes.remove_static_route`, `Firewall.remove_port_mapping`, `WifiBss.delete_bss`,
+  `SdwanPolicyManager.remove_policy`, `remove_sla_policy`) remove one reported object whole.
+
+A write with no paired read (`FirstHopSecurity`'s four writes, several single-setting writes)
+is a question 8 matter, outside this rule.
+
+**Mechanism**: driver-only
+No signature or field changes: each write's docstring cites the rule and loses its contrary
+sentence. It narrows what released drivers may do, recorded as a narrowing effective at once,
+as P6.
+
+**Placement**: promote (maintainer change) — the modules of the members listed.
+
+**Affected**: the archetypes listed in Item, through the members in the table. The drivers of
+families that recreate an object rather than update it, or that hold parameters the records
+do not report, carry the other values across or refuse, and state in a `lossy:` line which
+unreported parameters they treat as neutral. How many reference drivers change per pair is
+counted from the reference corpus at the `feat:` PR.
+
+**Neutrality evidence**: the rule is family-neutral and changes no shape; which families
+recreate rather than update, and which hold parameters a record does not report, is recorded
+per driver in its `lossy:` lines under the rule, with the cited source.
+
+**Migration**: old shape — "create or replace", "replaced whole", "wholesale", "testbed-owned";
+new shape — the write reaches what its read reports, nothing else. *Breaking for driver
+authors*, effective at once, the signatures unchanged: a driver updates in place, carries
+unreported values across or refuses per value, leaves unreported objects alone, and manages
+objects whoever created them. A test that relied on a write clearing what the read does not
+show clears it by a member that reports it, or not at all.
+
+**Verification**: each write's paired read is named in the table; `set(get())` sends no write.
+
+### P8 — model: the cannot-tell `UNKNOWN` of released result enums
+
+**Item**: `P8`, model (`BgpSessionState`, `VpnPeerState`, `UplinkState`, `StpMode`,
+`RouteOrigin`, released).
+
+**Need**: "The cannot-tell member" (`docs/architecture/precise-types-design.md`) gives
+`UNKNOWN` one meaning: the driver cannot tell which of the enum's values applies. It is never
+the name for a state the device reports and the enum lacks, which would make it an `OTHER`.
+The released `BgpSessionState` docstring says "`UNKNOWN` absorbs vendor representations that do
+not map to an FSM state": that reads as an `OTHER`, a home for real states (a session stopped
+administratively, a session being cleared or removed) beside the cannot-tell case.
+
+*How a test is misled today.* "The session is not established and not failing, so it is shut"
+cannot be asserted: an administratively stopped session reads `IDLE` on one family and
+`UNKNOWN` on another, and `UNKNOWN` also means "an unmapped word".
+
+**Proposed design**: the docstrings, no member added or removed.
+
+- `BgpSessionState.UNKNOWN`: "the driver cannot tell which FSM state applies: the device
+  printed a state word the driver's mapping does not hold, or says it cannot tell"
+  (`docs/archetypes/README.md`, "Unrecognised word"). The released sentence goes. What a
+  family's non-FSM words become is an open point below.
+- `VpnPeerState.UNKNOWN`: no released sentence; it gains the same meaning ("the driver cannot
+  tell whether the peer is reachable"). Conforms in use.
+- `UplinkState.UNKNOWN`: conforms (the precedent the design names); P2 states it.
+- `StpMode.UNKNOWN`: conforms ("a mode the driver cannot classify").
+- `RouteOrigin.UNKNOWN`: does not conform. It is "the back-compat default for callers that do
+  not classify the route", the default of `RouteEntry.origin`, and by silence also where the
+  driver cannot classify. Both are "the origin is not known" and could stand as one meaning;
+  but an origin a family prints that the enum does not name (the admission rule asks for two
+  vendors in two archetype sets) has no member and lands in `UNKNOWN`, an `OTHER`. An open
+  point below.
+
+The enums new in 0.14.0 (`WanStatus`, `NtpSyncStatus`, `UplinkTranslationState`,
+`OspfNeighborState`, `RedundancyState`, `DslLineStatus`) were reviewed under question 12 with
+their own items; `RedundancyState.UNKNOWN` and `DslLineStatus.UNKNOWN` carry no sentence yet
+and get the cannot-tell sentence in this proposal's `feat:` PR. A released state enum without
+an `UNKNOWN` member keeps failing the read on a word the driver does not recognise: that reply
+is unusable ("Unrecognised word", maintainer decision of 2026-12-06).
+
+**Mechanism**: driver-only
+Docstring changes on released enums; no member is added or removed. They narrow what a driver
+may report under `UNKNOWN`, recorded as a narrowing effective at once.
+
+**Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`,
+`testprotocols.models.l2_common`, `testprotocols.models.wan_edge`.
+
+**Affected**: `Bgp` on the SD-WAN appliance, the routed L3 switch and the managed router;
+`SiteToSiteVpn`; `SpanningTree`; `RoutingRead` and `Router`. In the reference corpus, seven
+router drivers already report an unmapped BGP state word as `UNKNOWN`, two reduce an
+administrative suffix to `IDLE`, and one appliance driver reports two documented non-FSM
+words as `UNKNOWN`; that driver changes with the open point's outcome.
+
+**Neutrality evidence**: RFC 4271 defines six FSM states and no administrative state; a
+stopped session stays in Idle (section 8.2.2). Families print the administrative stop as a
+suffix or a separate word beside the FSM state, and controller-managed families print
+lifecycle words (clearing, removed) that name no FSM state.
+
+**Migration**: old shape — `UNKNOWN` held unmapped words and non-FSM states; new shape — the
+cannot-tell meaning only. *Breaking for driver authors*, effective at once: a driver reports
+a non-FSM word as the open point decides, and an unmapped word as `UNKNOWN`. A test that
+treated `UNKNOWN` as "shut" asserts the state the open point gives it.
+
+**Verification**: read-only.
+
 ## Out of scope
 
 - the probe figures' span and verdict, the per-queue class counters, the CPU load's scope and
   window, and `NtpSyncStatus`: the sweep's findings on members new in 0.14.0, handled in the
-  managed-router scope work;
+  managed-router scope work (PR #115);
 - `WanStatus`: already carries `UNKNOWN`, and its further members wait for an evidence sweep of
   the printed status words;
 - a read of the capacity the device measured for an uplink (wanted beside P1's declared pair,
@@ -626,8 +793,9 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
   the limit pair narrowed to enforced limits); P2 (the narrowed `UP`, `DEGRADED`, `UNKNOWN`); P3
   (the identity rule; `Router.get_link_health(uplink, *, wan_label)`); P4 (the two booleans,
   `set_default_uplink(uplink: str | None)`); P5 (the `ports` parameter, `get_rule_ports`, the
-  trust decoupling); P6 (the identity and multiplicity rule). Each carries its migration line
-  as written in the item.
+  trust decoupling); P6 (the identity and multiplicity rule); P7 (the reach rule on the pairs
+  listed); P8 (the cannot-tell `UNKNOWN`). Each carries its migration line as written in the
+  item.
 - *Added*: `UplinkCapacity` (P1); `UplinkStateBasis`, `UplinkState.CONNECTING`,
   `UplinkStatus.carrying_traffic`, `UplinkStatus.state_basis` (P2); `UplinkStatus.transport`
   (P3); `PortScope` (P5).
@@ -645,12 +813,17 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
 - Unreleased rows amended in place, never doubled: `get_uplink_limits`, `BandwidthLimit` (P1);
   `get_trust_mode` and the `set_rules` attachment sentence (P5); `reset_tunnel` and the
   `VpnPeerStatus` uptime fields (P6).
+- The `feat:` PR also carries the cannot-tell sentence of `RedundancyState.UNKNOWN` and
+  `DslLineStatus.UNKNOWN` (P8), and one sentence in the `DeviceHealthWhiteBox` class docstring:
+  through `DeviceManagement`, a host that hides the load-average figure refuses
+  `read_load_average` (maintainer decision of 2026-12-06), replacing "a host always has the
+  figure".
 - `SPLITS.md`: one entry for P1. Dated deltas in the designs of the SD-WAN appliance (P2,
   P4), the L2 switch (P5), the site-to-site VPN (P6) and the managed router (P1).
 - Reference corpus, before the `feat:` PR merges: every appliance and router driver implements
   or refuses P1's pair with its cited source; every appliance driver P2 to P4 and P6; every
-  switch driver P5; the open device checks below are recorded per family as checks, not
-  guessed.
+  switch driver P5; every reference driver P7 and P8 on the members it implements; the open
+  device checks below are recorded per family as checks, not guessed.
 
 ## Reviewer questions
 
@@ -664,11 +837,14 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
    `set_uplink_bandwidth` and of `WanStatus` in this cycle are the precedent for a narrowing
    effective at once (P1, P2). New evidence for each reopening is the item's Need. Rule C1 (no
    run-time code in `testprotocols`) is kept: the two deprecation warnings of P3 and P5 are
-   the driver's, stated in the members' docstrings; that reading is an open point below.
+   the driver's, stated in the members' docstrings; that reading is an open point below. P7
+   applies "Whom the rule binds" of "Read and write reach" to the released pairs; P8 replaces
+   the released `BgpSessionState` sentence, which "The cannot-tell member" no longer allows.
 2. **Vendor and tool neutrality.** Each item grades the families of its domain's reviewed list:
    the SD-WAN appliance families (P1 to P4, P6), the managed-router families (P1, P6) and the
-   switch families (P5), and names which family falls in which group.
-3. **Placement ladder.** Rung 1: P6 (and P3's rule). Rung 3: P3's field. Rung 5: P1 and P5
+   switch families (P5), and names which family falls in which group. P7 and P8 change no
+   shape and name no family; their effect on the reference drivers is counted.
+3. **Placement ladder.** Rung 1: P6, P7, P8 (and P3's rule). Rung 3: P3's field. Rung 5: P1 and P5
    (`extend`; P5's parameter becomes required by deprecation), P2, P3 (the `wan_label` rename)
    and P4 (`deprecate`). No rung 6: every concern has an owning protocol. Each
    item says why no lower rung fits.
@@ -697,14 +873,17 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
    `(name, uplink)` record (P6). P2 and P3 change reads only. `set_uplink_declared_capacity` and
    `set_rules` carry the failure-outcome sentence of the sibling writes; a family that attaches
    the rules to ports in a second device step states that step's window as a `lossy:` line. The
-   values of `get_rules` and `get_rule_ports` are always a valid write of `set_rules`.
+   values of `get_rules` and `get_rule_ports` are always a valid write of `set_rules`. P7 names
+   the paired read of each write it binds, and under it `set(get())` sends no write; P8 changes
+   reads only.
 9. **Precise types.** Closed sets are enums (`UplinkStateBasis`, `PortScope`, the `UplinkState`
    additions); `transport` is `str`, an open value (user labels on one family); absence is `X |
    None`, with the announced `""` of P4 the only placeholder, and that only for the period.
    `UplinkCapacity` is a frozen dataclass whose `None` in a direction has one meaning (nothing
    declared), with no outer `None` on the pair. `PortScope` replaces a string `"all"`, because
    the precise-types rule admits no `Literal`.
-10. **Proportionality.** Six items with one origin (the sweep) and one deadline (0.14.0). No
+10. **Proportionality.** Eight items with one origin (the sweep and the rules it produced)
+    and one deadline (0.14.0); P7 and P8 are docstring changes only. No
     enum gains `OTHER` or a raw-word companion: an unmapped uplink word reads `UNKNOWN`, as
     `WanStatus` does. One enum has one member (`PortScope`), the price of typing the scope
     precisely. No transition code in `testprotocols`: the deprecations are stated (C1 to C6).
@@ -715,6 +894,12 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
     capacity also caps. *Covered*: each split member is refused by the group it does not fit,
     and the refusals are named per item. *Orchestration*: no member waits and none prescribes a
     call order.
+12. **Unambiguous members.** The proposal is the rung-5 correction question 12 asks for in
+    released members. *One meaning*: P1, P5, and P7 (a write reaches what its read reports).
+    *Values carry their meaning*: P2, P4 and P8 (`UNKNOWN` as the cannot-tell member, never an
+    `OTHER`; `UNSTATED` as the tag that is not stated). *Ask or tag*: P5 asks for the scope; P2
+    tags the basis. *Identity*: P3 (the uplink is the interface the device names, a label is
+    `transport`) and P6 (one peer name per site, `(name, uplink)` unique).
 
 ## Maintainer decisions (2026-12-06)
 
@@ -751,4 +936,26 @@ of each `(name, uplink)` record of the peer restarting, or by a capture of the n
 5. **P6, several sessions per pair.** Where a family holds several sessions for one peer and
    local uplink (one per remote transport), the record's state is the family's state for the
    pair where it prints one; where it prints only per-session states that disagree, the record
-   reads `VpnPeerState.UNKNOWN`, never a state derived from some of them.
+   reads `VpnPeerState.UNKNOWN`, never a state derived from some of them. This is the
+   cannot-tell use: the device reports no state for the pair.
+6. **P8, the non-FSM words of `BgpSessionState`.** What a family's word that names no FSM state
+   becomes (an administratively stopped session; a session being cleared or removed). Options:
+   (a) the FSM state the family documents the session to be in (a stopped session is `IDLE`);
+   a lifecycle word with no documented FSM state reads `UNKNOWN`, as the driver cannot tell; the
+   administrative cause is not reported, and the driver says so in a `lossy:` line. (b) As (a),
+   plus a defaulted tag on `BgpPeerStatus` saying the session is stopped administratively
+   (`bool | None`, `None` = the family does not publish it), so that a test can tell a shut
+   session from a failing one. (c) A non-FSM member (`ADMIN_DOWN`) in the enum, which leaves the
+   RFC vocabulary. Recommended: (a) now, with (b) as the extension when a test needs to tell
+   the two apart (a `GAPS.md` pointer); (c) is not recommended, as the enum would hold a cause
+   beside the states.
+7. **P8, `RouteOrigin.UNKNOWN`.** An origin a family prints that the enum does not name lands
+   in `UNKNOWN`, an `OTHER`. Options: (a) admit a member for every origin a reviewed family
+   prints, so the set is closed over the reviewed families, and keep `UNKNOWN` for a word the
+   driver does not recognise and for a producer that does not classify (one meaning: the
+   origin is not known); (b) keep the two-vendor admission rule and accept that a one-vendor
+   origin reads `UNKNOWN`, stated as such; (c) retype `RouteEntry.origin` to
+   `RouteOrigin | None`, `None` for a producer that does not classify (a rung-5 deprecation),
+   with (a) or (b) for the printed origins. Recommended: (a), which needs no retype and gives
+   `UNKNOWN` the cannot-tell meaning only.
+
