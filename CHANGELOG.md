@@ -344,6 +344,17 @@ their tags and PR history.
   every other driver adds the stub. A test that used the limit pair for a declaring family
   moves to the capacity pair.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+- **enum** `testprotocols.models:UplinkState` — the state says only whether the uplink is
+  usable, and three released members narrow, effective at once: `UP` is "it can forward, whether
+  or not it carries traffic now"; `DEGRADED` is "it forwards but is impaired", and nothing else;
+  `UNKNOWN` is "the driver cannot say whether the uplink is usable", because the product says it
+  cannot determine it or printed a word the driver does not map. Old shape: `UP` and `DEGRADED`
+  each held several meanings, `STANDBY` a role, an unmapped word raised and failed the list; new
+  shape: usability only, the role in `UplinkStatus.carrying_traffic`, the basis in
+  `UplinkStatus.state_basis`. `LinkStatus.state` and `LinkHealthReport.state` read the narrowed
+  meanings too. Migration: a driver maps a coming-up word to `CONNECTING` and an unmapped word to
+  `UNKNOWN`, fills `state_basis`, and fills `carrying_traffic` where the family publishes a role.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
 
 #### Added
 
@@ -782,6 +793,25 @@ their tags and PR history.
   traffic; a value given is positive (a driver refuses another), `None` the operator declared
   nothing for that direction. Frozen.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+- **enum** `testprotocols.models:UplinkStateBasis` — defined in
+  `testprotocols.models.sdwan_appliance`: what `UplinkStatus.state` reflects. `HEALTH_CHECK` (an
+  active probe of the path), `INTERFACE` (the WAN interface's operational flag),
+  `CONTROL_CONNECTION` (the uplink's control session to its controller, not a check of the data
+  path), `COMPOSITE` (strictly a status the family mixes from inputs it does not separate) and
+  `UNSTATED` (the family does not state what its status reflects).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+- **enum member** `testprotocols.models:UplinkState.CONNECTING` — `"connecting"`: the uplink is
+  coming up and does not forward yet. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+- **fields** `testprotocols.models:UplinkStatus.carrying_traffic`, `state_basis` — after the
+  released fields. `carrying_traffic: bool | None = None` is the role: `True` where the family
+  reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
+  with no reason implied (`state` says which), `None` where no role is known: the family
+  publishes none, or the driver does not recognise the word (the `state` beside it reads
+  `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is set with `state`,
+  per record; a driver never derives the state from another basis. Migration: see *Breaking for
+  driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
 
 #### Changed
 
@@ -1277,6 +1307,25 @@ their tags and PR history.
   annotations and defaults do not change before it.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:UplinkStatus.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP` with `carrying_traffic=False`. During the period a driver may
+  still report `STANDBY`, with its released meaning (usable, held in reserve) and
+  `carrying_traffic=False` beside it; at removal the member goes. Earliest removal: the first
+  release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models:LinkStatus.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP`; the record carries no role, which is read from
+  `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models:LinkHealthReport.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP`; the record carries no role, which is read from
+  `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1377,6 +1426,11 @@ their tags and PR history.
   was dropped before.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
   decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **enum** `testprotocols.models:UplinkState` — a reader that tested `STANDBY` tests
+  `state is UplinkState.UP and carrying_traffic is False` on `UplinkStatus`
+  (`carrying_traffic is False` alone also matches an uplink that is down). A reader that matches
+  `UplinkState` exhaustively handles `CONNECTING`, which a type checker reports as unhandled.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
 
 ### testoperations
 

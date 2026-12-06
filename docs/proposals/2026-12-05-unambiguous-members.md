@@ -2193,3 +2193,13 @@ None.
 
 - **N1 (P11):** The rewrapped lines are uneven: `:1178` runs past the document's line width, and `:1580` breaks after "uplink; the check". The rendered text is unaffected. Reflow them on any later edit.
 - **N2:** The appended record ends with the response to the round-2 review. The review on e0bf533, and this one, are not yet below it. Append both, as the earlier responses are, so the record shows why the neutrality wording changed.
+
+## Design delta (2026-12-07)
+
+P2, `UplinkStatus.carrying_traffic`. The accepted text says that on a role-publishing family
+every uplink has a value, and that `None` is "the family publishes no role"; it gives no value
+for an uplink whose status word the driver does not recognise, where the state reads `UNKNOWN`
+and neither `False` nor `None` as written is true of the role. The implementation reads `None`
+there, and the field's `None` sentence is widened to "no role is known: the family publishes
+none, or the driver does not recognise the word" (the `state` beside it reads `UNKNOWN`). The
+maintainer's decision of 2026-12-06; no signature, default or member changes.

@@ -137,6 +137,7 @@ def test_uplink_state_and_status() -> None:
     assert {s.value for s in UplinkState} == {
         "up",
         "degraded",
+        "connecting",
         "down",
         "standby",
         "not_connected",

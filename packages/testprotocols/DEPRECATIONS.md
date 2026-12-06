@@ -155,6 +155,9 @@ The design records behind the current rows are in
 | `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and `tx_discards` (`0`: no counter of that kind) | `int \| None`, default `None`; `None` no counter of that kind (announced) | field | next release | next release + 6 months |
 | `OspfConfig.router_id` (`""`: the device chooses or publishes none) | `str \| None`, `None` the device chooses or publishes none (announced) | field | next release | next release + 6 months |
 | `EventLogEntry.hostname` (`""`: the log line carries no host) | `str \| None`, `None` the log line carries no host; never the device's own name (announced) | field | next release | next release + 6 months |
+| `UplinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP` with `carrying_traffic=False` | field | next release | next release + 6 months |
+| `LinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
+| `LinkHealthReport.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
 
 **testoperations**
 

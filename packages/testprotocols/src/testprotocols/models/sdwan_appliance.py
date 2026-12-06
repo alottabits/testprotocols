@@ -446,32 +446,82 @@ class OneToManyNatRule:
 
 
 class UplinkState(StrEnum):
-    """Operational state of a WAN uplink.
+    """Whether a WAN uplink is usable; its role is ``UplinkStatus.carrying_traffic``.
 
-    ``DEGRADED`` covers vendor states reporting a link that is forwarding but
-    impaired (unstable / lossy / connecting) — normalized here so drivers do
-    not collapse such states into ``UP``. ``UNKNOWN`` is a state the product could
-    not determine (for example a link with no health data yet), distinct from
-    ``DOWN``.
+    The state says only whether the uplink is usable. ``UP``: it can forward, whether or not it
+    carries traffic now. ``DEGRADED``: it forwards but is impaired, and nothing else.
+    ``CONNECTING``: it is coming up and does not forward yet. ``DOWN`` and ``NOT_CONNECTED``
+    keep their meanings. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
+    because the product says it cannot determine it or because the product printed a word the
+    driver does not map; an unrecognised word reads ``UNKNOWN`` and never fails the list
+    (``docs/archetypes/README.md``, "Unrecognised word"; ``UNKNOWN`` is a cannot-tell member,
+    never an ``OTHER``). What the state reflects is ``UplinkStatus.state_basis``.
+
+    Deprecated: ``STANDBY`` (usable, held in reserve); an updated driver reports ``UP`` with
+    ``UplinkStatus.carrying_traffic`` ``False``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
-    UP = "up"
-    DEGRADED = "degraded"
+    UP = "up"  # usable: the uplink can forward, whatever its role
+    DEGRADED = "degraded"  # forwarding, but impaired; nothing else
+    CONNECTING = "connecting"  # coming up, not yet forwarding
     DOWN = "down"
-    STANDBY = "standby"
+    STANDBY = "standby"  # deprecated: UP with carrying_traffic=False
     NOT_CONNECTED = "not_connected"
-    UNKNOWN = "unknown"
+    UNKNOWN = "unknown"  # usability unknown, an unrecognised word included
+
+
+class UplinkStateBasis(StrEnum):
+    """What ``UplinkStatus.state`` reflects, as ``UplinkStatus.state_basis`` reports it.
+
+    ``HEALTH_CHECK``: an active probe of the path (a health or SLA check). ``INTERFACE``: the
+    WAN interface's operational flag. ``CONTROL_CONNECTION``: the state of the uplink's control
+    session to its controller, not a check of the data path. ``COMPOSITE``: strictly a status
+    the family mixes from inputs it does not separate. ``UNSTATED``: the family does not state
+    what its status reflects.
+    """
+
+    HEALTH_CHECK = "health_check"  # an active probe of the path (a health or SLA check)
+    INTERFACE = "interface"  # the WAN interface's operational flag
+    CONTROL_CONNECTION = "control_connection"  # the uplink's control session to its controller
+    COMPOSITE = "composite"  # mixed from inputs the family does not separate
+    UNSTATED = "unstated"  # the family does not state what its status reflects
 
 
 @dataclass
 class UplinkStatus:
     """Current status of a single WAN uplink (read-only observation).
 
+    *state* says only whether the uplink is usable (``UplinkState``). An unrecognised word
+    reads ``UplinkState.UNKNOWN`` and never fails the list.
+
+    *carrying_traffic* is the role: ``True`` where the family reports the uplink as carrying
+    traffic; ``False`` where the family reports it as not carrying traffic, with no reason
+    implied (held in reserve, failed, disconnected or still coming up alike; *state* says
+    which); ``None`` where no role is known: the family publishes none, or the driver does not
+    recognise the word (the *state* beside it reads ``UNKNOWN``). On a role-publishing family
+    every uplink therefore has a value, save one whose word the driver does not recognise: a
+    failed, disconnected or coming-up uplink reads ``False`` beside its *state*.
+
+    *state_basis* is set with *state* and says what the state reflects (``UplinkStateBasis``);
+    a driver never derives the state from another basis. The basis is per record: where the
+    family's usual basis has no value for an uplink (no health check measures it), the driver
+    reports the basis it does read for that uplink (the interface flag, ``INTERFACE``), or
+    ``UNKNOWN`` with the usual basis where it reads none. The field defaults to ``UNSTATED``:
+    a driver not yet updated leaves it, which is true of it.
+
     ``ip``, ``gateway``, ``public_ip`` and ``primary_dns`` are ``""`` when the
     product does not report them.
 
     Deprecated: ``""`` as "not reported" in those fields; they become ``str | None``, with
     ``None`` meaning not reported, and ``""`` means not reported until then. Removal not
+    before the first release 6 months after the release that deprecates it.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. During the period a driver may still report
+    it, with its released meaning (usable, held in reserve) and ``carrying_traffic=False``
+    beside it; an updated driver reports ``UP`` with ``carrying_traffic=False``. A reader that
+    tested ``STANDBY`` tests ``state is UplinkState.UP and carrying_traffic is False``
+    (``carrying_traffic is False`` alone also matches an uplink that is down). Removal not
     before the first release 6 months after the release that deprecates it.
     """
 
@@ -481,6 +531,8 @@ class UplinkStatus:
     gateway: str = ""
     public_ip: str = ""
     primary_dns: str = ""
+    carrying_traffic: bool | None = None  # None = no role known
+    state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
 
 
 # --- Threat prevention (IDS / IPS + malware) ---

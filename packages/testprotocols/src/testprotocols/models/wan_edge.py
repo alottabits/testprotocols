@@ -35,6 +35,12 @@ class LinkStatus:
     :class:`~testprotocols.models.UplinkState`. Deprecated: ``""`` as "no address" in
     *ip_address*; the field becomes ``str | None``, and ``""`` means none until then.
     Removal not before the first release 6 months after the release that deprecates each.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     name: str
@@ -148,6 +154,12 @@ class LinkHealthReport:
     uplink's up state (which families do so is a stated gap in the SD-WAN appliance design's
     verification record). Removal not before the first release 6 months after the release
     that deprecates it.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     state: UplinkState | str
