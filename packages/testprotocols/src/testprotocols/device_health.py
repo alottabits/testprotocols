@@ -50,10 +50,9 @@ class DeviceHealth(Protocol):
         covers, refuses per value (``NotSupportedError``) before any request. ``scope=ANY``
         returns the family's percentage, ``percent_scope`` saying what it covers (``UNSTATED``
         where the family does not say); it is refused only where the family publishes no
-        percentage at all. ``scope=UNSTATED`` is a caller error (``ValueError``).
-        ``percent_scope`` is never ``ANY``. ``percent_window_s`` is the window the figure covers,
-        ``None`` where the family states none. The kernel's load average is its own read,
-        ``LoadAverageRead.read_load_average``: it has no scope.
+        percentage at all. ``percent_scope`` is a ``CpuCoverage``. ``percent_window_s`` is the
+        window the figure covers, ``None`` where the family states none. The kernel's load
+        average is its own read, ``LoadAverageRead.read_load_average``: it has no scope.
         """
         ...
 

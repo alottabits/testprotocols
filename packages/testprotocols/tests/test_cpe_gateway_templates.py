@@ -166,8 +166,9 @@ def test_cpu_load_scope_and_window() -> None:
 
     from _helpers import assert_str_value
     from testprotocols.device_health import DeviceHealth
+    from testprotocols.models import CpuCoverage as exported_coverage
     from testprotocols.models import CpuScope as exported
-    from testprotocols.models.device_management import CpuLoad, CpuScope
+    from testprotocols.models.device_management import CpuCoverage, CpuLoad, CpuScope
 
     def doc(obj: object) -> str:
         return " ".join((inspect.getdoc(obj) or "").split())
@@ -177,13 +178,20 @@ def test_cpu_load_scope_and_window() -> None:
         ("CONTROL_PLANE", "control_plane"),
         ("ALL_CPUS", "all_cpus"),
         ("ANY", "any"),
+    ]
+    # Maintainer decision 2026-12-06 (PR #115 review note N1): the scope asked and the coverage
+    # reported are two enums, so the type checker catches a value valid on one side only.
+    assert exported_coverage is CpuCoverage
+    assert [(m.name, m.value) for m in CpuCoverage] == [
+        ("CONTROL_PLANE", "control_plane"),
+        ("ALL_CPUS", "all_cpus"),
         ("UNSTATED", "unstated"),
     ]
-    for m in CpuScope:
+    for m in (*CpuScope, *CpuCoverage):
         assert_str_value(m, m.value)
     fields = {f.name: (str(f.type), f.default) for f in dataclasses.fields(CpuLoad)}
     assert fields["percent"] == ("float", dataclasses.MISSING)
-    assert fields["percent_scope"] == ("CpuScope", dataclasses.MISSING)
+    assert fields["percent_scope"] == ("CpuCoverage", dataclasses.MISSING)
     assert fields["percent_window_s"] == ("float | None", None)
     assert str(inspect.signature(DeviceHealth.read_cpu_load)) == (
         "(self, scope: 'CpuScope') -> 'CpuLoad'"
@@ -192,14 +200,21 @@ def test_cpu_load_scope_and_window() -> None:
     for phrase in (
         "``CONTROL_PLANE``: the control plane or control processor.",
         "``ALL_CPUS``: every processor of the device combined, forwarding included.",
-        "``ANY``: request only, the family's figure, whatever it covers.",
-        "``UNSTATED``: result only, the family does not state what its figure covers.",
+        "``ANY``: the family's figure, whatever it covers.",
     ):
         assert phrase in scope_doc, phrase
+    coverage_doc = doc(CpuCoverage)
+    for phrase in (
+        "``CONTROL_PLANE``: the control plane or control processor.",
+        "``ALL_CPUS``: every processor of the device combined, forwarding included.",
+        "``UNSTATED``: the family does not state what its figure covers.",
+    ):
+        assert phrase in coverage_doc, phrase
+    assert "UNSTATED" not in scope_doc and "``ANY``" not in coverage_doc
     record = doc(CpuLoad)
     for phrase in (
-        "*percent_scope* is what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or"
-        " ``UNSTATED``, never ``ANY``.",
+        "*percent_scope* is what *percent* covers, a ``CpuCoverage``: ``CONTROL_PLANE``,"
+        " ``ALL_CPUS`` or ``UNSTATED``.",
         "*percent_window_s* is the window *percent* covers, in seconds; ``None`` where the"
         ' family states none, a "current" figure with no stated window included',
     ):
@@ -214,12 +229,12 @@ def test_cpu_load_scope_and_window() -> None:
         "``scope=ANY`` returns the family's percentage, ``percent_scope`` saying what it covers"
         " (``UNSTATED`` where the family does not say); it is refused only where the family"
         " publishes no percentage at all.",
-        "``scope=UNSTATED`` is a caller error (``ValueError``).",
-        "``percent_scope`` is never ``ANY``.",
+        "``percent_scope`` is a ``CpuCoverage``.",
         "The kernel's load average is its own read, ``LoadAverageRead.read_load_average``",
     ):
         assert phrase in read, phrase
     assert "load_average_1m" not in read
+    assert "``scope=UNSTATED``" not in read
 
 
 def test_load_average_read() -> None:

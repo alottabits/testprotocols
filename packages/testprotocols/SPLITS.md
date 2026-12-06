@@ -891,7 +891,9 @@ CpuScope) -> CpuLoad`, and `CpuLoad` gained `percent_scope` and `percent_window_
 2026-12-05); later that day `CpuLoad` became the percentage only and the kernel's load average
 became a read of its own, `read_load_average() -> LoadAverage`. On 2026-12-06 that read left the
 base for the optional capability `load_average.LoadAverageRead`, which `DeviceManagement`
-composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`).
+composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`);
+`CpuLoad.percent_scope` became a `CpuCoverage`, the result-side enum beside the request-side
+`CpuScope`.
 The split itself is unchanged.
 
 **Rationale:**

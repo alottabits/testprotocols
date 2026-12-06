@@ -15,19 +15,29 @@ from enum import IntEnum, StrEnum
 
 
 class CpuScope(StrEnum):
-    """What a processor-usage figure covers: asked for by ``DeviceHealth.read_cpu_load``,
-    reported by ``CpuLoad.percent_scope``.
+    """The processor-usage figure a caller asks ``DeviceHealth.read_cpu_load`` for.
 
     ``CONTROL_PLANE``: the control plane or control processor. ``ALL_CPUS``: every processor of
-    the device combined, forwarding included. ``ANY``: request only, the family's figure,
-    whatever it covers. ``UNSTATED``: result only, the family does not state what its figure
-    covers.
+    the device combined, forwarding included. ``ANY``: the family's figure, whatever it covers.
+    What the returned figure covers is a ``CpuCoverage``.
     """
 
     CONTROL_PLANE = "control_plane"  # the control plane or control processor
     ALL_CPUS = "all_cpus"  # every processor of the device combined, forwarding included
-    ANY = "any"  # request only: the family's figure, whatever it covers
-    UNSTATED = "unstated"  # result only: the family does not state what its figure covers
+    ANY = "any"  # the family's figure, whatever it covers
+
+
+class CpuCoverage(StrEnum):
+    """What a returned processor-usage figure covers, as ``CpuLoad.percent_scope`` reports it.
+
+    ``CONTROL_PLANE``: the control plane or control processor. ``ALL_CPUS``: every processor of
+    the device combined, forwarding included. ``UNSTATED``: the family does not state what its
+    figure covers. The request side is ``CpuScope``.
+    """
+
+    CONTROL_PLANE = "control_plane"  # the control plane or control processor
+    ALL_CPUS = "all_cpus"  # every processor of the device combined, forwarding included
+    UNSTATED = "unstated"  # the family does not state what its figure covers
 
 
 @dataclass(frozen=True)
@@ -35,14 +45,14 @@ class CpuLoad:
     """A device's processor-usage percentage, as ``DeviceHealth.read_cpu_load`` reads it.
 
     *percent* is the family's processor-usage figure for the scope asked. *percent_scope* is
-    what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or ``UNSTATED``, never ``ANY``.
+    what *percent* covers, a ``CpuCoverage``: ``CONTROL_PLANE``, ``ALL_CPUS`` or ``UNSTATED``.
     *percent_window_s* is the window *percent* covers, in seconds; ``None`` where the family
     states none, a "current" figure with no stated window included. The kernel's load average
     is not a field: it has no scope, and ``LoadAverageRead.read_load_average`` reads it.
     """
 
     percent: float
-    percent_scope: CpuScope  # never ANY
+    percent_scope: CpuCoverage  # what the figure covers
     percent_window_s: float | None = None  # None = the family states no window
 
 

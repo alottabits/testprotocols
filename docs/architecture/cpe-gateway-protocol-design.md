@@ -3145,6 +3145,15 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `tier-staged` (`docs/archetypes/README.md`); the overlap with the released
   `get_load_avg` is resolved by deprecation. No manifest Outcome or placement
   changes.
+- **2026-12-06 — delta: the CPU scope asked and the coverage reported are
+  two enums.** The maintainer's decision of 2026-12-06 (PR #115 review,
+  proposal-leg note N1): `CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`, `ANY`) is
+  the parameter type of `read_cpu_load`, and the new `CpuCoverage`
+  (`CONTROL_PLANE`, `ALL_CPUS`, `UNSTATED`) the type of
+  `CpuLoad.percent_scope`, so the type checker catches a request for
+  `UNSTATED` and a result of `ANY`; the caller error for `scope=UNSTATED`
+  goes, as the type no longer admits it. The field keeps its name. No
+  manifest Outcome or placement changes.
 - **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
   `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
   `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,

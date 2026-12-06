@@ -58,12 +58,12 @@ their tags and PR history.
   the processor-usage percentage as a `CpuLoad` for the scope the caller asks (`CONTROL_PLANE`
   or `ALL_CPUS`, refused per value where the family publishes no percentage for it; `ANY`, the
   family's percentage tagged with what it covers, refused only where the family publishes none;
-  `UNSTATED` a caller error; maintainer decision 2026-12-05). On `DeviceManagement` only,
+  maintainer decision 2026-12-05). On `DeviceManagement` only,
   `read_load_average() -> LoadAverage` is a new mandatory member: the host protocol composes the
   new optional capability `LoadAverageRead`, the kernel's load average, a read of its own
   because it has no scope; `DeviceHealth` does not carry it, so a `DeviceHealth`-only driver
   is not asked for it (maintainer decision 2026-12-06). `CpuLoad`, unreleased, is the
-  percentage only: `percent: float` and `percent_scope: CpuScope` required, no
+  percentage only: `percent: float` and `percent_scope: CpuCoverage` required, no
   `load_average_1m`. The
   other five are unchanged in name, signature and meaning and are now declared by the new
   read-only base `testprotocols.device_health:DeviceHealth`, which `DeviceManagement` extends,
@@ -398,7 +398,7 @@ their tags and PR history.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
-  the processor-usage percentage (`percent`; `percent_scope`, a `CpuScope`, never `ANY`; and
+  the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
   none), the kernel's load average (`one_minute`; the defaulted `five_minute` and
   `fifteen_minute`, `None` where the family prints only the one-minute figure) and the
@@ -408,11 +408,14 @@ their tags and PR history.
   per-value refusal of a checksum. Design `docs/architecture/cpe-gateway-protocol-design.md` M14, M19;
   the checksum text is the one the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns
   to its `feat:` PR ("Driver-facing rules and text"), no proposal item id; PRs #101, #112, #115.
-- **enum** `testprotocols.models:CpuScope` — defined in `testprotocols.models.device_management`:
-  what a processor-usage figure covers, asked for by `DeviceHealth.read_cpu_load` and reported
-  by `CpuLoad.percent_scope` (`CONTROL_PLANE`, `ALL_CPUS`; `ANY` request only; `UNSTATED`
-  result only). no proposal; maintainer decision 2026-12-05, design
-  `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-05); PR #115.
+- **enums** `testprotocols.models:CpuScope`, `CpuCoverage` — defined in
+  `testprotocols.models.device_management`: the processor-usage figure a caller asks
+  `DeviceHealth.read_cpu_load` for (`CpuScope`: `CONTROL_PLANE`, `ALL_CPUS`, `ANY`) and what a
+  returned figure covers, as `CpuLoad.percent_scope` reports it (`CpuCoverage`:
+  `CONTROL_PLANE`, `ALL_CPUS`, `UNSTATED`); two enums, so the type checker catches a value
+  valid on one side only (maintainer decision 2026-12-06). no proposal; maintainer decision
+  2026-12-05, design `docs/architecture/cpe-gateway-protocol-design.md` M15 (deltas 2026-12-05,
+  2026-12-06); PR #115.
 - **models** `testprotocols.models.switch:NtpSyncStatus`, `NtpSyncState` — the clock's
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
   per status: `SYNCHRONISED` the clock follows a server (`server` names it, `None` where the

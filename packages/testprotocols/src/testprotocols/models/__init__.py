@@ -32,6 +32,7 @@ from testprotocols.models.cpe_gateway import (
     WeeklySchedule,
 )
 from testprotocols.models.device_management import (
+    CpuCoverage,
     CpuLoad,
     CpuScope,
     EventLogEntry,
@@ -345,6 +346,7 @@ __all__ = [
     "ControlPlaneClassCounters",
     # tr069
     "CpeConnectionStatus",
+    "CpuCoverage",
     "CpuLoad",
     "CpuScope",
     # dhcp
