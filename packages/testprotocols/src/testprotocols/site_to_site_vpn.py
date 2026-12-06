@@ -76,7 +76,16 @@ class SiteToSiteVpn(Protocol):
         ...
 
     def get_vpn_peers(self) -> list[VpnPeerStatus]:
-        """Return the observed status of every site-to-site VPN peer.
+        """Return the observed status of every site-to-site VPN peer, one record per session.
+
+        Each record carries the device's own key for the session, complete and unique
+        (``VpnPeerStatus``), and its ``name`` is the name ``VpnHub.name`` takes for the same
+        site. A driver that cannot map the peer's identifier to that name refuses
+        ``get_vpn_peers`` (``NotSupportedError``). A family that cannot name the remote
+        transport of its sessions reports one record per ``(name, uplink)`` with the state the
+        device itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints
+        only per-session states; disagreeing sessions are never reported as
+        ``VpnPeerState.UNKNOWN``.
 
         Empty list when the device participates in no overlay.
         """
@@ -146,12 +155,14 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
 
         The tunnel is torn down and it re-establishes on its own. The member tears down the
         key-exchange association with the peer, and with it everything negotiated under it, so
-        the tunnel is re-established from the key exchange. Raises KeyError if *peer* is not a
+        the tunnel is re-established from the key exchange. It does so over every session
+        with the peer. Raises KeyError if *peer* is not a
         known peer. A family that can only reset every peer at once refuses the member. A
         family that can only clear the data associations of a peer refuses the member
         (``NotSupportedError``, nothing sent).
 
         The reset is confirmed by the peer's ``uptime_seconds`` restarting (``VpnPeerStatus``)
-        where the family prints it, otherwise by a capture of the new key exchange.
+        where the family prints it, otherwise by a capture of the new key exchange. It is
+        confirmed on each record of the peer: the uptime fields are per record.
         """
         ...

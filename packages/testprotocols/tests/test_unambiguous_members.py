@@ -445,3 +445,90 @@ def test_p5_docstrings() -> None:
     assert all(docs) and "replaces the list and the scope together" in " ".join(docs)
     for doc in docs:
         assert "where the family's convention attaches them" not in doc
+
+
+# --- P6: the peer name and the session key (protocol side) ---
+
+
+def test_p6_peer_record() -> None:
+    from testprotocols.models.sdwan_appliance import VpnPeerState, VpnPeerStatus
+
+    assert _fields(VpnPeerStatus)[:3] == [
+        ("name", "str", M),
+        ("state", "VpnPeerState", M),
+        ("uplink", "str", ""),
+    ]
+    assert _fields(VpnPeerStatus)[-2:] == [
+        ("remote_device", "str | None", None),
+        ("remote_transport", "str | None", None),
+    ]
+    assert [f[0] for f in _fields(VpnPeerStatus)][3:5] == ["uptime_seconds", "uptime_start"]
+    assert len(_fields(VpnPeerStatus)) == 7
+    peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE)
+    assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "")
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
+    doc = _doc(VpnPeerStatus)
+    for fragment in (
+        "``name`` is the name ``VpnHub.name`` takes for the same site: one namespace per family",
+        "A driver that cannot map the peer's identifier to that name refuses ``get_vpn_peers``"
+        " (``NotSupportedError``) rather than report a name no hub write can take",
+        "The record's key is the device's own key for the session, complete:"
+        " ``(name, uplink, remote_device, remote_transport)`` is unique",
+        "A family that builds one session per pair of local uplink and remote transport, or per"
+        " remote device of a site, reports one record per session, each with the state the"
+        " device prints for that session: nothing folded, nothing repeated, and no record whose"
+        " state stands for several sessions",
+        "*remote_transport* is the peer's transport the session runs to, as the device names it;"
+        " it is not an uplink of this device, so it is not named ``uplink``",
+        "*remote_device* is the device's own identifier for the far-end device (a system"
+        " address), filled where the peer name is a site that may hold more than one device",
+        "the record names no remote transport",
+        "the record names no remote device",
+        "Where the family does not report the local uplink, the record's ``uplink`` is not"
+        " reported and there is one record per peer (and remote part, where reported)",
+        "A family that holds sessions per remote transport but cannot name the remote transport"
+        " in its read reports one record per ``(name, uplink)`` with the state the device itself"
+        " prints for that pair, or refuses ``get_vpn_peers`` where the device prints only"
+        " per-session states",
+        "a driver never derives a pair's state from its sessions' states",
+        '"Nothing derived"',
+        "Disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``, which keeps its"
+        " cannot-tell meaning",
+        "The uptime fields are per record",
+        "the uplink name (``testprotocols.wan_uplinks``)",
+    ):
+        assert fragment in doc, fragment
+    assert "the plugin maps the vendor's peer identifier" not in doc
+    assert "testbed-level site name" not in doc
+
+
+def test_p6_members() -> None:
+    from testprotocols.models.sdwan_appliance import VpnHub
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
+
+    peers = _doc(SiteToSiteVpn.get_vpn_peers)
+    for fragment in (
+        "one record per session",
+        "the name ``VpnHub.name`` takes for the same site",
+        "refuses ``get_vpn_peers`` (``NotSupportedError``)",
+        "never reported as ``VpnPeerState.UNKNOWN``",
+        "Empty list when the device participates in no overlay.",
+    ):
+        assert fragment in peers, fragment
+    sig = inspect.signature(SiteToSiteVpn.get_vpn_peers)
+    assert list(sig.parameters) == ["self"]
+    assert sig.return_annotation == "list[VpnPeerStatus]"
+    reset = _doc(SiteToSiteVpnWhiteBox.reset_tunnel)
+    for fragment in (
+        "over every session",
+        "confirmed on each record of the peer",
+        "its name as ``get_vpn_peers`` reports it",
+    ):
+        assert fragment in reset, fragment
+    assert list(inspect.signature(SiteToSiteVpnWhiteBox.reset_tunnel).parameters) == [
+        "self",
+        "peer",
+    ]
+    hub = _doc(VpnHub)
+    assert "``name`` is the name ``VpnPeerStatus.name`` reports for the same site" in hub
+    assert _fields(VpnHub) == [("name", "str", M), ("use_default_route", "bool", False)]

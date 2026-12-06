@@ -64,7 +64,11 @@ from testprotocols.models import (
     WifiRadioStats,
     WifiStation,
 )
-from testprotocols.models.sdwan_appliance import UplinkSelectionSettings
+from testprotocols.models.sdwan_appliance import (
+    UplinkSelectionSettings,
+    VpnPeerState,
+    VpnPeerStatus,
+)
 
 # The origin/main FirewallRule fields only, with the port as released text.
 RELEASED_FIREWALL_RULE_KWARGS: dict[str, object] = {
@@ -137,6 +141,12 @@ RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS: dict[str, object] = {
     "active_active_vpn": False,
 }
 
+RELEASED_VPN_PEER_STATUS_KWARGS: dict[str, object] = {
+    "name": "hub-a",
+    "state": VpnPeerState.REACHABLE,
+    "uplink": "wan1",
+}
+
 
 def _build[T](factory: Callable[..., T], kwargs: dict[str, object]) -> T:
     """*factory* called with *kwargs*, failing on any warning."""
@@ -183,6 +193,10 @@ def test_released_records_build_as_released() -> None:
 
     settings = _build(UplinkSelectionSettings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
     _stored_as_given(settings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+
+    peer = _build(VpnPeerStatus, RELEASED_VPN_PEER_STATUS_KWARGS)
+    _stored_as_given(peer, RELEASED_VPN_PEER_STATUS_KWARGS)
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
 
 
 def test_released_records_keep_released_positions() -> None:

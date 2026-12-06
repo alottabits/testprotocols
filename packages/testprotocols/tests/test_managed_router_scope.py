@@ -769,11 +769,12 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert "reset_tunnel" not in protocol_attrs(SiteToSiteVpn)
     assert "SiteToSiteVpnWhiteBox" in testprotocols.__all__
     assert testprotocols.SiteToSiteVpnWhiteBox is SiteToSiteVpnWhiteBox
-    assert _fields(VpnPeerStatus)[-2:] == [
+    # P6 of the unambiguous-members proposal appends remote_device and remote_transport.
+    assert _fields(VpnPeerStatus)[3:5] == [
         ("uptime_seconds", "int | None", None),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert _fields(VpnPeerStatus)[-3][0] == "uplink"
+    assert _fields(VpnPeerStatus)[2][0] == "uplink"
     sig = inspect.signature(SiteToSiteVpnWhiteBox.reset_tunnel)
     assert list(sig.parameters) == ["self", "peer"]
     assert sig.parameters["peer"].annotation == "str"

@@ -437,6 +437,22 @@ their tags and PR history.
   ports set by `set_rules` and read by `get_rule_ports`. The signature is unchanged. Migration:
   the trust-coupled drivers stop tying the rules to the trust mode.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — one peer
+  name per site and one record per session, effective at once. `VpnPeerStatus.name` is the name
+  `VpnHub.name` takes for the same site, one namespace per family; a driver that cannot map the
+  peer's identifier to that name refuses the read (`NotSupportedError`). The record's key is the
+  device's own key for the session, complete: `(name, uplink, remote_device, remote_transport)`
+  is unique; nothing folded, nothing repeated. A family that cannot name the remote transport
+  of its sessions reports one record per `(name, uplink)` with the state the device itself
+  prints for that pair, or refuses the read where the device prints only per-session states; a
+  driver never derives a pair's state from its sessions' states, and disagreeing sessions are
+  never reported as `VpnPeerState.UNKNOWN`. Old shape: "the peer's testbed-level site name",
+  unbound to the hub's name, with multiplicity unstated; new shape: the hub's name, one record
+  per session keyed `(name, uplink, remote_device, remote_transport)`. The signature is
+  unchanged. Migration: a driver maps its peer identifier to the name its hub write takes, or
+  refuses the read; it reports one record per session, filling `remote_device` and
+  `remote_transport` where its key has those parts.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 #### Added
 
@@ -744,8 +760,11 @@ their tags and PR history.
   it), which re-establishes on its own; `KeyError` for an unknown peer; a family that can only
   reset every peer at once refuses the member; it tears down the key-exchange association with
   the peer and everything negotiated under it, and a family that can only clear a peer's data
-  associations refuses it. Migration: none; a driver without a per-peer reset satisfies the base alone.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+  associations refuses it. The reset acts over every session with the peer and is confirmed on
+  each record of the peer. Migration: none; a driver without a per-peer reset satisfies the base
+  alone.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #118.
 - **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
   `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
   time the family prints for the association with the peer that a tunnel reset tears down
@@ -755,8 +774,10 @@ their tags and PR history.
   establishment, `UNSTATED` where it prints a peer up time without stating either, never
   `EARLIER`; set exactly when `uptime_seconds` is set, both `None` where the family prints no
   time for that association (a time known to belong to another association, a remaining
-  lifetime or a time of day included; a driver never computes an uptime). Migration: none.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+  lifetime or a time of day included; a driver never computes an uptime). Both are per record
+  (one per session). Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #118.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
   device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
   running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
@@ -904,6 +925,14 @@ their tags and PR history.
   and `SwitchQos.get_rule_ports`. One member, `ALL` (`"all"`), every port of this switch.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+- **fields** `testprotocols.models:VpnPeerStatus.remote_device`, `remote_transport` — each
+  `str | None = None`, after `uptime_start`, in that order: the device's own identifier for the
+  far-end device (a system address), filled where the peer name is a site that may hold more
+  than one device, `None` where the record names no remote device; the peer's transport the
+  session runs to, as the device names it (not an uplink of this device), `None` where the
+  record names no remote transport. With `name` and `uplink` they make the session's key.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 #### Changed
 
@@ -1582,6 +1611,11 @@ their tags and PR history.
   period (`filterwarnings`); the migrated call never warns. A test reads where the rules take
   effect with `get_rule_ports`, and a trust write no longer moves them.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — a test
+  that de-duplicated peers by name, or picked the first record, selects by the complete key
+  `(name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found by
+  that name.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 ### testoperations
 

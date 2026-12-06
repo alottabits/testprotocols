@@ -768,7 +768,8 @@ class VpnHub:
     """A hub a spoke connects to.
 
     ``name`` is the testbed-level hub identifier; the plugin maps it to the
-    vendor's id. ``use_default_route`` points the spoke's default route into
+    vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site: one
+    namespace per family. ``use_default_route`` points the spoke's default route into
     the overlay via this hub.
     """
 
@@ -800,18 +801,40 @@ class SiteToSiteVpnConfig:
 
 @dataclass
 class VpnPeerStatus:
-    """Observed status of one site-to-site VPN peer (read-only).
+    """Observed status of one site-to-site VPN session with a peer (read-only).
 
-    ``name`` is the peer's testbed-level site name (normalized; the plugin
-    maps the vendor's peer identifier). ``uplink`` names the local uplink
-    carrying the tunnel when the product reports it, else ``""``; a name is the uplink name
+    ``name`` is the name ``VpnHub.name`` takes for the same site: one namespace per family. A
+    driver that cannot map the peer's identifier to that name refuses ``get_vpn_peers``
+    (``NotSupportedError``) rather than report a name no hub write can take. ``state`` is the
+    state the device prints for this session. ``uplink`` names the local uplink carrying the
+    session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
+
+    The record's key is the device's own key for the session, complete:
+    ``(name, uplink, remote_device, remote_transport)`` is unique. A family that builds one
+    session per pair of local uplink and remote transport, or per remote device of a site,
+    reports one record per session, each with the state the device prints for that session:
+    nothing folded, nothing repeated, and no record whose state stands for several sessions.
+    *remote_transport* is the peer's transport the session runs to, as the device names it; it
+    is not an uplink of this device, so it is not named ``uplink``. *remote_device* is the
+    device's own identifier for the far-end device (a system address), filled where the peer
+    name is a site that may hold more than one device. Each ``None`` has one meaning: on
+    *remote_transport*, the record names no remote transport; on *remote_device*, the record
+    names no remote device. Where the family does not report the local uplink, the record's
+    ``uplink`` is not reported and there is one record per peer (and remote part, where
+    reported). A family that holds sessions per remote transport but cannot name the remote
+    transport in its read reports one record per ``(name, uplink)`` with the state the device
+    itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints only
+    per-session states: a driver never derives a pair's state from its sessions' states
+    (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported
+    as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning.
 
     *uptime_seconds* is the up time the family prints for the association with the peer that a
     tunnel reset tears down (the key-exchange association), whether or not the family offers
     ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it on every
     such family: the reset tears down that association, so *uptime_seconds* restarts where the
-    family prints it (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
+    family prints it (``SiteToSiteVpnWhiteBox``). The uptime fields are per record: a reset is
+    confirmed on each record of the peer. *uptime_start* says what started that clock:
     ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time belongs
     to that association and starts at its establishment; ``UptimeStart.UNSTATED`` where the
     family prints a peer up time without stating which association it belongs to or what starts
@@ -833,6 +856,8 @@ class VpnPeerStatus:
     uplink: str = ""
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
+    remote_device: str | None = None  # None: the record names no remote device
+    remote_transport: str | None = None  # None: the record names no remote transport
 
 
 # --- Path steering (uplink selection) ---
