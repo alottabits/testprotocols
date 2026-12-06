@@ -1,16 +1,17 @@
 """Device health — the read-only health a device publishes about itself.
 
 The reads a closed product publishes without a host shell: whether it is
-online, its uptime, its processor usage and load average, its memory, its
-process list and its event log. Split off ``DeviceManagement`` (``SPLITS.md`` 2026-10-20), which
+online, its uptime, its processor usage, its memory, its process list and its
+event log. Split off ``DeviceManagement`` (``SPLITS.md`` 2026-10-20), which
 inherits it, so every implementer of the host-shaped protocol satisfies this
 base while a closed product composes the base alone — the decision recorded
 in ``GAPS.md`` 2026-06-11 and the ``RoutingRead`` precedent (a read-only
 protocol split off ``Router``).
 
-In scope: online check, uptime, processor usage, load average, memory, processes, event log.
+In scope: online check, uptime, processor usage, memory, processes, event log.
 
-Out of scope: the host-shaped reads (``get_file_content``, ``get_board_logs``,
+Out of scope: the kernel's load average (``load_average.LoadAverageRead``, optional), the
+host-shaped reads (``get_file_content``, ``get_board_logs``,
 ``get_boottime_log`` — see ``device_management``), the levers (reboot, factory
 reset — see ``device_lifecycle``), identity (see ``device_info``).
 """
@@ -23,7 +24,6 @@ from testprotocols.models.device_management import (
     CpuLoad,
     CpuScope,
     EventLogEntry,
-    LoadAverage,
     MemoryUtilization,
     ProcessInfo,
 )
@@ -53,17 +53,7 @@ class DeviceHealth(Protocol):
         percentage at all. ``scope=UNSTATED`` is a caller error (``ValueError``).
         ``percent_scope`` is never ``ANY``. ``percent_window_s`` is the window the figure covers,
         ``None`` where the family states none. The kernel's load average is its own read,
-        ``read_load_average``: it has no scope.
-        """
-        ...
-
-    def read_load_average(self) -> LoadAverage:
-        """Return the kernel's load average.
-
-        A read of its own beside ``read_cpu_load``: it has no scope, so it is never part of a
-        scoped processor figure. The five- and fifteen-minute figures are ``None`` where the
-        family prints only the one-minute figure; a family that publishes none refuses the
-        member (``NotSupportedError``).
+        ``LoadAverageRead.read_load_average``: it has no scope.
         """
         ...
 

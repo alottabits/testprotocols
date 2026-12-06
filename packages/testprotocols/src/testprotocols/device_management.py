@@ -14,14 +14,27 @@ from typing import Any, Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
 from testprotocols.device_health import DeviceHealth
+from testprotocols.load_average import LoadAverageRead
 
 
 @runtime_checkable
-class DeviceManagement(DeviceHealth, Protocol):
-    """Abstract contract for device management and health monitoring operations."""
+class DeviceManagement(DeviceHealth, LoadAverageRead, Protocol):
+    """Abstract contract for device management and health monitoring operations.
 
+    A host always has a kernel load average, so the host protocol composes the optional
+    ``LoadAverageRead`` beside ``DeviceHealth``."""
+
+    @deprecated(
+        "Deprecated: use read_load_average().one_minute. Removal not before the first "
+        "release 6 months after the release that deprecates it.",
+        category=None,
+    )
     def get_load_avg(self) -> float:
-        """Return the current 1-minute load average of the device."""
+        """Return the current 1-minute load average of the device.
+
+        Deprecated: use ``read_load_average().one_minute``. Removal not before the first
+        release 6 months after the release that deprecates it.
+        """
         ...
 
     @deprecated(

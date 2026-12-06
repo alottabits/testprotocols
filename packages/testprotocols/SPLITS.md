@@ -888,9 +888,11 @@ CpuLoad(percent, load_average_1m)` is added on the base, so it reaches
 **Update 2026-12-05:** before its first release the member became `read_cpu_load(scope:
 CpuScope) -> CpuLoad`, and `CpuLoad` gained `percent_scope` and `percent_window_s`
 (maintainer decision 2026-12-05; `docs/architecture/cpe-gateway-protocol-design.md`, delta
-2026-12-05); later that day `CpuLoad` became the percentage only and the base gained
-`read_load_average() -> LoadAverage`, the kernel's load average as a read of its own. The split
-itself is unchanged.
+2026-12-05); later that day `CpuLoad` became the percentage only and the kernel's load average
+became a read of its own, `read_load_average() -> LoadAverage`. On 2026-12-06 that read left the
+base for the optional capability `load_average.LoadAverageRead`, which `DeviceManagement`
+composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`).
+The split itself is unchanged.
 
 **Rationale:**
 - `GAPS.md` 2026-06-11: a closed product gets a small health protocol, not the

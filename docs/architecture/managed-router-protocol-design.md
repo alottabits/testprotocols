@@ -6237,6 +6237,13 @@ rows M44 and M50 land.
   `read_load_average() -> LoadAverage`. A router family that prints no
   kernel load average refuses that member. No manifest row changes. Status
   stays `verified`.
+- **2026-12-06 — delta: the load average is an optional capability.** By
+  the maintainer's decision of 2026-12-06, recorded in the CPE gateway
+  design's delta of that date: `read_load_average` is not a member of
+  `DeviceHealth` but of the optional capability `LoadAverageRead`, which a
+  router driver whose family prints a kernel load average may carry on its
+  `health` object. The bullet above is superseded on that point. No
+  manifest row changes. Status stays `verified`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

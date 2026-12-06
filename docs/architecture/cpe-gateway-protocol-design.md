@@ -3128,7 +3128,23 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   average had two readings, a refusal or a `CpuLoad` with no percentage.
   The overturn above (the three load averages as a record) is met by
   `LoadAverage`. Rows M14 and M15 read with these shapes; no manifest
-  Outcome or placement changes.
+  Outcome or placement changes. (Superseded below in part: the load average
+  left `DeviceHealth` on 2026-12-06.)
+- **2026-12-06 — delta: the load average is an optional capability;
+  `get_load_avg` deprecated.** The maintainer's decision of 2026-12-06 (PR
+  #115 review, proposal-leg C2, code-leg C3): `read_load_average` leaves
+  `DeviceHealth` (row M14) for the new capability protocol
+  `load_average.LoadAverageRead`, carried only by a device that publishes a
+  kernel load average. It is not an archetype attribute and not a tier: a
+  driver of the gateway or the router may carry it on its `health` object,
+  and a test checks `isinstance(device.health, LoadAverageRead)`. The host
+  protocol `DeviceManagement` composes it, and its `get_load_avg` (row M15)
+  is deprecated in favour of `read_load_average().one_minute`. Why: the read
+  is implemented by one router and one gateway reference family, below the
+  core threshold, and a one-member tier below the majority would stay
+  `tier-staged` (`docs/archetypes/README.md`); the overlap with the released
+  `get_load_avg` is resolved by deprecation. No manifest Outcome or placement
+  changes.
 - **2026-12-05 — delta: `NtpSyncStatus`, one meaning per member, plus
   `UNKNOWN`.** The maintainer's decision of 2026-12-05, at PR #115:
   `NtpSyncStatus` of row M23 gains `UNKNOWN = "unknown"`, its last member,

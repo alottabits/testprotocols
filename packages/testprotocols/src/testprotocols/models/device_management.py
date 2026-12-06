@@ -38,7 +38,7 @@ class CpuLoad:
     what *percent* covers: ``CONTROL_PLANE``, ``ALL_CPUS`` or ``UNSTATED``, never ``ANY``.
     *percent_window_s* is the window *percent* covers, in seconds; ``None`` where the family
     states none, a "current" figure with no stated window included. The kernel's load average
-    is not a field: it has no scope, and ``DeviceHealth.read_load_average`` reads it.
+    is not a field: it has no scope, and ``LoadAverageRead.read_load_average`` reads it.
     """
 
     percent: float
@@ -48,7 +48,7 @@ class CpuLoad:
 
 @dataclass(frozen=True)
 class LoadAverage:
-    """The kernel's load average, as ``DeviceHealth.read_load_average`` reads it.
+    """The kernel's load average, as ``LoadAverageRead.read_load_average`` reads it.
 
     *one_minute*, *five_minute* and *fifteen_minute* are the averages over those periods, as
     the kernel prints them together; the five- and fifteen-minute figures are ``None`` where

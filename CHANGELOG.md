@@ -53,15 +53,16 @@ their tags and PR history.
 - **protocol members** `testprotocols.device_management:DeviceManagement.read_cpu_load`,
   `get_seconds_uptime`, `is_online`, `read_memory_utilization`, `read_running_processes`,
   `read_log_entries`, `read_load_average`, `testprotocols.device_health:DeviceHealth.read_cpu_load`,
-  `read_load_average`, `testprotocols.models.device_management:CpuLoad.percent`,
-  `percent_scope`, `load_average_1m` —
+  `testprotocols.models.device_management:CpuLoad.percent`, `percent_scope`, `load_average_1m` —
   `read_cpu_load(scope: CpuScope)` is a new mandatory member returning
   the processor-usage percentage as a `CpuLoad` for the scope the caller asks (`CONTROL_PLANE`
   or `ALL_CPUS`, refused per value where the family publishes no percentage for it; `ANY`, the
   family's percentage tagged with what it covers, refused only where the family publishes none;
-  `UNSTATED` a caller error); `read_load_average() -> LoadAverage` is a new mandatory member,
-  the kernel's load average, a read of its own because it has no scope, refused whole where the
-  family publishes none (maintainer decision 2026-12-05). `CpuLoad`, unreleased, is the
+  `UNSTATED` a caller error; maintainer decision 2026-12-05). On `DeviceManagement` only,
+  `read_load_average() -> LoadAverage` is a new mandatory member: the host protocol composes the
+  new optional capability `LoadAverageRead`, the kernel's load average, a read of its own
+  because it has no scope; `DeviceHealth` does not carry it, so a `DeviceHealth`-only driver
+  is not asked for it (maintainer decision 2026-12-06). `CpuLoad`, unreleased, is the
   percentage only: `percent: float` and `percent_scope: CpuScope` required, no
   `load_average_1m`. The
   other five are unchanged in name, signature and meaning and are now declared by the new
@@ -69,9 +70,9 @@ their tags and PR history.
   so a conformance check sees them through the base (the base's docstrings for
   `get_seconds_uptime`, `read_memory_utilization` and `read_running_processes` add that a
   closed product may raise `NotSupportedError`; a host driver is unaffected). Migration: implement
-  `read_load_average` (the host's load averages) and `read_cpu_load` (refused per value for a
-  scope whose percentage the host does not publish); nothing changes for the five;
-  `get_load_avg` is unchanged.
+  `read_cpu_load` (refused per value for a scope whose percentage the host does not publish),
+  and on `DeviceManagement` `read_load_average` (the host's load averages); nothing changes for
+  the five; `get_load_avg` is deprecated (*Deprecated*).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M15; PRs #101, #115.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.list_images`,
   `stage_image`, `activate_image`, `rollback_image` — new mandatory members: the staged image
@@ -365,10 +366,16 @@ their tags and PR history.
   `list_accounts`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M13; PR #101.
 - **capability protocol** `testprotocols.device_health:DeviceHealth` — the read-only health a
   device publishes about itself (`is_online`, `get_seconds_uptime`, `read_cpu_load`,
-  `read_load_average`, `read_memory_utilization`, `read_running_processes`,
-  `read_log_entries`), split off
+  `read_memory_utilization`, `read_running_processes`, `read_log_entries`), split off
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
+- **capability protocol** `testprotocols.load_average:LoadAverageRead` — the kernel's load
+  average (`read_load_average() -> LoadAverage`), an optional capability carried only by a
+  device that publishes it: not a member of `DeviceHealth` and not an archetype attribute; on
+  the managed router and the CPE gateway a driver may carry it on its `health` object, and the
+  host protocol `DeviceManagement` composes it. A family that publishes none refuses the member.
+  no proposal; maintainer decision 2026-12-06, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); PR #115.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
@@ -1044,6 +1051,11 @@ their tags and PR history.
   deprecated. Replacement: `verify_booting`. Earliest removal: the first release 6 months after
   the release that deprecates it. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M20, M36; register
   `packages/testprotocols/DEPRECATIONS.md`; PR #101.
+- **member** `testprotocols.device_management:DeviceManagement.get_load_avg` — deprecated.
+  Replacement: `read_load_average().one_minute`. Earliest removal: the first release 6 months
+  after the release that deprecates it. no proposal; maintainer decision 2026-12-06, design
+  `docs/architecture/cpe-gateway-protocol-design.md` M15 (delta 2026-12-06); register
+  `packages/testprotocols/DEPRECATIONS.md`; PR #115.
 - **alias** `testprotocols.appliance_nat:ApplianceNat` — deprecated. Replacement: `NatRules` (the
   same class). Earliest removal: the first release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M4;

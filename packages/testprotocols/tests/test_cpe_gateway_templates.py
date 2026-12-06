@@ -138,7 +138,6 @@ def test_device_health_split() -> None:
         "is_online",
         "get_seconds_uptime",
         "read_cpu_load",
-        "read_load_average",
         "read_memory_utilization",
         "read_running_processes",
         "read_log_entries",
@@ -217,17 +216,39 @@ def test_cpu_load_scope_and_window() -> None:
         " publishes no percentage at all.",
         "``scope=UNSTATED`` is a caller error (``ValueError``).",
         "``percent_scope`` is never ``ANY``.",
-        "The kernel's load average is its own read, ``read_load_average``",
+        "The kernel's load average is its own read, ``LoadAverageRead.read_load_average``",
     ):
         assert phrase in read, phrase
     assert "load_average_1m" not in read
 
 
 def test_load_average_read() -> None:
-    """Maintainer decision 2026-12-05 (review I4): the load average is its own read."""
+    """Maintainer decision 2026-12-05 (review I4): the load average is its own read; and
+    2026-12-06 (PR #115 review, proposal C2, code C3): an optional capability, not a base
+    member, composed by ``DeviceManagement``, whose ``get_load_avg`` is deprecated."""
+    import testprotocols
+    from _helpers import protocol_mro
     from testprotocols.device_health import DeviceHealth
+    from testprotocols.device_management import DeviceManagement
+    from testprotocols.devices.cpe_gateway import CpeGatewayDevice
+    from testprotocols.devices.router import ManagedRouterDevice
+    from testprotocols.load_average import LoadAverageRead
     from testprotocols.models import LoadAverage as exported
     from testprotocols.models.device_management import LoadAverage
+
+    assert testprotocols.LoadAverageRead is LoadAverageRead
+    assert protocol_attrs(LoadAverageRead) == {"read_load_average"}
+    assert "read_load_average" not in protocol_attrs(DeviceHealth)
+    assert LoadAverageRead in protocol_mro(DeviceManagement)
+    for archetype in (ManagedRouterDevice, CpeGatewayDevice):
+        assert "load_average" not in protocol_attrs(archetype)
+        module_doc = " ".join(
+            (inspect.getdoc(importlib.import_module(archetype.__module__)) or "").split()
+        )
+        assert "``LoadAverageRead``" in module_doc, archetype
+        assert "isinstance(device.health, LoadAverageRead)" in module_doc, archetype
+    old = " ".join((inspect.getdoc(getattr(DeviceManagement, "get_load_avg")) or "").split())
+    assert "Deprecated: use ``read_load_average().one_minute``" in old
 
     assert exported is LoadAverage
     assert LoadAverage.__dataclass_params__.frozen  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
@@ -236,8 +257,8 @@ def test_load_average_read() -> None:
         ("five_minute", "float | None", None),
         ("fifteen_minute", "float | None", None),
     ]
-    assert str(inspect.signature(DeviceHealth.read_load_average)) == "(self) -> 'LoadAverage'"
-    read = " ".join((inspect.getdoc(DeviceHealth.read_load_average) or "").split())
+    assert str(inspect.signature(LoadAverageRead.read_load_average)) == "(self) -> 'LoadAverage'"
+    read = " ".join((inspect.getdoc(LoadAverageRead.read_load_average) or "").split())
     for phrase in (
         "the kernel's load average",
         "it has no scope",

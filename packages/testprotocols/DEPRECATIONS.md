@@ -125,6 +125,7 @@ The design records behind the current rows are in
 | `testprotocols.radius_client:RadiusClient` | `AaaClient` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.models:RadiusServerConfig` | `AaaServerConfig` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.device_lifecycle:DeviceLifecycle.verify_cpe_is_booting` | `verify_booting` | member | next release | next release + 6 months |
+| `testprotocols.device_management:DeviceManagement.get_load_avg` | `read_load_average().one_minute` | member | next release | next release + 6 months |
 | `testprotocols.pcap_capture:PcapCapture.start_tcpdump` | `start_capture` (a `CaptureFilter`; a BPF expression has no successor) | member | next release | next release + 6 months |
 | `testprotocols.pcap_capture:PcapCapture.stop_tcpdump` | `stop_capture` | member | next release | next release + 6 months |
 | `testprotocols.pcap_capture:PcapCapture.tshark_read_pcap` | `read_capture` (`display_filter`, `fields`; other decoder arguments have no successor) | member | next release | next release + 6 months |

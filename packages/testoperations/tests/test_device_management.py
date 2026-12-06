@@ -11,7 +11,6 @@ from testprotocols.models.device_management import (
     CpuLoad,
     CpuScope,
     EventLogEntry,
-    LoadAverage,
     MemoryUtilization,
     ProcessInfo,
 )
@@ -51,9 +50,6 @@ def test_a_health_only_fake_that_never_comes_back_raises() -> None:
         def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
             return CpuLoad(0.0, CpuScope.UNSTATED)
 
-        def read_load_average(self) -> LoadAverage:
-            return LoadAverage(0.0)
-
         def read_memory_utilization(self) -> MemoryUtilization:
             return MemoryUtilization(1, 0, 1)
 
@@ -83,9 +79,6 @@ def test_accepts_a_health_only_fake() -> None:
 
         def read_cpu_load(self, scope: CpuScope) -> CpuLoad:
             return CpuLoad(0.0, CpuScope.UNSTATED)
-
-        def read_load_average(self) -> LoadAverage:
-            return LoadAverage(0.0)
 
         def read_memory_utilization(self) -> MemoryUtilization:
             return MemoryUtilization(1, 0, 1)
