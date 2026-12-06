@@ -208,7 +208,10 @@ deprecated in favour of `read_load_average().one_minute` (`DEPRECATIONS.md`).
 **Rationale:** only some reviewed families publish a kernel load average, too few for a base
 member and too few for a tier (`docs/archetypes/README.md`); a white-box extension is the
 rung for a read that only some drivers can back, and a test checks
-`isinstance(device.health, DeviceHealthWhiteBox)` before it reads.
+`isinstance(device.health, DeviceHealthWhiteBox)` before it reads. On a router or gateway the
+check promises the figure. Through `DeviceManagement` it does not: every host driver
+satisfies the check, and a host that hides the figure refuses the member
+(`NotSupportedError`) (*added 2026-12-06, the PR #115 review's last note N1*).
 **Drivers expected to satisfy:** host-shaped drivers (`DeviceManagement`); router and gateway
 drivers whose family prints the kernel's load average on its console or shell.
 **Drivers expected NOT to satisfy:** families that publish only a processor-usage percentage,

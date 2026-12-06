@@ -252,7 +252,9 @@ The review answers these questions, in this order, for every item:
    item's Mechanism.
 10. **Proportionality.** Does each typing or contract change strengthen the
     static checks enough to justify its maintenance cost? The review flags:
-    an `Enum` with an `OTHER` member, or a raw-word companion beside it; an
+    an `Enum` with an `OTHER` member that stands for device words the enum
+    does not name (a member naming a closed remaining case is not one:
+    question 12), or a raw-word companion beside it; an
     enum over a vocabulary that vendors extend; runtime transition,
     coercion or validation code in `testprotocols`; and a precise type
     forced where an honest `str` (the device's own word, an open value) is
@@ -307,6 +309,77 @@ The review answers these questions, in this order, for every item:
     released member is split through rung 5 of the placement ladder. A
     split that adds members no other member overlaps is a note under
     question 10.
+12. **Unambiguous members.** Each member, field and value the item adds or
+    changes means one thing on every family that implements it, so that a
+    test written against it is right on each of those families, or fails
+    where a family refuses. A member that answers with a plausible value
+    meaning something else on one family gives a wrong test result nobody
+    is told about; a refusal is found the first time the test runs.
+    Portability across families is weighed against this and does not
+    outrank it: the test design knows which kind of device it targets. The
+    review applies four checks to each added or changed member and model.
+    **One meaning.** Where reviewed families hold the concern in different
+    forms (outbound translation as a switch per uplink on some, as a rule
+    table on others), the item has one member or pair per form
+    (`NatRules.get_uplink_translation` / `set_uplink_translation` beside
+    `get_outbound_rules` / `set_outbound_rules`), and a family refuses the
+    form it does not hold, whole. Members split by meaning are not
+    siblings (question 5): each has its own state and its own paired read.
+    One member stretched over two forms, with the difference left to a
+    docstring or to the driver, is a condition.
+    **Values carry their meaning.** No value has two meanings. `None`, `0`,
+    `""`, `False` and an empty collection each state one thing, named in
+    the docstring. Where a second situation exists (the device publishes
+    nothing; nothing is configured; the figure does not apply; the device's
+    word covers two states), it gets a tag or an enum member of its own
+    (`ProbeVerdict.NOT_REACHED` beside `UNREACHABLE`; `UptimeStart`). A
+    state or status enum that a driver fills from the device's own words
+    has an `UNKNOWN` member for a word the driver does not recognise
+    (`UplinkTranslationState.UNKNOWN`, `NtpSyncStatus.UNKNOWN`), and a tag
+    that a family may not state has an `UNSTATED` member
+    (`CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`). Neither is the `OTHER`
+    question 10 rejects. That `OTHER` stands for device words the enum
+    does not name, which makes the vocabulary open; `UNKNOWN` and
+    `UNSTATED` name no value: they say the driver cannot tell. A member
+    that names a closed remaining case is neither
+    (`UplinkTranslationState.OTHER`: translated, but not to the uplink's
+    own address) (`docs/architecture/precise-types-design.md`, "The
+    cannot-tell member").
+    **Ask or tag.** What the caller can choose between is a required
+    request parameter, typed as an enum and refused per value where a
+    family cannot give it (`DeviceHealth.read_cpu_load(scope: CpuScope)`).
+    It has no default, and "whichever the device gives" is an explicit
+    member the caller passes (`CpuScope.ANY`). What the device fixes is a
+    tag on the result: what a figure covers (`CpuLoad.percent_scope`), the
+    window it averages over (`CpuLoad.percent_window_s`), where a counter
+    starts, the span of a set of figures. The request and the result take
+    two enums where their members differ: a member only a caller can ask,
+    or one only a device can report (`CpuScope` and `CpuCoverage`).
+    **Identity.** A record's key, a `dict` key and a name parameter are
+    the device's own key for the object, with every part that makes it
+    unique: a route is its name within its routing instance; an uplink is
+    the interface the device names, and a label the device attaches to the
+    uplink is an attribute. The same object has the same key in every
+    member of the archetypes composing the capability. A key that is unique
+    on some families only, or a label used as a key, is a condition.
+    For an item that adds or changes a `testoperations` operation, the
+    four checks apply to the operation's parameters and result, and three
+    more to what it composes.
+    **Cannot-tell values.** The operation's docstring names the tagged
+    values it acts on and says how it treats the others: a value that says
+    the driver cannot tell (`UNKNOWN`, `UNSTATED`, a `None` that means "not
+    published") never counts as the state the operation waits for or
+    asserts, and never as its opposite.
+    **The caller's choice.** The operation takes what the capability made
+    the caller choose as a required parameter of its own and passes it
+    through: it never chooses for the caller.
+    **No mixed figures.** The operation does not combine the results of
+    members with different meanings, or figures whose tags differ, into
+    one figure or verdict.
+    A member with two meanings, a value with two meanings, a defaulted
+    choice or an incomplete key in an added or changed member is a
+    condition. In a released member the item does not touch it is a note,
+    and correcting it is a rung-5 change of the placement ladder.
 
 When the verdict hinges on a claimed vendor or tool behaviour, the review
 verifies it against published documentation and cites what it checked.
@@ -329,6 +402,8 @@ The review team posts one GitHub PR review whose body is:
 ### 10. Proportionality
 ...
 ### 11. Method grain
+...
+### 12. Unambiguous members
 ...
 
 ### Conditions
@@ -380,6 +455,11 @@ reviews, and the worst verdict sets the status.
    question 9): a public member typed with `Any` or a free-form `str` for a
    closed set is `not met`, and every added type-checker suppression names
    its error code and says why.
+   Every added or changed member, model and operation is unambiguous
+   (proposal question 12): a value with two meanings, a defaulted choice
+   the proposal made the caller's, a key that is not the device's own, or
+   an operation that counts a cannot-tell value as a state, is `not met`
+   where the accepted item does not record it.
 4. **Tests for both outcomes.** Every new or changed symbol has a test for
    the positive path and one for the negative or edge path.
 5. **Changelog entry.** Present under the right package and subsection, in
