@@ -201,11 +201,22 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
   not say the property the tag names. Instances: `CpuCoverage.UNSTATED`,
   `ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`.
 
-Neither is an `OTHER` member, which the proportionality question rejects
-(`docs/proposals/README.md`, question 10). `OTHER` stands for real values the enum does not
-name, so an enum that needs it enumerates an open vocabulary and should be a `str`. The
+Neither is the `OTHER` member the proportionality question rejects
+(`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
+not name, so an enum that needs it enumerates an open vocabulary and should be a `str`. The
 cannot-tell member stands for no value: the set of values stays closed, and the member says
-which of them applies is not known. Three rules keep it from becoming an `OTHER`:
+which of them applies is not known.
+
+A member that names a closed remaining case is a third thing, and question 10 does not reject
+it either. `UplinkTranslationState.OTHER` is the instance: "translated another way (to a pool
+or another address)". With `OWN_ADDRESS` and `UNTRANSLATED` it covers every possibility, so
+the set is closed, and the member states a fact about the device: the uplink's traffic is
+translated, and not to the uplink's own address
+(`docs/architecture/managed-router-protocol-design.md`, "2026-12-05 — outbound source NAT in
+two pairs, one meaning each", the maintainer's decision of that date). That enum carries
+`UNKNOWN` beside it, for a translation word the driver does not recognise.
+
+Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 
 1. It is never the name for a state the device does report and the enum lacks. A state a
    reviewed family reports is a member of its own, or the enum is not closed.

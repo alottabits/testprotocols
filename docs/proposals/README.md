@@ -336,11 +336,13 @@ The review answers these questions, in this order, for every item:
     (`UplinkTranslationState.UNKNOWN`, `NtpSyncStatus.UNKNOWN`), and a tag
     that a family may not state has an `UNSTATED` member
     (`CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`). Neither is the `OTHER`
-    of question 10. `OTHER` stands for real values the enum does not name,
-    which makes the vocabulary open; `UNKNOWN` and `UNSTATED` name no
-    value: they say the driver cannot tell
-    (`docs/architecture/precise-types-design.md`, "The cannot-tell
-    member").
+    question 10 rejects. That `OTHER` stands for device words the enum
+    does not name, which makes the vocabulary open; `UNKNOWN` and
+    `UNSTATED` name no value: they say the driver cannot tell. A member
+    that names a closed remaining case is neither
+    (`UplinkTranslationState.OTHER`: translated, but not to the uplink's
+    own address) (`docs/architecture/precise-types-design.md`, "The
+    cannot-tell member").
     **Ask or tag.** What the caller can choose between is a required
     request parameter, typed as an enum and refused per value where a
     family cannot give it (`DeviceHealth.read_cpu_load(scope: CpuScope)`).
@@ -360,15 +362,18 @@ The review answers these questions, in this order, for every item:
     on some families only, or a label used as a key, is a condition.
     For an item that adds or changes a `testoperations` operation, the
     four checks apply to the operation's parameters and result, and three
-    more to what it composes. The operation's docstring names the tagged
+    more to what it composes.
+    **Cannot-tell values.** The operation's docstring names the tagged
     values it acts on and says how it treats the others: a value that says
     the driver cannot tell (`UNKNOWN`, `UNSTATED`, a `None` that means "not
     published") never counts as the state the operation waits for or
-    asserts, and never as its opposite. The operation takes what the
-    capability made the caller choose as a required parameter of its own
-    and passes it through: it never chooses for the caller. And it does
-    not combine the results of members with different meanings, or figures
-    whose tags differ, into one figure or verdict.
+    asserts, and never as its opposite.
+    **The caller's choice.** The operation takes what the capability made
+    the caller choose as a required parameter of its own and passes it
+    through: it never chooses for the caller.
+    **No mixed figures.** The operation does not combine the results of
+    members with different meanings, or figures whose tags differ, into
+    one figure or verdict.
     A member with two meanings, a value with two meanings, a defaulted
     choice or an incomplete key in an added or changed member is a
     condition. In a released member the item does not touch it is a note,

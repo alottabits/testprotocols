@@ -277,7 +277,8 @@ Seven named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
 proposal's rules i to iv, and "Read and write reach", "Unrecognised word" and
-"Nothing derived" (the maintainer's decisions of 2026-12-05). A member's docstring cites a rule by its name
+"Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
+of 2026-12-06 that "Unrecognised word" names). A member's docstring cites a rule by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
@@ -381,6 +382,14 @@ Design delta (2026-12-03) (e) measured.
   `UNKNOWN` member. The mapping cites its source word by word; a word the
   family documents and the driver leaves to `UNKNOWN` for want of a
   recorded reply is listed with the driver as a check still to make.
+
+  The maintainer's decision of 2026-12-05, recorded member by member in
+  the deltas of that date ("an unrecognised WAN session status is
+  `UNKNOWN`" in `docs/architecture/managed-router-protocol-design.md`;
+  "`WanStatus.UNKNOWN`" and "`NtpSyncStatus`, one meaning per member" in
+  `docs/architecture/cpe-gateway-protocol-design.md`) and in PR #115. The
+  clause on an enum that has no `UNKNOWN` member is the maintainer's
+  decision of 2026-12-06, recorded in the body of PR #116.
 - **Nothing derived.** A field holds the figure the device publishes for
   that meaning. The driver does not sum, subtract, scale or substitute
   figures of another meaning to fill it (a queue's total from the counters
@@ -388,11 +397,19 @@ Design delta (2026-12-03) (e) measured.
   interval; a coverage the device does not state), unless the family's
   documentation states the relation, which the driver then cites. Where the
   device publishes no figure, the field is `None` where the record gives
-  `None` that meaning, or carries the member that says so (`UNSTATED`);
-  otherwise the value or the member is refused ("Per-value refusal"). It is
-  never `0`, an empty string or a guess. A refusal made for want of
-  evidence, where the family may well publish the figure, is listed with
-  the driver as a check still to make.
+  `None` that meaning; otherwise the value or the member is refused
+  ("Per-value refusal"). For a tag the family does not state, the field
+  carries the member that says so (`UNSTATED`). It is never `0`, an empty
+  string or a guess. A refusal made for want of evidence, where the family
+  may well publish the figure, is listed with the driver as a check still
+  to make.
+
+  The maintainer's decision of 2026-12-05, recorded in the deltas of that
+  date ("the class counters name a shared queue and say where drops
+  happened" and "the probe figures say what they cover" in
+  `docs/architecture/managed-router-protocol-design.md`;
+  "`read_cpu_load(scope)`; the figure's window is a tag" in
+  `docs/architecture/cpe-gateway-protocol-design.md`) and in PR #115.
 
 ## What the archetype reviewer asks
 
