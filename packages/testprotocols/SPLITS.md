@@ -995,3 +995,4 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - Composing `WanConnection` whole on a router would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient`; the router composes the base alone, with no session configuration.
 - Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
 **Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).
+**Update 2026-12-05:** `WanStatus` gained `UNKNOWN` (a printed status word the driver does not recognise) and `reset_session` became a documented session reset only (proposal Design delta (2026-12-05), P20); the move itself is unchanged.

@@ -134,6 +134,14 @@ def test_p1_uplink_translation_state() -> None:
         " uplink."
     )
     assert none in _doc(UplinkTranslation)
+    # PR #115 review note N2: an unrecognised word is neither a state nor "not published".
+    unrecognised = (
+        "A translation word the driver does not recognise is none of the three states and is"
+        " not an unpublished state, so it is never mapped to a state or to ``None``: the read"
+        " raises for it, as a read whose output does not parse fails"
+        ' (``docs/archetypes/README.md``, "Acknowledged calls").'
+    )
+    assert unrecognised in _doc(UplinkTranslation)
     read = _doc(NatRules.get_uplink_translation)
     for phrase in (
         none,

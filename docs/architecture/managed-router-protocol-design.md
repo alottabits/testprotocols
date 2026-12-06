@@ -6210,7 +6210,8 @@ rows M44 and M50 land.
   mapped to another member. The per-family `get_sync_state` notes above read
   under these meanings. No manifest row changes. Status stays `verified`.
 - **2026-12-05 — delta: managed objects are identified by the driver's name
-  mark.** The maintainer's decision of 2026-12-05 (review condition I1): the
+  mark.** The maintainer's decision of 2026-12-05 (condition I1 of the
+  pre-PR review of this branch, 2026-12-05, recorded with PR #115): the
   rules `NatRules.set_outbound_rules` / `get_outbound_rules` manage, and the
   objects `AccessLists.set_acl` deletes for an empty list, are those that
   carry the driver's name mark, a name the driver gives every object it

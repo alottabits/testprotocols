@@ -114,6 +114,8 @@ def test_parse_traffic_match_refuses_text_that_names_no_match(
         ("vlan:10", VlanBinding(10)),
         ("management", ManagementBinding()),
         ("management:ssh", ManagementBinding(ManagementService.SSH)),
+        ("management:ftp", ManagementBinding(ManagementService.FTP)),
+        ("management:tftp", ManagementBinding(ManagementService.TFTP)),
     ],
 )
 def test_parse_acl_binding(text: str, expected: AclBinding) -> None:

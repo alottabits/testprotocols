@@ -3098,7 +3098,7 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   lever is `wan_admin` (rows M28, M29), unchanged. No manifest Outcome or
   placement changes.
 - **2026-12-05 — delta: `read_cpu_load(scope)`; the figure's window is a
-  tag.** The maintainer's decision of 2026-12-05 (the caller asks for what it
+  tag** (superseded below in part: the load average is its own read). The maintainer's decision of 2026-12-05 (the caller asks for what it
   can choose; the device tags what it fixes), at PR #115: `read_cpu_load` of
   row M15 takes a required `scope: CpuScope` (`CONTROL_PLANE`, `ALL_CPUS`,
   `ANY` request only, `UNSTATED` result only). `CONTROL_PLANE` and `ALL_CPUS`
@@ -3113,7 +3113,8 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   needs. `read_cpu_load` and `CpuLoad` are unreleased. §6 "Health" stands
   above as history. No manifest Outcome or placement changes.
 - **2026-12-05 — delta: the load average is its own read.** The maintainer's
-  decision of 2026-12-05 (review condition I4), at PR #115: `read_cpu_load`
+  decision of 2026-12-05 (condition I4 of the pre-PR review of this branch,
+  2026-12-05, recorded with PR #115), at PR #115: `read_cpu_load`
   returns the processor-usage percentage only, and `CpuLoad` is `percent:
   float`, `percent_scope: CpuScope` and `percent_window_s: float | None =
   None`, with no `load_average_1m`. A family that publishes no percentage

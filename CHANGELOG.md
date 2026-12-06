@@ -452,10 +452,11 @@ their tags and PR history.
 - **capability protocol** `testprotocols.access_lists:AccessLists` — ordered access lists bound
   to an `AclBinding` (an interface, a VLAN, or the device's own management services) per
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
-  the driver's own deny-all element, an empty list removes the filter, and a binding open to
-  unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl` keeps the released
-  `str` binding.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PR #66.
+  the driver's own deny-all element, an empty list removes the filter (the objects carrying the
+  driver's name mark are deleted, whoever created them; an object without the mark stays), and
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl`
+  keeps the released `str` binding.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PRs #66, #115.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -639,7 +640,8 @@ their tags and PR history.
   *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115;
+  *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
   it back (`None` when none is configured). `interfaces` are those whose received (ingress)

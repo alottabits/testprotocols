@@ -44,6 +44,10 @@ class UplinkTranslation:
     *uplink* is the WAN interface traffic leaves through, the key.
     *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
     ``None`` has one meaning: the device does not publish the translation state of this uplink.
+    A translation word the driver does not recognise is none of the three states and is not an
+    unpublished state, so it is never mapped to a state or to ``None``: the read raises for it,
+    as a read whose output does not parse fails (``docs/archetypes/README.md``, "Acknowledged
+    calls").
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key
