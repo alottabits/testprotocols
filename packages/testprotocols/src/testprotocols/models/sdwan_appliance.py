@@ -787,7 +787,10 @@ class VpnSubnet:
 
 @dataclass
 class SiteToSiteVpnConfig:
-    """Complete overlay-participation config — read and replaced whole.
+    """Complete overlay-participation config, read and written as one record.
+
+    ``SiteToSiteVpn.set_vpn_config`` writes the fields ``get_vpn_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     ``hubs`` is only meaningful for ``VpnRole.SPOKE`` and is ordered by
     priority. ``subnets`` lists the local subnets and whether each is
@@ -1025,7 +1028,10 @@ class UplinkSelectionSettings:
 
 @dataclass
 class StaticRoute:
-    """A testbed-owned static route.
+    """A static route, one of the static routes the device holds.
+
+    Every static route the record describes is listed and managed, whoever created it
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
     ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
@@ -1096,11 +1102,13 @@ class BgpNeighbor:
 
 @dataclass
 class BgpConfig:
-    """Complete BGP configuration — read and replaced whole.
+    """Complete BGP configuration, read and written as one record.
 
     ``enabled`` / ``as_number`` / ``neighbors`` are semantically coupled,
     and most reviewed management planes expose BGP as one object, so the
-    surface is whole-config replace (idempotent), not per-neighbor CRUD.
+    surface is one configuration write (idempotent), not per-neighbor CRUD;
+    ``Bgp.set_bgp_config`` writes the fields ``get_bgp_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
     ``advertised_networks`` lists CIDRs announced to peers; products that
     auto-advertise their overlay subnets and offer no per-network control
     raise unsupported-capability when it is non-empty. On a plane with no form that

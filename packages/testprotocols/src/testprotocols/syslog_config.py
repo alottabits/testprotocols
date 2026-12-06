@@ -26,8 +26,10 @@ class SyslogConfig(Protocol):
     def set_syslog_servers(self, servers: list[SyslogServer]) -> None:
         """Replace the configured syslog-destination list with *servers*.
 
-        The write replaces the whole destination list, and so also removes a held destination
-        that receives no messages (the one ``get_syslog_servers`` does not report).
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach"): a held destination that
+        receives no messages is left alone.
 
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination

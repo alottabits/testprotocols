@@ -35,12 +35,17 @@ class NatRules(Protocol):
     """Abstract contract for a device's NAT rule sets.
 
     Four rule lists (1:1, 1:Many, port forwarding and outbound source NAT), each replaced
-    whole; outbound source translation as a setting of each uplink, for a device that holds it
-    that way; and the read of the translations the device holds.
+    within its read's reach (``docs/archetypes/README.md``, "Read and write reach");
+    outbound source translation as a setting of each uplink, for a device that holds it that
+    way; and the read of the translations the device holds.
     """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
         """Replace the 1:1 NAT mapping list with *rules*.
+
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the list back (``get_one_to_one_rules``) reports the mappings in no particular
         order.
@@ -58,6 +63,10 @@ class NatRules(Protocol):
     def set_one_to_many_rules(self, rules: list[OneToManyNatRule]) -> None:
         """Replace the 1:Many (PAT) mapping list with *rules*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Reading the list back (``get_one_to_many_rules``) reports the mappings, and each mapping's
         port forwards, in no particular order.
 
@@ -73,6 +82,10 @@ class NatRules(Protocol):
 
     def set_port_forwarding_rules(self, rules: list[PortForwardRule]) -> None:
         """Replace the port-forwarding rule list with *rules*.
+
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the list back (``get_port_forwarding_rules``) reports the rules in no particular
         order.

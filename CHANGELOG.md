@@ -373,9 +373,10 @@ their tags and PR history.
   `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
   `get_class_counters`, `set_uplink_declared_capacity`, `get_uplink_declared_capacities`;
   `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`) and
-  `get_vpn_session_metrics` (`VpnSessionMetrics.uplink`); `VpnPeerStatus.uplink`; `UplinkSelectionRule.preferred_uplink`,
-  `UplinkSelectionSettings.default_uplink`, `SdwanPolicyManager.get_default_uplink`,
-  `set_default_uplink`; `NatRules.get_uplink_translation`, `set_uplink_translation`
+  `get_vpn_session_metrics` (`VpnSessionMetrics.uplink`); `VpnPeerStatus.uplink`;
+  `UplinkSelectionRule.preferred_uplink`, `UplinkSelectionSettings.default_uplink`,
+  `SdwanPolicyManager.get_default_uplink`, `set_default_uplink`;
+  `NatRules.get_uplink_translation`, `set_uplink_translation`
   (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of
   `PortForwardRule`, `OneToOneNatRule` and `OneToManyNatRule`; `Router.get_wan_path_metrics`
   (its keys, which were "WAN interface names") and `Router.get_link_health` (its `uplink`).
@@ -453,6 +454,89 @@ their tags and PR history.
   refuses the read; it reports one record per session, filling `remote_device` and
   `remote_transport` where its key has those parts.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `testprotocols.link_aggregation:LinkAggregation.set_group`,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface`,
+  `testprotocols.switch_ports:SwitchPorts.set_port` — brought under "Read and write reach"
+  (`docs/archetypes/README.md`), effective at once, each with its paired read (`get_vlan`,
+  `get_group`, `get_interface_dhcp`, `list_groups`, `get_interface`, `get_port`). Old shape:
+  "Create or replace" the object, which permitted a recreate that resets what the record does
+  not hold; new shape: "Create the object, or update in place the parameters the record
+  holds"; every other parameter keeps its value; a family that can only recreate carries the
+  other values across or refuses. The signatures are unchanged. Migration: a driver updates in
+  place, carries unreported values across or refuses per value, leaves unreported objects
+  alone, and manages objects whoever created them; it states in a `lossy:` line which
+  unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **protocol members** `testprotocols.port_security:PortSecurity.set_access_policy`,
+  `testprotocols.storm_control:StormControl.set_config`,
+  `testprotocols.spanning_tree:SpanningTree.set_port_config` — brought under "Read and write
+  reach" (`docs/archetypes/README.md`), effective at once, each with its paired read
+  (`get_access_policy`, `get_config`, `get_port_config`). Old shape: "Apply" the record, silent
+  on the parameters it does not hold; new shape: the "Apply" line gains "Create the object, or
+  update in place the parameters the record holds"; every other parameter keeps its value; a
+  family that can only recreate carries the other values across or refuses. Breaking for a
+  driver that resets the parameters the record does not hold. The signatures are unchanged.
+  Migration: a driver updates in place, carries unreported values across or refuses per value,
+  leaves unreported objects alone, and manages objects whoever created them; it states in a
+  `lossy:` line which unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **protocol members** `testprotocols.bgp:Bgp.set_bgp_config`,
+  `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — brought under "Read and
+  write reach" (`docs/archetypes/README.md`), effective at once, each with its paired read
+  (`get_bgp_config`, `get_ospf_config`, `get_vpn_config`). Old shape: a configuration replaced
+  whole ("read and replaced whole" in `BgpConfig`, `SiteToSiteVpnConfig` and the
+  `site_to_site_vpn` module, "replaces the previous state whole", "whole-replace" in the `bgp`
+  module), which permitted resetting a neighbour's, area's or hub's unreported parameters and
+  removing objects the read leaves out; new shape: the reported fields are written; an object
+  in the record is created or updated in place, one absent is removed only if the read reports
+  it; unreported parameters keep their values. The signatures are unchanged. Migration: a
+  driver updates in place, carries unreported values across or refuses per value, leaves
+  unreported objects alone, and manages objects whoever created them; it states in a `lossy:`
+  line which unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **protocol members** `testprotocols.l3_firewall:L3Firewall.set_outbound_rules`,
+  `set_inbound_rules`, `set_vpn_rules`, `testprotocols.l7_firewall:L7Firewall.set_rules`,
+  `testprotocols.nat_rules:NatRules.set_one_to_one_rules`, `set_one_to_many_rules`,
+  `set_port_forwarding_rules` (released on `ApplianceNat`),
+  `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.content_filtering:ContentFiltering.set_blocked_categories`, `set_url_rules`,
+  `testprotocols.ntp_config:NtpConfig.set_ntp_servers` — brought under "Read and write reach"
+  (`docs/archetypes/README.md`), effective at once, each with its `get_` read. Old shape: a list
+  replaced whole ("wholesale" in the outbound and inbound L3 writes), which permitted removing
+  entries the read does not report (a category outside `ContentCategory`, a rule with a
+  condition the record cannot state); new shape: the write replaces and removes only what its
+  read reports; an unreported entry is left alone, and a write that would have to remove it is
+  refused per value. The signatures are unchanged. Migration: a driver updates in place,
+  carries unreported values across or refuses per value, leaves unreported objects alone, and
+  manages objects whoever created them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **protocol member** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` — brought
+  under "Read and write reach" (`docs/archetypes/README.md`), effective at once, with its
+  paired read `get_syslog_servers`. Old shape: released "replace the list", and the sentence
+  this release added (PR #113) that the write "also removes a held destination that receives
+  no messages (the one `get_syslog_servers` does not report)"; new shape: the write replaces
+  and removes only what its read reports; an unreported entry is left alone, and a write that
+  would have to remove it is refused per value: a held destination that receives no messages
+  is left alone. The added sentence is withdrawn; the member is released, the sentence is not.
+  The signature is unchanged. Migration: a driver updates in place, carries unreported values
+  across or refuses per value, leaves unreported objects alone, and manages objects whoever
+  created them; a driver that removed such a destination leaves it alone.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
+  `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
+  route the record describes is listed and managed, whoever created it ("Read and write
+  reach", `docs/archetypes/README.md`), effective at once. Old shape: "testbed-managed static
+  routes", "A testbed-owned static route" (ownership by creator); new shape: the routes the
+  device holds, whoever created them. Breaking for a driver that lists or removes only its own
+  routes. The signatures and fields are unchanged. Migration: a driver updates in place,
+  carries unreported values across or refuses per value, leaves unreported objects alone, and
+  manages objects whoever created them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
   new mandatory member, `get_vpn_session_metrics(timespan_s: int) ->
   list[VpnSessionMetrics]`: overlay path quality per session, on the peer record's key
@@ -1205,16 +1289,18 @@ their tags and PR history.
   destination what the device sends, and on a read reports the roles whose messages it sends,
   at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
   not report a destination the device holds that receives no messages, and
-  `set_syslog_servers` replaces the whole destination list, and so also removes such a held
-  destination (released: no meaning stated). Migration: a driver that wrote no destination, or
-  a destination that receives nothing, for an empty list sends it every message of the roles
-  it can map, and states the loss where those do not cover every message; a driver whose
-  replace left a held destination that receives no messages removes it; a driver that selects
+  `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
+  `docs/archetypes/README.md`) (released: no meaning stated). Migration: a driver that wrote no
+  destination, or a destination that receives nothing, for an empty list sends it every
+  message of the roles it can map, and states the loss where those do not cover every message;
+  a driver whose replace removed a held destination that receives no messages leaves it
+  alone; a driver that selects
   per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
   destination and read back an empty list reports the roles it sends; see *Consumer action*.
   Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #118.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
@@ -1284,6 +1370,28 @@ their tags and PR history.
   only; the widening of the `set_default_uplink` parameter is under *Breaking for driver
   authors*. Migration: a driver that named a default by position, cost or priority reads `""`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+- **docstrings** `testprotocols.appliance_vlans:ApplianceVlans`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy`,
+  `testprotocols.interface_dhcp:InterfaceDhcp`, `testprotocols.link_aggregation:LinkAggregation`,
+  `testprotocols.routed_interfaces:RoutedInterfaces`, `testprotocols.switch_ports:SwitchPorts`,
+  `testprotocols.port_security:PortSecurity`, `testprotocols.storm_control:StormControl`,
+  `testprotocols.spanning_tree:SpanningTree`, `testprotocols.bgp:Bgp`, `testprotocols.ospf:Ospf`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn`, `testprotocols.l3_firewall:L3Firewall`,
+  `testprotocols.l7_firewall:L7Firewall`, `testprotocols.nat_rules:NatRules`,
+  `testprotocols.traffic_shaping:TrafficShaping`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager`,
+  `testprotocols.content_filtering:ContentFiltering`, `testprotocols.ntp_config:NtpConfig`,
+  `testprotocols.syslog_config:SyslogConfig`, `testprotocols.static_routes:StaticRoutes`,
+  `testprotocols.models.sdwan_appliance:SiteToSiteVpnConfig`, `BgpConfig`, `StaticRoute` — the
+  released paired writes these modules hold, and the module and record docstrings that described
+  them, cite "Read and write reach" (`docs/archetypes/README.md`) and lose the sentences
+  contrary to it ("Create or replace", "read and replaced whole", "replaces the previous state
+  whole", "whole-replace", "whole-config replace", "wholesale", "replaced whole" on the NAT
+  lists, the removal of a held syslog destination, "testbed-managed", "testbed-owned"). Text
+  only; the signatures are unchanged, and what drivers owe is under *Breaking for driver
+  authors*. A test that relied on a write clearing what the read does not show clears it by a
+  member that reports it, or not at all.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 
 #### Deprecated
 
@@ -1726,8 +1834,9 @@ their tags and PR history.
   the helper behind `home_client` — they rest on "Read and write reach"
   (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
   `SiteToSiteVpn` contract)": `set_vpn_config` writes the fields `get_vpn_config` reports,
-  and a subnet absent from the record that the read reports is removed. The behaviour holds.
-  Text only.
+  and a subnet absent from the record that the read reports is removed. `home_client` says
+  that re-homing to the same target updates the VLAN in place (`ApplianceVlans.set_vlan`),
+  where it said "replaces the VLAN". The behaviour holds. Text only.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 
 #### Deprecated
@@ -1777,7 +1886,8 @@ their tags and PR history.
   test selects a peer's records by the complete key `(name, uplink, remote_device,
   remote_transport)`; a test that read `peer_states[name]` for a peer with several records
   found the state of whichever record came last, and now finds the name absent where its
-  records differ.
+  records differ; a test comparing whole `HomeDetails` / `HomeVerification` records adds
+  `peers`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
 
 ## [0.13.0] — 2026-10-15

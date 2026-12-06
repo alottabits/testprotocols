@@ -258,8 +258,8 @@ def home_client(
 
     Withdraw-before-define: if a previous appliance is given, remove the VLAN
     definition and its advertisement there first, then define + advertise on the
-    target. Idempotent — re-homing to the same target replaces the VLAN and
-    re-advertises the subnet with no duplication.
+    target. Idempotent — re-homing to the same target updates the VLAN in place
+    (``ApplianceVlans.set_vlan``) and re-advertises the subnet with no duplication.
     """
     if previous_lan is not None:
         _delete_if_present(previous_lan, vlan.vlan_id)

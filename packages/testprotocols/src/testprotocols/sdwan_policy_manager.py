@@ -126,8 +126,12 @@ class SdwanPolicyManager(Protocol):
     def set_uplink_selection(self, rules: list[UplinkSelectionRule]) -> None:
         """Replace the ordered uplink-selection rule list with *rules*.
 
-        The list is the complete steering policy in evaluation order. A rule
-        referencing a ``performance_class`` requires the named ``SLAPolicy``
+        The list is the complete steering policy in evaluation order, as the read reports it.
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
+        A rule referencing a ``performance_class`` requires the named ``SLAPolicy``
         to be configured (``configure_sla_policy``); products that cannot
         express arbitrary performance thresholds raise unsupported-capability
         for such rules rather than approximating.

@@ -6,7 +6,8 @@ spoke connects to (including whether the default route points into the
 overlay), the local subnets advertised into the overlay, and a read of peer
 reachability.
 
-The configuration is one ``SiteToSiteVpnConfig`` read and replaced whole —
+The configuration is one ``SiteToSiteVpnConfig``, read and written as one record
+(``docs/archetypes/README.md``, "Read and write reach") —
 role and hubs are semantically coupled (hubs are only meaningful for a
 spoke), and a managed appliance exposes overlay participation as a single
 configuration surface. "Point the default route into the overlay" is a
@@ -57,13 +58,15 @@ class SiteToSiteVpn(Protocol):
     """Abstract contract for an appliance's site-to-site VPN overlay."""
 
     def set_vpn_config(self, config: SiteToSiteVpnConfig) -> None:
-        """Replace the appliance's overlay participation with *config*.
+        """Write the appliance's overlay participation *config*.
 
         The config is complete — role, hubs (spoke only, priority order),
-        and subnet advertisement — and replaces the previous state whole. The
-        administrative state of the overlay's tunnel is this write's: on a family where
-        the tunnel is also a routed interface, ``RoutedInterfaces.set_interface`` refuses
-        an ``enabled`` that differs from it.
+        and subnet advertisement. The reported fields are written; an object in the record
+        is created or updated in place, one absent is removed only if the read reports it;
+        unreported parameters keep their values (``docs/archetypes/README.md``, "Read and
+        write reach"). The administrative state of the overlay's tunnel is this write's: on a
+        family where the tunnel is also a routed interface, ``RoutedInterfaces.set_interface``
+        refuses an ``enabled`` that differs from it.
 
         Reading the configuration back (``get_vpn_config``) reports no hubs for any role but
         ``VpnRole.SPOKE``, whatever hubs were written.
@@ -208,9 +211,9 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
         key-exchange association with the peer, and with it everything negotiated under it, so
         the tunnel is re-established from the key exchange. The member tears the association
         down over every session with the peer. Raises KeyError if *peer* is not a known peer.
-        A family that can only reset every peer at once refuses the member. A
-        family that can only clear the data associations of a peer refuses the member
-        (``NotSupportedError``, nothing sent).
+        A family that can only reset every peer at once refuses the member. A family that can
+        only clear the data associations of a peer refuses the member (``NotSupportedError``,
+        nothing sent).
 
         The reset is confirmed by the peer's ``uptime_seconds`` restarting (``VpnPeerStatus``)
         where the family prints it, otherwise by a capture of the new key exchange. It is

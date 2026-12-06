@@ -29,6 +29,10 @@ class ContentFiltering(Protocol):
     def set_blocked_categories(self, categories: list[ContentCategory]) -> None:
         """Replace the set of blocked content categories with *categories*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found set of blocked categories
         where the family commits atomically, otherwise the steps applied before
@@ -42,6 +46,10 @@ class ContentFiltering(Protocol):
 
     def set_url_rules(self, allowed: list[str], blocked: list[str]) -> None:
         """Replace the explicit allow / block URL-pattern lists.
+
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         *allowed* takes precedence over both *blocked* and category blocks, per
         the usual content-filter precedence; the driver maps that intent to its

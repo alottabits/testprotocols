@@ -26,6 +26,10 @@ class L7Firewall(Protocol):
     def set_rules(self, rules: list[L7Rule]) -> None:
         """Replace the ordered L7 policy with *rules* (complete, in order).
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Each rule's traffic class is its *match* when filled, else its released
         *match_type* / *value*; a match kind the product cannot classify on is refused per
         value, before any change.

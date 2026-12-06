@@ -247,6 +247,21 @@ def test_peer_states_leaves_out_a_name_whose_records_differ() -> None:
     assert dict(details.peer_states) == {"hub-b": VpnPeerState.REACHABLE}
 
 
+def test_peer_states_keeps_a_name_out_once_later_records_agree() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan3"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert details.peer_states == {"hub-b": VpnPeerState.REACHABLE}  # positive control
+    assert "hub-a" not in details.peer_states
+    assert len(details.peers) == 4
+
+
 def test_an_unknown_record_makes_peers_reachable_false_and_counts_as_no_state() -> None:
     v = _verify(
         [
@@ -307,6 +322,11 @@ def test_homing_docstrings_rest_on_the_reach_rule() -> None:
         assert '"Read and write reach"' in doc, obj
         assert "replaced whole" not in doc, obj
         assert "whole-replace" not in doc, obj
+
+    doc = _collapsed(home_client)
+    assert "updates the VLAN in place (``ApplianceVlans.set_vlan``)" in doc
+    assert "re-advertises the subnet with no duplication" in doc  # positive control
+    assert "replaces the VLAN" not in doc
 
     doc = _collapsed(verify_home)
     assert doc.startswith("Appliance-side verification"), doc

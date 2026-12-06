@@ -16,7 +16,11 @@ class LinkAggregation(Protocol):
         ...
 
     def set_group(self, group: LinkAggregationGroup) -> None:
-        """Create or replace the group ``group.name``.
+        """Write the group ``group.name``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the group back (``list_groups``) reports its member ports in no particular order.
 

@@ -33,8 +33,10 @@ class L3Firewall(Protocol):
     def set_outbound_rules(self, rules: list[L3Rule]) -> None:
         """Replace the ordered outbound (LAN→WAN) policy with *rules*.
 
-        The list is the complete policy in evaluation order; the driver
-        replaces the appliance's outbound ruleset wholesale.
+        The list is the complete policy in evaluation order, as the read reports it.
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found outbound policy where the
@@ -50,8 +52,10 @@ class L3Firewall(Protocol):
     def set_inbound_rules(self, rules: list[L3Rule]) -> None:
         """Replace the ordered inbound (WAN→LAN) policy with *rules*.
 
-        The list is the complete policy in evaluation order; the driver
-        replaces the appliance's inbound ruleset wholesale.
+        The list is the complete policy in evaluation order, as the read reports it.
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found inbound policy where the
@@ -76,6 +80,10 @@ class L3Firewall(Protocol):
         traffic traversing the site-to-site VPN overlay. On some products
         this rule set is scoped wider than a single device (e.g.
         fleet-wide); that is a driver/testbed concern, not a contract one.
+
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found VPN policy where the family

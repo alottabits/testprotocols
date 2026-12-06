@@ -17,7 +17,11 @@ class InterfaceDhcp(Protocol):
     """
 
     def set_interface_dhcp(self, config: InterfaceDhcpConfig) -> None:
-        """Create or replace the DHCP config for ``config.interface``.
+        """Write the DHCP config for ``config.interface``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
         In server mode the pool is the config's *network* and *gateway* when both are given,
         written as given; when they are absent the driver derives the pool from the interface's

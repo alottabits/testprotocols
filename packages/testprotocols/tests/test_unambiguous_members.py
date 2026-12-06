@@ -655,3 +655,257 @@ def test_p11_path_metrics_is_deprecated() -> None:
         assert fragment in doc, fragment
     for gone in ("aggregated over every overlay peer", "a windowed aggregate", "testbed-level"):
         assert gone not in doc, gone
+
+
+# --- P7: the released paired reads and writes under "Read and write reach" ---
+
+_REACH_POINTER = '(``docs/archetypes/README.md``, "Read and write reach")'
+
+_UPDATE = (
+    "Create the object, or update in place the parameters the record holds; every other"
+    " parameter keeps its value; a family that can only recreate carries the other values"
+    " across or refuses"
+)
+_CONFIG = (
+    "reported fields are written; an object in the record is created or updated in place, one"
+    " absent is removed only if the read reports it; unreported parameters keep their values"
+)
+_LIST = (
+    "replaces and removes only what its read reports; an unreported entry is left alone, and a"
+    " write that would have to remove it is refused per value"
+)
+_HELD = "a held destination that receives no messages is left alone"
+
+# P7's table, rows 1 to 5, in the item's order: (module, class, write member, fragments).
+REACH: list[tuple[str, str, str, tuple[str, ...]]] = [
+    ("testprotocols.appliance_vlans", "ApplianceVlans", "set_vlan", (_UPDATE,)),
+    ("testprotocols.gateway_redundancy", "GatewayRedundancy", "set_group", (_UPDATE,)),
+    ("testprotocols.interface_dhcp", "InterfaceDhcp", "set_interface_dhcp", (_UPDATE,)),
+    ("testprotocols.link_aggregation", "LinkAggregation", "set_group", (_UPDATE,)),
+    ("testprotocols.routed_interfaces", "RoutedInterfaces", "set_interface", (_UPDATE,)),
+    ("testprotocols.switch_ports", "SwitchPorts", "set_port", (_UPDATE,)),
+    ("testprotocols.port_security", "PortSecurity", "set_access_policy", (_UPDATE,)),
+    ("testprotocols.storm_control", "StormControl", "set_config", (_UPDATE,)),
+    ("testprotocols.spanning_tree", "SpanningTree", "set_port_config", (_UPDATE,)),
+    ("testprotocols.bgp", "Bgp", "set_bgp_config", (_CONFIG,)),
+    ("testprotocols.ospf", "Ospf", "set_ospf_config", (_CONFIG,)),
+    ("testprotocols.site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config", (_CONFIG,)),
+    ("testprotocols.l3_firewall", "L3Firewall", "set_outbound_rules", (_LIST,)),
+    ("testprotocols.l3_firewall", "L3Firewall", "set_inbound_rules", (_LIST,)),
+    ("testprotocols.l3_firewall", "L3Firewall", "set_vpn_rules", (_LIST,)),
+    ("testprotocols.l7_firewall", "L7Firewall", "set_rules", (_LIST,)),
+    ("testprotocols.nat_rules", "NatRules", "set_one_to_one_rules", (_LIST,)),
+    ("testprotocols.nat_rules", "NatRules", "set_one_to_many_rules", (_LIST,)),
+    ("testprotocols.nat_rules", "NatRules", "set_port_forwarding_rules", (_LIST,)),
+    ("testprotocols.traffic_shaping", "TrafficShaping", "set_shaping_rules", (_LIST,)),
+    ("testprotocols.sdwan_policy_manager", "SdwanPolicyManager", "set_uplink_selection", (_LIST,)),
+    ("testprotocols.content_filtering", "ContentFiltering", "set_blocked_categories", (_LIST,)),
+    ("testprotocols.content_filtering", "ContentFiltering", "set_url_rules", (_LIST,)),
+    ("testprotocols.ntp_config", "NtpConfig", "set_ntp_servers", (_LIST,)),
+    ("testprotocols.syslog_config", "SyslogConfig", "set_syslog_servers", (_LIST, _HELD)),
+]
+
+
+def _target(module: str, owner: str | None, member: str | None) -> object:
+    import importlib
+
+    target: object = importlib.import_module(module)
+    for name in (owner, member):
+        if name is not None:
+            target = getattr(target, name)
+    return target
+
+
+def test_p7_the_table_has_twenty_five_writes() -> None:
+    assert len(REACH) == 25
+    assert len({(m, c, w) for m, c, w, _ in REACH}) == 25
+
+
+@pytest.mark.parametrize(("module", "owner", "member", "fragments"), REACH)
+def test_p7_every_listed_write_cites_the_reach_rule(
+    module: str, owner: str, member: str, fragments: tuple[str, ...]
+) -> None:
+    doc = _doc(_target(module, owner, member))
+    assert _REACH_POINTER in doc
+    for fragment in fragments:
+        assert fragment in doc, fragment
+
+
+# The phrases P7 removes, with a phrase that stays in the same docstring as the positive
+# control: (module, owner or None, member or None, gone, kept).
+GONE: list[tuple[str, str | None, str | None, str, str]] = [
+    ("testprotocols.appliance_vlans", "ApplianceVlans", "set_vlan", "Create or replace", _UPDATE),
+    (
+        "testprotocols.gateway_redundancy",
+        "GatewayRedundancy",
+        "set_group",
+        "Create or replace",
+        "the as-found group ``group.group_id``",
+    ),
+    (
+        "testprotocols.interface_dhcp",
+        "InterfaceDhcp",
+        "set_interface_dhcp",
+        "Create or replace",
+        "In server mode the pool is the config's *network* and *gateway*",
+    ),
+    (
+        "testprotocols.link_aggregation",
+        "LinkAggregation",
+        "set_group",
+        "Create or replace",
+        "reports its member ports in no particular order",
+    ),
+    (
+        "testprotocols.routed_interfaces",
+        "RoutedInterfaces",
+        "set_interface",
+        "Create or replace",
+        "``enabled`` follows the interface's nature",
+    ),
+    ("testprotocols.switch_ports", "SwitchPorts", "set_port", "Create or replace", _UPDATE),
+    (
+        "testprotocols.site_to_site_vpn",
+        None,
+        None,
+        "read and replaced whole",
+        "role and hubs are semantically coupled",
+    ),
+    (
+        "testprotocols.models.sdwan_appliance",
+        "SiteToSiteVpnConfig",
+        None,
+        "read and replaced whole",
+        "is only meaningful for ``VpnRole.SPOKE``",
+    ),
+    (
+        "testprotocols.models.sdwan_appliance",
+        "BgpConfig",
+        None,
+        "read and replaced whole",
+        "lists CIDRs announced to peers",
+    ),
+    (
+        "testprotocols.models.sdwan_appliance",
+        "BgpConfig",
+        None,
+        "whole-config replace",
+        "lists CIDRs announced to peers",
+    ),
+    (
+        "testprotocols.site_to_site_vpn",
+        "SiteToSiteVpn",
+        "set_vpn_config",
+        "replaces the previous state whole",
+        "reports no hubs for any role but ``VpnRole.SPOKE``, whatever hubs were written",
+    ),
+    ("testprotocols.bgp", None, None, "whole-replace", "neighbor session status"),
+    (
+        "testprotocols.bgp",
+        "Bgp",
+        "set_bgp_config",
+        "Replace the BGP configuration",
+        "reports the neighbours and the advertised networks in no particular order",
+    ),
+    ("testprotocols.ospf", None, None, "whole-config replace", "OSPF dynamic-routing"),
+    (
+        "testprotocols.ospf",
+        "Ospf",
+        "set_ospf_config",
+        "Replace the OSPF configuration",
+        "reports areas and interfaces in no particular order",
+    ),
+    (
+        "testprotocols.l3_firewall",
+        "L3Firewall",
+        "set_outbound_rules",
+        "wholesale",
+        "The list is the complete policy in evaluation order",
+    ),
+    (
+        "testprotocols.l3_firewall",
+        "L3Firewall",
+        "set_inbound_rules",
+        "wholesale",
+        "Conformance note",
+    ),
+    (
+        "testprotocols.nat_rules",
+        "NatRules",
+        None,
+        "replaced whole",
+        "and the read of the translations the device holds",
+    ),
+    (
+        "testprotocols.syslog_config",
+        "SyslogConfig",
+        "set_syslog_servers",
+        "and so also removes a held destination that receives no messages (the one"
+        " ``get_syslog_servers`` does not report)",
+        "refuses a longer list per value",
+    ),
+    ("testprotocols.static_routes", None, None, "testbed-managed", "per-entry CRUD"),
+    (
+        "testprotocols.static_routes",
+        "StaticRoutes",
+        None,
+        "testbed-managed",
+        "the static routes the device holds",
+    ),
+    (
+        "testprotocols.models.sdwan_appliance",
+        "StaticRoute",
+        None,
+        "A testbed-owned static route",
+        "is the per-entry CRUD handle within ``vrf``",
+    ),
+    (
+        "testprotocols.models.sdwan_appliance",
+        "StaticRoute",
+        None,
+        "testbed-owned",
+        "is the per-entry CRUD handle within ``vrf``",
+    ),
+]
+
+
+@pytest.mark.parametrize(("module", "owner", "member", "gone", "kept"), GONE)
+def test_p7_the_contrary_sentences_are_gone(
+    module: str, owner: str | None, member: str | None, gone: str, kept: str
+) -> None:
+    doc = _doc(_target(module, owner, member))
+    assert kept in doc  # positive control: the same docstring, read whole
+    assert gone not in doc
+
+
+def test_p7_static_routes_are_the_routes_the_device_holds() -> None:
+    from testprotocols import static_routes
+    from testprotocols.models import StaticRoute
+    from testprotocols.static_routes import StaticRoutes
+
+    for obj in (StaticRoutes, StaticRoute, static_routes):
+        doc = _doc(obj)
+        assert "the static routes the device holds" in doc, obj
+    for obj in (StaticRoutes, StaticRoute):
+        doc = _doc(obj)
+        assert (
+            "every static route the record describes is listed and managed, whoever created it"
+            in doc.lower()
+        ), obj
+        assert _REACH_POINTER in doc, obj
+
+
+def test_p7_conforming_members_are_not_touched() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+    from testprotocols.switch_qos import SwitchQos
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    assert _REACH_POINTER in _doc(SiteToSiteVpn.set_vpn_config)  # positive control
+    for member in (
+        SiteToSiteVpn.set_vpn_exclusions,
+        SwitchQos.set_dscp_cos_map,
+        TrafficShaping.set_uplink_bandwidth,
+    ):
+        doc = _doc(member)
+        assert doc  # read whole
+        assert '"Read and write reach"' not in doc, member

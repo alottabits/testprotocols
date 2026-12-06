@@ -25,7 +25,11 @@ class RoutedInterfaces(Protocol):
         ...
 
     def set_interface(self, interface: RoutedInterface) -> None:
-        """Create or replace the routed interface ``interface.name``.
+        """Write the routed interface ``interface.name``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
         ``enabled`` follows the interface's nature (``RoutedInterface``). The administrative
         state of the overlay's tunnel is ``SiteToSiteVpn``'s (``set_vpn_config``): a family

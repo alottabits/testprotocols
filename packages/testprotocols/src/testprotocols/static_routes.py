@@ -1,6 +1,6 @@
 """Static-route template — WAN edge (twin and managed appliance).
 
-Defines the abstract contract for testbed-managed static routes: per-entry
+Defines the abstract contract for the static routes the device holds: per-entry
 CRUD keyed by ``StaticRoute.name``, plus a configuration-view read. All
 reviewed management planes store static routes as individual objects, so the
 contract is per-entry CRUD — deliberately not the whole-list-replace shape
@@ -10,7 +10,8 @@ used by the firewall/steering policies.
 the *operational* routing table (RIB) read stays on
 ``router.Router.get_routing_table``.
 
-In scope: add/update, remove, and list testbed-managed static routes.
+In scope: add/update, remove, and list the static routes the device holds, whoever
+created them.
 
 Out of scope: RIB reads (see ``router``), dynamic routing — BGP — (deferred
 in GAPS.md), and policy-based routing / steering (see
@@ -26,7 +27,11 @@ from testprotocols.models.sdwan_appliance import StaticRoute
 
 @runtime_checkable
 class StaticRoutes(Protocol):
-    """Abstract contract for a WAN edge's testbed-managed static routes."""
+    """Abstract contract for a WAN edge's static routes: the static routes the device holds.
+
+    Every static route the record describes is listed and managed, whoever created it
+    (``docs/archetypes/README.md``, "Read and write reach").
+    """
 
     def add_static_route(self, route: StaticRoute) -> None:
         """Create the route ``route.name`` in ``route.vrf``, or update it in place.

@@ -35,7 +35,12 @@ class ApplianceVlans(Protocol):
         ...
 
     def set_vlan(self, config: VlanConfig) -> None:
-        """Create or replace the VLAN identified by ``config.vlan_id``."""
+        """Write the VLAN identified by ``config.vlan_id``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+        """
         ...
 
     def delete_vlan(self, vlan_id: int) -> None:
