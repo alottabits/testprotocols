@@ -6246,6 +6246,51 @@ rows M44 and M50 land.
   load average carries on its `health` object; a driver whose family prints
   none does not carry it. The bullet above is superseded on that point. No
   manifest row changes. Status stays `verified`.
+- **2026-12-07 — delta: the declared uplink capacity, unsupported on all
+  eight families (P1).** The unambiguous-members proposal
+  (`docs/proposals/2026-12-05-unambiguous-members.md`, P1; its `feat:` PR)
+  narrows `TrafficShaping.set_uplink_bandwidth` / `get_uplink_limits` to a
+  limit the device enforces and adds a declared-capacity pair,
+  `set_uplink_declared_capacity` / `get_uplink_declared_capacities`
+  (`UplinkCapacity`; `SPLITS.md`, 2026-12-07). Every family keeps the limit
+  pair, the mixed family refusing a non-zero downlink limit per value, since
+  its downlink figure is a reference the input policy is computed against
+  and limits no traffic. No family has a declared form the new pair can
+  write, so the pair is recorded here as a documented per-method
+  unsupported case on all eight families, which keeps it below this
+  archetype's core threshold without a capability of its own. It is
+  revisited if the proposal's device check 2 shows that the mixed family's
+  downlink reference figure can stand as a downlink-only declaration.
+- **2026-12-07 — delta: a member for every printed origin (P9).** The same
+  proposal, P9, supersedes the per-family lines that read EIGRP, kernel,
+  subscriber, DHCP, PPP, VPN and modem routes "as UNKNOWN" for those
+  origins: `RouteOrigin` gains `EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
+  `PPP`, `VPN` (an IPsec route included) and `CELLULAR` (a modem's data
+  session), a member for every origin a reviewed family prints, named for
+  the protocol or the route kind, and `UNKNOWN` means only that the origin
+  is not known (the producer does not classify the route, or the driver
+  does not recognise the printed word). Until the proposal's device check 5
+  shows whether the two subscriber words name the same route kind, each of
+  the two drivers maps its word to `SUBSCRIBER` only where its cited
+  documentation says the route is installed for an access session the
+  device terminates, and otherwise reads it `UNKNOWN`, listed as a check.
+  The maintainer's fallback, should the enum grow out of hand, is a retype
+  of `RouteEntry.origin` to text by deprecation; its trigger is a prompt
+  to reconsider, not an automatic switch: when more than ten members are
+  admitted on one reviewed family's evidence alone, or an origin can be
+  named only by a vendor's word, the next proposal that adds an origin
+  argues why the enum stays (`GAPS.md`, 2026-12-07).
+- **2026-12-07 — delta: the other items of the same proposal, as they
+  reach this archetype.** P7: the paired writes are written under "Read
+  and write reach" (`docs/archetypes/README.md`), so the per-family
+  `StaticRoutes` lines that leave uncommented routes out as not
+  testbed-owned are superseded: every static route the device holds is
+  listed and managed, whoever created it. P11: the per-family
+  `SiteToSiteVpn.get_vpn_path_metrics` lines describe the read now
+  deprecated; the per-session read `get_vpn_session_metrics` is recorded in
+  the site-to-site VPN design's delta of the same day. P6: the session key
+  `(name, uplink, remote_device, remote_transport)` has no remote part on
+  these families, which build one tunnel per peer and local interface.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

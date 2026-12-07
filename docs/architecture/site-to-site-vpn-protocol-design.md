@@ -149,3 +149,40 @@ Protocols define intent only; drivers raise the framework's
 unsupported-capability error where a product cannot satisfy a method (e.g.
 a product whose overlay role is fixed by the controller). No new error
 types are introduced.
+
+## Deltas
+
+**2026-12-07 — the peer name, the session key and the metrics per session.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P6, P7 and
+P11; its `feat:` PR) changes the records above, which stand as first written. P6:
+`VpnPeerStatus.name` is the name `VpnHub.name` takes for the same site, one namespace per
+family, superseding "peer site name (normalized; plugin maps)"; a driver that cannot map the
+peer's identifier to that name refuses `get_vpn_peers`. The `VpnHub` record is unchanged. The
+record's key is the device's own key for the session, complete and unique:
+`(name, uplink, remote_device, remote_transport)`, with two new defaulted fields,
+`remote_device` (the device's own identifier for the far-end device) and `remote_transport`
+(the peer's transport the session runs to), each `None` where the record names none. A
+family reports one record per session with the state the device prints for it: nothing
+folded, nothing repeated, and a pair's state never derived from its sessions' states; a
+family that cannot name the remote transport reports one record per `(name, uplink)` with the
+state the device prints for that pair, or refuses the read. `VpnPeerState.UNKNOWN` keeps its
+cannot-tell meaning and is never the state of disagreeing sessions. The reset of
+`SiteToSiteVpnWhiteBox.reset_tunnel(peer)` tears down the key-exchange association with the
+peer over every session and is confirmed on each record of the peer; the peer name stays its
+handle, and that of the configuration pair. `testoperations.homing.verify_home` keeps every
+record as read in `HomeDetails.peers`, and the mapping by name, `peer_states`, is
+deprecated. P7: `set_vpn_config` is written under "Read and write reach"
+(`docs/archetypes/README.md`) and no longer "replaced whole": the reported fields are
+written, a hub or subnet in the record is created or updated in place, one absent is
+removed only if the read reports it, and unreported parameters keep their values. P11:
+`get_vpn_session_metrics(timespan_s) -> list[VpnSessionMetrics]` reads the overlay path
+quality per session, on the peer record's key, each figure the one the device publishes for
+the session over the window (`None` where the family publishes none, never computed by the
+driver), with `figures_span` (`VpnMetricsSpan`: `REQUESTED_WINDOW`, `DEVICE_WINDOW`,
+`CURRENT`, `UNSTATED`) saying what the figures cover. A device figure for a `(name, uplink)`
+pair that covers several sessions is one record with the remote parts `None`; an empty list
+means no session had a measurement in the window. A family that publishes no per-session
+figure refuses the member. `get_vpn_path_metrics`, per local uplink, is deprecated: during
+the period it is implemented only where the device itself publishes a figure per local
+uplink, and a driver that would have to combine sessions refuses it (`SPLITS.md`,
+2026-08-10, update of 2026-12-07).

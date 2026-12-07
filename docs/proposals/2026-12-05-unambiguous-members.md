@@ -2207,3 +2207,10 @@ sentence "On a role-publishing family every uplink therefore has a value" gains 
 word the driver does not recognise", and the list that follows it is its own sentence: "A
 failed, disconnected or coming-up uplink reads `False` beside its `state`." The maintainer's
 decision of 2026-12-06; no signature, default or member changes.
+
+P8, `BridgeConfig`. "Release and migration" lists the record's docstring under *Changed*, for
+the sentence that makes `StpMode.UNKNOWN` a caller error on a write. `BridgeConfig` is new in
+0.14.0, so the sentence is recorded on the record's unreleased *Added* changelog row, amended
+in place as the repository requires for an unreleased row, and no *Changed* entry is made:
+it would describe a shape no release carried. The docstring sentence is as the item gives it;
+no signature, default or member changes.

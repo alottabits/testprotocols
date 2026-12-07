@@ -934,3 +934,19 @@ two, where whether the plane applies it there is not established. The 2026-10-23
 `LinkHealthReport.loss_percent` entry this record updated is closed (`GAPS.md`,
 "Implemented", 2026-12-03); its closure names the `RedundancyGroup.virtual_ip` sentinel the
 update recorded.
+
+**2026-12-07 — a member for every printed origin.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P9; its `feat:` PR) supersedes the
+findings line "`RouteOrigin` seeds five protocols: IS-IS, RIP and other printed protocols
+read `UNKNOWN`" above, whose IS-IS and RIP the 2026-12-03 delta already records as read.
+`RouteOrigin` admits a member for every origin a reviewed family prints, named for the
+protocol or the route kind, never for a vendor's word; the two-vendor admission rule of the
+harmonisation proposal goes. Seven members are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`,
+`DHCP`, `PPP`, `VPN`, `CELLULAR`), and `UNKNOWN` means only that the origin is not known: the
+producer does not classify the route, or the driver does not recognise the printed word. A
+column maps each origin its family prints to its member, with the cited word; the
+reference drivers record each column's printed origin list as a device check of the
+proposal, and an origin found with no member gets one under the same rule. The inherited L2
+layer's `switch_qos` changes with the L2 document's delta of the same day (P5), and the
+paired writes of both layers are written under "Read and write reach" (P7,
+`docs/archetypes/README.md`).

@@ -416,6 +416,11 @@ Concretely:
   the cross-vendor review recorded earlier in this document, so the old list was
   wrong. Only `UNKNOWN` is new, from the precise-types change, PR #73. Listing
   `DEGRADED` is not a design change.)
+
+  (Correction of the record, 2026-12-07: since the unambiguous-members proposal, P2,
+  the `UplinkState` list is `{UP,DEGRADED,CONNECTING,DOWN,STANDBY,NOT_CONNECTED,UNKNOWN}`;
+  `CONNECTING` is new and `STANDBY`, a role rather than a state, is deprecated. See the
+  dated delta of that day at the end of this document.)
 - **Taxonomies are normalized key sets owned by `testprotocols`** —
   `ContentCategory` and `ApplicationCategory`. A test blocks
   `ContentCategory.GAMBLING` or an `ApplicationCategory` member — **never a
@@ -649,3 +654,34 @@ lines those sets apply is not carried over, since no appliance record field is
 secret-typed (the proposal's Design delta (2026-12-03) (e)). The date in the record's
 "Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
 one (the deprecation register's wording).
+
+**2026-12-07 — the unambiguous-members items.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`; its `feat:` PR) changes these
+records of the appliance; the record above stands as it was verified. P2: `UplinkState`
+says only whether the uplink is usable. `UP` is usable, whether or not it carries traffic
+now; `DEGRADED` forwards but is impaired, and nothing else; the new `CONNECTING` is coming up
+and not yet forwarding; `UNKNOWN` is the cannot-tell member, an unrecognised status word
+included, which never fails the list; `STANDBY` is deprecated. The role moves to
+`UplinkStatus.carrying_traffic` (`True` carrying traffic, `False` reported as not carrying
+it, no reason implied; `None` where no role is known: the family publishes none, or the
+driver does not recognise the uplink's status word, the proposal's Design delta
+(2026-12-07)); two of the five families publish a role. What the state reflects is a tag
+per record, `UplinkStatus.state_basis` (`HEALTH_CHECK`, `INTERFACE`,
+`CONTROL_CONNECTION`, `COMPOSITE`, `UNSTATED`), set with the state and never derived from
+another basis; the proposal grades one family each as health check, interface and control
+connection and two as composite, and the reference drivers record each family's basis with
+its source. P3 adds `UplinkStatus.transport`, the family's transport label or colour,
+readable and never a key: the uplink name of every member is the name `get_uplinks()`
+reports (`testprotocols.wan_uplinks`). P4: `UplinkSelectionSettings.default_uplink` and
+`SdwanPolicyManager.get_default_uplink` name the uplink the family designates as primary,
+which carries all default-routed traffic that no rule steers elsewhere only while
+`load_balancing_enabled` is not `True`; `""` (announced; `None` at removal) is "the family
+holds no primary", and a driver never names one by position or from a cost or priority.
+`load_balancing_enabled` is default-routed internet traffic shared across more than one
+uplink, and `active_active_vpn` the setting `set_active_active_vpn` writes; each is `None`
+where the family has no such setting, never a constant or an overlay quantity.
+`set_default_uplink(None)` removes the primary, and a family that always holds one refuses
+`None` per value. The settings record of each family in the verification record above is
+superseded on these points. P7: the "flat ordered list replaced whole" of `L3Firewall`, and
+the other appliance lists and objects, are written under "Read and write reach"
+(`docs/archetypes/README.md`): a write reaches what its read reports, nothing else.

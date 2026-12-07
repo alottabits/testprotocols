@@ -911,3 +911,25 @@ the plane assigns the group id and the free name is dropped, a stated loss; and 
 whose plane holds no description for a group, refuses a name outside its identifier form per
 value; a voice VLAN on a non-access port is refused per value on two columns and written as
 given on three, where whether the plane applies it there is not established.
+
+**2026-12-07 — `switch_qos`: a required rule scope, and trust mode alone.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P5; its
+`feat:` PR) changes the `switch_qos` record above; the record stands as it was verified.
+The caller names where the classification rules take effect: `SwitchQos.set_rules(rules,
+ports)` replaces the rule list and its scope together, `ports` being `PortScope.ALL` (every
+port of this switch) or the ports named, and the new `get_rule_ports()` reads the scope back
+(`PortScope.ALL`, the ports, or `[]` when no rules are held), so that `set_rules(get_rules(),
+get_rule_ports())` is always a call the member accepts. An empty port list with rules is a
+`ValueError` and an unknown port a `KeyError`, both before any write. During the deprecation
+period a call without `ports` still acts as `PortScope.ALL`, warned by the driver. A family
+that attaches the rules switch-wide only refuses a port list per value; a family that cannot
+make the rules take effect refuses the member; where the family documents an atomic replace,
+the driver uses it. `set_trust_mode` now changes only the trust mode of the port: the rules'
+attachment does not follow it, which ends the tie to the trust mode some drivers made. A
+family whose rules live in a shared object of several switches follows "Shared-object scope"
+(`docs/archetypes/README.md`) as it stands: it accepts `PortScope.ALL`, states the
+network-wide reach in a `lossy:` line, and refuses a port list per value where it cannot
+narrow the rules to ports; the maintainer schedules a separate review of that rule against
+question 12 (`GAPS.md`, 2026-12-04 cross-family meaning entry). Where the record above
+grades `SwitchQos.set_rules` ◐ because the rules are held unbound, the driver now binds the
+rules to the scope or refuses the member (the item's Affected).

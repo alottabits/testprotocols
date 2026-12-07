@@ -85,7 +85,7 @@ to `T | None` at once, without a deprecation period. Both conditions must hold: 
 family reports no value for the field (so a driver for it can only invent one), and
 neither a twin field (C3) nor a rename-then-reclaim keeps the released form usable (a
 twin would leave the released field required and still unfillable). The change is
-recorded under *Breaking for driver authors* with its migration line. There are two
+recorded under *Breaking for driver authors* with its migration line. There are three
 instances. The first: `WifiRadioStats.tx_retries` and `tx_failed` (`int` to
 `int | None`). TR-181 gives retry counters per SSID, not per radio; Wi-Fi Data Elements
 has no radio counters (checked
@@ -110,7 +110,14 @@ P10). Two reviewed router families print a process list with a process id and no
 keep that required `timedelta` beside it, still unfillable. One reviewed gateway family
 wrote a CPU time of `0` for "none", a false fact as in the first instance.
 `ProcessInfo.pid` stays `int`: no reviewed family prints a process row without a process
-id.
+id. The third (*added 2026-12-07*): `UplinkSelectionSettings.load_balancing_enabled` and
+`active_active_vpn` (`bool` to `bool | None`; proposal
+`docs/proposals/2026-12-05-unambiguous-members.md` P4). A reviewed family reports no value
+for each: a reviewed SD-WAN appliance family publishes no load-balancing setting, and
+several have no active-active switch, their tunnels being concurrent, or not, by design;
+their drivers filled a constant or a different quantity. A twin field would leave the released
+`bool` required and still unfillable. `None` is "the family has no such setting", never a
+constant.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
@@ -231,6 +238,22 @@ Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 A released enum without the member gains it as an added enum member, which the contract
 surface check reports as an addition; a consumer that matches the enum exhaustively adds
 the case.
+
+*Added 2026-12-07* (proposal `docs/proposals/2026-12-05-unambiguous-members.md`, P2, P8 to
+P11). Further instances of `UNKNOWN`: `BgpSessionState.UNKNOWN` and `VpnPeerState.UNKNOWN`,
+whose docstrings now give it the cannot-tell meaning (the released `BgpSessionState`
+sentence, "absorbs vendor representations that do not map to an FSM state", read as an
+`OTHER` and is replaced); `RouteOrigin.UNKNOWN`, narrowed to "the origin is not known" once
+every printed origin has a member; the cannot-tell sentence on `RedundancyState.UNKNOWN` and
+`DslLineStatus.UNKNOWN`; and `UNKNOWN` added to the four result-only enums new in this
+cycle, `ProbeVerdict`, `WpsSessionState`, `CellularTechnology` and `HostAttachment` (a word
+the driver does not recognise, and nothing else). Further instances of `UNSTATED`:
+`UplinkStateBasis.UNSTATED` (what the uplink's state reflects) and `VpnMetricsSpan.UNSTATED`
+(what a session's figures cover). `StpMode` breaks rule 2: it is both the request enum of
+`SpanningTree.set_mode` and the result enum of `get_mode` (and of `BridgeConfig.stp_mode`),
+and its `UNKNOWN` may also absorb modes the enum lacks, which rule 1 excludes; it is
+recorded for a split into a request enum and a result enum (`GAPS.md`, 2026-12-07), and until
+then `StpMode.UNKNOWN` on a write is a caller error (`ValueError`).
 
 ## Deprecation shapes
 

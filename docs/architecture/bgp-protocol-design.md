@@ -154,3 +154,31 @@ the package.
 Unsupported-capability per the framework convention on the operational
 reads and on `advertised_networks` where a product cannot comply. No new
 error types; no KeyError semantics needed (whole-config replace).
+
+## Deltas
+
+**2026-12-07 — the administrative stop and the cannot-tell `UNKNOWN`.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P7 and P8;
+its `feat:` PR) changes the models above, which stand as first written. P8: the sentence
+"``UNKNOWN`` absorbs vendor representations that do not map to an FSM state" is replaced.
+A word the family prints that names no FSM state maps to the FSM state the family documents
+the session to be in, and an administratively stopped session is `IDLE` (RFC 4271 has no
+administrative state; a stopped session stays in Idle). `UNKNOWN` is the cannot-tell member
+only: the driver cannot tell which FSM state applies, because the device printed a word the
+driver's mapping does not hold, or a word for which the family documents no FSM state (a
+session being cleared or removed), or says it cannot tell. The enum gains no member: it
+holds the states, not their causes. `BgpPeerStatus` carries three defaulted fields the
+record above lacks, in this order after `prefixes_received`: `uptime_seconds: int | None = None`, the up
+time the family prints for the session (`None` while it is not established and where the
+family prints none), and `uptime_start: UptimeStart | None = None`, what started that clock,
+set exactly when `uptime_seconds` is set (both from
+`docs/proposals/2026-12-04-managed-router-scope.md`, P4); and `admin_stopped: bool | None =
+None`, `True` where the family reports the session stopped by configuration, `False` where
+it reports that it is not, `None` where the family does not publish it, filled from what the
+family publishes for the session and never from the FSM state. A test that needs "shut, not
+failing" requires `state is IDLE` and `admin_stopped is True`. Where each family publishes
+the stop is a device check of the proposal, and until it is recorded the field reads `None`.
+P7: `BgpConfig` is no longer "read and replaced whole": `set_bgp_config` is written under
+"Read and write reach" (`docs/archetypes/README.md`), so the reported fields are written, a
+neighbour in the record is created or updated in place, one absent is removed only if the
+read reports it, and unreported parameters keep their values.

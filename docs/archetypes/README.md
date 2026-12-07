@@ -371,7 +371,9 @@ Design delta (2026-12-03) (e) measured.
   this rule; until then it keeps the behaviour its docstring states. The
   maintainer's decision of 2026-12-05, recorded in the Design delta of that
   date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
-  body of PR #115.
+  body of PR #115. *Added 2026-12-07*: the released paired reads and writes
+  were brought under the rule by P7 of the released-members proposal,
+  `docs/proposals/2026-12-05-unambiguous-members.md`.
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does

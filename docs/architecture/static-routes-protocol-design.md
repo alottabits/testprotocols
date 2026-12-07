@@ -137,3 +137,12 @@ instance, and `list_static_routes` lists every instance, `(vrf, name)` unique. O
 whose route name is the destination prefix, the name is the prefix within the instance (the
 maintainer's decision, recorded in the proposal's Design delta (2026-12-05)). The passages
 above, which key a route by name alone, stand as written for the main table.
+
+**2026-12-07 — the static routes the device holds.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P7; its `feat:` PR) brings the pair
+under "Read and write reach" (`docs/archetypes/README.md`): `StaticRoutes` is the contract
+for the static routes the device holds, and every static route the record describes is
+listed and managed, whoever created it. "testbed-managed" and "A testbed-owned static route"
+above no longer hold; a driver that lists or removes only the routes it created, or those
+carrying its own name pattern, lists and manages them all. The record above stands as
+written.

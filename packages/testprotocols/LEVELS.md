@@ -179,7 +179,10 @@ prints for the key-exchange association with the peer, whether or not the family
 `reset_tunnel`, restarting on every reset where the family prints it; `None` where the family
 prints no time for that association), beside
 `uptime_start`, what started that clock (`ESTABLISHED` or `UNSTATED`; maintainer decision
-2026-12-05, the proposal's Design delta (2026-12-05)).
+2026-12-05, the proposal's Design delta (2026-12-05)). *Update 2026-12-07*: `get_vpn_peers`
+reports one record per session, so the reset, which tears down the key-exchange association
+with the peer over every session, is confirmed on each record of the peer, each with its own
+uptime fields (`docs/proposals/2026-12-05-unambiguous-members.md`, P6).
 **Rationale:** a lever with no intent-level equivalent, as `BgpWhiteBox.reset_session`; no
 cloud-managed appliance publishes it, so a `SiteToSiteVpn` member would leave every appliance
 driver permanently unsupported.
@@ -199,12 +202,15 @@ delta 2026-12-06, amended).
 **Methods:** `read_load_average() -> LoadAverage` — the kernel's one-, five- and
 fifteen-minute load averages, the five- and fifteen-minute figures `None` where the family
 prints only the one-minute figure. It has no scope, so it is never part of the scoped
-processor read `DeviceHealth.read_cpu_load`. A driver whose family publishes no load average
-does not carry the extension.
+processor read `DeviceHealth.read_cpu_load`. A router or gateway driver whose family
+publishes no load average does not carry the extension.
 **Black-box impact:** none; no method moved out of `DeviceHealth`, which never carried the
-read in a release. The host protocol `DeviceManagement` extends the white-box (a host always
-has the figure; a host that hides it refuses the member), and its released `get_load_avg` is
-deprecated in favour of `read_load_average().one_minute` (`DEPRECATIONS.md`).
+read in a release. The host protocol `DeviceManagement` extends the white-box (every host
+driver carries it, and a host that hides the figure refuses `read_load_average` with
+`NotSupportedError`; *aligned 2026-12-07 with the class docstring,
+`docs/proposals/2026-12-05-unambiguous-members.md`, "Release and migration"*), and its
+released `get_load_avg` is deprecated in favour of `read_load_average().one_minute`
+(`DEPRECATIONS.md`).
 **Rationale:** only some reviewed families publish a kernel load average, too few for a base
 member and too few for a tier (`docs/archetypes/README.md`); a white-box extension is the
 rung for a read that only some drivers can back, and a test checks
