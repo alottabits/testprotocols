@@ -2200,3 +2200,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - An ordered exit list (active, then backup, then failure) on `VpnExclusion`, keeping `exit` as the active exit; or a record of its own for the path-policy exit.
 - A private-category device choice is not `DEVICE_CHOICE`, whose set is the public circuits on that family; it needs its own member or a class form.
 **Cross-references:** `site_to_site_vpn.py` (`get_vpn_exclusions`, `set_vpn_exclusions`), `models/sdwan_appliance.py` (`VpnExclusion`, `UplinkClass`, `ExclusionExit`), `sdwan_policy_manager.py` (`get_uplink_selection`, `set_uplink_selection`).
+
+---
+
+## 2026-12-07 — a static-route read on the archetypes that compose `IpRouting` [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7. `IpRouting.delete_route(destination)` selects the static route `add_route(destination, gw_interface)` installs by its destination alone, although a host may hold two routes to one destination. The CPE, client and WAN host archetypes that compose `IpRouting` compose no `RoutingRead`, so no read in the contract shows the static routes `add_route` installs: neither the deletion nor a key with the gateway interface can be confirmed by a read. The member keeps *destination* as its key and refuses a host that holds two static routes to it (`NotSupportedError`, naming the interfaces), nothing removed; for the period of this entry, the observation that confirms a deletion is a reachability probe toward *destination* from the host (the route's traffic no longer takes the deleted route).
+**Trigger to act:** a test that needs to read the static routes such a host holds, or one that removes one of two routes to one destination.
+**Out of scope right now because:** a trailing *gw_interface* on `delete_route` would select a route no read in the contract could confirm; the read comes first.
+**Design notes (when picked up):**
+- A read of the host's static routes on `IpRouting` (or `RoutingRead` composed by these archetypes), each route with its destination and its gateway interface.
+- With the read in place, a re-key of `delete_route` by `(destination, gw_interface)` through rung 5, the released form kept for a period.
+**Cross-references:** `ip_routing.py` (`add_route`, `delete_route`), `routing_read.py` (`RoutingRead`), `devices/cpe.py`, `devices/client.py`, `devices/wan.py`.

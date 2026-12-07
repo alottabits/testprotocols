@@ -2070,3 +2070,24 @@ def test_addendum_p7_sip_server_two_namespaces_in_two_members() -> None:
     ):
         assert fragment in endpoint, fragment
     assert "(user or device)" not in endpoint
+
+
+def test_addendum_p7_delete_route_keeps_its_key_and_refuses_two_routes() -> None:
+    from pathlib import Path
+
+    from testprotocols.ip_routing import IpRouting
+
+    sig = inspect.signature(IpRouting.delete_route)
+    assert [(p.name, p.annotation) for p in sig.parameters.values()][1:] == [("destination", "str")]
+    doc = _doc(IpRouting.delete_route)
+    for fragment in (
+        "Delete the static route to *destination*; ``KeyError`` where the host holds none. A"
+        " host that holds two static routes to *destination* refuses the call"
+        " (``NotSupportedError``, naming the interfaces), nothing removed.",
+        "the observation that confirms a deletion is a reachability probe toward *destination*"
+        " from the host (the route's traffic no longer takes the deleted route)",
+        "``GAPS.md``",
+    ):
+        assert fragment in doc, fragment
+    gaps = (Path(__file__).parents[1] / "GAPS.md").read_text()
+    assert "## 2026-12-07 — a static-route read on the archetypes that compose `IpRouting`" in gaps

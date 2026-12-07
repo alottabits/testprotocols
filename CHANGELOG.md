@@ -747,6 +747,12 @@ their tags and PR history.
   `raise NotSupportedError("registration removal")` with its source, and implements the period
   behaviour of `remove_endpoint`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol member** `testprotocols.ip_routing:IpRouting.delete_route` — keeps its key,
+  *destination*, and comes under "Nothing picked", effective at once: `KeyError` where the host
+  holds no static route to *destination*, and a host that holds two refuses the call
+  (`NotSupportedError`, naming the interfaces), nothing removed, where a driver removed one or
+  both. The signature is unchanged. Migration: refuse two routes to one destination per value.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Added
 
@@ -1743,6 +1749,11 @@ their tags and PR history.
   family that holds no removal of an inbound registration (the PBX), a call whose name answers
   only to a registration is refused per value, where elsewhere it removes the registration and
   warns. Migration: none; `remove_registration` is refused there too.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **member** `testprotocols.ip_routing:IpRouting.delete_route` — a host that holds two static
+  routes to *destination* refuses the call. Migration: none. No read in the contract shows the
+  static routes on the archetypes that compose `IpRouting` (`GAPS.md` 2026-12-07); until one
+  lands, a reachability probe toward *destination* from the host confirms a deletion.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Deprecated
