@@ -655,7 +655,7 @@ def test_p8_group_status() -> None:
         "get_group_status",
     }
     sig = inspect.signature(GatewayRedundancy.get_group_status)
-    assert list(sig.parameters) == ["self", "group_id"]
+    assert list(sig.parameters) == ["self", "group_id", "interface"]  # addendum P7: full key
     assert sig.return_annotation == "RedundancyGroupStatus"
     doc = _doc(GatewayRedundancy.get_group_status)
     for phrase in (

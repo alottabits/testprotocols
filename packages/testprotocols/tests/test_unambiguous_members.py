@@ -758,7 +758,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "GatewayRedundancy",
         "set_group",
         "Create or replace",
-        "the as-found group ``group.group_id``",
+        "the as-found group ``(group.interface, group.group_id)``",  # addendum P7: the full key
     ),
     (
         "testprotocols.interface_dhcp",
@@ -1904,3 +1904,54 @@ def test_addendum_p12_declared_pair_texts() -> None:
             " also enforces it; the limit pair keeps the settings that are only limits; one device"
             " setting has one writer" in doc
         )
+
+
+# --- addendum P7: the key of every name-selected member and name-carrying list record ---
+
+
+def test_addendum_p7_redundancy_group_rekeyed_by_interface() -> None:
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+
+    sig = inspect.signature(GatewayRedundancy.get_group)
+    assert [(p.name, p.kind.name, p.default, p.annotation) for p in sig.parameters.values()][
+        1:
+    ] == [
+        ("group_id", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty, "int"),
+        ("interface", "POSITIONAL_OR_KEYWORD", ..., "str | None"),
+    ]
+    assert sig.return_annotation == "RedundancyGroup"
+    status = inspect.signature(GatewayRedundancy.get_group_status)
+    assert [(p.name, p.default, p.annotation) for p in status.parameters.values()][1:] == [
+        ("group_id", inspect.Parameter.empty, "int"),
+        ("interface", inspect.Parameter.empty, "str | None"),
+    ]
+    assert status.return_annotation == "RedundancyGroupStatus"
+    doc = _doc(GatewayRedundancy.get_group)
+    for fragment in (
+        "A group is identified by ``(interface, group_id)``, the parts ``RedundancyGroup``"
+        " already carries; the same id on another interface is another group.",
+        '*interface* ``None`` states "the group holds no interface" (a pair of appliances),'
+        " the meaning ``RedundancyGroup.interface`` ``None`` takes at the end of that field's"
+        ' announced narrowing (``""`` until then, which a driver reads alike); it never means'
+        ' "omitted".',
+        "During the period *interface* may be omitted: the protocol declares a default"
+        " (``...``) and holds no sentinel object",
+        "each implementer detects the omission with a private sentinel default of its own",
+        "Omitted, ``get_group`` is the released form, selecting by id alone: it returns the group"
+        " *group_id* where one group holds that id, raises ``KeyError`` where none does, and"
+        " refuses per value (``NotSupportedError``, naming the interfaces) where two do; the"
+        " driver warns (``DeprecationWarning``, attributed to the caller's line), and nothing in"
+        " ``testprotocols`` warns.",
+        "Positional callers keep their order: the new parameter comes last, and nothing shifts"
+        " at removal.",
+        "Deprecated: *group_id* without *interface*",
+    ):
+        assert fragment in doc, fragment
+    write = _doc(GatewayRedundancy.set_group)
+    assert (
+        "writes the group ``(group.interface, group.group_id)`` and leaves a group of that id on"
+        " another interface alone" in write
+    )
+    status_doc = _doc(GatewayRedundancy.get_group_status)
+    assert "takes the full key" in status_doc and "Keyed as ``get_group``" in status_doc
+    assert '"Matched by key"' in _doc(GatewayRedundancy)

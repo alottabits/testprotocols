@@ -307,12 +307,14 @@ their tags and PR history.
   to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
   non-`None` value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
-- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status(group_id, interface)` —
   new mandatory member: the observed state of one redundancy group as a
-  `RedundancyGroupStatus`, keyed as `get_group` (`KeyError` if absent): this member's
-  `RedundancyState` and the interface address of the member active now. Migration: implement
-  it, or the stub `raise NotSupportedError("redundancy group status")`.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+  `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
+  required (`interface` `None` for a group that holds no interface; `KeyError` if absent): this
+  member's `RedundancyState` and the interface address of the member active now. Migration:
+  implement it, or the stub `raise NotSupportedError("redundancy group status")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #118.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
@@ -698,6 +700,21 @@ their tags and PR history.
   implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
   period behaviour; at removal `uplink` becomes required and `label` goes.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **protocol members** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)`,
+  `set_group` — re-keyed by `(interface, group_id)`: a group id is scoped to its interface, so
+  the same id on another interface is another group. `get_group` gains the trailing parameter
+  `interface: str | None = ...`; `None` states "the group holds no interface" (a pair of
+  appliances), never "omitted". During the period *interface* may be omitted: the protocol
+  declares the default `...` and holds no sentinel object, and each implementer detects the
+  omission with a private sentinel default of its own; omitted, the member is the released form,
+  selecting by id alone, returns the one group that holds the id, raises `KeyError` where none
+  does and refuses per value (`NotSupportedError`, naming the interfaces) where two do, and the
+  driver warns (`DeprecationWarning`, attributed to the caller's line); nothing in
+  `testprotocols` warns. `set_group(group)` writes the group `(group.interface,
+  group.group_id)` and leaves a group of that id on another interface alone, effective at once.
+  Migration: every implementer of `get_group` adds the parameter and implements the period
+  behaviour; `set_group` matches by the full key.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Added
 
@@ -1279,6 +1296,11 @@ their tags and PR history.
   enforcement: CapacityEnforcement)`, frozen, no defaults: the record
   `TrafficShaping.get_uplink_declared_capacities` returns per uplink. Migration: none.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
+- **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)` — the
+  group's interface, the missing part of the group's key; `None` for a group that holds no
+  interface. Omissible for the period, required at removal. Migration: see *Breaking for driver
+  authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Changed
 
@@ -1662,6 +1684,10 @@ their tags and PR history.
   or the kind is one another member writes, it is refused, where a driver removed what the name
   matched. Migration: remove a typed rule or policy through its own member.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — writes the group
+  `(group.interface, group.group_id)` and leaves a group of that id on another interface alone,
+  where it wrote the group `group.group_id`. Migration: set `interface` to the group's own.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Deprecated
 
@@ -1951,6 +1977,14 @@ their tags and PR history.
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without
+  `interface` — deprecated. Replacement: `interface`, the group's interface or `None` for a
+  group that holds none; at removal `interface` becomes required. During the period a driver
+  detects the omission with its own sentinel, selects by id alone and warns
+  (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2136,6 +2170,12 @@ their tags and PR history.
   caller that removed a typed rule or policy by it writes the typed list without the rule, or
   calls `remove_sla_policy`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` — a test
+  that reads one redundancy group passes its interface, or `None` for a group that holds none,
+  and sets `interface` on a group it writes; a consumer that runs with warnings as errors
+  migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
+  period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 ### testoperations
 
