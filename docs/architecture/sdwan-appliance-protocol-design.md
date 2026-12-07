@@ -731,7 +731,10 @@ refuse a request whose position relative to them it does not determine. P11: `Ru
 not block) are added, `DENY` and `ENABLED` narrowing at the end of a deprecation period;
 `L3Rule.traffic_logging` (`TrafficLogging`: `OFF`, `SECURITY_EVENTS`, `ALL`) is the typed form
 beside the deprecated `syslog_enabled`, and `ShapingRule.priority_level` carries the device's
-own priority number; a write sets only what its read reports back ("Reads back"), so a rule
+own priority number. A family whose logging is set per list or per segment writes a request
+whose rules agree on the level as that list's setting and refuses one whose rules differ, which
+supersedes the "approximation documented on `L3Rule.syslog_enabled`" of the record above. A
+write sets only what its read reports back ("Reads back"), so a rule
 name, a DHCP range label or reservation name, a bandwidth limit or an allowance the family cannot
 hold is refused per value, never dropped, rounded or supplied. P12: the declared read returns
 `DeclaredCapacity`, the declared figures with `CapacityEnforcement` (`INFORMATIONAL`,
