@@ -55,12 +55,14 @@ with ``VpnPeerKind.GATEWAY``; no member configures or resets them.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from collections.abc import Sequence
+from typing import Literal, Protocol, overload, runtime_checkable
 
 from testprotocols._compat import deprecated
 from testprotocols.models.sdwan_appliance import (
     FlowMatch,
     SiteToSiteVpnConfig,
+    VpnExclusion,
     VpnPeerStatus,
     VpnSessionMetrics,
 )
@@ -166,17 +168,58 @@ class SiteToSiteVpn(Protocol):
         """
         ...
 
-    def get_vpn_exclusions(self) -> list[FlowMatch]:
-        """Return the flow matches excluded from the overlay (local breakout).
+    @overload
+    @deprecated(
+        "pass form='current': the default becomes 'current' at the end of the period",
+        category=None,
+    )
+    def get_vpn_exclusions(self, form: Literal["legacy"] = "legacy") -> list[FlowMatch]: ...
+    @overload
+    def get_vpn_exclusions(self, form: Literal["current"]) -> list[VpnExclusion]: ...
+    def get_vpn_exclusions(
+        self, form: Literal["legacy", "current"] = "legacy"
+    ) -> list[FlowMatch] | list[VpnExclusion]:
+        """Return the exclusions from the overlay (local breakout), in the form *form* names.
 
-        Flows matching an entry bypass the site-to-site overlay and egress
-        the local uplink, even when an overlay route — including an overlay
-        default learned from a routing protocol — covers the destination.
-        Empty list when every flow is eligible for overlay routing.
+        Flows matching an exclusion bypass the site-to-site overlay and leave by the
+        exclusion's exit, even when an overlay route — including an overlay default learned
+        from a routing protocol — covers the destination. Empty list when every flow is
+        eligible for overlay routing.
+
+        ``form="current"`` returns one ``VpnExclusion`` per held exclusion, its match and its
+        exit as the device holds it: an uplink name, an ``UplinkClass`` with the device's own
+        labels (never resolved to uplink names, whatever the number of uplinks that carry
+        them today), or ``ExclusionExit.DEVICE_CHOICE``. An exclusion whose exit the driver
+        cannot state, or whose exit the record does not state (backup paths, failure paths, a
+        wildcard other than the family's documented whole-category form, a mix of a direct and
+        an overlay path), makes the current-form read raise, naming the exclusion and what its
+        exit holds (``docs/archetypes/README.md``, "Ambiguous object"). Two held exclusions of
+        one match are both reported. ``form="legacy"`` returns each exclusion's ``FlowMatch``,
+        its exit not stated; a caller that needs the exit opts into ``form="current"``, the
+        paired read of ``set_vpn_exclusions``.
+
+        *form* is the opt-in selector of the placement ladder's retype, declared by two
+        overloads: ``form: Literal["legacy"] = "legacy"`` returning ``list[FlowMatch]``, marked
+        ``deprecated(..., category=None)`` (a type checker reports every call that resolves to
+        it, the call with no argument included; nothing warns at run time), and
+        ``form: Literal["current"]`` returning ``list[VpnExclusion]``; a call with
+        ``form="current"`` is not reported. Each implementer adds the *form* parameter and
+        declares both overloads, stated verbatim in its docstring, its legacy overload marked
+        with the same ``deprecated(..., category=None)``, which its docstring says: a single
+        legacy signature does not satisfy the protocol, and the marker on the protocol's
+        overload reaches only calls typed by the protocol. A driver not yet updated returns the
+        legacy form and refuses ``"current"`` per value (``NotSupportedError``, naming the
+        migration: implement the current form). At the end of the period the default moves to
+        the ``"current"`` overload, and every implementer moves it too; the selector is removed
+        after a second period.
+
+        Deprecated: ``form="legacy"`` as the default; pass ``form="current"``. The default
+        becomes ``"current"`` at the end of the period. Removal not before the first release 6
+        months after the release that deprecates it.
         """
         ...
 
-    def set_vpn_exclusions(self, rules: list[FlowMatch]) -> None:
+    def set_vpn_exclusions(self, rules: Sequence[FlowMatch | VpnExclusion]) -> None:
         """Replace the overlay-exclusion rule set with *rules*.
 
         Whole-replace; read-modify-write is the caller's responsibility.
@@ -185,10 +228,74 @@ class SiteToSiteVpn(Protocol):
         vendor rule kinds outside this contract (e.g. application-based
         exclusions) unchanged.
 
+        *The exit.* ``VpnExclusion.exit`` is required: an uplink name
+        (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
+        ``UplinkClass``, the class of uplinks it leaves by; or ``ExclusionExit.DEVICE_CHOICE``,
+        breakout by the device's own selection among the uplinks the family breaks out to the
+        internet by, which is the caller's explicit choice, never a default. That set of
+        uplinks is fixed by the family, not by the driver, and the driver's docstring states
+        it with its source. Each family holds one or more of the three forms, and the
+        driver's docstring states which, with its source. A family refuses per value each form
+        it does not hold (``NotSupportedError``, the message asking for the form the family
+        holds): a named uplink where the family holds a class there, since its read would
+        report the class and a write never sets what its read would not report back
+        (``docs/archetypes/README.md``, "Reads back"); an ``UplinkClass`` where it holds none;
+        ``DEVICE_CHOICE`` where it cannot leave the exit to its own selection. An empty class,
+        a label outside the family's label form and a class holding a wildcard are refused per
+        value (``UplinkClass``); a label no uplink of the unit carries is accepted where the
+        family's label form admits it: the label is a value of a list entry, not a selector of
+        a held object, so it is not a ``KeyError``. Where a family holds different forms at
+        different scopes (a class where the exit is set for many units, an uplink where it is
+        set for one), the form a write takes is the one the family holds at the scope
+        "Shared-object scope" (``docs/archetypes/README.md``) gives the unit, and the read
+        reports the form the device holds.
+
+        *The key.* An exclusion is identified by its match, and its exit is not part of the
+        key. Two matches are the same where they agree on ``protocol``, on ``src_cidr`` and
+        ``dst_cidr`` (each as written, ``"any"`` and ``None`` being one value, "any address",
+        during the fields' announced narrowing) and on the ports as
+        ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them
+        (the typed form when filled, else the text parsed, so ``"any"`` and ``()`` are one
+        value) (``docs/archetypes/README.md``, "Matched by key"). Two held exclusions of one
+        match are both reported, and every write of the list is refused per value naming them,
+        ``set(get())`` included; a request holding two entries of one match is refused per
+        value (``NotSupportedError``, naming the match), whatever their exits. A write whose
+        entry would replace an exclusion whose exit the record does not state is refused per
+        value, naming it, since the request cannot state what it removes.
+
+        *A released call during the period.* A ``FlowMatch`` entry states no exit. By "Reads
+        back" and "Read and write reach" (``docs/archetypes/README.md``), an entry whose match
+        the device already holds keeps that exclusion's exit, so
+        ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family. An entry
+        whose match the device does not hold is created as follows: a family that holds an
+        exit per exclusion creates it with the device's own selection where it can leave the
+        exit to it, the created exclusion then reading back as ``DEVICE_CHOICE`` in the current
+        form, and refuses it per value otherwise (``NotSupportedError``, naming the match and
+        asking for a ``VpnExclusion``); a family whose exclusions leave by the device's choice
+        creates it as released; a family whose exclusions must name an exit refuses it
+        (``NotSupportedError``, naming the match and asking for a ``VpnExclusion`` with a named
+        uplink), nothing sent: on that family a released call that adds an exclusion fails,
+        during the period and after it.
+
+        *One device list.* On a family whose exclusion is a rule of the policy list
+        ``SdwanPolicyManager.set_uplink_selection`` writes, the two members write one device
+        list (proposal question 12, "One device list"). The driver's member docstrings state
+        the mark the driver writes that tells an exclusion from a steering rule (a tag or a
+        name mark), under "Read and write reach" (ownership by a mark the driver writes): a
+        rule without the mark is a steering rule, which this member neither reports nor writes.
+        A write whose entries' position relative to the steering rules is not determined by
+        the request is refused per value, naming the rule ("Matched by key"). Where the
+        family's rules cannot carry the mark, the member refuses (``NotSupportedError``, naming
+        the rule).
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found overlay-exclusion rule set where the family commits atomically,
         otherwise the steps applied before the rejection, the vendor rule kinds outside this
         contract included.
+
+        Deprecated: ``FlowMatch`` entries in *rules*; pass ``VpnExclusion`` entries. At removal
+        *rules* narrows to ``Sequence[VpnExclusion]``. Removal not before the first release 6
+        months after the release that deprecates it.
         """
         ...
 

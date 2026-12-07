@@ -933,8 +933,7 @@ def test_p7_conforming_members_are_not_touched() -> None:
     from testprotocols.traffic_shaping import TrafficShaping
 
     assert _REACH_POINTER in _doc(SiteToSiteVpn.set_vpn_config)  # positive control
-    for member in (
-        SiteToSiteVpn.set_vpn_exclusions,
+    for member in (  # addendum P4 brings set_vpn_exclusions under the rule; it left this list
         SwitchQos.set_dscp_cos_map,
         TrafficShaping.set_uplink_bandwidth,
     ):
@@ -1477,3 +1476,182 @@ def test_addendum_p3_config_and_subnet_records() -> None:
         " the release that deprecates it." in subnet
     )
     assert "``advertise=False`` is the only withdrawal" in subnet
+
+
+# --- addendum P4: VpnExclusion, an exclusion with its exit; the exclusion pair retyped ---
+
+
+def test_addendum_p4_records_and_enum() -> None:
+    from enum import Enum
+
+    from testprotocols.models import ExclusionExit, UplinkClass, VpnExclusion
+    from testprotocols.models.sdwan_appliance import ExclusionExit as exit_home
+    from testprotocols.models.sdwan_appliance import FlowMatch
+    from testprotocols.models.sdwan_appliance import UplinkClass as class_home
+    from testprotocols.models.sdwan_appliance import VpnExclusion as exclusion_home
+
+    assert (ExclusionExit, UplinkClass, VpnExclusion) == (exit_home, class_home, exclusion_home)
+    # a plain Enum, so the exit union stays distinct from str
+    assert issubclass(exit_home, Enum) and not issubclass(exit_home, str)
+    assert [(m.name, m.value) for m in exit_home] == [("DEVICE_CHOICE", "device_choice")]
+    member: object = exit_home.DEVICE_CHOICE
+    assert member != "device_choice"  # never equal to an uplink name
+
+    assert _frozen(class_home)
+    assert _fields(class_home) == [("transports", "frozenset[str]", M)]
+    one, same = (
+        class_home(frozenset({"label-a", "label-b"})),
+        class_home(frozenset({"label-b", "label-a"})),
+    )
+    assert one == same and hash(one) == hash(same)
+    assert class_home(frozenset({"label-a"})) != one
+
+    assert _frozen(exclusion_home)
+    assert _fields(exclusion_home) == [
+        ("match", "FlowMatch", M),
+        ("exit", "str | UplinkClass | ExclusionExit", M),
+    ]
+    no_defaults: Any = exclusion_home
+    with pytest.raises(TypeError):
+        no_defaults(FlowMatch())
+    a = exclusion_home(FlowMatch(dst_cidr="198.51.100.0/24"), "wan1")
+    assert a == exclusion_home(FlowMatch(dst_cidr="198.51.100.0/24"), "wan1")  # by field
+    assert a != exclusion_home(FlowMatch(dst_cidr="198.51.100.0/24"), exit_home.DEVICE_CHOICE)
+    with pytest.raises(TypeError):
+        hash(a)  # compares by field, does not hash: FlowMatch does not hash
+
+    exit_doc = _doc(exit_home)
+    for fragment in (
+        "breakout by the device's own selection among the uplinks the family breaks out to the"
+        " internet by",
+        "a set the family fixes; the driver states it",
+        "the caller's explicit choice, never a default",
+        "no cannot-tell member",
+    ):
+        assert fragment in exit_doc, fragment
+    class_doc = _doc(class_home)
+    for fragment in (
+        "The uplinks whose ``UplinkStatus.transport`` reads one of *transports*, the device"
+        " choosing among them",
+        "non-empty",
+        "the labels are the device's own keys of the exit, not a list of uplinks",
+        "never resolves them to uplink names",
+        "A caller that needs the uplinks reads ``get_uplinks()`` and selects by ``transport``",
+        "A wildcard is never a label of an ``UplinkClass``",
+    ):
+        assert fragment in class_doc, fragment
+    exclusion_doc = _doc(exclusion_home)
+    for fragment in (
+        "``match`` is the key; ``exit`` is required",
+        "an uplink name (``testprotocols.wan_uplinks``)",
+        "``ExclusionExit.DEVICE_CHOICE``",
+        "compares by field and does not hash",
+    ):
+        assert fragment in exclusion_doc, fragment
+
+
+def test_addendum_p4_exclusion_pair_signatures() -> None:
+    import typing
+
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    write = inspect.signature(SiteToSiteVpn.set_vpn_exclusions)
+    assert list(write.parameters) == ["self", "rules"]
+    assert write.parameters["rules"].annotation == "Sequence[FlowMatch | VpnExclusion]"
+    read = inspect.signature(SiteToSiteVpn.get_vpn_exclusions)
+    assert list(read.parameters) == ["self", "form"]
+    assert read.parameters["form"].default == "legacy"
+    assert read.parameters["form"].annotation == "Literal['legacy', 'current']"
+    legacy, current = typing.get_overloads(SiteToSiteVpn.get_vpn_exclusions)
+    legacy_sig, current_sig = inspect.signature(legacy), inspect.signature(current)
+    assert legacy_sig.parameters["form"].annotation == "Literal['legacy']"
+    assert legacy_sig.parameters["form"].default == "legacy"
+    assert legacy_sig.return_annotation == "list[FlowMatch]"
+    assert current_sig.parameters["form"].annotation == "Literal['current']"
+    assert current_sig.parameters["form"].default is inspect.Parameter.empty
+    assert current_sig.return_annotation == "list[VpnExclusion]"
+
+
+def test_addendum_p4_legacy_overload_is_marked_for_type_checkers_only() -> None:
+    import ast
+    from pathlib import Path
+
+    import testprotocols.site_to_site_vpn as module
+
+    tree = ast.parse(Path(module.__file__).read_text("utf-8"))
+    (cls,) = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SiteToSiteVpn"]
+    defs = [
+        n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "get_vpn_exclusions"
+    ]
+    assert len(defs) == 3  # two overloads and the declaration that carries the docstring
+    legacy, current, declared = defs
+    assert [ast.unparse(d) for d in legacy.decorator_list] == [
+        "overload",
+        "deprecated(\"pass form='current': the default becomes 'current' at the end of the"
+        ' period", category=None)',
+    ]
+    assert [ast.unparse(d) for d in current.decorator_list] == ["overload"]
+    assert declared.decorator_list == []
+
+
+def test_addendum_p4_exclusion_pair_docstrings() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    write = _doc(SiteToSiteVpn.set_vpn_exclusions)
+    for fragment in (
+        "an uplink name (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves"
+        " by; an ``UplinkClass``, the class of uplinks it leaves by; or"
+        " ``ExclusionExit.DEVICE_CHOICE``",
+        "never a default",
+        "A family refuses per value each form it does not hold",
+        '"Reads back"',
+        '"Shared-object scope"',
+        "An exclusion is identified by its match, and its exit is not part of the key",
+        "``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``",
+        "``set(get())`` included",
+        "a request holding two entries of one match is refused per value"
+        " (``NotSupportedError``, naming the match), whatever their exits",
+        "an entry whose match the device already holds keeps that exclusion's exit, so"
+        " ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family",
+        "asking for a ``VpnExclusion``",
+        "a released call that adds an exclusion fails",
+        '"Matched by key"',
+        "a rule without the mark is a steering rule, which this member neither reports nor writes",
+        "Where the family's rules cannot carry the mark, the member refuses"
+        " (``NotSupportedError``, naming the rule)",
+        "a label no uplink of the unit carries is accepted where the family's label form admits it",
+        "Deprecated: ``FlowMatch`` entries in *rules*; pass ``VpnExclusion`` entries. At"
+        " removal *rules* narrows to ``Sequence[VpnExclusion]``. Removal not before the first"
+        " release 6 months after the release that deprecates it.",
+    ):
+        assert fragment in write, fragment
+    read = _doc(SiteToSiteVpn.get_vpn_exclusions)
+    for fragment in (
+        '``form="current"`` returns one ``VpnExclusion`` per held exclusion',
+        '``form="legacy"`` returns each exclusion\'s ``FlowMatch``, its exit not stated',
+        '"Ambiguous object"',
+        "never resolved to uplink names",
+        "Each implementer adds the *form* parameter and declares both overloads",
+        "its legacy overload marked with the same ``deprecated(..., category=None)``",
+        "a single legacy signature does not satisfy the protocol",
+        'A driver not yet updated returns the legacy form and refuses ``"current"`` per value'
+        " (``NotSupportedError``, naming the migration: implement the current form)",
+        'Deprecated: ``form="legacy"`` as the default; pass ``form="current"``.',
+    ):
+        assert fragment in read, fragment
+
+
+def test_addendum_p4_steering_members_leave_the_marked_exclusions_out() -> None:
+    from testprotocols.sdwan_policy_manager import SdwanPolicyManager
+
+    read = _doc(SdwanPolicyManager.get_uplink_selection)
+    write = _doc(SdwanPolicyManager.set_uplink_selection)
+    for doc in (read, write):
+        assert "a rule carrying the exclusion members' mark" in doc
+        assert "Where the family's rules cannot carry the mark" in doc
+    assert "is neither reported nor written" in write
+    assert (
+        "a request whose steering rules' position relative to a held marked exclusion is not"
+        " determined by the request is refused per value, naming the rule" in write
+    )
+    assert "is not reported" in read

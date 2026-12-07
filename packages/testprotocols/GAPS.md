@@ -2188,3 +2188,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - Where the device's identifier carries the address family, `remote_transport` carries the device's word as printed and nothing is added.
 - Where the family prints it in a field of its own, a defaulted key field on `VpnPeerStatus` (and the matching part of `VpnSessionMetrics`), `None` where the record names no address family, added by a `feat:` change.
 **Cross-references:** `site_to_site_vpn.py` (`get_vpn_peers`), `models/sdwan_appliance.py` (`VpnPeerStatus`, `VpnPeerKind`).
+
+---
+
+## 2026-12-07 — `VpnExclusion`: the exclusion exits the record does not state [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P4 and Device checks, 3. `VpnExclusion.exit` states three exits: an uplink name, a class of uplinks (`UplinkClass`) and the device's own selection among the uplinks the family breaks out to the internet by (`ExclusionExit.DEVICE_CHOICE`). On the family whose exclusion is a path-policy rule, the exit holds active paths, backup paths and failure paths, each path a path type and a circuit label, and a label may be a wildcard over a whole circuit category. The record states active direct paths with concrete labels (an `UplinkClass`) and one active direct path whose label is the documented wildcard over the whole public circuit category (`DEVICE_CHOICE`). Every other exit comes under "Ambiguous object" (`docs/archetypes/README.md`): backup paths, failure paths, a wildcard other than the documented whole-public-category form (the private-category wildcard among them), and a mix of a direct and an overlay path. `get_vpn_exclusions(form="current")` raises naming the exclusion and what its exit holds, and a `set_vpn_exclusions` entry that would replace such an exclusion is refused per value, naming it.
+**Trigger to act:** a recorded count of units holding such exits (Device checks, 3), or a test that writes or reads an exclusion with a backup or failure path.
+**Out of scope right now because:** the record holds one exit per exclusion; an ordered set of exits with fallback, and a direct exit by the device's selection among private circuits, are concepts no other reviewed family is recorded holding.
+**Design notes (when picked up):**
+- An ordered exit list (active, then backup, then failure) on `VpnExclusion`, keeping `exit` as the active exit; or a record of its own for the path-policy exit.
+- A private-category device choice is not `DEVICE_CHOICE`, whose set is the public circuits on that family; it needs its own member or a class form.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_exclusions`, `set_vpn_exclusions`), `models/sdwan_appliance.py` (`VpnExclusion`, `UplinkClass`, `ExclusionExit`), `sdwan_policy_manager.py` (`get_uplink_selection`, `set_uplink_selection`).

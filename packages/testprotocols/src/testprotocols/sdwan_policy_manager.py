@@ -136,6 +136,15 @@ class SdwanPolicyManager(Protocol):
         express arbitrary performance thresholds raise unsupported-capability
         for such rules rather than approximating.
 
+        On a family whose overlay exclusions are rules of this policy list
+        (``SiteToSiteVpn.set_vpn_exclusions``), a rule carrying the exclusion members' mark (the
+        tag or name mark the driver writes, which its docstring states) is neither reported nor
+        written, and a request whose steering rules' position relative to a held marked
+        exclusion is not determined by the request is refused per value, naming the rule
+        (``docs/archetypes/README.md``, "Matched by key"; proposal question 12, "One device
+        list"). Where the family's rules cannot carry the mark, the member refuses
+        (``NotSupportedError``, naming the rule).
+
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found uplink-selection rule list
         where the family commits atomically, otherwise the steps applied before
@@ -144,7 +153,15 @@ class SdwanPolicyManager(Protocol):
         ...
 
     def get_uplink_selection(self) -> list[UplinkSelectionRule]:
-        """Return the uplink-selection rules in evaluation order."""
+        """Return the uplink-selection rules in evaluation order.
+
+        On a family whose overlay exclusions are rules of this policy list
+        (``SiteToSiteVpn.get_vpn_exclusions``), a rule carrying the exclusion members' mark (the
+        tag or name mark the driver writes, which its docstring states) is not reported: it is
+        an exclusion, read through ``SiteToSiteVpn``; a rule without the mark is a steering
+        rule. Where the family's rules cannot carry the mark, the member refuses
+        (``NotSupportedError``, naming the rule).
+        """
         ...
 
     def get_sla_policies(self) -> list[SLAPolicy]:

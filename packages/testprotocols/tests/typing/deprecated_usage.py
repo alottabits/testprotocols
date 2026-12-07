@@ -87,6 +87,9 @@ def uses(
         sip.get_mwi_status,  # type: ignore[deprecated]  # the use under check
         sip.get_offline_messages,  # type: ignore[deprecated]  # the use under check
         vpn.get_vpn_path_metrics,  # type: ignore[deprecated]  # the use under check
+        vpn.get_vpn_exclusions(),  # type: ignore[deprecated]  # the legacy overload, by default
+        vpn.get_vpn_exclusions(form="legacy"),  # type: ignore[deprecated]  # the legacy overload
+        vpn.get_vpn_exclusions(form="current"),  # not deprecated: no ignore, so none reported
         snmp.execute_snmp_command,  # type: ignore[deprecated]  # the use under check
         shaping.get_uplink_bandwidth,  # type: ignore[deprecated]  # the use under check
         shaping.get_global_client_bandwidth,  # type: ignore[deprecated]  # the use under check

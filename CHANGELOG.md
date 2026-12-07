@@ -618,6 +618,31 @@ their tags and PR history.
   and refuse every flag change on a prefix-list family that composes `Bgp` until the driver
   states, with its source, whether the overlay's object is `BgpConfig.advertised_networks`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
+  `get_vpn_exclusions` — retyped by the ladder's two forms: `set_vpn_exclusions(rules:
+  Sequence[FlowMatch | VpnExclusion])` and `get_vpn_exclusions(form: Literal["legacy",
+  "current"] = "legacy")`, declared by two overloads, the legacy one (`form: Literal["legacy"]
+  = "legacy"`, returning `list[FlowMatch]`) marked `deprecated(..., category=None)`, the current
+  one (`form: Literal["current"]`) returning `list[VpnExclusion]`. Every implementer accepts
+  `VpnExclusion` entries and adds the `form` parameter, declaring both overloads and marking its
+  own legacy overload with the same marker (a single legacy signature does not satisfy the
+  protocol). Each exclusion states its exit: an uplink name, an `UplinkClass` or
+  `ExclusionExit.DEVICE_CHOICE`; a family refuses per value each form it does not hold, a
+  request holding two entries of one match, and a write that would replace an exclusion whose
+  exit the record does not state; a `FlowMatch` entry whose match the device holds keeps that
+  exclusion's exit, and one it does not hold is created with the device's own selection where
+  the family can leave the exit to it, else refused per value. The current-form read raises on
+  an exit the driver cannot state ("Ambiguous object"). Old shape: the exit was the driver's
+  pick; new shape: each exclusion names its exit, names its class of uplinks, or asks for the
+  device's choice. Migration: implement both forms; a driver not yet updated returns the legacy
+  form and refuses `"current"` per value (`NotSupportedError`, naming the migration: implement
+  the current form).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+  `set_uplink_selection` — on the families whose exclusions are rules of the steering list,
+  the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
+  exclusion members' mark in both members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
 
 #### Added
 
@@ -1172,6 +1197,22 @@ their tags and PR history.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
+- **enum and models** `testprotocols.models:ExclusionExit`, `UplinkClass`, `VpnExclusion` —
+  defined in `testprotocols.models.sdwan_appliance`. `ExclusionExit`, a plain `Enum` (request
+  and result) so that the exit union stays distinct from `str`, one member `DEVICE_CHOICE`
+  (`"device_choice"`): breakout by the device's own selection among the uplinks the family
+  breaks out to the internet by, a set the family fixes and the driver states; no cannot-tell
+  member. `UplinkClass` (frozen): `transports: frozenset[str]`, non-empty, the uplinks whose
+  `UplinkStatus.transport` reads one of the labels, the device choosing among them; the labels
+  are the device's own keys of the exit, never resolved to uplink names. `VpnExclusion`
+  (frozen, compares by field, does not hash): `match: FlowMatch`, the key, and `exit: str |
+  UplinkClass | ExclusionExit`, required. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form)` — the
+  opt-in selector of the read: `form="current"` returns `list[VpnExclusion]`, each exclusion
+  with its exit; `form="legacy"`, the default during the period, returns `list[FlowMatch]`.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
 
 #### Changed
 
@@ -1529,6 +1570,18 @@ their tags and PR history.
   evaluation of the exact prefix. Migration: list every reported subnet; withdraw with
   `advertise=False`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` — a `FlowMatch`
+  entry the device does not hold is refused per value where the family cannot leave its exit to
+  the device, and a request holding two entries of one match is refused per value. Migration:
+  pass `VpnExclusion` entries.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+  `set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
+  carrying the exclusion members' mark is neither reported nor written, and a request whose
+  rules' position relative to a held marked exclusion is not determined by the request is
+  refused per value, naming the rule. Migration: read and write exclusions through
+  `SiteToSiteVpn`; give each steering rule a position the request determines.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
 
 #### Deprecated
 
@@ -1780,6 +1833,22 @@ their tags and PR history.
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with
+  `FlowMatch` entries — deprecated. Replacement: `VpnExclusion` (narrows to
+  `Sequence[VpnExclusion]`). During the period a `FlowMatch` entry whose match the device holds
+  keeps that exclusion's exit, and one it does not hold is created with the device's own
+  selection where the family can leave the exit to it, else refused per value. Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")`
+  as the default — deprecated. Replacement: `form="current"`; the default flips at the end of
+  the period, and the selector's own row is added then, for its removal after a second period.
+  A type checker reports every call that resolves to the legacy overload (`category=None`;
+  nothing warns at run time). Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1937,6 +2006,15 @@ their tags and PR history.
   advertised-prefix list is not modelled); a caller that builds `VpnSubnet(subnet)` passes
   `advertise=` explicitly.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
+  `get_vpn_exclusions` — a released call keeps working where the exclusions already exist or the
+  family leaves the exit to the device; on the family that requires a named exit, and on any
+  unit where the test means one uplink, the test passes `VpnExclusion` entries; on a family
+  whose exit is a class, it passes `UplinkClass` with the labels read from `get_uplinks()`, and
+  `DEVICE_CHOICE` where the device is to choose among the uplinks the family breaks out to the
+  internet by; a reader of exits passes `form="current"`, and a caller that passes no argument
+  passes `form="current"` before the flip (the type checker reports the call until then).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
 
 ### testoperations
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 from testprotocols.models.ports import PortRange
 
@@ -1049,6 +1049,75 @@ class FlowMatch:
     dst_port: str | None = "any"
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+
+
+class ExclusionExit(Enum):
+    """The exit of an overlay exclusion that names no uplink and no class (request and result).
+
+    A plain ``Enum``, not a ``StrEnum``: it never compares equal to an uplink name, so the
+    union ``str | UplinkClass | ExclusionExit`` of ``VpnExclusion.exit`` stays distinct from
+    ``str``, as ``LocalAccounts`` keeps ``LoginSource`` distinct from a server name.
+
+    - ``DEVICE_CHOICE``: breakout by the device's own selection among the uplinks the family
+      breaks out to the internet by (a set the family fixes; the driver states it, with its
+      source). It is the caller's explicit choice, never a default.
+
+    ``ExclusionExit`` has no cannot-tell member (``docs/architecture/precise-types-design.md``,
+    "The cannot-tell member", rule 2): an exclusion whose exit the driver cannot state falls
+    under "Ambiguous object" (``docs/archetypes/README.md``), and the read raises naming it.
+    """
+
+    DEVICE_CHOICE = "device_choice"  # breakout by the device's own selection (the family's set)
+
+
+@dataclass(frozen=True)
+class UplinkClass:
+    """A class of uplinks as the exit of an overlay exclusion (request and result).
+
+    "The uplinks whose ``UplinkStatus.transport`` reads one of *transports*, the device
+    choosing among them": one meaning, whatever the number of labels; a one-label class,
+    ``UplinkClass(frozenset({"label"}))``, is the common case. The labels are in the namespace
+    of ``UplinkStatus.transport``, never a key of an uplink, since two uplinks may share it.
+    *transports* is non-empty: a driver refuses an empty class per value
+    (``NotSupportedError``). The labels have no order and none occurs twice, so two classes
+    holding the same labels are equal and hash alike.
+
+    Here the labels are the device's own keys of the exit, not a list of uplinks: the read
+    reports ``UplinkClass(labels)`` where the device holds the exit as a class, whatever the
+    number of uplinks that carry the labels on the unit today, and never resolves them to
+    uplink names; a class that one uplink carries today is still the class, and is reported as
+    the uplink only where the device itself holds the uplink. A caller that needs the uplinks
+    reads ``get_uplinks()`` and selects by ``transport``. A label no uplink of the unit carries
+    is accepted where the family's label form admits it: the device holds the exit as written
+    and its read reports it back. A label outside the family's label form is refused per value
+    (``NotSupportedError``, naming the form). A wildcard is never a label of an
+    ``UplinkClass``, since no ``UplinkStatus.transport`` reads it: a class holding one is
+    refused per value. A family whose class vocabulary is not shown to be the one its
+    ``UplinkStatus.transport`` reads refuses an ``UplinkClass`` per value, and its read raises
+    on a class exit ("Ambiguous object", ``docs/archetypes/README.md``).
+    """
+
+    transports: frozenset[str]  # labels UplinkStatus.transport reads; non-empty
+
+
+@dataclass(frozen=True)
+class VpnExclusion:
+    """One overlay exclusion: the flows it matches and the exit they leave by.
+
+    ``match`` is the key; ``exit`` is required: an uplink name
+    (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
+    ``UplinkClass``, the class of uplinks it leaves by; or ``ExclusionExit.DEVICE_CHOICE``,
+    breakout by the device's own selection among the uplinks the family breaks out to the
+    internet by. ``FlowMatch`` stays a match only; the exit is a field of the exclusion, the
+    one record that has an action. Two exclusions are the same exclusion where their matches
+    are the same, as ``SiteToSiteVpn.set_vpn_exclusions`` states.
+
+    The record compares by field and does not hash: its ``match`` is a ``FlowMatch``, a record
+    that does not hash.
+    """
+
+    match: FlowMatch  # the key
+    exit: str | UplinkClass | ExclusionExit  # an uplink name, a class of uplinks, or DEVICE_CHOICE
 
 
 @dataclass
