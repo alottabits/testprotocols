@@ -66,7 +66,9 @@ class RouteOrigin(StrEnum):
     ``UNKNOWN`` means the origin is not known: the producer does not classify the route, or the
     driver does not recognise the printed word (``docs/archetypes/README.md``, "Unrecognised
     word"). It is never the name for an origin a reviewed family prints: that origin is a
-    member of its own.
+    member of its own. A word the driver's family documents and the enum does not yet name is
+    the gap the admission rule closes: it is read ``UNKNOWN`` only until its member lands, listed
+    with the driver as a check.
     """
 
     UNKNOWN = "unknown"
@@ -85,6 +87,10 @@ class RouteOrigin(StrEnum):
     PPP = "ppp"  # installed by a PPP session (its peer or its default route)
     VPN = "vpn"  # installed by a VPN tunnel's negotiation
     CELLULAR = "cellular"  # installed by a cellular modem's data session
+    OMP = "omp"  # learned by OMP, an SD-WAN overlay's route distribution protocol
+    NHRP = "nhrp"  # installed by NHRP resolution (RFC 2332)
+    ODR = "odr"  # learned by on-demand routing from a stub neighbour's discovery protocol
+    LISP = "lisp"  # installed by the Locator/ID Separation Protocol (RFC 9300)
 
 
 @dataclass(frozen=True)

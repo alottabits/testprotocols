@@ -574,15 +574,18 @@ their tags and PR history.
   `admin_stopped` where its family publishes it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
 - **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
-  prints, effective at once: seven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
-  `VPN`, `CELLULAR`; see *Added*), each named for the protocol or the route kind, never for a
+  prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
+  `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
   vendor's word, and `UNKNOWN` narrows to "the origin is not known": the producer does not
   classify the route, or the driver does not recognise the printed word. Old shape: a printed
   origin with no member read `UNKNOWN`, released as "the back-compat default for callers that
   do not classify the route"; new shape: each printed origin has a member, and `UNKNOWN` is
-  "not known" only. `RouteEntry.origin` keeps its default `UNKNOWN`. Migration: a driver maps
-  the origins its family prints.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9; PR #118.
+  "not known" only; a word the driver's family documents and the enum does not yet name reads
+  `UNKNOWN` only until its member lands, listed with the driver as a check.
+  `RouteEntry.origin` keeps its default `UNKNOWN`. Migration: a driver maps the origins its
+  family prints.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
   new member, declared on every implementer and optional (a family without an admitted figure
   refuses it, `NotSupportedError`, citing the source of the absence),
@@ -883,12 +886,20 @@ their tags and PR history.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
   never raises for it and never reports it as another status. `HostAttachment` is `ETHERNET`,
-  `WIFI` and `UNKNOWN`, a medium word the driver does not recognise and nothing else; a medium
-  a reviewed family documents is a member of its own, and `LanHost.attachment` is `None` only
-  where the family does not publish how the host attaches.
+  `WIFI`, `POWERLINE` (over the mains wiring), `MOCA` (over coaxial cable), `HPNA` and `G_HN`
+  (each by its home-wiring standard, which wiring not stated), `OTHER` (the gateway states, in a
+  word the driver recognises, that the host is on a medium outside the list it can name; never a
+  device word the enum lacks) and `UNKNOWN`, a medium word the driver does not recognise and
+  nothing else; a medium a reviewed family documents is a member of its own, and
+  `LanHost.attachment` is `None` per host, where the gateway does not state how this host
+  attaches (a family that publishes no medium reads `None` for every host); the three never
+  overlap. `BridgeMember` is the member's key, `WIRELESS_NETWORK` named by the `WifiBss` name,
+  `PORT` by the port's name as the family names it.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10; PRs #101, #112, #113, #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
+  PRs #101, #112, #113, #115, #118.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -1325,14 +1336,19 @@ their tags and PR history.
   `state is IDLE` and `admin_stopped is True`. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
-  `PPP`, `VPN`, `CELLULAR` — after `AGGREGATE`, in that order: `"eigrp"`, learned by EIGRP
-  (RFC 7868); `"kernel"`, held by the operating system's kernel outside the routing processes;
-  `"subscriber"`, installed for an access session the device terminates; `"dhcp"`, installed
-  from a DHCP lease the device holds; `"ppp"`, installed by a PPP session (its peer or its
-  default route); `"vpn"`, installed by a VPN tunnel's negotiation; `"cellular"`, installed by a
-  cellular modem's data session. Migration: see *Breaking for driver authors* and *Consumer
-  action*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9; PR #118.
+  `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
+  `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
+  outside the routing processes; `"subscriber"`, installed for an access session the device
+  terminates; `"dhcp"`, installed from a DHCP lease the device holds; `"ppp"`, installed by a
+  PPP session (its peer or its default route); `"vpn"`, installed by a VPN tunnel's
+  negotiation; `"cellular"`, installed by a cellular modem's data session; `"omp"`, learned by
+  OMP, an SD-WAN overlay's route distribution protocol; `"nhrp"`, installed by NHRP resolution
+  (RFC 2332); `"odr"`, learned by on-demand routing from a stub neighbour's discovery protocol;
+  `"lisp"`, installed by the Locator/ID Separation Protocol (RFC 9300). Migration: see
+  *Breaking for driver authors* and *Consumer action*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9 (the first seven);
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9 (the last four);
+  PR #118.
 - **enum and model** `testprotocols.models:VpnMetricsSpan`, `VpnSessionMetrics` — defined in
   `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`. `VpnSessionMetrics` (frozen,
   no defaults): `kind` (`VpnPeerKind | None`), `name` (`str | None`), `uplink`,
@@ -2214,13 +2230,14 @@ their tags and PR history.
   exception the contract documents; `testprotocols` defines neither exception. no proposal;
   design `docs/architecture/cpe-gateway-protocol-design.md` M33, M24; PR #101.
 - **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE`, `EIGRP`,
-  `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`, `VPN`, `CELLULAR` — a reader that matches
-  `RouteOrigin` exhaustively handles the ten new members, which a type checker reports as
+  `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — a
+  reader that matches `RouteOrigin` exhaustively handles the fourteen new members, which a type checker reports as
   unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected. A route
   whose printed origin now has a member reads that member where it read `UNKNOWN`, so a test
   that expected `UNKNOWN` for it expects the member.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PRs #112, #118.
 - **enum member** `testprotocols.models:StpMode.OFF` — a reader that matches `StpMode`
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.

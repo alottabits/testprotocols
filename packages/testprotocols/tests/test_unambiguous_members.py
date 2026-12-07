@@ -1087,6 +1087,7 @@ ROUTE_ORIGINS_ON_MAIN = [
     "aggregate",
 ]
 ROUTE_ORIGINS_ADDED = ["eigrp", "kernel", "subscriber", "dhcp", "ppp", "vpn", "cellular"]
+ROUTE_ORIGINS_ADDENDUM = ["omp", "nhrp", "odr", "lisp"]  # addendum P9
 
 
 def test_p9_route_origin() -> None:
@@ -1094,7 +1095,9 @@ def test_p9_route_origin() -> None:
     from testprotocols.models.wan_edge import RouteEntry, RouteOrigin
 
     assert exported is RouteOrigin
-    assert [m.value for m in RouteOrigin] == ROUTE_ORIGINS_ON_MAIN + ROUTE_ORIGINS_ADDED
+    assert [m.value for m in RouteOrigin] == (
+        ROUTE_ORIGINS_ON_MAIN + ROUTE_ORIGINS_ADDED + ROUTE_ORIGINS_ADDENDUM
+    )
     for m in RouteOrigin:
         assert_str_value(m, m.name.lower())
     doc = _doc(RouteOrigin)
@@ -1143,7 +1146,19 @@ def _result_only_enums() -> list[tuple[type[StrEnum], list[tuple[str, str]]]]:
             ],
         ),
         (CellularTechnology, [("GSM", "gsm"), ("UMTS", "umts"), ("LTE", "lte"), ("NR", "nr")]),
-        (HostAttachment, [("ETHERNET", "ethernet"), ("WIFI", "wifi")]),
+        (
+            HostAttachment,
+            [
+                ("ETHERNET", "ethernet"),
+                ("WIFI", "wifi"),
+                # addendum P9
+                ("POWERLINE", "powerline"),
+                ("MOCA", "moca"),
+                ("HPNA", "hpna"),
+                ("G_HN", "g_hn"),
+                ("OTHER", "other"),
+            ],
+        ),
     ]
 
 
@@ -1186,7 +1201,9 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
     from testprotocols.models.router import ProbeVerdict
 
     for doc in (_doc(HostAttachment), _doc(LanHost), _doc(HostTable.list_hosts)):
-        assert "the family does not publish how the host attaches" in doc  # positive control
+        # addendum P9: None per host
+        assert "the gateway does not state how this host attaches" in doc  # positive control
+        assert "the family does not publish how the host attaches" not in doc
         assert "the medium is outside the set" not in doc
         assert "medium is outside" not in doc
         assert "a host on a medium the set lacks reads ``None``" not in doc
@@ -2246,3 +2263,36 @@ def test_addendum_p7_whole_record_removals() -> None:
     assert "removes the override with that name and address (``KeyError`` if none)" in (
         _doc(DnsForwarder.remove_host_override)
     )
+
+
+# --- addendum P9: a member for every printed origin and medium; LanHost.attachment per host ---
+
+
+def test_addendum_p9_origins_and_media() -> None:
+    from testprotocols.host_table import HostTable
+    from testprotocols.models.cpe_gateway import HostAttachment, LanHost
+    from testprotocols.models.wan_edge import RouteOrigin
+
+    assert [m.name for m in RouteOrigin][-4:] == ["OMP", "NHRP", "ODR", "LISP"]
+    origin = _doc(RouteOrigin)
+    assert "read ``UNKNOWN`` only until its member lands, listed with the driver as a check" in (
+        origin
+    )
+    media = _doc(HostAttachment)
+    for fragment in (
+        "``OTHER``: the gateway states, in a word the driver recognises, that the host is on a"
+        " medium outside the list it can name",
+        "it is never used for a device word the enum lacks",
+        "named for the medium where the word fixes one",
+    ):
+        assert fragment in media, fragment
+    for doc in (_doc(LanHost), _doc(HostTable.list_hosts)):
+        for fragment in (
+            "a family that publishes the medium for some hosts and leaves it empty for this one"
+            " reads ``None`` for this one; a family that publishes no medium reads ``None`` for"
+            " every host",
+            "``HostAttachment.OTHER`` where the gateway states that the host is on a medium"
+            " outside its own list",
+            "the three never overlap",
+        ):
+            assert fragment in doc, fragment

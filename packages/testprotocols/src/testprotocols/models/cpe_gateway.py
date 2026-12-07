@@ -221,24 +221,41 @@ class BridgeMemberState:
 class HostAttachment(StrEnum):
     """How a host attaches to the gateway, as ``LanHost.attachment`` reads it.
 
-    A medium a reviewed family documents is a member of its own. ``UNKNOWN``: a word the driver
-    does not recognise, and nothing else (``docs/archetypes/README.md``, "Unrecognised word").
-    ``None`` on ``LanHost.attachment`` has one meaning: the family does not publish how the host
-    attaches.
+    A medium a reviewed family documents is a member of its own, named for the medium where the
+    word fixes one, so two standards on one medium share it (both powerline standards are
+    ``POWERLINE``), and otherwise for the standard: ``HPNA`` and ``G_HN`` each run over more
+    than one kind of home wiring and the word does not say which. ``UNKNOWN``: a word the
+    driver does not recognise, and nothing else (``docs/archetypes/README.md``, "Unrecognised
+    word"). ``OTHER``: the gateway states, in a word the driver recognises, that the host is on
+    a medium outside the list it can name, a closed remaining case (``docs/proposals/README.md``,
+    question 12, *Values carry their meaning*); it is never used for a device word the enum
+    lacks, which gets its own member by a later proposal, or reads ``UNKNOWN`` until then.
+    ``None`` on ``LanHost.attachment`` has one meaning, at the grain of the host: the gateway
+    does not state how this host attaches.
     """
 
     ETHERNET = "ethernet"
     WIFI = "wifi"
-    UNKNOWN = "unknown"  # a word the driver does not recognise
+    POWERLINE = "powerline"  # over the mains wiring (HomePlug, UPA)
+    MOCA = "moca"  # over coaxial cable (MoCA)
+    HPNA = "hpna"  # by HomePNA (ITU-T G.9954); phone or coaxial wiring, which is not stated
+    G_HN = "g_hn"  # by ITU-T G.hn over home wiring; which wiring is not stated
+    OTHER = "other"  # the gateway states a medium outside the list it can name
+    UNKNOWN = "unknown"  # a word the driver does not recognise, and nothing else
 
 
 @dataclass(frozen=True)
 class LanHost:
     """One host the gateway knows. *mac* is the canonical lowercase colon-separated form.
     *ipv4_address* and *hostname* are ``None`` where the host has none the gateway knows;
-    *attachment* is ``None`` where the family does not publish how the host attaches, and
-    ``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise; *interface* is
-    ``None`` where the family publishes no interface.
+    *interface* is ``None`` where the family publishes no interface.
+
+    *attachment* is ``None`` where the gateway does not state how this host attaches (a family
+    that publishes the medium for some hosts and leaves it empty for this one reads ``None`` for
+    this one; a family that publishes no medium reads ``None`` for every host),
+    ``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise, and
+    ``HostAttachment.OTHER`` where the gateway states that the host is on a medium outside its
+    own list; the three never overlap.
     """
 
     mac: str
