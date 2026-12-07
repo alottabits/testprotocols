@@ -147,8 +147,10 @@ from testprotocols.models.sdwan_appliance import (
     BgpNeighbor,
     BgpPeerStatus,
     BgpSessionState,
+    CapacityEnforcement,
     CategoryMatch,
     ContentCategory,
+    DeclaredCapacity,
     DhcpLease,
     DhcpMode,
     DhcpOption,
@@ -340,6 +342,7 @@ __all__ = [
     "BridgeMemberKind",
     "BridgeMemberState",
     "Brownout",
+    "CapacityEnforcement",
     # capture
     "CaptureFilter",
     "CategoryMatch",
@@ -361,6 +364,7 @@ __all__ = [
     # dhcp
     "DHCPTraceData",
     "DHCPV6TraceData",
+    "DeclaredCapacity",
     "DefaultAction",
     "DhcpLease",
     "DhcpLeaseObservation",

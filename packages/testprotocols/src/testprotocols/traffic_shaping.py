@@ -28,7 +28,12 @@ from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
 from testprotocols.models.router import ClassCounters
-from testprotocols.models.sdwan_appliance import BandwidthLimit, ShapingRule, UplinkCapacity
+from testprotocols.models.sdwan_appliance import (
+    BandwidthLimit,
+    DeclaredCapacity,
+    ShapingRule,
+    UplinkCapacity,
+)
 
 
 @runtime_checkable
@@ -45,13 +50,16 @@ class TrafficShaping(Protocol):
         driver removes that direction's limit and never writes a zero rate.
 
         The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
-        the operator declares, which limits no traffic, is ``set_uplink_declared_capacity``'s.
-        A family whose uplink setting is only a declared capacity refuses both members whole
-        (``NotSupportedError``). A family that enforces a limit in one direction and not in the
-        other refuses per value a non-zero limit in the direction it cannot enforce; ``0`` stays
-        "no limit in that direction". A family whose declaration is shown to cap traffic
-        implements this pair on that setting, and a family with two separate settings implements
-        both pairs; one device setting has one writer. A family whose enforced limit is also its
+        the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
+        also shapes to it; ``get_uplink_limits`` does not report a declaration the declared read
+        tags ``ENFORCED``. A family whose uplink setting is only a declared capacity refuses
+        both members whole (``NotSupportedError``). A family that enforces a limit in one
+        direction and not in the other refuses per value a non-zero limit in the direction it
+        cannot enforce; ``0`` stays "no limit in that direction". A setting that is a
+        declaration stays on the declared pair whether or not the device also enforces it; the
+        limit pair keeps the settings that are only limits; one device setting has one writer,
+        and a family with two separate settings implements both pairs. A family whose enforced
+        limit is also its
         load-balancing weight states in a ``lossy:`` line that this write also moves the uplink's
         share of load-balanced traffic.
 
@@ -79,8 +87,9 @@ class TrafficShaping(Protocol):
 
     def set_uplink_declared_capacity(self, uplink: str, capacity: UplinkCapacity) -> None:
         """Declare the capacity of the named WAN *uplink*: the figure the operator entered, which
-        the device schedules or steers against and which limits no traffic (``UplinkCapacity``).
-        *uplink* is the uplink name (``testprotocols.wan_uplinks``).
+        the device schedules or steers against; whether it also caps traffic is the declared
+        read's tag (``UplinkCapacity``; ``DeclaredCapacity.enforcement``). *uplink* is the
+        uplink name (``testprotocols.wan_uplinks``).
 
         A value given is positive; a driver refuses another before any device I/O. ``None`` in a
         direction has one meaning, in the write and in the read: the operator declared nothing
@@ -95,11 +104,11 @@ class TrafficShaping(Protocol):
         value by every family until a device shows the family accepts it; the driver then
         follows the device.
 
-        Whether a family's declared capacity also caps traffic is a device fact: a family whose
-        declaration is shown to cap traffic implements the limit pair (``set_uplink_bandwidth`` /
-        ``get_uplink_limits``) on that setting, and a family with two separate settings
-        implements both pairs. One device setting has one writer. A family with no declared
-        capacity refuses this pair (``NotSupportedError``).
+        A write to an uplink the read tags ``ENFORCED`` also caps its traffic: a test reads the
+        tag first. A setting that is a declaration stays on the declared pair whether or not the
+        device also enforces it; the limit pair keeps the settings that are only limits; one
+        device setting has one writer, and a family with two separate settings implements both
+        pairs. A family with no declared capacity refuses this pair (``NotSupportedError``).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found declaration on *uplink* where the family commits atomically, otherwise
@@ -107,9 +116,16 @@ class TrafficShaping(Protocol):
         """
         ...
 
-    def get_uplink_declared_capacities(self) -> dict[str, UplinkCapacity]:
-        """Return ``{uplink: UplinkCapacity}``: the capacity the operator declared for each
-        uplink, which limits no traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``).
+    def get_uplink_declared_capacities(self) -> dict[str, DeclaredCapacity]:
+        """Return ``{uplink: DeclaredCapacity}``: the capacity the operator declared for each
+        uplink, with whether the device also caps traffic to it
+        (``DeclaredCapacity.enforcement``). Keyed by the uplink name
+        (``testprotocols.wan_uplinks``).
+
+        The tag is the family's documented behaviour, per uplink where the family sets it per
+        uplink, and the driver's docstring cites the source (``CapacityEnforcement``); where no
+        source states it, it reads ``UNSTATED``. ``set(get())`` writes ``capacity``: the paired
+        write takes the record's *capacity* only.
 
         The read lists every uplink and always returns a record: a link whose capacity the device
         measures itself reads both directions ``None``. ``None`` in a direction means the operator

@@ -293,11 +293,39 @@ class BandwidthLimit:
 @dataclass(frozen=True)
 class UplinkCapacity:
     """The capacity the operator declared for an uplink, per direction: the figure the device
-    schedules or steers against; it limits no traffic. A value given is positive (a driver
-    refuses another); None in a direction = the operator declared nothing for it."""
+    schedules or steers against. Whether it also caps traffic is
+    ``DeclaredCapacity.enforcement``. A value given is positive (a driver refuses another);
+    None in a direction = the operator declared nothing for it."""
 
     down_kbps: int | None
     up_kbps: int | None
+
+
+class CapacityEnforcement(StrEnum):
+    """Whether a declared capacity also caps the uplink's traffic: a result tag, fixed by the
+    device per uplink (``DeclaredCapacity.enforcement``), never a field of the write.
+
+    The tag is the family's documented behaviour, per uplink where the family sets it per
+    uplink; the driver's docstring cites the source. ``INFORMATIONAL`` needs a source that
+    states the figure caps nothing; ``ENFORCED`` one that states the device shapes to it;
+    anything less reads ``UNSTATED``. ``UNSTATED`` is the cannot-tell member of a result enum,
+    read wherever no source states the behaviour, never a guess at ``INFORMATIONAL``.
+    """
+
+    INFORMATIONAL = "informational"  # the device schedules or steers against it; it caps no traffic
+    ENFORCED = "enforced"  # the device also shapes the uplink's traffic to it
+    UNSTATED = "unstated"  # the family does not state whether it caps traffic
+
+
+@dataclass(frozen=True)
+class DeclaredCapacity:
+    """One uplink's declared capacity, as ``TrafficShaping.get_uplink_declared_capacities``
+    reads it: *capacity*, the figure the operator entered, and *enforcement*, whether the device
+    also caps the uplink's traffic to it (``CapacityEnforcement``). A write takes *capacity*
+    only (``set_uplink_declared_capacity``); the device fixes *enforcement*."""
+
+    capacity: UplinkCapacity
+    enforcement: CapacityEnforcement
 
 
 @dataclass

@@ -38,7 +38,9 @@ def test_p1_uplink_capacity() -> None:
     with pytest.raises(TypeError):
         no_defaults()
     doc = _doc(home)
-    assert "it limits no traffic" in doc
+    # addendum P12: the clause "it limits no traffic" is removed; whether it caps is the tag
+    assert "it limits no traffic" not in doc
+    assert "the figure the device schedules or steers against" in doc
     assert "the operator declared nothing for it" in doc
 
 
@@ -52,7 +54,7 @@ def test_p1_declared_pair_members() -> None:
     read = inspect.signature(TrafficShaping.get_uplink_declared_capacities)
     assert list(write.parameters) == ["self", "uplink", "capacity"]
     assert list(read.parameters) == ["self"]
-    assert read.return_annotation == "dict[str, UplinkCapacity]"
+    assert read.return_annotation == "dict[str, DeclaredCapacity]"  # addendum P12
 
     def _stub(self: object, *args: object) -> None:
         return None
@@ -71,7 +73,7 @@ def test_p1_docstrings() -> None:
         "a record with both directions ``None`` removes the declaration",
         "refuses per value a record with one direction ``None``",
         "a family with no automatic mode refuses per value the record with both ``None``",
-        "One device setting has one writer",
+        "one device setting has one writer",  # addendum P12: inside the declaration sentence
     ):
         assert sentence in declare
     declared = _doc(TrafficShaping.get_uplink_declared_capacities)
@@ -82,7 +84,8 @@ def test_p1_docstrings() -> None:
         assert "a limit the device enforces on the uplink's traffic" in doc
     assert "refuses both members whole (``NotSupportedError``)" in limit
     assert "refuses per value a non-zero limit in the direction it cannot enforce" in limit
-    assert "A family whose declaration is shown to cap traffic implements this pair" in limit
+    # addendum P12 replaces UM-P1's capping sentence
+    assert "A family whose declaration is shown to cap traffic implements this pair" not in limit
     assert (
         "A family whose enforced limit is also its load-balancing weight states in a ``lossy:``"
         " line that this write also moves the uplink's share of load-balanced traffic"
@@ -1834,3 +1837,70 @@ def test_addendum_p8_wan_link_admin_takes_the_uplink() -> None:
     module = _doc(wan_link_admin)
     assert "identified by its uplink name" in module
     assert "by label" not in module
+
+
+# --- addendum P12: the declared capacity's enforcement tag ---
+
+
+def test_addendum_p12_enforcement_tag_and_record() -> None:
+    from testprotocols.models import CapacityEnforcement, DeclaredCapacity, UplinkCapacity
+    from testprotocols.models.sdwan_appliance import CapacityEnforcement as enum_home
+    from testprotocols.models.sdwan_appliance import DeclaredCapacity as home
+
+    assert CapacityEnforcement is enum_home and DeclaredCapacity is home
+    assert issubclass(enum_home, StrEnum)
+    assert [(m.name, m.value) for m in enum_home] == [
+        ("INFORMATIONAL", "informational"),
+        ("ENFORCED", "enforced"),
+        ("UNSTATED", "unstated"),
+    ]
+    for member in enum_home:
+        assert_str_value(member, member.value)
+    assert _frozen(home)
+    assert _fields(home) == [
+        ("capacity", "UplinkCapacity", M),
+        ("enforcement", "CapacityEnforcement", M),
+    ]
+    record = home(UplinkCapacity(100_000, 20_000), enum_home.ENFORCED)
+    assert record.capacity.down_kbps == 100_000 and record.enforcement is enum_home.ENFORCED
+    doc = _doc(enum_home)
+    for fragment in (
+        "``INFORMATIONAL`` needs a source that states the figure caps nothing",
+        "``ENFORCED`` one that states the device shapes to it",
+        "anything less reads ``UNSTATED``",
+        "never a guess at ``INFORMATIONAL``",
+        "per uplink where the family sets it per uplink",
+    ):
+        assert fragment in doc, fragment
+
+
+def test_addendum_p12_declared_pair_texts() -> None:
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    limit = _doc(TrafficShaping.set_uplink_bandwidth)
+    declare = _doc(TrafficShaping.set_uplink_declared_capacity)
+    declared = _doc(TrafficShaping.get_uplink_declared_capacities)
+    assert (
+        "a capacity the operator declares is ``set_uplink_declared_capacity``'s, whether or not"
+        " the device also shapes to it; ``get_uplink_limits`` does not report a declaration the"
+        " declared read tags ``ENFORCED``" in limit
+    )
+    assert (
+        "the figure the operator entered, which the device schedules or steers against; whether"
+        " it also caps traffic is the declared read's tag" in declare
+    )
+    assert "A write to an uplink the read tags ``ENFORCED`` also caps its traffic" in declare
+    assert (
+        "the capacity the operator declared for each uplink, with whether the device also caps"
+        " traffic to it (``DeclaredCapacity.enforcement``)" in declared
+    )
+    assert "``set(get())`` writes ``capacity``" in declared
+    for doc in (limit, declare, declared):
+        assert "limits no traffic" not in doc
+        assert "shown to cap traffic" not in doc
+    for doc in (limit, declare):
+        assert (
+            "A setting that is a declaration stays on the declared pair whether or not the device"
+            " also enforces it; the limit pair keeps the settings that are only limits; one device"
+            " setting has one writer" in doc
+        )

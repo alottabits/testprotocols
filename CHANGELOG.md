@@ -322,14 +322,22 @@ their tags and PR history.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_declared_capacity`,
   `get_uplink_declared_capacities` — new mandatory members: the capacity the operator declared
   for an uplink, per direction, as an `UplinkCapacity` (the figure the device schedules or
-  steers against; it limits no traffic). `None` in a direction, in the write and in the read:
-  the operator declared nothing for it; a record with both directions `None` removes the
-  declaration and leaves the link in the family's automatic mode; the read lists every uplink,
-  a link the device measures itself reading both directions `None`. A record with one
-  direction `None` is refused per value until a device shows the family accepts it.
-  Migration: a driver whose setting is a declared capacity implements the pair on it; every
-  other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in each.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+  steers against), `set_uplink_declared_capacity(uplink, capacity: UplinkCapacity)`; the read
+  returns `dict[str, DeclaredCapacity]`, each record the `capacity` with its `enforcement` tag
+  (`CapacityEnforcement`: whether the device also caps the uplink's traffic to it, the
+  family's documented behaviour per uplink, `UNSTATED` where no source states it), and
+  `set(get())` writes `capacity`. A setting that is a declaration stays on this pair whether
+  or not the device also enforces it, and a write to an uplink the read tags `ENFORCED` also
+  caps its traffic. `None` in a direction, in the write and in the read: the operator declared
+  nothing for it; a record with both directions `None` removes the declaration and leaves the
+  link in the family's automatic mode; the read lists every uplink, a link the device measures
+  itself reading both directions `None`. A record with one direction `None` is refused per
+  value until a device shows the family accepts it. Migration: a driver whose setting is a
+  declared capacity implements the pair on it, with the tag its family's source supports;
+  every other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in
+  each.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
   `get_uplink_limits`, `get_uplink_bandwidth` — the limit pair is enforced limits only. Old
   shape: `set_uplink_bandwidth` writes "a limit" that a declaring family filled with its
@@ -690,6 +698,15 @@ their tags and PR history.
   implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
   period behaviour; at removal `uplink` becomes required and `label` goes.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_declared_capacities`
+  — within the release, the read returns `dict[str, DeclaredCapacity]` where it returned
+  `dict[str, UplinkCapacity]`, each record with the enforcement tag its family's source
+  supports (`INFORMATIONAL` needs a source that states the figure caps nothing, `ENFORCED` one
+  that states the device shapes to it, anything less `UNSTATED`); a setting that is a
+  declaration stays on the declared pair whether or not the device also enforces it. Migration:
+  wrap each figure in `DeclaredCapacity` with its tag, citing the source in the driver's
+  docstring.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
 
 #### Added
 
@@ -1156,10 +1173,12 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
 - **model** `testprotocols.models:UplinkCapacity` — defined in
   `testprotocols.models.sdwan_appliance`, beside `BandwidthLimit`: `down_kbps`, `up_kbps`, each
-  `int | None`, no defaults; the capacity the operator declared for an uplink, which limits no
-  traffic; a value given is positive (a driver refuses another), `None` the operator declared
-  nothing for that direction. Frozen.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+  `int | None`, no defaults; the capacity the operator declared for an uplink, the figure the
+  device schedules or steers against (whether it also caps traffic is
+  `DeclaredCapacity.enforcement`); a value given is positive (a driver refuses another), `None`
+  the operator declared nothing for that direction. Frozen.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
 - **enum** `testprotocols.models:UplinkStateBasis` — defined in
   `testprotocols.models.sdwan_appliance`: what `UplinkStatus.state` reflects. `HEALTH_CHECK` (an
   active probe of the path), `INTERFACE` (the WAN interface's operational flag),
@@ -1260,6 +1279,15 @@ their tags and PR history.
   with its exit; `form="legacy"`, the default during the period, returns `list[FlowMatch]`.
   Migration: see *Breaking for driver authors* and *Deprecated*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **enum and model** `testprotocols.models:CapacityEnforcement`, `DeclaredCapacity` — defined
+  in `testprotocols.models.sdwan_appliance`. `CapacityEnforcement(StrEnum)`, a result tag fixed
+  by the device per uplink: `INFORMATIONAL` (the device schedules or steers against the
+  declared figure; it caps no traffic), `ENFORCED` (the device also shapes the uplink's traffic
+  to it), `UNSTATED` (the family does not state whether it caps traffic; the cannot-tell
+  member, never a guess at `INFORMATIONAL`). `DeclaredCapacity(capacity: UplinkCapacity,
+  enforcement: CapacityEnforcement)`, frozen, no defaults: the record
+  `TrafficShaping.get_uplink_declared_capacities` returns per uplink. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
 
 #### Changed
 
