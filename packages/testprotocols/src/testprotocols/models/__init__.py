@@ -194,6 +194,10 @@ from testprotocols.models.sdwan_appliance import (
     UplinkStateBasis,
     UplinkStatus,
     UptimeStart,
+    UrlMatch,
+    UrlMatchKind,
+    UrlPattern,
+    UrlPatternList,
     UrlRules,
     VlanConfig,
     VpnExclusion,
@@ -205,6 +209,7 @@ from testprotocols.models.sdwan_appliance import (
     VpnRole,
     VpnSessionMetrics,
     VpnSubnet,
+    WebAction,
 )
 from testprotocols.models.switch import (
     AccessPolicy,
@@ -566,6 +571,10 @@ __all__ = [
     "UplinkTranslation",
     "UplinkTranslationState",
     "UptimeStart",
+    "UrlMatch",
+    "UrlMatchKind",
+    "UrlPattern",
+    "UrlPatternList",
     "UrlRules",
     "UspAgentState",
     "UspController",
@@ -590,6 +599,7 @@ __all__ = [
     "WanMode",
     "WanStatus",
     "WanVlan",
+    "WebAction",
     "Weekday",
     "WeeklySchedule",
     # wifi

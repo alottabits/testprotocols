@@ -254,6 +254,122 @@ class UrlRules:
     blocked: tuple[str, ...] = ()
 
 
+class WebAction(StrEnum):  # request and result
+    """The action of one URL pattern (``UrlPattern``): the URL list's verdict, or none.
+
+    ``ALLOW``, ``BLOCK`` and ``ALERT`` are the URL list's own verdict, which a category action
+    does not change: ``ALLOW`` is not blocked by the URL list or by a category, whatever its
+    category's action, ``BLOCK`` is denied whatever its category's action, and ``ALERT`` is as
+    ``ALLOW``, the visit logged. ``DEFER`` gives no verdict for a matching URL: the filters after
+    the list decide (its use is an exception carved out of a broader entry of the same ordered
+    list), and ``DEFER_LOGGED`` is as ``DEFER``, the visit logged. ``ALERT`` and
+    ``DEFER_LOGGED`` are both logged and are two members because their verdicts differ, not
+    their logging: an ``ALERT`` pattern is reachable, a ``DEFER_LOGGED`` one is reachable only if
+    the filters after the list allow it. ``ALLOW`` and ``ALERT`` differ by logging only:
+    ``ALERT`` is logged as an alert, ``ALLOW`` is not. This is the precedence of each member over
+    a category action on the same URL.
+
+    A family reports the members it holds and refuses the others per value
+    (``NotSupportedError``; a family with allow and block lists only holds ``ALLOW`` and
+    ``BLOCK``). A family whose documentation does not state whether its allow list overrides a
+    category block refuses ``ALLOW`` per value, and its read raises on a held allow entry
+    (``docs/archetypes/README.md``, "Ambiguous object"), until a device check settles it: the
+    meaning is never guessed.
+
+    A pattern held under an action the family has and this enum does not name (a warning page
+    the user may pass, and its password-gated variant, are such actions) is not reported
+    (``ContentFiltering.get_url_patterns`` states what follows). A pattern under an action word
+    the driver does not recognise makes the read raise, naming the pattern: the enum is passed
+    and returned, so it has no cannot-tell member, and "Ambiguous object" applies. No ``OTHER``
+    member.
+    """
+
+    # the list's verdict: not blocked by the URL list or by a category;
+    # not logged as an alert
+    ALLOW = "allow"
+    BLOCK = "block"  # the list's verdict: denied whatever its category's action
+    ALERT = "alert"  # as ALLOW, and the visit is logged
+    DEFER = "defer"  # no verdict: the filters after the list decide
+    DEFER_LOGGED = "defer_logged"  # as DEFER, and the visit is logged
+
+
+class UrlMatch(StrEnum):  # request and result: how one pattern matches
+    """How one URL pattern matches (``UrlPattern.match``).
+
+    Where the family holds the match per pattern, it is the caller's choice, asked per pattern;
+    where the family fixes one match for every pattern, ``UrlPatternList.match_kind`` names it
+    and no pattern carries one. The driver never picks a match (``docs/archetypes/README.md``,
+    "Nothing picked"). A pattern the device holds with a match the family has and this enum does
+    not name is not reported (``ContentFiltering.get_url_patterns``). A test that compares match
+    results across families requires the same match on both. No ``OTHER`` member.
+    """
+
+    EXACT_HOST = "exact_host"  # the URL's host equals the pattern's; a path in it is a prefix
+    # the host equals the pattern's or is a subdomain of it; a path
+    # in the pattern is a prefix of the URL's path
+    DOMAIN = "domain"
+    SUBSTRING = "substring"  # the URL contains the pattern
+    WILDCARD = "wildcard"  # the URL matches the pattern, "*" standing for any characters
+
+
+class UrlMatchKind(StrEnum):  # result tag on the list, fixed by the family
+    """How the patterns of a URL list match (``UrlPatternList.match_kind``): a result tag the
+    family fixes.
+
+    ``PER_PATTERN``: each pattern carries its own ``UrlMatch``, the caller's choice, or the match
+    that follows from the pattern's text where the family matches by it. ``EXACT_HOST``,
+    ``DOMAIN``, ``SUBSTRING`` and ``WILDCARD``: the family matches every pattern that way, as the
+    ``UrlMatch`` member of the same name states. ``UNSTATED``: the family's documentation does
+    not say how a pattern matches (a family whose patterns are regular expressions, with what
+    they are matched against not stated, reads ``UNSTATED``); the cannot-tell member, never a
+    guess at one of the others. ``PER_PATTERN`` and ``UNSTATED`` are values only a device
+    reports, so the request side of the match is ``UrlMatch``.
+    """
+
+    PER_PATTERN = "per_pattern"  # each pattern carries its own UrlMatch, the caller's choice
+    EXACT_HOST = "exact_host"  # the family matches every pattern this way
+    DOMAIN = "domain"
+    SUBSTRING = "substring"
+    WILDCARD = "wildcard"
+    UNSTATED = "unstated"  # the family does not state how a pattern matches
+
+
+@dataclass(frozen=True)
+class UrlPattern:
+    """One URL pattern of the URL list ``ContentFiltering`` manages, with its action.
+
+    *pattern* is the text as the device holds it; *action* the ``WebAction``; *match* the
+    pattern's own ``UrlMatch`` where the family holds the match per pattern, ``None`` where the
+    family fixes one match for every pattern (``UrlPatternList.match_kind`` names it).
+
+    A pattern's key is its text where the family fixes the match, its text and match where the
+    family holds the match per pattern, and, on a family that can hold one text in several
+    action lists, its action besides (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key").
+    """
+
+    pattern: str
+    action: WebAction
+    match: UrlMatch | None = None  # the pattern's own match; None = the family's fixed one
+
+
+@dataclass(frozen=True)
+class UrlPatternList:
+    """The URL patterns ``ContentFiltering.get_url_patterns`` reports, with the family's tag.
+
+    *patterns* is in evaluation order: the first reported pattern a URL matches gives its
+    verdict. A family that evaluates by action precedence rather than by a held order (an
+    allowed pattern winning over a blocked one; or the strictest action of the patterns a URL
+    matches applying, ``BLOCK`` before ``ALERT`` before ``ALLOW``) reports the patterns in that
+    precedence, so that the order stated here is still the evaluation order. Patterns of one
+    action have no order among them there; they are reported sorted by key and compared as a
+    set. *match_kind* tags how the patterns match (``UrlMatchKind``).
+    """
+
+    patterns: tuple[UrlPattern, ...]  # in evaluation order
+    match_kind: UrlMatchKind
+
+
 class ApplicationCategory(StrEnum):
     """Normalized application categories for L7 (application-aware) policy.
 

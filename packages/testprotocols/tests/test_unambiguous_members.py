@@ -2524,3 +2524,247 @@ def test_addendum_inline_comments_of_the_code_blocks() -> None:
     assert "name: str  # the period: the released selector; after it: the description" in (
         inspect.getsource(LinkAggregationGroup)
     )
+
+
+# --- addendum P10: ContentFiltering, an action per URL pattern -----------------------------
+
+
+def test_addendum_p10_web_action_and_the_match_enums() -> None:
+    from testprotocols.models import UrlMatch, UrlMatchKind, WebAction
+    from testprotocols.models import sdwan_appliance as home
+
+    assert WebAction is home.WebAction and UrlMatch is home.UrlMatch
+    assert UrlMatchKind is home.UrlMatchKind
+    for enum in (WebAction, UrlMatch, UrlMatchKind):
+        assert issubclass(enum, StrEnum)
+    assert [(m.name, m.value) for m in WebAction] == [
+        ("ALLOW", "allow"),
+        ("BLOCK", "block"),
+        ("ALERT", "alert"),
+        ("DEFER", "defer"),
+        ("DEFER_LOGGED", "defer_logged"),
+    ]
+    assert [(m.name, m.value) for m in UrlMatch] == [
+        ("EXACT_HOST", "exact_host"),
+        ("DOMAIN", "domain"),
+        ("SUBSTRING", "substring"),
+        ("WILDCARD", "wildcard"),
+    ]
+    assert [(m.name, m.value) for m in UrlMatchKind] == [
+        ("PER_PATTERN", "per_pattern"),
+        ("EXACT_HOST", "exact_host"),
+        ("DOMAIN", "domain"),
+        ("SUBSTRING", "substring"),
+        ("WILDCARD", "wildcard"),
+        ("UNSTATED", "unstated"),
+    ]
+    # no cannot-tell member on the passed enums; an unrecognised word raises
+    for enum in (WebAction, UrlMatch):
+        with pytest.raises(ValueError):
+            enum("other")
+    # the comments of the document's code block, kept in the source
+    source = inspect.getsource(home.WebAction)
+    for phrase in (
+        "# the list's verdict: not blocked by the URL list or by a category;",
+        "# not logged as an alert",
+        "\"block\"  # the list's verdict: denied whatever its category's action",
+        '"alert"  # as ALLOW, and the visit is logged',
+        '"defer"  # no verdict: the filters after the list decide',
+        '"defer_logged"  # as DEFER, and the visit is logged',
+    ):
+        assert phrase in source, phrase
+    action = _doc(WebAction)
+    for fragment in (
+        "``ALLOW`` is not blocked by the URL list or by a category, whatever its category's action",
+        "``BLOCK`` is denied whatever its category's action",
+        "``ALERT`` is as ``ALLOW``, the visit logged",
+        "``DEFER`` gives no verdict for a matching URL: the filters after the list decide",
+        "an ``ALERT`` pattern is reachable, a ``DEFER_LOGGED`` one is reachable only if the"
+        " filters after the list allow it",
+        "A family reports the members it holds and refuses the others per value"
+        " (``NotSupportedError``; a family with allow and block lists only holds ``ALLOW`` and"
+        " ``BLOCK``)",
+        "refuses ``ALLOW`` per value, and its read raises on a held allow entry",
+        "A pattern under an action word the driver does not recognise makes the read raise,"
+        " naming the pattern",
+    ):
+        assert fragment in action, fragment
+    match_kind = _doc(UrlMatchKind)
+    assert "``UNSTATED``" in match_kind and "never a guess" in match_kind
+
+
+def test_addendum_p10_url_pattern_records() -> None:
+    from testprotocols.models import UrlMatch, UrlMatchKind, UrlPattern, UrlPatternList, WebAction
+    from testprotocols.models import sdwan_appliance as home
+
+    assert UrlPattern is home.UrlPattern and UrlPatternList is home.UrlPatternList
+    assert _frozen(UrlPattern) and _frozen(UrlPatternList)
+    assert _fields(UrlPattern) == [
+        ("pattern", "str", M),
+        ("action", "WebAction", M),
+        ("match", "UrlMatch | None", None),
+    ]
+    assert _fields(UrlPatternList) == [
+        ("patterns", "tuple[UrlPattern, ...]", M),
+        ("match_kind", "UrlMatchKind", M),
+    ]
+    read = UrlPatternList(
+        patterns=(
+            UrlPattern("example.com", WebAction.BLOCK, UrlMatch.DOMAIN),
+            UrlPattern("www.example.org", WebAction.ALLOW),
+        ),
+        match_kind=UrlMatchKind.PER_PATTERN,
+    )
+    assert read.patterns[1].match is None
+    assert hash(read) == hash(
+        UrlPatternList(
+            (
+                UrlPattern("example.com", WebAction.BLOCK, UrlMatch.DOMAIN),
+                UrlPattern("www.example.org", WebAction.ALLOW, None),
+            ),
+            UrlMatchKind.PER_PATTERN,
+        )
+    )
+    pattern = _doc(UrlPattern)
+    assert (
+        "A pattern's key is its text where the family fixes the match, its text and match where"
+        " the family holds the match per pattern, and, on a family that can hold one text in"
+        " several action lists, its action besides" in pattern
+    )
+    patterns = _doc(UrlPatternList)
+    for fragment in (
+        "*patterns* is in evaluation order",
+        "``BLOCK`` before ``ALERT`` before ``ALLOW``",
+        "reported sorted by key and compared as a set",
+    ):
+        assert fragment in patterns, fragment
+    for source in (inspect.getsource(home.UrlPattern), inspect.getsource(home.UrlPatternList)):
+        assert "# " in source
+    assert "# the pattern's own match; None = the family's fixed one" in inspect.getsource(
+        home.UrlPattern
+    )
+    assert "# in evaluation order" in inspect.getsource(home.UrlPatternList)
+
+
+def test_addendum_p10_the_url_pattern_pair() -> None:
+    from testprotocols.content_filtering import ContentFiltering
+
+    assert {"get_url_patterns", "set_url_patterns"} <= protocol_attrs(ContentFiltering)
+    read = inspect.signature(ContentFiltering.get_url_patterns)
+    write = inspect.signature(ContentFiltering.set_url_patterns)
+    assert list(read.parameters) == ["self"] and read.return_annotation == "UrlPatternList"
+    assert [(p.name, p.annotation) for p in write.parameters.values()] == [
+        ("self", inspect.Parameter.empty),
+        ("patterns", "Sequence[UrlPattern]"),
+    ]
+    assert write.return_annotation == "None"
+    get = _doc(ContentFiltering.get_url_patterns)
+    for fragment in (
+        "A pattern under an action ``WebAction`` does not name, a pattern held with a match"
+        " ``UrlMatch`` does not name, and a pattern held in a list this member does not own are"
+        " left out",
+        "the read refuses (``NotSupportedError``, naming the entries and why) on a unit where it"
+        " would leave an entry out",
+        "the read and the write refuse (``NotSupportedError``, naming the list)",
+        "The driver never picks a match",
+        "a rule carrying the URL members' mark",
+        "``NotSupportedError``, naming the rule",
+    ):
+        assert fragment in get, fragment
+    put = _doc(ContentFiltering.set_url_patterns)
+    for fragment in (
+        "takes the read's tuple",
+        _LIST,
+        "a request whose pattern has ``match`` ``None`` is refused per value"
+        " (``NotSupportedError``, asking for the match)",
+        "a request whose pattern names a ``match`` is refused per value",
+        "a request whose ``match`` disagrees with its text is refused per value",
+        "a request that would need the setting changed is refused per value: the member does"
+        " not write it",
+        "Where the device holds two entries of one key, the read reports both, and every write"
+        " of the list is refused per value",
+        "a request whose actions are in another precedence is refused per value",
+        "``ALLOW`` is written as the exemption narrowed to the category filter only",
+        "a write whose patterns' position relative to the firewall rules is not determined by"
+        " the request is refused per value, naming the rule",
+        "the write leaves the category members' entries as held",
+    ):
+        assert fragment in put, fragment
+
+
+def test_addendum_p10_released_url_members_deprecated_with_their_period() -> None:
+    import testprotocols.content_filtering as module
+    from testprotocols.content_filtering import ContentFiltering
+
+    for member in ("set_url_rules", "read_url_rules"):
+        ((marker,),) = _decorators(module, "ContentFiltering", member)
+        assert marker.startswith("deprecated(") and marker.endswith("category=None)")
+    write = _doc(ContentFiltering.set_url_rules)  # type: ignore[deprecated]  # the deprecated member under test
+    for fragment in (
+        "acts on the ``ALLOW`` and ``BLOCK`` patterns only",
+        "leaves the patterns under other actions alone",
+        "the allowed patterns are written before the blocked ones",
+        "``NotSupportedError``, naming the two patterns",
+        "Deprecated: use ``set_url_patterns``.",
+    ):
+        assert fragment in write, fragment
+    read = _doc(ContentFiltering.read_url_rules)  # type: ignore[deprecated]  # the deprecated member under test
+    for fragment in (
+        "reports the ``ALLOW`` and ``BLOCK`` patterns",
+        "refuses (``NotSupportedError``, naming the pattern) where one text is held with two"
+        " matches",
+        "Deprecated: use ``get_url_patterns``.",
+    ):
+        assert fragment in read, fragment
+    assert "follows ``read_url_rules``" in _doc(ContentFiltering.get_url_rules)  # type: ignore[deprecated]  # the deprecated member under test
+    # the released blocked-category members stay as released
+    assert [
+        p.annotation
+        for p in inspect.signature(ContentFiltering.set_blocked_categories).parameters.values()
+    ][1:] == ["list[ContentCategory]"]
+    assert (
+        inspect.signature(ContentFiltering.get_blocked_categories).return_annotation
+        == "list[ContentCategory]"
+    )
+    for member in ("set_blocked_categories", "get_blocked_categories"):
+        assert _decorators(module, "ContentFiltering", member) == [[]]
+
+
+@pytest.mark.parametrize(
+    ("module", "owner", "member", "fragment"),
+    [
+        (
+            "testprotocols.l3_firewall",
+            "L3Firewall",
+            "get_outbound_rules",
+            "a rule carrying the URL members' mark",
+        ),
+        (
+            "testprotocols.l3_firewall",
+            "L3Firewall",
+            "set_outbound_rules",
+            "a request whose rules' position relative to a held marked URL rule is not"
+            " determined by the request is refused per value, naming the rule",
+        ),
+        (
+            "testprotocols.l7_firewall",
+            "L7Firewall",
+            "get_rules",
+            "a rule carrying the URL members' mark",
+        ),
+        (
+            "testprotocols.l7_firewall",
+            "L7Firewall",
+            "set_rules",
+            "a request whose rules' position relative to a held marked URL rule is not"
+            " determined by the request is refused per value, naming the rule",
+        ),
+    ],
+)
+def test_addendum_p10_firewall_members_state_the_url_mark(
+    module: str, owner: str, member: str, fragment: str
+) -> None:
+    doc = _doc(_target(module, owner, member))
+    assert fragment in doc
+    assert "Where the family's rule names cannot carry the mark" in doc
+    assert "``NotSupportedError``, naming the rule" in doc

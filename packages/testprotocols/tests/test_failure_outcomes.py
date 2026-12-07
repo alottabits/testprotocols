@@ -65,6 +65,8 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("l3_firewall", "L3Firewall", "set_vpn_rules"),
     ("switch_qos", "SwitchQos", "set_rules"),
     ("content_filtering", "ContentFiltering", "set_url_rules"),
+    # addendum P10
+    ("content_filtering", "ContentFiltering", "set_url_patterns"),
 ]
 
 

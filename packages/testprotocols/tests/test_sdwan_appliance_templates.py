@@ -44,6 +44,8 @@ PROTOCOLS = [
             "set_url_rules",
             "get_url_rules",
             "read_url_rules",
+            "get_url_patterns",
+            "set_url_patterns",
         },
     ),
     (

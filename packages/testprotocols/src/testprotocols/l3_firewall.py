@@ -38,6 +38,16 @@ class L3Firewall(Protocol):
         alone, and a write that would have to remove it is refused per value
         (``docs/archetypes/README.md``, "Read and write reach").
 
+        On a family whose URL rules sit in this outbound rule list
+        (``ContentFiltering.set_url_patterns``), a rule carrying the URL members' mark (the name
+        mark the driver writes, which its docstring states) is neither reported nor written, and
+        its write leaves those rules alone; a request whose rules' position relative to a held
+        marked URL rule is not determined by the request is refused per value, naming the rule
+        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question
+        12, *One device list*). Where the family's rule names cannot carry the mark (a name the
+        device does not keep, or two rules holding one marked name), the member refuses
+        (``NotSupportedError``, naming the rule).
+
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found outbound policy where the
         family commits atomically, otherwise the steps applied before the
@@ -46,7 +56,15 @@ class L3Firewall(Protocol):
         ...
 
     def get_outbound_rules(self) -> list[L3Rule]:
-        """Return the outbound (LAN→WAN) rules in evaluation order."""
+        """Return the outbound (LAN→WAN) rules in evaluation order.
+
+        On a family whose URL rules sit in this outbound rule list
+        (``ContentFiltering.get_url_patterns``), a rule carrying the URL members' mark (the name
+        mark the driver writes, which its docstring states) is not reported: it is a URL rule,
+        read through ``ContentFiltering``; a rule without the mark is a firewall rule. Where the
+        family's rule names cannot carry the mark (a name the device does not keep, or two rules
+        holding one marked name), the member refuses (``NotSupportedError``, naming the rule).
+        """
         ...
 
     def set_inbound_rules(self, rules: list[L3Rule]) -> None:

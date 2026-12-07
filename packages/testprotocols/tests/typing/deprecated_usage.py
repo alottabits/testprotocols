@@ -65,6 +65,8 @@ def uses(
         switch_acl.SwitchAcl,  # type: ignore[deprecated]  # the use under check
         arp.get_arp_table,  # type: ignore[deprecated]  # the use under check
         content.get_url_rules,  # type: ignore[deprecated]  # the use under check
+        content.set_url_rules,  # type: ignore[deprecated]  # the use under check
+        content.read_url_rules,  # type: ignore[deprecated]  # the use under check
         device.get_memory_utilization,  # type: ignore[deprecated]  # the use under check
         device.get_running_processes,  # type: ignore[deprecated]  # the use under check
         device.read_event_logs,  # type: ignore[deprecated]  # the use under check

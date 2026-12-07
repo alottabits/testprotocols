@@ -180,6 +180,8 @@ The design records behind the current rows are in
 | `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released meaning | as `L3Rule.action` | field | next release | next release + 6 months |
 | `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in its released meaning | `ENABLED` for blocking, `DETECTION` for detect-only | field | next release | next release + 6 months |
 | `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with `ENABLED` in its released meaning | as `MalwareConfig.mode` | parameter | next release | next release + 6 months |
+| `testprotocols.content_filtering:ContentFiltering.set_url_rules` | `set_url_patterns` | member | next release | next release + 6 months |
+| `testprotocols.content_filtering:ContentFiltering.read_url_rules` | `get_url_patterns` | member | next release | next release + 6 months |
 
 **testoperations**
 

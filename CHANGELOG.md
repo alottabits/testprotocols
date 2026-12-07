@@ -826,6 +826,28 @@ their tags and PR history.
   `DETECTION` where the family's form is that, and refuse them per value until the device check
   is recorded.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
+  `set_url_patterns` — two members added to a released protocol, composed by
+  `SdwanApplianceDevice`. Migration: implement both, or stubs raising `NotSupportedError`; a
+  driver reports the `WebAction` members its family holds and refuses the others per value,
+  fills `match` per pattern or tags the list's `match_kind`, and refuses where the read would
+  leave an entry out.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
+  `read_url_rules`, `get_url_rules` — the period behaviour, effective at once: the released URL
+  members act on the `ALLOW` and `BLOCK` patterns only and leave other actions alone;
+  `set_url_rules` writes allowed patterns before blocked ones on an ordered family, writes them
+  as the exemption narrowed to the category filter on the family whose allow entry defers to
+  it, and on a family where the strictest action applies refuses per value (naming the two
+  patterns) a request whose blocked pattern can match a URL an allowed pattern matches, or that
+  the driver cannot show disjoint; `read_url_rules` and `get_url_rules` refuse where one text is
+  held with two matches. Migration: apply the period behaviour in the three members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+- **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+  `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
+  sit in the firewall list, the driver leaves out the marked URL rules and adds the refusals.
+  Migration: apply the URL members' mark in the four members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
 
 #### Added
 
@@ -1468,6 +1490,28 @@ their tags and PR history.
   device's own priority value on the family's documented scale, set on a read where the family
   has more levels than the three neutral ones. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **enums and models** `testprotocols.models:WebAction`, `UrlMatch`, `UrlMatchKind`,
+  `UrlPattern`, `UrlPatternList` — defined in `testprotocols.models.sdwan_appliance`.
+  `WebAction(StrEnum)`, request and result, the action of one URL pattern: `ALLOW` (the list's
+  verdict: not blocked by the URL list or by a category; not logged as an alert), `BLOCK`
+  (denied whatever its category's action), `ALERT` (as `ALLOW`, the visit logged), `DEFER` (no
+  verdict: the filters after the list decide), `DEFER_LOGGED` (as `DEFER`, the visit logged);
+  no cannot-tell member, an unrecognised word makes the read raise. `UrlMatch(StrEnum)`,
+  request and result, how one pattern matches: `EXACT_HOST`, `DOMAIN`, `SUBSTRING`, `WILDCARD`.
+  `UrlMatchKind(StrEnum)`, a result tag fixed by the family: `PER_PATTERN`, `EXACT_HOST`,
+  `DOMAIN`, `SUBSTRING`, `WILDCARD`, `UNSTATED` (the cannot-tell member). `UrlPattern(pattern:
+  str, action: WebAction, match: UrlMatch | None = None)`, frozen: `match` the pattern's own,
+  `None` the family's fixed one; the key is the text, with the match where it is the caller's
+  and the action where one text can sit in two action lists. `UrlPatternList(patterns:
+  tuple[UrlPattern, ...], match_kind: UrlMatchKind)`, frozen, the patterns in evaluation order.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns() ->
+  UrlPatternList`, `set_url_patterns(patterns: Sequence[UrlPattern]) -> None` — an action per
+  URL pattern, the match asked per pattern or tagged per family; the write takes the read's
+  tuple and states its failure outcome; the read refuses on a unit where it would leave an
+  entry out. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
 
 #### Changed
 
@@ -1900,6 +1944,24 @@ their tags and PR history.
   stores no rule name, a non-empty name is refused and the read reports `""`. Migration: write
   `name=""` there.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
+  `read_url_rules`, `get_url_rules` — the released URL members act on the `ALLOW` and `BLOCK`
+  patterns only and leave other actions alone; `set_url_rules` writes allowed patterns before
+  blocked ones on an ordered family, writes them as the exemption narrowed to the category
+  filter on the family whose allow entry defers to it, and on the custom-category family, where
+  the strictest action applies, is refused per value (naming the two patterns) where a blocked
+  pattern can match a URL an allowed pattern matches or the driver cannot show they are
+  disjoint; `read_url_rules` and `get_url_rules` refuse where one text is held with two
+  matches. Migration: move to the URL pattern pair.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+- **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+  `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
+  sit in the firewall list, a rule carrying the URL members' mark is neither reported nor
+  written; a request whose rules' position relative to a held marked URL rule is not
+  determined by the request, and every request where the family's rule names cannot carry the
+  mark, is refused per value, naming the rule. Migration: read and write URL rules through
+  `ContentFiltering`; give each firewall rule a position the request determines.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
 
 #### Deprecated
 
@@ -2262,6 +2324,18 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules` — deprecated.
+  Replacement: `set_url_patterns`. A type checker reports every use (`category=None`; nothing
+  warns at run time). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.content_filtering:ContentFiltering.read_url_rules` — deprecated.
+  Replacement: `get_url_patterns`. A type checker reports every use (`category=None`; nothing
+  warns at run time); the already deprecated `get_url_rules` follows it during the period.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2486,6 +2560,15 @@ their tags and PR history.
   stores no rule name, a test writes `name=""`; on a family whose logging is per list, the rules
   of one list agree.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
+  `set_url_patterns`, `set_url_rules`, `read_url_rules` — a restore reads `get_url_patterns` and
+  writes it back (`set_url_patterns` takes the list's `patterns`); a test on a family that holds
+  the match per pattern names it; a test that means "the filters after the list decide" passes
+  `DEFER` where the family holds it; on the custom-category family a test keeps its allowed and
+  blocked patterns disjoint; on the two-stage family, a unit whose allowed patterns an earlier
+  driver wrote as exemptions of a wider scope, which the new read raises on, is rewritten
+  through the URL pair after upgrading (`set_url_patterns` with the patterns as `ALLOW`).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
 
 ### testoperations
 
