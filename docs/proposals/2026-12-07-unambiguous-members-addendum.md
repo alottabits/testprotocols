@@ -3293,3 +3293,269 @@ Every item above is revised in place.
 | P12 | accepted | 2026-12-07 | the item's device check 7; its vendor facts to confirm; the dated note in the `SPLITS.md` entry of UM-P1 |
 | P13 | accepted | 2026-12-07 | its vendor facts to confirm |
 | P14 | accepted | 2026-12-07 | none |
+
+---
+
+## Review response (testprotocols review team, 2026-12-07)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | a defaulted key tag (rung 3); the `verify_home` verdict is restated over site peers and passes the operation checks |
+| P2 | accept with conditions | yes | the key and grain rules hold; optional placement argued from counts; the companion-driver condition needs the acknowledgement terms (C5) |
+| P3 | accept | yes | one form, omission refused, BGP owner stated; the homing order is fixed |
+| P4 | accept with conditions | yes | design sound; one reviewed family shares the steering list and is missing from the evidence (C1); the steering members the shared list changes are not recorded (C2) |
+| P5 | accept | yes | `UNKNOWN` keeps one meaning; the undesignated default gets its write |
+| P6 | accept | yes | the deprecation and the role read are sound; the bounded wait owns its exits |
+| P7 | accept with conditions | yes | the keys are stated and complete; `SipServer.remove_registration` has no neutrality evidence across the voice families (C4) |
+| P8 | accept | heavier than needed | the `remove_policy` period is sound; the `WanLinkAdmin` rename adds a period that a docstring sentence would give as well (N8) |
+| P9 | accept | yes | members follow UM-P9/UM-P10 admission; `HostAttachment.OTHER` names a closed case |
+| P10 | accept with conditions | yes | sound action/match model; the business-policy family's shared list changes `L3Firewall`/`L7Firewall`, which are not recorded (C3); core companion condition (C5) |
+| P11 | accept | yes | each value has one meaning after a `STANDBY`-style period; the docstrings that contradict "Reads back" are amended |
+| P12 | accept | yes | enforcement is a result tag; one writer kept |
+| P13 | accept | yes | the basis tag names the source of `admin_stopped` |
+| P14 | accept | yes | the vendor word leaves the released names; the period keeps every released use working |
+
+### 0. Neutrality
+Met. No organisation, site, host, address, person or ticket identifiers. Vendor and tool names appear only inside the Neutrality evidence paragraphs, with two exceptions, and neither breaches the rule:
+- "the Linux twin": the repository's established name for `SdwanRouterDevice`, used in the released `devices/sdwan.py` and in the merged designs.
+- HomePlug, UPA and MoCA in P9's code comments: industry standards, used as RFC numbers are used, and already present in merged proposals.
+
+The use-case id is the merged proposal's sweep id. P14's released identifiers appear only in its Neutrality evidence. PR #120 adds one file, as `KIND=proposal` expects.
+
+### 1. Recorded decisions
+Every reopening is explicit and argued with new evidence:
+- UM-P1's capping sentence (P12).
+- UM-P4's undesignated default (P5).
+- UM-P6's refusal and key (P1).
+- UM-P7's absent-object sentence for subnets (P3).
+- UM-P8's source (P13).
+- UM-P11's key, refusal and core basis (P2, answered with recorded counts).
+
+Two changes to the precise-types rule are argued and recorded by dated lines in `docs/architecture/precise-types-design.md`:
+- P4's `Literal` `form` selector. It is the ladder's own spelling in `docs/proposals/README.md` ("an opt-in selector: `form="legacy"`"), confined to that selector.
+- P5's third source of `UNKNOWN`. It does not breach rule 1 of "The cannot-tell member": disagreeing indicators are not a state the enum lacks.
+
+P9 argues both clauses of UM-P9's fallback prompt. P11 follows the `UplinkState.STANDBY` precedent. No silent reopening.
+
+### 2. Vendor and tool neutrality
+The reviewed lists are the recorded ones: 5 SD-WAN appliance families, 8 managed-router families, 5 CPE families and the switch groups. The voice list is in `docs/architecture/precise-types-families.md` §3 (a proxy/registrar and a PBX). Two gaps could change a decision:
+- **P4, Catalyst SD-WAN** (C1). The evidence says "not recorded". But the published centralized data policy holds, in one sequence list, both the NAT VPN (DIA) action and the local-TLOC / preferred-colour steering actions: "Enables NAT functionality, so that traffic can be redirected directly to the internet…" and "Enables sending packets to one of the TLOCs that matches the color and encapsulation." (Cisco Catalyst SD-WAN Policies Configuration Guide, IOS XE 17.x, "Centralized Policy", <https://www.cisco.com/c/en/us/td/docs/routers/sdwan/configuration/policies/ios-xe-17/policies-book-xe/centralized-policy.html>, read 2026-12-07). The reference corpus (commit 1008aa9) also has this family's exclusion write and steering write on one published policy feature. So this is likely a third family whose exclusions share the steering list. Its exit is likely a class of uplinks by colour. The page does not say whether the NAT action combines with a local-TLOC list in one sequence; that combination is a device check.
+- **P7, `SipServer.remove_registration`** (C4). There is no voice-family evidence at all.
+
+The other "not recorded" cells are covered by a stated interim refusal and do not change a decision (N3, N9).
+
+### 3. Placement ladder walked
+Met for every item. The rungs named match the designs:
+- Rung 3: P1, P13.
+- Rung 5 `extend`: P2, P3, P5, P9, P10, P11, P12.
+- Rung 5 `deprecate`: P4, P6, P7, P8, P14.
+
+Each rung-5 item says why no lower rung fits. I searched for a cheaper rung on each:
+- P4 rejects a defaulted exit on `FlowMatch` correctly: the record is shared with `UplinkSelectionRule`, and the default would be a defaulted choice.
+- P10 cannot be a defaulted field on `UrlRules`: that record has no per-pattern action.
+- P2 stays on `SiteToSiteVpn` rather than going to rung 6.
+
+Every rename or retype names its procedure. The `testoperations` callers are named:
+- `measure_failover_convergence` (P6): both forms checked at run time.
+- `build_deny_rule` and `find_matching_deny` (P11).
+- The homing operations (P1, P3).
+- `SpokeCandidate` and `select_roles` (P14).
+
+No exclusion operation exists (I confirmed this in the index). P7's `remove_group` reuses the released first position at removal; open point 14 records this (N7).
+
+### 4. Correct home
+Met. The contracts are in `testprotocols`. Logic is in `testoperations`: `carrying_uplinks`, the bounded wait, the homing order, `l3_rule_traffic_logging` and the segmentation keywords. The P14 constructor and warnings sit in `testoperations`, so C1 and C5 hold.
+
+### 5. Overlap with capability protocols
+P10 deprecates the released URL pair, so each setting has one writer. P6's replacement reads `WanUplinks` and does not duplicate it. P12 keeps one writer per device setting. One overlap is not fully worked through: the shared device lists in P4 and P10, under question 12 below (C2, C3).
+
+### 6. Overlap with operations
+The operations that change are all named (the document's question 6). `carrying_uplinks` partitions one field. It is kept as the named interpretation that "Nothing picked" asks for, not a duplicate.
+
+### 7. One consumer, and why now
+The substitute is the reference drivers of each domain's reviewed families. Each met the case it describes, and the counts are against the reference corpus (commit 1008aa9). Accepted per item:
+- **P2**: the item's recorded counts are below the core threshold on both sets (appliance 2 of 5 under the item; router 2 of 8). Placing it as an optional member with the "implements or refuses with its source" condition is the right result for below-threshold counts.
+- **P10**: 5 of 5 appliance families implement the released URL pair today, so the new pair is core. Its companion condition needs the acknowledgement terms (C5).
+- **P4**: the class of uplinks, and **P10**: `DEFER`, `DEFER_LOGGED` and `ALERT`. These rest on one family each. Question 12 admits them because they make an existing member unambiguous rather than adding a concern.
+- Why now: the merged proposal's members are unreleased.
+
+### 8. Every write verifiable
+Members judged:
+- `set_vpn_config` ↔ `get_vpn_config` (P3). The prefix-list mapping says what reads back. The released multi-step failure outcome stands.
+- `set_vpn_exclusions` ↔ `get_vpn_exclusions(form="current")` (P4).
+- `set_default_uplink` ↔ `get_default_uplink` (P5).
+- `set_group` ↔ `get_group` / `list_groups`; `remove_group` ↔ `list_groups` (P7).
+- `remove_registration` ↔ `get_online_users`; `remove_endpoint` ↔ a refused registration attempt, a named observation (P7).
+- `bring_wan_down` / `bring_wan_up` ↔ `WanSession.get_wan_state` or `Router.get_wan_interface_status` (P8).
+- `set_url_patterns` ↔ `get_url_patterns`, with the failure outcome stated (P10).
+- P11's writes ↔ their paired reads.
+
+`remove_policy` has no read, as released, and is deprecated. `delete_route` has no read on the archetypes that compose it. It gets a `GAPS.md` entry but no named confirming observation (N4). No member promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+Met:
+- Every closed set is an enum, apart from the recorded `Literal` selector.
+- New records are frozen dataclasses with no code. `VpnExclusion` is documented as non-hashing.
+- `str` is used only for open values.
+- Each `None` has one stated meaning: P2's "not resolved", P7's "no interface", the P11 reader's "logs, level not stated".
+- `str | UplinkClass | ExclusionExit` follows `LoginSource`.
+
+`ShapingRule.priority_level: int` rests on a scale no family is recorded for yet (N5). `L3Rule.traffic_logging`'s form after the period is not stated (N6).
+
+### 10. Proportionality
+No `OTHER` for open words and no raw-word companion. `HostAttachment.OTHER` names a closed remaining case: the data model's own `Other`, alongside the medium members. No runtime code in `testprotocols`; P7's and P8's warnings are the driver's, as UM-P3's are. The `priority_level` number avoids a member per vendor level.
+
+P8's `label` → `uplink` rename is heavier than needed. It adds a keyword to every implementer and a period, for no check a type checker gains over a docstring sentence (N8, open point 13). P14's hand-written constructor is heavy but argued as the least that keeps `replace`, `asdict` and positional construction working.
+
+### 11. Method grain
+- **Atomic.** No new windows. The homing operations now withdraw before they delete (P3), which removes the window where a stale admitting entry remained.
+- **Orthogonal.** One writer per concern: P10 deprecates the second URL writer; P12 keeps one capacity writer; P3 makes `set_bgp_config` the owner where the object is shared. P4 and P10 do not finish the shared-list split for the *other* writers of the list (C2, C3).
+- **Covered.** P2's optional placement follows its count.
+- **Orchestration.** P6's wait is in the operation. It is bounded, leaves nothing to undo, and its expiry path is tested (Verification). No member waits.
+
+### 12. Unambiguous members
+Checks run per item:
+- **P1, *Identity*.** `kind` joins the key. `peer_states` holds one kind. `verify_home` never counts `UNKNOWN` as a site; this matches the released `bool(peers)` behaviour, now over site records.
+- **P2, *Identity* / *Values*.** One grain per family. A `None` key part means "not resolved" only. No pick between grains.
+- **P3, *One meaning* / *Omission* / *One device list*.** Advertisement of local subnets only, with omission refused per value. Where the object is shared, the BGP owner is named and the VPN write refuses.
+- **P4, *Ask or tag* / *Identity*.** The exit is asked, and `DEVICE_CHOICE` is explicit. The match is the key. A class is never resolved to uplinks.
+- **P5, *Values* / *Partial reads*.** `UNKNOWN` keeps "cannot tell". The reads leave nothing out.
+- **P6, operation checks.** `role_unknown` never ends the wait (N2 on wording).
+- **P7, *Identity*.** Complete keys, and both kinds of duplicate are refused. A user and a registration are two members.
+- **P8, *Identity*.** The uplink name is the selector.
+- **P9, *Values*.** `UNKNOWN`, `OTHER` and a per-host `None` are kept apart.
+- **P10, *Ask or tag* / *Identity* / *Partial reads*.** Ask or tag for the action and the match. The key includes the match and the action where they are the caller's. The read refuses where it would leave entries out.
+- **P11–P13.** One value per device setting; the tags are on reads only.
+
+**One device list, the gap.** The P4 path-policy and business-policy families, and per C1 likely Catalyst SD-WAN, hold exclusions as rules of the list `set_uplink_selection` writes. On the business-policy family (P10), URL rules sit in the list `L3Firewall` and `L7Firewall` write. Each item gives its *own* member the ownership mark and the "Matched by key" refusal. But each item also changes what the *other* members' reads report: "a rule with it is not reported by `L3Firewall` or `L7Firewall`" (P10), and a marked exclusion is no longer a steering rule (P4). Neither item records that change, or gives those writes the refusal that stops them displacing the new member's entries. The question-12 rule, "a write that would change what another member's read reports is refused", binds both sides (C2, C3).
+
+### Conditions
+- **C1 (P4).** Add Catalyst SD-WAN to the evidence with its published exclusion form. A centralized data-policy sequence with a NAT VPN (DIA) action is an exclusion. Its local-TLOC / local-TLOC-list colour actions are steering, in the same sequence list (source in §2 above). State:
+  - which exit forms the family holds: a colour list is an `UplinkClass` over the colours its `UplinkStatus.transport` reads, if the device check shows that vocabulary;
+  - whether its exclusions are rules of the list `set_uplink_selection` writes.
+
+  If they are, add the family to the *One device list* sentence, the ownership-mark sentence and the Affected counts ("an exit per exclusion on 2 of 5"; "the 2 families whose exclusion is a rule of the steering list"). Add it to Device checks 3 by name.
+- **C2 (P4).** On each family whose exclusions are rules of the steering list:
+  - add `SdwanPolicyManager.get_uplink_selection` / `set_uplink_selection` to the item's Affected and Placement, and record the change under *Changed* and *Breaking for driver authors*;
+  - state in their docstrings that a rule carrying the exclusion members' mark is neither reported nor written by them;
+  - state that `set_uplink_selection` refuses per value, naming the rule, a request whose steering rules' position relative to a held marked exclusion is not determined by the request ("Matched by key"; question 12, *One device list*).
+- **C3 (P10).** On the business-policy family:
+  - add `L3Firewall` (the outbound pair) and `L7Firewall` to the item's Affected and Placement, and record the change under *Changed* and *Breaking for driver authors*: their reads leave out rules carrying the URL members' mark, and their writes leave those rules alone;
+  - state that their writes refuse per value, naming the rule, a request whose rules' position relative to a held marked URL rule is not determined by the request;
+  - state the same refusal where the family's rule names cannot carry the mark, as the URL members already do.
+- **C4 (P7).** Add Neutrality evidence for the split of `SipServer.remove_endpoint` across the recorded voice families: the proxy/registrar (Kamailio or OpenSIPS) and the PBX (Asterisk). For each, state with a source:
+  - how a registration is removed apart from a user account, or that the member is refused;
+  - that `get_online_users` shows the removal.
+
+  Until this is recorded, the item gives no evidence that the new member means one thing on the families that implement it.
+- **C5 (P2, P10; the "Reference corpus, before the `feat:` PR merges" line).** Make the companion reference implementations of P10's core URL pair, and of P2's optional session read, a condition on the `feat:` PR. Each reference driver implements the member, or refuses it with its cited source, in the plugin driver shape. Each acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+### Notes
+- **N1 (P1).** `verify_home`'s released docstring opens "MX-side verification". P1 restates that docstring, so take the vendor word out there too. P14's claim that segmentation holds the only such words in `testoperations` is true of identifiers, but not of docstring text.
+- **N2 (P6).** Write the wait condition in the partition's terms: "`impaired_wan` is in `not_carrying` and another uplink is in `carrying`". The current "no longer in `carrying`" reads as also satisfied by `role_unknown`, which the next sentence then excludes.
+- **N3 (P3).** The subnet-advertisement form of Prisma SD-WAN, FortiGate and Catalyst SD-WAN is "not recorded". The "neither form refuses" fallback covers them, so record each family's form, with its source, at the `feat:` PR.
+- **N4 (P7).** `IpRouting.delete_route` has no paired read on the archetypes that compose it. Name a confirming observation for the period of the `GAPS.md` entry, such as a reachability probe toward *destination*.
+- **N5 (P11).** No family's shaping scale is recorded (Device checks, 4). Add to that check whether each family's priority value is a number. A family whose levels are words would need `priority_level` to be the device's word (`str`), not an `int` the driver assigns.
+- **N6 (P11).** State `L3Rule.traffic_logging`'s form after the period. By C3 it becomes required, or defaults to `OFF`, the typed form of `syslog_enabled`'s released default. Also state that an unrecognised logging or action word makes the read raise ("Unrecognised word" for an enum without `UNKNOWN`), as P10 does for `WebAction`.
+- **N7 (P7).** On open point 14: at removal, `remove_group`'s first position keeps its type and changes meaning. That is silent on the description-reading families for a caller that filtered the warning. Rename-then-reclaim, or a keyword-only `group_id` at removal, avoids it.
+- **N8 (P8).** The `label` → `uplink` rename (open point 13) costs every `WanLinkAdmin` implementer a keyword and a period. A docstring sentence naming the selector as the uplink or connection name gives a type checker the same.
+- **N9 (P4).** Catalyst SD-WAN aside (C1), the other exit forms awaiting device checks are covered by the stated interim refusals.
+- **N10 (P2).** Under `DEVICE_WINDOW` with different lengths per figure, a test cannot read each figure's window: it is only in the driver's docstring. Open point 2's per-figure tag would make it readable.
+- **N11 (P6).** The `DEPRECATIONS.md` row for `Router.get_active_wan_interface` could say that removal also waits on a role read for the Linux twin, as the item states.
+- **N12 (P10).** `WebAction.ALLOW`'s comment says "reachable". On the two-stage family the exemption is narrowed to the category filter, so other inspections may still block. "Not blocked by the URL list or a category" states the promise exactly.
+
+
+---
+
+## Review response (testprotocols review team, 2026-12-07)
+
+Status refresh after the approve-with-conditions review on 98f8400; not a round.
+
+The delta answers C1–C5 and folds in notes N1–N12. Three note answers revise the design: `remove_group` becomes keyword-only at removal (N7), `traffic_logging` gets a default after the period (N6), and `priority_level` is refused on families whose levels are words (N5). Each takes the form the prior review itself suggested. I checked them in full (below) and they add no member, placement or recorded decision beyond that fold-back.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | carried from 98f8400; the delta only drops the vendor word from the docstring (P14) |
+| P2 | accept | yes | prior C5 met: the companion session read is a `feat:` condition, with the acknowledgement terms |
+| P3 | accept | yes | carried from 98f8400 |
+| P4 | accept | yes | prior C1 and C2 met: the data-policy family is in the evidence, the counts and Device checks 3; the steering members state the mark and the refusal, recorded under *Changed* and *Breaking for driver authors* |
+| P5 | accept | yes | carried from 98f8400 |
+| P6 | accept | yes | the wait is stated in the partition's terms; the register row names the twin's role read |
+| P7 | accept | yes | prior C4 met with sourced voice-family evidence; `remove_group(*, group_id)` at removal is sound (escalated check, no finding) |
+| P8 | accept | yes | the rename is argued under *Identity*: a selector named `label` would name an attribute, not the key; it mirrors UM-P3's `wan_label` → `uplink` |
+| P9 | accept | yes | carried from 98f8400 |
+| P10 | accept | yes | prior C3 and C5 met: `L3Firewall`'s outbound pair and `L7Firewall` state the mark and the refusals on the business-policy family; the core URL pair's companion condition carries the acknowledgement terms |
+| P11 | accept | yes | the post-period default follows rule C3; unrecognised words raise; `priority_level` stays an `int`, and families whose levels are words refuse it |
+| P12 | accept | yes | carried from 98f8400 |
+| P13 | accept | yes | carried from 98f8400 |
+| P14 | accept | yes | `verify_home`'s docstring is now in scope; the claim that no other `testoperations` text names a vendor holds (checked against public `main`) |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-07-unambiguous-members-addendum.md:769`, `:824`, `:837`, `:872`, `:3159`, `:3210` |
+| C2 | met | `docs/proposals/2026-12-07-unambiguous-members-addendum.md:776`, `:812`, `:816`, `:902` |
+| C3 | met | `docs/proposals/2026-12-07-unambiguous-members-addendum.md:1936`, `:2032`, `:2036`, `:2116` |
+| C4 | met | `docs/proposals/2026-12-07-unambiguous-members-addendum.md:1287`, `:1399`, `:1427`, `:1447` |
+| C5 | met | `docs/proposals/2026-12-07-unambiguous-members-addendum.md:2916` |
+
+- **C1.** The data-policy family is in the Neutrality evidence with its published form. A NAT-action sequence is an exclusion, and local-TLOC actions are steering, in one sequence list. The *One device list* sentence, the ownership-mark sentence and the counts ("3 of 5"; "3 families") include it. Device checks 3 and the vendor-facts table name the open combinations. Until those are recorded, `UplinkClass` and `DEVICE_CHOICE` are refused, and the current-form read raises on an exit the family cannot state.
+- **C2.** Placement names `testprotocols.sdwan_policy_manager` (the docstrings). Affected and both changelog sections record the steering members' change. `set_uplink_selection` refuses per value, naming the rule. Where the family's rules cannot carry the mark, all four members refuse.
+- **C3.** The same structure is applied to the four firewall members on the business-policy family: Placement, Affected, *Changed* and *Breaking for driver authors*.
+- **C4.** I checked the quotes against the published pages:
+  - Kamailio's `ul.rm`: "Deletes an entire AOR record (including its contacts)." Its `ul.dump`: "Dumps the content of the location table."
+  - Asterisk's `PJSIPUnregister`: "Unregister an outbound registration." Its description reads "Unregisters the specified (or all) outbound registration(s)…".
+
+  The member now states that it removes every contact of the address of record and leaves the account. The refusal on the PBX is sourced, and `get_online_users` confirms on both families. See N1 on the PBX's negative claim.
+- **C5.** The condition sits under "Reference corpus, before the `feat:` PR merges". It quotes "Acknowledged calls" and "Write outcome" of `docs/archetypes/README.md`.
+
+### 0. Neutrality
+Met. The new vendor and tool names (Catalyst SD-WAN, Kamailio, OpenSIPS, Asterisk, MX) appear only in Neutrality evidence paragraphs, and in the Round 2 response that points to them. Elsewhere the delta uses neutral names: "the data-policy family", "the proxy/registrar", "the PBX", "Appliance-side". P14 now also takes the vendor word out of `verify_home`'s released docstring. A search of public `main`'s `packages/testoperations/src` confirms that docstring and the segmentation module are the only such texts.
+
+### 1. Recorded decisions
+No reopening. P11's post-period default is the one rule C3 of `docs/architecture/precise-types-design.md` prescribes: "where the text field had a released default, defaults to the typed form of that default". The `remove_group` change only moves the removal form of a period this item already opened.
+
+### 2. Vendor and tool neutrality
+- **P4.** The data-policy family is now evidenced. The interim refusals cover its open combinations, so no decision rests on an unverified fact.
+- **P7.** Both recorded voice families are evidenced. The refusal on the PBX rests on a documented absence (N1). A refusal is the safe fallback, so the absence does not change the decision.
+
+### 3. Placement ladder walked
+Escalated check of the `remove_group` change at removal. The period form is unchanged: `remove_group(name=None, *, group_id=None)`. At removal it becomes `remove_group(*, group_id)`. That is rung 5 `remove` of a parameter the period deprecated, and the register row names it. A caller using `group_id=` works throughout. A positional caller fails loudly at removal instead of silently selecting by another key. Public `main`'s `testoperations` does not call `remove_group`, `get_uplink_selection`, `set_uplink_selection` or the firewall outbound pair, so no operation needs a fallback.
+
+### 7. One consumer, and why now
+- **P4.** An exit per exclusion on 3 of 5 appliance families: one recorded as a class, two that may be (device checks).
+- **P7.** `remove_registration` is implemented on the proxy/registrar and refused on the PBX. Neutrality evidence across the recorded voice families is the substitute.
+
+Otherwise as carried from 98f8400.
+
+### 8. Every write verifiable
+- `remove_registration` ↔ `get_online_users` on both voice families. The PBX read is backed by the contact listing.
+- `delete_route` now names a lever-style confirming observation for the period of its `GAPS.md` entry: a reachability probe toward *destination*.
+- The steering and firewall writes keep their released paired reads, which now state what they leave out.
+
+### 9. Precise types
+- `traffic_logging: TrafficLogging = TrafficLogging.OFF` after the period: one meaning, the released default's.
+- `priority_level: int` is kept, with the word-level families refusing it. That is an explicit gap with a stated retype path rather than an imprecise type.
+- `TrafficLogging` and `RuleAction` raise on an unrecognised word ("Unrecognised word"), since neither has `UNKNOWN`.
+
+### 10. Proportionality
+P8: the response argues the `label` → `uplink` rename under question 12 *Identity*. A selector parameter named after a device label tells a caller to pass the label, which "Identity" makes an attribute, not the key. That is a static-reading gain a docstring sentence gives less directly, and it matches UM-P3. I accept it as proportionate. The other delta changes are sentences and one default; none adds runtime code to `testprotocols`.
+
+### 11. Method grain
+No new windows or overlaps. The steering and firewall members now refuse instead of displacing the new members' entries, which completes the *Orthogonal* split on the shared lists.
+
+### 12. Unambiguous members
+- **P4 / P10, *One device list*.** Both sides of each shared list now state the mark, leave the other member's entries out, and refuse a request that does not fix its position. That answers the gap the prior review raised. It is no *Partial reads* finding: the left-out entries are the other member's, read there, under "Read and write reach".
+- **P7, *One meaning*.** `remove_registration` is the whole address of record, every contact, and the account stays. One contact of several is stated as not a selector. During the period, `remove_endpoint` is refused on the PBX where only a registration answers, instead of being resolved some other way.
+- **P7, `remove_group`.** The first position no longer changes meaning at removal.
+- **P11.** A cannot-tell word raises rather than reading as a value.
+
+No finding.
+
+### Conditions
+None.
+
+### Notes
+- **N1 (P7).** The PBX's "documents no administrative command that removes an inbound registration's contact" is a negative claim backed by one action page. The Asterisk REST Interface also documents `DELETE /asterisk/config/dynamic/{configClass}/{objectType}/{id}`, "Delete a dynamic configuration object" (Asterisk REST API, docs.asterisk.org, read 2026-12-07). Whether that reaches a registered contact is not stated there. Ask the family's driver to confirm it with its source before it refuses `remove_registration`, or name the pages searched. The refusal is safe either way.
+- **N2 (P7).** During the period, `remove_endpoint` on the PBX is now refused where only a registration answers. P7's *Changed* line could name this narrowing for consumers next to the `set_group` and `delete_route` entries. The released docstring promises nothing per family, so the record is not wrong without it.
+- **N3 (P4).** On the data-policy family the interim refuses `UplinkClass` and `DEVICE_CHOICE`. The source states no exit form for a NAT sequence, so Device checks 3's fallback implies a named uplink is refused too. Saying so in the P4 Affected sentence would make the family's interim state readable in one place: no new exclusion is written there until the device checks are recorded.
