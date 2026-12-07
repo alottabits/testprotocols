@@ -730,6 +730,23 @@ their tags and PR history.
   released first position never changes its meaning. Migration: add the keyword `group_id`,
   fill the field, state the reading of `name` and implement the period behaviour.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
+  `remove_endpoint` — a user account and a device registration are removed by two members.
+  `remove_registration(aor)` is a new mandatory member: it removes every contact registered for
+  the address of record *aor*, the account left in place, and raises `KeyError` where none
+  answers; a family that holds no administrative removal of an inbound registration refuses it
+  (`NotSupportedError`, citing its source): implemented on the proxy/registrar family, refused
+  with its source on the PBX family, the confirming read `get_online_users` on both.
+  `remove_endpoint(endpoint)` removes the user account *endpoint* (`KeyError` where none
+  answers); during the period it keeps its released reading, a user or a device: where only a
+  registration answers it removes the registration and the driver warns (`DeprecationWarning`,
+  attributed to the caller's line), on a family that refuses `remove_registration` it is
+  refused per value instead, and where both a user and a registration answer it is refused per
+  value, naming both. The signature of `remove_endpoint` is unchanged. Migration: every
+  `SipServer` implementer adds `remove_registration`, or the stub
+  `raise NotSupportedError("registration removal")` with its source, and implements the period
+  behaviour of `remove_endpoint`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Added
 
@@ -1325,6 +1342,11 @@ their tags and PR history.
   keyword that names the group by its identifier; keyword-only, during the period and after it.
   Migration: see *Breaking for driver authors* and *Deprecated*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol member** `testprotocols.sip_server:SipServer.remove_registration(aor)` — removes the
+  registration of the device under the address of record *aor*: every contact registered for it,
+  the account left in place; one contact of several is not a selector it has; `KeyError` where
+  none answers; confirmed by `get_online_users`. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Changed
 
@@ -1717,6 +1739,11 @@ their tags and PR history.
   `(group.interface, group.group_id)` and leaves a group of that id on another interface alone,
   where it wrote the group `group.group_id`. Migration: set `interface` to the group's own.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **member** `testprotocols.sip_server:SipServer.remove_endpoint` — during the period, on a
+  family that holds no removal of an inbound registration (the PBX), a call whose name answers
+  only to a registration is refused per value, where elsewhere it removes the registration and
+  warns. Migration: none; `remove_registration` is refused there too.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Deprecated
 
@@ -2036,6 +2063,13 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of
+  record — deprecated. Replacement: `remove_registration`; at removal `endpoint` names a user
+  only. During the period a driver that removes a registration through it warns
+  (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2231,6 +2265,11 @@ their tags and PR history.
   that removes an aggregation group passes its identifier as the keyword `group_id=`, during the
   period and after it (the positional `name` is kept only for the period); a test that writes a
   group names it by `group_id`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol member** `testprotocols.sip_server:SipServer.remove_endpoint` — a test that removes
+  a registered device calls `remove_registration`; a consumer that runs with warnings as errors
+  migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
+  period.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 ### testoperations

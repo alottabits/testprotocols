@@ -2025,3 +2025,48 @@ def test_addendum_p7_aggregation_group_keyed_by_the_device_identifier() -> None:
     write = _doc(LinkAggregation.set_group)
     assert "Write the group *group.group_id*" in write
     assert '"Matched by key"' in write and '"Nothing picked"' in write
+
+
+def test_addendum_p7_sip_server_two_namespaces_in_two_members() -> None:
+    from testprotocols.sip_server import SipServer
+
+    assert "remove_registration" in protocol_attrs(SipServer)
+    for member in (SipServer.remove_registration, SipServer.remove_endpoint):
+        assert inspect.signature(member).return_annotation == "None"
+    assert [
+        (p.name, p.annotation)
+        for p in inspect.signature(SipServer.remove_registration).parameters.values()
+    ][1:] == [("aor", "str")]
+    assert [
+        (p.name, p.annotation)
+        for p in inspect.signature(SipServer.remove_endpoint).parameters.values()
+    ][1:] == [("endpoint", "str")]
+    registration = _doc(SipServer.remove_registration)
+    for fragment in (
+        "removes the registration of the device under the address of record *aor*: every"
+        " contact registered for that address of record, the account left in place; one contact"
+        " of several is not a selector this member has",
+        "It raises ``KeyError`` where none answers.",
+        "A family that holds no administrative removal of an inbound registration refuses the"
+        " member (``NotSupportedError``, citing its source)",
+        "``get_online_users`` confirms the removal",
+    ):
+        assert fragment in registration, fragment
+    endpoint = _doc(SipServer.remove_endpoint)
+    for fragment in (
+        "removes the user account *endpoint*, a name ``add_user`` took, and raises ``KeyError``"
+        " where none answers",
+        "During the period *endpoint* keeps its released reading, a user or a device: it removes"
+        " the user where a user of that name is held and no registration answers to it; where"
+        " only a registration answers, it removes the registration and the driver warns"
+        " (``DeprecationWarning``, attributed to the caller's line), and on a family that refuses"
+        " ``remove_registration`` it is refused per value instead (``NotSupportedError``, naming"
+        " the absence of a registration removal there); where both answer, it is refused per"
+        " value, naming both.",
+        "After the period *endpoint* names a user only.",
+        "No syntactic rule makes the two value spaces disjoint",
+        "a registration attempt of the removed user, which the server refuses",
+        "Deprecated: *endpoint* as an address of record",
+    ):
+        assert fragment in endpoint, fragment
+    assert "(user or device)" not in endpoint
