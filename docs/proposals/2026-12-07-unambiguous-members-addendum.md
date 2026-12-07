@@ -1284,13 +1284,19 @@ def remove_endpoint(self, endpoint: str) -> None: ...
 # SipServer, new
 def remove_registration(self, aor: str) -> None: ...
 ```
-`remove_registration` removes the registration of the device under the address of record *aor*,
-and raises `KeyError` where none answers. `remove_endpoint` removes the user account *endpoint*,
+`remove_registration` removes the registration of the device under the address of record *aor*:
+every contact registered for that address of record, the account left in place; one contact of
+several is not a selector this member has. It raises `KeyError` where none answers. A family
+that holds no administrative removal of an inbound registration refuses the member
+(`NotSupportedError`, citing its source); on the recorded voice families the proxy/registrar
+implements it and the PBX refuses it, and `get_online_users` shows the registrations on both. `remove_endpoint` removes the user account *endpoint*,
 a name `add_user` took, and raises `KeyError` where none answers. During the period *endpoint*
 keeps its released reading, a user or a device: it removes the user where a user of that name is
 held and no registration answers to it; where only a registration answers, it removes the
-registration and the driver warns (`DeprecationWarning`, attributed to the caller's line); where
-both answer, it is refused per value, naming both. After the period *endpoint* names a user
+registration and the driver warns (`DeprecationWarning`, attributed to the caller's line), and
+on a family that refuses `remove_registration` (the PBX) it is refused per value instead
+(`NotSupportedError`, naming the absence of a registration removal there); where both answer, it
+is refused per value, naming both. After the period *endpoint* names a user
 only. Each member means one transition. No syntactic rule makes the two value spaces disjoint:
 `add_user(user: str)` admits a name in the `user@domain` form, which is also how an address of
 record is written.
@@ -1390,8 +1396,10 @@ meaning*: *interface* `None` is "no interface", never "omitted". Driver-facing r
 key" (each list write; held and requested duplicates), "Nothing picked" (no selector resolved by a
 pick) and "Ambiguous object" (`list_vlans`). Question 10: sentences, one defaulted field, one
 parameter, one keyword, one member, three re-keyed released selectors and three amended
-unreleased signatures. Question 11: each member means one transition; the removals stay atomic,
-one object each.
+unreleased signatures. Question 7: `remove_registration` is implemented on the proxy/registrar
+family and refused on the PBX family, which documents no removal of an inbound registration.
+Question 8: `get_online_users` confirms a registration's removal on both families. Question 11:
+each member means one transition; the removals stay atomic, one object each.
 
 **Mechanism**: deprecate
 Three released selectors re-keyed with a deprecation period (rung 5, "Retype, keeping the
@@ -1417,7 +1425,8 @@ compose `IpRouting`.
 archetype, `IpRouting` by the CPE, client and WAN host archetypes. *Breaking for driver
 authors*: every implementer of `get_group` adds the parameter, of `remove_group` the keyword
 `group_id`; every `SipServer` implementer adds `remove_registration` (or a stub raising
-`NotSupportedError`); every `LinkAggregation` implementer fills
+`NotSupportedError`): implemented on the proxy/registrar family, refused with its source on the
+PBX family, the confirming read `get_online_users` on both; every `LinkAggregation` implementer fills
 `group_id` and states its reading of `name`. From the reference corpus: the drivers of 3
 appliance families change the exception class or the matching of same-named entries; no
 reviewed family is recorded holding a VLAN id on two parent interfaces. No `testoperations`
@@ -1434,6 +1443,34 @@ the appliance families. A group id scoped per LAN: VRRP (RFC 5798), on every rou
 switch family that runs it. Aggregation group identifiers: a port-channel or group number on the
 CLI families, an aggregate interface name on others (per family at the `feat:` PR, with each
 driver's released reading of `name`).
+
+A registration removed apart from the account, per recorded voice family. The proxy/registrar:
+Kamailio's location-table command `ul.rm table AOR`, "Deletes an entire AOR record (including its
+contacts).", beside `ul.rm_contact table AOR contact`, "Deletes a contact from an AOR record.",
+and the read `ul.dump`, "Dumps the content of the location table" ("usrloc Module", Kamailio
+project, <https://kamailio.org/docs/modules/stable/modules/usrloc.html>, stable branch, no version
+shown, read 2026-12-07); the credentials are in another table, `subscriber`, "This table is used
+to provide authentication information." ("Kamailio Database Tables", Kamailio project,
+<https://www.kamailio.org/docs/db-tables/kamailio-db-devel.html>, read 2026-12-07), so removing a
+registration leaves the account; an account removal command is to be confirmed by the family's
+driver with its source. OpenSIPS's `ul_rm table_name aor`, "Deletes an entire AOR record
+(including its contacts).", and the read `ul_dump`, "Dumps the entire content of the USRLOC in
+memory cache" ("USRLOC module", OpenSIPS project,
+<https://docs.opensips.org/html/docs/modules/3.4.x/usrloc.html>, labelled 3.4, read 2026-12-07);
+its account removal, the opensips-cli `user` module's `delete`, "removes an username from the
+database; accepts the user as parameter" ("user" module, opensips-cli, OpenSIPS project,
+<https://github.com/OpenSIPS/opensips-cli/blob/master/docs/modules/user.md>, read 2026-12-07),
+its effect on registrations not stated. The PBX: Asterisk documents no administrative command
+that removes an inbound registration's contact; its one unregister action is outbound only,
+`PJSIPUnregister`, "Unregister an outbound registration." ("PJSIPUnregister", Asterisk
+documentation, Asterisk project,
+<https://docs.asterisk.org/Latest_API/API_Documentation/AMI_Actions/PJSIPUnregister/>, branch 23,
+read 2026-12-07), so `remove_registration` is refused there; the registered contacts are read by
+`PJSIPShowContacts`, "Lists PJSIP Contacts." ("PJSIPShowContacts", Asterisk documentation,
+Asterisk project,
+<https://docs.asterisk.org/Latest_API/API_Documentation/AMI_Actions/PJSIPShowContacts/>, branch
+23, read 2026-12-07), which backs `get_online_users`; its endpoint removal is to be confirmed by
+the family's driver with its source.
 
 **Migration**: old shape — keys unstated or incomplete, duplicates handled per driver; new shape —
 each key stated and complete, and duplicates under "Matched by key". *Added*: the `interface`
@@ -2953,7 +2990,8 @@ the `feat:` PR.
    `get_vpn_exclusions(form="current")` with the exit (P4); `set_vpn_config` / `get_vpn_config`
    (P3); `set_default_uplink` / `get_default_uplink` (P5); `set_group` / `get_group` and
    `list_groups`, `remove_group` / `list_groups`, `remove_registration` / `get_online_users`,
-   `remove_endpoint` / a registration attempt of the removed user, refused (P7); `bring_wan_down`
+   `remove_endpoint` / a registration attempt of the removed user, refused (P7; `remove_registration`
+   refused on the PBX family); `bring_wan_down`
    / `bring_wan_up` / the gateway's and the twin's WAN reads (P8). Without a paired read, as
    released: `delete_route` on the archetypes that compose `IpRouting` (a `GAPS.md` entry, P7) and
    `remove_policy` (P8). `set_url_patterns` states its failure outcome (P10). The
@@ -3170,6 +3208,7 @@ for the fact; the facts the evidence cites with a source are settled there.
 | P4 | That a business policy's link steering applies to the direct breakout, on the family the evidence names | The current business-policy documentation | as Device checks, 3 |
 | P4 | Which uplink carries an excluded flow on the family whose exclusions name none | A device check | as Device checks, 3 |
 | P4 | Whether the NAT action combines with a colour list in one sequence, and which transport a sequence with the NAT action and no colour action leaves by, on the family whose exclusion is a data-policy sequence | A device check | `UplinkClass` and `DEVICE_CHOICE` refused per value; the current-form read raises on an exit it cannot state (Device checks, 3) |
+| P7 | How a user account is removed on the proxy/registrar family whose documentation read names no command, and on the PBX family | Each family's account or endpoint documentation, or the family's driver with its source | `remove_endpoint` keeps the account removal its released driver performs; the driver records the command with its source |
 | P4 | Whether the transport group a business policy steers by is the label the family's `UplinkStatus.transport` reads | A device check: the status read beside a policy's transport group | the class exit refused per value and raised on in the read (P4) |
 | P9 | The printed words of label-switched and multicast routes of the two families the evidence names | A route-table capture per family | read `UNKNOWN` and listed (Device checks, 6) |
 | P9 | An empty interface field for some hosts on the family the evidence names | A recorded host-table reply | that host's `attachment` reads `None` |
@@ -3196,7 +3235,7 @@ Every item above is revised in place.
 | C1 (P4) | The data-policy family is added with its published exclusion form: a sequence with the NAT action is an exclusion, its colour actions are steering, in one sequence list. A colour list is an `UplinkClass` over the colours its `UplinkStatus.transport` reads (UM-P3's evidence). Its exclusions are rules of the list `set_uplink_selection` writes. Whether the NAT action combines with a colour list in one sequence, and which transport a NAT sequence without one leaves by, are device checks; until then the family refuses `UplinkClass` and `DEVICE_CHOICE` per value and its current-form read raises on an exit it cannot state. Counts: an exit per exclusion on 3 of 5; 3 families with exclusions in the steering list. | P4 *One device list*, Affected, Neutrality evidence; Device checks 3; Vendor facts to confirm |
 | C2 (P4) | `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor write a rule carrying the exclusion members' mark, as their docstrings state; `set_uplink_selection` refuses per value, naming the rule, a request that does not determine its rules' position relative to a held marked exclusion. Recorded under *Changed* and *Breaking for driver authors*. | P4 *One device list*, Placement, Affected, Migration |
 | C3 (P10) | On the business-policy family, `L3Firewall`'s outbound pair and `L7Firewall` leave the marked URL rules out of their reads and writes, refuse per value a request that does not determine its rules' position relative to a held marked URL rule, and refuse where the rule names cannot carry the mark. Recorded under *Changed* and *Breaking for driver authors*. | P10 *One device list on the business-policy family*, Placement, Affected, Migration |
-| C4 (P7) | Open: the evidence for the voice families is being gathered; P7's passage on `SipServer` is unchanged in this revision. | — |
+| C4 (P7) | Evidence per recorded voice family: the proxy/registrar removes a registration apart from the account by its location-table command, which deletes the address of record's record with all its contacts, and its location dump shows the removal; the PBX documents no removal of an inbound registration (its one unregister action is outbound), so `remove_registration` is refused there, and its contact read backs `get_online_users`. During the period a `remove_endpoint` call whose name answers only to a registration is refused on the PBX family. Account removal on two families is to be confirmed by their drivers. | P7 Proposed design, Checks, Affected, Neutrality evidence; Reviewer question 8; Vendor facts to confirm |
 | C5 (P2, P10) | The companion reference implementations of P10's URL pair and P2's session read are a condition on the `feat:` PR, in the plugin driver shape and acknowledging every call, quoting "The reference corpus" of `docs/archetypes/README.md`. | "Release and migration" |
 
 | Note | Resolution | Where |
