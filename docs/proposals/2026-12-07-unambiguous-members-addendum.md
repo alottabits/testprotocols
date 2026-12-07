@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-07 |
 | Use case | `pre-release-sweep` — give an explicit member, field, tag or sentence to each reading the reference drivers had to make while implementing the unambiguous-members proposal, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -157,7 +157,8 @@ the site-to-site overlay). `peers_reachable` is `True` when at least one record 
 `VpnPeerState.REACHABLE`. A `GATEWAY` record takes no part in the verdict. An `UNKNOWN`-kind
 record is counted neither as a site nor as a gateway: it never makes the verdict `True`, and one
 that does not read `REACHABLE` makes it `False`, which says "not every peer that may be a site
-reads reachable", never "a site is unreachable". The operation's docstring states the verdict in
+reads reachable", never "a site is unreachable". The docstring's opening loses its vendor word
+(P14). The operation's docstring states the verdict in
 those words: `peers_reachable` is "at least one site record, and every record that may be a site
 reads reachable". `HomeDetails.peers` keeps every record as read, the kind included. The
 deprecated `HomeDetails.peer_states`, keyed by name, holds the `SITE` records only: a gateway or
@@ -765,17 +766,24 @@ is the device's choice, not a label. *Identity*: the
 exclusion's key is its match, compared as stated above; a class exit is identified by the
 device's own labels, not resolved to uplinks. *One device
 list*: on the families whose exclusion is a rule of the policy list `set_uplink_selection` writes
-(the path-policy and business-policy families of the evidence), the two members write one device
-list. Until the proposal to follow (Out of scope), `set_vpn_exclusions` there refuses per value a
+(the path-policy, business-policy and data-policy families of the evidence; on the data-policy
+family a sequence with the NAT action and a sequence with a colour action sit in one sequence
+list), the two members write one device list. Until the proposal to follow (Out of scope), `set_vpn_exclusions` there refuses per value a
 write whose entries' position relative to the steering rules is not determined by the request
 ("Matched by key"), naming the rule. With a class exit an exclusion and a steering rule have one
 device shape, so the member docstrings state the mark the driver writes that tells them apart (a
 tag or a name mark), under "Read and write reach" (ownership by a mark the driver writes); a rule
-without the mark is a steering rule, which this member neither reports nor writes. Driver-facing
+without the mark is a steering rule, which this member neither reports nor writes. The steering
+members change with it on those families: `SdwanPolicyManager.get_uplink_selection` and
+`set_uplink_selection` neither report nor write a rule carrying the exclusion members' mark,
+which their docstrings state, and `set_uplink_selection` refuses per value, naming the rule, a
+request whose steering rules' position relative to a held marked exclusion is not determined by
+the request ("Matched by key"; question 12, *One device list*). Where the family's rules cannot
+carry the mark, the four members refuse (`NotSupportedError`, naming the rule). Driver-facing
 rules: "Matched by key" (the pairing and the duplicates), "Reads back" (a named uplink refused
 where the read reports a class) and "Ambiguous object" (an exit the driver cannot state; an exit
 the record does not state). "Reads back" also binds the wildcard to `DEVICE_CHOICE`. Question 7: the class of uplinks is a concept one of five appliance
-families is recorded holding, and a second may (a device check), added only so that the exit of an existing member can be stated where the device
+families is recorded holding as an exclusion's exit, and two more may (Device checks, 3), added only so that the exit of an existing member can be stated where the device
 holds a class. Question 9: `str | UplinkClass | ExclusionExit` with a plain `Enum` follows the
 recorded `LoginSource = str | LocalAccounts` (`docs/architecture/managed-router-protocol-design.md`,
 `OperatorLogin`), so that no uplink name equals the member; the `form` selector is a `Literal`,
@@ -800,17 +808,23 @@ its default would be a defaulted choice. A parameter on `set_vpn_exclusions` cou
 exclusion its own exit.
 
 **Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance` (the records
-and the enum), `testprotocols.site_to_site_vpn` (the two members' signatures and docstrings);
-rows in `DEPRECATIONS.md`; a `GAPS.md` entry for the exclusion exits the record does not state.
+and the enum), `testprotocols.site_to_site_vpn` (the two members' signatures and docstrings),
+`testprotocols.sdwan_policy_manager` (the docstrings of `get_uplink_selection` and
+`set_uplink_selection`: the mark and the refusal); rows in `DEPRECATIONS.md`; a `GAPS.md` entry for
+the exclusion exits the record does not state.
 
-**Affected**: `SiteToSiteVpn` on both archetypes. *Breaking for driver authors*: every
-implementer accepts `VpnExclusion` entries and adds the `form` parameter (the stub above). The
+**Affected**: `SiteToSiteVpn` on both archetypes; `SdwanPolicyManager.get_uplink_selection` and
+`set_uplink_selection` on the families whose exclusion is a rule of the steering list (released).
+*Breaking for driver authors*: every implementer accepts `VpnExclusion` entries and adds the
+`form` parameter (the stub above); on those families the steering members leave the marked
+exclusions out of their read and their write, and `set_uplink_selection` refuses a request that
+does not determine its rules' position relative to a held marked exclusion. The
 drivers whose family holds an exit per exclusion implement it; the driver that refuses a unit
 with two uplinks accepts a named exit where its family can write it. From the reference corpus:
-an exit per exclusion on 2 of 5 appliance families, the device's choice on 1, a named exit
-required on 1, not recorded on 1 (each to be confirmed by the family's driver). Of the two
-families with an exit per exclusion, one is recorded holding it as a class of uplinks, and the
-second may (Device checks, 3), as question 7 states: the path-policy family always, as circuit
+an exit per exclusion on 3 of 5 appliance families, the device's choice on 1, a named exit
+required on 1 (each to be confirmed by the family's driver). Of the three families with an exit
+per exclusion, one is recorded holding it as a class of uplinks, and two more may (Device checks,
+3), as question 7 states: the path-policy family always, as circuit
 labels, which `UplinkClass` states, one label or several, with its whole-public-category wildcard
 read and written as `DEVICE_CHOICE`, so an exclusion a released call created there reads back in
 the current form; the business-policy family as a transport group where the exit is set for many
@@ -820,8 +834,14 @@ exit refused until then; its automatic link steering, the family's default, is i
 `DEVICE_CHOICE` form, written and read back as that one form ("Reads back"), so an exclusion a
 released call created there also reads back in the current form. `DEVICE_CHOICE` is written and
 reported on 3 of 5: the device's-choice family, the path-policy family and the business-policy
-family. On the
-2 families whose exclusion is a rule of the steering list, a write whose position relative to the
+family. The data-policy family holds a colour list as a steering action, which is an
+`UplinkClass` over the colours its `UplinkStatus.transport` reads; whether the NAT action
+combines with a colour list in one sequence, and which transport a sequence with the NAT action
+and no colour action leaves by, are device checks (Device checks, 3). Until they are recorded,
+that family refuses `UplinkClass` and `DEVICE_CHOICE` per value, so a new released entry is
+refused per value there too, and its current-form read raises ("Ambiguous object") on an
+exclusion whose exit it cannot state. On the
+3 families whose exclusion is a rule of the steering list, a write whose position relative to the
 steering rules the request does not determine is refused (*One device list*). An exclusion whose
 exit holds backup or failure paths, another wildcard or a mix of a direct and an overlay path
 raises (the `GAPS.md` entry above). No `testoperations`
@@ -849,7 +869,16 @@ destination, port, source), `majorApplications` and `applications`, and no uplin
 Meraki Dashboard API OpenAPI document, Cisco Meraki, <https://raw.githubusercontent.com/meraki/openapi/master/openapi/spec3.json>, version 1.77.0, read 2026-12-07; which uplink carries the excluded traffic is not stated: a device check).
 A named exit required: FortiGate (an exclusion is a policy route through one SD-WAN member; to be
 confirmed by the family's driver with its source).
-Catalyst SD-WAN: not recorded.
+An exit per exclusion, in the steering list: Catalyst SD-WAN (a centralized data-policy sequence
+with the NAT VPN (DIA) action is an exclusion, "Enables NAT functionality, so that traffic can be
+redirected directly to the internet…", and its local-TLOC and local-TLOC-list actions are
+steering, "Enables sending packets to one of the TLOCs that matches the color and
+encapsulation.", the sequences in one sequence list; "Centralized Policy", Cisco Catalyst SD-WAN
+Policies Configuration Guide, Cisco IOS XE Catalyst SD-WAN Release 17.x, Cisco,
+<https://www.cisco.com/c/en/us/td/docs/routers/sdwan/configuration/policies/ios-xe-17/policies-book-xe/centralized-policy.html>,
+read 2026-12-07; the colour is what the family's `UplinkStatus.transport` carries (UM-P3's
+evidence); the page does not say whether the NAT action combines with a local-TLOC list in one
+sequence, or which transport a NAT sequence without one leaves by: device checks).
 
 **Migration**: old shape — the exit was the driver's pick; new shape — each exclusion names its
 exit, names its class of uplinks, or asks for the device's choice. *Added*: `VpnExclusion`,
@@ -870,7 +899,16 @@ release, *Changed*: "**member**
 `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` — a `FlowMatch` entry the
 device does not hold is refused per value where the family cannot leave its exit to the device,
 and a request holding two entries of one match is refused per value. Migration: pass
-`VpnExclusion` entries." *Consumer action*: a released call
+`VpnExclusion` entries." "**member**
+`testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+`set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
+carrying the exclusion members' mark is neither reported nor written, and a request whose rules'
+position relative to a held marked exclusion is not determined by the request is refused per
+value, naming the rule. Migration: read and write exclusions through `SiteToSiteVpn`; give each
+steering rule a position the request determines." *Breaking for driver authors*: "**member**
+`testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+`set_uplink_selection` — on those families the driver leaves out the marked exclusions and adds
+the refusal. Migration: apply the exclusion members' mark in both members." *Consumer action*: a released call
 keeps working where the exclusions already exist or the family leaves the exit to the device; on
 the family that requires a named exit, and on any unit where the test means one uplink, the test
 passes `VpnExclusion` entries; on a family whose exit is a class, it passes
@@ -1050,8 +1088,8 @@ carrying; it is listed in `role_unknown`. *The caller's choice*: `get_uplinks` t
 the operation makes none. *No mixed figures*: one field of one member, partitioned. The operation
 asserts nothing.
 
-`measure_failover_convergence` with `uplinks` waits until `impaired_wan` is no longer in
-`carrying` and some other uplink is, and returns the milliseconds from the injection to the
+`measure_failover_convergence` with `uplinks` waits until `impaired_wan` is in `not_carrying` and
+another uplink is in `carrying`, and returns the milliseconds from the injection to the
 first read that shows it. An uplink in `role_unknown` never ends the wait. `deadline_ms` bounds
 the wait: when it passes first, the operation raises `TimeoutError` naming `impaired_wan`,
 `deadline_ms` and the last `CarryingUplinks` it read. The elapsed time and the deadline count
@@ -1118,7 +1156,7 @@ each uplink, partitioned by the operation. *Added*: `testoperations.sdwan.carryi
 
 | item | replacement | kind |
 | --- | --- | --- |
-| `testprotocols.router:Router.get_active_wan_interface` | `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through `testoperations.sdwan.carrying_uplinks` | member |
+| `testprotocols.router:Router.get_active_wan_interface` | `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux SD-WAN router twin (Out of scope) | member |
 | `testoperations.sdwan:measure_failover_convergence(router)` | pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when the released form goes | parameter |
 
 *Changed*: "**operation** `testoperations.sdwan:measure_failover_convergence` — without
@@ -1235,7 +1273,9 @@ where two do.
   The CPE, client and WAN host archetypes that compose `IpRouting` compose no `RoutingRead`, so no
   read in the contract shows the static routes `add_route` installs, and a key with the gateway
   interface could not be confirmed either; the missing read is a `GAPS.md` entry, and a re-key
-  waits on it.
+  waits on it. For the period of that entry, the observation that confirms a deletion is a
+  reachability probe toward *destination* from the host (the route's traffic no longer takes the
+  deleted route), as the lever rule asks a lever to name its observation.
 
 *`SipServer`, its two namespaces in two members* (rung 5, `deprecate`, and a member added):
 ```python
@@ -1295,8 +1335,8 @@ class LinkAggregationGroup:            # released fields unchanged; one defaulte
 def remove_group(self, name: str) -> None: ...
 # during the period
 def remove_group(self, name: str | None = None, *, group_id: str | None = None) -> None: ...
-# at removal
-def remove_group(self, group_id: str) -> None: ...
+# at removal: keyword-only, so the released first position never changes its meaning
+def remove_group(self, *, group_id: str) -> None: ...
 ```
 `group_id` is the device's own identifier of the group, as the family writes it (a group number,
 or the aggregate interface's name); the read fills it on every record. During the period `name`
@@ -1317,7 +1357,8 @@ positional `name`, read the same way, and takes the keyword `group_id`; exactly 
 (`ValueError` otherwise), and the driver warns when `name` is used. After the period `name` is
 the group's description only (`""` where the group holds none; P11), `group_id` selects, `None`
 creates a group only where the plane assigns identifiers and is refused per value elsewhere, and
-`remove_group` takes the identifier in its first position. The 0.14.0 sentences of
+`remove_group` takes the identifier as the keyword `group_id` only: the released first position
+goes with `name` rather than change its meaning, so a positional call fails loudly. The 0.14.0 sentences of
 `LinkAggregationGroup` on free names and identifier forms are replaced by these.
 
 *Members new in 0.14.0*, amended in place:
@@ -1403,7 +1444,7 @@ keyword of `LinkAggregation.remove_group`, `SipServer.remove_registration`.
 | item | replacement | kind |
 | --- | --- | --- |
 | `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without `interface` | `interface`, the group's interface or `None` for a group that holds none; at removal `interface` becomes required | parameter |
-| `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` | `group_id`; at removal the first parameter is `group_id` and `name` goes; the first position keeps its type and changes meaning then, which the driver's warning on `name` during the period announces | parameter |
+| `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` | `group_id=`; at removal `name` goes and `group_id` is keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning | parameter |
 | `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector | `group_id` selects; at removal `name` is the group's description only | field |
 | `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as "the group `name` selects" | a named `group_id`; at removal `None` only creates a group where the plane assigns identifiers | field |
 | `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of record | `remove_registration`; at removal `endpoint` names a user only | parameter |
@@ -1423,7 +1464,8 @@ exception classes above; the added parameters, keywords and field; the three ame
 (unreleased). *Consumer action*: a test that relied on a driver's pick between two same-named
 objects names the object by its key; a test that reads one redundancy group passes its interface,
 or `None` for a group that holds none; a test that removes an aggregation group passes its
-identifier as `group_id=` (and keeps `name=` only for the period); a test that removes a
+identifier as the keyword `group_id=`, during the period and after it (the positional `name` is
+kept only for the period); a test that removes a
 registered device calls `remove_registration`; a test that writes a list the device holds duplicates in removes
 them on the device first.
 
@@ -1431,7 +1473,8 @@ them on the device first.
 `get_members`, `list_host_overrides`); the removals are confirmed by the list read the member
 names. `remove_registration` is confirmed by `get_online_users`; the removal of a user account
 by a registration attempt of the removed user, which the server refuses. `delete_route` has no read in the contract on the
-archetypes that compose it (the `GAPS.md` entry above).
+archetypes that compose it (the `GAPS.md` entry above); meanwhile a reachability probe toward
+*destination* confirms the deletion.
 
 ### P8 — capability protocols `SdwanPolicyManager.remove_policy` and `WanLinkAdmin`: deprecated selectors
 
@@ -1486,7 +1529,9 @@ is deprecated rather than given a key, and its period behaviour reaches one obje
 name, the key UM-P3 set, defined on each composing archetype by a read it composes, not by a
 label. Driver-facing rules: "Read and write reach" (no creator provenance) and "Nothing picked"
 (several answering objects refused).
-Question 10: no new member. Question 11, *Orthogonal*: a steering rule and an SLA policy each
+Question 10: no new member; the `label` keyword is renamed rather than given a docstring
+sentence, because a parameter named `label` that selects an uplink gives the name a second
+meaning under *Identity*, and the rename mirrors UM-P3's `wan_label` → `uplink`. Question 11, *Orthogonal*: a steering rule and an SLA policy each
 keep one writer; `remove_policy` reaches neither.
 
 **Mechanism**: deprecate
@@ -1706,7 +1751,7 @@ and not on another.
 **Proposed design**:
 ```python
 class WebAction(StrEnum):            # request and result
-    ALLOW = "allow"        # the list's verdict: reachable whatever its category's action;
+    ALLOW = "allow"        # the list's verdict: not blocked by the URL list or by a category;
                            # not logged as an alert
     BLOCK = "block"        # the list's verdict: denied whatever its category's action
     ALERT = "alert"        # as ALLOW, and the visit is logged
@@ -1749,7 +1794,7 @@ def set_url_rules(self, allowed: list[str], blocked: list[str]) -> None: ...
 def read_url_rules(self) -> UrlRules: ...
 ```
 *The action of a pattern.* `ALLOW`, `BLOCK` and `ALERT` are the URL list's own verdict, which a
-category action does not change: `ALLOW` is reachable whatever its category's action (the
+category action does not change: `ALLOW` is not blocked by the URL list or by a category, whatever its category's action (the
 released promise that allowed patterns take precedence over category blocks, kept), `BLOCK` is
 denied whatever its category's action, and `ALERT` is as `ALLOW`, the visit logged. `DEFER` gives
 no verdict for a matching URL: the filters after the list decide (its use is an exception carved
@@ -1851,7 +1896,13 @@ name mark the driver writes, which the member docstrings state under "Read and w
 rule, which the URL members neither report nor write, and a rule with it is not reported by
 `L3Firewall` or `L7Firewall`. Where the family's rule names cannot carry the mark (a name the
 device does not keep, or two rules holding one marked name), the URL read and write refuse
-(`NotSupportedError`, naming the rule).
+(`NotSupportedError`, naming the rule). The firewall members change with it on that family:
+`L3Firewall.get_outbound_rules` / `set_outbound_rules` and `L7Firewall.get_rules` / `set_rules`
+leave out of their reads the rules carrying the URL members' mark, and their writes leave those
+rules alone; each write refuses per value, naming the rule, a request whose rules' position
+relative to a held marked URL rule is not determined by the request ("Matched by key"; question
+12, *One device list*); and where the family's rule names cannot carry the mark, they refuse as
+the URL members do (`NotSupportedError`, naming the rule). Their docstrings state both.
 
 *Entries left out.* A pattern under an action `WebAction` does not name, a pattern held with a
 match `UrlMatch` does not name, and a pattern held in a list the member does not own are left out
@@ -1941,10 +1992,15 @@ an action per pattern. The request side of the match is `UrlMatch` and the resul
 (question 12, Ask or tag).
 
 **Placement**: promote (maintainer change) — `testprotocols.content_filtering`; the records in
-`testprotocols.models.sdwan_appliance`; rows in `DEPRECATIONS.md`.
+`testprotocols.models.sdwan_appliance`; the docstrings of `testprotocols.l3_firewall`
+(`get_outbound_rules`, `set_outbound_rules`) and `testprotocols.l7_firewall` (`get_rules`,
+`set_rules`): the mark and the refusals; rows in `DEPRECATIONS.md`.
 
-**Affected**: `ContentFiltering`, composed by `SdwanApplianceDevice` (released). *Breaking for
-driver authors*: two members, or stubs raising `NotSupportedError`. From the reference corpus:
+**Affected**: `ContentFiltering`, composed by `SdwanApplianceDevice` (released); on the
+business-policy family, `L3Firewall`'s outbound pair and `L7Firewall` (released). *Breaking for
+driver authors*: two members, or stubs raising `NotSupportedError`; on the business-policy family
+the firewall members leave the marked URL rules out of their reads and writes and add the two
+refusals. From the reference corpus:
 the URL pattern pair is implementable on 5 of 5 appliance families, on one as rules of a
 firewall list two other members write, above the appliance core threshold of 3 of 5, so it is core, and every reference driver implements
 it, or refuses with its cited source, before the `feat:` PR merges. `BLOCK` on 5 of 5; `ALLOW` on
@@ -2020,7 +2076,17 @@ on the family whose allow entry defers to it, and on the custom-category family,
 strictest action applies, is refused per value (naming the two patterns) where a blocked pattern
 can match a URL an allowed pattern matches or the driver cannot show they are disjoint;
 `read_url_rules` and `get_url_rules` refuse where one text is held with two
-matches. Migration: move to the URL pattern pair." *Consumer action*: a restore reads
+matches. Migration: move to the URL pattern pair." "**member**
+`testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+`testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules sit in
+the firewall list, a rule carrying the URL members' mark is neither reported nor written; a
+request whose rules' position relative to a held marked URL rule is not determined by the
+request, and every request where the family's rule names cannot carry the mark, is refused per
+value, naming the rule. Migration: read and write URL rules through `ContentFiltering`; give each
+firewall rule a position the request determines." *Breaking for driver authors*: "**member**
+`testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+`testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on that family the driver leaves out the marked URL rules and adds the refusals. Migration: apply
+the URL members' mark in the four members." *Consumer action*: a restore reads
 `get_url_patterns` and writes it back (`set_url_patterns` takes the list's `patterns`); a test on
 a family that holds the match per pattern names it; a test that means "the filters after the list
 decide" passes `DEFER` where the family holds it; on the custom-category family a test keeps its
@@ -2083,6 +2149,9 @@ class L3Rule:                          # released fields unchanged; one defaulte
     ...
     syslog_enabled: bool = False       # deprecated: use traffic_logging
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)   # new
+
+# after the period: syslog_enabled gone; traffic_logging: TrafficLogging =
+#     field(default=TrafficLogging.OFF, kw_only=True)
 ```
 - `RuleAction` states what the rule says. `DENY`: the rule discards the traffic. `REJECT`: the
   rule itself is configured to answer the sender, with whichever answer the device's reject
@@ -2129,7 +2198,10 @@ class L3Rule:                          # released fields unchanged; one defaulte
   (`NotSupportedError`, another family accepting the combination) where the family documents no
   neutral level for it, or where `priority` is not that level. With `None`, `priority` is written,
   and refused per value where the family maps the neutral level to more than one of its values
-  ("Nothing picked"). `set(get())` is then exact.
+  ("Nothing picked"). `set(get())` is then exact. `priority_level` is an `int`, the device's
+  own number; a family whose levels are words, not numbers, refuses a given `priority_level` per
+  value and raises on a read of a rule whose level it cannot state, until a proposal that would
+  retype the field to the device's word (`str`); this item does not retype it (Device checks, 4).
 - `L3Rule.traffic_logging`: the typed form beside the released `syslog_enabled`, by the
   text/typed pair pattern (widen, then narrow): an updated driver fills both on a read
   (`syslog_enabled` is `traffic_logging is not OFF`). On a write it takes `traffic_logging` when
@@ -2140,7 +2212,12 @@ class L3Rule:                          # released fields unchanged; one defaulte
   `testoperations.pairs` gains `l3_rule_traffic_logging(rule: L3Rule) -> TrafficLogging | None`:
   `traffic_logging` when filled; else `OFF` where `syslog_enabled` is `False`; else `None`, which
   means "the record states only that the rule logs": the released `True` also covered
-  security-only logging, so the reader never reads it as `ALL`.
+  security-only logging, so the reader never reads it as `ALL`. After the period, by rule C3 of
+  `docs/architecture/precise-types-design.md` (a text field with a released default), the typed
+  field defaults to the typed form of that default: `traffic_logging: TrafficLogging =
+  TrafficLogging.OFF`, `syslog_enabled`'s released `False`.
+- An unrecognised logging or action word makes the read raise, naming the rule ("Unrecognised
+  word": `TrafficLogging` and `RuleAction` have no `UNKNOWN` member), as P10 does for `WebAction`.
 - `ReservedRange.comment`: "a family that holds no label refuses a non-empty comment per value;
   a family whose plane requires a label refuses an empty one per value", replacing "a driver
   whose management plane requires a label supplies or enforces one at its own boundary".
@@ -2500,7 +2577,8 @@ Meraki MX, Arista EOS, Aruba CX.
 ### P14 — operation `testoperations.segmentation`: neutral names for the spoke's model
 
 **Item**: `P14`, operation (`testoperations.segmentation`: `SpokeCandidate` and `select_roles`,
-released; the module docstring and one error message).
+released; the module docstring and one error message) and the docstring of
+`testoperations.homing.verify_home`, released.
 
 **Need**: the released record `SpokeCandidate` names its second field, the spoke's appliance
 model, with one vendor's product word, and `select_roles` names its model parameter after that
@@ -2508,7 +2586,10 @@ field. The module docstring, the record's docstring and `select_roles`'s error m
 same product word and that vendor's overlay name where they mean an appliance model, an overlay
 hub and an overlay domain. The names and texts predate the neutrality rule of
 `docs/proposals/README.md`, and they are the only identifiers of `testoperations` that carry such
-a word. The released identifiers and texts are named in Neutrality evidence only; elsewhere this
+a word. One other text does: the opening of `verify_home`'s docstring names the appliance by the
+same product word (P1 restates that docstring). A search of the docstrings and texts of
+`packages/testoperations/src` finds no other, so P14 covers the segmentation identifiers and
+texts and that one docstring. The released identifiers and texts are named in Neutrality evidence only; elsewhere this
 item calls them the released field and the released keyword. No behaviour changes: the
 selection, its ordering and its errors stay as released.
 
@@ -2576,9 +2657,10 @@ the same overlay domain"; the record's docstring, "*name* is the spoke's network
 *model* its appliance model (joined from inventory), *hub* the overlay hub it homes to (the
 domain key: two spokes can peer only if they share a hub), and *subnet* its advertised overlay
 subnet"; `select_roles`'s docstring, "whose `model` equals *source_model*"; its error message,
-"no spoke with appliance model {source_model!r}; available models: [...]".
+"no spoke with appliance model {source_model!r}; available models: [...]"; `verify_home`'s
+docstring opens "Appliance-side verification".
 
-*Checks.* Question 0: after the period no identifier or text of the module carries a vendor's
+*Checks.* Question 0: after the period no identifier or text of the module, and no text of `verify_home`, carries a vendor's
 word. Question 12: none apply; the meaning of each name is unchanged. Question 10: no new
 member; one field and one parameter renamed. Question 11: no member changes.
 
@@ -2592,8 +2674,8 @@ hashing and `repr` carrying both names; and making the released name the propert
 the field at once, which changes `asdict` keys and breaks a `replace` that names the released
 field. Not taken either: an alias, since the class keeps its name.
 
-**Placement**: promote (maintainer change) — `testoperations.segmentation`; rows in
-`DEPRECATIONS.md`.
+**Placement**: promote (maintainer change) — `testoperations.segmentation`; the docstring of
+`testoperations.homing.verify_home`; rows in `DEPRECATIONS.md`.
 
 **Affected**: consumers of `testoperations.segmentation` that build `SpokeCandidate` by keyword,
 read its model field, or pass the model to `select_roles` by keyword. The package's own tests
@@ -2606,7 +2688,8 @@ appliance family, Meraki MX, and the name of its overlay, AutoVPN: the field `mx
 `main`); the module docstring's "a requested MX model" and "the same AutoVPN domain"; the
 record's docstring "*mx_model* the MX behind it" and "the AutoVPN hub it homes to";
 `select_roles`'s docstring "``mx_model`` equals *source_mx_model*"; and the error message "no
-spoke with MX model {source_mx_model!r}". The neutral words hold for every reviewed appliance
+spoke with MX model {source_mx_model!r}"; and the opening of `verify_home`'s docstring,
+"MX-side verification". The neutral words hold for every reviewed appliance
 family: each has a model, and each that builds an overlay has hubs and a domain of peers. The
 register rows and changelog lines name the released identifiers, so they are given here:
 
@@ -2627,7 +2710,8 @@ constructor keyword `model`; `select_roles(source_model=)`." *Changed*: "**opera
 `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)` raises
 `ValueError` during the period. Migration: replace through `mx_model` until the removal." *Fixed*:
 "**docstrings** `testoperations.segmentation` (module, `SpokeCandidate`, `select_roles` and its
-error message) — neutral words in place of a vendor's product and overlay names. Text only."
+error message) and `testoperations.homing:verify_home` — neutral words in place of a vendor's
+product and overlay names. Text only."
 
 **Migration**: old shape — the released field and keyword; new shape — `model` and
 `source_model`. *Deprecated*: the released field of `SpokeCandidate` (kind `field`) and the
@@ -2792,7 +2876,17 @@ the `feat:` PR.
   L3 switch (P7, P9).
 - Reference corpus, before the `feat:` PR merges: every reference driver implements or refuses,
   with its cited source, each member these items add or change on the capabilities it
-  implements; the device checks below are recorded per family, not guessed.
+  implements; the device checks below are recorded per family, not guessed. A condition on the
+  `feat:` PR: the companion reference implementations of P10's core URL pair and of P2's optional
+  session read, each reference driver implementing the member, or refusing it with its cited
+  source, in "the plugin driver shape" (`docs/archetypes/README.md`, "The reference corpus"), and
+  each acknowledging every call: "No call is one-shot. Every call — write, read and lever —
+  checks the device's immediate response before using its result", it "raises a rejection
+  error", "Where the family publishes a positive acknowledgement … the driver requires it and
+  fails when it is missing", and a write's resulting state is confirmed "never by a read-back
+  inside the driver" (ibid., "Acknowledged calls" and "Write outcome").
+- With the `feat:` PR: each family's subnet-advertisement form, with its source, for the three
+  families whose form P3's evidence leaves not recorded (P3).
 
 ## Reviewer questions
 
@@ -2847,7 +2941,7 @@ the `feat:` PR.
    families, which met each case and had to read it; every count is from the reference corpus.
    P2 states its corpus impact per archetype set against each core threshold and is placed as an
    optional member below it. P4's class of uplinks is a concept one of five appliance families
-   is recorded holding, and a second may (Device checks, 3), added only so that an existing member's exit can be stated where the device holds a
+   is recorded holding as an exclusion's exit, and two more may (Device checks, 3), added only so that an existing member's exit can be stated where the device holds a
    class. P10's `DEFER` and `DEFER_LOGGED` rest on one family, the two-stage family, and are
    admitted only so that an existing member, the released allow list, has one meaning there.
    P10's `ALERT` rests on one family, the custom-category family, and is admitted so that a
@@ -2911,7 +3005,8 @@ the `feat:` PR.
     tag*; P14, none (a rename for question 0, no behaviour changes). *Omission*: P3. *Partial
     reads*: P3 (non-local prefixes are not subnets), P5 (the uplink reads leave none out), P10 (the
     reads refuse where the caller could not see a left-out entry). *One device list*: P3 (the BGP
-    second writer), P4 (exclusions and steering rules in one policy list), P10 (an order it cannot state; the
+    second writer), P4 (exclusions and steering rules in one policy list on three families, both sides' members
+    stating the mark and the refusal), P10 (an order it cannot state; the
     firewall list the business-policy family shares; the settings objects shared with the category
     members), and the concerns of
     Out of scope. The driver-facing rules each item cites:
@@ -2939,7 +3034,9 @@ picks the alternative.
    of different lengths, with each figure's window in the driver's docstring; the alternative is
    a span tag per figure. A family with several grains reports the grain that includes the
    others, or refuses; the alternative is a grain the caller asks for. The session read is an
-   optional member of `SiteToSiteVpn`; the alternative is a tier of its own.
+   optional member of `SiteToSiteVpn`; the alternative is a tier of its own. Under
+   `DEVICE_WINDOW` with lengths that differ per figure, a test cannot read each figure's window,
+   which is only in the driver's docstring; the per-figure tag would make it readable.
 3. **P4**: the exit is a required field of a new `VpnExclusion`, reached by widening the released
    write and an opt-in selector on the read; the alternative, a defaulted field on `FlowMatch`,
    is not taken (a match-only record shared with steering rules, and a defaulted choice). The
@@ -2998,7 +3095,6 @@ picks the alternative.
     a parameter named for a label, used as a selector, names the wrong thing; the lighter
     alternative is a docstring sentence saying the label is the uplink or connection name, with no
     keyword change.
-14. **P7**: at removal `remove_group`'s first position keeps its type and changes its meaning, a silent change for a caller that filtered the warning; the alternative is "rename, then reclaim" (a new name for the period, the released name reclaimed after it).
 
 ## Device checks
 
@@ -3021,13 +3117,18 @@ family with its source, and not guessed; until it is made, the driver acts as st
    it breaks out to the internet by; for the business-policy family, that its link steering,
    the automatic mode included, applies to the direct breakout, how a WAN link it steers by maps
    to an uplink, and whether its `UplinkStatus.transport`
-   should carry the transport group, where its evidence names no transport word (P4's evidence). Until then the driver
+   should carry the transport group, where its evidence names no transport word (P4's evidence);
+   for the data-policy family, whether the NAT action combines with a colour list in one
+   sequence, and which transport a sequence with the NAT action and no colour action leaves by
+   (whether it is the device's own selection, its `DEVICE_CHOICE` form). Until then the driver
    writes only the exit form its source states and refuses the others per value, and its
    current-form read raises naming an exclusion whose exit it cannot state ("Ambiguous object").
 4. **P11**: for each family, the shaping priority levels it holds, whether a rule can itself be
    set to answer the sender (a reject action, or an option on its deny), and whether its
-   anti-malware has a detect-only mode. Until then the priority read raises on a rule whose value
-   has no documented neutral level, and `REJECT` and `DETECTION` are refused per value.
+   anti-malware has a detect-only mode, and whether each family's priority value is a number.
+   Until then the priority read raises on a rule whose value has no documented neutral level,
+   and `REJECT` and `DETECTION` are refused per value; a family whose levels are words refuses
+   `priority_level` per value until a proposal retypes it.
 5. **P10**: for each appliance family, the actions it holds per URL pattern, and
    how a pattern matches (per pattern or fixed, and which); on the business-policy family,
    whether the URL rules sit in the outbound firewall list the firewall members write, whether a
@@ -3068,6 +3169,7 @@ for the fact; the facts the evidence cites with a source are settled there.
 | P3 | Per managed-router family that advertises from a prefix list, whether the overlay's object is the one `BgpConfig.advertised_networks` writes | Each router driver's command reference, or a device check | every flag change refused per value on such a family that composes `Bgp` |
 | P4 | That a business policy's link steering applies to the direct breakout, on the family the evidence names | The current business-policy documentation | as Device checks, 3 |
 | P4 | Which uplink carries an excluded flow on the family whose exclusions name none | A device check | as Device checks, 3 |
+| P4 | Whether the NAT action combines with a colour list in one sequence, and which transport a sequence with the NAT action and no colour action leaves by, on the family whose exclusion is a data-policy sequence | A device check | `UplinkClass` and `DEVICE_CHOICE` refused per value; the current-form read raises on an exit it cannot state (Device checks, 3) |
 | P4 | Whether the transport group a business policy steers by is the label the family's `UplinkStatus.transport` reads | A device check: the status read beside a policy's transport group | the class exit refused per value and raised on in the read (P4) |
 | P9 | The printed words of label-switched and multicast routes of the two families the evidence names | A route-table capture per family | read `UNKNOWN` and listed (Device checks, 6) |
 | P9 | An empty interface field for some hosts on the family the evidence names | A recorded host-table reply | that host's `attachment` reads `None` |
@@ -3084,3 +3186,30 @@ for the fact; the facts the evidence cites with a source are settled there.
 | P12 | Whether the annotated bandwidth fields are ignored on write, and where the declared bandwidth is written instead | A controller check: write the fields with a newer API version and read them back | a declared write refused per value where the driver cannot make it read back ("Reads back") |
 | P12 | Whether the user-defined bandwidth only feeds path selection | A device check | reads `UNSTATED` (Device checks, 7) |
 | P13 | The neighbour's shutdown setting in the configuration read, for two families | Each family's BGP configuration reference | `admin_stopped` and its basis read `None` |
+
+## Round 2 — response to conditions
+
+Every item above is revised in place.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P4) | The data-policy family is added with its published exclusion form: a sequence with the NAT action is an exclusion, its colour actions are steering, in one sequence list. A colour list is an `UplinkClass` over the colours its `UplinkStatus.transport` reads (UM-P3's evidence). Its exclusions are rules of the list `set_uplink_selection` writes. Whether the NAT action combines with a colour list in one sequence, and which transport a NAT sequence without one leaves by, are device checks; until then the family refuses `UplinkClass` and `DEVICE_CHOICE` per value and its current-form read raises on an exit it cannot state. Counts: an exit per exclusion on 3 of 5; 3 families with exclusions in the steering list. | P4 *One device list*, Affected, Neutrality evidence; Device checks 3; Vendor facts to confirm |
+| C2 (P4) | `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor write a rule carrying the exclusion members' mark, as their docstrings state; `set_uplink_selection` refuses per value, naming the rule, a request that does not determine its rules' position relative to a held marked exclusion. Recorded under *Changed* and *Breaking for driver authors*. | P4 *One device list*, Placement, Affected, Migration |
+| C3 (P10) | On the business-policy family, `L3Firewall`'s outbound pair and `L7Firewall` leave the marked URL rules out of their reads and writes, refuse per value a request that does not determine its rules' position relative to a held marked URL rule, and refuse where the rule names cannot carry the mark. Recorded under *Changed* and *Breaking for driver authors*. | P10 *One device list on the business-policy family*, Placement, Affected, Migration |
+| C4 (P7) | Open: the evidence for the voice families is being gathered; P7's passage on `SipServer` is unchanged in this revision. | — |
+| C5 (P2, P10) | The companion reference implementations of P10's URL pair and P2's session read are a condition on the `feat:` PR, in the plugin driver shape and acknowledging every call, quoting "The reference corpus" of `docs/archetypes/README.md`. | "Release and migration" |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1) | `verify_home`'s docstring loses its vendor word; P14 now covers it, and states that a search of `packages/testoperations/src` finds no other such text. | P1; P14 Item, Need, texts, Placement, Neutrality evidence |
+| N2 (P6) | The wait ends when `impaired_wan` is in `not_carrying` and another uplink is in `carrying`. | P6 Proposed design |
+| N3 (P3) | Each family's subnet-advertisement form, with its source, for the three families not recorded, is a line of the `feat:` PR. | "Release and migration" |
+| N4 (P7) | The confirming observation for `delete_route` during the `GAPS.md` entry's period: a reachability probe toward *destination*. | P7 Proposed design, Verification |
+| N5 (P11) | Device check 4 asks whether each family's priority value is a number; a family whose levels are words refuses `priority_level` until a proposal retypes it. The field is not retyped here. | P11 Proposed design; Device checks 4 |
+| N6 (P11) | After the period `L3Rule.traffic_logging` defaults to `TrafficLogging.OFF` (rule C3 of the precise-types design: a released default keeps its typed form). An unrecognised logging or action word makes the read raise ("Unrecognised word"). | P11 Proposed design |
+| N7 (P7) | At removal `remove_group(*, group_id: str)` is keyword-only, so the released first position never changes its meaning. | P7 Proposed design, register row, Consumer action; the open point is removed |
+| N8 (P8) | The rename is kept; its reason is in P8's question 10 line. | P8 Checks |
+| N9 (P4) | No change needed. | — |
+| N10 (P2) | Open point 2 names the consequence of `DEVICE_WINDOW` with lengths that differ per figure. | Open points 2 |
+| N11 (P6) | The register row of `Router.get_active_wan_interface` says that the removal also waits on a role read for the router twin. | P6 Migration |
+| N12 (P10) | `ALLOW` reads "not blocked by the URL list or by a category". | P10 Proposed design |
