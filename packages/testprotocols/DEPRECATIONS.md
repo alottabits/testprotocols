@@ -194,3 +194,5 @@ The design records behind the current rows are in
 | `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments | `display_filter`, `fields`; at removal `opts` goes | parameter | next release | next release + 6 months |
 | `testoperations.homing:HomeDetails.peer_states` | `peers` (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes | field | next release | next release + 6 months |
 | `testoperations.sdwan:measure_failover_convergence(router)` | pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when the released form goes | parameter | next release | next release + 6 months |
+| `testoperations.segmentation:build_deny_rule(syslog_enabled)`, and the call with neither logging keyword | `traffic_logging`; at removal `traffic_logging` becomes required | parameter | next release | next release + 6 months |
+| `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called without `action` | `action` passed; required at removal | parameter | next release | next release + 6 months |

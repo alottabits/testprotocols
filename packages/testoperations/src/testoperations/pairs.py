@@ -60,6 +60,7 @@ from testprotocols.models import (
     SecurityEvent,
     ShapingRule,
     SwitchAclRule,
+    TrafficLogging,
     TrafficMatch,
     VlanBinding,
 )
@@ -70,6 +71,7 @@ __all__ = [
     "flow_match_src_ports",
     "l3_rule_dst_ports",
     "l3_rule_src_ports",
+    "l3_rule_traffic_logging",
     "l7_rule_match",
     "nat_rule_dst_ports",
     "nat_rule_translated_ports",
@@ -235,6 +237,23 @@ def l3_rule_dst_ports(rule: L3Rule) -> tuple[PortRange, ...]:
     Removed in the release that removes ``L3Rule.dst_port``.
     """
     return _ports_of(rule.dst_ports, rule.dst_port, unset="any", record="L3Rule", field="dst_port")
+
+
+def l3_rule_traffic_logging(rule: L3Rule) -> TrafficLogging | None:
+    """*rule*'s logging level.
+
+    Read rule: ``traffic_logging`` when filled; else ``TrafficLogging.OFF`` where
+    ``syslog_enabled`` is ``False``; else ``None``, which means "the record states only that the
+    rule logs": the released ``True`` also covered security-only logging, so the reader never
+    reads it as ``ALL``.
+
+    Removed in the release that removes ``L3Rule.syslog_enabled``.
+    """
+    if rule.traffic_logging is not None:
+        return rule.traffic_logging
+    if not rule.syslog_enabled:
+        return TrafficLogging.OFF
+    return None
 
 
 def switch_acl_rule_src_ports(rule: SwitchAclRule) -> tuple[PortRange, ...]:

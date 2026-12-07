@@ -253,6 +253,7 @@ def test_the_pair_readers_are_public_api() -> None:
         "port_forward_rule_local_ports",
         "shaping_rule_match",
         "l7_rule_match",
+        "l3_rule_traffic_logging",  # addendum P11
     }
     parsers = {
         "parse_port_ranges",
@@ -338,3 +339,22 @@ def test_a_forward_reads_each_port_on_its_own() -> None:
         port_forward_rule_local_ports(
             PortForwardRule("f", RuleProtocol.TCP, "2222", "192.0.2.10", None)
         )
+
+
+# addendum P11: L3Rule.syslog_enabled and its typed successor traffic_logging
+
+
+def test_l3_rule_traffic_logging_reads_the_typed_form_first() -> None:
+    from testoperations.pairs import l3_rule_traffic_logging
+    from testprotocols.models import TrafficLogging
+
+    deny = RuleAction.DENY
+    for level in TrafficLogging:
+        assert l3_rule_traffic_logging(L3Rule(deny, traffic_logging=level)) is level
+        # the typed form wins over the released flag, whichever value the flag has
+        both = L3Rule(deny, syslog_enabled=True, traffic_logging=level)
+        assert l3_rule_traffic_logging(both) is level
+    assert l3_rule_traffic_logging(L3Rule(deny)) is TrafficLogging.OFF  # released default False
+    assert l3_rule_traffic_logging(L3Rule(deny, syslog_enabled=False)) is TrafficLogging.OFF
+    # the released True also covered security-only logging: never read as ALL
+    assert l3_rule_traffic_logging(L3Rule(deny, syslog_enabled=True)) is None

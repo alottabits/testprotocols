@@ -2533,6 +2533,21 @@ their tags and PR history.
   `deadline_ms` and the last `CarryingUplinks` read when the deadline passes first; nothing is
   left to undo on any exit. Migration: none.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **operation** `testoperations.pairs:l3_rule_traffic_logging` —
+  `l3_rule_traffic_logging(rule: L3Rule) -> TrafficLogging | None`: `traffic_logging` when
+  filled; else `TrafficLogging.OFF` where `syslog_enabled` is `False`; else `None`, "the record
+  states only that the rule logs", never read as `ALL`. Removed with `L3Rule.syslog_enabled`.
+  Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **parameters** `testoperations.segmentation:build_deny_rule(traffic_logging, action)`,
+  `find_matching_deny(action)` — keyword-only; `action: RuleAction` takes `DENY` or `REJECT`
+  (`ALLOW` raises `ValueError`), omitted it is `DENY` and the call warns (a private sentinel of
+  `testoperations`); `find_matching_deny` returns the rule whose action equals it.
+  `traffic_logging: TrafficLogging | None = None`: the logging of the rule; `build_deny_rule`
+  fills both forms (`syslog_enabled` is `traffic_logging is not OFF`); `syslog_enabled` and
+  `traffic_logging` both given raise `ValueError`. After the period `traffic_logging` and
+  `action` are required. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 #### Changed
 
@@ -2635,6 +2650,24 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testoperations.segmentation:build_deny_rule(syslog_enabled)`, and the call with
+  neither logging keyword — deprecated; the default is now `None` (released `True`): given, it
+  warns and gives `TrafficLogging.ALL` for `True` and `OFF` for `False`; with neither keyword the
+  rule logs `ALL`, as the released default built, and the call warns. Replacement:
+  `traffic_logging`; at removal `traffic_logging` becomes required. A call in the released form
+  warns (`DeprecationWarning`, at the caller's line: "build_deny_rule(syslog_enabled) is
+  deprecated; pass traffic_logging", "build_deny_rule() without traffic_logging is deprecated;
+  pass traffic_logging"). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called
+  without `action` — deprecated. Replacement: `action` passed; required at removal. The call
+  without it builds and finds the released `DENY` rule and warns (`DeprecationWarning`, at the
+  caller's line: "<op>() without action is deprecated; pass action"). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2684,6 +2717,16 @@ their tags and PR history.
   errors migrates the released call before it upgrades, or filters its `DeprecationWarning`
   for the period (`filterwarnings`); the new-form call never warns.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **operations** `testoperations.segmentation:build_deny_rule(syslog_enabled)`,
+  `find_matching_deny` — a caller of `build_deny_rule` passes `traffic_logging=` in place of
+  `syslog_enabled=` (the keyword's default is now `None`, released `True`; a call that omits
+  both still logs `ALL`); a caller of `build_deny_rule` or `find_matching_deny` passes `action=`,
+  `RuleAction.REJECT` for a rule set to answer the sender. A call in the released form warns; a
+  consumer that runs with warnings as errors migrates it before it upgrades, or filters its
+  `DeprecationWarning` for the period. A reader of `L3Rule.syslog_enabled` reads
+  `testoperations.pairs.l3_rule_traffic_logging` and treats its `None` as "logs, level not
+  stated".
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 ## [0.13.0] — 2026-10-15
 
