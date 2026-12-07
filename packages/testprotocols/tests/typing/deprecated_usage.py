@@ -12,6 +12,7 @@ reports a deprecated name on the statement's first line and pyright on the name'
 line, so no single comment would serve both.
 """
 
+from testoperations.segmentation import SpokeCandidate
 from testprotocols import models, switch_acl
 from testprotocols.arp_client import ArpClient
 from testprotocols.content_filtering import ContentFiltering
@@ -99,4 +100,6 @@ def uses(
         shaping.get_global_client_bandwidth,  # type: ignore[deprecated]  # the use under check
         wifi.iwlist_supported_channels,  # type: ignore[deprecated]  # the use under check
         radio.get_mode,  # type: ignore[deprecated]  # the use under check
+        SpokeCandidate("s", mx_model="m", hub="h", subnet="n"),  # type: ignore[deprecated]  # the released keyword
+        SpokeCandidate("s", model="m", hub="h", subnet="n"),  # not deprecated: no ignore
     ]

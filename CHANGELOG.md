@@ -2622,6 +2622,9 @@ their tags and PR history.
   `traffic_logging` both given raise `ValueError`. After the period `traffic_logging` and
   `action` are required. Migration: none.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **operation** `testoperations.segmentation:SpokeCandidate.model` (read-only during the period)
+  and the constructor keyword `model`; `select_roles(source_model=)`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
 
 #### Changed
 
@@ -2693,6 +2696,9 @@ their tags and PR history.
   first read in which `impaired_wan` is not the one carrying uplink. Migration: pass
   `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
+  raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
 
 #### Deprecated
 
@@ -2743,6 +2749,18 @@ their tags and PR history.
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testoperations.segmentation:SpokeCandidate.mx_model` — deprecated. Replacement:
+  `model`, the same position; at removal `model` is the field and `mx_model` goes. Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testoperations.segmentation:select_roles(source_mx_model=)` as a keyword —
+  deprecated. Replacement: `source_model`, the same position; at removal the keyword goes. A
+  call that passes it warns (`DeprecationWarning`, at the caller's line:
+  "select_roles(source_mx_model) is deprecated; pass source_model"). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2764,6 +2782,10 @@ their tags and PR history.
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M94; PR #66.
+- **docstrings** `testoperations.segmentation` (module, `SpokeCandidate`, `select_roles` and its
+  error message) and `testoperations.homing:verify_home` — neutral words in place of a vendor's
+  product and overlay names. Text only.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
 
 #### Consumer action
 
@@ -2804,6 +2826,12 @@ their tags and PR history.
   not compare equal to a rule read from a driver that has not yet filled the field: a test
   confirms the rule with `find_matching_deny`, not with `==` or `in`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
+  caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
+  with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the
+  `DeprecationWarning` for the period; a consumer that reads `asdict` keys or calls
+  `dataclasses.replace` with the released field moves to `model` at the removal.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
 
 ## [0.13.0] — 2026-10-15
 

@@ -3,8 +3,8 @@
 Pure, assertion-free helpers for a spoke-to-spoke segmentation test:
 
 * :func:`select_roles` resolves the three roles the test needs — a *source*
-  spoke of a requested MX model, and a *destination* and *control* drawn
-  **deterministically** from the remaining spokes in the same AutoVPN domain
+  spoke of a requested appliance model, and a *destination* and *control* drawn
+  **deterministically** from the remaining spokes in the same overlay domain
   (so all three share a hub and can peer). Nothing is tied to a specific spoke;
   the caller builds the candidate list from discovery and acts on the result.
 * :func:`build_deny_rule` constructs the directional VPN-firewall ``L3Rule`` for
@@ -25,8 +25,9 @@ import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import cast, override
+from typing import cast, overload, override
 
+from testprotocols._compat import deprecated
 from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
 
 from testoperations._compat import coerce_enum
@@ -39,20 +40,61 @@ class DenyScope(StrEnum):
     SUBNET = "subnet"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class SpokeCandidate:
     """A spoke eligible to play a role in the test.
 
-    *name* is the spoke's network identity, *mx_model* the MX behind it (joined
-    from inventory), *hub* the AutoVPN hub it homes to (the **domain key** — two
-    spokes can peer only if they share a hub), and *subnet* its advertised VPN
-    subnet.
+    *name* is the spoke's network identity, *model* its appliance model (joined from
+    inventory), *hub* the overlay hub it homes to (the domain key: two spokes can peer only if
+    they share a hub), and *subnet* its advertised overlay subnet.
+
+    During the period the record keeps its released field, ``mx_model``, declared in the same
+    position with the same type, so ``dataclasses.fields``, ``asdict``, ``repr``, equality,
+    hashing and a ``dataclasses.replace`` that names the released field keep their released
+    behaviour; ``model`` is a read-only property returning its value. The constructor takes
+    ``model`` or the released keyword, exactly one (``ValueError`` naming both otherwise); a
+    positional call is unchanged. The released keyword is marked for type checkers only and
+    never warns at run time, since ``dataclasses.replace`` passes it on every call; for the same
+    reason ``dataclasses.replace(c, model=...)`` raises ``ValueError`` during the period, and a
+    caller replaces through the released field until the removal. At the removal ``model``
+    becomes the field, in the same position, and the released name goes.
+
+    Deprecated: use ``model``. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     name: str
-    mx_model: str
+    mx_model: str  # declared as released: same position, same type
     hub: str
     subnet: str
+
+    @overload
+    def __init__(self, name: str, model: str, hub: str, subnet: str) -> None: ...
+    @overload
+    @deprecated("use model", category=None)  # type checkers only
+    def __init__(self, name: str, *, mx_model: str, hub: str, subnet: str) -> None: ...
+    def __init__(
+        self,
+        name: str,
+        model: str | None = None,
+        hub: str | None = None,
+        subnet: str | None = None,
+        *,
+        mx_model: str | None = None,
+    ) -> None:
+        if (model is None) == (mx_model is None):
+            raise ValueError("SpokeCandidate: pass model or mx_model, exactly one")
+        if hub is None or subnet is None:
+            raise TypeError("SpokeCandidate: hub and subnet are required")
+        object.__setattr__(self, "name", name)
+        object.__setattr__(self, "mx_model", model if model is not None else mx_model)
+        object.__setattr__(self, "hub", hub)
+        object.__setattr__(self, "subnet", subnet)
+
+    @property
+    def model(self) -> str:
+        """The spoke's appliance model: the released field's value (read-only)."""
+        return self.mx_model
 
 
 @dataclass(frozen=True)
@@ -68,22 +110,44 @@ class NoEligibleSelectionError(Exception):
     """The discovered topology cannot satisfy the requested role selection."""
 
 
-def select_roles(candidates: Sequence[SpokeCandidate], source_mx_model: str) -> RoleAssignment:
+def select_roles(
+    candidates: Sequence[SpokeCandidate],
+    source_model: str | None = None,
+    *,
+    source_mx_model: str | None = None,
+) -> RoleAssignment:
     """Resolve (source, destination, control) over *candidates*.
 
-    The source is the first spoke (ordered by name, for determinism) whose
-    ``mx_model`` equals *source_mx_model*; the destination and control are the
-    next two spokes (by name) sharing the source's hub. Raises
-    :class:`NoEligibleSelectionError` when no spoke of the model exists, or when
-    fewer than two further same-domain spokes are available.
+    The source is the first spoke (ordered by name, for determinism) whose ``model`` equals
+    *source_model*; the destination and control are the next two spokes (by name) sharing the
+    source's hub. Raises :class:`NoEligibleSelectionError` when no spoke of the model exists, or
+    when fewer than two further same-domain spokes are available.
+
+    *source_model* keeps the released parameter's position, so a positional call is unchanged.
+    During the period the released keyword is kept, keyword-only: exactly one of the two is
+    given (``ValueError`` otherwise), and the released keyword warns (``DeprecationWarning``,
+    attributed to the caller's line). At the removal *source_model* is required and the
+    released keyword goes.
+
+    Deprecated: use ``source_model``. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
+    if (source_model is None) == (source_mx_model is None):
+        raise ValueError("select_roles: pass source_model or source_mx_model, exactly one")
+    if source_mx_model is not None:
+        warnings.warn(
+            "select_roles(source_mx_model) is deprecated; pass source_model",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        source_model = source_mx_model
     ordered = sorted(candidates, key=lambda c: c.name)
 
-    source = next((c for c in ordered if c.mx_model == source_mx_model), None)
+    source = next((c for c in ordered if c.model == source_model), None)
     if source is None:
-        available = sorted({c.mx_model for c in ordered})
+        available = sorted({c.model for c in ordered})
         raise NoEligibleSelectionError(
-            f"no spoke with MX model {source_mx_model!r}; available models: {available}"
+            f"no spoke with appliance model {source_model!r}; available models: {available}"
         )
 
     peers = [c for c in ordered if c is not source and c.hub == source.hub]

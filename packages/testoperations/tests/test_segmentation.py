@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
+import inspect
 import warnings
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import pytest
 from testoperations.segmentation import (
@@ -24,7 +26,7 @@ HUB = "HUB-MAIN"
 
 
 def _spoke(name: str, model: str, hub: str = HUB, subnet: str = "10.1.0.0/24") -> SpokeCandidate:
-    return SpokeCandidate(name=name, mx_model=model, hub=hub, subnet=subnet)
+    return SpokeCandidate(name=name, model=model, hub=hub, subnet=subnet)
 
 
 # --- select_roles ------------------------------------------------------------
@@ -43,7 +45,7 @@ class TestSelectRoles:
         a = select_roles(self._three(), "model-small")
         assert isinstance(a, RoleAssignment)
         assert a.source.name == "site-b"
-        assert a.source.mx_model == "model-small"
+        assert a.source.model == "model-small"
 
     def test_destination_and_control_are_the_other_two(self) -> None:
         a = select_roles(self._three(), "model-small")
@@ -96,6 +98,134 @@ class TestSelectRoles:
         ]
         a = select_roles(cands, "model-large")
         assert {a.destination.name, a.control.name} == {"site-b", "site-c"}
+
+
+# --- addendum P14: neutral names for the spoke's model ------------------------
+
+
+def _three_spokes() -> list[SpokeCandidate]:
+    return [
+        _spoke("site-c", "model-medium", subnet="10.1.30.0/24"),
+        _spoke("site-a", "model-large", subnet="10.1.41.0/24"),
+        _spoke("site-b", "model-small", subnet="10.1.40.0/24"),
+    ]
+
+
+class TestNeutralModelNames:
+    def test_positional_and_new_keyword_construction(self) -> None:
+        positional = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        keyword = SpokeCandidate(name="site-a", model="model-small", hub=HUB, subnet="10.1.0.0/24")
+        assert positional == keyword
+        assert positional.model == "model-small"
+
+    def test_released_keyword_constructs_and_does_not_warn(self) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            released = SpokeCandidate(  # type: ignore[deprecated]  # the released keyword under test
+                "site-a", mx_model="model-small", hub=HUB, subnet="10.1.0.0/24"
+            )
+        assert released == SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert released.model == "model-small"
+        assert released.mx_model == "model-small"
+
+    def test_both_or_neither_model_name_raises(self) -> None:
+        both: Any = SpokeCandidate
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            both("site-a", "model-small", HUB, "10.1.0.0/24", mx_model="model-small")
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            both("site-a", hub=HUB, subnet="10.1.0.0/24")
+
+    def test_released_dataclass_behaviour_kept(self) -> None:
+        c = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert [f.name for f in dataclasses.fields(c)] == ["name", "mx_model", "hub", "subnet"]
+        assert dataclasses.asdict(c) == {
+            "name": "site-a",
+            "mx_model": "model-small",
+            "hub": HUB,
+            "subnet": "10.1.0.0/24",
+        }
+        assert "mx_model='model-small'" in repr(c)
+        assert hash(c) == hash(SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24"))
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            c.name = "site-b"  # type: ignore[misc]  # frozen, under test
+        with pytest.raises(AttributeError):
+            c.model = "model-large"  # type: ignore[misc]  # read-only property, under test
+
+    def test_replace_by_each_name(self) -> None:
+        c = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert dataclasses.replace(c, hub="HUB-B").hub == "HUB-B"
+        assert dataclasses.replace(c, mx_model="model-large").model == "model-large"
+        by_new: dict[str, Any] = {"model": "model-large"}
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            dataclasses.replace(c, **by_new)
+
+    def test_select_roles_new_forms_do_not_warn(self) -> None:
+        cands = _three_spokes()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            positional = select_roles(cands, "model-small")
+            keyword = select_roles(cands, source_model="model-small")
+        assert positional == keyword
+
+    def test_select_roles_released_keyword_warns_at_the_caller(self) -> None:
+        cands = _three_spokes()
+        with pytest.warns(
+            DeprecationWarning, match=r"select_roles\(source_mx_model\) is deprecated"
+        ) as caught:
+            a = select_roles(cands, source_mx_model="model-small")
+        assert len(caught) == 1 and caught[0].filename == __file__
+        assert a == select_roles(cands, "model-small")
+
+    def test_select_roles_both_or_neither_raises(self) -> None:
+        cands = _three_spokes()
+        with pytest.raises(ValueError, match=r"source_model.*source_mx_model"):
+            select_roles(cands, "model-small", source_mx_model="model-small")
+        with pytest.raises(ValueError, match=r"source_model.*source_mx_model"):
+            select_roles(cands)
+
+    def test_select_roles_signature(self) -> None:
+        sig = inspect.signature(select_roles)
+        assert [(p.name, p.kind.name, p.default) for p in sig.parameters.values()] == [
+            ("candidates", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty),
+            ("source_model", "POSITIONAL_OR_KEYWORD", None),
+            ("source_mx_model", "KEYWORD_ONLY", None),
+        ]
+
+    def test_error_message_neutral(self) -> None:
+        with pytest.raises(
+            NoEligibleSelectionError,
+            match=r"no spoke with appliance model 'model-none'; available models: \[",
+        ):
+            select_roles(_three_spokes(), "model-none")
+
+    def test_texts_neutral(self) -> None:
+        import testoperations.segmentation as module
+
+        texts = {
+            "module": " ".join((module.__doc__ or "").split()),
+            "record": " ".join((inspect.getdoc(SpokeCandidate) or "").split()),
+            "select": " ".join((inspect.getdoc(select_roles) or "").split()),
+        }
+        assert (
+            "a *source* spoke of a requested appliance model, and a *destination* and *control*"
+            " drawn deterministically from the remaining spokes in the same overlay domain"
+            in texts["module"].replace("**", "")
+        )
+        assert (
+            "*name* is the spoke's network identity, *model* its appliance model (joined from"
+            " inventory), *hub* the overlay hub it homes to (the domain key: two spokes can peer"
+            " only if they share a hub), and *subnet* its advertised overlay subnet"
+            in texts["record"]
+        )
+        assert "whose ``model`` equals *source_model*" in texts["select"]
+        assert (
+            "Deprecated: use ``model``. Removal not before the first release 6 months after the"
+            " release that deprecates it." in texts["record"]
+        )
+        assert (
+            "Deprecated: use ``source_model``. Removal not before the first release 6 months"
+            " after the release that deprecates it." in texts["select"]
+        )
 
 
 # --- build_deny_rule ---------------------------------------------------------
