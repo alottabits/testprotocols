@@ -429,7 +429,14 @@ def test_wps_cancel_and_state() -> None:
     from testprotocols.wifi_onboarding import WifiOnboarding
 
     assert {"cancel_wps", "get_wps_state"} <= protocol_attrs(WifiOnboarding)
-    assert [m.name for m in WpsSessionState] == ["IDLE", "ACTIVE", "SUCCESS", "FAILED", "TIMEOUT"]
+    assert [m.name for m in WpsSessionState] == [
+        "IDLE",
+        "ACTIVE",
+        "SUCCESS",
+        "FAILED",
+        "TIMEOUT",
+        "UNKNOWN",
+    ]
     assert [m.name for m in WpsMethod] == ["PUSH_BUTTON", "PIN"]
     assert [f.name for f in dataclasses.fields(WpsState)] == ["session", "method"]
     module_doc = inspect.getdoc(importlib.import_module("testprotocols.wifi_onboarding")) or ""

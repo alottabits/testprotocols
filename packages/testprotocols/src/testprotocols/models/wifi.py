@@ -288,13 +288,18 @@ class WifiMeshTopology:
 
 
 class WpsSessionState(StrEnum):
-    """The state of a BSS's WPS session window."""
+    """The state of a BSS's WPS session window.
+
+    ``UNKNOWN``: a word the driver does not recognise, and nothing else
+    (``docs/archetypes/README.md``, "Unrecognised word").
+    """
 
     IDLE = "idle"
     ACTIVE = "active"
     SUCCESS = "success"
     FAILED = "failed"
     TIMEOUT = "timeout"
+    UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
 class WpsMethod(StrEnum):

@@ -539,6 +539,31 @@ their tags and PR history.
   carries unreported values across or refuses per value, leaves unreported objects alone, and
   manages objects whoever created them.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
+  narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
+  applies, because the device printed a word the driver's mapping does not hold, or a word for
+  which the family documents no FSM state (a session being cleared or removed), or says it
+  cannot tell. A word the family prints that names no FSM state maps to the FSM state the
+  family documents the session to be in: an administratively stopped session is `IDLE`
+  (RFC 4271 has no administrative state), and the new `BgpPeerStatus.admin_stopped` says whether
+  the family reports the stop, filled from what the family publishes for the session and never
+  from the FSM state. No member is added or removed: the enum holds the states, not their
+  causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and the administrative
+  stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
+  state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
+  unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
+  `admin_stopped` where its family publishes it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
+- **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
+  prints, effective at once: seven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
+  `VPN`, `CELLULAR`; see *Added*), each named for the protocol or the route kind, never for a
+  vendor's word, and `UNKNOWN` narrows to "the origin is not known": the producer does not
+  classify the route, or the driver does not recognise the printed word. Old shape: a printed
+  origin with no member read `UNKNOWN`, released as "the back-compat default for callers that
+  do not classify the route"; new shape: each printed origin has a member, and `UNKNOWN` is
+  "not known" only. `RouteEntry.origin` keeps its default `UNKNOWN`. Migration: a driver maps
+  the origins its family prints.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
   new mandatory member, `get_vpn_session_metrics(timespan_s: int) ->
   list[VpnSessionMetrics]`: overlay path quality per session, on the peer record's key
@@ -646,9 +671,13 @@ their tags and PR history.
   `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
-  never raises for it and never reports it as another status.
+  never raises for it and never reports it as another status. `HostAttachment` is `ETHERNET`,
+  `WIFI` and `UNKNOWN`, a medium word the driver does not recognise and nothing else; a medium
+  a reviewed family documents is a member of its own, and `LanHost.attachment` is `None` only
+  where the family does not publish how the host attaches.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #112, #113, #115, #118.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -679,8 +708,10 @@ their tags and PR history.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
-  session state: `session` and `method`.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
+  session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
+  `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
+  Design `docs/architecture/cpe-gateway-protocol-design.md` M24; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #113, #118.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
@@ -785,12 +816,13 @@ their tags and PR history.
 - **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — `"isis"`,
   `"rip"` and `"aggregate"`; `AGGREGATE` is a route the device itself originates as the summary
   of more specific routes it holds, whatever protocol then advertises it. The docstring states
-  the vocabulary rule in place of "`ISIS` / `RIP` grow on evidence": a member is admitted where
-  families of at least two vendors, in at least two archetype sets, print it, and it names a
-  routing protocol or a route kind (`CONNECTED` and `LOCAL` are route kinds), not the source the
-  forwarding table took the route from. Producers are unchanged: `UNKNOWN` stays valid for
-  every route. Migration: none for drivers; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+  the vocabulary rule in place of "`ISIS` / `RIP` grow on evidence": a member is admitted for
+  every origin a reviewed family prints, named for the protocol or the route kind (`CONNECTED`
+  and `LOCAL` are route kinds), never for a vendor's word, and not for the source the
+  forwarding table took the route from; the two-vendor rule this row first stated never
+  shipped. Migration: see *Breaking for driver authors* (`RouteOrigin`) and *Consumer action*.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #118.
 - **fields** `testprotocols.models:VlanConfig.relay_targets` (`list[str]`, default empty) and
   `interface` (`str | None = None`), after the released fields — the relay server addresses,
   as in `InterfaceDhcpConfig.relay_targets`, and the parent interface the VLAN is bound to,
@@ -846,14 +878,19 @@ their tags and PR history.
   identified by its name within that instance and `list_static_routes` listing every
   instance, `(vrf, name)` unique; and the name
   of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
-  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING` or `None` (a `lossy:` line);
-  a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
-  non-default value per value (`NotSupportedError`); none may ignore it.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
+  `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
+  write. Migration: a driver that does not yet implement the field refuses a non-default value
+  per value (`NotSupportedError`); none may ignore it.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
-  `STANDBY`, `INIT`, `UNKNOWN`), and one group's observed `state` and `active_address`, frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+  `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
+  word, or the device says it cannot tell), and one group's observed `state` and
+  `active_address`, frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #118.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
@@ -901,8 +938,9 @@ their tags and PR history.
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
   `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
-  while the probe has produced no result yet — or `None` where the family publishes no verdict
-  of its own, never derived; `rtt_ms`;
+  while the probe has produced no result yet, `UNKNOWN` a word the driver does not recognise
+  and nothing else — or `None` where the family publishes no verdict of its own, never
+  derived; `rtt_ms`;
   `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
   `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both figures of
   one read over the same span), both frozen; the result does not reuse
@@ -911,7 +949,8 @@ their tags and PR history.
   *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
@@ -978,12 +1017,14 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
 - **enum and model** `testprotocols.models:CellularTechnology`, `CellularState` — defined in
   `testprotocols.models.router`: the technology of the data session, one member per generation
-  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), and the link's state (`registered`,
+  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), plus `UNKNOWN`, a technology word the
+  driver does not recognise and nothing else, and the link's state (`registered`,
   `operator`, `plmn`, `technology`, `nr_standalone`, `rssi_dbm`, `rsrp_dbm`, `rsrq_db`,
   `sinr_db`, `apn`, `ip_address`, `session_up`), every field `None` where the family or the
   technology in use reports none; `nr_standalone` is never derived from a configured mode
   setting. Frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118.
 - **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
   `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
   `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
@@ -991,10 +1032,12 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
 - **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
   `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;
-  `TRAINING`; `DOWN`; `UNKNOWN`), and the line's state (`state`; `mode`, the trained standard
-  in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
+  `TRAINING`; `DOWN`; `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
+  word, or the device says it cannot tell), and the line's state (`state`; `mode`, the trained
+  standard in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
   `snr_margin_down_db`, `snr_margin_up_db`, the rates `None` unless the line is up). Frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #118.
 - **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
   `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
   (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
@@ -1044,6 +1087,22 @@ their tags and PR history.
   record names no remote transport. With `name` and `uplink` they make the session's key.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `bool | None = None`, after
+  `uptime_start`: `True` where the family reports the session stopped by configuration (the
+  neighbour shut down), `False` where it reports that it is not, `None` where the family does
+  not publish it. Filled from what the family publishes for the session (a state word, a flag,
+  the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
+  `state is IDLE` and `admin_stopped is True`. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
+- **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
+  `PPP`, `VPN`, `CELLULAR` — after `AGGREGATE`, in that order: `"eigrp"`, learned by EIGRP
+  (RFC 7868); `"kernel"`, held by the operating system's kernel outside the routing processes;
+  `"subscriber"`, installed for an access session the device terminates; `"dhcp"`, installed
+  from a DHCP lease the device holds; `"ppp"`, installed by a PPP session (its peer or its
+  default route); `"vpn"`, installed by a VPN tunnel's negotiation; `"cellular"`, installed by a
+  cellular modem's data session. Migration: see *Breaking for driver authors* and *Consumer
+  action*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9; PR #118.
 - **enum and model** `testprotocols.models:VpnMetricsSpan`, `VpnSessionMetrics` — defined in
   `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`. `VpnSessionMetrics` (frozen,
   no defaults): `name`, `uplink`, `remote_device`, `remote_transport` (the peer record's key,
@@ -1394,6 +1453,28 @@ their tags and PR history.
   that relied on a write clearing what the read does not show clears it by a member that
   reports it, or not at all.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+- **docstrings** `testprotocols.models:BgpSessionState`, `VpnPeerState`, `RouteOrigin`,
+  `testprotocols.spanning_tree:SpanningTree.set_mode`, `testprotocols.models:BridgeConfig` —
+  the cannot-tell member (`docs/architecture/precise-types-design.md`, "The cannot-tell
+  member"). `BgpSessionState` loses "`UNKNOWN` absorbs vendor representations that do not map
+  to an FSM state" and states how a non-FSM word maps and what `UNKNOWN` means;
+  `VpnPeerState.UNKNOWN`, which had no sentence, is "the driver cannot tell whether the peer is
+  reachable"; `RouteOrigin` loses "the back-compat default" and states the admission rule and
+  `UNKNOWN` as "the origin is not known". `StpMode.UNKNOWN` is a caller error (`ValueError`)
+  on `SpanningTree.set_mode` and on a `BridgeConfig` write (`L2Bridge.create_bridge`), raised
+  before any write; on a `BridgeConfig` read it is the cannot-tell member, and `None` keeps
+  "not reported". `StpMode`'s members are unchanged. Text only; what BGP and routing drivers
+  owe is under *Breaking for driver authors*. Migration: a driver that passed
+  `StpMode.UNKNOWN` to the device raises `ValueError` before any write.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #118.
+- **docstring** `testprotocols.device_health:DeviceHealthWhiteBox` — through
+  `DeviceManagement`, which extends it, every host driver satisfies the check, and a host that
+  hides the load-average figure refuses `read_load_average` (`NotSupportedError`), as
+  `LEVELS.md` states; this replaces "a host always has the figure". Text only. Migration: a
+  host driver whose host hides the figure raises `NotSupportedError` from
+  `read_load_average`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8 ("Release and migration"),
+  the maintainer decision of 2026-12-06; PR #118.
 
 #### Deprecated
 
@@ -1710,10 +1791,14 @@ their tags and PR history.
   documented unsupported case catches the test framework's `NotSupportedError` there, the
   exception the contract documents; `testprotocols` defines neither exception. no proposal;
   design `docs/architecture/cpe-gateway-protocol-design.md` M33, M24; PR #101.
-- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — a reader that
-  matches `RouteOrigin` exhaustively handles the three new members, which a type checker reports
-  as unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE`, `EIGRP`,
+  `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`, `VPN`, `CELLULAR` — a reader that matches
+  `RouteOrigin` exhaustively handles the ten new members, which a type checker reports as
+  unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected. A route
+  whose printed origin now has a member reads that member where it read `UNKNOWN`, so a test
+  that expected `UNKNOWN` for it expects the member.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #118.
 - **enum member** `testprotocols.models:StpMode.OFF` — a reader that matches `StpMode`
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.
@@ -1770,6 +1855,11 @@ their tags and PR history.
   `(name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found by
   that name.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — a test that read
+  `BgpSessionState.UNKNOWN` as "shut" reads `admin_stopped`: "shut, not failing" is
+  `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does
+  not publish the stop.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
   reader moves to `get_vpn_session_metrics` and selects the records it needs by key; a test of
   the deprecated read on a family whose driver now refuses it moves to the session read. A test

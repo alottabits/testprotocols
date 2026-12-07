@@ -85,8 +85,9 @@ class DeviceHealthWhiteBox(DeviceHealth, Protocol):
     Drivers whose family publishes a kernel load average satisfy it; a driver whose family
     publishes none satisfies the base ``DeviceHealth`` alone. Tests that need the figure check
     ``isinstance(device.health, DeviceHealthWhiteBox)`` and accept the skip on drivers that do
-    not satisfy it (LEVELS.md). The host protocol ``DeviceManagement`` extends it: a host
-    always has the figure.
+    not satisfy it (LEVELS.md). The host protocol ``DeviceManagement`` extends it, so every
+    host driver satisfies the check: through ``DeviceManagement``, a host that hides the
+    load-average figure refuses ``read_load_average`` (``NotSupportedError``).
     """
 
     def read_load_average(self) -> LoadAverage:

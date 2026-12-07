@@ -154,9 +154,11 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
     assert d.pool_end is None
 
 
-@pytest.mark.parametrize("word", ["eigrp", "kernel"])
-def test_route_origin_rejects_an_origin_the_vocabulary_excludes(word: str) -> None:
+@pytest.mark.parametrize("word", ["access", "other"])
+def test_route_origin_rejects_a_vendor_word(word: str) -> None:
     from testprotocols.models.wan_edge import RouteOrigin
 
+    # A member is named for the protocol or the route kind, never for a vendor's word.
+    assert RouteOrigin("subscriber") is RouteOrigin.SUBSCRIBER  # positive control
     with pytest.raises(ValueError):
         RouteOrigin(word)

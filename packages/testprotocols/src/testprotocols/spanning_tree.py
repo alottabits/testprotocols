@@ -18,7 +18,8 @@ class SpanningTree(Protocol):
         ``StpMode.OFF`` disables spanning tree where the plane can. It is refused per value
         (``docs/archetypes/README.md``, "Per-value refusal") where the plane has no off form,
         and by a family whose ``get_mode`` cannot report ``StpMode.OFF``, so no family
-        accepts a write its paired read cannot show.
+        accepts a write its paired read cannot show. ``StpMode.UNKNOWN`` is a caller error
+        (``ValueError``), raised before any write.
         """
         ...
 

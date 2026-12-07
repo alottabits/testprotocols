@@ -190,10 +190,11 @@ class BridgeMember:
 @dataclass(frozen=True)
 class BridgeConfig:
     """One bridge. *stp_mode* on a write (``L2Bridge.create_bridge``): ``StpMode.OFF``
-    disables spanning tree on the bridge, and ``None`` leaves the family's default as the
-    device sets it; on a read, ``None`` is "not reported". The record carries no membership
-    and no address: ``add_member`` and ``remove_member`` own membership, ``interface_dhcp``
-    owns the address on the bridge."""
+    disables spanning tree on the bridge, ``None`` leaves the family's default as the device
+    sets it, and ``StpMode.UNKNOWN`` is a caller error (``ValueError``), raised before any
+    write; on a read it is the cannot-tell member, and ``None`` keeps "not reported". The
+    record carries no membership and no address: ``add_member`` and ``remove_member`` own
+    membership, ``interface_dhcp`` owns the address on the bridge."""
 
     name: str
     stp_mode: StpMode | None = None
@@ -213,19 +214,26 @@ class BridgeMemberState:
 
 
 class HostAttachment(StrEnum):
-    """How a host attaches to the gateway. The set is closed by the contract: a host on a
-    medium the set lacks reads ``None``."""
+    """How a host attaches to the gateway, as ``LanHost.attachment`` reads it.
+
+    A medium a reviewed family documents is a member of its own. ``UNKNOWN``: a word the driver
+    does not recognise, and nothing else (``docs/archetypes/README.md``, "Unrecognised word").
+    ``None`` on ``LanHost.attachment`` has one meaning: the family does not publish how the host
+    attaches.
+    """
 
     ETHERNET = "ethernet"
     WIFI = "wifi"
+    UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
 @dataclass(frozen=True)
 class LanHost:
     """One host the gateway knows. *mac* is the canonical lowercase colon-separated form.
     *ipv4_address* and *hostname* are ``None`` where the host has none the gateway knows;
-    *attachment* is ``None`` where the family does not publish how the host attaches, or the
-    medium is outside the set; *interface* is ``None`` where the family publishes no interface.
+    *attachment* is ``None`` where the family does not publish how the host attaches, and
+    ``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise; *interface* is
+    ``None`` where the family publishes no interface.
     """
 
     mac: str

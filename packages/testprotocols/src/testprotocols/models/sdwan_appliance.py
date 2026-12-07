@@ -756,7 +756,12 @@ class VpnRole(StrEnum):
 
 
 class VpnPeerState(StrEnum):
-    """Reachability of a site-to-site VPN peer."""
+    """Reachability of a site-to-site VPN peer.
+
+    ``UNKNOWN``: the driver cannot tell whether the peer is reachable: the device says it
+    cannot tell, or printed a word the driver's mapping does not hold
+    (``docs/archetypes/README.md``, "Unrecognised word").
+    """
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"
@@ -1057,10 +1062,11 @@ class StaticRoute:
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict (``None``),
-    whether the route is installed is the family's; each driver records it in a ``lossy:`` line with
-    its source, and a test waits for a verdict before it asserts on the route. A family that cannot
-    bind a route to a named probe refuses a non-``None`` ``probe`` per value.
+    verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
+    no verdict (``None``), whether the route is installed is the family's; each driver records it
+    in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
+    route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per
+    value.
     """
 
     name: str
@@ -1078,8 +1084,17 @@ class BgpSessionState(StrEnum):
 
     The RFC 4271 state vocabulary — protocol-standard, not vendor-specific,
     so the full set is seeded (the grow-on-evidence rule applies to vendor
-    taxonomies, not to standardized protocol states). ``UNKNOWN`` absorbs
-    vendor representations that do not map to an FSM state.
+    taxonomies, not to standardized protocol states). The enum holds the states, not their
+    causes.
+
+    A word the family prints that names no FSM state maps to the FSM state the family
+    documents the session to be in: an administratively stopped session is ``IDLE`` (RFC 4271
+    has no administrative state; a stopped session stays in Idle), and
+    ``BgpPeerStatus.admin_stopped`` says whether the family reports the stop. ``UNKNOWN``: the
+    driver cannot tell which FSM state applies: the device printed a word the driver's mapping
+    does not hold, or a word for which the family documents no FSM state (a session being
+    cleared or removed), or says it cannot tell (``docs/archetypes/README.md``, "Unrecognised
+    word").
     """
 
     IDLE = "idle"
@@ -1161,6 +1176,13 @@ class BgpPeerStatus:
     comparison of two reads of the same peer for "was it lost in between" holds for
     ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting
     that clock on a loss, which the documentation does not state.
+
+    ``admin_stopped`` is ``True`` where the family reports the session stopped by
+    configuration (the neighbour shut down), ``False`` where it reports that it is not, and
+    ``None`` where the family does not publish it. The driver fills it from what the family
+    publishes for the session (a state word, a flag, the neighbour's shutdown setting) and
+    never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A test that
+    needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is True``.
     """
 
     peer_ip: str
@@ -1169,3 +1191,4 @@ class BgpPeerStatus:
     prefixes_received: int | None = None
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
+    admin_stopped: bool | None = None  # None = the family does not publish it

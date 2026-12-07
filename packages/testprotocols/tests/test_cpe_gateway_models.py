@@ -34,7 +34,7 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
         ),
         (m.ProvisioningMode, ("IPV4", "IPV6", "DUAL_STACK")),
         (m.BridgeMemberKind, ("PORT", "WIRELESS_NETWORK")),
-        (m.HostAttachment, ("ETHERNET", "WIFI")),
+        (m.HostAttachment, ("ETHERNET", "WIFI", "UNKNOWN")),
         (m.AutoMappingProtocol, ("UPNP_IGD", "PCP", "NAT_PMP")),
         (m.UspTransport, ("WEBSOCKET", "MQTT", "STOMP")),
     ],

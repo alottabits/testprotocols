@@ -52,16 +52,21 @@ class LinkStatus:
 
 
 class RouteOrigin(StrEnum):
-    """How a route was learned. ``UNKNOWN`` is the back-compat default for callers that do
-    not classify the route.
+    """How a route was learned.
 
-    A member is admitted where families of at least two vendors, in at least two archetype
-    sets, print it, and it names a routing protocol or a route kind, not the source the
-    forwarding table took the route from. ``CONNECTED`` and ``LOCAL`` are route kinds (a
-    route to an attached subnet; a route to an address the device holds). ``AGGREGATE`` is
-    a route the device itself originates as the summary of more specific routes it holds,
-    whatever protocol then advertises it; a driver maps the printed origin its cited
-    reference describes that way.
+    The set is closed over the reviewed families: a member is admitted for every origin a
+    reviewed family prints, named for the protocol or the route kind, never for a vendor's
+    word, and never for the source the forwarding table took the route from. ``CONNECTED`` and
+    ``LOCAL`` are route kinds (a route to an attached subnet; a route to an address the device
+    holds). ``AGGREGATE`` is a route the device itself originates as the summary of more
+    specific routes it holds, whatever protocol then advertises it; a driver maps the printed
+    origin its cited reference describes that way. A driver maps each origin its family prints
+    to its member, with the cited word.
+
+    ``UNKNOWN`` means the origin is not known: the producer does not classify the route, or the
+    driver does not recognise the printed word (``docs/archetypes/README.md``, "Unrecognised
+    word"). It is never the name for an origin a reviewed family prints: that origin is a
+    member of its own.
     """
 
     UNKNOWN = "unknown"
@@ -73,6 +78,13 @@ class RouteOrigin(StrEnum):
     ISIS = "isis"
     RIP = "rip"
     AGGREGATE = "aggregate"
+    EIGRP = "eigrp"  # learned by EIGRP (RFC 7868)
+    KERNEL = "kernel"  # held by the operating system's kernel outside the routing processes
+    SUBSCRIBER = "subscriber"  # installed for an access session the device terminates
+    DHCP = "dhcp"  # installed from a DHCP lease the device holds
+    PPP = "ppp"  # installed by a PPP session (its peer or its default route)
+    VPN = "vpn"  # installed by a VPN tunnel's negotiation
+    CELLULAR = "cellular"  # installed by a cellular modem's data session
 
 
 @dataclass(frozen=True)

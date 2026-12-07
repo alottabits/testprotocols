@@ -250,7 +250,12 @@ class RedundancyGroup:
 
 class RedundancyState(StrEnum):
     """This member's state in a redundancy group, as ``GatewayRedundancy.get_group_status``
-    reads it."""
+    reads it.
+
+    ``UNKNOWN``: the driver cannot tell which state applies: the device printed a word the
+    driver's mapping does not hold, or says it cannot tell (``docs/archetypes/README.md``,
+    "Unrecognised word").
+    """
 
     ACTIVE = "active"  # this member answers for the virtual address
     STANDBY = "standby"  # it backs the active member up

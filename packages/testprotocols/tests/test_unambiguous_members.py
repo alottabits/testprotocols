@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+from enum import StrEnum
 from typing import Any
 
 import pytest
@@ -982,3 +983,211 @@ def test_p7_complete_lists_are_qualified_by_the_read(
     module: str, owner: str | None, member: str | None, present: str
 ) -> None:
     assert present in _doc(_target(module, owner, member))
+
+
+# --- P8: the administrative stop and the cannot-tell member of released result enums ---
+
+
+def test_p8_admin_stopped() -> None:
+    from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
+
+    assert _fields(BgpPeerStatus)[-1] == ("admin_stopped", "bool | None", None)
+    assert _fields(BgpPeerStatus)[-2][0] == "uptime_start"
+    released = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, 3)
+    assert released.admin_stopped is None
+    stopped = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, admin_stopped=True)
+    assert stopped.admin_stopped is True
+    doc = _doc(BgpPeerStatus)
+    for sentence in (
+        "``admin_stopped`` is ``True`` where the family reports the session stopped by"
+        " configuration (the neighbour shut down), ``False`` where it reports that it is not,"
+        " and ``None`` where the family does not publish it",
+        "from what the family publishes for the session (a state word, a flag, the neighbour's"
+        " shutdown setting)",
+        "never from the FSM state",
+        "``state is IDLE`` and ``admin_stopped is True``",
+    ):
+        assert sentence in doc, sentence
+    names = [m.name for m in BgpSessionState]
+    assert names == [
+        "IDLE",
+        "CONNECT",
+        "ACTIVE",
+        "OPEN_SENT",
+        "OPEN_CONFIRM",
+        "ESTABLISHED",
+        "UNKNOWN",
+    ]
+    assert "IDLE" in names and "ADMIN_DOWN" not in names
+
+
+def test_p8_cannot_tell_sentences() -> None:
+    from testprotocols.models.cpe_gateway import BridgeConfig
+    from testprotocols.models.l2_common import StpMode
+    from testprotocols.models.router import DslLineStatus
+    from testprotocols.models.sdwan_appliance import BgpSessionState, VpnPeerState
+    from testprotocols.models.switch_routing import RedundancyState
+    from testprotocols.spanning_tree import SpanningTree
+
+    bgp = _doc(BgpSessionState)
+    for sentence in (
+        "the driver cannot tell which FSM state applies",
+        "an administratively stopped session is ``IDLE``",
+        "a word for which the family documents no FSM state (a session being cleared or removed)",
+        "The enum holds the states, not their causes",
+    ):
+        assert sentence in bgp, sentence
+    assert "absorbs vendor representations" not in bgp
+    assert "the driver cannot tell whether the peer is reachable" in _doc(VpnPeerState)
+    for enum in (RedundancyState, DslLineStatus):
+        assert "the driver cannot tell" in _doc(enum)
+        assert '"Unrecognised word"' in _doc(enum)
+    caller_error = "``StpMode.UNKNOWN`` is a caller error (``ValueError``), raised before any write"
+    assert caller_error in _doc(SpanningTree.set_mode)
+    bridge = _doc(BridgeConfig)
+    assert caller_error in bridge
+    assert "on a read it is the cannot-tell member" in bridge
+    assert '``None`` keeps "not reported"' in bridge
+    assert [(m.name, m.value) for m in StpMode] == [
+        ("STP", "stp"),
+        ("RSTP", "rstp"),
+        ("MSTP", "mstp"),
+        ("UNKNOWN", "unknown"),
+        ("OFF", "off"),
+    ]
+
+
+# --- P9: a member for every printed origin ---
+
+ROUTE_ORIGINS_ON_MAIN = [
+    "unknown",
+    "static",
+    "connected",
+    "ospf",
+    "bgp",
+    "local",
+    "isis",
+    "rip",
+    "aggregate",
+]
+ROUTE_ORIGINS_ADDED = ["eigrp", "kernel", "subscriber", "dhcp", "ppp", "vpn", "cellular"]
+
+
+def test_p9_route_origin() -> None:
+    from testprotocols.models import RouteOrigin as exported
+    from testprotocols.models.wan_edge import RouteEntry, RouteOrigin
+
+    assert exported is RouteOrigin
+    assert [m.value for m in RouteOrigin] == ROUTE_ORIGINS_ON_MAIN + ROUTE_ORIGINS_ADDED
+    for m in RouteOrigin:
+        assert_str_value(m, m.name.lower())
+    doc = _doc(RouteOrigin)
+    for sentence in (
+        "a member is admitted for every origin a reviewed family prints",
+        "named for the protocol or the route kind, never for a vendor's word",
+        "``UNKNOWN`` means the origin is not known",
+        "the producer does not classify the route, or the driver does not recognise the printed"
+        " word",
+    ):
+        assert sentence in doc, sentence
+    assert "families of at least two vendors" not in doc
+    assert "back-compat default" not in doc
+    assert "admitted" in doc  # positive control for the negative checks
+    entry = RouteEntry("198.51.100.0/24", "192.0.2.254", "ge1", 20)
+    assert entry.origin is RouteOrigin.UNKNOWN
+    assert _fields(RouteEntry)[4] == ("origin", "RouteOrigin", RouteOrigin.UNKNOWN)
+
+
+# --- P10: UNKNOWN on the result-only enums new in this release ---
+
+
+def _result_only_enums() -> list[tuple[type[StrEnum], list[tuple[str, str]]]]:
+    from testprotocols.models.cpe_gateway import HostAttachment
+    from testprotocols.models.router import CellularTechnology, ProbeVerdict
+    from testprotocols.models.wifi import WpsSessionState
+
+    return [
+        (
+            ProbeVerdict,
+            [
+                ("REACHABLE", "reachable"),
+                ("UNREACHABLE", "unreachable"),
+                ("NOT_REACHED", "not_reached"),
+                ("PENDING", "pending"),
+            ],
+        ),
+        (
+            WpsSessionState,
+            [
+                ("IDLE", "idle"),
+                ("ACTIVE", "active"),
+                ("SUCCESS", "success"),
+                ("FAILED", "failed"),
+                ("TIMEOUT", "timeout"),
+            ],
+        ),
+        (CellularTechnology, [("GSM", "gsm"), ("UMTS", "umts"), ("LTE", "lte"), ("NR", "nr")]),
+        (HostAttachment, [("ETHERNET", "ethernet"), ("WIFI", "wifi")]),
+    ]
+
+
+def _protocol_parameter_annotations() -> list[str]:
+    import importlib
+    import pkgutil
+
+    import testprotocols
+
+    annotations: list[str] = []
+    for info in pkgutil.walk_packages(testprotocols.__path__, "testprotocols."):
+        module = importlib.import_module(info.name)
+        for _, cls in inspect.getmembers(module, inspect.isclass):
+            if cls.__module__ != module.__name__ or not getattr(cls, "_is_protocol", False):
+                continue
+            for _, member in inspect.getmembers(cls, inspect.isfunction):
+                for parameter in inspect.signature(member).parameters.values():
+                    annotations.append(str(parameter.annotation))
+    return annotations
+
+
+def test_p10_unknown_on_the_four_result_enums() -> None:
+    import re
+
+    from testprotocols.models.cpe_gateway import LanHost
+    from testprotocols.models.router import CellularState
+    from testprotocols.models.sdwan_appliance import StaticRoute
+
+    annotations = _protocol_parameter_annotations()
+    # positive control: the walk sees protocol parameters typed by a model enum
+    assert any(re.search(r"\bStpMode\b", a) for a in annotations)
+    for enum, earlier in _result_only_enums():
+        members = [(m.name, m.value) for m in enum]
+        assert members == [*earlier, ("UNKNOWN", "unknown")], enum.__name__
+        assert "``UNKNOWN``: a word the driver does not recognise, and nothing else" in _doc(enum)
+        pattern = re.compile(rf"\b{enum.__name__}\b")
+        assert not [a for a in annotations if pattern.search(a)], enum.__name__
+    from testprotocols.models.cpe_gateway import HostAttachment
+    from testprotocols.models.router import ProbeVerdict
+
+    for doc in (_doc(HostAttachment), _doc(LanHost)):
+        assert "the family does not publish how the host attaches" in doc
+        assert "the medium is outside the set" not in doc
+        assert "a host on a medium the set lacks reads ``None``" not in doc
+    assert "a word the driver does not recognise" in _doc(HostAttachment)  # positive control
+    assert "an unrecognised technology word reads ``UNKNOWN``" in _doc(CellularState)
+    verdict = _doc(ProbeVerdict)
+    assert "``PENDING``: the probe is held and has produced no result yet" in verdict
+    assert '"the probe has produced no result yet"; the driver cannot tell which' in verdict
+    assert (
+        "``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes no"
+        " verdict (``None``)"
+    ) in _doc(StaticRoute)
+
+
+def test_device_health_white_box_host_sentence() -> None:
+    from testprotocols.device_health import DeviceHealthWhiteBox
+
+    doc = _doc(DeviceHealthWhiteBox)
+    assert "a host that hides the load-average figure refuses ``read_load_average``" in doc
+    assert "through ``DeviceManagement``" in doc
+    assert "a host always has the figure" not in doc
+    assert "The host protocol ``DeviceManagement`` extends it" in doc  # positive control
