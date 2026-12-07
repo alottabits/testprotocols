@@ -1656,3 +1656,72 @@ def test_addendum_p4_steering_members_leave_the_marked_exclusions_out() -> None:
         " determined by the request is refused per value, naming the rule" in write
     )
     assert "is not reported" in read
+
+
+# --- addendum P5: the uplink reads; UplinkState.UNKNOWN; the undesignated default ---
+
+_P5_DESIGNATION = (
+    "A designation is a setting the family documents as the default or primary uplink; a cost,"
+    ' priority, weight or position is not one ("Nothing picked"). A family that holds no such'
+    ' setting reads ``""`` (``None`` after the period) on every unit, accepts'
+    " ``set_default_uplink(None)`` as a write that changes nothing, and refuses a named uplink"
+    " (``NotSupportedError``, nothing sent)."
+)
+
+
+def test_addendum_p5_unknown_third_reason() -> None:
+    from testprotocols.models.sdwan_appliance import UplinkState
+
+    assert [m.name for m in UplinkState][-1] == "UNKNOWN"  # no new member (Mechanism)
+    doc = _doc(UplinkState)
+    for fragment in (
+        "because the product says it cannot determine it, because it printed a word the driver"
+        " does not map, or because the product's own indicators for this uplink disagree (two"
+        " health checks that measure it report different states)",
+        'A driver never picks one indicator ("Nothing picked")',
+        "the record's ``state_basis`` names the basis the indicators share",
+        "``UNKNOWN`` keeps one meaning: the driver cannot say",
+    ):
+        assert fragment in doc, fragment
+    # the released two-reason sentence is replaced; the replacement above is its control
+    assert "or because the product printed a word the driver does not map;" not in doc
+
+
+def test_addendum_p5_uplink_reads_under_ambiguous_object() -> None:
+    from testprotocols.models.sdwan_appliance import UplinkStatus
+    from testprotocols.wan_uplinks import WanUplinks
+
+    record = _doc(UplinkStatus)
+    read = _doc(WanUplinks.get_uplinks)
+    for doc in (record, read):
+        assert '"Ambiguous object"' in doc
+        assert (
+            "an uplink whose state is ambiguous is reported with *state* ``UNKNOWN``, and"
+            " *carrying_traffic* as the family publishes it" in doc
+        ), doc
+        assert (
+            "where the ambiguous part is *transport*, an address field or the uplink's name,"
+            " the read raises (``NotSupportedError``, naming the uplink)" in doc
+        ), doc
+        assert "an ambiguous uplink is reported or named in a raise, never left out" in doc
+    assert (
+        "a family that publishes a role reports the role it publishes beside an ``UNKNOWN``"
+        " state" in record
+    )
+    assert '"Ambiguous object"' in _doc(WanUplinks.get_uplink)
+
+
+def test_addendum_p5_the_undesignated_default() -> None:
+    from testprotocols.models.sdwan_appliance import UplinkSelectionSettings
+    from testprotocols.sdwan_policy_manager import SdwanPolicyManager
+
+    for obj in (
+        SdwanPolicyManager.get_default_uplink,
+        SdwanPolicyManager.set_default_uplink,
+        UplinkSelectionSettings,
+    ):
+        assert _P5_DESIGNATION in _doc(obj), obj
+    # the released "removes the primary" sentence stays, for a family that holds a designation
+    assert "``set_default_uplink(None)`` removes the primary" in _doc(
+        SdwanPolicyManager.set_default_uplink
+    )

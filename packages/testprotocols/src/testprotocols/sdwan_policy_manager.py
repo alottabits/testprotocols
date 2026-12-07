@@ -98,7 +98,11 @@ class SdwanPolicyManager(Protocol):
         ``True`` (``get_uplink_selection_settings``); with load balancing on, default-routed
         traffic is shared and the primary keeps its designation. ``""`` means no single
         default: the family holds no primary, and a driver never names one by position or by
-        inference from a cost or priority.
+        inference from a cost or priority. A designation is a setting the family documents as
+        the default or primary uplink; a cost, priority, weight or position is not one
+        ("Nothing picked"). A family that holds no such setting reads ``""`` (``None`` after
+        the period) on every unit, accepts ``set_default_uplink(None)`` as a write that
+        changes nothing, and refuses a named uplink (``NotSupportedError``, nothing sent).
 
         Deprecated: ``""`` as "no single default"; the return type becomes ``str | None``,
         with ``None`` where the family holds no primary, and ``""`` means that until then.
@@ -114,8 +118,13 @@ class SdwanPolicyManager(Protocol):
         (``set_uplink_selection``) are left untouched. Drivers reject names the product cannot
         express (e.g. an uplink the appliance does not have) rather than approximating.
         ``set_default_uplink(None)`` removes the primary; a family that always holds one refuses
-        ``None`` per value (``docs/archetypes/README.md``, "Per-value refusal"). Paired reads:
-        ``get_default_uplink`` and ``get_uplink_selection_settings``.
+        ``None`` per value (``docs/archetypes/README.md``, "Per-value refusal"). A designation
+        is a setting the family documents as the default or primary uplink; a cost, priority,
+        weight or position is not one ("Nothing picked"). A family that holds no such setting
+        reads ``""`` (``None`` after the period) on every unit, accepts
+        ``set_default_uplink(None)`` as a write that changes nothing, and refuses a named
+        uplink (``NotSupportedError``, nothing sent). Paired reads: ``get_default_uplink`` and
+        ``get_uplink_selection_settings``.
 
         Where the family's primary-uplink notion is a preference several uplinks can
         share, the other uplinks sharing it are moved below *uplink*, which ends their

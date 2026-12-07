@@ -455,10 +455,14 @@ class UplinkState(StrEnum):
     carries traffic now. ``DEGRADED``: it forwards but is impaired, and nothing else.
     ``CONNECTING``: it is coming up and does not forward yet. ``DOWN`` and ``NOT_CONNECTED``
     keep their meanings. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
-    because the product says it cannot determine it or because the product printed a word the
-    driver does not map; an unrecognised word reads ``UNKNOWN`` and never fails the list
-    (``docs/archetypes/README.md``, "Unrecognised word"; ``UNKNOWN`` is a cannot-tell member,
-    never an ``OTHER``). What the state reflects is ``UplinkStatus.state_basis``.
+    because the product says it cannot determine it, because it printed a word the driver
+    does not map, or because the product's own indicators for this uplink disagree (two
+    health checks that measure it report different states). A driver never picks one
+    indicator ("Nothing picked"); the record's ``state_basis`` names the basis the
+    indicators share. ``UNKNOWN`` keeps one meaning: the driver cannot say. An unrecognised
+    word reads ``UNKNOWN`` and never fails the list (``docs/archetypes/README.md``,
+    "Unrecognised word"; ``UNKNOWN`` is a cannot-tell member, never an ``OTHER``). What the
+    state reflects is ``UplinkStatus.state_basis``.
 
     Deprecated: ``STANDBY`` (usable, held in reserve); an updated driver reports ``UP`` with
     ``UplinkStatus.carrying_traffic`` ``False``. Removal not before the first release 6 months
@@ -471,7 +475,7 @@ class UplinkState(StrEnum):
     DOWN = "down"
     STANDBY = "standby"  # deprecated: UP with carrying_traffic=False
     NOT_CONNECTED = "not_connected"
-    UNKNOWN = "unknown"  # usability unknown, an unrecognised word included
+    UNKNOWN = "unknown"  # usability unknown: an unrecognised word, indicators that disagree
 
 
 class UplinkStateBasis(StrEnum):
@@ -505,7 +509,18 @@ class UplinkStatus:
     recognise the uplink's status word (the *state* beside it reads ``UNKNOWN``). On a
     role-publishing family every uplink therefore has a value, save one whose word the driver
     does not recognise. A failed, disconnected or coming-up uplink reads ``False`` beside its
-    *state*.
+    *state*. An ``UNKNOWN`` state leaves the role as it is: a family that publishes a role
+    reports the role it publishes beside an ``UNKNOWN`` state, and a family that publishes none
+    reads ``None``.
+
+    *Ambiguous object* (``docs/archetypes/README.md``, "Ambiguous object"): of the record's
+    fields only *state* has a cannot-tell value, ``UNKNOWN``, so an uplink whose state is
+    ambiguous is reported with *state* ``UNKNOWN``, and *carrying_traffic* as the family
+    publishes it. *transport* ``None`` means "it has none" and the address fields' empty values
+    mean "not reported", so neither says "not known": where the ambiguous part is *transport*,
+    an address field or the uplink's name, the read raises (``NotSupportedError``, naming the
+    uplink). The uplink reads name no uplink they leave out, so an ambiguous uplink is
+    reported or named in a raise, never left out.
 
     *name* is the uplink name (``testprotocols.wan_uplinks``). *transport* is the family's
     transport label or colour, ``None`` where it has none; it is readable, never a key: two
@@ -1160,7 +1175,11 @@ class UplinkSelectionSettings:
     uplink-selection rule steers elsewhere only while ``load_balancing_enabled`` is not
     ``True``; with load balancing on, default-routed traffic is shared and the primary keeps
     its designation. ``""`` means the family holds no primary; a driver never names one by
-    position or by inference from a cost or priority.
+    position or by inference from a cost or priority. A designation is a setting the family
+    documents as the default or primary uplink; a cost, priority, weight or position is not
+    one ("Nothing picked"). A family that holds no such setting reads ``""`` (``None`` after
+    the period) on every unit, accepts ``set_default_uplink(None)`` as a write that changes
+    nothing, and refuses a named uplink (``NotSupportedError``, nothing sent).
 
     ``load_balancing_enabled`` has one definition: default-routed internet traffic is shared
     across more than one uplink. ``None`` where the family publishes no such setting; a

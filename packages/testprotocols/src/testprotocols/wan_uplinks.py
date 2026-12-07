@@ -37,13 +37,22 @@ class WanUplinks(Protocol):
 
         Each record's ``name`` is the uplink name (``testprotocols.wan_uplinks``): this read
         defines it.
+
+        The read comes under "Ambiguous object" (``docs/archetypes/README.md``;
+        ``UplinkStatus``): an uplink whose state is ambiguous is reported with *state*
+        ``UNKNOWN``, and *carrying_traffic* as the family publishes it (two of the product's
+        own indicators for the uplink that disagree are such a state); where the ambiguous
+        part is *transport*, an address field or the uplink's name, the read raises
+        (``NotSupportedError``, naming the uplink). It names no uplink it leaves out, so an
+        ambiguous uplink is reported or named in a raise, never left out.
         """
         ...
 
     def get_uplink(self, name: str) -> UplinkStatus:
         """Return the status of the named uplink (e.g. ``"wan1"``).
 
-        *name* is the uplink name (``testprotocols.wan_uplinks``).
+        *name* is the uplink name (``testprotocols.wan_uplinks``). The record is the one
+        ``get_uplinks`` reports for it, under "Ambiguous object" as there.
 
         Raises KeyError if no uplink with that name exists.
         """

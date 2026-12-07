@@ -643,6 +643,18 @@ their tags and PR history.
   the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
   exclusion members' mark in both members.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **model and protocol members** `testprotocols.models.sdwan_appliance:UplinkState`,
+  `UplinkStatus`, `testprotocols.wan_uplinks:WanUplinks.get_uplinks`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink`,
+  `set_default_uplink` — the uplink reads come under "Ambiguous object" and the undesignated
+  default gets its write, effective at once: a driver reads disagreeing indicators as
+  `UNKNOWN`, reports an uplink whose state is ambiguous instead of failing the read, raises
+  naming an uplink ambiguous in another field, never leaves an ambiguous uplink out, and
+  implements `set_default_uplink(None)` as a no-op where its family holds no designation.
+  The signatures are unchanged. Migration: map disagreeing indicators to `UNKNOWN` with the
+  basis they share, raise `NotSupportedError` naming the uplink for any other ambiguity, and
+  on a family without a designation read `""`, accept `None` and refuse a name per value.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
 
 #### Added
 
@@ -1582,6 +1594,15 @@ their tags and PR history.
   refused per value, naming the rule. Migration: read and write exclusions through
   `SiteToSiteVpn`; give each steering rule a position the request determines.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — `UNKNOWN` also
+  covers an uplink whose own indicators disagree; an uplink whose state is ambiguous is reported
+  with `UNKNOWN`, and one ambiguous in another field makes `get_uplinks` raise naming it.
+  Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink` — on a
+  family that holds no designation, `None` writes nothing and a named uplink is refused per
+  value. Migration: pass `None` there.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
 
 #### Deprecated
 
@@ -2015,6 +2036,10 @@ their tags and PR history.
   internet by; a reader of exits passes `form="current"`, and a caller that passes no argument
   passes `form="current"` before the flip (the type checker reports the call until then).
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+- **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — a test treats
+  `UNKNOWN` as "cannot tell": a test that needs a state requires it. A test that sets a default
+  uplink on a family without a designation is refused; it passes `None` for no designation.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
 
 ### testoperations
 
