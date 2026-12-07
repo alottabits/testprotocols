@@ -273,12 +273,14 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Seven named rules every driver of a capability follows, beside the properties
+Twelve named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
-proposal's rules i to iv, and "Read and write reach", "Unrecognised word" and
+proposal's rules i to iv; "Read and write reach", "Unrecognised word" and
 "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
-of 2026-12-06 that "Unrecognised word" names). A member's docstring cites a rule by its name
+of 2026-12-06 that "Unrecognised word" names); and "Reads back", "Matched by
+key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
+maintainer's decisions of 2026-12-07). A member's docstring cites a rule by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
@@ -343,8 +345,10 @@ Design delta (2026-12-03) (e) measured.
   parameters. A write changes only the parameters its read reports; every
   other parameter of the object keeps the value it holds: the driver
   updates in place, and where the family can only recreate an object, the
-  driver carries the other values across or refuses the write. A change
-  outside the read's reach could not be confirmed by the read.
+  driver carries the other values across or refuses the write. A new
+  object the write creates takes the device's own default for every
+  parameter the read does not report. A change outside the read's reach
+  could not be confirmed by the read.
 
   A parameter the record has no field for is one of two kinds. A
   *neutral* parameter does not change what the reported fields mean (a
@@ -352,7 +356,7 @@ Design delta (2026-12-03) (e) measured.
   the parameter. A *meaning-changing* parameter would make the reported
   fields state something the device does not do (a further match
   condition on a rule, a narrower view on a community): the object cannot
-  be reported truthfully, so the read leaves it out, the write leaves it
+  be reported truthfully, so the read leaves it out, every write leaves it
   alone, and a write that would have to overwrite or remove it is refused
   per value (`NotSupportedError`) before any write, naming the object.
 
@@ -372,6 +376,27 @@ Design delta (2026-12-03) (e) measured.
   maintainer's decision of 2026-12-05, recorded in the Design delta of that
   date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
   body of PR #115.
+- **Reads back.** A write never accepts a value it cannot make read back:
+  such a value is refused per value ("Per-value refusal"), never dropped,
+  rounded or substituted. Nor does it set anything its paired read does
+  not report: an existing value is carried, and a new object takes the
+  device's own default there ("Read and write reach").
+- **Matched by key.** In a list write, requested entries are paired with
+  held ones by the record's key fields (proposal question 12, "Identity"),
+  never by position or by a name that is not part of the key. An object
+  the read leaves out ("Read and write reach") still counts for placement:
+  where the position of a requested entry relative to it is not
+  determined by the request, the write is refused per value, naming the
+  object.
+- **Ambiguous object.** One object the record cannot state does not fail
+  the whole read. Where the record can say "not known" for the ambiguous
+  part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
+  is reported with that value: `NatRules.get_uplink_translation` lists an
+  uplink whose state is `UNKNOWN` or `None`. Only where the object's key
+  cannot be stated, or the only value available would be false, is the
+  object not reported: it is left out where its member's docstring says
+  so and the caller can see it was left out ("Read and write reach";
+  proposal question 12, "Partial reads"), and otherwise the read raises.
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does
@@ -391,13 +416,13 @@ Design delta (2026-12-03) (e) measured.
   clause on an enum that has no `UNKNOWN` member is the maintainer's
   decision of 2026-12-06, recorded in the body of PR #116.
 - **Nothing derived.** A field holds the figure the device publishes for
-  that meaning. The driver does not sum, subtract, scale or substitute
-  figures of another meaning to fill it (a queue's total from the counters
-  of classes with a different scope; a rate from a counter and an assumed
-  interval; a coverage the device does not state), unless the family's
-  documentation states the relation, which the driver then cites. Where the
-  device publishes no figure, the field is `None` where the record gives
-  `None` that meaning; otherwise the value or the member is refused
+  that meaning. The driver does not sum, subtract, average, scale or
+  substitute figures of another meaning to fill it (a queue's total from
+  the counters of classes with a different scope; a rate from a counter
+  and an assumed interval; a coverage the device does not state), unless
+  the family's documentation states the relation, which the driver then
+  cites. Where the device publishes no figure, the field is `None` where
+  the record gives `None` that meaning; otherwise the value or the member is refused
   ("Per-value refusal"). For a tag the family does not state, the field
   carries the member that says so (`UNSTATED`). It is never `0`, an empty
   string or a guess. A refusal made for want of evidence, where the family
@@ -410,6 +435,19 @@ Design delta (2026-12-03) (e) measured.
   `docs/architecture/managed-router-protocol-design.md`;
   "`read_cpu_load(scope)`; the figure's window is a tag" in
   `docs/architecture/cpe-gateway-protocol-design.md`) and in PR #115.
+- **Nothing picked.** A driver never picks where the contract leaves
+  nothing to pick: no default derived from cost or priority where no
+  parameter designates one, no first match by position or table order.
+  A selector two held objects answer to is refused (proposal question 12,
+  "Identity"), and a figure is never combined from others ("Nothing
+  derived"). An interpretation a test needs is a `testoperations`
+  operation that names it.
+- **Named statistic.** A figure is reported only where a recorded source
+  names its statistic (an average, a maximum, the latest sample);
+  otherwise it is treated as a figure the device does not publish
+  ("Nothing derived"). The span tag states what is known of what the
+  figure covers, `UNSTATED` where the source does not say
+  (`ProbeState.figures_span`).
 
 ## What the archetype reviewer asks
 
@@ -557,10 +595,12 @@ verdicts of `docs/proposals/README.md`.
     folded back into the design.
 11. **Unambiguous members in the corpus.** Design question 12 applied to
     the reference implementations, with the driver-facing rules
-    "Unrecognised word" and "Nothing derived". A driver that fills a field
-    with a figure of another meaning, reports a real state for a word it
-    does not recognise, defaults a choice the contract made the caller's,
-    or returns a key that is not the device's own, is a condition. Where
+    "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
+    "Ambiguous object", "Nothing picked" and "Named statistic". A driver
+    that fills a field with a figure of another meaning, reports a real
+    state for a word it does not recognise, defaults a choice the contract
+    made the caller's, picks where the contract leaves nothing to pick, or
+    returns a key that is not the device's own, is a condition. Where
     two reference drivers fill one member with different meanings, the
     member is split or tagged in the design, and the finding is folded
     back.
