@@ -80,7 +80,52 @@ class SiteToSiteVpn(Protocol):
         unreported parameters keep their values (``docs/archetypes/README.md``, "Read and
         write reach"). The administrative state of the overlay's tunnel is this write's: on a
         family where the tunnel is also a routed interface, ``RoutedInterfaces.set_interface``
-        refuses an ``enabled`` that differs from it.
+        refuses an ``enabled`` that differs from it. The sentence that removes an absent
+        reported object holds for ``hubs``; the subnets follow the paragraphs below.
+
+        ``subnets`` lists the local subnets the family can advertise into the overlay, each with
+        whether it is advertised. The read reports every such subnet, advertised or not. The
+        write sets the flag of each; it neither creates nor removes a subnet: a subnet is local
+        through the member that owns the local network (``ApplianceVlans``,
+        ``RoutedInterfaces``, ``StaticRoutes``). The local subnets are the prefixes those
+        members' reads report on the unit that the family can advertise into the overlay (the
+        driver's docstring states which, with its source); on a router that is every such
+        prefix ``RoutedInterfaces`` and ``StaticRoutes`` report, never a subset the driver
+        picks, so the set is the same on every driver of the family. An omitted subnet is
+        refused per value (proposal question 12, "Omission"), and so is a requested subnet the
+        read does not report (``NotSupportedError``, naming the subnet), before any write. To
+        stop advertising a subnet, list it with ``advertise=False``. A requested subnet the read
+        does not report is a per-value refusal and not a ``KeyError``: it is an entry of a list
+        write that the write cannot make read back (the write never creates a subnet), not a
+        selector naming an absent object.
+
+        On a family whose overlay advertises from a prefix list of the device's own, a subnet's
+        flag is that list's evaluation of the subnet's exact prefix: ``True`` where the list
+        admits it, ``False`` otherwise. The write sets ``True`` by adding an admitting entry for
+        the exact prefix and ``False`` by removing the admitting entry for it; it removes, moves
+        or rewrites no other entry. Where the flag would not read back, the write is refused per
+        value, naming the entry that prevents it: ``True`` where a refusing entry for the exact
+        prefix is held, or where an entry for another prefix decides the subnet's prefix before
+        the added entry would; ``False`` where another entry would still admit the prefix once
+        the subnet's own entry is removed. On a list evaluated in order, the admitting entry is
+        added after every held entry (the next position the family numbers), and a family with
+        no free position there refuses per value; a family whose entries are not ordered (one
+        object per advertised prefix) places none. An entry for a prefix that is not a local
+        subnet (an aggregate, a prefix no local network holds) is not reported and is left
+        alone. These sentences apply "Reads back" and "Matched by key"
+        (``docs/archetypes/README.md``): each refusal is where the flag would not read back, and
+        the unreported entries count for the added entry's position.
+
+        Where the object the overlay's advertisement reads is also written by
+        ``Bgp.set_bgp_config`` (``BgpConfig.advertised_networks``), the two members share one
+        device list (proposal question 12, "One device list"). ``set_bgp_config`` owns that
+        object, since its record states the whole list: ``set_vpn_config`` refuses per value a
+        flag change that would change what ``get_bgp_config`` reports (``NotSupportedError``,
+        naming the object and ``Bgp.set_bgp_config``), and its read still reports the flags.
+        Each router driver states, with its source, whether its family's overlay advertisement
+        and BGP networks are one object; until it has, its ``set_vpn_config`` refuses per value
+        every flag change on a family that advertises from a prefix list and composes ``Bgp``.
+        A family that advertises local subnets in neither form refuses the subnet part.
 
         Reading the configuration back (``get_vpn_config``) reports no hubs for any role but
         ``VpnRole.SPOKE``, whatever hubs were written.

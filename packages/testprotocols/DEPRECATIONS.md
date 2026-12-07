@@ -163,6 +163,7 @@ The design records behind the current rows are in
 | `SdwanPolicyManager.get_default_uplink` return `str` (`""`: no primary) | `str \| None` (announced narrowing) | member | next release | next release + 6 months |
 | `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default `None`) | `ports` required, `PortScope \| list[str]` (narrows; at removal the default goes) | parameter | next release | next release + 6 months |
 | `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` | `get_vpn_session_metrics` (per session, on the peer record's key; the caller selects by key) | member | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` | `advertise` passed; at removal the field is required | field | next release | next release + 6 months |
 
 **testoperations**
 

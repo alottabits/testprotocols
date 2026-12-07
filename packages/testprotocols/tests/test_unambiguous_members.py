@@ -1417,3 +1417,63 @@ def test_addendum_p2_session_read_and_join() -> None:
         "*One grain per family.*",
     ):
         assert fragment in module, fragment
+
+
+# --- addendum P3: the subnet list states the advertisement of local subnets ---
+
+
+def test_addendum_p3_set_vpn_config_subnet_sentences() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    doc = _doc(SiteToSiteVpn.set_vpn_config)
+    for fragment in (
+        "``subnets`` lists the local subnets the family can advertise into the overlay, each"
+        " with whether it is advertised. The read reports every such subnet, advertised or not."
+        " The write sets the flag of each; it neither creates nor removes a subnet: a subnet is"
+        " local through the member that owns the local network (``ApplianceVlans``,"
+        " ``RoutedInterfaces``, ``StaticRoutes``).",
+        "on a router that is every such prefix ``RoutedInterfaces`` and ``StaticRoutes`` report,"
+        " never a subset the driver picks, so the set is the same on every driver of the family",
+        'An omitted subnet is refused per value (proposal question 12, "Omission"), and so is'
+        " a requested subnet the read does not report (``NotSupportedError``, naming the"
+        " subnet), before any write. To stop advertising a subnet, list it with"
+        " ``advertise=False``.",
+        "a subnet's flag is that list's evaluation of the subnet's exact prefix: ``True`` where"
+        " the list admits it, ``False`` otherwise",
+        "it removes, moves or rewrites no other entry",
+        "On a list evaluated in order, the admitting entry is added after every held entry (the"
+        " next position the family numbers), and a family with no free position there refuses"
+        " per value",
+        "An entry for a prefix that is not a local subnet (an aggregate, a prefix no local"
+        " network holds) is not reported and is left alone.",
+        "``set_bgp_config`` owns that object, since its record states the whole list:"
+        " ``set_vpn_config`` refuses per value a flag change that would change what"
+        " ``get_bgp_config`` reports (``NotSupportedError``, naming the object and"
+        " ``Bgp.set_bgp_config``), and its read still reports the flags.",
+        "A requested subnet the read does not report is a per-value refusal and not a ``KeyError``",
+        "its ``set_vpn_config`` refuses per value every flag change on a family that advertises"
+        " from a prefix list and composes ``Bgp``",
+        "The sentence that removes an absent reported object holds for ``hubs``",
+    ):
+        assert fragment in doc, fragment
+
+
+def test_addendum_p3_config_and_subnet_records() -> None:
+    from testprotocols.models.sdwan_appliance import SiteToSiteVpnConfig, VpnSubnet
+
+    config = _doc(SiteToSiteVpnConfig)
+    for fragment in (
+        "``subnets`` lists the local subnets the family can advertise into the overlay, each"
+        " with whether it is advertised",
+        "The read reports every such subnet, advertised or not",
+        "``SiteToSiteVpn.set_vpn_config``",
+    ):
+        assert fragment in config, fragment
+    assert _fields(VpnSubnet) == [("subnet", "str", M), ("advertise", "bool", True)]
+    subnet = _doc(VpnSubnet)
+    assert (
+        "Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At"
+        " removal the field is required. Removal not before the first release 6 months after"
+        " the release that deprecates it." in subnet
+    )
+    assert "``advertise=False`` is the only withdrawal" in subnet

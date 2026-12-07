@@ -3,8 +3,9 @@
 Two families share this module because both edit the site-to-site VPN
 configuration through its paired read and write (``SiteToSiteVpn.get_vpn_config``
 / ``set_vpn_config``; ``docs/archetypes/README.md``, "Read and write reach"):
-``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a subnet
-absent from the record that the read reports is removed. The two families:
+``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and for the
+subnets a request lists every subnet the read reports and states each one's
+advertisement; the write never creates or removes a subnet. The two families:
 
 - **Client homing** (``home_client`` / ``realize`` / ``verify_home``): homing a
   client to a location = define the client's fixed LAN VLAN on that location's
@@ -110,21 +111,27 @@ def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
 def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* is advertised (or not), leaving role/hubs intact.
 
-    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a subnet
-    absent from the record that the read reports is removed
-    (``docs/archetypes/README.md``, "Read and write reach"), so this filters the
-    subnet out and re-adds it with the desired flag — idempotent either way.
-
-    Withdrawing **drops** the subnet's entry: the homing callers remove the
-    subnet's VLAN definition in the same operation, so the subnet is no longer
-    local and an entry for it has nothing to describe. For a subnet that stays
-    local after the withdrawal, use the public :func:`set_subnet_advertised`,
-    which keeps the entry with the flag off. Subnets match by exact string
-    equality.
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a request
+    lists every subnet the read reports and states each one's advertisement; the
+    write never creates or removes a subnet (``docs/archetypes/README.md``, "Read
+    and write reach"). So this withdraws a subnet by writing its entry with
+    ``advertise=False``, and writes nothing where the read does not report it; it
+    advertises one by setting the flag of the entry the read reports, a subnet the
+    read does not report being passed as requested so that the driver's refusal
+    reaches the caller. In the configuration it writes, it never drops or appends an entry
+    the read reports: every reported entry is passed back, in its position. The homing
+    callers withdraw while the subnet is still local, before they delete its VLAN.
+    Subnets match by exact string equality.
     """
     cfg = vpn.get_vpn_config()
-    subnets = [s for s in cfg.subnets if s.subnet != subnet]
-    if advertise:
+    reported = any(s.subnet == subnet for s in cfg.subnets)
+    if not advertise and not reported:
+        return
+    subnets = [
+        VpnSubnet(subnet=s.subnet, advertise=advertise) if s.subnet == subnet else s
+        for s in cfg.subnets
+    ]
+    if not reported:
         subnets.append(VpnSubnet(subnet=subnet, advertise=True))
     vpn.set_vpn_config(SiteToSiteVpnConfig(role=cfg.role, hubs=cfg.hubs, subnets=subnets))
 
@@ -132,15 +139,16 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
 def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* carries *advertise*; all else preserved.
 
-    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a
-    subnet absent from the record that the read reports is removed
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports
     (``docs/archetypes/README.md``, "Read and write reach"), so this reads the
     configuration, changes exactly one thing and writes the record back:
 
     - an entry for *subnet* that already exists keeps its position and takes
       the requested flag;
-    - an absent entry is appended with ``advertise=True`` when advertising,
-      and left absent when withdrawing;
+    - a subnet the read does not report is not local, so advertising it is
+      refused by the write (the driver's ``NotSupportedError`` reaches the
+      caller: the subnet is passed as requested), and withdrawing it writes
+      nothing;
     - the role and the hubs pass through unchanged.
 
     Subnets match by exact string equality — the same rule
@@ -152,10 +160,8 @@ def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> N
     changes nothing is still a push. Idempotent. Assertion-free; raises only on
     operational failure.
 
-    Sibling of the private :func:`_set_advertise`, which drops the entry on
-    withdraw because its callers delete the subnet's VLAN in the same
-    operation; this one keeps the entry with the flag off, for a subnet that
-    stays local — a static route's, or a VLAN's that is not being removed.
+    Sibling of the private :func:`_set_advertise`, which the homing operations
+    call; both keep a withdrawn subnet's entry with the flag off.
     """
     cfg = vpn.get_vpn_config()
     subnets = [
@@ -271,15 +277,20 @@ def home_client(
 ) -> None:
     """Home a client whose fixed LAN VLAN is *vlan* onto the target appliance.
 
-    Withdraw-before-define: if a previous appliance is given, remove the VLAN
-    definition and its advertisement there first, then define + advertise on the
-    target. Idempotent — re-homing to the same target updates the VLAN in place
+    Withdraw-before-define: if a previous appliance is given, withdraw the VLAN
+    there first, then define + advertise on the target. Withdraw-before-delete: the
+    advertisement is withdrawn while the subnet is still local, then the VLAN
+    definition is removed; withdrawal keeps the subnet's entry with
+    ``advertise=False``. An admitting entry an earlier delete-then-withdraw run left
+    behind is for a prefix that is no longer local, so the read does not report it and
+    these operations do not clean it; it is removed on the device. Idempotent —
+    re-homing to the same target updates the VLAN in place
     (``ApplianceVlans.set_vlan``) and re-advertises the subnet with no duplication.
     """
-    if previous_lan is not None:
-        _delete_if_present(previous_lan, vlan.vlan_id)
     if previous_vpn is not None:
         _set_advertise(previous_vpn, vlan.subnet, advertise=False)
+    if previous_lan is not None:
+        _delete_if_present(previous_lan, vlan.vlan_id)
     target_lan.set_vlan(vlan)
     _set_advertise(target_vpn, vlan.subnet, advertise=True)
 
@@ -298,15 +309,20 @@ def realize(
 ) -> None:
     """Apply a whole homing topology idempotently, enforcing single-definer.
 
-    For each assignment: withdraw the VLAN (definition + advertisement) from every
-    appliance that is NOT its target, then define + advertise on the target. Safe
-    to re-run; restore-to-default is this function with the default assignments.
+    For each assignment: withdraw the VLAN (advertisement + definition) from every
+    appliance that is NOT its target, then define + advertise on the target.
+    Withdraw-before-delete: the advertisement is withdrawn while the subnet is still
+    local, then the VLAN definition is removed; withdrawal keeps the subnet's entry
+    with ``advertise=False``. An admitting entry an earlier delete-then-withdraw run
+    left behind is for a prefix that is no longer local, so the read does not report
+    it and these operations do not clean it; it is removed on the device. Safe to
+    re-run; restore-to-default is this function with the default assignments.
     """
     for a in assignments:
         for ap in all_appliances:
             if ap is a.target:
                 continue
-            _delete_if_present(ap.lan, a.vlan.vlan_id)
             _set_advertise(ap.vpn, a.vlan.subnet, advertise=False)
+            _delete_if_present(ap.lan, a.vlan.vlan_id)
         a.target.lan.set_vlan(a.vlan)
         _set_advertise(a.target.vpn, a.vlan.subnet, advertise=True)

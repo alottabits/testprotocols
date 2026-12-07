@@ -784,7 +784,15 @@ class VpnHub:
 
 @dataclass
 class VpnSubnet:
-    """A local subnet and whether it participates in the overlay."""
+    """A local subnet and whether it is advertised into the overlay.
+
+    ``advertise=False`` is "not advertised" on every family; a request states each subnet's
+    flag, and ``advertise=False`` is the only withdrawal (``SiteToSiteVpn.set_vpn_config``).
+
+    Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At removal
+    the field is required. Removal not before the first release 6 months after the release that
+    deprecates it.
+    """
 
     subnet: str
     advertise: bool = True
@@ -798,8 +806,12 @@ class SiteToSiteVpnConfig:
     (``docs/archetypes/README.md``, "Read and write reach").
 
     ``hubs`` is only meaningful for ``VpnRole.SPOKE`` and is ordered by
-    priority. ``subnets`` lists the local subnets and whether each is
-    advertised into the overlay.
+    priority. ``subnets`` lists the local subnets the family can advertise into the overlay,
+    each with whether it is advertised. The read reports every such subnet, advertised or not;
+    the write sets each flag and neither creates nor removes a subnet, an omitted reported
+    subnet and an unreported requested one being refused per value
+    (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
+    with ``Bgp.set_bgp_config``).
     """
 
     role: VpnRole

@@ -604,6 +604,20 @@ their tags and PR history.
   refused. The signature is unchanged. Migration: a driver that combines sessions refuses it at
   once (`NotSupportedError`).
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the
+  subnet list states the advertisement of local subnets, effective at once: a driver reports
+  every local subnet it can advertise, refuses an omitted reported subnet and an unreported
+  requested one, applies the prefix-list sentences and, on a router family, the BGP sentence.
+  Old shape: an omitted subnet's fate was the driver's, and some drivers reported their prefix
+  list's entries; new shape: every local subnet the family can advertise is reported with its
+  flag, the write sets the flags and never creates or removes a subnet, an omission or an
+  unreported subnet is refused per value (`NotSupportedError`) before any write, and on a
+  prefix-list family the flag is the list's evaluation of the exact prefix. The signature is
+  unchanged. Migration: report the local subnets with their flags, refuse the two cases per
+  value, write a flag by the one admitting entry for the exact prefix on a prefix-list family,
+  and refuse every flag change on a prefix-list family that composes `Bgp` until the driver
+  states, with its source, whether the overlay's object is `BgpConfig.advertised_networks`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 
 #### Added
 
@@ -1508,6 +1522,13 @@ their tags and PR history.
   owe is under *Breaking for driver authors*. Migration: a driver that passed
   `StpMode.UNKNOWN` to the device raises `ValueError` before any write.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #118.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `SiteToSiteVpnConfig.subnets` — the list states the advertisement of local subnets: an omitted
+  reported subnet and a requested subnet the read does not report are refused per value, a subnet
+  is withdrawn with `advertise=False`, and on a prefix-list family the flag is the list's
+  evaluation of the exact prefix. Migration: list every reported subnet; withdraw with
+  `advertise=False`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 
 #### Deprecated
 
@@ -1752,6 +1773,13 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` —
+  deprecated. Replacement: `advertise` passed; at removal the field is required. Every request
+  states each subnet's flag, and `advertise=False` is the only withdrawal, so the default is a
+  caller's choice made silently. No run-time warning. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -1903,6 +1931,12 @@ their tags and PR history.
   requires the same `figures_span` on both.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — a test
+  that withdrew a subnet by omitting it lists it with `advertise=False`; a test that advertised
+  a prefix no local network holds through `subnets` is refused (the device's own
+  advertised-prefix list is not modelled); a caller that builds `VpnSubnet(subnet)` passes
+  `advertise=` explicitly.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 
 ### testoperations
 
@@ -1971,10 +2005,20 @@ their tags and PR history.
   the helper behind `home_client` — they rest on "Read and write reach"
   (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
   `SiteToSiteVpn` contract)": `set_vpn_config` writes the fields `get_vpn_config` reports,
-  and a subnet absent from the record that the read reports is removed. `home_client` says
+  and a request lists every subnet the read reports and states each one's advertisement; the
+  write never creates or removes a subnet. `home_client` says
   that re-homing to the same target updates the VLAN in place (`ApplianceVlans.set_vlan`),
   where it said "replaces the VLAN". The behaviour holds. Text only.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **operation** `testoperations.homing:home_client`, `realize` — on an appliance that is not
+  the target the advertisement is withdrawn before the VLAN is deleted, and withdrawal keeps
+  the subnet's entry with `advertise=False`. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **operation** `testoperations.homing:set_subnet_advertised` — advertising a subnet the read
+  does not report raises the driver's `NotSupportedError`, where the entry was appended.
+  Migration: define the subnet first.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 
 #### Deprecated
 
@@ -2033,6 +2077,10 @@ their tags and PR history.
   gateways included, reads `details.peers` and judges the records itself; `peers_reachable`
   judges the site peers, and a record whose kind the driver cannot tell counts against it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+- **operation** `testoperations.homing:set_subnet_advertised` — a caller that advertised a
+  subnet not yet local defines it first (the member that owns the local network), then
+  advertises it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 
 ## [0.13.0] — 2026-10-15
 
