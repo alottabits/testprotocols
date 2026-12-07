@@ -5,7 +5,7 @@
 | Date | 2026-12-07 |
 | Use case | `pre-release-sweep` — give an explicit member, field, tag or sentence to each reading the reference drivers had to make while implementing the unambiguous-members proposal, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -838,9 +838,10 @@ family. The data-policy family holds a colour list as a steering action, which i
 `UplinkClass` over the colours its `UplinkStatus.transport` reads; whether the NAT action
 combines with a colour list in one sequence, and which transport a sequence with the NAT action
 and no colour action leaves by, are device checks (Device checks, 3). Until they are recorded,
-that family refuses `UplinkClass` and `DEVICE_CHOICE` per value, so a new released entry is
-refused per value there too, and its current-form read raises ("Ambiguous object") on an
-exclusion whose exit it cannot state. On the
+no new exclusion is written on that family: it refuses `UplinkClass`, `DEVICE_CHOICE` and a named
+uplink per value (the source states no exit form for a NAT sequence, so no form is one its source
+states), a new released entry is refused per value too, and its current-form read raises
+("Ambiguous object") on an exclusion whose exit it cannot state. On the
 3 families whose exclusion is a rule of the steering list, a write whose position relative to the
 steering rules the request does not determine is refused (*One device list*). An exclusion whose
 exit holds backup or failure paths, another wildcard or a mix of a direct and an overlay path
@@ -878,7 +879,8 @@ Policies Configuration Guide, Cisco IOS XE Catalyst SD-WAN Release 17.x, Cisco,
 <https://www.cisco.com/c/en/us/td/docs/routers/sdwan/configuration/policies/ios-xe-17/policies-book-xe/centralized-policy.html>,
 read 2026-12-07; the colour is what the family's `UplinkStatus.transport` carries (UM-P3's
 evidence); the page does not say whether the NAT action combines with a local-TLOC list in one
-sequence, or which transport a NAT sequence without one leaves by: device checks).
+sequence, or which transport a NAT sequence without one leaves by: device checks; the page states
+no exit form for a NAT sequence, so no exit form is written there until they are recorded).
 
 **Migration**: old shape — the exit was the driver's pick; new shape — each exclusion names its
 exit, names its class of uplinks, or asks for the device's choice. *Added*: `VpnExclusion`,
@@ -1465,7 +1467,12 @@ that removes an inbound registration's contact; its one unregister action is out
 `PJSIPUnregister`, "Unregister an outbound registration." ("PJSIPUnregister", Asterisk
 documentation, Asterisk project,
 <https://docs.asterisk.org/Latest_API/API_Documentation/AMI_Actions/PJSIPUnregister/>, branch 23,
-read 2026-12-07), so `remove_registration` is refused there; the registered contacts are read by
+read 2026-12-07), so `remove_registration` is refused there. Pages searched: the AMI action index
+and its PJSIP actions, the `PJSIPUnregister` page and the res_pjsip module's configuration page
+(Asterisk documentation, Asterisk project, branch 23, read 2026-12-07). The REST interface also
+documents `DELETE /asterisk/config/dynamic/{configClass}/{objectType}/{id}`, "Delete a dynamic
+configuration object" (Asterisk REST API, docs.asterisk.org, read 2026-12-07), and does not state
+whether that reaches a registered contact: an open fact (Vendor facts to confirm). The registered contacts are read by
 `PJSIPShowContacts`, "Lists PJSIP Contacts." ("PJSIPShowContacts", Asterisk documentation,
 Asterisk project,
 <https://docs.asterisk.org/Latest_API/API_Documentation/AMI_Actions/PJSIPShowContacts/>, branch
@@ -1495,7 +1502,11 @@ drivers merged them or took one. Migration: a test names each entry by its key."
 *destination* refuses the call. Migration: none." "**member**
 `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — writes the group
 `(group.interface, group.group_id)` and leaves a group of that id on another interface alone,
-where it wrote the group `group.group_id`. Migration: set `interface` to the group's own."
+where it wrote the group `group.group_id`. Migration: set `interface` to the group's own." "**member**
+`testprotocols.sip_server:SipServer.remove_endpoint` — during the period, on a family that holds
+no removal of an inbound registration (the PBX), a call whose name answers only to a
+registration is refused per value, where elsewhere it removes the registration and warns.
+Migration: none; `remove_registration` is refused there too."
 *Breaking for driver authors*: the refusals and
 exception classes above; the added parameters, keywords and field; the three amended signatures
 (unreleased). *Consumer action*: a test that relied on a driver's pick between two same-named
@@ -3158,7 +3169,9 @@ family with its source, and not guessed; until it is made, the driver acts as st
    should carry the transport group, where its evidence names no transport word (P4's evidence);
    for the data-policy family, whether the NAT action combines with a colour list in one
    sequence, and which transport a sequence with the NAT action and no colour action leaves by
-   (whether it is the device's own selection, its `DEVICE_CHOICE` form). Until then the driver
+   (whether it is the device's own selection, its `DEVICE_CHOICE` form); until both are recorded
+   that family writes no new exclusion, a named uplink, a class and `DEVICE_CHOICE` all refused
+   per value. Until then the driver
    writes only the exit form its source states and refuses the others per value, and its
    current-form read raises naming an exclusion whose exit it cannot state ("Ambiguous object").
 4. **P11**: for each family, the shaping priority levels it holds, whether a rule can itself be
@@ -3208,6 +3221,7 @@ for the fact; the facts the evidence cites with a source are settled there.
 | P4 | That a business policy's link steering applies to the direct breakout, on the family the evidence names | The current business-policy documentation | as Device checks, 3 |
 | P4 | Which uplink carries an excluded flow on the family whose exclusions name none | A device check | as Device checks, 3 |
 | P4 | Whether the NAT action combines with a colour list in one sequence, and which transport a sequence with the NAT action and no colour action leaves by, on the family whose exclusion is a data-policy sequence | A device check | `UplinkClass` and `DEVICE_CHOICE` refused per value; the current-form read raises on an exit it cannot state (Device checks, 3) |
+| P7 | Whether the PBX family's REST deletion of a dynamic configuration object reaches a registered contact | The family's driver, with its source, before it refuses `remove_registration` | `remove_registration` refused per value (safe either way) |
 | P7 | How a user account is removed on the proxy/registrar family whose documentation read names no command, and on the PBX family | Each family's account or endpoint documentation, or the family's driver with its source | `remove_endpoint` keeps the account removal its released driver performs; the driver records the command with its source |
 | P4 | Whether the transport group a business policy steers by is the label the family's `UplinkStatus.transport` reads | A device check: the status read beside a policy's transport group | the class exit refused per value and raised on in the read (P4) |
 | P9 | The printed words of label-switched and multicast routes of the two families the evidence names | A route-table capture per family | read `UNKNOWN` and listed (Device checks, 6) |
@@ -3252,3 +3266,30 @@ Every item above is revised in place.
 | N10 (P2) | Open point 2 names the consequence of `DEVICE_WINDOW` with lengths that differ per figure. | Open points 2 |
 | N11 (P6) | The register row of `Router.get_active_wan_interface` says that the removal also waits on a role read for the router twin. | P6 Migration |
 | N12 (P10) | `ALLOW` reads "not blocked by the URL list or by a category". | P10 Proposed design |
+
+## Round 2 — notes of the status refresh
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P7) | The PBX refusal is kept; the pages searched are named, and the REST interface's deletion of a dynamic configuration object is recorded as an open fact, confirmed by the family's driver with its source before it refuses `remove_registration`; the interim is the refusal. | P7 Neutrality evidence; Vendor facts to confirm |
+| N2 (P7) | The `remove_endpoint` narrowing on the PBX family is a *Changed* line beside `set_group` and `delete_route`. | P7 Migration |
+| N3 (P4) | The data-policy family's interim is stated in one place: until device checks 3 are recorded no new exclusion is written there, a named uplink refused too, since the source states no exit form for a NAT sequence. | P4 Affected, Neutrality evidence; Device checks 3 |
+
+## Outcome
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-07 | the item's device check 1; its vendor facts to confirm; the `GAPS.md` entry for the dual-stack units `get_vpn_peers` refuses |
+| P2 | accepted | 2026-12-07 | the item's device check 2; its vendor facts to confirm; the companion reference implementations of the session read |
+| P3 | accepted | 2026-12-07 | its vendor facts to confirm; each family's subnet-advertisement form, with its source, for the three families not recorded |
+| P4 | accepted | 2026-12-07 | the item's device check 3; its vendor facts to confirm; the `GAPS.md` entry for the exclusion exits the record does not state |
+| P5 | accepted | 2026-12-07 | none |
+| P6 | accepted | 2026-12-07 | none |
+| P7 | accepted | 2026-12-07 | its vendor facts to confirm; the `GAPS.md` entry for a static-route read on the archetypes that compose `IpRouting` |
+| P8 | accepted | 2026-12-07 | none |
+| P9 | accepted | 2026-12-07 | the item's device check 6; its vendor facts to confirm |
+| P10 | accepted | 2026-12-07 | the item's device check 5, its business-policy check first; its vendor facts to confirm; the companion reference implementations of the URL pattern pair |
+| P11 | accepted | 2026-12-07 | the item's device check 4; its vendor facts to confirm |
+| P12 | accepted | 2026-12-07 | the item's device check 7; its vendor facts to confirm; the dated note in the `SPLITS.md` entry of UM-P1 |
+| P13 | accepted | 2026-12-07 | its vendor facts to confirm |
+| P14 | accepted | 2026-12-07 | none |
