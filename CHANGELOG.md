@@ -715,6 +715,21 @@ their tags and PR history.
   Migration: every implementer of `get_group` adds the parameter and implements the period
   behaviour; `set_group` matches by the full key.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group(name, *, group_id)`,
+  `LinkAggregation.set_group`, `testprotocols.models:LinkAggregationGroup.group_id` — the
+  aggregation group is keyed by the device's own identifier, `group_id`, which the read fills
+  on every record. The period signature is `remove_group(self, name: str | None = None, *,
+  group_id: str | None = None)`: of the released positional `name` and the keyword
+  `group_id` exactly one is given (`ValueError` otherwise), and the driver warns
+  (`DeprecationWarning`, attributed to the caller's line) when `name` is used; nothing in
+  `testprotocols` warns. A given `group_id` selects the group on `set_group`; `group_id`
+  `None` is the released form, `name` selecting. Every `LinkAggregation` implementer fills
+  `group_id` and states its reading of `name` (the family's group identifier, or the group's
+  description where its released driver selected by description), with its source, and a driver
+  never chooses a number. At removal the member is `remove_group(*, group_id: str)`, so the
+  released first position never changes its meaning. Migration: add the keyword `group_id`,
+  fill the field, state the reading of `name` and implement the period behaviour.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Added
 
@@ -1301,6 +1316,15 @@ their tags and PR history.
   interface. Omissible for the period, required at removal. Migration: see *Breaking for driver
   authors* and *Deprecated*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **field** `testprotocols.models:LinkAggregationGroup.group_id` — `str | None`, keyword-only,
+  default `None`: the device's own identifier of the group, as the family writes it (a group
+  number, or the aggregate interface's name); the group's key. The read fills it on every
+  record. Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(group_id)` — the
+  keyword that names the group by its identifier; keyword-only, during the period and after it.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Changed
 
@@ -1514,19 +1538,24 @@ their tags and PR history.
   with `RELAY`; a driver raises `ValueError` for an empty list before any write. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
-- **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
-  name, addressing the group that carries it, else a new one; where a family's groups carry no
-  description, the group's identifier; a name in the family's identifier form is also accepted
-  where the family has one, and how it is resolved differs among the reference drivers (the
-  proposal's Design delta (2026-12-03) (d)) (released: no meaning stated). Two exceptions: a
-  family whose plane holds no description for a group, and whose identifier the caller chooses,
-  refuses a name outside its identifier form per value; where the plane assigns the group id and
-  holds no name, a free name is neither refused nor kept, the group is created under the
-  assigned id and the driver states the loss. Migration: a driver that refused a free name
-  carries it as the group's description. Text the proposal
-  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
-  (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
-  family's identifier form; another name refused per value"), no proposal item id; PR #112.
+- **field** `testprotocols.models:LinkAggregationGroup.name` — during the deprecation period of
+  its released reading, the group's selector, as each family's released driver read it: the
+  family's group identifier, or the group's description where that driver selected by
+  description, the driver's docstring stating which with its source, and the read filling it the
+  same way; beside a given `group_id` it is written by that reading (a `name` other than
+  `group_id` refused per value where it is the identifier), and with `group_id` `None` it selects,
+  a group being created under `name` only where `name` is the identifier and the caller chooses
+  identifiers, under the assigned identifier where the plane assigns them, and refused per value
+  asking for `group_id` where `name` is a description (a driver never chooses a number); after
+  the period, the group's description only (`""` where the group holds none), and a family whose
+  groups hold no description reads `""` and refuses a non-empty one per value (released: no
+  meaning stated). This replaces the 0.14.0 text of the harmonisation proposal's Design delta
+  (2026-12-03) (d) ("a free name, kept as the group's description", a free name neither refused
+  nor kept where the plane assigns the id, the loss stated). Migration: a driver states its
+  reading of `name` with its source and fills `group_id`.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR
+  (Design delta (2026-12-03) (d)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #112, #118.
 - **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
   receives every message of the roles the family can map (all messages on a family with no
   selection per destination), and a family whose mappable roles do not cover every message it
@@ -1985,6 +2014,28 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` —
+  deprecated. Replacement: `group_id=`; at removal `name` goes and `group_id` is
+  keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning:
+  a positional call fails loudly. During the period a driver warns (`DeprecationWarning`) when
+  `name` is used. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector —
+  deprecated. Replacement: `group_id` selects; at removal `name` is the group's description
+  only (`""` where the group holds none). During the period `name` keeps its released reading,
+  which each driver states. No run-time warning. Earliest removal: the first release 6 months
+  after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as
+  "the group `name` selects" — deprecated. Replacement: a named `group_id`; at removal `None`
+  only creates a group where the plane assigns identifiers, and is refused per value elsewhere.
+  No run-time warning. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2175,6 +2226,11 @@ their tags and PR history.
   and sets `interface` on a group it writes; a consumer that runs with warnings as errors
   migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
   period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group` — a test
+  that removes an aggregation group passes its identifier as the keyword `group_id=`, during the
+  period and after it (the positional `name` is kept only for the period); a test that writes a
+  group names it by `group_id`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 ### testoperations

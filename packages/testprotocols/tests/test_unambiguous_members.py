@@ -1955,3 +1955,73 @@ def test_addendum_p7_redundancy_group_rekeyed_by_interface() -> None:
     status_doc = _doc(GatewayRedundancy.get_group_status)
     assert "takes the full key" in status_doc and "Keyed as ``get_group``" in status_doc
     assert '"Matched by key"' in _doc(GatewayRedundancy)
+
+
+def test_addendum_p7_aggregation_group_keyed_by_the_device_identifier() -> None:
+    from testprotocols.link_aggregation import LinkAggregation
+    from testprotocols.models import AggregationMode
+    from testprotocols.models.switch import LinkAggregationGroup
+
+    fields = dataclasses.fields(LinkAggregationGroup)
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in fields] == [
+        ("name", "str", M, False),
+        ("member_ports", "list[str]", M, False),
+        ("mode", "AggregationMode", AggregationMode.LACP, False),
+        ("group_id", "str | None", None, True),
+    ]
+    released = LinkAggregationGroup("uplinks", ["1", "2"])
+    assert released.group_id is None
+    keyed = LinkAggregationGroup("uplinks", ["1", "2"], group_id="7")
+    assert keyed.group_id == "7"
+    with pytest.raises(TypeError):
+        LinkAggregationGroup("uplinks", ["1"], AggregationMode.LACP, "7")  # type: ignore[misc]  # group_id is keyword-only
+    doc = _doc(LinkAggregationGroup)
+    for fragment in (
+        "*group_id* is the device's own identifier of the group, as the family writes it (a group"
+        " number, or the aggregate interface's name); the read fills it on every record.",
+        "During the period *name* keeps its released reading, the group's selector, as each"
+        " family's released driver read it: the family's group identifier, or the group's"
+        " description where that driver selected by description; the driver's docstring states"
+        " which, with its source, and the read fills *name* the same way.",
+        "On a write, a given *group_id* selects the group: it is updated in place, or created"
+        " under that identifier where the family lets the caller choose identifiers; where the"
+        " plane assigns them, an identifier no group holds is refused per value.",
+        "where it is the identifier, a *name* other than *group_id* is refused per value; where"
+        " it is the description, it is written as the description",
+        "*group_id* ``None`` is the released form: *name* selects, the one group it names is"
+        " updated, two answering is refused per value",
+        "(a driver never chooses a number)",
+        'After the period *name* is the group\'s description only (``""`` where the group holds'
+        " none), *group_id* selects, and ``None`` creates a group only where the plane assigns"
+        " identifiers and is refused per value elsewhere.",
+        # addendum P11's sentence, which replaces the loss of the name
+        "After the period of *name*'s released reading, a family whose groups hold no"
+        ' description reads *name* ``""`` and refuses a non-empty one per value',
+        "Deprecated: *name* as the group's selector",
+        "Deprecated: *group_id* ``None`` on a write",
+    ):
+        assert fragment in doc, fragment
+    for gone in ("free name", "states the loss of the name", "the driver choosing its number"):
+        assert gone not in doc, gone
+
+    sig = inspect.signature(LinkAggregation.remove_group)
+    assert [(p.name, p.kind.name, p.default, p.annotation) for p in sig.parameters.values()][
+        1:
+    ] == [
+        ("name", "POSITIONAL_OR_KEYWORD", None, "str | None"),
+        ("group_id", "KEYWORD_ONLY", None, "str | None"),
+    ]
+    remove = _doc(LinkAggregation.remove_group)
+    for fragment in (
+        "exactly one is given (``ValueError`` otherwise), and the driver warns"
+        " (``DeprecationWarning``, attributed to the caller's line) when *name* is used",
+        "nothing in ``testprotocols`` warns",
+        "``remove_group(*, group_id: str)``",
+        "the released first position goes with *name* rather than change its meaning, so a"
+        " positional call fails loudly",
+        "Deprecated: *name*",
+    ):
+        assert fragment in remove, fragment
+    write = _doc(LinkAggregation.set_group)
+    assert "Write the group *group.group_id*" in write
+    assert '"Matched by key"' in write and '"Nothing picked"' in write

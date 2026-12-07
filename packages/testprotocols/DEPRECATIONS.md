@@ -170,6 +170,9 @@ The design records behind the current rows are in
 | `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` | none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection` without it, an SLA policy by `remove_sla_policy` | member | next release | next release + 6 months |
 | `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`, `bring_wan_up(label)` | `uplink`; at removal `uplink` becomes required and `label` goes | parameter | next release | next release + 6 months |
 | `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without `interface` | `interface`, the group's interface or `None` for a group that holds none; at removal `interface` becomes required | parameter | next release | next release + 6 months |
+| `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` | `group_id=`; at removal `name` goes and `group_id` is keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning | parameter | next release | next release + 6 months |
+| `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector | `group_id` selects; at removal `name` is the group's description only | field | next release | next release + 6 months |
+| `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as "the group `name` selects" | a named `group_id`; at removal `None` only creates a group where the plane assigns identifiers | field | next release | next release + 6 months |
 
 **testoperations**
 
