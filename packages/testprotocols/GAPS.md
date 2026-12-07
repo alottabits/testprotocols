@@ -2212,3 +2212,21 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A read of the host's static routes on `IpRouting` (or `RoutingRead` composed by these archetypes), each route with its destination and its gateway interface.
 - With the read in place, a re-key of `delete_route` by `(destination, gw_interface)` through rung 5, the released form kept for a period.
 **Cross-references:** `ip_routing.py` (`add_route`, `delete_route`), `routing_read.py` (`RoutingRead`), `devices/cpe.py`, `devices/client.py`, `devices/wan.py`.
+
+---
+
+## 2026-12-07 — one device list, the entries a list read leaves out, and own or shared configuration: the concerns to follow [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, "Out of scope" ("To follow, in a proposal of its own"). Three concerns the reference drivers met while implementing `docs/proposals/2026-12-05-unambiguous-members.md` are named gaps, to be proposed together; question 12 of `docs/proposals/README.md` (*One device list*, *Partial reads*) states what they must meet:
+- which members share one device list, and the position of an entry across them (a first-match list that holds the entries of several members, or a policy table that holds firewall rules and translation rules);
+- a read of the entries a list read leaves out, each with the reason it leaves it out;
+- whether a unit's configuration is its own or taken from a shared object, with the switch between the two.
+Until that proposal lands, a member the addendum adds or changes refuses where it cannot be right (`NotSupportedError`, naming the object, the list or the setting, before any write): a write that would move an entry it reports across an entry it does not report ("Matched by key", `docs/archetypes/README.md`), a read whose order is not the order the device evaluates, and a read that would leave entries out where the caller cannot see it (the addendum's P10, `ContentFiltering.get_url_patterns`). A unit whose configuration of that kind is taken from a shared object follows "Shared-object scope" (`docs/archetypes/README.md`). A released read that leaves entries out keeps its docstring's statement under "Read and write reach"; under question 12 that is a note on a released member, and the proposal to follow is its rung-5 correction.
+**Trigger to act:** the proposal to follow; it also takes the reasons an entry is left out as fields of the records (a disabled flag first), the maintainer's recorded plan after 0.14.0.
+**Out of scope right now because:** the members that meet these concerns are that proposal's; the addendum's items refuse where they cannot be right instead.
+**Design notes (when picked up):**
+- The shared lists the addendum records: exclusions and steering rules in one policy list on three appliance families (P4, the exclusion members' mark); the URL rules in the outbound firewall list on one family (P10, the URL members' mark); a prefix list the overlay advertisement and `BgpConfig.advertised_networks` may share (P3, `set_bgp_config` the owner).
+- The left-out entries the addendum's reads refuse on: `ContentFiltering.get_url_patterns` on a unit where it would leave an entry out (P10).
+- The switch between own and shared configuration, beside "Shared-object scope" (the 2026-12-04 cross-family meaning entry, this file).
+- An action per content category and a URL pattern behind a warning page the user may pass (P10, "Out of scope") follow with the read of left-out entries they depend on.
+**Cross-references:** `site_to_site_vpn.py` (`set_vpn_exclusions`, `set_vpn_config`), `sdwan_policy_manager.py` (`set_uplink_selection`), `content_filtering.py` (`get_url_patterns`, `set_url_patterns`), `l3_firewall.py`, `l7_firewall.py`, `bgp.py` (`set_bgp_config`); `docs/archetypes/README.md` ("Matched by key", "Shared-object scope", "Read and write reach"); the 2026-12-04 cross-family meaning entry (this file).
