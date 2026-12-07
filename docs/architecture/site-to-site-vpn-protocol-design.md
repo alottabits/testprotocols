@@ -186,3 +186,54 @@ figure refuses the member. `get_vpn_path_metrics`, per local uplink, is deprecat
 the period it is implemented only where the device itself publishes a figure per local
 uplink, and a driver that would have to combine sessions refuses it (`SPLITS.md`,
 2026-08-10, update of 2026-12-07).
+
+**2026-12-07 — the peer kind, the metrics grain, the subnet list and the exclusion exit.** The
+addendum to the unambiguous-members proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`,
+P1 to P4; the same `feat:` PR) changes the records above and the delta before this one, which
+stand as written. P1: `get_vpn_peers` reports every tunnel the device holds, one record per
+session, whatever the far end is, and the new defaulted field `VpnPeerStatus.kind`
+(`VpnPeerKind`: `SITE`, `GATEWAY`, `UNKNOWN`; default `SITE`) says what the far end is and which
+namespace `name` is in: on `SITE` the name `VpnHub.name` takes for the site, as the delta above
+binds it; on `GATEWAY`, an endpoint that is not a site of the overlay, and on `UNKNOWN`, a far
+end the driver cannot place, the device's own name. The key of the delta above gains the kind,
+`(kind, name, uplink, remote_device, remote_transport)`, and its refusal narrows: a driver
+refuses `get_vpn_peers` only where it cannot name a peer at all, or cannot state the key (two
+sessions with one peer over one uplink that differ only in address family, where the device's
+tunnel identifier names none; `GAPS.md`, 2026-12-07). "Third-party / non-overlay tunnels" leave
+the out-of-scope list: they are reported with kind `GATEWAY`. `SiteToSiteVpnWhiteBox.reset_tunnel`
+takes a `SITE` peer's name and refuses a name only `GATEWAY` or `UNKNOWN` records carry.
+`testoperations.homing.verify_home` states its verdict over site peers: at least one `SITE`
+record, and every record that may be a site (`SITE` or `UNKNOWN`) reads `REACHABLE`; a `GATEWAY`
+record takes no part, and the deprecated `HomeDetails.peer_states` holds the `SITE` records
+only. P2: `VpnSessionMetrics` gains `kind` and `name` widens to `str | None`; each key part the
+figures are not attributed to is `None`, "not resolved", one grain per family (a figure per
+local uplink, per tunnel without a local uplink, or per pair of local uplink and remote site), a
+family that publishes several grains reporting the one that includes the others or refusing.
+This replaces the delta above's "`None` = the family does not report it" for `uplink` and its
+refusal of a family that publishes no per-session figure. A metrics record and a peer record join
+where every part the metrics record resolves equals the peer record's part (the module docstring
+states the join). A figure is admitted where its source names the statistic ("Named
+statistic", `docs/archetypes/README.md`) and the side that measures it, and `figures_span`
+gains its `UNSTATED` reading for a source that states a window for some figures and not others.
+The session read is an optional member of `SiteToSiteVpn`, below the core threshold of both
+archetypes that compose it (the SD-WAN appliance and managed-router designs record the counts).
+P3: `SiteToSiteVpnConfig.subnets` lists the local subnets the family can advertise into the
+overlay, each with its flag, advertised or not; the write sets the flags and neither creates nor
+removes a subnet, an omitted reported subnet and a requested unreported one being refused per
+value. On a family whose overlay advertises from a prefix list of the device's own, the flag is
+that list's evaluation of the subnet's exact prefix, and an entry for a prefix that is no local
+subnet is left alone; where `BgpConfig.advertised_networks` writes the same object,
+`set_bgp_config` owns it. The delta above's "one absent is removed only if the read reports it"
+holds for `hubs` only. `VpnSubnet.advertise`'s default `True` is deprecated, and the homing
+operations withdraw an advertisement before they delete the subnet's VLAN. P4: the exclusion
+list's record is `VpnExclusion(match, exit)`, the exit required: an uplink name, an
+`UplinkClass` (the uplinks whose `UplinkStatus.transport` reads one of its labels, the device
+choosing among them), or `ExclusionExit.DEVICE_CHOICE` (the device's own selection among the
+uplinks the family breaks out to the internet by). `set_vpn_exclusions` takes `FlowMatch` and
+`VpnExclusion` entries for the period, and `get_vpn_exclusions(form=...)` returns the legacy
+`FlowMatch` list by default and the exclusions with their exits for `form="current"`, the
+default flipping at the end of the period. An exclusion is keyed by its match; an exit the record
+does not state is under "Ambiguous object" (`GAPS.md`, 2026-12-07). Where the exclusions are rules
+of the steering list `SdwanPolicyManager.set_uplink_selection` writes, the two members tell them
+apart by a mark the driver writes and refuse a write whose position relative to the other's rules
+the request does not determine.

@@ -3178,3 +3178,34 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   else" to `UNSYNCHRONISED` are superseded: a word outside the listed set
   reads `UNKNOWN`. `NtpSyncStatus` is unreleased. No manifest Outcome or
   placement changes.
+- **2026-12-07 — delta: keys, the WAN uplink name and the attachment media
+  (unambiguous-members addendum P7, P8, P9).** The addendum to the
+  unambiguous-members proposal
+  (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`; the
+  `feat:` PR of the proposal) changes these records, which stand as
+  written above. P7: the removals of two capabilities new in 0.14.0 take
+  the whole record, as their `add_` members do:
+  `L2Bridge.remove_member(bridge, member: BridgeMember)` removes the member
+  with that name and kind (a wireless member named by the `WifiBss` name,
+  a port by the port's name as the family names it), and
+  `DnsForwarder.remove_host_override(override: DnsHostOverride)` the
+  override with that name and address; the signatures with a name alone
+  in §6 are superseded. A `DhcpReservation` is identified by `mac` within
+  its interface's DHCP scope, its `name` a label, and a device holding two
+  reservations of one key refuses the write ("Matched by key",
+  `docs/archetypes/README.md`). P8: `WanLinkAdmin.bring_wan_down` /
+  `bring_wan_up` take the uplink name, on the gateway the connection's
+  name (`WanConnectionConfig.name`); the released keyword `label` is
+  deprecated beside the renamed `uplink`, and the driver warns when it is
+  used. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
+  `HPNA`, `G_HN`, `OTHER` and `UNKNOWN`, a member for every medium a
+  reviewed source is recorded documenting; `OTHER` is the gateway stating
+  that the host is on a medium outside the list it can name, a closed
+  remaining case, and `UNKNOWN` a word the driver does not recognise.
+  `LanHost.attachment` `None` is stated per host: the gateway does not
+  state how this host attaches, so a family that publishes the medium for
+  some hosts and leaves it empty for one reads `None` for that one. From
+  the reference corpus, 3 of the 5 families map at least one medium beyond
+  Ethernet and Wi-Fi. With P11, a DHCP range label or reservation name the
+  family cannot hold is refused per value, never supplied or dropped. No
+  manifest Outcome or placement changes.

@@ -685,3 +685,56 @@ where the family has no such setting, never a constant or an overlay quantity.
 superseded on these points. P7: the "flat ordered list replaced whole" of `L3Firewall`, and
 the other appliance lists and objects, are written under "Read and write reach"
 (`docs/archetypes/README.md`): a write reaches what its read reports, nothing else.
+
+**2026-12-07 — the addendum items.** The addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P1 to P6 and P10 to P12; the same
+`feat:` PR) changes these records of the appliance and the delta before this one, which stand
+as written. P1 to P4 reach the appliance through `SiteToSiteVpn` and are recorded in the
+site-to-site VPN design's delta of the same day (the peer kind, the metrics grain, the subnet
+list, the exclusion exit); with P4, on the families whose exclusions are rules of the steering
+list, `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor
+write a rule carrying the exclusion members' mark, and `set_uplink_selection` refuses per value
+a request whose rules' position relative to a held marked exclusion it does not determine. P2's
+placement: `get_vpn_session_metrics` was placed as core on a count of 4 of 5 appliance families
+made before the merged proposal's device checks. The recorded counts give 1 family under the
+merged proposal's rules, 2 under the addendum's (a figure per tunnel, a figure per pair of local
+uplink and remote site), 3 more once a recorded check names a statistic (2) or shows a measuring
+side (1), and none without an overlay figure, against this archetype's core threshold, a
+majority, 3 of 5. The member is recorded here as **optional**: it stays declared on
+`SiteToSiteVpn`, a family without an admitted figure refuses it with the source of the absence,
+no core claim of this archetype rests on it, and it becomes core by a dated note here when
+recorded checks bring the set to 3 of 5. P5: `UplinkState.UNKNOWN` gains a third reason, the
+product's own indicators for the uplink disagree (two health checks that measure it report
+different states), never resolved by picking one; the uplink reads of `WanUplinks` come under
+"Ambiguous object" (`docs/archetypes/README.md`): an uplink whose state is ambiguous is reported
+with `UNKNOWN` and its role as published, and an ambiguity in `transport`, an address field or
+the name makes the read raise naming the uplink, so no uplink is left out. A family that holds no
+setting designating a primary uplink reads `""` from `get_default_uplink` on every unit, accepts
+`set_default_uplink(None)` as a write that changes nothing and refuses a named uplink; a cost,
+priority, weight or position is not a designation. The default uplink is a designation on 1 of 5
+families, so the delta above's "`set_default_uplink(None)` removes the primary" holds there
+only. P6: `Router.get_active_wan_interface` is deprecated (one carrying uplink, its name; none,
+`None`; several, refused naming them; the role is `UplinkStatus.carrying_traffic`, never
+inferred); `testoperations.sdwan.carrying_uplinks` partitions the uplinks by that role, and
+`measure_failover_convergence` takes `uplinks=` and a required `deadline_ms=` and waits until
+the impaired uplink is reported not carrying and another carrying, the released form with
+`router` deprecated. P10: `ContentFiltering` gains `get_url_patterns` / `set_url_patterns`, an
+action per URL pattern (`WebAction`: `ALLOW`, `BLOCK`, `ALERT`, `DEFER`, `DEFER_LOGGED`), the
+match asked per pattern (`UrlMatch`) or tagged per family (`UrlMatchKind`), in evaluation order;
+the released `set_url_rules` and `read_url_rules` are deprecated beside them, and the
+blocked-category members stay as released. The read refuses on a unit where it would leave an entry out,
+until the read of left-out entries of the proposal to follow (`GAPS.md`, 2026-12-07). On the
+family whose URL rules sit in the outbound firewall list, `L3Firewall`'s outbound pair and
+`L7Firewall` leave the rules carrying the URL members' mark out of their reads and writes and
+refuse a request whose position relative to them it does not determine. P11: `RuleAction.REJECT`
+(the rule itself is set to answer the sender) and `MalwareMode.DETECTION` (detects and logs, does
+not block) are added, `DENY` and `ENABLED` narrowing at the end of a deprecation period;
+`L3Rule.traffic_logging` (`TrafficLogging`: `OFF`, `SECURITY_EVENTS`, `ALL`) is the typed form
+beside the deprecated `syslog_enabled`, and `ShapingRule.priority_level` carries the device's
+own priority number; a write sets only what its read reports back ("Reads back"), so a rule
+name, a DHCP range label or reservation name, a bandwidth limit or an allowance the family cannot
+hold is refused per value, never dropped, rounded or supplied. P12: the declared read returns
+`DeclaredCapacity`, the declared figures with `CapacityEnforcement` (`INFORMATIONAL`,
+`ENFORCED`, `UNSTATED`), so whether a declaration also caps traffic is a tag per uplink on
+the read, never a field of the write (`SPLITS.md`, the 2026-12-07 note in the entry of the
+merged proposal's P1).

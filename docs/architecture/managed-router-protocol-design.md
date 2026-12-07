@@ -6291,6 +6291,57 @@ rows M44 and M50 land.
   the site-to-site VPN design's delta of the same day. P6: the session key
   `(name, uplink, remote_device, remote_transport)` has no remote part on
   these families, which build one tunnel per peer and local interface.
+- **2026-12-07 — delta: the addendum items, as they reach this archetype.**
+  The addendum to the same proposal
+  (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`; the same
+  `feat:` PR) changes these records and the deltas above, which stand as
+  written. P2's placement: `get_vpn_session_metrics` was placed as core on
+  a count of 5 of 8 families, the three trigger families among them, made
+  before the merged proposal's device checks. The recorded counts give 2
+  families under the merged proposal's rules, neither a trigger family, 2
+  under the addendum's, 4 more once a recorded check settles them (the
+  three trigger families, whose printed probe result's coverage is unread,
+  and one whose statistic is to be named), and 2 that publish no overlay
+  figure, against this archetype's core threshold, the three trigger
+  families and 5 of 8. The member is recorded here as **optional**: it
+  stays declared on `SiteToSiteVpn`, a family without an admitted figure
+  refuses it with the source of the absence, no core claim rests on it,
+  and it becomes core by a dated note here when recorded checks bring the
+  set over the threshold, the trigger families' checks first. P1, P3 and
+  P4 reach `SiteToSiteVpn` as the site-to-site VPN design's delta of the
+  same day records: every family here builds tunnels per peer address and
+  reports kind `SITE` only; a family whose overlay advertises from a
+  prefix list reports each local subnet with that list's evaluation of its
+  exact prefix, and refuses every flag change per value until its driver
+  states, with its source, whether that object is the one
+  `BgpConfig.advertised_networks` writes (where it is, `set_bgp_config`
+  owns it). P7: a redundancy group is identified by `(interface,
+  group_id)` (`GatewayRedundancy.get_group` gains a trailing `interface`,
+  omissible for the period; `set_group` writes and leaves alone by that
+  key), and an aggregation group by the device's own identifier,
+  `LinkAggregationGroup.group_id`, with `remove_group(group_id=)`, as the
+  switch designs' deltas of the same day record; each list record states
+  its key (the NAT records by public address and uplink, the forwards by
+  protocol and public ports, the shaping rules by their match, the QoS
+  rules by their selection),
+  and a device holding two entries of one key refuses every write of the
+  list ("Matched by key"). P9: `RouteOrigin` gains `NHRP`, `ODR` and
+  `LISP`, which the drivers of one family here map from the origin words
+  its route table prints, beside `OMP` from an appliance family; a printed
+  origin with no member still reads `UNKNOWN` until a later proposal
+  names it. P11:
+  `RuleAction.REJECT` names an access-list rule itself set to answer the
+  sender, and `DENY` narrows at the end of its period; on the four
+  families whose access-list rule actions are not yet read from their
+  command reference, `REJECT` is refused per value. `ShapingRule.priority_level` carries the device's own
+  priority number where the family has more levels than the three neutral
+  ones, and a write sets only what its read reports back. P13:
+  `BgpPeerStatus.admin_stopped_basis` names where `admin_stopped` comes
+  from (the BGP design's delta of the same day); on this archetype the
+  operational basis is recorded on one family and the device
+  configuration on two, whose neighbour shutdown setting in the
+  configuration read is a check until it is recorded; the others read
+  `None`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

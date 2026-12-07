@@ -933,3 +933,32 @@ narrow the rules to ports; the maintainer schedules a separate review of that ru
 question 12 (`GAPS.md`, 2026-12-04 cross-family meaning entry). Where the record above
 grades `SwitchQos.set_rules` ◐ because the rules are held unbound, the driver now binds the
 rules to the scope or refuses the member (the item's Affected).
+
+**2026-12-07 — the aggregation group's key, and writes that read back.** The addendum to the
+unambiguous-members proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7 and
+P11; the same `feat:` PR) changes these records; the record above and its deltas stand as
+written. P7: the aggregation group is keyed by the device's own identifier, the new keyword field
+`LinkAggregationGroup.group_id` (a group number, or the aggregate interface's name, as the
+family writes it), which the read fills on every record; during the deprecation period `name`
+keeps its released reading as the group's selector, the family's identifier or the group's
+description as each column's released driver read it, and the driver's docstring states which.
+`LinkAggregation.remove_group` keeps its positional `name` for the period and takes the keyword
+`group_id`, exactly one given; at removal it takes `group_id` only, keyword-only, and `name` is
+the group's description. On a write a given `group_id` selects the group; a driver never
+chooses a number, so where the plane assigns identifiers an identifier no group holds is refused
+per value. The 0.14.0 sentences on free names and identifier forms, which the 2026-12-03 delta's
+`LinkAggregationGroup.name` line records, are replaced by these. `SwitchQos.set_rules` states its
+rule key, the selection as `testoperations.pairs.qos_rule_classifier` reads it (and the `match`
+text where that reads `None`); a device holding two rules of one key refuses every write of the
+list, and a request holding two is refused per value ("Matched by key",
+`docs/archetypes/README.md`). P11: a write sets only what its read reports back ("Reads back"):
+a rule name the plane does not store reads `""` and a non-empty one is refused per value, where
+the name was dropped with a stated loss; after the period of `name`'s released reading, a
+column whose groups hold no description reads `name` `""` and refuses a non-empty one, where the
+group was created under the assigned id with the name's loss stated; and
+`FirstHopSecurity.set_dhcp_snooping` / `set_dai` refuse `GLOBAL` per value where the plane has
+no switch-wide form, where the driver applied it to every VLAN with a stated loss.
+`RuleAction.REJECT` is added, the access-list rule itself set to answer the sender, and `DENY`
+narrows to a rule not so set at the end of its period; a column whose rules have one discarding
+action and no option to answer refuses `REJECT` per value, and an interface's unreachables
+setting stays outside the record.

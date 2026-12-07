@@ -950,3 +950,27 @@ proposal, and an origin found with no member gets one under the same rule. The i
 layer's `switch_qos` changes with the L2 document's delta of the same day (P5), and the
 paired writes of both layers are written under "Read and write reach" (P7,
 `docs/archetypes/README.md`).
+
+**2026-12-07 — the redundancy group's key, four more origins, and writes that read back.** The
+addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7, P9 and P11; the same `feat:`
+PR) changes these records; the record above and its deltas stand as written. P7: a redundancy
+group is identified by `(interface, group_id)`, the parts `RedundancyGroup` already carries,
+since a VRRP group id is scoped to its LAN (RFC 5798) and one switch holds group 1 on several
+interfaces as a matter of course. `GatewayRedundancy.get_group(group_id, interface)` gains the
+trailing parameter, omissible for the deprecation period (the released form, selecting by id
+alone, refusing per value where two interfaces hold the id) and required at removal;
+`get_group_status`, new in 0.14.0, takes the full key now; `set_group(group)` writes the group
+`(group.interface, group.group_id)` and leaves a group of that id on another interface alone.
+*interface* `None` states "the group holds no interface" (the warm-spare column), never
+"omitted". The inherited layer's aggregation group, rule keys and "Reads back" refusals change
+with the L2 document's delta of the same day, the `GLOBAL` mapping with a stated loss recorded
+in the 2026-12-03 delta above among them: `GLOBAL` is now refused per value where the plane has
+no switch-wide form. P9: `RouteOrigin` gains `OMP` (an SD-WAN overlay's route distribution
+protocol), `NHRP`, `ODR` (on-demand routing) and `LISP`, a member for each origin the item's
+evidence records printed, beside the seven of the delta above. From the reference corpus the
+drivers of one appliance family map `OMP` and of one router family `NHRP`, `ODR` and `LISP`; no
+switch column is recorded printing them, and the columns' route-table origin words stay a device
+check (an origin found with no member reads
+`UNKNOWN` until a later proposal names it). P11: `RuleAction.REJECT` reaches the routed
+access-list rules (`SwitchAclRule`) as the L2 delta states.

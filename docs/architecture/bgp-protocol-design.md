@@ -182,3 +182,19 @@ P7: `BgpConfig` is no longer "read and replaced whole": `set_bgp_config` is writ
 "Read and write reach" (`docs/archetypes/README.md`), so the reported fields are written, a
 neighbour in the record is created or updated in place, one absent is removed only if the
 read reports it, and unreported parameters keep their values.
+
+**2026-12-07 — the basis of the administrative stop.** The addendum to the unambiguous-members
+proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P13; the same `feat:` PR)
+changes `BgpPeerStatus` as the delta before this one left it, which stands as written.
+`admin_stopped` alone read three facts: the device's operational report for the session, the
+neighbour's shutdown setting on the device, or the shutdown setting a controller holds. The new
+defaulted field `admin_stopped_basis: AdminStopBasis | None = None`, after `admin_stopped`, names
+which (`OPERATIONAL`, `DEVICE_CONFIGURATION`, `CONTROLLER_CONFIGURATION`); it is set exactly when
+`admin_stopped` is set and `None` together with it, as `uptime_start` is with `uptime_seconds`. A
+configuration basis states the setting, not that the device has applied it: a test that needs
+the session stopped on the device requires `state is IDLE` beside it. A configured shutdown under
+which the family documents that the session stays up (a soft graceful shutdown) is not an
+administrative stop: it reads `admin_stopped` `False`, on the configuration basis. Every driver
+that fills `admin_stopped` fills the basis; from the reference corpus the operational basis is
+recorded on 1 family, the device configuration on 4 and the controller configuration on 2, and
+the others read `None`.
