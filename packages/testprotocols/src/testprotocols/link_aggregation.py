@@ -22,7 +22,7 @@ class LinkAggregation(Protocol):
         ...
 
     def set_group(self, group: LinkAggregationGroup) -> None:
-        """Write the group *group.group_id*; with *group_id* ``None`` during the period, the
+        """Write the group ``group.group_id``; with *group_id* ``None`` during the period, the
         group ``group.name`` selects (``LinkAggregationGroup`` states both readings and the
         creation rules). Requested and held groups are paired by the key
         (``docs/archetypes/README.md``, "Matched by key"), never resolved by a pick ("Nothing
@@ -34,9 +34,10 @@ class LinkAggregation(Protocol):
 
         Reading the group back (``list_groups``) reports its member ports in no particular order.
 
-        A write rejected at any step raises naming the step; the driver puts nothing back. The state
-        is then the as-found group (absent if it was absent) where the family commits atomically,
-        otherwise the steps applied before the rejection.
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found group ``group.group_id`` (with *group_id* ``None`` during the
+        period, the group ``group.name`` selects; absent if it was absent) where the family
+        commits atomically, otherwise the steps applied before the rejection.
         """
         ...
 

@@ -58,7 +58,7 @@ class GatewayRedundancy(Protocol):
         ...
 
     def set_group(self, group: RedundancyGroup) -> None:
-        """Write the redundancy group ``(group.interface, group.group_id)``.
+        """Write one redundancy group, selected by its key.
 
         ``set_group(group)`` writes the group ``(group.interface, group.group_id)`` and leaves a
         group of that id on another interface alone (the key: the class docstring).

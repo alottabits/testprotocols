@@ -148,7 +148,7 @@ class L3Rule:
     dst_cidr: str = "any"
     dst_port: str | None = "any"
     comment: str = ""
-    syslog_enabled: bool = False
+    syslog_enabled: bool = False  # deprecated: use traffic_logging
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
@@ -1337,8 +1337,8 @@ class UplinkSelectionRule:
     pairs requested entries with held ones by the key ("Matched by key"). *name* is a label: no
     member addresses a rule by it, and two rules may share it.
 
-    ``performance_class`` pairs by this key: the *name* of an ``SLAPolicy``, which is the key of the
-    SLA policies, one policy per name.
+    ``performance_class`` pairs by the SLA policy's key, its *name* (``SLAPolicy``: one policy
+    per name).
 
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
@@ -1525,15 +1525,12 @@ class UptimeStart(StrEnum):
 class AdminStopBasis(StrEnum):
     """Where ``BgpPeerStatus.admin_stopped`` comes from.
 
-    ``OPERATIONAL``: the device's operational report for the session.
-    ``DEVICE_CONFIGURATION``: the neighbour's shutdown setting on the device.
-    ``CONTROLLER_CONFIGURATION``: the shutdown setting a controller holds, which may not yet be
-    on the device.
+    A setting a controller holds may not yet be on the device.
     """
 
-    OPERATIONAL = "operational"
-    DEVICE_CONFIGURATION = "device_configuration"
-    CONTROLLER_CONFIGURATION = "controller_configuration"
+    OPERATIONAL = "operational"  # the device's operational report for the session
+    DEVICE_CONFIGURATION = "device_configuration"  # the neighbour's shutdown setting on the device
+    CONTROLLER_CONFIGURATION = "controller_configuration"  # the shutdown setting a controller holds
 
 
 @dataclass

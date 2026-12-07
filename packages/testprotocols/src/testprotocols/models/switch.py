@@ -287,7 +287,7 @@ class LinkAggregationGroup:
     deprecates it.
     """
 
-    name: str
+    name: str  # the period: the released selector; after it: the description
     member_ports: list[str]
     mode: AggregationMode = AggregationMode.LACP
     group_id: str | None = field(default=None, kw_only=True)  # the device's identifier

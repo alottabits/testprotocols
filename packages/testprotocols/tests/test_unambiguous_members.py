@@ -2041,7 +2041,8 @@ def test_addendum_p7_aggregation_group_keyed_by_the_device_identifier() -> None:
     ):
         assert fragment in remove, fragment
     write = _doc(LinkAggregation.set_group)
-    assert "Write the group *group.group_id*" in write
+    assert "Write the group ``group.group_id``" in write
+    assert "the as-found group ``group.group_id``" in write
     assert '"Matched by key"' in write and '"Nothing picked"' in write
 
 
@@ -2230,7 +2231,9 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     assert "creates the policy ``policy.name`` or updates it in place" in configure
     assert "one policy per name" in _doc(SdwanPolicyManager.remove_sla_policy)
     assert "``KeyError`` where none answers" in _doc(SdwanPolicyManager.remove_sla_policy)
-    assert "``performance_class`` pairs by this key" in _doc(UplinkSelectionRule)
+    assert "``performance_class`` pairs by the SLA policy's key, its *name*" in _doc(
+        UplinkSelectionRule
+    )
     vlans = _doc(ApplianceVlans)
     for fragment in (
         "the id is unique on the device",
@@ -2500,10 +2503,24 @@ def test_addendum_p13_admin_stop_basis() -> None:
         " ``False``, on the configuration basis",
     ):
         assert sentence in doc, sentence
-    enum_doc = _doc(AdminStopBasis)
+    # the member comments of the document's code block, kept in the source
+    source = inspect.getsource(AdminStopBasis)
     for phrase in (
-        "the device's operational report for the session",
-        "the neighbour's shutdown setting on the device",
-        "the shutdown setting a controller holds",
+        '"operational"  # the device\'s operational report for the session',
+        '"device_configuration"  # the neighbour\'s shutdown setting on the device',
+        '"controller_configuration"  # the shutdown setting a controller holds',
     ):
-        assert phrase in enum_doc, phrase
+        assert phrase in source, phrase
+
+
+# addendum P7 and P11: the inline comments of the document's code blocks, kept in the source
+def test_addendum_inline_comments_of_the_code_blocks() -> None:
+    from testprotocols.models.sdwan_appliance import L3Rule
+    from testprotocols.models.switch import LinkAggregationGroup
+
+    assert "syslog_enabled: bool = False  # deprecated: use traffic_logging" in (
+        inspect.getsource(L3Rule)
+    )
+    assert "name: str  # the period: the released selector; after it: the description" in (
+        inspect.getsource(LinkAggregationGroup)
+    )

@@ -1872,9 +1872,7 @@ their tags and PR history.
   warns. Migration: none; `remove_registration` is refused there too.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 - **member** `testprotocols.ip_routing:IpRouting.delete_route` — a host that holds two static
-  routes to *destination* refuses the call. Migration: none. No read in the contract shows the
-  static routes on the archetypes that compose `IpRouting` (`GAPS.md` 2026-12-07); until one
-  lands, a reachability probe toward *destination* from the host confirms a deletion.
+  routes to *destination* refuses the call. Migration: none.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 - **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,
@@ -1883,15 +1881,6 @@ their tags and PR history.
   the list is refused per value, and a request holding two entries of one key is refused per
   value, where some drivers merged them or took one. Migration: a test names each entry by its
   key.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
-- **docstrings** `testprotocols.models:ShapingRule`, `UplinkSelectionRule`, `QosRule`,
-  `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule`, `DhcpReservation`, `SLAPolicy`,
-  `BridgeMember` — each states its key (question 12, *Identity*; "Matched by key"): the position
-  of an ordered rule is its place in the evaluation order and no part of its key, and a rule's
-  `name` is a label no member addresses it by; `SLAPolicy.name` is the key, one policy per name,
-  and `UplinkSelectionRule.performance_class` pairs by it; a `BridgeMember` of kind
-  `WIRELESS_NETWORK` is named by the `WifiBss` name, one of kind `PORT` by the port's name as
-  the family names it. Text only; the refusals are under *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 - **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
   `DhcpReservation.name` — a family that holds no label or name refuses a non-empty one, and one
@@ -1910,18 +1899,6 @@ their tags and PR history.
 - **field** `ShapingRule.name`, `UplinkSelectionRule.name`, `QosRule.name` — where the plane
   stores no rule name, a non-empty name is refused and the read reports `""`. Migration: write
   `name=""` there.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
-- **docstrings** `testprotocols.models:RuleAction`, `MalwareMode`, `L3Rule`, `L7Rule`,
-  `SwitchAclRule`, `MalwareConfig`, `ShapingRule`, `OneToOneNatRule`, `ReservedRange`,
-  `DhcpReservation`, `LinkAggregationGroup`, `testprotocols.first_hop_security:FirstHopSecurity`,
-  `testprotocols.threat_prevention:ThreatPrevention.set_malware` — the sentences that contradicted
-  "Reads back" are amended: the per-list logging approximation of `L3Rule` (released) and the
-  label a driver supplied for `ReservedRange` (released) give way to per-value refusals; the
-  0.14.0 sentences on dropped rule names, the nearest bandwidth form, the widest NAT allowance,
-  `GLOBAL` applied to every VLAN and the lost aggregation-group name are amended in place.
-  `RuleAction` states what the rule says (an interface or device-wide answer to a discard is
-  outside the record); `MalwareMode` states the per-protocol read and write. Text only beyond
-  the refusals under *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 #### Deprecated
@@ -2678,7 +2655,8 @@ their tags and PR history.
 - **parameter** `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called
   without `action` — deprecated. Replacement: `action` passed; required at removal. The call
   without it builds and finds the released `DENY` rule and warns (`DeprecationWarning`, at the
-  caller's line: "<op>() without action is deprecated; pass action"). Earliest removal: the
+  caller's line: "build_deny_rule() without action is deprecated; pass action",
+  "find_matching_deny() without action is deprecated; pass action"). Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
@@ -2739,7 +2717,9 @@ their tags and PR history.
   consumer that runs with warnings as errors migrates it before it upgrades, or filters its
   `DeprecationWarning` for the period. A reader of `L3Rule.syslog_enabled` reads
   `testoperations.pairs.l3_rule_traffic_logging` and treats its `None` as "logs, level not
-  stated".
+  stated". During the period a rule from `build_deny_rule` carries `traffic_logging`, so it does
+  not compare equal to a rule read from a driver that has not yet filled the field: a test
+  confirms the rule with `find_matching_deny`, not with `==` or `in`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 ## [0.13.0] — 2026-10-15
