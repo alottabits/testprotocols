@@ -34,9 +34,10 @@ selection *within* a domain (e.g. which overlay uplink, or which internet
 uplink) lives in ``sdwan_policy_manager``.
 
 Out of scope: VPN-scoped firewall rules (see ``l3_firewall``), IPsec crypto
-parameters (no driving test; highly vendor-divergent — add on evidence),
-path steering across the overlay (see ``sdwan_policy_manager``), and
-third-party / non-overlay tunnels (add on evidence).
+parameters (no driving test; highly vendor-divergent — add on evidence), and
+path steering across the overlay (see ``sdwan_policy_manager``). Tunnels to
+endpoints that are not sites of the overlay are reported by ``get_vpn_peers``
+with ``VpnPeerKind.GATEWAY``; no member configures or resets them.
 """
 
 from __future__ import annotations
@@ -82,12 +83,21 @@ class SiteToSiteVpn(Protocol):
         ...
 
     def get_vpn_peers(self) -> list[VpnPeerStatus]:
-        """Return the observed status of every site-to-site VPN peer, one record per session.
+        """Return the observed status of every tunnel the device holds, one record per session,
+        whatever the far end is.
 
-        Each record carries the device's own key for the session, complete and unique
-        (``VpnPeerStatus``), and its ``name`` is the name ``VpnHub.name`` takes for the same
-        site. A driver that cannot map the peer's identifier to that name refuses
-        ``get_vpn_peers`` (``NotSupportedError``). A family that cannot name the remote
+        ``VpnPeerStatus.kind`` says what the far end is, and which namespace ``name`` is in: on a
+        ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name`` takes for the same site;
+        a ``VpnPeerKind.GATEWAY`` record names an endpoint that is not a site of the overlay, by
+        the device's own name, which no hub write takes; a tunnel whose far end the driver
+        cannot place reads ``VpnPeerKind.UNKNOWN``, and is never left out. Each record carries
+        the device's own key for the session, complete and unique,
+        ``(kind, name, uplink, remote_device, remote_transport)`` (``VpnPeerStatus``). A driver
+        refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a peer at
+        all (the device prints no identifier for it), or where it cannot state the key: on a
+        unit that holds an IPv4 and an IPv6 session to one peer over one uplink where the
+        device's identifier of the tunnel does not include the address family
+        (``VpnPeerStatus``, *Address family*). A family that cannot name the remote
         transport of its sessions reports one record per ``(name, uplink)`` with the state the
         device itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints
         only per-session states; disagreeing sessions are never reported as
@@ -206,6 +216,11 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
 
     def reset_tunnel(self, peer: str) -> None:
         """Tear down the tunnel to *peer* (its name as ``get_vpn_peers`` reports it).
+
+        *peer* is the name of a ``VpnPeerKind.SITE`` record; a name that only
+        ``VpnPeerKind.GATEWAY`` or ``VpnPeerKind.UNKNOWN`` records carry is refused
+        (``NotSupportedError``, naming the peer), nothing sent: resetting a gateway tunnel is not
+        this member's.
 
         The tunnel is torn down and it re-establishes on its own. The member tears down the
         key-exchange association with the peer, and with it everything negotiated under it, so

@@ -773,9 +773,9 @@ class VpnHub:
     """A hub a spoke connects to.
 
     ``name`` is the testbed-level hub identifier; the plugin maps it to the
-    vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site: one
-    namespace per family. ``use_default_route`` points the spoke's default route into
-    the overlay via this hub.
+    vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site, on a
+    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route``
+    points the spoke's default route into the overlay via this hub.
     """
 
     name: str
@@ -807,19 +807,51 @@ class SiteToSiteVpnConfig:
     subnets: list[VpnSubnet] = field(default_factory=list[VpnSubnet])
 
 
+class VpnPeerKind(StrEnum):
+    """What the far end of a site-to-site VPN session is, and which namespace
+    ``VpnPeerStatus.name`` is in.
+
+    A result enum only (``docs/architecture/precise-types-design.md``, "The cannot-tell
+    member", rule 2); ``UNKNOWN`` is its cannot-tell member.
+
+    - ``SITE``: a site of the overlay; ``name`` is the name ``VpnHub.name`` takes for it, one
+      namespace per family.
+    - ``GATEWAY``: an endpoint that is not a site of the overlay, as the family documents it
+      (a gateway the overlay provides, a VPN endpoint configured on the device outside the
+      overlay); ``name`` is the device's own name for it; no hub write takes it.
+    - ``UNKNOWN``: the driver cannot tell whether the far end is a site: the device prints an
+      identifier the driver cannot place, or a kind word the driver does not recognise
+      (``docs/archetypes/README.md``, "Unrecognised word"). ``name`` is the device's own
+      identifier.
+    """
+
+    SITE = "site"  # a site of the overlay: name is the name VpnHub.name takes for it
+    GATEWAY = "gateway"  # an endpoint that is not a site of the overlay: name is the device's own
+    UNKNOWN = "unknown"  # the driver cannot tell whether the far end is a site
+
+
 @dataclass
 class VpnPeerStatus:
-    """Observed status of one site-to-site VPN session with a peer (read-only).
+    """Observed status of one site-to-site VPN session (read-only).
 
-    ``name`` is the name ``VpnHub.name`` takes for the same site: one namespace per family. A
-    driver that cannot map the peer's identifier to that name refuses ``get_vpn_peers``
-    (``NotSupportedError``) rather than report a name no hub write can take. ``state`` is the
+    ``get_vpn_peers`` reports every tunnel the device holds, one record per session, whatever
+    the far end is. ``kind`` says what the far end is, and which namespace ``name`` is in
+    (``VpnPeerKind``): on a ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name``
+    takes for the same site, one namespace per family; on a ``VpnPeerKind.GATEWAY`` record it
+    is the device's own name for an endpoint that is not a site of the overlay, which no hub
+    write takes; on a ``VpnPeerKind.UNKNOWN`` record it is the device's own identifier, where
+    the driver cannot tell whether the far end is a site. A tunnel whose far end the driver
+    cannot place is reported with ``VpnPeerKind.UNKNOWN``, not left out
+    (``docs/archetypes/README.md``, "Ambiguous object"). A driver refuses ``get_vpn_peers``
+    (``NotSupportedError``) only where it cannot name a peer at all (the device prints no
+    identifier for it), or where it cannot state the key (below). ``state`` is the
     state the device prints for this session. ``uplink`` names the local uplink carrying the
     session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
 
     The record's key is the device's own key for the session, complete:
-    ``(name, uplink, remote_device, remote_transport)`` is unique. A family that builds one
+    ``(kind, name, uplink, remote_device, remote_transport)`` is unique; a gateway and a site
+    may carry the same name on a family. A family that builds one
     session per pair of local uplink and remote transport, or per remote device of a site,
     reports one record per session, each with the state the device prints for that session:
     nothing folded, nothing repeated, and no record whose state stands for several sessions.
@@ -837,6 +869,21 @@ class VpnPeerStatus:
     (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported
     as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning
     (``docs/archetypes/README.md``, "Unrecognised word").
+
+    *Address family.* Two sessions with one peer over one uplink that differ only in address
+    family are two records only where the device's own identifier of the tunnel includes the
+    address family; the remote transport the device names then differs between them, and
+    ``remote_transport`` carries the device's word as printed. Where it does not, the two
+    sessions share every key part the device prints, the key cannot be stated, and the driver
+    refuses ``get_vpn_peers`` (``NotSupportedError``, naming the peer) on a unit that holds
+    both sessions. A family that prints the address family in a field of its own beside the
+    tunnel (a path type), not in the remote transport's word, is refused the same way on such a
+    dual-stack unit: the record has no field for it.
+
+    *kind* defaults to ``VpnPeerKind.SITE``: a driver that maps every peer to the name its hub
+    write takes, refusing the read where it cannot, returns site peers only; a driver that
+    listed tunnels to endpoints outside the overlay among its peers reads them ``SITE`` until
+    it is updated.
 
     *uptime_seconds* is the up time the family prints for the association with the peer that a
     tunnel reset tears down (the key-exchange association), whether or not the family offers
@@ -867,6 +914,7 @@ class VpnPeerStatus:
     uptime_start: UptimeStart | None = None
     remote_device: str | None = None  # None: the record names no remote device
     remote_transport: str | None = None  # None: the record names no remote transport
+    kind: VpnPeerKind = VpnPeerKind.SITE  # what the far end is; a key part
 
 
 class VpnMetricsSpan(StrEnum):

@@ -438,22 +438,31 @@ their tags and PR history.
   ports set by `set_rules` and read by `get_rule_ports`. The signature is unchanged. Migration:
   the trust-coupled drivers stop tying the rules to the trust mode.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
-- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — one peer
-  name per site and one record per session, effective at once. `VpnPeerStatus.name` is the name
-  `VpnHub.name` takes for the same site, one namespace per family; a driver that cannot map the
-  peer's identifier to that name refuses the read (`NotSupportedError`). The record's key is the
-  device's own key for the session, complete: `(name, uplink, remote_device, remote_transport)`
-  is unique; nothing folded, nothing repeated. A family that cannot name the remote transport
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — every
+  tunnel the device holds, one record per session, whatever the far end is, effective at once.
+  `VpnPeerStatus.kind` says what the far end is and which namespace `name` is in: on a
+  `VpnPeerKind.SITE` record `name` is the name `VpnHub.name` takes for the same site, one
+  namespace per family; a `GATEWAY` record names an endpoint that is not a site of the overlay
+  by the device's own name; a tunnel whose far end the driver cannot place reads `UNKNOWN`,
+  never left out ("Ambiguous object"). The record's key is the device's own key for the
+  session, complete: `(kind, name, uplink, remote_device, remote_transport)` is unique;
+  nothing folded, nothing repeated. A driver refuses the read (`NotSupportedError`) only where
+  it cannot name a peer at all, or cannot state the key: on a unit holding an IPv4 and an IPv6
+  session to one peer over one uplink where the device's tunnel identifier does not include
+  the address family, naming the peer. A family that cannot name the remote transport
   of its sessions reports one record per `(name, uplink)` with the state the device itself
   prints for that pair, or refuses the read where the device prints only per-session states; a
   driver never derives a pair's state from its sessions' states, and disagreeing sessions are
   never reported as `VpnPeerState.UNKNOWN`. Old shape: "the peer's testbed-level site name",
-  unbound to the hub's name, with multiplicity unstated; new shape: the hub's name, one record
-  per session keyed `(name, uplink, remote_device, remote_transport)`. The signature is
-  unchanged. Migration: a driver maps its peer identifier to the name its hub write takes, or
-  refuses the read; it reports one record per session, filling `remote_device` and
-  `remote_transport` where its key has those parts.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  unbound to the hub's name, with multiplicity unstated; new shape: the hub's name on a site
+  record, one record per session keyed `(kind, name, uplink, remote_device,
+  remote_transport)`. The signature is unchanged. Migration: a driver maps its peer identifier
+  to the name its hub write takes on a site record, reports a tunnel to an endpoint outside the
+  overlay with kind `GATEWAY` and one it cannot place with kind `UNKNOWN`; it reports one
+  record per session, filling `remote_device` and `remote_transport` where its key has those
+  parts.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
   `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
@@ -915,10 +924,13 @@ their tags and PR history.
   reset every peer at once refuses the member; it tears down the key-exchange association with
   the peer and everything negotiated under it, and a family that can only clear a peer's data
   associations refuses it. The reset acts over every session with the peer and is confirmed on
-  each record of the peer. Migration: none; a driver without a per-peer reset satisfies the base
+  each record of the peer. *peer* is the name of a `VpnPeerKind.SITE` record; a name that only
+  `GATEWAY` or `UNKNOWN` records carry is refused (`NotSupportedError`, naming the peer),
+  nothing sent. Migration: none; a driver without a per-peer reset satisfies the base
   alone.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PRs #115, #118.
 - **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
   `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
   time the family prints for the association with the peer that a tunnel reset tears down
@@ -1090,9 +1102,23 @@ their tags and PR history.
   far-end device (a system address), filled where the peer name is a site that may hold more
   than one device, `None` where the record names no remote device; the peer's transport the
   session runs to, as the device names it (not an uplink of this device), `None` where the
-  record names no remote transport. With `name` and `uplink` they make the session's key.
-  Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  record names no remote transport. With `kind`, `name` and `uplink` they make the session's
+  key. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+- **enum and field** `testprotocols.models:VpnPeerKind`, `VpnPeerStatus.kind` — defined in
+  `testprotocols.models.sdwan_appliance`. `VpnPeerKind`, a result enum, says what the far end of
+  a session is and which namespace `VpnPeerStatus.name` is in: `SITE` (`"site"`), a site of the
+  overlay, `name` being the name `VpnHub.name` takes for it; `GATEWAY` (`"gateway"`), an
+  endpoint that is not a site of the overlay (a gateway the overlay provides, a VPN endpoint
+  configured on the device outside the overlay), `name` being the device's own name for it;
+  `UNKNOWN` (`"unknown"`), the driver cannot tell whether the far end is a site, `name` being
+  the device's own identifier. `VpnPeerStatus.kind: VpnPeerKind = VpnPeerKind.SITE`, after
+  `remote_transport`, a key part: the key is `(kind, name, uplink, remote_device,
+  remote_transport)`. The default is true of every driver that maps each peer to its hub name
+  or refuses the read. Migration: none for a released constructor; see *Breaking for driver
+  authors* and *Consumer action*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `bool | None = None`, after
   `uptime_start`: `True` where the family reports the session stopped by configuration (the
   neighbour shut down), `False` where it reports that it is not, `None` where the family does
@@ -1848,9 +1874,11 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — a test
   that de-duplicated peers by name, or picked the first record, selects by the complete key
-  `(name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found by
-  that name.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  `(kind, name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found
+  by that name on a `VpnPeerKind.SITE` record. A test that asserts over every record and means
+  the sites selects `kind is VpnPeerKind.SITE`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — a test that read
   `BgpSessionState.UNKNOWN` as "shut" reads `admin_stopped`: "shut, not failing" is
   `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does
@@ -1908,16 +1936,23 @@ their tags and PR history.
   plane spells it otherwise. Text only; no reader changes. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
   and text"), no proposal item id; PR #112.
-- **operation** `testoperations.homing:verify_home` — `details.peer_states` holds, for each peer
-  name, the state its records share, and leaves out a name whose records differ, where it kept
-  the state of the name's last record; it never maps such a name to `VpnPeerState.UNKNOWN`. A
-  record that reads `VpnPeerState.UNKNOWN` counts as no state: it never counts as reachable
-  and never as unreachable, and makes `peers_reachable` `False` ("not every record reads
-  reachable"). `peers_reachable` keeps its released meaning (every record `REACHABLE`; no
-  overlay reads `False`), and the released `details` dict follows `peer_states`, its keys
+- **operation** `testoperations.homing:verify_home` — the verdict is stated over the overlay's
+  site peers: `peers_reachable` is at least one site record, and every record that may be a
+  site reads reachable (at least one record of kind `VpnPeerKind.SITE`, and every record of
+  kind `SITE` or `UNKNOWN` reads `VpnPeerState.REACHABLE`); a `GATEWAY` record takes no part,
+  and an `UNKNOWN`-kind record never makes the verdict `True` and counts against it where it
+  does not read reachable. On a family whose driver reported tunnels to endpoints outside the
+  overlay among its peers, those tunnels no longer decide `peers_reachable`; no overlay still
+  reads `False`. `details.peer_states` holds the `SITE` records only: for each site name, the
+  state its records share, leaving out a name whose records differ, where it kept the state of
+  the name's last record; it never maps such a name to `VpnPeerState.UNKNOWN`. A record that
+  reads `VpnPeerState.UNKNOWN` counts as no state: it never counts as reachable and never as
+  unreachable, and makes `peers_reachable` `False`. `details.peers` keeps every record as read,
+  the kind included, and the released `details` dict follows `peer_states`, its keys
   unchanged. The docstring states the operation's three checks and reads "Appliance-side"
   where it named a product.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
 - **docstrings** `testoperations.homing:set_subnet_advertised`, with the module docstring and
   the helper behind `home_client` — they rest on "Read and write reach"
   (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
@@ -1941,10 +1976,12 @@ their tags and PR history.
   register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
 - **field** `testoperations.homing:HomeDetails.peer_states` — deprecated. Replacement: `peers`
   (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes. During the
-  period the mapping holds, for each peer name, the state its records share; a name whose
-  records differ is left out of the mapping. Reading the field never warns. Earliest removal:
-  the first release 6 months after the release that deprecates it.
+  period the mapping holds the `VpnPeerKind.SITE` records only: for each site name, the state
+  its records share; a name whose records differ is left out of the mapping. Reading the field
+  never warns. Earliest removal: the first release 6 months after the release that deprecates
+  it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
@@ -1971,12 +2008,17 @@ their tags and PR history.
 #### Consumer action
 
 - **field** `testoperations.homing:HomeDetails.peer_states` — a reader moves to `peers`, and a
-  test selects a peer's records by the complete key `(name, uplink, remote_device,
+  test selects a peer's records by the complete key `(kind, name, uplink, remote_device,
   remote_transport)`; a test that read `peer_states[name]` for a peer with several records
   found the state of whichever record came last, and now finds the name absent where its
-  records differ; a test comparing whole `HomeDetails` / `HomeVerification` records adds
-  `peers`.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  records differ, and absent where only `GATEWAY` or `UNKNOWN` records carry it; a test
+  comparing whole `HomeDetails` / `HomeVerification` records adds `peers`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+- **operation** `testoperations.homing:verify_home` — a caller that meant every tunnel,
+  gateways included, reads `details.peers` and judges the records itself; `peers_reachable`
+  judges the site peers, and a record whose kind the driver cannot tell counts against it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
 
 ## [0.13.0] — 2026-10-15
 

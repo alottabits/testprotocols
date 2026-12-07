@@ -21,6 +21,7 @@ from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     VlanConfig,
     VpnHub,
+    VpnPeerKind,
     VpnPeerState,
     VpnPeerStatus,
     VpnRole,
@@ -315,6 +316,85 @@ def _collapsed(obj: object) -> str:
     return " ".join((doc or "").split())
 
 
+# ------------------------------- verify_home over site peers (addendum P1, the peer kind)
+
+
+def _peer(name: str, state: VpnPeerState, kind: VpnPeerKind) -> VpnPeerStatus:
+    return VpnPeerStatus(name=name, state=state, uplink="wan1", kind=kind)
+
+
+def test_a_gateway_record_takes_no_part_in_the_verdict() -> None:
+    v = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("gw-1", VpnPeerState.UNREACHABLE, VpnPeerKind.GATEWAY),
+        ]
+    )
+
+    assert v.peers_reachable is True
+    assert len(v.details.peers) == 2  # every record kept as read, the kind included
+    assert v.details.peers[1].kind is VpnPeerKind.GATEWAY
+
+
+def test_gateway_records_alone_read_false() -> None:
+    v = _verify([_peer("gw-1", VpnPeerState.REACHABLE, VpnPeerKind.GATEWAY)])
+
+    assert v.peers_reachable is False
+    assert v.details.peer_states == {}
+
+
+def test_an_unknown_kind_record_never_makes_the_verdict_true() -> None:
+    v = _verify([_peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN)])
+
+    assert v.peers_reachable is False
+
+
+def test_an_unknown_kind_record_not_reachable_makes_the_verdict_false() -> None:
+    reachable = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    )
+    not_reachable = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("peer-x", VpnPeerState.UNREACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    )
+
+    assert reachable.peers_reachable is True  # positive control
+    assert not_reachable.peers_reachable is False
+
+
+def test_peer_states_holds_site_records_only() -> None:
+    details = _verify(
+        [
+            _peer("hub-a", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("hub-a", VpnPeerState.UNREACHABLE, VpnPeerKind.GATEWAY),
+            _peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    ).details
+
+    assert details.peer_states == {"hub-a": VpnPeerState.REACHABLE}
+    assert len(details.peers) == 3
+
+
+def test_verify_home_and_home_details_state_the_site_verdict() -> None:
+    doc = _collapsed(verify_home)
+    for fragment in (
+        "``peers_reachable`` is at least one site record, and every record that may be a site"
+        " reads reachable",
+        "A ``VpnPeerKind.GATEWAY`` record takes no part in the verdict",
+        "an ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a gateway",
+        "a caller that needs every tunnel, gateways included, reads ``details.peers``",
+    ):
+        assert fragment in doc, fragment
+    assert "every record ``get_vpn_peers`` returns reads ``VpnPeerState.REACHABLE``" not in doc
+    details_doc = _collapsed(HomeDetails)
+    assert "holds the ``VpnPeerKind.SITE`` records only" in details_doc
+
+
 def test_homing_docstrings_rest_on_the_reach_rule() -> None:
     reach_texts = (homing, homing._set_advertise, set_subnet_advertised)  # pyright: ignore[reportPrivateUsage]  # the private helper's docstring is pinned too
     for obj in reach_texts:
@@ -332,7 +412,7 @@ def test_homing_docstrings_rest_on_the_reach_rule() -> None:
     assert doc.startswith("Appliance-side verification"), doc
     assert "``VpnPeerState.REACHABLE``" in doc
     assert "never counts as reachable and never as unreachable" in doc
-    assert "selects no subset of the records" in doc
+    assert "The members it composes" in doc  # the caller's-choice check, addendum P1 wording
 
     details_doc = _collapsed(HomeDetails)
     assert "Deprecated: ``peer_states``" in details_doc

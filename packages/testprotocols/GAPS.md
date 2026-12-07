@@ -2176,3 +2176,15 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 **Design notes (when picked up):**
 - Past the P9 trigger, the next proposal that adds an origin argues why the enum stays; a retype to text is a retype by deprecation.
 **Cross-references:** `docs/proposals/README.md` (the placement ladder), `models/wan_edge.py` (`RouteOrigin`, `RouteEntry.origin`); the 2026-09-28 EIGRP entry (this file).
+
+---
+
+## 2026-12-07 — `SiteToSiteVpn.get_vpn_peers` on a dual-stack unit whose tunnel identifier names no address family [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P1 (*Address family*) and Device checks, 1. A family that runs an IPv4 and an IPv6 session to one peer over one uplink holds two sessions whose key parts (`kind`, `name`, `uplink`, `remote_device`, `remote_transport`) can be equal. They are two records only where the device's own identifier of the tunnel includes the address family. Where it does not, the key cannot be stated and the driver refuses `get_vpn_peers` (`NotSupportedError`, naming the peer) on a unit that holds both sessions. A family that prints the address family in a field of its own beside the tunnel (a path type), not in the remote transport's word, is refused the same way: `VpnPeerStatus` has no field for it.
+**Trigger to act:** a recorded reply that shows how such a family tells the two sessions apart (Device checks, 1), or a test that reads peer state on a dual-stack unit of such a family.
+**Out of scope right now because:** no recorded reply shows the family's identifier of the two sessions; a field for the address family would be added on that evidence, not ahead of it.
+**Design notes (when picked up):**
+- Where the device's identifier carries the address family, `remote_transport` carries the device's word as printed and nothing is added.
+- Where the family prints it in a field of its own, a defaulted key field on `VpnPeerStatus` (and the matching part of `VpnSessionMetrics`), `None` where the record names no address family, added by a `feat:` change.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_peers`), `models/sdwan_appliance.py` (`VpnPeerStatus`, `VpnPeerKind`).

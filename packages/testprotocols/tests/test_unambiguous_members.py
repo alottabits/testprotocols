@@ -461,22 +461,24 @@ def test_p6_peer_record() -> None:
         ("state", "VpnPeerState", M),
         ("uplink", "str", ""),
     ]
-    assert _fields(VpnPeerStatus)[-2:] == [
+    # addendum P1 appends kind after the two remote parts
+    assert _fields(VpnPeerStatus)[5:7] == [
         ("remote_device", "str | None", None),
         ("remote_transport", "str | None", None),
     ]
     assert [f[0] for f in _fields(VpnPeerStatus)][3:5] == ["uptime_seconds", "uptime_start"]
-    assert len(_fields(VpnPeerStatus)) == 7
+    assert len(_fields(VpnPeerStatus)) == 8
     peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE)
     assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "")
     assert (peer.remote_device, peer.remote_transport) == (None, None)
     doc = _doc(VpnPeerStatus)
     for fragment in (
-        "``name`` is the name ``VpnHub.name`` takes for the same site: one namespace per family",
-        "A driver that cannot map the peer's identifier to that name refuses ``get_vpn_peers``"
-        " (``NotSupportedError``) rather than report a name no hub write can take",
+        # addendum P1: the namespace per kind, the five-part key, the narrowed refusal
+        "``name`` is the name ``VpnHub.name`` takes for the same site, one namespace per family",
+        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a"
+        " peer at all",
         "The record's key is the device's own key for the session, complete:"
-        " ``(name, uplink, remote_device, remote_transport)`` is unique",
+        " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
         "A family that builds one session per pair of local uplink and remote transport, or per"
         " remote device of a site, reports one record per session, each with the state the"
         " device prints for that session: nothing folded, nothing repeated, and no record whose"
@@ -513,7 +515,7 @@ def test_p6_members() -> None:
     for fragment in (
         "one record per session",
         "the name ``VpnHub.name`` takes for the same site",
-        "refuses ``get_vpn_peers`` (``NotSupportedError``)",
+        "refuses ``get_vpn_peers`` (``NotSupportedError``) only where",
         "never reported as ``VpnPeerState.UNKNOWN``",
         "Empty list when the device participates in no overlay.",
     ):
@@ -1211,3 +1213,104 @@ def test_device_health_white_box_host_sentence() -> None:
     )
     assert "A driver whose family publishes no load average does not carry" not in member
     assert "load average" in member  # positive control
+
+
+# --- addendum P1: the peer kind (docs/proposals/2026-12-07-unambiguous-members-addendum.md) ---
+
+
+def test_addendum_p1_peer_kind_enum_and_field() -> None:
+    from testprotocols.models import VpnPeerKind
+    from testprotocols.models.sdwan_appliance import VpnPeerKind as home
+    from testprotocols.models.sdwan_appliance import VpnPeerState, VpnPeerStatus
+
+    assert VpnPeerKind is home
+    assert [(m.name, m.value) for m in home] == [
+        ("SITE", "site"),
+        ("GATEWAY", "gateway"),
+        ("UNKNOWN", "unknown"),
+    ]
+    for member in home:
+        assert_str_value(member, member.value)
+    assert _fields(VpnPeerStatus)[-1] == ("kind", "VpnPeerKind", home.SITE)
+    assert len(_fields(VpnPeerStatus)) == 8
+    peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE, "wan1")
+    assert peer.kind is home.SITE  # released positional construction keeps working
+    gateway = VpnPeerStatus("gw-1", VpnPeerState.UNREACHABLE, kind=home.GATEWAY)
+    assert gateway.kind is home.GATEWAY
+    kind_doc = _doc(home)
+    for fragment in (
+        "A result enum only",
+        "``SITE``: a site of the overlay; ``name`` is the name ``VpnHub.name`` takes for it",
+        "``GATEWAY``: an endpoint that is not a site of the overlay, as the family documents it"
+        " (a gateway the overlay provides, a VPN endpoint configured on the device outside the"
+        " overlay); ``name`` is the device's own name for it; no hub write takes it",
+        "``UNKNOWN``: the driver cannot tell whether the far end is a site: the device prints an"
+        " identifier the driver cannot place, or a kind word the driver does not recognise",
+        '"Unrecognised word"',
+        "``name`` is the device's own identifier",
+    ):
+        assert fragment in kind_doc, fragment
+
+
+def test_addendum_p1_peer_record_sentences() -> None:
+    from testprotocols.models.sdwan_appliance import VpnPeerStatus
+
+    doc = _doc(VpnPeerStatus)
+    for fragment in (
+        "``get_vpn_peers`` reports every tunnel the device holds, one record per session,"
+        " whatever the far end is",
+        "``kind`` says what the far end is, and which namespace ``name`` is in",
+        "on a ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name`` takes for the"
+        " same site, one namespace per family",
+        "The record's key is the device's own key for the session, complete:"
+        " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
+        "a gateway and a site may carry the same name on a family",
+        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a"
+        " peer at all (the device prints no identifier for it), or where it cannot state the key",
+        "A tunnel whose far end the driver cannot place is reported with ``VpnPeerKind.UNKNOWN``,"
+        " not left out",
+        '"Ambiguous object"',
+        "Two sessions with one peer over one uplink that differ only in address family are two"
+        " records only where the device's own identifier of the tunnel includes the address"
+        " family",
+        "``remote_transport`` carries the device's word as printed",
+        "the key cannot be stated, and the driver refuses ``get_vpn_peers``"
+        " (``NotSupportedError``, naming the peer) on a unit that holds both sessions",
+        "A family that prints the address family in a field of its own beside the tunnel (a path"
+        " type), not in the remote transport's word, is refused the same way on such a dual-stack"
+        " unit: the record has no field for it",
+        "*kind* defaults to ``VpnPeerKind.SITE``",
+    ):
+        assert fragment in doc, fragment
+    for gone in (
+        "``(name, uplink, remote_device, remote_transport)`` is unique",
+        "rather than report a name no hub write can take",
+    ):
+        assert gone not in doc, gone
+
+
+def test_addendum_p1_members_and_module() -> None:
+    from testprotocols import site_to_site_vpn
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn, SiteToSiteVpnWhiteBox
+
+    peers = _doc(SiteToSiteVpn.get_vpn_peers)
+    for fragment in (
+        "Return the observed status of every tunnel the device holds, one record per session,"
+        " whatever the far end is",
+        "``VpnPeerStatus.kind`` says what the far end is",
+        "``(kind, name, uplink, remote_device, remote_transport)``",
+        "refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a peer at all",
+        "on a unit that holds an IPv4 and an IPv6 session to one peer over one uplink",
+    ):
+        assert fragment in peers, fragment
+    assert "A driver that cannot map the peer's identifier to that name refuses" not in peers
+    reset = _doc(SiteToSiteVpnWhiteBox.reset_tunnel)
+    assert (
+        "*peer* is the name of a ``VpnPeerKind.SITE`` record; a name that only"
+        " ``VpnPeerKind.GATEWAY`` or ``VpnPeerKind.UNKNOWN`` records carry is refused"
+        " (``NotSupportedError``, naming the peer), nothing sent" in reset
+    )
+    module = _doc(site_to_site_vpn)
+    assert "third-party / non-overlay tunnels" not in module
+    assert "VPN-scoped firewall rules" in module  # positive control: the out-of-scope list
+    assert "reported by ``get_vpn_peers`` with ``VpnPeerKind.GATEWAY``" in module

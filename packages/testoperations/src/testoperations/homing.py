@@ -32,6 +32,7 @@ from testprotocols.devices.sdwan import SdwanApplianceDevice
 from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     VlanConfig,
+    VpnPeerKind,
     VpnPeerState,
     VpnPeerStatus,
     VpnSubnet,
@@ -46,14 +47,16 @@ class HomeDetails:
     """What :func:`verify_home` read: the VLAN's *defined_subnet* and *defined_gateway* (each
     ``None`` when the VLAN is not defined on the appliance), the overlay's *peer_states* by
     peer name, and *peers*, every record ``get_vpn_peers`` returned, in the order read and
-    unchanged (``()`` in a record built with the released three fields).
+    unchanged, the kind included (``()`` in a record built with the released three fields).
 
-    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. A peer has
-    one record per session (``VpnPeerStatus``), so during the period the mapping holds, for
-    each peer name, the state its records share; a name whose records differ is left out of
-    the mapping, so that the mapping never states a state no record has. Reading the field
-    never warns. At removal ``peer_states`` goes and ``peers`` stays. Removal not before the
-    first release 6 months after the release that deprecates it.
+    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. The mapping
+    holds the ``VpnPeerKind.SITE`` records only: a gateway or an unknown record that shares a
+    site's name never merges into the site's entry, and a caller that needs their states reads
+    ``peers``. A peer has one record per session (``VpnPeerStatus``), so during the period the
+    mapping holds, for each site name, the state its records share; a name whose records
+    differ is left out of the mapping, so that the mapping never states a state no record has.
+    Reading the field never warns. At removal ``peer_states`` goes and ``peers`` stays. Removal
+    not before the first release 6 months after the release that deprecates it.
     """
 
     defined_subnet: str | None
@@ -175,30 +178,39 @@ def verify_home(
     """Appliance-side verification that *vlan* is homed on the target appliance.
 
     Reads (no writes): the VLAN is defined with the expected subnet/gateway, its
-    subnet is advertised into the overlay, and every record ``get_vpn_peers``
-    returns reads ``VpnPeerState.REACHABLE``. ``peers_reachable`` is
-    observational — an empty peer list (no overlay) reads as False. The in-guest
+    subnet is advertised into the overlay, and the overlay's site peers read
+    ``VpnPeerState.REACHABLE``. The verdict is stated over the site peers
+    (``VpnPeerStatus.kind``): ``peers_reachable`` is at least one site record, and every
+    record that may be a site reads reachable; that is, at least one record reads
+    ``kind is VpnPeerKind.SITE``, and every record whose kind is ``VpnPeerKind.SITE`` or
+    ``VpnPeerKind.UNKNOWN`` reads ``VpnPeerState.REACHABLE``. A ``VpnPeerKind.GATEWAY``
+    record takes no part in the verdict. ``peers_reachable`` is observational — an
+    empty peer list (no overlay) reads as False. The in-guest
     half (gateway reachability from the test namespace) is the plugin's
     ``verify_homing``; the caller composes the two vantage points.
 
     ``details.peers`` holds every record ``get_vpn_peers`` returned, in the order
-    read, unchanged; the deprecated ``details.peer_states`` holds, for each peer
-    name, the state its records share, and leaves out a name whose records differ
-    (:class:`HomeDetails`).
+    read, unchanged, the kind included; a caller that needs every tunnel, gateways
+    included, reads ``details.peers``. The deprecated ``details.peer_states`` holds
+    the ``VpnPeerKind.SITE`` records only: for each site name, the state its records
+    share, leaving out a name whose records differ (:class:`HomeDetails`).
 
     - *Cannot-tell values.* The verdict acts on ``VpnPeerState.REACHABLE``; a
       record that reads ``VpnPeerState.UNKNOWN`` never counts as reachable and
       never as unreachable: it makes ``peers_reachable``
       ``False``, which says "not every record reads reachable", never "a peer is
       unreachable" (a caller that asserts unreachability reads the records'
-      ``state`` for ``VpnPeerState.UNREACHABLE``).
+      ``state`` for ``VpnPeerState.UNREACHABLE``). Likewise
+      an ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a
+      gateway: it never makes the verdict ``True``, and one that does not read
+      ``VpnPeerState.REACHABLE`` makes it ``False``, which says "not every peer that
+      may be a site reads reachable", never "a site is unreachable".
     - *The caller's choice.* The members it composes (``get_vlan``,
       ``get_vpn_config``, ``get_vpn_peers``) take no choice the capability makes
-      the caller name, and the operation makes none and selects no subset of the
-      records.
+      the caller name, and the operation makes none.
     - *No mixed figures.* ``peers_reachable`` combines one field of one member
-      with one meaning (each session's reachability) into "every record
-      reachable", and ``details.peers`` keeps each record as read.
+      with one meaning (each session's reachability) over the records that may be
+      sites, and ``details.peers`` keeps each record as read.
 
     Returns a :class:`HomeVerification`. The released dict (keys ``vlan_defined``,
     ``subnet_advertised``, ``peers_reachable``, ``details``) still reads through the record
@@ -216,7 +228,10 @@ def verify_home(
     subnet_advertised = any(s.subnet == vlan.subnet and s.advertise for s in cfg.subnets)
 
     peers = tuple(target_vpn.get_vpn_peers())
-    peers_reachable = bool(peers) and all(p.state is VpnPeerState.REACHABLE for p in peers)
+    may_be_sites = [p for p in peers if p.kind is not VpnPeerKind.GATEWAY]
+    peers_reachable = any(p.kind is VpnPeerKind.SITE for p in peers) and all(
+        p.state is VpnPeerState.REACHABLE for p in may_be_sites
+    )
 
     return HomeVerification(
         vlan_defined=vlan_defined,
@@ -225,7 +240,7 @@ def verify_home(
         details=HomeDetails(
             defined_subnet=None if defined is None else defined.subnet,
             defined_gateway=None if defined is None else defined.appliance_ip,
-            peer_states=_shared_states(peers),
+            peer_states=_shared_states(tuple(p for p in peers if p.kind is VpnPeerKind.SITE)),
             peers=peers,
         ),
     )
