@@ -3,7 +3,7 @@
 Defines the abstract contract for a managed SD-WAN appliance's L3 firewall:
 **ordered allow/deny policy lists** for outbound (LAN→WAN) and inbound (WAN→LAN)
 traffic. A managed appliance exposes each direction as a single ordered list
-that is read and replaced as a whole — distinct from
+that is read as a whole and replaced within its read's reach — distinct from
 ``packet_filter.PacketFilter`` (netfilter INPUT/OUTPUT/FORWARD chains, add/remove
 a rule by name), which models a Linux host's stateless filter.
 
@@ -76,8 +76,8 @@ class L3Firewall(Protocol):
     def set_vpn_rules(self, rules: list[L3Rule]) -> None:
         """Replace the ordered site-to-site VPN policy with *rules*.
 
-        The list is the complete policy, in evaluation order, governing
-        traffic traversing the site-to-site VPN overlay. On some products
+        The list is the complete policy, in evaluation order, as the read reports it,
+        governing traffic traversing the site-to-site VPN overlay. On some products
         this rule set is scoped wider than a single device (e.g.
         fleet-wide); that is a driver/testbed concern, not a contract one.
 

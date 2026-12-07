@@ -2,11 +2,11 @@
 
 Defines the abstract contract for a device's NAT surfaces: 1:1 NAT, 1:Many
 (PAT), port-forwarding (DNAT) and outbound source NAT (port overload). Each is a
-list read and replaced as a whole — the outcome-keyed shape, distinct from the
-host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by name) used
-by the Linux digital twin — except outbound source NAT on a device where it is a
-setting of each uplink, read per uplink and set one uplink at a time. A typed
-read reports the translations the device holds.
+list read as a whole and replaced within its read's reach — the outcome-keyed shape,
+distinct from the host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by
+name) used by the Linux digital twin — except outbound source NAT on a device where it
+is a setting of each uplink, read per uplink and set one uplink at a time. A typed read
+reports the translations the device holds.
 
 In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
 the per-uplink outbound translation setting, and the read of the translations the device

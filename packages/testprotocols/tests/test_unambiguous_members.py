@@ -866,6 +866,23 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "testbed-owned",
         "is the per-entry CRUD handle within ``vrf``",
     ),
+    (
+        "testprotocols.models.switch_routing",
+        "OspfConfig",
+        None,
+        "Whole-config-replace",
+        "refuses it per value",
+    ),
+    (
+        "testprotocols.site_to_site_vpn",
+        "SiteToSiteVpn",
+        "set_vpn_config",
+        "Replace the appliance's overlay participation",
+        "Write the appliance's overlay participation *config*",
+    ),
+    ("testprotocols.l3_firewall", None, None, "read and replaced as a whole", "add/remove"),
+    ("testprotocols.l7_firewall", None, None, "read and replaced as a whole", "In scope"),
+    ("testprotocols.nat_rules", None, None, "read and replaced as a whole", "add/remove by"),
 ]
 
 
@@ -909,3 +926,59 @@ def test_p7_conforming_members_are_not_touched() -> None:
         doc = _doc(member)
         assert doc  # read whole
         assert '"Read and write reach"' not in doc, member
+
+
+# The qualifiers the fix round adds: (module, owner or None, member or None, present).
+QUALIFIED: list[tuple[str, str | None, str | None, str]] = [
+    ("testprotocols.models.switch_routing", "OspfConfig", None, _REACH_POINTER),
+    (
+        "testprotocols.l3_firewall",
+        None,
+        None,
+        "read as a whole and replaced within its read's reach",
+    ),
+    (
+        "testprotocols.l7_firewall",
+        None,
+        None,
+        "read as a whole list and replaced within its read's reach",
+    ),
+    ("testprotocols.nat_rules", None, None, "read as a whole and replaced within its read's reach"),
+    (
+        "testprotocols.l3_firewall",
+        "L3Firewall",
+        "set_outbound_rules",
+        "evaluation order, as the read reports it",
+    ),
+    (
+        "testprotocols.l3_firewall",
+        "L3Firewall",
+        "set_inbound_rules",
+        "evaluation order, as the read reports it",
+    ),
+    (
+        "testprotocols.l3_firewall",
+        "L3Firewall",
+        "set_vpn_rules",
+        "in evaluation order, as the read reports it",
+    ),
+    (
+        "testprotocols.l7_firewall",
+        "L7Firewall",
+        "set_rules",
+        "(complete, in order, as the read reports it)",
+    ),
+    (
+        "testprotocols.sdwan_policy_manager",
+        "SdwanPolicyManager",
+        "set_uplink_selection",
+        "evaluation order, as the read reports it",
+    ),
+]
+
+
+@pytest.mark.parametrize(("module", "owner", "member", "present"), QUALIFIED)
+def test_p7_complete_lists_are_qualified_by_the_read(
+    module: str, owner: str | None, member: str | None, present: str
+) -> None:
+    assert present in _doc(_target(module, owner, member))

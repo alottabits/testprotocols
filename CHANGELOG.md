@@ -513,7 +513,8 @@ their tags and PR history.
   read reports; an unreported entry is left alone, and a write that would have to remove it is
   refused per value. The signatures are unchanged. Migration: a driver updates in place,
   carries unreported values across or refuses per value, leaves unreported objects alone, and
-  manages objects whoever created them.
+  manages objects whoever created them; it states in a `lossy:` line which unreported
+  parameters it treats as neutral.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 - **protocol member** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` — brought
   under "Read and write reach" (`docs/archetypes/README.md`), effective at once, with its
@@ -525,7 +526,8 @@ their tags and PR history.
   is left alone. The added sentence is withdrawn; the member is released, the sentence is not.
   The signature is unchanged. Migration: a driver updates in place, carries unreported values
   across or refuses per value, leaves unreported objects alone, and manages objects whoever
-  created them; a driver that removed such a destination leaves it alone.
+  created them; it states in a `lossy:` line which unreported parameters it treats as neutral;
+  a driver that removed such a destination leaves it alone.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 - **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
   `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
@@ -1293,11 +1295,10 @@ their tags and PR history.
   `docs/archetypes/README.md`) (released: no meaning stated). Migration: a driver that wrote no
   destination, or a destination that receives nothing, for an empty list sends it every
   message of the roles it can map, and states the loss where those do not cover every message;
-  a driver whose replace removed a held destination that receives no messages leaves it
-  alone; a driver that selects
-  per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
-  destination and read back an empty list reports the roles it sends; see *Consumer action*.
-  Text the proposal
+  a driver whose replace removed a held destination that receives no messages leaves it alone;
+  a driver that selects per role and ignored a role it cannot map refuses it per value; a
+  driver that cannot select per destination and read back an empty list reports the roles it
+  sends; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #118.
@@ -1382,15 +1383,16 @@ their tags and PR history.
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager`,
   `testprotocols.content_filtering:ContentFiltering`, `testprotocols.ntp_config:NtpConfig`,
   `testprotocols.syslog_config:SyslogConfig`, `testprotocols.static_routes:StaticRoutes`,
-  `testprotocols.models.sdwan_appliance:SiteToSiteVpnConfig`, `BgpConfig`, `StaticRoute` — the
+  `testprotocols.models:SiteToSiteVpnConfig`, `BgpConfig`, `OspfConfig`, `StaticRoute` — the
   released paired writes these modules hold, and the module and record docstrings that described
   them, cite "Read and write reach" (`docs/archetypes/README.md`) and lose the sentences
   contrary to it ("Create or replace", "read and replaced whole", "replaces the previous state
-  whole", "whole-replace", "whole-config replace", "wholesale", "replaced whole" on the NAT
-  lists, the removal of a held syslog destination, "testbed-managed", "testbed-owned"). Text
-  only; the signatures are unchanged, and what drivers owe is under *Breaking for driver
-  authors*. A test that relied on a write clearing what the read does not show clears it by a
-  member that reports it, or not at all.
+  whole", "whole-replace", "whole-config replace", "Whole-config-replace", "replaced as a
+  whole" on the L3, L7 and NAT modules, "wholesale", "replaced whole" on the NAT lists, the
+  removal of a held syslog destination, "testbed-managed", "testbed-owned"). Text only; the
+  signatures are unchanged, and what drivers owe is under *Breaking for driver authors*. A test
+  that relied on a write clearing what the read does not show clears it by a member that
+  reports it, or not at all.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 
 #### Deprecated

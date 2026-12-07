@@ -3,7 +3,8 @@
 Defines the abstract contract for an SD-WAN appliance's L7 (application-aware)
 firewall: an ordered list of rules that match by application, application
 category, host, port, or IP range and allow/deny accordingly. Like
-``l3_firewall.L3Firewall`` the policy is read and replaced as a whole list.
+``l3_firewall.L3Firewall`` the policy is read as a whole list and replaced within its
+read's reach.
 
 In scope: read and replace the ordered L7 rule list.
 
@@ -24,7 +25,8 @@ class L7Firewall(Protocol):
     """Abstract contract for an appliance's ordered L7 firewall policy."""
 
     def set_rules(self, rules: list[L7Rule]) -> None:
-        """Replace the ordered L7 policy with *rules* (complete, in order).
+        """Replace the ordered L7 policy with *rules* (complete, in order, as the read
+        reports it).
 
         The write replaces and removes only what its read reports; an unreported entry is left
         alone, and a write that would have to remove it is refused per value

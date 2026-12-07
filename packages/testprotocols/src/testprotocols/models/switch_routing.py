@@ -160,7 +160,10 @@ class OspfInterfaceSettings:
 
 @dataclass
 class OspfConfig:
-    """Whole-config-replace OSPF configuration.
+    """OSPF configuration, read and written as one record.
+
+    ``Ospf.set_ospf_config`` writes the fields ``get_ospf_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
