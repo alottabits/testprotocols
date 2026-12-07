@@ -316,8 +316,9 @@ The review answers these questions, in this order, for every item:
     meaning something else on one family gives a wrong test result nobody
     is told about; a refusal is found the first time the test runs.
     Portability across families is weighed against this and does not
-    outrank it: the test design knows which kind of device it targets. The
-    review applies four checks to each added or changed member and model.
+    outrank it: the test design knows which kind of device it targets.
+    Nothing is left for a driver to interpret. The review applies seven
+    checks to each added or changed member and model.
     **One meaning.** Where reviewed families hold the concern in different
     forms (outbound translation as a switch per uplink on some, as a rule
     table on others), the item has one member or pair per form
@@ -325,6 +326,16 @@ The review answers these questions, in this order, for every item:
     `get_outbound_rules` / `set_outbound_rules`), and a family refuses the
     form it does not hold, whole. Members split by meaning are not
     siblings (question 5): each has its own state and its own paired read.
+    Where a driver would otherwise have to interpret (which object a name
+    means, what a switch does, which of two device words applies), the
+    item adds a member or a tag instead, also when only one reviewed
+    family shows the concept today: the other families report a fixed tag
+    value or refuse. Question 7 and the placement ladder do not bar this,
+    because such a member or tag makes an existing member unambiguous and
+    adds no concern: it sits on rung 3 or 5, its neutrality evidence is
+    each reviewed family's form, fixed value or refusal, and the corpus
+    impact count still places it in the core or a tier, while a new
+    concern meets question 7 in full.
     One member stretched over two forms, with the difference left to a
     docstring or to the driver, is a condition.
     **Values carry their meaning.** No value has two meanings. `None`, `0`,
@@ -355,15 +366,42 @@ The review answers these questions, in this order, for every item:
     starts, the span of a set of figures. The request and the result take
     two enums where their members differ: a member only a caller can ask,
     or one only a device can report (`CpuScope` and `CpuCoverage`).
-    **Identity.** A record's key, a `dict` key and a name parameter are
-    the device's own key for the object, with every part that makes it
-    unique: a route is its name within its routing instance; an uplink is
-    the interface the device names, and a label the device attaches to the
-    uplink is an attribute. The same object has the same key in every
-    member of the archetypes composing the capability. A key that is unique
-    on some families only, or a label used as a key, is a condition.
+    **Identity.** A record's key, a `dict` key and every argument that
+    selects an existing object (of a get-one, edit, remove, enable or
+    disable member) are the device's own key for the object, with every
+    part that makes it unique: a route is its name within its routing
+    instance; an uplink is the interface the device names, and a label the
+    device attaches to the uplink is an attribute. The docstring states the
+    key. The same object has the same key in every member of the
+    archetypes composing the capability. A selector two held objects
+    answer to is refused, never resolved by picking one; in a list write,
+    requested entries are paired with held ones by the key, never by
+    position or by a label (`docs/archetypes/README.md`, "Matched by
+    key"). A key that is unique on some families only, a label used as a
+    key, or a selector resolved by picking, is a condition.
+    **Omission.** A write that takes a complete list or record never gives
+    a missing entry a meaning of its own: not "leave as is", not "turn
+    off". An entry the paired read reports and the member cannot remove is
+    listed in every request, and a request that omits it is refused per
+    value. The subnet list of `SiteToSiteVpnConfig` states advertisement,
+    not existence: each local subnet the read reports is listed, with
+    `VpnSubnet.advertise` false where it is not advertised.
+    **Partial reads.** Where a read leaves objects out because the record
+    cannot state them truthfully (disabled, several values where the
+    record holds one, scheduled, a match the record cannot express,
+    shared, malformed), the capability gives the caller a way to see that
+    entries were left out and why (`docs/archetypes/README.md`, "Read and
+    write reach"). A read that looks complete and is not is a condition.
+    **One device list.** Where several members read or write one
+    device list or object, the contract says so, and the position of each
+    member's entries across the members is readable. A member's entry is
+    never placed relative to another member's entries on a guess, and a write
+    that would change what another member's read reports is refused:
+    outbound translation has one writer per device, so on a device whose
+    `NatRules` writes it, `FirewallZones.set_zone_defaults` refuses
+    `masquerade=True` per value.
     For an item that adds or changes a `testoperations` operation, the
-    four checks apply to the operation's parameters and result, and three
+    seven checks apply to the operation's parameters and result, and three
     more to what it composes.
     **Cannot-tell values.** The operation's docstring names the tagged
     values it acts on and says how it treats the others: a value that says
@@ -377,9 +415,12 @@ The review answers these questions, in this order, for every item:
     members with different meanings, or figures whose tags differ, into
     one figure or verdict.
     A member with two meanings, a value with two meanings, a defaulted
-    choice or an incomplete key in an added or changed member is a
-    condition. In a released member the item does not touch it is a note,
-    and correcting it is a rung-5 change of the placement ladder.
+    choice, an incomplete key, a selector resolved by picking, a missing
+    entry given a meaning, a read that looks complete and is not, or a
+    write that changes what another member's read reports, in an added or
+    changed member is a condition. In a released member the item does not
+    touch it is a note, and correcting it is a rung-5 change of the
+    placement ladder.
 
 When the verdict hinges on a claimed vendor or tool behaviour, the review
 verifies it against published documentation and cites what it checked.
@@ -457,8 +498,10 @@ reviews, and the worst verdict sets the status.
    its error code and says why.
    Every added or changed member, model and operation is unambiguous
    (proposal question 12): a value with two meanings, a defaulted choice
-   the proposal made the caller's, a key that is not the device's own, or
-   an operation that counts a cannot-tell value as a state, is `not met`
+   the proposal made the caller's, a key that is not the device's own, a
+   missing entry given a meaning, a read that looks complete and is not,
+   a write that changes what another member's read reports, or an
+   operation that counts a cannot-tell value as a state, is `not met`
    where the accepted item does not record it.
 4. **Tests for both outcomes.** Every new or changed symbol has a test for
    the positive path and one for the negative or edge path.

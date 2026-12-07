@@ -31,7 +31,7 @@ from testprotocols.models.sdwan_appliance import (
 def _vlan() -> VlanConfig:
     return VlanConfig(
         vlan_id=2639,
-        name="qoe-rotterdam",
+        name="qoe-site-c",
         subnet="10.1.30.0/24",
         appliance_ip="10.1.30.1",
     )
@@ -112,8 +112,8 @@ def test_verify_home_all_true_when_defined_advertised_and_peers_reachable() -> N
     target_lan.get_vlan.return_value = vlan
     target_vpn = _vpn_mock([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
     target_vpn.get_vpn_peers.return_value = [
-        VpnPeerStatus(name="ermelo", state=VpnPeerState.REACHABLE),
-        VpnPeerStatus(name="amsterdam", state=VpnPeerState.REACHABLE),
+        VpnPeerStatus(name="site-b", state=VpnPeerState.REACHABLE),
+        VpnPeerStatus(name="site-a", state=VpnPeerState.REACHABLE),
     ]
 
     v = verify_home(vlan, target_lan, target_vpn)
@@ -125,7 +125,7 @@ def test_verify_home_all_true_when_defined_advertised_and_peers_reachable() -> N
         details=HomeDetails(
             defined_subnet="10.1.30.0/24",
             defined_gateway="10.1.30.1",
-            peer_states={"ermelo": VpnPeerState.REACHABLE, "amsterdam": VpnPeerState.REACHABLE},
+            peer_states={"site-b": VpnPeerState.REACHABLE, "site-a": VpnPeerState.REACHABLE},
             peers=tuple(target_vpn.get_vpn_peers.return_value),
         ),
     )
@@ -150,8 +150,8 @@ def test_verify_home_peers_reachable_false_when_any_unreachable() -> None:
     target_lan.get_vlan.return_value = vlan
     target_vpn = _vpn_mock([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
     target_vpn.get_vpn_peers.return_value = [
-        VpnPeerStatus(name="ermelo", state=VpnPeerState.REACHABLE),
-        VpnPeerStatus(name="amsterdam", state=VpnPeerState.UNREACHABLE),
+        VpnPeerStatus(name="site-b", state=VpnPeerState.REACHABLE),
+        VpnPeerStatus(name="site-a", state=VpnPeerState.UNREACHABLE),
     ]
 
     v = verify_home(vlan, target_lan, target_vpn)
@@ -164,7 +164,7 @@ def test_verify_home_released_dict_reads_through_the_record_with_a_warning() -> 
     target_lan.get_vlan.return_value = vlan
     target_vpn = _vpn_mock([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
     target_vpn.get_vpn_peers.return_value = [
-        VpnPeerStatus(name="ermelo", state=VpnPeerState.REACHABLE)
+        VpnPeerStatus(name="site-b", state=VpnPeerState.REACHABLE)
     ]
     v = verify_home(vlan, target_lan, target_vpn)
 
@@ -175,7 +175,7 @@ def test_verify_home_released_dict_reads_through_the_record_with_a_warning() -> 
         "details": {
             "defined_subnet": "10.1.30.0/24",
             "defined_gateway": "10.1.30.1",
-            "peer_states": {"ermelo": "reachable"},
+            "peer_states": {"site-b": "reachable"},
         },
     }
     with pytest.warns(DeprecationWarning, match="as_dict"):
@@ -366,40 +366,40 @@ def _appliance(name: str, defined_vlan_ids: Iterable[int] = ()) -> MagicMock:
 
 
 def test_realize_defines_on_target_and_withdraws_elsewhere() -> None:
-    rotterdam = _appliance("rotterdam")
-    amsterdam = _appliance("amsterdam", defined_vlan_ids=[2639])  # stray definition
+    site_c = _appliance("site-c")
+    site_a = _appliance("site-a", defined_vlan_ids=[2639])  # stray definition
     vlan = _vlan()
 
-    realize([HomeAssignment(vlan=vlan, target=rotterdam)], [rotterdam, amsterdam])
+    realize([HomeAssignment(vlan=vlan, target=site_c)], [site_c, site_a])
 
-    rotterdam.lan.set_vlan.assert_called_once_with(vlan)
-    amsterdam.lan.delete_vlan.assert_called_once_with(2639)  # single-definer enforced
+    site_c.lan.set_vlan.assert_called_once_with(vlan)
+    site_a.lan.delete_vlan.assert_called_once_with(2639)  # single-definer enforced
 
 
 def test_realize_is_idempotent_on_clean_apply() -> None:
-    rotterdam = _appliance("rotterdam")
-    amsterdam = _appliance("amsterdam")
+    site_c = _appliance("site-c")
+    site_a = _appliance("site-a")
     vlan = _vlan()
-    assignments = [HomeAssignment(vlan=vlan, target=rotterdam)]
+    assignments = [HomeAssignment(vlan=vlan, target=site_c)]
 
-    realize(assignments, [rotterdam, amsterdam])
-    realize(assignments, [rotterdam, amsterdam])  # second apply == same end state
+    realize(assignments, [site_c, site_a])
+    realize(assignments, [site_c, site_a])  # second apply == same end state
 
     # target defined both times; non-target never had it, so never deleted
-    assert rotterdam.lan.set_vlan.call_count == 2
-    amsterdam.lan.delete_vlan.assert_not_called()
+    assert site_c.lan.set_vlan.call_count == 2
+    site_a.lan.delete_vlan.assert_not_called()
 
 
 def test_realize_restores_default_after_a_rehome() -> None:
-    rotterdam = _appliance("rotterdam")
-    amsterdam = _appliance("amsterdam", defined_vlan_ids=[2639])  # moved here by a scenario
+    site_c = _appliance("site-c")
+    site_a = _appliance("site-a", defined_vlan_ids=[2639])  # moved here by a scenario
     vlan = _vlan()
 
-    # restore default: qoe VLAN belongs on rotterdam
-    realize([HomeAssignment(vlan=vlan, target=rotterdam)], [rotterdam, amsterdam])
+    # restore default: qoe VLAN belongs on site_c
+    realize([HomeAssignment(vlan=vlan, target=site_c)], [site_c, site_a])
 
-    amsterdam.lan.delete_vlan.assert_called_once_with(2639)
-    rotterdam.lan.set_vlan.assert_called_once_with(vlan)
+    site_a.lan.delete_vlan.assert_called_once_with(2639)
+    site_c.lan.set_vlan.assert_called_once_with(vlan)
 
 
 # --------------------------------------------------------------------------- set_subnet_advertised
