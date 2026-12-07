@@ -1725,3 +1725,47 @@ def test_addendum_p5_the_undesignated_default() -> None:
     assert "``set_default_uplink(None)`` removes the primary" in _doc(
         SdwanPolicyManager.set_default_uplink
     )
+
+
+# --- addendum P6: Router.get_active_wan_interface deprecated ---
+
+
+def _decorators(module: object, owner: str, member: str) -> list[list[str]]:
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse(Path(module.__file__).read_text("utf-8"))  # type: ignore[attr-defined]  # a module object
+    (cls,) = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == owner]
+    return [
+        [ast.unparse(d) for d in n.decorator_list]
+        for n in cls.body
+        if isinstance(n, ast.FunctionDef) and n.name == member
+    ]
+
+
+def test_addendum_p6_active_wan_interface_period_and_marker() -> None:
+    import testprotocols.router as module
+    from testprotocols.router import Router
+
+    sig = inspect.signature(Router.get_active_wan_interface)  # type: ignore[deprecated]  # the deprecated member under test
+    assert list(sig.parameters) == ["self", "flow_dst"]
+    assert sig.parameters["flow_dst"].default is None
+    assert sig.return_annotation == "str | None"
+    ((marker,),) = _decorators(module, "Router", "get_active_wan_interface")
+    assert marker.startswith("deprecated(") and marker.endswith("category=None)")
+    doc = _doc(Router.get_active_wan_interface)  # type: ignore[deprecated]  # the deprecated member under test
+    for fragment in (
+        "one uplink carrying traffic, its name; none, ``None``; several, ``NotSupportedError``"
+        ' naming them; never a pick by position or table order ("Nothing picked")',
+        '"Carrying traffic" is the role the family reports (``UplinkStatus.carrying_traffic``),'
+        " never inferred from an operational or health state; a family that publishes no role"
+        " refuses the member",
+        "*flow_dst* is answered only where the device itself reports the path for a"
+        " destination, and refused per value otherwise",
+        "applies the period behaviour from the role its own source reports, which the driver"
+        " states, and refuses where it has none",
+        "Deprecated: use ``WanUplinks.get_uplinks`` and ``UplinkStatus.carrying_traffic``, read"
+        " through ``testoperations.sdwan.carrying_uplinks``",
+    ):
+        assert fragment in doc, fragment
+    assert "Return the name of the active WAN interface" not in doc

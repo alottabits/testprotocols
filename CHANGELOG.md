@@ -655,6 +655,18 @@ their tags and PR history.
   basis they share, raise `NotSupportedError` naming the uplink for any other ambiguity, and
   on a family without a designation read `""`, accept `None` and refuse a name per value.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+- **protocol member** `testprotocols.router:Router.get_active_wan_interface` — deprecated, with
+  its period behaviour on every family, effective at once: one uplink carrying traffic, its
+  name; none, `None`; several, `NotSupportedError` naming them; never a pick by position or
+  table order ("Nothing picked"). "Carrying traffic" is the role the family reports
+  (`UplinkStatus.carrying_traffic`), never inferred from an operational or health state; a
+  family that publishes no role refuses the member; `flow_dst` is answered only where the
+  device itself reports the path for a destination, and refused per value otherwise. On the
+  Linux SD-WAN router twin the driver applies it from the role its own source reports, which
+  it states, and refuses where it has none. The signature is unchanged. Migration: drop the
+  pick by position, table order or operational state; raise `NotSupportedError` naming the
+  carrying uplinks where there are several.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 #### Added
 
@@ -1870,6 +1882,14 @@ their tags and PR history.
   that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.router:Router.get_active_wan_interface` — deprecated. Replacement:
+  `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through
+  `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux
+  SD-WAN router twin (Out of scope). One name cannot say which of several uplinks carry
+  traffic. A type checker reports every use (`category=None`; nothing warns at run time).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2040,6 +2060,12 @@ their tags and PR history.
   `UNKNOWN` as "cannot tell": a test that needs a state requires it. A test that sets a default
   uplink on a family without a designation is refused; it passes `None` for no designation.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+- **protocol member** `testprotocols.router:Router.get_active_wan_interface` — a test reads
+  `testoperations.sdwan.carrying_uplinks(device.uplinks).carrying`. With several uplinks
+  carrying, the released call now raises and the test moves to the role read; on a family
+  that publishes no role neither the member nor the role read names a carrying uplink (the
+  role read lists every uplink in `role_unknown`).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 ### testoperations
 
@@ -2060,6 +2086,24 @@ their tags and PR history.
   (`verify_home` fills it; a `HomeDetails` built with the released three fields reads `()`).
   Migration: a reader of `peer_states` moves to `peers` (see *Deprecated*).
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+- **operation and record** `testoperations.sdwan:carrying_uplinks`, `CarryingUplinks` —
+  `carrying_uplinks(uplinks: WanUplinks) -> CarryingUplinks`: one `get_uplinks()` read
+  partitioned by `UplinkStatus.carrying_traffic` into `carrying`, `not_carrying` and
+  `role_unknown` (`carrying_traffic` `None`, never counted as carrying or not carrying), each a
+  `tuple[str, ...]` in the read's order; frozen; the operation asserts nothing. It replaces
+  `Router.get_active_wan_interface`. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **parameters** `testoperations.sdwan:measure_failover_convergence(uplinks, deadline_ms)` —
+  the new form, keyword-only and without `router`:
+  `measure_failover_convergence(netem_controller, *, impaired_wan, uplinks, deadline_ms,
+  timeout_ms=3000)`, declared by an overload beside the released form's; `router` and
+  `impaired_wan` default to `None` in the implementation, and the call is checked at run time
+  to be one of the two forms (`ValueError` otherwise, before the injection). It waits until
+  `impaired_wan` is in `not_carrying` and another uplink is in `carrying`, an uplink in
+  `role_unknown` never ending the wait, and raises `TimeoutError` naming `impaired_wan`,
+  `deadline_ms` and the last `CarryingUplinks` read when the deadline passes first; nothing is
+  left to undo on any exit. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 #### Changed
 
@@ -2123,6 +2167,14 @@ their tags and PR history.
   does not report raises the driver's `NotSupportedError`, where the entry was appended.
   Migration: define the subnet first.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **operation** `testoperations.sdwan:measure_failover_convergence` — without `uplinks=` it
+  raises the `NotSupportedError` of `Router.get_active_wan_interface` where several uplinks
+  carry traffic or the family publishes no role, where it took the driver's pick; with
+  `uplinks=` and `deadline_ms=` it waits on the reported role and raises `TimeoutError` at the
+  deadline; on the released form a `None` read ends the wait, so that form measures to the
+  first read in which `impaired_wan` is not the one carrying uplink. Migration: pass
+  `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 #### Deprecated
 
@@ -2144,6 +2196,14 @@ their tags and PR history.
   it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testoperations.sdwan:measure_failover_convergence(router)` — deprecated.
+  Replacement: pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop
+  `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when
+  the released form goes. No run-time warning: the released form calls the deprecated member,
+  which a type checker reports. Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
@@ -2185,6 +2245,13 @@ their tags and PR history.
   subnet not yet local defines it first (the member that owns the local network), then
   advertises it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+- **operation** `testoperations.sdwan:measure_failover_convergence` — a test calls
+  `measure_failover_convergence(netem, impaired_wan=..., uplinks=..., deadline_ms=...)` by
+  keyword, without `router`; that call is unchanged at the removal. With several uplinks
+  carrying, the released call now raises and the test moves to the role read; on a family that
+  publishes no role neither form measures a switch (the role read lists every uplink in
+  `role_unknown`, so the wait reaches its deadline).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 ## [0.13.0] — 2026-10-15
 

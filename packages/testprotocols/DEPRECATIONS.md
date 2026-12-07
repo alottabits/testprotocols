@@ -166,6 +166,7 @@ The design records behind the current rows are in
 | `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` | `advertise` passed; at removal the field is required | field | next release | next release + 6 months |
 | `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with `FlowMatch` entries | `VpnExclusion` (narrows to `Sequence[VpnExclusion]`) | parameter | next release | next release + 6 months |
 | `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")` as the default | `form="current"`; the default flips at the end of the period, and the selector's own row is added then, for its removal after a second period | parameter | next release | next release + 6 months |
+| `testprotocols.router:Router.get_active_wan_interface` | `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux SD-WAN router twin (Out of scope) | member | next release | next release + 6 months |
 
 **testoperations**
 
@@ -179,3 +180,4 @@ The design records behind the current rows are in
 | `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` | `capture_filter` (`CaptureFilter`); at removal `filters` goes | parameter | next release | next release + 6 months |
 | `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments | `display_filter`, `fields`; at removal `opts` goes | parameter | next release | next release + 6 months |
 | `testoperations.homing:HomeDetails.peer_states` | `peers` (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes | field | next release | next release + 6 months |
+| `testoperations.sdwan:measure_failover_convergence(router)` | pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when the released form goes | parameter | next release | next release + 6 months |

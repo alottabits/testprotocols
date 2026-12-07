@@ -26,12 +26,36 @@ from testprotocols.models.wan_edge import (
 class Router(Protocol):
     """Abstract contract for reading WAN edge router state."""
 
+    @deprecated(
+        "Deprecated: use WanUplinks.get_uplinks and UplinkStatus.carrying_traffic, read "
+        "through testoperations.sdwan.carrying_uplinks; the removal also waits on a role read "
+        "for the Linux SD-WAN router twin. Removal not before the first release 6 months "
+        "after the release that deprecates it.",
+        category=None,
+    )
     def get_active_wan_interface(self, flow_dst: str | None = None) -> str | None:
-        """Return the name of the active WAN interface, or ``None`` if no uplink
-        is currently active (for a given ``flow_dst``, if there is no active path
-        to it). "No active uplink" is an expected operational state — e.g. while
-        a failover test has every uplink impaired — not an error; use
-        ``get_wan_interface_status`` for per-uplink detail."""
+        """Return the name of the uplink carrying traffic, or ``None`` where none does.
+
+        One name cannot say which of several uplinks carry traffic, so the member is
+        deprecated. During the period it behaves so on every family: one uplink carrying
+        traffic, its name; none, ``None``; several, ``NotSupportedError`` naming them; never a
+        pick by position or table order ("Nothing picked"). "Carrying traffic" is the role the
+        family reports (``UplinkStatus.carrying_traffic``), never inferred from an operational
+        or health state; a family that publishes no role refuses the member. *flow_dst* is
+        answered only where the device itself reports the path for a destination, and refused
+        per value otherwise. ``None`` is an expected operational state (e.g. while a failover
+        test has every uplink impaired), not an error; ``get_wan_interface_status`` gives
+        per-interface detail.
+
+        The Linux SD-WAN router twin composes ``Router`` and no ``WanUplinks``: its driver
+        applies the period behaviour from the role its own source reports, which the driver
+        states, and refuses where it has none.
+
+        Deprecated: use ``WanUplinks.get_uplinks`` and ``UplinkStatus.carrying_traffic``, read
+        through ``testoperations.sdwan.carrying_uplinks``; the removal also waits on a role
+        read for the Linux SD-WAN router twin. Removal not before the first release 6 months
+        after the release that deprecates it.
+        """
         ...
 
     def get_wan_interface_status(self) -> dict[str, LinkStatus]:
