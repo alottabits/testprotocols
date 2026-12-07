@@ -1165,13 +1165,17 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
         assert "``UNKNOWN``: a word the driver does not recognise, and nothing else" in _doc(enum)
         pattern = re.compile(rf"\b{enum.__name__}\b")
         assert not [a for a in annotations if pattern.search(a)], enum.__name__
+    from testprotocols.host_table import HostTable
     from testprotocols.models.cpe_gateway import HostAttachment
     from testprotocols.models.router import ProbeVerdict
 
-    for doc in (_doc(HostAttachment), _doc(LanHost)):
-        assert "the family does not publish how the host attaches" in doc
+    for doc in (_doc(HostAttachment), _doc(LanHost), _doc(HostTable.list_hosts)):
+        assert "the family does not publish how the host attaches" in doc  # positive control
         assert "the medium is outside the set" not in doc
+        assert "medium is outside" not in doc
         assert "a host on a medium the set lacks reads ``None``" not in doc
+    for doc in (_doc(LanHost), _doc(HostTable.list_hosts)):
+        assert "``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise" in doc
     assert "a word the driver does not recognise" in _doc(HostAttachment)  # positive control
     assert "an unrecognised technology word reads ``UNKNOWN``" in _doc(CellularState)
     verdict = _doc(ProbeVerdict)
@@ -1190,4 +1194,20 @@ def test_device_health_white_box_host_sentence() -> None:
     assert "a host that hides the load-average figure refuses ``read_load_average``" in doc
     assert "through ``DeviceManagement``" in doc
     assert "a host always has the figure" not in doc
-    assert "The host protocol ``DeviceManagement`` extends it" in doc  # positive control
+    assert "the host protocol ``DeviceManagement`` extends it" in doc  # positive control
+    # One statement across the class and the member: who carries the extension, and what a
+    # host driver does when the host hides the figure.
+    assert "Every host driver carries it" in doc
+    assert (
+        "A router or gateway driver whose family publishes none satisfies the base"
+        " ``DeviceHealth`` alone" in doc
+    )
+    assert "Drivers whose family publishes a kernel load average satisfy it; a driver" not in doc
+    member = _doc(DeviceHealthWhiteBox.read_load_average)
+    assert (
+        "A router or gateway driver whose family publishes no load average does not carry the"
+        " extension; a host driver carries it through ``DeviceManagement`` and refuses the read"
+        " (``NotSupportedError``) where the host hides the figure" in member
+    )
+    assert "A driver whose family publishes no load average does not carry" not in member
+    assert "load average" in member  # positive control

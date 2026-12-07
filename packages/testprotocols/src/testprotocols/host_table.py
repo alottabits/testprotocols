@@ -28,7 +28,8 @@ class HostTable(Protocol):
 
         ``LanHost.mac`` is the canonical lowercase colon-separated form, canonicalised by the
         driver. ``attachment`` is ``None`` where the family does not publish how the host
-        attaches or the medium is outside the closed ``HostAttachment`` set.
+        attaches, and ``HostAttachment.UNKNOWN`` for a medium word the driver does not
+        recognise.
         """
         ...
 

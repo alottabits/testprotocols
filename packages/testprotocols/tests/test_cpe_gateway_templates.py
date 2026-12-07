@@ -301,10 +301,13 @@ def test_load_average_read() -> None:
     for phrase in (
         "the kernel's load average",
         "it has no scope",
-        "A driver whose family publishes no load average does not carry the extension.",
+        "A router or gateway driver whose family publishes no load average does not carry the"
+        " extension;",
     ):
         assert phrase in read, phrase
-    assert "refuses" not in read
+    # Only a host driver, which carries the extension through DeviceManagement, refuses the read.
+    assert read.count("refuses") == 1
+    assert "a host driver carries it through ``DeviceManagement`` and refuses the read" in read
 
 
 def test_device_info_identity_properties() -> None:

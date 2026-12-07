@@ -644,15 +644,19 @@ their tags and PR history.
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
 - **white-box extension** `testprotocols.device_health:DeviceHealthWhiteBox` — the kernel's
-  load average (`read_load_average() -> LoadAverage`), carried only by a driver whose family
-  publishes it: not a member of `DeviceHealth` and not an archetype attribute; on the managed
-  router and the CPE gateway such a driver carries it on its `health` object, and a test checks
-  `isinstance(device.health, DeviceHealthWhiteBox)`; a driver whose family publishes no load
-  average does not carry the extension. The host protocol `DeviceManagement` extends it.
-  Migration: none; a driver without the figure satisfies the base alone.
+  load average (`read_load_average() -> LoadAverage`): not a member of `DeviceHealth` and not
+  an archetype attribute; on the managed router and the CPE gateway it is carried only by a
+  driver whose family publishes the figure, on its `health` object, and a test checks
+  `isinstance(device.health, DeviceHealthWhiteBox)`; a router or gateway driver whose family
+  publishes no load average does not carry the extension. The host protocol
+  `DeviceManagement` extends it, so every host driver carries it: through `DeviceManagement`, a
+  host that hides the load-average figure refuses `read_load_average` (`NotSupportedError`).
+  Migration: none; a router or gateway driver without the figure satisfies the base alone.
   no proposal; maintainer decisions 2026-12-06, design
   `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); `LEVELS.md`
-  2026-12-06; PR #115.
+  2026-12-06; the host sentence is the one the proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` assigns to its `feat:` PR ("Release and
+  migration"), no proposal item id; PRs #115, #118.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
@@ -666,8 +670,10 @@ their tags and PR history.
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
   `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
-  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
-  `None` leaves the family's default; on a read `None` is "not reported".
+  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge,
+  `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
+  raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
+  "not reported".
   `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
@@ -677,7 +683,7 @@ their tags and PR history.
   where the family does not publish how the host attaches.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #112, #113, #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10; PRs #101, #112, #113, #115, #118.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -1454,27 +1460,17 @@ their tags and PR history.
   reports it, or not at all.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
 - **docstrings** `testprotocols.models:BgpSessionState`, `VpnPeerState`, `RouteOrigin`,
-  `testprotocols.spanning_tree:SpanningTree.set_mode`, `testprotocols.models:BridgeConfig` —
+  `testprotocols.spanning_tree:SpanningTree.set_mode` —
   the cannot-tell member (`docs/architecture/precise-types-design.md`, "The cannot-tell
   member"). `BgpSessionState` loses "`UNKNOWN` absorbs vendor representations that do not map
   to an FSM state" and states how a non-FSM word maps and what `UNKNOWN` means;
   `VpnPeerState.UNKNOWN`, which had no sentence, is "the driver cannot tell whether the peer is
   reachable"; `RouteOrigin` loses "the back-compat default" and states the admission rule and
   `UNKNOWN` as "the origin is not known". `StpMode.UNKNOWN` is a caller error (`ValueError`)
-  on `SpanningTree.set_mode` and on a `BridgeConfig` write (`L2Bridge.create_bridge`), raised
-  before any write; on a `BridgeConfig` read it is the cannot-tell member, and `None` keeps
-  "not reported". `StpMode`'s members are unchanged. Text only; what BGP and routing drivers
+  on `SpanningTree.set_mode`, raised before any write. `StpMode`'s members are unchanged. Text only; what BGP and routing drivers
   owe is under *Breaking for driver authors*. Migration: a driver that passed
   `StpMode.UNKNOWN` to the device raises `ValueError` before any write.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #118.
-- **docstring** `testprotocols.device_health:DeviceHealthWhiteBox` — through
-  `DeviceManagement`, which extends it, every host driver satisfies the check, and a host that
-  hides the load-average figure refuses `read_load_average` (`NotSupportedError`), as
-  `LEVELS.md` states; this replaces "a host always has the figure". Text only. Migration: a
-  host driver whose host hides the figure raises `NotSupportedError` from
-  `read_load_average`.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8 ("Release and migration"),
-  the maintainer decision of 2026-12-06; PR #118.
 
 #### Deprecated
 
