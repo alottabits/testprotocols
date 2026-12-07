@@ -3220,10 +3220,10 @@ for the fact; the facts the evidence cites with a source are settled there.
 | P3 | Per managed-router family that advertises from a prefix list, whether the overlay's object is the one `BgpConfig.advertised_networks` writes | Each router driver's command reference, or a device check | every flag change refused per value on such a family that composes `Bgp` |
 | P4 | That a business policy's link steering applies to the direct breakout, on the family the evidence names | The current business-policy documentation | as Device checks, 3 |
 | P4 | Which uplink carries an excluded flow on the family whose exclusions name none | A device check | as Device checks, 3 |
-| P4 | Whether the NAT action combines with a colour list in one sequence, and which transport a sequence with the NAT action and no colour action leaves by, on the family whose exclusion is a data-policy sequence | A device check | `UplinkClass` and `DEVICE_CHOICE` refused per value; the current-form read raises on an exit it cannot state (Device checks, 3) |
+| P4 | Whether the NAT action combines with a colour list in one sequence, and which transport a sequence with the NAT action and no colour action leaves by, on the family whose exclusion is a data-policy sequence | A device check | a named uplink, `UplinkClass` and `DEVICE_CHOICE` refused per value, so no new exclusion is written; the current-form read raises on an exit it cannot state (Device checks, 3) |
+| P4 | Whether the transport group a business policy steers by is the label the family's `UplinkStatus.transport` reads | A device check: the status read beside a policy's transport group | the class exit refused per value and raised on in the read (P4) |
 | P7 | Whether the PBX family's REST deletion of a dynamic configuration object reaches a registered contact | The family's driver, with its source, before it refuses `remove_registration` | `remove_registration` refused per value (safe either way) |
 | P7 | How a user account is removed on the proxy/registrar family whose documentation read names no command, and on the PBX family | Each family's account or endpoint documentation, or the family's driver with its source | `remove_endpoint` keeps the account removal its released driver performs; the driver records the command with its source |
-| P4 | Whether the transport group a business policy steers by is the label the family's `UplinkStatus.transport` reads | A device check: the status read beside a policy's transport group | the class exit refused per value and raised on in the read (P4) |
 | P9 | The printed words of label-switched and multicast routes of the two families the evidence names | A route-table capture per family | read `UNKNOWN` and listed (Device checks, 6) |
 | P9 | An empty interface field for some hosts on the family the evidence names | A recorded host-table reply | that host's `attachment` reads `None` |
 | P10 | The exemption's default scope on the two-stage family, and whether it skips antivirus scanning (two vendor texts disagree) | A device check: an exemption written with no scope, read back | the read raises on an exemption held with no scope of its own; `ALLOW` written with the scope narrowed to the category filter (P10) |
@@ -3559,3 +3559,94 @@ None.
 - **N1 (P7).** The PBX's "documents no administrative command that removes an inbound registration's contact" is a negative claim backed by one action page. The Asterisk REST Interface also documents `DELETE /asterisk/config/dynamic/{configClass}/{objectType}/{id}`, "Delete a dynamic configuration object" (Asterisk REST API, docs.asterisk.org, read 2026-12-07). Whether that reaches a registered contact is not stated there. Ask the family's driver to confirm it with its source before it refuses `remove_registration`, or name the pages searched. The refusal is safe either way.
 - **N2 (P7).** During the period, `remove_endpoint` on the PBX is now refused where only a registration answers. P7's *Changed* line could name this narrowing for consumers next to the `set_group` and `delete_route` entries. The released docstring promises nothing per family, so the record is not wrong without it.
 - **N3 (P4).** On the data-policy family the interim refuses `UplinkClass` and `DEVICE_CHOICE`. The source states no exit form for a NAT sequence, so Device checks 3's fallback implies a named uplink is refused too. Saying so in the P4 Affected sentence would make the family's interim state readable in one place: no new exclusion is written there until the device checks are recorded.
+
+---
+
+## Review response (testprotocols review team, 2026-12-07)
+
+Status refresh after the approve review on 7a35705; not a round.
+
+The delta does four things:
+- answers the three notes of the 7a35705 refresh (N1–N3);
+- sets Status to `accepted`;
+- adds an **Outcome** section;
+- appends the two review responses of round 2 below it.
+
+It adds no member, signature, placement or recorded decision. The one behavioural sentence it adds is P4's named-uplink refusal on the data-policy family. The 7a35705 review's own N3 said Device checks 3's fallback already implied that refusal. The delta now writes it down, so it is not new design.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | carried from 7a35705 |
+| P2 | accept | yes | carried from 7a35705 |
+| P3 | accept | yes | carried from 7a35705 |
+| P4 | accept | yes | prior N3 folded in. Until Device checks 3 is recorded, the data-policy family writes no new exclusion: a named uplink, a class and `DEVICE_CHOICE` are all refused per value. This is stated in Affected, Neutrality evidence and Device checks 3 |
+| P5 | accept | yes | carried from 7a35705 |
+| P6 | accept | yes | carried from 7a35705 |
+| P7 | accept | yes | prior N1 and N2 folded in: the pages searched are named, the REST deletion is an open vendor fact with the refusal as its interim, and the PBX narrowing of `remove_endpoint` is a *Changed* line |
+| P8 | accept | yes | carried from 7a35705 |
+| P9 | accept | yes | carried from 7a35705 |
+| P10 | accept | yes | carried from 7a35705 |
+| P11 | accept | yes | carried from 7a35705 |
+| P12 | accept | yes | carried from 7a35705 |
+| P13 | accept | yes | carried from 7a35705 |
+| P14 | accept | yes | carried from 7a35705 |
+
+### Prior conditions
+The 7a35705 review raised no conditions (Conditions: None), so there is nothing to mark met, not met or deferred. Its notes are not conditions; the delta's answers to them are read below only as changed hunks.
+
+### Outcome
+- **Every item has a decision and a date.** The table at `docs/proposals/2026-12-07-unambiguous-members-addendum.md:3278` lists P1–P14, each `accepted` and dated 2026-12-07.
+- **It matches the review table.** The 7a35705 table has every item at `accept`, so no item is upgraded past its review decision. Status `accepted` (`:9`) is one of the values `docs/proposals/README.md` lists, and it fits an approve verdict with no conditions.
+- **The "Binds the `feat:` PR" column matches the body:**
+  - Device check numbers: 1 → P1, 2 → P2, 3 → P4, 4 → P11, 5 → P10, 6 → P9, 7 → P12 (`:3153`–`:3205`).
+  - "Vendor facts to confirm" has rows for exactly P1, P2, P3, P4, P7, P9, P10, P11, P12 and P13. Those are the items the Outcome says carry vendor facts. P5, P6, P8 and P14 have no rows and read `none`.
+  - The three `GAPS.md` entries and the `SPLITS.md` note are the ones listed in "Release and migration" (`:2914`–`:2917`).
+  - The companion-implementation condition on P2 and P10 matches `:2928`.
+  - P3's per-family subnet-advertisement line matches `:2936`.
+- **The appended responses follow precedent.** They sit after the Outcome, as in the merged `docs/proposals/2026-12-05-unambiguous-members.md`, and the second one is the 7a35705 review body unchanged.
+
+### 0. Neutrality
+Met.
+- The new vendor and tool names in the delta are inside P4's and P7's Neutrality evidence (`:879`–`:883`, `:1465`–`:1475`).
+- The new vendor-facts row, the Device checks sentence and the Outcome use neutral names: "the PBX family", "the data-policy family".
+- Vendor names also appear in the appended review responses. That is the review team's record, appended as the merged unambiguous-members proposal does, not the proposal's design text.
+- No organisation, site, host, address, person or ticket identifiers.
+
+### 1. Recorded decisions
+No reopening. The delta records refusals and an open fact, and touches no recorded decision.
+
+### 2. Vendor and tool neutrality
+- **P7.** The PBX refusal now names the pages searched. The REST interface's "Delete a dynamic configuration object" is recorded as an open fact for the family's driver to settle with its source before it refuses (`:3224`). A refusal is the safe interim, so no decision rests on the open fact.
+- **P4.** The data-policy family's interim is now a full refusal of new exclusions until Device checks 3 is recorded. This rests on the source stating no exit form for a NAT sequence (`:882`).
+
+### 3. Placement ladder walked
+Unchanged. The P7 *Changed* line (`:1505`–`:1509`) records, for consumers, a refusal the design already states at `:1299`–`:1300`. It is not a new signature or rung.
+
+### 7. One consumer, and why now
+Carried from 7a35705.
+
+### 8. Every write verifiable
+- **P4.** No new write. On the data-policy family no new exclusion is written in the interim, so there is nothing to confirm there.
+- **P7.** `remove_registration` ↔ `get_online_users` is unchanged. The PBX refusal is a refusal, not a write.
+
+### 9. Precise types
+No typing change in the delta.
+
+### 10. Proportionality
+No typing or contract change in the delta (`yes`).
+
+### 11. Method grain
+No new members, windows or overlaps.
+
+### 12. Unambiguous members
+- **P4, *Ask or tag*.** The data-policy family now refuses every exit form it cannot show its source states, instead of writing a named uplink whose exit the device might treat otherwise. That removes a reading a driver would otherwise have had to make.
+- **P7, *One meaning*.** The *Changed* line matches the period behaviour at `:1296`–`:1301`: removed with a warning where `remove_registration` exists, refused per value on the PBX.
+
+No finding.
+
+### Conditions
+None.
+
+### Notes
+- **N1 (P4).** The P4 data-policy row of "Vendor facts to confirm" (`:3223`) still gives its interim as "`UplinkClass` and `DEVICE_CHOICE` refused per value". Affected (`:841`) and Device checks 3 (`:3172`–`:3174`) now refuse a named uplink as well. The row cites Device checks 3, so the body is not wrong. Still, read alone, the row suggests a named exit is written there. Adding "and a named uplink; no new exclusion written" would align it.
+- **N2.** In "Vendor facts to confirm", the new P7 row sits between P4 rows (a P4 row follows the two P7 rows at `:3226`). Grouping the rows by item would make the table easier to scan.
