@@ -6284,8 +6284,8 @@ rows M44 and M50 land.
   reach this archetype.** P7: the paired writes are written under "Read
   and write reach" (`docs/archetypes/README.md`), so the per-family
   `StaticRoutes` lines that leave uncommented routes out as not
-  testbed-owned are superseded: every static route the device holds is
-  listed and managed, whoever created it. P11: the per-family
+  testbed-owned are superseded: every static route the record describes
+  is listed and managed, whoever created it. P11: the per-family
   `SiteToSiteVpn.get_vpn_path_metrics` lines describe the read now
   deprecated; the per-session read `get_vpn_session_metrics` is recorded in
   the site-to-site VPN design's delta of the same day. P6: the session key

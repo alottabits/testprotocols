@@ -203,7 +203,8 @@ delta 2026-12-06, amended).
 fifteen-minute load averages, the five- and fifteen-minute figures `None` where the family
 prints only the one-minute figure. It has no scope, so it is never part of the scoped
 processor read `DeviceHealth.read_cpu_load`. A router or gateway driver whose family
-publishes no load average does not carry the extension.
+publishes no load average does not carry the extension (*aligned 2026-12-07 with the class
+docstring: it read "a driver"*).
 **Black-box impact:** none; no method moved out of `DeviceHealth`, which never carried the
 read in a release. The host protocol `DeviceManagement` extends the white-box (every host
 driver carries it, and a host that hides the figure refuses `read_load_average` with

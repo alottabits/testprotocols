@@ -596,9 +596,10 @@ session on the key of the peer record (`name`, `uplink`, `remote_device`,
 (`figures_span`); `get_vpn_path_metrics` is deprecated, and during the period it is
 implemented only where the device itself publishes a figure per local uplink. Why: the
 per-uplink key is incomplete on the families whose sessions run per remote transport or
-per remote device, and the reference drivers of 8 of the 13 families that carried the read
-combined per-session or per-peer figures into the per-uplink one, which "Nothing derived"
-(`docs/archetypes/README.md`) forbids; "products report it as a windowed aggregate" holds
+per remote device, and the reference drivers of 3 of the 5 SD-WAN appliance families and 5
+of the 8 managed-router families that carried the read combined per-session or per-peer
+figures into the per-uplink one, which "Nothing derived" (`docs/archetypes/README.md`)
+forbids; "products report it as a windowed aggregate" holds
 only for the families that publish a per-uplink figure. The split from
 `Router.get_wan_path_metrics` stands, and `timespan_s` keeps its meaning
 (`docs/proposals/2026-12-05-unambiguous-members.md`, P11).

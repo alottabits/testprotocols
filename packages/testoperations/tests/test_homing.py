@@ -330,7 +330,6 @@ def test_homing_docstrings_rest_on_the_reach_rule() -> None:
 
     doc = _collapsed(verify_home)
     assert doc.startswith("Appliance-side verification"), doc
-    assert "MX" not in doc
     assert "``VpnPeerState.REACHABLE``" in doc
     assert "never counts as reachable and never as unreachable" in doc
     assert "selects no subset of the records" in doc

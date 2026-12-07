@@ -168,9 +168,9 @@ only: the driver cannot tell which FSM state applies, because the device printed
 driver's mapping does not hold, or a word for which the family documents no FSM state (a
 session being cleared or removed), or says it cannot tell. The enum gains no member: it
 holds the states, not their causes. `BgpPeerStatus` carries three defaulted fields the
-record above lacks, in this order after `prefixes_received`: `uptime_seconds: int | None = None`, the up
-time the family prints for the session (`None` while it is not established and where the
-family prints none), and `uptime_start: UptimeStart | None = None`, what started that clock,
+record above lacks, in this order after `prefixes_received`: `uptime_seconds: int | None =
+None`, the up time the family prints for the session (`None` while it is not established and
+where the family prints none), and `uptime_start: UptimeStart | None = None`, what started that clock,
 set exactly when `uptime_seconds` is set (both from
 `docs/proposals/2026-12-04-managed-router-scope.md`, P4); and `admin_stopped: bool | None =
 None`, `True` where the family reports the session stopped by configuration, `False` where

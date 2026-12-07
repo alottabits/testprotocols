@@ -417,7 +417,7 @@ Concretely:
   wrong. Only `UNKNOWN` is new, from the precise-types change, PR #73. Listing
   `DEGRADED` is not a design change.)
 
-  (Correction of the record, 2026-12-07: since the unambiguous-members proposal, P2,
+  (Update of the record, 2026-12-07: since the unambiguous-members proposal, P2,
   the `UplinkState` list is `{UP,DEGRADED,CONNECTING,DOWN,STANDBY,NOT_CONNECTED,UNKNOWN}`;
   `CONNECTING` is new and `STANDBY`, a role rather than a state, is deprecated. See the
   dated delta of that day at the end of this document.)

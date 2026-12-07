@@ -371,7 +371,8 @@ Design delta (2026-12-03) (e) measured.
   this rule; until then it keeps the behaviour its docstring states. The
   maintainer's decision of 2026-12-05, recorded in the Design delta of that
   date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
-  body of PR #115. *Added 2026-12-07*: the released paired reads and writes
+  body of PR #115. *Added 2026-12-07*: the released write members that have
+  a paired read, of the capabilities the four reference archetypes compose,
   were brought under the rule by P7 of the released-members proposal,
   `docs/proposals/2026-12-05-unambiguous-members.md`.
 - **Unrecognised word.** Where a record's state or status enum has an
