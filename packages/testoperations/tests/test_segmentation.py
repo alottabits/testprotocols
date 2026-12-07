@@ -19,7 +19,7 @@ from testoperations.segmentation import (
 )
 from testprotocols.models import L3Rule, RuleAction, RuleProtocol
 
-HUB = "SDWAN-MX-AMSTERDAM"
+HUB = "HUB-MAIN"
 
 
 def _spoke(name: str, model: str, hub: str = HUB, subnet: str = "10.1.0.0/24") -> SpokeCandidate:
@@ -33,68 +33,68 @@ class TestSelectRoles:
     def _three(self) -> list[SpokeCandidate]:
         # Deliberately unsorted input to prove ordering is by name, not arrival.
         return [
-            _spoke("Rotterdam", "MX250", subnet="10.1.30.0/24"),
-            _spoke("Amsterdam", "MX450", subnet="10.1.41.0/24"),
-            _spoke("Ermelo", "MX85", subnet="10.1.40.0/24"),
+            _spoke("site-c", "model-medium", subnet="10.1.30.0/24"),
+            _spoke("site-a", "model-large", subnet="10.1.41.0/24"),
+            _spoke("site-b", "model-small", subnet="10.1.40.0/24"),
         ]
 
     def test_source_selected_by_model(self) -> None:
-        a = select_roles(self._three(), "MX85")
+        a = select_roles(self._three(), "model-small")
         assert isinstance(a, RoleAssignment)
-        assert a.source.name == "Ermelo"
-        assert a.source.mx_model == "MX85"
+        assert a.source.name == "site-b"
+        assert a.source.mx_model == "model-small"
 
     def test_destination_and_control_are_the_other_two(self) -> None:
-        a = select_roles(self._three(), "MX85")
+        a = select_roles(self._three(), "model-small")
         roles = {a.source.name, a.destination.name, a.control.name}
-        assert roles == {"Ermelo", "Amsterdam", "Rotterdam"}
+        assert roles == {"site-b", "site-a", "site-c"}
         assert a.destination.name != a.control.name
         assert a.source.name not in (a.destination.name, a.control.name)
 
     def test_dest_control_deterministic_by_name(self) -> None:
-        # Source MX85=Ermelo; remaining sorted by name -> Amsterdam, Rotterdam.
-        a = select_roles(self._three(), "MX85")
-        assert a.destination.name == "Amsterdam"
-        assert a.control.name == "Rotterdam"
+        # Source model-small=site-b; remaining sorted by name -> site-a, site-c.
+        a = select_roles(self._three(), "model-small")
+        assert a.destination.name == "site-a"
+        assert a.control.name == "site-c"
 
     def test_repeatable(self) -> None:
-        a1 = select_roles(self._three(), "MX450")
-        a2 = select_roles(self._three(), "MX450")
+        a1 = select_roles(self._three(), "model-large")
+        a2 = select_roles(self._three(), "model-large")
         assert a1 == a2
 
     def test_source_is_first_by_name_when_model_duplicated(self) -> None:
         cands = [
-            _spoke("Zwolle", "MX250"),
-            _spoke("Apeldoorn", "MX250"),
-            _spoke("Breda", "MX450"),
+            _spoke("site-f", "model-medium"),
+            _spoke("site-d", "model-medium"),
+            _spoke("site-e", "model-large"),
         ]
-        a = select_roles(cands, "MX250")
-        assert a.source.name == "Apeldoorn"  # first by name among the MX250s
+        a = select_roles(cands, "model-medium")
+        assert a.source.name == "site-d"  # first by name among the model-medium spokes
 
     def test_raises_when_model_absent(self) -> None:
-        with pytest.raises(NoEligibleSelectionError, match="MX999"):
-            select_roles(self._three(), "MX999")
+        with pytest.raises(NoEligibleSelectionError, match="model-none"):
+            select_roles(self._three(), "model-none")
 
     def test_raises_when_too_few_same_domain_peers(self) -> None:
         # Source's hub has only the source; the others home to a different hub.
         cands = [
-            _spoke("Source", "MX85", hub="HUB-A"),
-            _spoke("Other1", "MX250", hub="HUB-B"),
-            _spoke("Other2", "MX450", hub="HUB-B"),
+            _spoke("Source", "model-small", hub="HUB-A"),
+            _spoke("Other1", "model-medium", hub="HUB-B"),
+            _spoke("Other2", "model-large", hub="HUB-B"),
         ]
         with pytest.raises(NoEligibleSelectionError, match="HUB-A"):
-            select_roles(cands, "MX85")
+            select_roles(cands, "model-small")
 
     def test_only_same_domain_peers_are_eligible(self) -> None:
         # Two share the source's hub; a third in another domain is ignored.
         cands = [
-            _spoke("Amsterdam", "MX450", hub="HUB-A"),
-            _spoke("Rotterdam", "MX250", hub="HUB-A"),
-            _spoke("Ermelo", "MX85", hub="HUB-A"),
-            _spoke("Foreign", "MX250", hub="HUB-B"),
+            _spoke("site-a", "model-large", hub="HUB-A"),
+            _spoke("site-c", "model-medium", hub="HUB-A"),
+            _spoke("site-b", "model-small", hub="HUB-A"),
+            _spoke("Foreign", "model-medium", hub="HUB-B"),
         ]
-        a = select_roles(cands, "MX450")
-        assert {a.destination.name, a.control.name} == {"Ermelo", "Rotterdam"}
+        a = select_roles(cands, "model-large")
+        assert {a.destination.name, a.control.name} == {"site-b", "site-c"}
 
 
 # --- build_deny_rule ---------------------------------------------------------
