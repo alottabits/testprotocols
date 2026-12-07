@@ -181,7 +181,12 @@ class BridgeMemberKind(StrEnum):
 
 @dataclass(frozen=True)
 class BridgeMember:
-    """One bridge member by *name* and *kind*."""
+    """One bridge member by *name* and *kind*, the member's key (``L2Bridge.add_member``,
+    ``remove_member``).
+
+    A ``BridgeMember`` of kind ``WIRELESS_NETWORK`` is named by the ``WifiBss`` name
+    (``WifiBss.create_bss(name)``); one of kind ``PORT`` by the port's name as the family names it.
+    """
 
     name: str
     kind: BridgeMemberKind

@@ -2091,3 +2091,158 @@ def test_addendum_p7_delete_route_keeps_its_key_and_refuses_two_routes() -> None
         assert fragment in doc, fragment
     gaps = (Path(__file__).parents[1] / "GAPS.md").read_text()
     assert "## 2026-12-07 — a static-route read on the archetypes that compose `IpRouting`" in gaps
+
+
+_P7_DUPLICATES = (
+    "Where the device holds two entries of one key, the read reports both, and every write of"
+    " the list is refused per value (``NotSupportedError``, naming them), ``set(get())``"
+    " included: the list cannot be written through this member until the device holds one"
+    " entry per key. A request holding two entries of one key is refused per value"
+    " (``NotSupportedError``, naming the key), before any write."
+)
+_P7_SELECTION = (
+    "two entries of one request that share a label are accepted where the family holds the"
+    " name as a label; where the family's device keys the entry by that name (it refuses a"
+    " second entry of one name), a request holding two entries of one name is refused per value"
+    " (``NotSupportedError``, naming the name), nothing sent"
+)
+_P7_LIST_WRITES = [
+    ("testprotocols.traffic_shaping", "TrafficShaping", "set_shaping_rules"),
+    ("testprotocols.sdwan_policy_manager", "SdwanPolicyManager", "set_uplink_selection"),
+    ("testprotocols.switch_qos", "SwitchQos", "set_rules"),
+    ("testprotocols.nat_rules", "NatRules", "set_one_to_one_rules"),
+    ("testprotocols.nat_rules", "NatRules", "set_one_to_many_rules"),
+    ("testprotocols.nat_rules", "NatRules", "set_port_forwarding_rules"),
+    ("testprotocols.appliance_vlans", "ApplianceVlans", "set_vlan"),
+    ("testprotocols.interface_dhcp", "InterfaceDhcp", "set_interface_dhcp"),
+]
+
+
+@pytest.mark.parametrize(("module", "owner", "member"), _P7_LIST_WRITES)
+def test_addendum_p7_every_keyed_list_write_states_duplicates_and_selection(
+    module: str, owner: str, member: str
+) -> None:
+    import importlib
+
+    doc = _doc(getattr(getattr(importlib.import_module(module), owner), member))
+    assert _P7_DUPLICATES in doc
+    assert _P7_SELECTION in doc
+    assert '"Matched by key"' in doc
+
+
+_P7_ORDERED = (
+    "Its position is its place in the evaluation order and not part of its key, so a write"
+    ' pairs requested entries with held ones by the key ("Matched by key"). *name* is a'
+    " label: no member addresses a rule by it, and two rules may share it."
+)
+_P7_NO_NAME = (
+    'Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses'
+    " a non-empty *name* per value."
+)
+
+
+def test_addendum_p7_ordered_list_records_state_their_key() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule, UplinkSelectionRule
+    from testprotocols.models.switch import QosRule
+
+    keys = {
+        ShapingRule: "Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads"
+        " it.",
+        UplinkSelectionRule: "Its key is ``(scope, match)``, the ``FlowMatch`` compared as"
+        ' ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the'
+        " addresses; the ports as ``testoperations.pairs.flow_match_src_ports`` and"
+        " ``flow_match_dst_ports`` read them). A family with split steering surfaces holds one"
+        " match in both scopes, and both rules are live.",
+        QosRule: "Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads"
+        " it; where that reads ``None`` (every frame, or a selection a classifier cannot"
+        ' express), the ``match`` text is a key part as well (``None`` read as ``""``), so an'
+        " every-frame rule and an inexpressible selection are two keys.",
+    }
+    for record, key in keys.items():
+        doc = _doc(record)
+        assert key in doc, record
+        assert _P7_ORDERED in doc, record
+        assert _P7_NO_NAME in doc, record
+        assert "the read names each rule by its position" not in doc, record
+        assert "never the raw fields" in doc or record is UplinkSelectionRule
+
+
+def test_addendum_p7_nat_and_dhcp_records_state_their_key() -> None:
+    from testprotocols.models.sdwan_appliance import (
+        DhcpReservation,
+        OneToManyNatRule,
+        OneToOneNatRule,
+        PortForwardRule,
+    )
+
+    forward = _doc(PortForwardRule)
+    for fragment in (
+        "A rule is identified by ``(protocol, public ports, uplink)``, the public ports as"
+        " ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label.",
+        "Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and"
+        " its own ``(protocol, public ports)``: a nested forward takes the parent's uplink, and"
+        " its own *uplink* field takes no part in it.",
+        "The read fills a nested forward's *uplink* with the parent's; on a request the field is"
+        ' the parent\'s value or left at its default ``"any"``, which reads "the parent\'s'
+        ' uplink" there, and any other value is a caller error (``ValueError``, before any'
+        " read): no family holds a forward on another uplink than its parent's.",
+    ):
+        assert fragment in forward, fragment
+    assert "A rule is identified by ``(public_ip, uplink)``; *name* is a label." in _doc(
+        OneToOneNatRule
+    )
+    many = _doc(OneToManyNatRule)
+    assert "It carries no name: it is identified by ``(public_ip, uplink)``." in many
+    assert "identified by the parent's key and its own ``(protocol, public ports)``" in many
+    reservation = _doc(DhcpReservation)
+    assert (
+        "A reservation is identified by *mac* within its VLAN (within its interface's DHCP"
+        " scope on ``InterfaceDhcpConfig``); *name* is a label." in reservation
+    )
+
+
+def test_addendum_p7_released_selectors_narrowed() -> None:
+    from testprotocols.appliance_vlans import ApplianceVlans
+    from testprotocols.models.sdwan_appliance import UplinkSelectionRule
+    from testprotocols.models.wan_edge import SLAPolicy
+    from testprotocols.sdwan_policy_manager import SdwanPolicyManager
+
+    assert "*name* is the key, one policy per name" in _doc(SLAPolicy)
+    configure = _doc(SdwanPolicyManager.configure_sla_policy)
+    assert "creates the policy ``policy.name`` or updates it in place" in configure
+    assert "one policy per name" in _doc(SdwanPolicyManager.remove_sla_policy)
+    assert "``KeyError`` where none answers" in _doc(SdwanPolicyManager.remove_sla_policy)
+    assert "``performance_class`` pairs by this key" in _doc(UplinkSelectionRule)
+    vlans = _doc(ApplianceVlans)
+    for fragment in (
+        "the id is unique on the device",
+        "A device that holds the id on two parent interfaces is refused per value by every"
+        " member that names it (``NotSupportedError``, naming the interfaces), and ``list_vlans``"
+        " raises naming the id and the interfaces, since the record's key cannot be stated"
+        ' ("Ambiguous object").',
+    ):
+        assert fragment in vlans, fragment
+
+
+def test_addendum_p7_whole_record_removals() -> None:
+    from testprotocols.dns_forwarder import DnsForwarder
+    from testprotocols.l2_bridge import L2Bridge
+
+    member = inspect.signature(L2Bridge.remove_member)
+    assert [(p.name, p.annotation) for p in member.parameters.values()][1:] == [
+        ("bridge", "str"),
+        ("member", "BridgeMember"),
+    ]
+    override = inspect.signature(DnsForwarder.remove_host_override)
+    assert [(p.name, p.annotation) for p in override.parameters.values()][1:] == [
+        ("override", "DnsHostOverride")
+    ]
+    assert "removes the member with that name and kind (``KeyError`` if *bridge* has none)" in (
+        _doc(L2Bridge.remove_member)
+    )
+    assert "A ``BridgeMember`` of kind ``WIRELESS_NETWORK`` is named by the ``WifiBss`` name" in (
+        _doc(L2Bridge.remove_member)
+    )
+    assert "removes the override with that name and address (``KeyError`` if none)" in (
+        _doc(DnsForwarder.remove_host_override)
+    )

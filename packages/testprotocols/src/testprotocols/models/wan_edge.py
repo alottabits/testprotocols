@@ -141,7 +141,13 @@ class RouteEntry:
 
 @dataclass
 class SLAPolicy:
-    """Holds SLA thresholds for latency, jitter, and packet loss."""
+    """Holds SLA thresholds for latency, jitter, and packet loss.
+
+    *name* is the key, one policy per name (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"): ``SdwanPolicyManager.configure_sla_policy``
+    creates the policy ``policy.name`` or updates it in place, and
+    ``UplinkSelectionRule.performance_class`` pairs by this key.
+    """
 
     name: str
     max_latency_ms: float = 150.0

@@ -93,11 +93,18 @@ class SdwanPolicyManager(Protocol):
         ...
 
     def configure_sla_policy(self, policy: SLAPolicy) -> None:
-        """Configure an SLA policy on the SD-WAN device."""
+        """Configure an SLA policy on the SD-WAN device.
+
+        *name* is the key, one policy per name (``SLAPolicy``): the member creates the policy
+        ``policy.name`` or updates it in place.
+        """
         ...
 
     def remove_sla_policy(self, name: str) -> None:
-        """Remove the SLA policy with the given name."""
+        """Remove the SLA policy with the given name.
+
+        *name* is the key, one policy per name (``SLAPolicy``); ``KeyError`` where none answers.
+        """
         ...
 
     def get_application_flows(
@@ -177,6 +184,21 @@ class SdwanPolicyManager(Protocol):
         (``docs/archetypes/README.md``, "Matched by key"; proposal question 12, "One device
         list"). Where the family's rules cannot carry the mark, the member refuses
         (``NotSupportedError``, naming the rule).
+
+        Requested entries are paired with held ones by the key, ``(scope, match)``
+        (``UplinkSelectionRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        Where the device holds two entries of one key, the read reports both, and every write of the
+        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
+        list cannot be written through this member until the device holds one entry per key. A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the key), before any write. This is not a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found uplink-selection rule list

@@ -442,9 +442,20 @@ class QosRule:
 
     The driver maps the selection to its product's QoS classifier; ``dscp`` and
     ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
-    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane
-    stores no rule name, a written *name* is dropped, the driver states the loss, and
-    the read names each rule by its position.
+    per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads it; where that
+    reads ``None`` (every frame, or a selection a classifier cannot express), the ``match`` text is
+    a key part as well (``None`` read as ``""``), so an every-frame rule and an inexpressible
+    selection are two keys. Where a field has a text and a typed form, the key compares the value
+    the ``testoperations.pairs`` reader gives, never the raw fields. (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key") Its position is its
+    place in the evaluation order and not part of its key, so a write pairs requested entries with
+    held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
+    and two rules may share it.
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str

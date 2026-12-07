@@ -753,6 +753,47 @@ their tags and PR history.
   (`NotSupportedError`, naming the interfaces), nothing removed, where a driver removed one or
   both. The signature is unchanged. Migration: refuse two routes to one destination per value.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
+  `set_one_to_many_rules`, `set_port_forwarding_rules`,
+  `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — each list record's key is
+  stated and the writes come under "Matched by key", effective at once: requested entries are
+  paired with held ones by the key, never by position or by a label; where the device holds two
+  entries of one key the read reports both and every write of the list is refused per value
+  (`NotSupportedError`, naming them), `set(get())` included; a request holding two entries of
+  one key is refused per value (`NotSupportedError`, naming the key), before any write; where
+  the family's device keys an entry by its name, a request holding two entries of one name is
+  refused per value, nothing sent. The keys: a shaping rule's match, a steering rule's
+  `(scope, match)`, a QoS rule's selection (with the `match` text where the classifier reads
+  `None`), `(protocol, public ports, uplink)` for a port forward, `(public_ip, uplink)` for a 1:1
+  and a 1:Many mapping, each nested forward by the parent's key and its own `(protocol, public
+  ports)`, a DHCP reservation's `mac` within its VLAN or interface scope; text/typed pairs are
+  compared through their `testoperations.pairs` readers. A nested forward's `uplink` other than
+  the parent's or `"any"` is a caller error (`ValueError`, before any read). Where the plane
+  stores no rule name, the read reports `name` `""` and a write refuses a non-empty name per
+  value. The signatures are unchanged. Migration: drop the merge, the first-match pick and the
+  refusal of a same-named request where the family holds the name as a label; apply the
+  duplicates refusals.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
+  `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
+  is unique on the device, a device that holds the id on two parent interfaces is refused per
+  value by every member that names it (`NotSupportedError`, naming the interfaces) and
+  `list_vlans` raises naming the id and the interfaces ("Ambiguous object"); an SLA policy's
+  `name` is the key, one policy per name, `configure_sla_policy` creating the policy or
+  updating it in place and `remove_sla_policy` raising `KeyError` where none answers. The
+  signatures are unchanged. Migration: apply the refusals.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
+  `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
+  release, each takes the whole record its `add_` member takes (`BridgeMember`,
+  `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
+  and kind, `remove_host_override` the override with that name and address (`KeyError` where
+  none). Migration: take the record and match by all its fields.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Added
 
@@ -1488,8 +1529,9 @@ their tags and PR history.
   `OneToOneNatRule`, `OneToManyNatRule`, `ContentCategory`, `IntrusionMode`, `BgpConfig` and
   `SyslogServer` — each states, citing a driver-facing rule where one applies, what a family
   does where its plane lacks the form: policy rules with no name (`remove_policy` raises
-  unsupported-capability; a written rule name is dropped with the loss stated and rules read by
-  position), no per-flow record (an aggregate entry), a primary-uplink preference several
+  unsupported-capability; where the plane stores no rule name the read reports `name` `""` and a
+  write refuses a non-empty name per value — addendum P7 and P11 replace the 0.14.0 text, a name
+  dropped with the loss stated and rules read by position), no per-flow record (an aggregate entry), a primary-uplink preference several
   uplinks share (the others move below, ending their load sharing; stated), no single-tunnel
   form (`False` refused per value), a NAT rule kind bound to no uplink (a named uplink refused
   per value), a performance class, category, intrusion mode or `enabled=False` it cannot
@@ -1497,7 +1539,8 @@ their tags and PR history.
   stated), no port setting for a syslog destination (another port refused per value). Text
   only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
-  ("Driver-facing rules and text"), no proposal item id; PR #110.
+  ("Driver-facing rules and text"), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #118.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.mac_table:MacTable.get_mac_table`,
   `testprotocols.port_security:PortSecurity.set_access_policy`,
@@ -1754,6 +1797,23 @@ their tags and PR history.
   routes to *destination* refuses the call. Migration: none. No read in the contract shows the
   static routes on the archetypes that compose `IpRouting` (`GAPS.md` 2026-12-07); until one
   lands, a reachability probe toward *destination* from the host confirms a deletion.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,
+  `testprotocols.appliance_vlans:ApplianceVlans`, `testprotocols.interface_dhcp:InterfaceDhcp` —
+  each list record's key is stated; where the device holds two entries of one key every write of
+  the list is refused per value, and a request holding two entries of one key is refused per
+  value, where some drivers merged them or took one. Migration: a test names each entry by its
+  key.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **docstrings** `testprotocols.models:ShapingRule`, `UplinkSelectionRule`, `QosRule`,
+  `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule`, `DhcpReservation`, `SLAPolicy`,
+  `BridgeMember` — each states its key (question 12, *Identity*; "Matched by key"): the position
+  of an ordered rule is its place in the evaluation order and no part of its key, and a rule's
+  `name` is a label no member addresses it by; `SLAPolicy.name` is the key, one policy per name,
+  and `UplinkSelectionRule.performance_class` pairs by it; a `BridgeMember` of kind
+  `WIRELESS_NETWORK` is named by the `WifiBss` name, one of kind `PORT` by the port's name as
+  the family names it. Text only; the refusals are under *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 #### Deprecated
@@ -2281,6 +2341,13 @@ their tags and PR history.
   a registered device calls `remove_registration`; a consumer that runs with warnings as errors
   migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
   period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes
+  — a test that relied on a driver's pick between two same-named objects names the object by its
+  key; a test that writes a list the device holds duplicates in removes them on the device
+  first; on a family that stores no rule name, a test writes `name=""`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
 
 ### testoperations

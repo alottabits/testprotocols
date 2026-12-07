@@ -349,8 +349,16 @@ class ShapingRule:
     written in the nearest form the family has with the loss stated
     (``docs/archetypes/README.md``, "Per-value refusal").
 
-    Where the plane stores no rule name, a written *name* is dropped, the driver states
-    the loss, and the read names each rule by its position.
+    Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
+    a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
+    never the raw fields. (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key") Its position is its place in the evaluation
+    order and not part of its key, so a write pairs requested entries with held ones by the key
+    ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
+    it.
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str
@@ -399,6 +407,18 @@ class PortForwardRule:
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
+    A rule is identified by ``(protocol, public ports, uplink)``, the public ports as
+    ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label.
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key").
+
+    Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
+    ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
+    field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
+    request the field is the parent's value or left at its default ``"any"``, which reads "the
+    parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
+    no family holds a forward on another uplink than its parent's.
+
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
     become required. Removal not before the first release 6 months after the release that
@@ -440,6 +460,10 @@ class OneToOneNatRule:
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
+    A rule is identified by ``(public_ip, uplink)``; *name* is a label.
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key").
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -461,6 +485,11 @@ class OneToManyNatRule:
     (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    It carries no name: it is identified by ``(public_ip, uplink)``. (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
+    is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
+    own *uplink* takes no part in it (``PortForwardRule``).
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -714,7 +743,12 @@ class DhcpOption:
 
 @dataclass
 class DhcpReservation:
-    """A fixed IP assignment for a known MAC."""
+    """A fixed IP assignment for a known MAC.
+
+    A reservation is identified by *mac* within its VLAN (within its interface's DHCP scope on
+    ``InterfaceDhcpConfig``); *name* is a label. (``docs/proposals/README.md``, question 12,
+    *Identity*; ``docs/archetypes/README.md``, "Matched by key").
+    """
 
     mac: str
     ip: str
@@ -1175,9 +1209,22 @@ class UplinkSelectionRule:
     (``testprotocols.wan_uplinks``).
 
     A match, a preferred uplink or a performance class the family cannot express is refused
-    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
-    name, a written *name* is dropped, the driver states the loss, and the read names
-    each rule by its position.
+    per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Its key is ``(scope, match)``, the ``FlowMatch`` compared as
+    ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the addresses; the
+    ports as ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them).
+    A family with split steering surfaces holds one match in both scopes, and both rules are live.
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key") Its position is its place in the evaluation order and not part of its key, so a write
+    pairs requested entries with held ones by the key ("Matched by key"). *name* is a label: no
+    member addresses a rule by it, and two rules may share it.
+
+    ``performance_class`` pairs by this key: the *name* of an ``SLAPolicy``, which is the key of the
+    SLA policies, one policy per name.
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str
