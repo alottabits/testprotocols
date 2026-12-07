@@ -667,6 +667,29 @@ their tags and PR history.
   pick by position, table order or operational state; raise `NotSupportedError` naming the
   carrying uplinks where there are several.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` —
+  deprecated, with its period sentence, effective at once: it removes the SD-WAN policy object
+  of the kind `apply_policy` writes whose name is *name*, where exactly one is held, and refuses
+  per value (`NotSupportedError`, naming *name*), nothing sent, where none of that kind or
+  several answer; who created the object plays no part; on a family whose policy object is a
+  kind another member of this capability writes (an uplink-selection rule, an SLA policy) the
+  member is refused whole. The signature is unchanged. Migration: name the object kind
+  `apply_policy` writes in the driver's docstring, per family, with its source, and apply the
+  period sentence.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(uplink, *, label)`,
+  `bring_wan_up(uplink, *, label)` — the parameter is renamed `uplink`, by deprecation, and
+  takes the uplink name (the name `get_uplinks()` reports on a WAN edge that composes
+  `WanUplinks`; a key of `Router.get_wan_interface_status()` on the Linux twin; the
+  connection's name, `WanConnectionConfig.name`, on a gateway): the period signature is
+  `bring_wan_down(self, uplink: str | None = None, *, label: str | None = None)`, and the same
+  for `bring_wan_up`. The released keyword `label` keeps working for the period: a driver reads
+  whichever of the two is given, raises `ValueError` when both or neither is given, and warns
+  (`DeprecationWarning`, attributed to the caller's line) when `label` is used; nothing in
+  `testprotocols` warns. A positional caller is unaffected. Migration: every `WanLinkAdmin`
+  implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
+  period behaviour; at removal `uplink` becomes required and `label` goes.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
 
 #### Added
 
@@ -1615,6 +1638,11 @@ their tags and PR history.
   family that holds no designation, `None` writes nothing and a named uplink is refused per
   value. Migration: pass `None` there.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — removes
+  only an object of the kind `apply_policy` writes, by its name; where none or several answer,
+  or the kind is one another member writes, it is refused, where a driver removed what the name
+  matched. Migration: remove a typed rule or policy through its own member.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
 
 #### Deprecated
 
@@ -1890,6 +1918,20 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — deprecated.
+  Replacement: none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection`
+  without it, an SLA policy by `remove_sla_policy`. No record defines the name the member
+  selects by. A type checker reports every use (`category=None`; nothing warns at run time).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`,
+  `bring_wan_up(label)` — deprecated. Replacement: `uplink`; at removal `uplink` becomes
+  required and `label` goes. During the period a driver reads whichever of the two is given and
+  warns (`DeprecationWarning`) when `label` is used. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2066,6 +2108,15 @@ their tags and PR history.
   that publishes no role neither the member nor the role read names a carrying uplink (the
   role read lists every uplink in `role_unknown`).
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+- **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down`,
+  `bring_wan_up` — a keyword caller passes `uplink=`; a consumer that runs with warnings as
+  errors migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for
+  the period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — a
+  caller that removed a typed rule or policy by it writes the typed list without the rule, or
+  calls `remove_sla_policy`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
 
 ### testoperations
 

@@ -1769,3 +1769,68 @@ def test_addendum_p6_active_wan_interface_period_and_marker() -> None:
     ):
         assert fragment in doc, fragment
     assert "Return the name of the active WAN interface" not in doc
+
+
+# --- addendum P8: SdwanPolicyManager.remove_policy deprecated; WanLinkAdmin takes the uplink ---
+
+
+def test_addendum_p8_remove_policy_period_and_marker() -> None:
+    import testprotocols.sdwan_policy_manager as module
+    from testprotocols.sdwan_policy_manager import SdwanPolicyManager
+
+    sig = inspect.signature(SdwanPolicyManager.remove_policy)  # type: ignore[deprecated]  # the deprecated member under test
+    assert [(p.name, p.annotation) for p in sig.parameters.values()] == [
+        ("self", inspect.Parameter.empty),
+        ("name", "str"),
+    ]
+    ((marker,),) = _decorators(module, "SdwanPolicyManager", "remove_policy")
+    assert marker.startswith("deprecated(") and marker.endswith("category=None)")
+    doc = _doc(SdwanPolicyManager.remove_policy)  # type: ignore[deprecated]  # the deprecated member under test
+    for fragment in (
+        "During the period this member removes the SD-WAN policy object of the kind"
+        " ``apply_policy`` writes (the driver's docstring names the kind per family, with its"
+        " source) whose name is *name*, where exactly one is held, and refuses per value"
+        " (``NotSupportedError``, naming *name*), nothing sent, where none of that kind or"
+        " several answer. Who created the object plays no part. On a family whose policy object"
+        " is a kind another member of this capability writes (an uplink-selection rule, which"
+        " ``set_uplink_selection`` owns; an SLA policy, which ``configure_sla_policy`` and"
+        " ``remove_sla_policy`` own), the member is refused whole (``NotSupportedError``).",
+        "The member selects nothing by a label",
+        "Deprecated, with no successor, as for ``apply_policy``: a rule is removed by writing"
+        " ``set_uplink_selection`` without it, an SLA policy by ``remove_sla_policy``.",
+    ):
+        assert fragment in doc, fragment
+    assert "Remove the SD-WAN policy with the given name." not in doc
+
+
+def test_addendum_p8_wan_link_admin_takes_the_uplink() -> None:
+    from testprotocols import wan_link_admin
+    from testprotocols.wan_link_admin import WanLinkAdmin
+
+    for member in (WanLinkAdmin.bring_wan_down, WanLinkAdmin.bring_wan_up):
+        sig = inspect.signature(member)
+        assert [(p.name, p.kind.name, p.default, p.annotation) for p in sig.parameters.values()][
+            1:
+        ] == [
+            ("uplink", "POSITIONAL_OR_KEYWORD", None, "str | None"),
+            ("label", "KEYWORD_ONLY", None, "str | None"),
+        ]
+        assert sig.return_annotation == "None"
+        doc = _doc(member)
+        for fragment in (
+            "*uplink* is the uplink name: on a WAN edge that composes ``WanUplinks``, the name"
+            " ``get_uplinks()`` reports (``testprotocols.wan_uplinks``); on the Linux twin, which"
+            " composes no ``WanUplinks``, a key of ``Router.get_wan_interface_status()``, the"
+            " twin's read of its WAN interfaces; on a gateway, the connection's name"
+            " (``WanConnectionConfig.name``)",
+            "a driver reads whichever of *uplink* and *label* is given, raises ``ValueError`` when"
+            " both or neither is given, and warns (``DeprecationWarning``, attributed to the"
+            " caller's line) when *label* is used; a positional caller is unaffected; nothing in"
+            " ``testprotocols`` warns",
+            "Deprecated: *label*; use *uplink*, which takes the uplink name. At removal *uplink*"
+            " becomes required and *label* goes.",
+        ):
+            assert fragment in doc, fragment
+    module = _doc(wan_link_admin)
+    assert "identified by its uplink name" in module
+    assert "by label" not in module

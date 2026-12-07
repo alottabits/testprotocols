@@ -108,7 +108,7 @@ class WanIpv6:
 
 @dataclass(frozen=True)
 class WanConnectionConfig:
-    """One WAN connection: its *name* (the label ``wan_admin`` takes too), its *mode* and the
+    """One WAN connection: its *name* (the uplink name ``wan_admin`` takes too), its *mode* and the
     mode-specific parts. A part that does not apply to the mode is ``None``; a configuration
     whose parts contradict its mode is rejected before any write."""
 

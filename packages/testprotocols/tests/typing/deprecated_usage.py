@@ -84,6 +84,7 @@ def uses(
         router.get_telemetry,  # type: ignore[deprecated]  # the use under check
         router.get_active_wan_interface,  # type: ignore[deprecated]  # the use under check
         policy.apply_policy,  # type: ignore[deprecated]  # the use under check
+        policy.remove_policy,  # type: ignore[deprecated]  # the use under check
         sip.get_rtpengine_stats,  # type: ignore[deprecated]  # the use under check
         sip.get_mwi_status,  # type: ignore[deprecated]  # the use under check
         sip.get_offline_messages,  # type: ignore[deprecated]  # the use under check

@@ -167,6 +167,8 @@ The design records behind the current rows are in
 | `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with `FlowMatch` entries | `VpnExclusion` (narrows to `Sequence[VpnExclusion]`) | parameter | next release | next release + 6 months |
 | `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")` as the default | `form="current"`; the default flips at the end of the period, and the selector's own row is added then, for its removal after a second period | parameter | next release | next release + 6 months |
 | `testprotocols.router:Router.get_active_wan_interface` | `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux SD-WAN router twin (Out of scope) | member | next release | next release + 6 months |
+| `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` | none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection` without it, an SLA policy by `remove_sla_policy` | member | next release | next release + 6 months |
+| `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`, `bring_wan_up(label)` | `uplink`; at removal `uplink` becomes required and `label` goes | parameter | next release | next release + 6 months |
 
 **testoperations**
 

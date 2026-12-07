@@ -18,7 +18,9 @@ traffic" knob, distinct from per-flow steering. The SLA read
 write (``set_active_active_vpn``) landed 2026-08-10 — the read and
 converge surface for the settings the rule list rides on. ``apply_policy``
 remains, deprecated with no successor, as the generic escape hatch for
-vendor-shaped policies beyond that surface. Application-match steering grows on evidence.
+vendor-shaped policies beyond that surface, and ``remove_policy``, deprecated with it, removes
+only an object of the kind ``apply_policy`` writes. Application-match steering grows on
+evidence.
 """
 
 from __future__ import annotations
@@ -60,11 +62,33 @@ class SdwanPolicyManager(Protocol):
         """
         ...
 
+    @deprecated(
+        "Deprecated, with no successor, as for apply_policy: a rule is removed by writing "
+        "set_uplink_selection without it, an SLA policy by remove_sla_policy. Removal not "
+        "before the first release 6 months after the release that deprecates it.",
+        category=None,
+    )
     def remove_policy(self, name: str) -> None:
-        """Remove the SD-WAN policy with the given name.
+        """Remove the SD-WAN policy object of the kind ``apply_policy`` writes, by its name.
 
-        Where the plane's policy rules carry no name, the member raises
-        unsupported-capability.
+        No record defines the name, so the member is deprecated rather than given a key.
+        During the period this member removes the SD-WAN policy object of the kind
+        ``apply_policy`` writes (the driver's docstring names the kind per family, with its
+        source) whose name is *name*, where exactly one is held, and refuses per value
+        (``NotSupportedError``, naming *name*), nothing sent, where none of that kind or several
+        answer. Who created the object plays no part. On a family whose policy object is a kind
+        another member of this capability writes (an uplink-selection rule, which
+        ``set_uplink_selection`` owns; an SLA policy, which ``configure_sla_policy`` and
+        ``remove_sla_policy`` own), the member is refused whole (``NotSupportedError``).
+
+        The member selects nothing by a label (``UplinkSelectionRule.name`` is one) and reaches
+        no concern another member writes (``docs/archetypes/README.md``, "Read and write reach"
+        and "Nothing picked"). No read reports the objects ``apply_policy`` writes, so the
+        member has no paired read, as released.
+
+        Deprecated, with no successor, as for ``apply_policy``: a rule is removed by writing
+        ``set_uplink_selection`` without it, an SLA policy by ``remove_sla_policy``. Removal not
+        before the first release 6 months after the release that deprecates it.
         """
         ...
 
