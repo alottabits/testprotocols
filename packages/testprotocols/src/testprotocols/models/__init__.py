@@ -140,6 +140,7 @@ from testprotocols.models.router import (
     UplinkTranslationState,
 )
 from testprotocols.models.sdwan_appliance import (
+    AdminStopBasis,
     ApplicationCategory,
     ApplicationMatch,
     BandwidthLimit,
@@ -321,6 +322,7 @@ __all__ = [
     "AclBinding",
     "AclDirection",
     "AcsConfig",
+    "AdminStopBasis",
     "AggregationMode",
     # wan_edge
     "AppFlow",

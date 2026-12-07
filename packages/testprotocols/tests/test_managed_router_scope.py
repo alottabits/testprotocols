@@ -308,11 +308,12 @@ def test_p3_ospf_neighbours() -> None:
 def test_p4_bgp_uptime() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    assert _fields(BgpPeerStatus)[-3:-1] == [
+    # UM-P8 adds admin_stopped, and addendum P13 admin_stopped_basis, after them
+    assert _fields(BgpPeerStatus)[-4:-2] == [
         ("uptime_seconds", "int | None", None),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert _fields(BgpPeerStatus)[-4][0] == "prefixes_received"
+    assert _fields(BgpPeerStatus)[-5][0] == "prefixes_received"
     peer = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.ESTABLISHED)
     assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
     doc = _doc(BgpPeerStatus)

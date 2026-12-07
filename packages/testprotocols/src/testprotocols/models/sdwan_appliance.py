@@ -1522,6 +1522,20 @@ class UptimeStart(StrEnum):
     UNSTATED = "unstated"
 
 
+class AdminStopBasis(StrEnum):
+    """Where ``BgpPeerStatus.admin_stopped`` comes from.
+
+    ``OPERATIONAL``: the device's operational report for the session.
+    ``DEVICE_CONFIGURATION``: the neighbour's shutdown setting on the device.
+    ``CONTROLLER_CONFIGURATION``: the shutdown setting a controller holds, which may not yet be
+    on the device.
+    """
+
+    OPERATIONAL = "operational"
+    DEVICE_CONFIGURATION = "device_configuration"
+    CONTROLLER_CONFIGURATION = "controller_configuration"
+
+
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
@@ -1547,6 +1561,14 @@ class BgpPeerStatus:
     publishes for the session (a state word, a flag, the neighbour's shutdown setting) and
     never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A test that
     needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is True``.
+
+    ``admin_stopped_basis`` says where the value comes from; it is set exactly when
+    ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with
+    ``uptime_seconds``. A configuration basis states the setting, not that the device has
+    applied it: a test that needs the session stopped on the device requires ``state is IDLE``
+    beside it. A configured shutdown value under which the family documents that the session
+    stays up (a soft graceful shutdown) is not an administrative stop: it reads
+    ``admin_stopped`` ``False``, on the configuration basis.
     """
 
     peer_ip: str
@@ -1556,3 +1578,4 @@ class BgpPeerStatus:
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
     admin_stopped: bool | None = None  # None = the family does not publish it
+    admin_stopped_basis: AdminStopBasis | None = None  # set exactly when admin_stopped is

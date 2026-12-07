@@ -1007,8 +1007,9 @@ def test_p7_complete_lists_are_qualified_by_the_read(
 def test_p8_admin_stopped() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    assert _fields(BgpPeerStatus)[-1] == ("admin_stopped", "bool | None", None)
-    assert _fields(BgpPeerStatus)[-2][0] == "uptime_start"
+    # addendum P13 adds admin_stopped_basis after it
+    assert _fields(BgpPeerStatus)[-2] == ("admin_stopped", "bool | None", None)
+    assert _fields(BgpPeerStatus)[-3][0] == "uptime_start"
     released = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, 3)
     assert released.admin_stopped is None
     stopped = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, admin_stopped=True)
@@ -2458,3 +2459,51 @@ def test_addendum_p11_members() -> None:
     malware = _doc(ThreatPrevention.set_malware)
     assert "Deprecated: *mode* ``MalwareMode.ENABLED`` in its released meaning" in malware
     assert "a write sets every protocol the family scans to the requested mode" in malware
+
+
+# --- addendum P13: BgpPeerStatus.admin_stopped_basis --------------------------------------
+
+
+def test_addendum_p13_admin_stop_basis() -> None:
+    from testprotocols.models import AdminStopBasis
+    from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
+
+    assert [(m.name, m.value) for m in AdminStopBasis] == [
+        ("OPERATIONAL", "operational"),
+        ("DEVICE_CONFIGURATION", "device_configuration"),
+        ("CONTROLLER_CONFIGURATION", "controller_configuration"),
+    ]
+    assert _fields(BgpPeerStatus)[-1] == (
+        "admin_stopped_basis",
+        "AdminStopBasis | None",
+        None,
+    )
+    released = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, 3)
+    assert released.admin_stopped_basis is None
+    configured = BgpPeerStatus(
+        "192.0.2.1",
+        64512,
+        BgpSessionState.ESTABLISHED,
+        admin_stopped=True,
+        admin_stopped_basis=AdminStopBasis.CONTROLLER_CONFIGURATION,
+    )
+    assert configured.admin_stopped_basis is AdminStopBasis.CONTROLLER_CONFIGURATION
+    doc = _doc(BgpPeerStatus)
+    for sentence in (
+        "``admin_stopped_basis`` says where the value comes from; it is set exactly when"
+        " ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with"
+        " ``uptime_seconds``",
+        "A configuration basis states the setting, not that the device has applied it: a test"
+        " that needs the session stopped on the device requires ``state is IDLE`` beside it",
+        "A configured shutdown value under which the family documents that the session stays up"
+        " (a soft graceful shutdown) is not an administrative stop: it reads ``admin_stopped``"
+        " ``False``, on the configuration basis",
+    ):
+        assert sentence in doc, sentence
+    enum_doc = _doc(AdminStopBasis)
+    for phrase in (
+        "the device's operational report for the session",
+        "the neighbour's shutdown setting on the device",
+        "the shutdown setting a controller holds",
+    ):
+        assert phrase in enum_doc, phrase

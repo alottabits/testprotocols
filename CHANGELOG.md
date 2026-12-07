@@ -571,8 +571,10 @@ their tags and PR history.
   stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
   state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
   unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
-  `admin_stopped` where its family publishes it.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
+  `admin_stopped` where its family publishes it, with `admin_stopped_basis` naming where the
+  value comes from (addendum P13).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #118.
 - **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
   prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
   `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
@@ -1355,13 +1357,25 @@ their tags and PR history.
   or refuses the read. Migration: none for a released constructor; see *Breaking for driver
   authors* and *Consumer action*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
-- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `bool | None = None`, after
-  `uptime_start`: `True` where the family reports the session stopped by configuration (the
-  neighbour shut down), `False` where it reports that it is not, `None` where the family does
-  not publish it. Filled from what the family publishes for the session (a state word, a flag,
-  the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
-  `state is IDLE` and `admin_stopped is True`. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
+- **fields and enum** `testprotocols.models:BgpPeerStatus.admin_stopped`,
+  `BgpPeerStatus.admin_stopped_basis`, `AdminStopBasis` — `admin_stopped: bool | None = None`,
+  after `uptime_start`: `True` where the family reports the session stopped by configuration
+  (the neighbour shut down), `False` where it reports that it is not, `None` where the family
+  does not publish it. Filled from what the family publishes for the session (a state word, a
+  flag, the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
+  `state is IDLE` and `admin_stopped is True`. `admin_stopped_basis: AdminStopBasis | None =
+  None`, after `admin_stopped`, says where the value comes from: `AdminStopBasis(StrEnum)`
+  `OPERATIONAL` (the device's operational report for the session), `DEVICE_CONFIGURATION` (the
+  neighbour's shutdown setting on the device), `CONTROLLER_CONFIGURATION` (the shutdown setting
+  a controller holds); it is set exactly when `admin_stopped` is set and `None` together with
+  it, as `uptime_start` is with `uptime_seconds`. A configuration basis states the setting, not
+  that the device has applied it: a test that needs the session stopped on the device requires
+  `state is IDLE` beside it. A configured shutdown value under which the family documents that
+  the session stays up (a soft graceful shutdown) is not an administrative stop: it reads
+  `admin_stopped` `False`, on the configuration basis. Migration: see *Breaking for driver
+  authors*; none for consumers.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #118.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
