@@ -2565,8 +2565,8 @@ def test_addendum_p10_web_action_and_the_match_enums() -> None:
     # the comments of the document's code block, kept in the source
     source = inspect.getsource(home.WebAction)
     for phrase in (
-        "# the list's verdict: not blocked by the URL list or by a category;",
-        "# not logged as an alert",
+        'ALLOW = "allow"  # the list\'s verdict: not blocked by the URL list or by a category;\n'
+        "    #                  not logged as an alert",
         "\"block\"  # the list's verdict: denied whatever its category's action",
         '"alert"  # as ALLOW, and the visit is logged',
         '"defer"  # no verdict: the filters after the list decide',
@@ -2591,6 +2591,11 @@ def test_addendum_p10_web_action_and_the_match_enums() -> None:
         assert fragment in action, fragment
     match_kind = _doc(UrlMatchKind)
     assert "``UNSTATED``" in match_kind and "never a guess" in match_kind
+    # the two-line comments inline, as the document's code block has them
+    assert (
+        'DOMAIN = "domain"  # the host equals the pattern\'s or is a subdomain of it; a path\n'
+        "    #                    in the pattern is a prefix of the URL's path"
+    ) in inspect.getsource(home.UrlMatch)
 
 
 def test_addendum_p10_url_pattern_records() -> None:
@@ -2768,3 +2773,99 @@ def test_addendum_p10_firewall_members_state_the_url_mark(
     assert fragment in doc
     assert "Where the family's rule names cannot carry the mark" in doc
     assert "``NotSupportedError``, naming the rule" in doc
+
+
+# addendum P10 (review of the URL-pattern items): the sentences the document fixes, each pinned
+@pytest.mark.parametrize(
+    ("module", "owner", "member", "fragment"),
+    [
+        (
+            "testprotocols.content_filtering",
+            "ContentFiltering",
+            "set_url_rules",
+            "On a family whose own allow entry hands the URL on to the category filter, the"
+            " allowed patterns are written, and read, as the exemption narrowed to the category"
+            " filter, ``ALLOW``",
+        ),
+        (
+            "testprotocols.content_filtering",
+            "ContentFiltering",
+            "set_url_rules",
+            "On a family whose documentation does not state that its allow list overrides a"
+            " category block, the member keeps its released behaviour",
+        ),
+        (
+            "testprotocols.content_filtering",
+            "ContentFiltering",
+            "set_url_rules",
+            "or where the driver cannot show that the two are disjoint; the test is conservative,"
+            " and the driver's docstring states it",
+        ),
+        (
+            "testprotocols.content_filtering",
+            "ContentFiltering",
+            "get_url_patterns",
+            'The read raises, naming the entry (``docs/archetypes/README.md``, "Ambiguous'
+            ' object"), on a pattern under an action word the driver does not recognise',
+        ),
+        (
+            "testprotocols.content_filtering",
+            "ContentFiltering",
+            "set_url_patterns",
+            "Where the family's rule names cannot carry the mark, the write refuses"
+            " (``NotSupportedError``, naming the rule)",
+        ),
+        (
+            "testprotocols.l3_firewall",
+            "L3Firewall",
+            "set_outbound_rules",
+            "a rule carrying the URL members' mark (the name mark the driver writes, which its"
+            " docstring states) is neither reported nor written, and its write leaves those rules"
+            " alone",
+        ),
+        (
+            "testprotocols.l7_firewall",
+            "L7Firewall",
+            "set_rules",
+            "a rule carrying the URL members' mark (the name mark the driver writes, which its"
+            " docstring states) is neither reported nor written, and the write leaves those rules"
+            " alone",
+        ),
+        (
+            "testprotocols.l3_firewall",
+            "L3Firewall",
+            "get_outbound_rules",
+            "a rule without the mark is a firewall rule",
+        ),
+        (
+            "testprotocols.l7_firewall",
+            "L7Firewall",
+            "get_rules",
+            "a rule without the mark is a firewall rule",
+        ),
+    ],
+)
+def test_addendum_p10_sentences_pinned(module: str, owner: str, member: str, fragment: str) -> None:
+    assert fragment in _doc(_target(module, owner, member))
+
+
+# addendum P3 and P4: the exclusion write replaces only what its read reports
+def test_addendum_p4_exclusion_write_reach_is_the_reads() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    write = _doc(SiteToSiteVpn.set_vpn_exclusions)
+    assert "Whole-replace" not in write
+    assert (
+        "The write replaces and removes only the exclusions its read (``get_vpn_exclusions``)"
+        " reports; an entry the read does not report is left alone"
+        ' (``docs/archetypes/README.md``, "Read and write reach")' in write
+    )
+
+
+# addendum P8: the gateway's wan_admin is selected by the uplink name, not by a label
+def test_addendum_p8_gateway_wan_admin_comment() -> None:
+    from testprotocols.devices import cpe_gateway
+
+    source = inspect.getsource(cpe_gateway)
+    assert "of the WAN by label" not in source
+    assert "administrative down/up of the WAN by its uplink name" in source

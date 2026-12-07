@@ -222,8 +222,10 @@ class SiteToSiteVpn(Protocol):
     def set_vpn_exclusions(self, rules: Sequence[FlowMatch | VpnExclusion]) -> None:
         """Replace the overlay-exclusion rule set with *rules*.
 
-        Whole-replace; read-modify-write is the caller's responsibility.
-        Products that cannot express a constrained field (e.g. source-side
+        The write replaces and removes only the exclusions its read (``get_vpn_exclusions``)
+        reports; an entry the read does not report is left alone
+        (``docs/archetypes/README.md``, "Read and write reach"). Read-modify-write is the
+        caller's responsibility. Products that cannot express a constrained field (e.g. source-side
         matches) raise rather than approximate. A successful write leaves
         vendor rule kinds outside this contract (e.g. application-based
         exclusions) unchanged.

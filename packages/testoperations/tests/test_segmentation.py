@@ -219,6 +219,10 @@ class TestNeutralModelNames:
         )
         assert "whose ``model`` equals *source_model*" in texts["select"]
         assert (
+            "During the period the released keyword, ``source_mx_model``, is kept, keyword-only"
+            in texts["select"]
+        )
+        assert (
             "Deprecated: use ``model``. Removal not before the first release 6 months after the"
             " release that deprecates it." in texts["record"]
         )

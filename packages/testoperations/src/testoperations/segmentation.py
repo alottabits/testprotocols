@@ -124,10 +124,10 @@ def select_roles(
     when fewer than two further same-domain spokes are available.
 
     *source_model* keeps the released parameter's position, so a positional call is unchanged.
-    During the period the released keyword is kept, keyword-only: exactly one of the two is
-    given (``ValueError`` otherwise), and the released keyword warns (``DeprecationWarning``,
-    attributed to the caller's line). At the removal *source_model* is required and the
-    released keyword goes.
+    During the period the released keyword, ``source_mx_model``, is kept, keyword-only: exactly
+    one of the two is given (``ValueError`` otherwise), and the released keyword warns
+    (``DeprecationWarning``, attributed to the caller's line). At the removal *source_model* is
+    required and the released keyword goes.
 
     Deprecated: use ``source_model``. Removal not before the first release 6 months after the
     release that deprecates it.

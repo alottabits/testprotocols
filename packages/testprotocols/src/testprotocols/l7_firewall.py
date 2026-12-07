@@ -58,8 +58,8 @@ class L7Firewall(Protocol):
         On a family whose URL rules sit in the firewall rule list this member reads
         (``ContentFiltering.get_url_patterns``), a rule carrying the URL members' mark (the name
         mark the driver writes, which its docstring states) is not reported: it is a URL rule,
-        read through ``ContentFiltering``. Where the family's rule names cannot carry the mark (a
-        name the device does not keep, or two rules holding one marked name), the member refuses
-        (``NotSupportedError``, naming the rule).
+        read through ``ContentFiltering``; a rule without the mark is a firewall rule. Where the
+        family's rule names cannot carry the mark (a name the device does not keep, or two rules
+        holding one marked name), the member refuses (``NotSupportedError``, naming the rule).
         """
         ...

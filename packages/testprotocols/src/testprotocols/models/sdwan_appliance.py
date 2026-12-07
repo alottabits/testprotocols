@@ -284,9 +284,8 @@ class WebAction(StrEnum):  # request and result
     member.
     """
 
-    # the list's verdict: not blocked by the URL list or by a category;
-    # not logged as an alert
-    ALLOW = "allow"
+    ALLOW = "allow"  # the list's verdict: not blocked by the URL list or by a category;
+    #                  not logged as an alert
     BLOCK = "block"  # the list's verdict: denied whatever its category's action
     ALERT = "alert"  # as ALLOW, and the visit is logged
     DEFER = "defer"  # no verdict: the filters after the list decide
@@ -305,9 +304,8 @@ class UrlMatch(StrEnum):  # request and result: how one pattern matches
     """
 
     EXACT_HOST = "exact_host"  # the URL's host equals the pattern's; a path in it is a prefix
-    # the host equals the pattern's or is a subdomain of it; a path
-    # in the pattern is a prefix of the URL's path
-    DOMAIN = "domain"
+    DOMAIN = "domain"  # the host equals the pattern's or is a subdomain of it; a path
+    #                    in the pattern is a prefix of the URL's path
     SUBSTRING = "substring"  # the URL contains the pattern
     WILDCARD = "wildcard"  # the URL matches the pattern, "*" standing for any characters
 

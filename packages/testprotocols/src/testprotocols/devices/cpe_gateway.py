@@ -63,7 +63,8 @@ class CpeGatewayDevice(BaseDeviceProtocol, Protocol):
 
     # NEW — the WAN connection as a managed object: mode, credentials, tag, IPv6, state
     wan_connection: WanConnection
-    # reuse as-is — administrative down/up of the WAN by label; module docstring generalised
+    # reuse as-is — administrative down/up of the WAN by its uplink name; module docstring
+    # generalised
     wan_admin: WanLinkAdmin
     # reuse — release and renew of the WAN lease, v4 and v6
     dhcp_client: DhcpClient
