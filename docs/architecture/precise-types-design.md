@@ -189,6 +189,19 @@ shapes below are the only ones used.
   for both packages. The dev group requires `mypy>=1.17`: `deprecated` came in mypy 1.14
   and `exhaustive-match` in 1.17, and an unknown code in `enable_error_code` fails the run.
 
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P4).
+One `Literal` in the contract, an exception confined to the placement ladder's opt-in selector:
+`SiteToSiteVpn.get_vpn_exclusions(form: Literal["legacy", "current"])`, the ladder's own
+spelling of the selector for values coming out (`docs/proposals/README.md`, the placement
+ladder, "an **opt-in selector**: `form="legacy"` stays the default for the period while callers
+opt into `form="current"`"), and its first use. The selector picks a return form during a
+retype; it is not a domain value, and a closed set of values stays an enum, never a `Literal`,
+as before. The same item puts a plain `Enum` in a `str` union: `VpnExclusion.exit: str |
+UplinkClass | ExclusionExit`, where `ExclusionExit` (its one member `DEVICE_CHOICE`) is a plain
+`Enum`, not a `StrEnum`, so that no uplink name equals the member. It follows
+`LoginSource = str | LocalAccounts` (`docs/architecture/managed-router-protocol-design.md`,
+`OperatorLogin`).
+
 ## The cannot-tell member
 
 *Added 2026-12-06 (maintainer decision of 2026-12-05; the PR #115 review, note N3 of the
@@ -254,6 +267,27 @@ the driver does not recognise, and nothing else). Further instances of `UNSTATED
 and its `UNKNOWN` may also absorb modes the enum lacks, which rule 1 excludes; it is
 recorded for a split into a request enum and a result enum (`GAPS.md`, 2026-12-07), and until
 then `StpMode.UNKNOWN` on a write is a caller error (`ValueError`).
+
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P5
+and P1). The `UNKNOWN` spelling gains a third source: an object the driver cannot state under
+"Ambiguous object" (`docs/archetypes/README.md`). On `UplinkState.UNKNOWN` (P5) the product's
+own indicators for the uplink disagree (two health checks that measure it report different
+states), and the driver never picks one ("Nothing picked"); disagreeing indicators are not a
+state the enum lacks, so rule 1 holds, and `UNKNOWN` keeps one meaning, the driver cannot say.
+On `VpnPeerKind.UNKNOWN` (P1), a member of a result enum only (rule 2), the driver cannot place
+the identifier the device prints for the far end, or does not recognise its kind word. The
+addendum's items state these further instances of the rules. `UNSTATED`:
+`CapacityEnforcement.UNSTATED` (P12, the cannot-tell member of a result enum, never a guess at
+`INFORMATIONAL`) and `UrlMatchKind.UNSTATED` (P10, the result tag, apart from the request enum
+`UrlMatch`). No cannot-tell member, by rule 2: `ExclusionExit` (P4; an exit the driver cannot
+state comes under "Ambiguous object" and the read raises) and `WebAction` (P10; passed and
+returned, so an action word the driver does not recognise makes the read raise). No `UNKNOWN`,
+so an unrecognised word makes the read raise, naming the rule: `RuleAction` and the new
+`TrafficLogging` (P11); `MalwareMode` and `ShapingPriority` have no cannot-tell member either, and
+a value they cannot state raises under "Ambiguous object" (P11). `HostAttachment.OTHER` (P9) is
+a closed remaining case, as `UplinkTranslationState.OTHER` is: the gateway states that the host
+is on a medium outside the list it can name, apart from `UNKNOWN` (a word the driver does not
+recognise) and from `LanHost.attachment` `None` (the gateway does not state the medium).
 
 ## Deprecation shapes
 
