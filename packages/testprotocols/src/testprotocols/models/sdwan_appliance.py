@@ -936,33 +936,57 @@ class VpnMetricsSpan(StrEnum):
 
 @dataclass(frozen=True)
 class VpnSessionMetrics:
-    """Overlay path quality of one session, as the device measures it over the window. A
-    record with no remote part may cover the sessions of its (name, uplink) pair, where the
-    device publishes one figure for the pair.
+    """Overlay path quality as the device measures it over the window, at the grain the
+    family publishes.
 
-    The record has the key of the peer record, ``(name, uplink, remote_device,
-    remote_transport)``, unique in the list, each part with the meaning ``VpnPeerStatus`` gives
-    it: ``name`` is the peer's name as ``VpnPeerStatus.name`` reports it; ``uplink`` names the
-    local uplink carrying the session, a name being the uplink name
-    (``testprotocols.wan_uplinks``), ``None`` where the family does not report it. Each ``None``
-    of a remote part has one meaning: on *remote_device*, the record names no remote device; on
-    *remote_transport*, the record names no remote transport.
+    *The key.* Every record has the identifying parts of the peer record (``VpnPeerStatus``),
+    ``(kind, name, uplink, remote_device, remote_transport)``, each part with the meaning
+    ``VpnPeerStatus`` gives it, ``uplink`` being the uplink name
+    (``testprotocols.wan_uplinks``), and each part the figures are not attributed to is
+    ``None`` with one meaning, **not resolved**: the device does not attribute the figures to
+    one value of that part. A figure per local uplink has ``kind`` and ``name`` ``None`` (it
+    covers every peer the uplink carries); a figure per tunnel on a family whose metrics name
+    no local uplink has ``uplink`` ``None``; a figure per pair of local uplink and remote site
+    has the remote parts ``None``. ``kind`` is ``None`` exactly when ``name`` is. All records
+    of one read resolve the same parts (one grain per family), and the key is unique in the
+    list.
 
-    Each figure is the one the device publishes for the session over the window, ``None`` where
-    the family does not publish that figure: a driver never computes one, whether from the
-    samples of one session or across sessions (``docs/archetypes/README.md``, "Nothing
-    derived"). *figures_span* says what the figures cover (``VpnMetricsSpan``).
+    *Several grains.* A family that publishes figures at more than one grain reports one,
+    fixed for the family and recorded in the archetype's matrix: the grain whose resolved parts
+    include the resolved parts of every other grain the family publishes. Where no grain it
+    publishes includes the others (one resolves the remote site and not the uplink, another
+    the uplink and not the remote site), the family refuses the member (``NotSupportedError``,
+    naming the grains) until a later proposal names which one is reported; a driver never picks
+    between grains (``docs/archetypes/README.md``, "Nothing picked").
+
+    *The admission rule.* "Named statistic" (``docs/archetypes/README.md``) admits a figure
+    whose recorded source names its statistic; the record adds one condition of its own: the
+    source also names the side that measures it (which end, over which tunnel or uplink). A
+    figure that fails either is ``None`` ("Nothing derived"). Each figure is the one the device
+    publishes over the window: a driver never computes one, whether from the samples of one
+    session or across sessions (``docs/archetypes/README.md``, "Nothing derived").
+
+    *figures_span* is the span tag "Named statistic" names (``VpnMetricsSpan``), and it states
+    what the source says the figures cover: ``DEVICE_WINDOW`` where it names a window the
+    device fixes, ``UNSTATED`` where it names none, ``REQUESTED_WINDOW`` and ``CURRENT`` as
+    ``VpnMetricsSpan`` defines them. The record has one tag: where the documentation states a
+    window for some of the record's figures and not for others, the record reads ``UNSTATED``.
+    Where it states a window the device fixes for every figure, of different lengths per
+    figure, the record reads ``DEVICE_WINDOW``, and the driver's docstring states each figure's
+    window. A window the documentation states for something else (a threshold check evaluated
+    over the last probes) is not a window of the published figure.
     """
 
-    name: str  # the peer, as VpnPeerStatus.name
-    uplink: str | None  # the local uplink (P3); None = the family does not report it
-    remote_device: str | None  # as VpnPeerStatus.remote_device
-    remote_transport: str | None  # as VpnPeerStatus.remote_transport
-    latency_ms: float | None  # None = the family does not publish this figure
+    kind: VpnPeerKind | None  # as VpnPeerStatus.kind; None = not resolved to a peer
+    name: str | None  # as VpnPeerStatus.name; None = not resolved to a peer
+    uplink: str | None  # the local uplink; None = not resolved to one local uplink
+    remote_device: str | None  # None = not resolved to one remote device
+    remote_transport: str | None  # None = not resolved to one remote transport
+    latency_ms: float | None  # None = no admitted figure
     jitter_ms: float | None
     loss_percent: float | None
     mos: float | None
-    figures_span: VpnMetricsSpan  # what the figures cover
+    figures_span: VpnMetricsSpan  # what the source says the figures cover
 
 
 # --- Path steering (uplink selection) ---

@@ -24,10 +24,23 @@ round-trip is intent-preserving even where the stored shape differs.
 
 In scope: overlay participation (role, hubs + default route, subnets),
 overlay exclusions (flow-level membership carve-outs — local breakout),
-peer status, and observed overlay path quality per session
-(``get_vpn_session_metrics`` — the *tunnel* quantity, distinct from the
+peer status, and observed overlay path quality at the family's grain
+(``get_vpn_session_metrics``, an optional member — the *tunnel* quantity, distinct from the
 underlay probe metrics on ``Router.get_wan_path_metrics``; see SPLITS.md),
 with the per-local-uplink read ``get_vpn_path_metrics`` deprecated.
+
+*One grain per family.* ``get_vpn_session_metrics`` reports figures at one grain, fixed for
+the family: per session, per tunnel, per pair of local uplink and remote site, or per local
+uplink; each part of the peer record's key the figures are not attributed to is ``None``,
+"not resolved" (``VpnSessionMetrics``).
+
+*The join.* A ``VpnSessionMetrics`` record and a ``VpnPeerStatus`` record join where every
+part the metrics record resolves equals the peer record's part. A part the metrics record does
+not resolve matches any value; a part the peer record does not report (``uplink`` ``""``
+during the period, ``None`` after it) joins only a metrics record that does not resolve it.
+Since one read has one grain, a peer record joins at most one metrics record; a metrics record
+that resolves fewer parts joins every peer record its parts match.
+
 Overlay *membership* — which flows are in the overlay at all
 (role, hubs + default route, subnets, exclusions) — lives here; path
 selection *within* a domain (e.g. which overlay uplink, or which internet
@@ -101,7 +114,8 @@ class SiteToSiteVpn(Protocol):
         transport of its sessions reports one record per ``(name, uplink)`` with the state the
         device itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints
         only per-session states; disagreeing sessions are never reported as
-        ``VpnPeerState.UNKNOWN``.
+        ``VpnPeerState.UNKNOWN``. The two reads join as the module docstring states (*The
+        join*).
 
         Empty list when the device participates in no overlay.
         """
@@ -134,39 +148,45 @@ class SiteToSiteVpn(Protocol):
         ...
 
     def get_vpn_session_metrics(self, timespan_s: int) -> list[VpnSessionMetrics]:
-        """Return observed overlay path quality per session over the last *timespan_s* seconds.
+        """Return observed overlay path quality over the last *timespan_s* seconds, at the
+        family's grain.
 
-        One record per session the device holds a measurement for in the window, on the key of
-        the peer record, ``(name, uplink, remote_device, remote_transport)``, each part with the
-        meaning ``VpnPeerStatus`` gives it, so the two reads join (``VpnSessionMetrics``), and
-        ``uplink`` is the uplink name (``testprotocols.wan_uplinks``); nothing is aggregated
-        across sessions, peers or uplinks, and the key is unique in the list. A session with no
-        measurement in the window is absent: presence is evidence the session carried measured
-        traffic. A family whose device publishes one figure for a peer and local uplink that
-        covers several sessions reports one record per ``(name, uplink)`` with the device's own
-        figure for the pair and the remote parts ``None``; a driver never combines per-session
-        figures itself.
+        An optional member: it is declared on every implementer, and a family without a figure
+        the rules below admit refuses it (``NotSupportedError``, citing the source of the
+        absence); a family that publishes an overlay figure at any of the grains
+        ``VpnSessionMetrics`` states implements the member; one that publishes none refuses it.
 
-        Each figure is the one the device publishes for the session over the window, ``None``
-        where the family does not publish that figure; a driver never computes one from others,
-        whether from the samples of one session or across sessions
-        (``docs/archetypes/README.md``, "Nothing derived"). There is no *peer* filter: the
+        One record per key the family's grain resolves, on the key of the peer record,
+        ``(kind, name, uplink, remote_device, remote_transport)``, each part the figures are not
+        attributed to ``None``, "not resolved" (``VpnSessionMetrics``); ``uplink`` is the uplink
+        name (``testprotocols.wan_uplinks``). All records of one read resolve the same parts,
+        and the key is unique in the list; nothing is aggregated across sessions, peers or
+        uplinks by the driver. A family that publishes figures at more than one grain reports
+        the one whose resolved parts include those of every other; where none does, it refuses
+        the member (``NotSupportedError``, naming the grains), and a driver never picks between
+        grains (``docs/archetypes/README.md``, "Nothing picked"). The two reads join as the
+        module docstring states (*The join*). A key with no measurement in the window is
+        absent: presence is evidence the session, uplink or pair carried measured traffic.
+
+        A figure is admitted where its recorded source names its statistic
+        (``docs/archetypes/README.md``, "Named statistic") and the side that measures it;
+        otherwise it is ``None``. Each figure is the one the device publishes over the window;
+        a driver never computes one from others, whether from the samples of one session or
+        across sessions (``docs/archetypes/README.md``, "Nothing derived"). A family whose
+        documentation names no statistic or no measuring side for any figure refuses the
+        member, and lists it with the driver as a check. There is no *peer* filter: the
         caller selects by any key part. This is the **tunnel** quantity — the path quality the
         product's own overlay steering evaluates — not the underlay probe metrics of
         ``Router.get_wan_path_metrics``.
 
         *timespan_s* is the window the caller asks: the caller owns the freshness/staleness
         trade and sizes its observation intervals beyond the product's reporting lag. What the
-        figures cover is fixed by the device and stated on each record
+        figures cover is stated on each record from the source
         (``VpnSessionMetrics.figures_span``); a test that compares figures across families
         requires the same span on both.
 
-        An empty list means that no session had a measurement in the window, a device in no
-        overlay included; a test that needs "no overlay" reads ``get_vpn_peers``. A family that
-        publishes no per-session figure refuses the member (``NotSupportedError``). While
-        ``VpnPeerStatus.uplink`` reads ``""`` as "not reported" (deprecated), the peer record
-        reads ``""`` where this record reads ``None``; a test that joins the two treats them
-        alike.
+        An empty list means that nothing had a measurement in the window, a device in no
+        overlay included; a test that needs "no overlay" reads ``get_vpn_peers``.
         """
         ...
 
@@ -197,6 +217,9 @@ class SiteToSiteVpn(Protocol):
         so in its docstring's ``lossy:`` line, or refuses the read. An uplink absent from the
         result carried no measured overlay path in the window — presence is itself evidence a
         tunnel rode that uplink. Empty dict when the device participates in no overlay.
+        During the period a family whose per-uplink figure the rules of
+        ``get_vpn_session_metrics`` admit reports it on both reads, on the session read as
+        records whose ``kind`` and ``name`` are ``None``.
 
         Deprecated: use :meth:`get_vpn_session_metrics`. Removal not before the first release 6
         months after the release that deprecates it.

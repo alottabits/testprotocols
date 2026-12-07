@@ -548,8 +548,10 @@ def test_p11_record_and_span() -> None:
     from testprotocols.models.sdwan_appliance import VpnSessionMetrics as home
 
     assert VpnSessionMetrics is home and VpnMetricsSpan is span_home and _frozen(home)
+    # addendum P2: kind added first, name widened to str | None
     assert _fields(home) == [
-        ("name", "str", M),
+        ("kind", "VpnPeerKind | None", M),
+        ("name", "str | None", M),
         ("uplink", "str | None", M),
         ("remote_device", "str | None", M),
         ("remote_transport", "str | None", M),
@@ -559,7 +561,20 @@ def test_p11_record_and_span() -> None:
         ("mos", "float | None", M),
         ("figures_span", "VpnMetricsSpan", M),
     ]
-    full = ("hub-a", "wan1", None, None, 12.5, 1.0, 0.0, None, VpnMetricsSpan.REQUESTED_WINDOW)
+    from testprotocols.models.sdwan_appliance import VpnPeerKind
+
+    full = (
+        VpnPeerKind.SITE,
+        "hub-a",
+        "wan1",
+        None,
+        None,
+        12.5,
+        1.0,
+        0.0,
+        None,
+        VpnMetricsSpan.REQUESTED_WINDOW,
+    )
     record = home(*full)
     assert dataclasses.astuple(record) == full
     no_defaults: Any = home
@@ -574,13 +589,11 @@ def test_p11_record_and_span() -> None:
     for member in VpnMetricsSpan:
         assert_str_value(member, member.value)
     doc = _doc(home)
-    for fragment in (
-        "Overlay path quality of one session, as the device measures it over the window.",
-        "may cover the sessions of its (name, uplink) pair",
-        "where the device publishes one figure for the pair",
-        "``(name, uplink, remote_device, remote_transport)``",
-        "the record names no remote device",
-        "the record names no remote transport",
+    for fragment in (  # addendum P2 restates the key with "not resolved" parts
+        "Overlay path quality as the device measures it over the window, at the grain the"
+        " family publishes.",
+        "``(kind, name, uplink, remote_device, remote_transport)``",
+        "a figure per pair of local uplink and remote site has the remote parts ``None``",
         '"Nothing derived"',
     ):
         assert fragment in doc, fragment
@@ -600,17 +613,16 @@ def test_p11_session_read() -> None:
     assert sig.return_annotation == "list[VpnSessionMetrics]"
     doc = _doc(SiteToSiteVpn.get_vpn_session_metrics)
     for fragment in (
-        "One record per session the device holds a measurement for in the window",
+        "One record per key the family's grain resolves",  # addendum P2
         "nothing is aggregated across sessions, peers or uplinks",
         "the key is unique in the list",
         "never computes one from others",
         "whether from the samples of one session or across sessions",
-        "An empty list means that no session had a measurement in the window",
+        "An empty list means that nothing had a measurement in the window",  # addendum P2
         "reads ``get_vpn_peers``",
         "requires the same span on both",
-        "refuses the member (``NotSupportedError``)",
+        "refuses the member (``NotSupportedError``, naming the grains)",  # addendum P2
         "the caller selects by any key part",
-        "a test that joins the two treats them alike",
     ):
         assert fragment in doc, fragment
 
@@ -1314,3 +1326,94 @@ def test_addendum_p1_members_and_module() -> None:
     assert "third-party / non-overlay tunnels" not in module
     assert "VPN-scoped firewall rules" in module  # positive control: the out-of-scope list
     assert "reported by ``get_vpn_peers`` with ``VpnPeerKind.GATEWAY``" in module
+
+
+# --- addendum P2: VpnSessionMetrics, one stated key, the join and the admission rule ---
+
+
+def test_addendum_p2_record_key_and_admission() -> None:
+    from testprotocols.models.sdwan_appliance import (
+        VpnMetricsSpan,
+        VpnPeerKind,
+        VpnSessionMetrics,
+    )
+
+    per_uplink = VpnSessionMetrics(
+        None, None, "wan1", None, None, 20.0, None, None, None, VpnMetricsSpan.CURRENT
+    )
+    assert (per_uplink.kind, per_uplink.name) == (None, None)
+    per_tunnel = VpnSessionMetrics(
+        VpnPeerKind.SITE, "hub-a", None, "192.0.2.1", "wan1", None, None, None, None,
+        VpnMetricsSpan.DEVICE_WINDOW,
+    )  # fmt: skip
+    assert per_tunnel.uplink is None
+    doc = _doc(VpnSessionMetrics)
+    for fragment in (
+        "Every record has the identifying parts of the peer record (``VpnPeerStatus``)",
+        "each part the figures are not attributed to is ``None`` with one meaning, **not"
+        " resolved**: the device does not attribute the figures to one value of that part",
+        "A figure per local uplink has ``kind`` and ``name`` ``None`` (it covers every peer the"
+        " uplink carries)",
+        "a figure per tunnel on a family whose metrics name no local uplink has ``uplink``"
+        " ``None``",
+        "``kind`` is ``None`` exactly when ``name`` is",
+        "All records of one read resolve the same parts (one grain per family), and the key is"
+        " unique in the list",
+        "the grain whose resolved parts include the resolved parts of every other grain the"
+        " family publishes",
+        "the family refuses the member (``NotSupportedError``, naming the grains)",
+        "a driver never picks between grains",
+        '"Nothing picked"',
+        '"Named statistic"',
+        "the source also names the side that measures it (which end, over which tunnel or uplink)",
+        "A figure that fails either is ``None``",
+        "``DEVICE_WINDOW`` where it names a window the device fixes, ``UNSTATED`` where it names"
+        " none",
+        "where the documentation states a window for some of the record's figures and not for"
+        " others, the record reads ``UNSTATED``",
+        "of different lengths per figure, the record reads ``DEVICE_WINDOW``, and the driver's"
+        " docstring states each figure's window",
+        "A window the documentation states for something else (a threshold check evaluated over"
+        " the last probes) is not a window of the published figure",
+    ):
+        assert fragment in doc, fragment
+    for gone in ("``None`` where the family does not report it", "of one session, as"):
+        assert gone not in doc, gone
+
+
+def test_addendum_p2_session_read_and_join() -> None:
+    from testprotocols import site_to_site_vpn
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    read = _doc(SiteToSiteVpn.get_vpn_session_metrics)
+    for fragment in (
+        "An optional member",
+        "a family without a figure the rules below admit refuses it (``NotSupportedError``,"
+        " citing the source of the absence)",
+        "a family that publishes an overlay figure at any of the grains ``VpnSessionMetrics``"
+        " states implements the member; one that publishes none refuses it",
+        "The two reads join as the module docstring states (*The join*)",
+        "A family whose documentation names no statistic or no measuring side for any figure"
+        " refuses the member",
+    ):
+        assert fragment in read, fragment
+    for gone in (
+        "A family that publishes no per-session figure refuses the member",
+        "a test that joins the two treats them alike",
+    ):
+        assert gone not in read, gone
+    assert "The two reads join as the module docstring states (*The join*)" in _doc(
+        SiteToSiteVpn.get_vpn_peers
+    )
+    module = _doc(site_to_site_vpn)
+    for fragment in (
+        "*The join.* A ``VpnSessionMetrics`` record and a ``VpnPeerStatus`` record join where"
+        " every part the metrics record resolves equals the peer record's part",
+        "A part the metrics record does not resolve matches any value; a part the peer record"
+        ' does not report (``uplink`` ``""`` during the period, ``None`` after it) joins only a'
+        " metrics record that does not resolve it",
+        "Since one read has one grain, a peer record joins at most one metrics record; a metrics"
+        " record that resolves fewer parts joins every peer record its parts match",
+        "*One grain per family.*",
+    ):
+        assert fragment in module, fragment
