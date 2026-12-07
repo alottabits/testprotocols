@@ -1616,6 +1616,7 @@ def test_addendum_p4_exclusion_pair_docstrings() -> None:
         "asking for a ``VpnExclusion``",
         "a released call that adds an exclusion fails",
         '"Matched by key"',
+        '"Read and write reach"',
         "a rule without the mark is a steering rule, which this member neither reports nor writes",
         "Where the family's rules cannot carry the mark, the member refuses"
         " (``NotSupportedError``, naming the rule)",

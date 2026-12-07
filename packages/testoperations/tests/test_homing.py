@@ -386,7 +386,7 @@ def test_verify_home_and_home_details_state_the_site_verdict() -> None:
         "``peers_reachable`` is at least one site record, and every record that may be a site"
         " reads reachable",
         "A ``VpnPeerKind.GATEWAY`` record takes no part in the verdict",
-        "an ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a gateway",
+        "a ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a gateway",
         "a caller that needs every tunnel, gateways included, reads ``details.peers``",
     ):
         assert fragment in doc, fragment
@@ -674,7 +674,11 @@ def test_homing_texts_state_the_subnet_list_and_the_order() -> None:
     assert "an absent entry is appended with ``advertise=True`` when advertising" not in advertised
     assert "the driver's ``NotSupportedError`` reaches the caller" in advertised
     helper = _collapsed(homing._set_advertise)  # pyright: ignore[reportPrivateUsage]  # the helper's docstring is pinned too
-    assert "it never drops or appends an entry" in helper
+    assert (
+        "every entry the read reports is passed back in its position, and an entry the read"
+        " does not report is passed as requested, for the driver to refuse" in helper
+    )
+    assert "never drops or appends" not in helper
     for op in (home_client, realize):
         doc = _collapsed(op)
         assert (

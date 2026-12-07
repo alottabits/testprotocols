@@ -591,7 +591,7 @@ their tags and PR history.
   figure at any of these grains implements the member, one that publishes none refuses it.
   Migration: every `SiteToSiteVpn` implementer adds the member, or the stub
   `raise NotSupportedError("VPN session metrics")`; a driver that builds the record fills
-  `kind` and states every field (C5).
+  `kind` and states every field (C5), and `name` widens to `str | None`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` —
@@ -2086,7 +2086,8 @@ their tags and PR history.
   and a request lists every subnet the read reports and states each one's advertisement; the
   write never creates or removes a subnet. `home_client` says
   that re-homing to the same target updates the VLAN in place (`ApplianceVlans.set_vlan`),
-  where it said "replaces the VLAN". The behaviour holds. Text only.
+  where it said "replaces the VLAN". UM-P7's change is text only; the behaviour addendum P3
+  changes is under the entries below.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
 - **operation** `testoperations.homing:home_client`, `realize` — on an appliance that is not

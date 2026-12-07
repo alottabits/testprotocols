@@ -118,8 +118,9 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     ``advertise=False``, and writes nothing where the read does not report it; it
     advertises one by setting the flag of the entry the read reports, a subnet the
     read does not report being passed as requested so that the driver's refusal
-    reaches the caller. In the configuration it writes, it never drops or appends an entry
-    the read reports: every reported entry is passed back, in its position. The homing
+    reaches the caller. In the configuration it writes, every entry the read reports is
+    passed back in its position, and an entry the read does not report is passed as
+    requested, for the driver to refuse. The homing
     callers withdraw while the subnet is still local, before they delete its VLAN.
     Subnets match by exact string equality.
     """
@@ -207,7 +208,7 @@ def verify_home(
       ``False``, which says "not every record reads reachable", never "a peer is
       unreachable" (a caller that asserts unreachability reads the records'
       ``state`` for ``VpnPeerState.UNREACHABLE``). Likewise
-      an ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a
+      a ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a
       gateway: it never makes the verdict ``True``, and one that does not read
       ``VpnPeerState.REACHABLE`` makes it ``False``, which says "not every peer that
       may be a site reads reachable", never "a site is unreachable".
