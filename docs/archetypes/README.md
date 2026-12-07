@@ -280,7 +280,11 @@ proposal's rules i to iv; "Read and write reach", "Unrecognised word" and
 "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
 of 2026-12-06 that "Unrecognised word" names); and "Reads back", "Matched by
 key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
-maintainer's decisions of 2026-12-07). A member's docstring cites a rule by its name
+maintainer's decisions of 2026-12-07). Those five bind the members added or
+changed from the release that adds the rules on; in a released member a miss
+is a note, and correcting it is a rung-5 change of the placement ladder
+(`docs/proposals/README.md`, question 12). A member's docstring cites a rule
+by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
