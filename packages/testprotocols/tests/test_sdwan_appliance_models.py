@@ -387,7 +387,11 @@ def test_one_to_one_nat_rule_states_what_the_inbound_allowance_means() -> None:
         "A family that cannot hold an allowance refuses a non-empty list per value "
         '(``docs/archetypes/README.md``, "Per-value refusal"); it is never dropped.' in doc
     )
-    assert "reads that rule back with that widest allowance, not as an empty list" in doc
+    # addendum P11: the widest allowance is no longer substituted
+    assert "A family whose plane requires an allowance on every rule refuses an empty list per" in (
+        doc
+    )
+    assert "widest" not in doc
 
 
 def test_static_route_states_the_name_of_a_family_with_no_name_field() -> None:

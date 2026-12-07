@@ -2169,7 +2169,7 @@ def test_addendum_p7_ordered_list_records_state_their_key() -> None:
         ' ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the'
         " addresses; the ports as ``testoperations.pairs.flow_match_src_ports`` and"
         " ``flow_match_dst_ports`` read them). A family with split steering surfaces holds one"
-        " match in both scopes, and both rules are live.",
+        " match in both scopes, and both rules are live",
         QosRule: "Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads"
         " it; where that reads ``None`` (every frame, or a selection a classifier cannot"
         ' express), the ``match`` text is a key part as well (``None`` read as ``""``), so an'
@@ -2195,7 +2195,7 @@ def test_addendum_p7_nat_and_dhcp_records_state_their_key() -> None:
     forward = _doc(PortForwardRule)
     for fragment in (
         "A rule is identified by ``(protocol, public ports, uplink)``, the public ports as"
-        " ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label.",
+        " ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label",
         "Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and"
         " its own ``(protocol, public ports)``: a nested forward takes the parent's uplink, and"
         " its own *uplink* field takes no part in it.",
@@ -2205,11 +2205,11 @@ def test_addendum_p7_nat_and_dhcp_records_state_their_key() -> None:
         " read): no family holds a forward on another uplink than its parent's.",
     ):
         assert fragment in forward, fragment
-    assert "A rule is identified by ``(public_ip, uplink)``; *name* is a label." in _doc(
+    assert "A rule is identified by ``(public_ip, uplink)``; *name* is a label" in _doc(
         OneToOneNatRule
     )
     many = _doc(OneToManyNatRule)
-    assert "It carries no name: it is identified by ``(public_ip, uplink)``." in many
+    assert "It carries no name: it is identified by ``(public_ip, uplink)``" in many
     assert "identified by the parent's key and its own ``(protocol, public ports)``" in many
     reservation = _doc(DhcpReservation)
     assert (
@@ -2296,3 +2296,165 @@ def test_addendum_p9_origins_and_media() -> None:
             "the three never overlap",
         ):
             assert fragment in doc, fragment
+
+
+# --- addendum P11: REJECT, malware detection, the shaping priority level, traffic logging ---
+
+
+def test_addendum_p11_enums() -> None:
+    from testprotocols.models import TrafficLogging as exported
+    from testprotocols.models.sdwan_appliance import MalwareMode, RuleAction, TrafficLogging
+
+    assert exported is TrafficLogging
+    assert [(m.name, m.value) for m in RuleAction] == [
+        ("ALLOW", "allow"),
+        ("DENY", "deny"),
+        ("REJECT", "reject"),
+    ]
+    assert [(m.name, m.value) for m in MalwareMode] == [
+        ("DISABLED", "disabled"),
+        ("ENABLED", "enabled"),
+        ("DETECTION", "detection"),
+    ]
+    assert [(m.name, m.value) for m in TrafficLogging] == [
+        ("OFF", "off"),
+        ("SECURITY_EVENTS", "security_events"),
+        ("ALL", "all"),
+    ]
+    for enum in (RuleAction, MalwareMode, TrafficLogging):
+        assert issubclass(enum, StrEnum)
+        for m in enum:
+            assert_str_value(m, m.value)
+    action = _doc(RuleAction)
+    for fragment in (
+        "``DENY``: the rule discards the traffic. ``REJECT``: the rule itself is configured to"
+        " answer the sender, with whichever answer the device's reject sends (an ICMP"
+        " unreachable, a TCP reset); the form of the answer is not modelled.",
+        "Whether the device answers a discard because of an interface or device-wide setting is"
+        " outside the rule record: these members neither read nor write it.",
+        "``DENY`` makes no claim that a discard goes unanswered.",
+        "a family whose rules have one discarding action and no option to answer reports"
+        " ``DENY`` and refuses ``REJECT`` per value",
+        "``FirewallRuleAction.REJECT``",
+        "During the period a driver not yet updated may still report ``DENY`` with its released"
+        " meaning (the rule blocks, whether or not it is set to answer)",
+        "on a family that holds both forms it writes ``DENY`` as the discard",
+        "An unrecognised action word makes the read raise, naming the rule",
+        "Deprecated: ``DENY`` in its released meaning",
+    ):
+        assert fragment in action, fragment
+    malware = _doc(MalwareMode)
+    for fragment in (
+        "a family with an on/off switch only holds ``ENABLED`` and refuses ``DETECTION`` per"
+        ' value; a family whose only "on" monitors reads ``DETECTION`` and refuses ``ENABLED``',
+        'where they differ, the configuration has no one mode, and under "Ambiguous object" the'
+        " read raises, naming the protocols",
+        "a write sets every protocol the family scans to the requested mode",
+        "``ENABLED`` with its released meaning (anti-malware is on, whether it blocks or only"
+        " detects)",
+        "Deprecated: ``ENABLED`` in its released meaning",
+    ):
+        assert fragment in malware, fragment
+    logging = _doc(TrafficLogging)
+    assert "A family without the security-only setting refuses ``SECURITY_EVENTS`` per value" in (
+        logging
+    )
+    assert "An unrecognised logging word makes the read raise, naming the rule" in logging
+
+
+def test_addendum_p11_records() -> None:
+    from testprotocols.models.sdwan_appliance import (
+        DhcpReservation,
+        L3Rule,
+        L7Rule,
+        MalwareConfig,
+        OneToOneNatRule,
+        ReservedRange,
+        RuleAction,
+        ShapingRule,
+        TrafficLogging,
+    )
+    from testprotocols.models.switch import SwitchAclRule
+
+    l3 = dataclasses.fields(L3Rule)
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in l3][7:] == [
+        ("syslog_enabled", "bool", False, False),
+        ("src_ports", "tuple[PortRange, ...] | None", None, True),
+        ("dst_ports", "tuple[PortRange, ...] | None", None, True),
+        ("traffic_logging", "TrafficLogging | None", None, True),
+    ]
+    rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
+    assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
+    shaping = dataclasses.fields(ShapingRule)
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-1] == (
+        "priority_level",
+        "int | None",
+        None,
+        True,
+    )
+    doc = _doc(L3Rule)
+    for fragment in (
+        "an updated driver fills both on a read (``syslog_enabled`` is ``traffic_logging is not"
+        " OFF``)",
+        "with it ``None``, ``syslog_enabled=False`` writes ``OFF``, and on a family that holds"
+        " more than one logging level a rule with ``traffic_logging`` ``None`` and"
+        " ``syslog_enabled=True`` is refused per value, naming the rule and asking for"
+        " ``traffic_logging``; on a family with one level, ``True`` writes it",
+        "A family whose logging is set per list or per segment, not per rule, writes a request"
+        " whose rules agree on the logging level as that list's setting, and reads each rule"
+        " with it; a request whose rules differ is refused per value, naming the rules",
+        "``testoperations.pairs.l3_rule_traffic_logging``",
+        "Deprecated: *syslog_enabled*; use *traffic_logging*",
+        "*traffic_logging* defaults to ``TrafficLogging.OFF``",
+        "Deprecated: ``RuleAction.DENY`` in its released meaning in *action*",
+    ):
+        assert fragment in doc, fragment
+    assert "an accepted, documented approximation" not in doc
+    for record in (L7Rule, SwitchAclRule):
+        assert "Deprecated: ``RuleAction.DENY`` in its released meaning in *action*" in _doc(
+            record
+        ), record
+    assert "Deprecated: ``MalwareMode.ENABLED`` in its released meaning in *mode*" in _doc(
+        MalwareConfig
+    )
+    shaping_doc = _doc(ShapingRule)
+    for fragment in (
+        "*priority_level* is the device's own priority value on the family's documented scale,"
+        " which the driver's docstring states.",
+        "On a read it is set where the family has more levels than the three neutral ones, and"
+        " ``None`` where its levels are those three",
+        'the read raises naming the rule ("Ambiguous object"), never reporting a picked level',
+        "With ``None``, *priority* is written, and refused per value where the family maps the"
+        ' neutral level to more than one of its values ("Nothing picked")',
+        "a family whose levels are words, not numbers, refuses a given *priority_level* per value",
+        "A ``bandwidth_limit_kbps`` the family cannot express is refused per value",
+    ):
+        assert fragment in shaping_doc, fragment
+    assert "nearest form" not in shaping_doc
+    assert (
+        "A family whose plane requires an allowance on every rule refuses an empty list per value."
+        in _doc(OneToOneNatRule)
+    )
+    reserved = _doc(ReservedRange)
+    assert (
+        "a family that holds no label refuses a non-empty comment per value; a family whose plane"
+        " requires a label refuses an empty one per value" in reserved
+    )
+    assert "supplies or enforces one at its own boundary" not in reserved
+    assert (
+        "a family that requires a name refuses an empty one per value; a family that holds none"
+        " refuses a non-empty one per value" in _doc(DhcpReservation)
+    )
+
+
+def test_addendum_p11_members() -> None:
+    from testprotocols.first_hop_security import FirstHopSecurity
+    from testprotocols.threat_prevention import ThreatPrevention
+
+    for member in (FirstHopSecurity.set_dhcp_snooping, FirstHopSecurity.set_dai):
+        doc = _doc(member)
+        assert "where the plane has no switch-wide form, ``GLOBAL`` is refused per value" in doc
+        assert "states the loss" not in doc
+    malware = _doc(ThreatPrevention.set_malware)
+    assert "Deprecated: *mode* ``MalwareMode.ENABLED`` in its released meaning" in malware
+    assert "a write sets every protocol the family scans to the requested mode" in malware

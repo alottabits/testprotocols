@@ -354,6 +354,12 @@ class SwitchAclRule:
     narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any
     address until then. Removal not before the first release 6 months after the release
     that deprecates it.
+
+    *action* is ``RuleAction``: an interface's unreachables setting is outside the record, as on the
+    firewall rules. Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule
+    blocks, whether or not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set
+    to answer, as ``RuleAction`` states the period. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     action: RuleAction
@@ -448,8 +454,8 @@ class QosRule:
     reads ``None`` (every frame, or a selection a classifier cannot express), the ``match`` text is
     a key part as well (``None`` read as ``""``), so an every-frame rule and an inexpressible
     selection are two keys. Where a field has a text and a typed form, the key compares the value
-    the ``testoperations.pairs`` reader gives, never the raw fields. (``docs/proposals/README.md``,
-    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key") Its position is its
+    the ``testoperations.pairs`` reader gives, never the raw fields (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Its position is its
     place in the evaluation order and not part of its key, so a write pairs requested entries with
     held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
     and two rules may share it.

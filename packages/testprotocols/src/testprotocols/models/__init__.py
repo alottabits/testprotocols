@@ -184,6 +184,7 @@ from testprotocols.models.sdwan_appliance import (
     StaticRoute,
     SteeringScope,
     ThreatCategory,
+    TrafficLogging,
     TrafficMatch,
     UplinkCapacity,
     UplinkClass,
@@ -546,6 +547,7 @@ __all__ = [
     "SyslogSeverity",
     "Telemetry",
     "ThreatCategory",
+    "TrafficLogging",
     "TrafficMatch",
     # traffic
     "TrafficResult",

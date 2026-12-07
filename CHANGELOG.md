@@ -797,6 +797,33 @@ their tags and PR history.
   and kind, `remove_host_override` the override with that name and address (`KeyError` where
   none). Migration: take the record and match by all its fields.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
+  `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
+  `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping`, `set_dai`,
+  `testprotocols.threat_prevention:ThreatPrevention.set_malware` — a write sets only what its
+  read reports back ("Reads back"), effective at once: a DHCP range label a family holds none
+  of, or an empty one its plane requires, is refused per value, and the same for a reservation
+  name; a rule name the plane does not store, a bandwidth limit the family cannot express, an
+  empty inbound allowance on a family that requires one and `GLOBAL` snooping or inspection
+  on a plane with no switch-wide form are refused per value, where a driver supplied, dropped,
+  rounded or applied them per VLAN; a family whose logging is set per list writes a request
+  whose rules agree as the list's setting and refuses one whose rules differ. The shaping
+  priority: a read sets `priority_level` where the family has more than three levels and raises
+  on a device value with no documented neutral level ("Ambiguous object"); a write writes a
+  given `priority_level`, refuses one with no documented neutral level or another `priority`,
+  and with `None` refuses a neutral level that maps to several values ("Nothing picked"); a
+  family whose levels are words refuses a given `priority_level`. On a family that holds more
+  than one logging level, a rule with `traffic_logging` `None` and `syslog_enabled=True` is
+  refused per value; a family without the security-only setting refuses `SECURITY_EVENTS`. On a
+  family with both forms an updated driver writes `RuleAction.DENY` as the discard and
+  `MalwareMode.ENABLED` as blocking, never a pick; after the period `DENY` and `ENABLED` have
+  the narrowed meanings only. A family that sets the malware mode per protocol raises on a read
+  where the protocols differ and writes every protocol it scans. An unrecognised logging or
+  action word makes the read raise, naming the rule. Migration: apply the refusals and the
+  priority rule, fill `traffic_logging` and `syslog_enabled` on a read, report `REJECT` and
+  `DETECTION` where the family's form is that, and refuse them per value until the device check
+  is recorded.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 #### Added
 
@@ -1410,6 +1437,23 @@ their tags and PR history.
   the account left in place; one contact of several is not a selector it has; `KeyError` where
   none answers; confirmed by `get_online_users`. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **enum members** `testprotocols.models:RuleAction.REJECT`, `MalwareMode.DETECTION` —
+  `"reject"`: the rule discards the traffic and is itself configured to answer the sender, with
+  whichever answer the device's reject sends (the form of the answer not modelled; the meaning
+  `FirewallRuleAction.REJECT` has on the packet-filter record); `"detection"`: anti-malware
+  detects and logs, does not block. Migration: see *Breaking for driver authors* and *Consumer
+  action*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **enum and fields** `testprotocols.models:TrafficLogging`, `L3Rule.traffic_logging`,
+  `ShapingRule.priority_level` — `TrafficLogging(StrEnum)`, a request and result enum: `OFF`,
+  `SECURITY_EVENTS` (only sessions a security function acted on), `ALL`; no cannot-tell member.
+  `L3Rule.traffic_logging: TrafficLogging | None`, keyword-only, default `None`: the typed form
+  beside the released `syslog_enabled` (`syslog_enabled` is `traffic_logging is not OFF` on a
+  read); after the period it defaults to `TrafficLogging.OFF`, the typed form of the released
+  default (rule C3). `ShapingRule.priority_level: int | None`, keyword-only, default `None`: the
+  device's own priority value on the family's documented scale, set on a read where the family
+  has more levels than the three neutral ones. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 #### Changed
 
@@ -1551,8 +1595,8 @@ their tags and PR history.
   uplinks share (the others move below, ending their load sharing; stated), no single-tunnel
   form (`False` refused per value), a NAT rule kind bound to no uplink (a named uplink refused
   per value), a performance class, category, intrusion mode or `enabled=False` it cannot
-  express (refused per value), a shaping limit (refused, or the nearest form with the loss
-  stated), no port setting for a syslog destination (another port refused per value). Text
+  express (refused per value), a shaping limit (refused per value; addendum P11 removes the
+  0.14.0 "or the nearest form with the loss stated"), no port setting for a syslog destination (another port refused per value). Text
   only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
   ("Driver-facing rules and text"), no proposal item id;
@@ -1562,12 +1606,15 @@ their tags and PR history.
   `testprotocols.port_security:PortSecurity.set_access_policy`,
   `testprotocols.models:SwitchPort`, `QosRule` and `OspfConfig` — `PER_VLAN` with no VLAN is a
   caller error on a family that has the per-VLAN scope, and `GLOBAL` without a switch-wide form
-  is every VLAN, stated, or refused per value; an asynchronously computed table is returned
-  complete or raises the no-acknowledgement error; a policy type, an isolated port, a voice
-  VLAN, a `cos` or `OspfVersion.V3` the family cannot set is refused per value; a rule name the
-  plane does not store is dropped with the loss stated. Text only; the signatures are unchanged.
+  is refused per value (addendum P11 replaces the 0.14.0 "every VLAN, stated"); an
+  asynchronously computed table is returned complete or raises the no-acknowledgement error; a
+  policy type, an isolated port, a voice VLAN, a `cos` or `OspfVersion.V3` the family cannot set
+  is refused per value; where the plane stores no rule name the read reports `name` `""` and a
+  write refuses a non-empty name per value (addendum P7 and P11 replace the 0.14.0 "dropped with
+  the loss stated"). Text only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
-  ("Driver-facing rules and text"), no proposal item id; PRs #110, #118.
+  ("Driver-facing rules and text"), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #118.
 - **docstrings** `testprotocols.router:Router.get_routing_table`,
   `testprotocols.access_lists:AccessLists.set_acl`,
   `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (and the module),
@@ -1667,14 +1714,13 @@ their tags and PR history.
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
   that cannot hold an allowance refuses a non-empty list per value, never dropping it; a family
-  whose plane requires an allowance on every rule writes the widest one for an empty list and
-  reads that rule back with that widest allowance, not as an empty list, so a test sees that
-  inbound traffic is admitted; the driver states the loss (released: no meaning stated).
+  whose plane requires an allowance on every rule refuses an empty list per value (released: no
+  meaning stated; addendum P11 replaces the 0.14.0 widest allowance written for an empty list).
   Migration: a driver that dropped a non-empty list refuses it per value; a driver whose plane
-  requires an allowance states the loss of the widest one it writes for an empty list, and
-  reads that rule back with the widest allowance; see *Consumer action*. Text the proposal
-  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  requires an allowance refuses an empty list per value; see *Consumer action*. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision
+  (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #118.
 - **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
   name, description or comment field); a family with no such field accepts only the destination
   prefix as the name and refuses another name per value, never dropping it; on such a family
@@ -1699,8 +1745,9 @@ their tags and PR history.
   `OneToOneNatRule`, `OneToManyNatRule`, `UplinkSelectionRule` and `L7Rule` — a switch-wide-only
   product refuses `PER_VLAN` per value (released: it may map `PER_VLAN` to `GLOBAL`), a
   per-VLAN call without its VLAN is a caller error raised before that refusal, and the global
-  scope is every VLAN, with the loss stated where the plane has no switch-wide form (no longer
-  "or refused per value"); a family with a stated maximum number of syslog destinations
+  scope is switch-wide, the VLANs created later included, `GLOBAL` refused per value where the
+  plane has no switch-wide form (addendum P11 replaces the 0.14.0 "every VLAN, with the loss
+  stated": applying it to every VLAN held now is another setting); a family with a stated maximum number of syslog destinations
   refuses a longer list per value; `set_active_active_vpn` raises where the overlay's tunnels
   are always concurrent or never; a group holding several virtual addresses reads back with its
   first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
@@ -1712,7 +1759,8 @@ their tags and PR history.
   the reference drivers do, and a driver that differs aligns with the sentence. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
-  proposal item id; PR #112.
+  proposal item id; Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  PRs #112, #118.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
   docstring only: outbound translation has one writer per device, so on a device whose
   `NatRules` writes outbound translation, by either pair (`set_outbound_rules` or
@@ -1831,6 +1879,36 @@ their tags and PR history.
   `WIRELESS_NETWORK` is named by the `WifiBss` name, one of kind `PORT` by the port's name as
   the family names it. Text only; the refusals are under *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
+  `DhcpReservation.name` — a family that holds no label or name refuses a non-empty one, and one
+  whose plane requires it refuses an empty one, where a driver supplied or dropped it. Migration:
+  pass a value the family holds.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **field** `L3Rule.syslog_enabled` and `traffic_logging` — a family whose logging is set per
+  list writes a request whose rules agree as the list's setting and refuses one whose rules
+  differ, where the driver enabled the list's logging when any rule asked. Migration: the rules
+  of one list agree.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — on a family that holds
+  more than one logging level, a rule written with `syslog_enabled=True` and `traffic_logging`
+  `None` is refused per value, where a driver picked a level. Migration: pass `traffic_logging`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **field** `ShapingRule.name`, `UplinkSelectionRule.name`, `QosRule.name` — where the plane
+  stores no rule name, a non-empty name is refused and the read reports `""`. Migration: write
+  `name=""` there.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+- **docstrings** `testprotocols.models:RuleAction`, `MalwareMode`, `L3Rule`, `L7Rule`,
+  `SwitchAclRule`, `MalwareConfig`, `ShapingRule`, `OneToOneNatRule`, `ReservedRange`,
+  `DhcpReservation`, `LinkAggregationGroup`, `testprotocols.first_hop_security:FirstHopSecurity`,
+  `testprotocols.threat_prevention:ThreatPrevention.set_malware` — the sentences that contradicted
+  "Reads back" are amended: the per-list logging approximation of `L3Rule` (released) and the
+  label a driver supplied for `ReservedRange` (released) give way to per-value refusals; the
+  0.14.0 sentences on dropped rule names, the nearest bandwidth form, the widest NAT allowance,
+  `GLOBAL` applied to every VLAN and the lost aggregation-group name are amended in place.
+  `RuleAction` states what the rule says (an interface or device-wide answer to a discard is
+  outside the record); `MalwareMode` states the per-protocol read and write. Text only beyond
+  the refusals under *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 #### Deprecated
 
@@ -2157,6 +2235,42 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — deprecated.
+  Replacement: `traffic_logging`; read through `testoperations.pairs.l3_rule_traffic_logging`.
+  After the period `syslog_enabled` goes and `traffic_logging` defaults to `TrafficLogging.OFF`.
+  No run-time warning. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: `DENY` for a discard, `REJECT` for a rule set to answer.
+  During the period a driver not yet updated may still report `DENY` with its released meaning
+  (the rule blocks, whether or not it is set to answer); after it `DENY` is a discard only.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:L7Rule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **field** `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in
+  its released meaning — deprecated. Replacement: `ENABLED` for blocking, `DETECTION` for
+  detect-only. During the period a driver not yet updated may still report `ENABLED` with its
+  released meaning (anti-malware is on, whether it blocks or only detects). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+- **parameter** `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with
+  `ENABLED` in its released meaning — deprecated. Replacement: as `MalwareConfig.mode`.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
 #### Fixed
 
@@ -2249,9 +2363,11 @@ their tags and PR history.
   decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — a caller that passes a
   non-empty list handles `NotSupportedError` on a family that cannot hold an allowance, where
-  the list was dropped before.
+  the list was dropped before, and one that passes an empty list handles it on a family whose
+  plane requires an allowance on every rule.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
-  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+  decision (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #118.
 - **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
   names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
   family with no name field.
@@ -2366,6 +2482,19 @@ their tags and PR history.
   key; a test that writes a list the device holds duplicates in removes them on the device
   first; on a family that stores no rule name, a test writes `name=""`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+- **enums and fields** `testprotocols.models:RuleAction`, `MalwareMode`, `L3Rule.syslog_enabled`,
+  `ReservedRange.comment`, `DhcpReservation.name` — a test that means "blocked" reads `action in
+  {RuleAction.DENY, RuleAction.REJECT}`, and one that means a rule set to answer reads `REJECT`
+  after the period; a test that means "anti-malware on" reads `mode in {MalwareMode.ENABLED,
+  MalwareMode.DETECTION}`; an exhaustive match of the two enums adds the cases; a reader of
+  `syslog_enabled` reads `testoperations.pairs.l3_rule_traffic_logging` and treats its `None` as
+  "logs, level not stated"; a writer of `L3Rule` on a family with several logging levels passes
+  `traffic_logging`. On a family whose plane requires a range label or a reservation name, the
+  released default `""` of `ReservedRange.comment` and `DhcpReservation.name` is refused, and a
+  test passes a non-empty one; on a family that holds none, a test passes `""`. On a family that
+  stores no rule name, a test writes `name=""`; on a family whose logging is per list, the rules
+  of one list agree.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 
 ### testoperations
 

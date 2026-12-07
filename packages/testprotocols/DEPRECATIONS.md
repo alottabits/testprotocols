@@ -174,6 +174,12 @@ The design records behind the current rows are in
 | `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector | `group_id` selects; at removal `name` is the group's description only | field | next release | next release + 6 months |
 | `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as "the group `name` selects" | a named `group_id`; at removal `None` only creates a group where the plane assigns identifiers | field | next release | next release + 6 months |
 | `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of record | `remove_registration`; at removal `endpoint` names a user only | parameter | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` | `traffic_logging`; read through `testoperations.pairs.l3_rule_traffic_logging` | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L3Rule.action`: `RuleAction.DENY` in its released meaning | `DENY` for a discard, `REJECT` for a rule set to answer | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L7Rule.action`: `RuleAction.DENY` in its released meaning | as `L3Rule.action` | field | next release | next release + 6 months |
+| `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released meaning | as `L3Rule.action` | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in its released meaning | `ENABLED` for blocking, `DETECTION` for detect-only | field | next release | next release + 6 months |
+| `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with `ENABLED` in its released meaning | as `MalwareConfig.mode` | parameter | next release | next release + 6 months |
 
 **testoperations**
 

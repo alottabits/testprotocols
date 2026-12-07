@@ -24,9 +24,9 @@ class FirstHopSecurity(Protocol):
         "Per-value refusal").
 
         ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before that
-        refusal (``docs/archetypes/README.md``, "Caller error"). The global scope is every
-        VLAN: where the plane has no switch-wide form, the driver applies ``GLOBAL`` to every
-        VLAN and states the loss.
+        refusal (``docs/archetypes/README.md``, "Caller error"). The global scope is switch-wide,
+        the VLANs created later included: where the plane has no switch-wide form, ``GLOBAL`` is
+        refused per value (``docs/archetypes/README.md``, "Reads back").
         """
         ...
 
@@ -52,8 +52,9 @@ class FirstHopSecurity(Protocol):
 
         ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before any
         per-value refusal of the call (``docs/archetypes/README.md``, "Caller error"). The
-        global scope is every VLAN: where the plane has no switch-wide form, the driver
-        applies ``GLOBAL`` to every VLAN and states the loss.
+        global scope is switch-wide, the VLANs created later included: where the plane has no
+        switch-wide form, ``GLOBAL`` is refused per value (``docs/archetypes/README.md``, "Reads
+        back").
         """
         ...
 

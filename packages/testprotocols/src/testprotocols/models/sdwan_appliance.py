@@ -28,10 +28,53 @@ from testprotocols.models.syslog import SyslogServer as SyslogServer
 
 
 class RuleAction(StrEnum):
-    """Action a firewall rule takes on a match."""
+    """Action a rule takes on a match: what the rule says.
+
+    ``ALLOW``: the rule passes the traffic. ``DENY``: the rule discards the traffic. ``REJECT``: the
+    rule itself is configured to answer the sender, with whichever answer the device's reject sends
+    (an ICMP unreachable, a TCP reset); the form of the answer is not modelled. Whether the device
+    answers a discard because of an interface or device-wide setting is outside the rule record:
+    these members neither read nor write it. ``DENY`` makes no claim that a discard goes unanswered.
+
+    Per family: a family whose rules have one discarding action and no option to answer reports
+    ``DENY`` and refuses ``REJECT`` per value; a family with a separate reject action, or whose deny
+    carries an explicit option to answer, reports ``REJECT`` for a rule with that action or that
+    option set, and ``DENY`` for the others. The same holds in an access-list rule
+    (``SwitchAclRule``): an interface's unreachables setting is outside the record. ``REJECT`` has
+    the meaning ``FirewallRuleAction.REJECT`` already has on the packet-filter record (the rule
+    answers the sender); the two enums stay separate (``FirewallRuleAction`` also holds actions
+    these rule lists do not have). An unrecognised action word makes the read raise, naming the rule
+    (``docs/archetypes/README.md``, "Unrecognised word": the enum has no ``UNKNOWN`` member).
+
+    *The period.* The narrowed meaning of ``DENY`` takes effect at the end of the deprecation period
+    of its released meaning, not at once. During the period a driver not yet updated may still
+    report ``DENY`` with its released meaning (the rule blocks, whether or not it is set to answer),
+    and writes it as it did. An updated driver reports ``REJECT`` where its family's form is that
+    and accepts it on a write; on a family that holds both forms it writes ``DENY`` as the discard,
+    the narrowed meaning, never a pick between the two ("Nothing picked"), and on a family with one
+    blocking form it writes that form. After the period ``DENY`` has the narrowed meaning only.
+
+    Deprecated: ``DENY`` in its released meaning (the rule blocks, whether or not it is set to
+    answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer. Removal not before the
+    first release 6 months after the release that deprecates it.
+    """
 
     ALLOW = "allow"
-    DENY = "deny"
+    DENY = "deny"  # the rule discards the traffic (after the period: and is not set to answer)
+    REJECT = "reject"  # the rule discards the traffic and is itself set to answer the sender
+
+
+class TrafficLogging(StrEnum):
+    """How much a rule logs (``L3Rule.traffic_logging``); a request and result enum.
+
+    A family without the security-only setting refuses ``SECURITY_EVENTS`` per value
+    (``docs/archetypes/README.md``, "Reads back"). An unrecognised logging word makes the read
+    raise, naming the rule ("Unrecognised word": the enum has no ``UNKNOWN`` member).
+    """
+
+    OFF = "off"
+    SECURITY_EVENTS = "security_events"  # only sessions a security function acted on
+    ALL = "all"
 
 
 class RuleProtocol(StrEnum):
@@ -69,10 +112,33 @@ class L3Rule:
     until then. Removal not before the first release 6 months after the release that
     deprecates it.
 
-    ``syslog_enabled`` is per-rule intent. Products whose firewall logging is
-    only list- or segment-scoped approximate it in the driver (enable scoped
-    logging when any rule requests it) — an accepted, documented approximation,
-    not a contract violation.
+    *traffic_logging* is the rule's logging level, the typed form beside the released
+    *syslog_enabled*, by the text/typed pair pattern (widen, then narrow): an updated driver fills
+    both on a read (``syslog_enabled`` is ``traffic_logging is not OFF``). On a write it takes
+    *traffic_logging* when filled; with it ``None``, ``syslog_enabled=False`` writes ``OFF``, and on
+    a family that holds more than one logging level a rule with ``traffic_logging`` ``None`` and
+    ``syslog_enabled=True`` is refused per value, naming the rule and asking for
+    ``traffic_logging``; on a family with one level, ``True`` writes it ("Nothing picked"). A family
+    without the security-only setting refuses ``SECURITY_EVENTS`` per value. Read the level with
+    ``testoperations.pairs.l3_rule_traffic_logging``, whose ``None`` means "the record states only
+    that the rule logs". An unrecognised logging or action word makes the read raise, naming the
+    rule.
+
+    A family whose logging is set per list or per segment, not per rule, writes a request whose
+    rules agree on the logging level as that list's setting, and reads each rule with it; a request
+    whose rules differ is refused per value, naming the rules (``docs/archetypes/README.md``, "Reads
+    back").
+
+    Deprecated: *syslog_enabled*; use *traffic_logging*, read through
+    ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
+    *traffic_logging* defaults to ``TrafficLogging.OFF``, the typed form of the released default
+    ``False`` (rule C3 of ``docs/architecture/precise-types-design.md``). Removal not before the
+    first release 6 months after the release that deprecates it.
+
+    Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule blocks, whether or
+    not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer, as
+    ``RuleAction`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
 
     action: RuleAction
@@ -85,6 +151,7 @@ class L3Rule:
     syslog_enabled: bool = False
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
 
 
 class L7MatchType(StrEnum):
@@ -119,6 +186,11 @@ class L7Rule:
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
+
+    Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule blocks, whether or
+    not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer, as
+    ``RuleAction`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
 
     action: RuleAction
@@ -345,14 +417,28 @@ class ShapingRule:
 
     ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
     DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
-    A ``bandwidth_limit_kbps`` the family cannot express is refused per value, or
-    written in the nearest form the family has with the loss stated
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    A ``bandwidth_limit_kbps`` the family cannot express is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
+
+    *priority_level* is the device's own priority value on the family's documented scale, which the
+    driver's docstring states. On a read it is set where the family has more levels than the three
+    neutral ones, and ``None`` where its levels are those three; *priority* reads the neutral level
+    the family documents for the value. *priority* has no value for "none documented" and
+    ``ShapingPriority`` no cannot-tell member, so a rule whose device value has no documented
+    neutral level cannot be stated: the read raises naming the rule ("Ambiguous object"), never
+    reporting a picked level. On a write, a given *priority_level* is written as given; it is
+    refused per value (``NotSupportedError``, another family accepting the combination) where the
+    family documents no neutral level for it, or where *priority* is not that level. With ``None``,
+    *priority* is written, and refused per value where the family maps the neutral level to more
+    than one of its values ("Nothing picked"). ``set(get())`` is then exact. *priority_level* is an
+    ``int``, the device's own number; a family whose levels are words, not numbers, refuses a given
+    *priority_level* per value and raises on a read of a rule whose level it cannot state, until a
+    proposal retypes the field to the device's word.
 
     Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
     a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
-    never the raw fields. (``docs/proposals/README.md``, question 12, *Identity*;
-    ``docs/archetypes/README.md``, "Matched by key") Its position is its place in the evaluation
+    never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
     order and not part of its key, so a write pairs requested entries with held ones by the key
     ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
     it.
@@ -368,6 +454,7 @@ class ShapingRule:
     dscp_tag: int | None = None
     priority: ShapingPriority = ShapingPriority.NORMAL
     match: TrafficMatch | None = field(default=None, kw_only=True)
+    priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -408,7 +495,7 @@ class PortForwardRule:
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
     A rule is identified by ``(protocol, public ports, uplink)``, the public ports as
-    ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label.
+    ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
@@ -451,16 +538,15 @@ class OneToOneNatRule:
     traffic passes is then the device's own firewall policy, and a test that needs inbound
     traffic admitted states an allowance. A family that cannot hold an allowance refuses a
     non-empty list per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
-    never dropped. A family whose plane requires an allowance on every rule writes the widest
-    one for an empty list and reads that rule back with that widest allowance, not as an
-    empty list, so a test sees that inbound traffic is admitted; the driver states the loss.
+    never dropped. A family whose plane requires an allowance on every rule refuses an empty list
+    per value.
 
     ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
     (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
-    A rule is identified by ``(public_ip, uplink)``; *name* is a label.
+    A rule is identified by ``(public_ip, uplink)``; *name* is a label
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
@@ -486,7 +572,7 @@ class OneToManyNatRule:
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
 
-    It carries no name: it is identified by ``(public_ip, uplink)``. (``docs/proposals/README.md``,
+    It carries no name: it is identified by ``(public_ip, uplink)`` (``docs/proposals/README.md``,
     question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
     is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
     own *uplink* takes no part in it (``PortForwardRule``).
@@ -640,10 +726,32 @@ class IntrusionSensitivity(StrEnum):
 
 
 class MalwareMode(StrEnum):
-    """Anti-malware operating mode."""
+    """Anti-malware operating mode.
+
+    ``DISABLED``: off. ``ENABLED``: detects and blocks (the narrowed meaning, after the period).
+    ``DETECTION``: detects and logs, does not block. After the period a family with an on/off switch
+    only holds ``ENABLED`` and refuses ``DETECTION`` per value; a family whose only "on" monitors
+    reads ``DETECTION`` and refuses ``ENABLED``. A family that sets the mode per protocol reads the
+    mode its protocols share; where they differ, the configuration has no one mode, and under
+    "Ambiguous object" the read raises, naming the protocols (``MalwareMode`` has no cannot-tell
+    member); a write sets every protocol the family scans to the requested mode.
+
+    *The period* (as ``RuleAction``'s). The narrowed meaning of ``ENABLED`` takes effect at the end
+    of the deprecation period of its released meaning, not at once. During the period a driver not
+    yet updated may still report ``ENABLED`` with its released meaning (anti-malware is on, whether
+    it blocks or only detects), and writes it as it did. An updated driver reports ``DETECTION``
+    where its family's form is that and accepts it on a write; on a family that holds both forms it
+    writes ``ENABLED`` as blocking, never a pick between the two ("Nothing picked"), and on a family
+    with one "on" it writes that form. After the period ``ENABLED`` has the narrowed meaning only.
+
+    Deprecated: ``ENABLED`` in its released meaning (anti-malware is on, whether it blocks or only
+    detects); ``ENABLED`` for blocking, ``DETECTION`` for detect-only. Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
 
     DISABLED = "disabled"
-    ENABLED = "enabled"
+    ENABLED = "enabled"  # narrowed after the period: detects and blocks
+    DETECTION = "detection"  # detects and logs, does not block
 
 
 class SecurityAction(StrEnum):
@@ -676,7 +784,13 @@ class IntrusionConfig:
 
 @dataclass
 class MalwareConfig:
-    """Anti-malware configuration state."""
+    """Anti-malware configuration state.
+
+    Deprecated: ``MalwareMode.ENABLED`` in its released meaning in *mode* (anti-malware is on,
+    whether it blocks or only detects); ``ENABLED`` for blocking, ``DETECTION`` for detect-only, as
+    ``MalwareMode`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
+    """
 
     mode: MalwareMode
 
@@ -746,8 +860,11 @@ class DhcpReservation:
     """A fixed IP assignment for a known MAC.
 
     A reservation is identified by *mac* within its VLAN (within its interface's DHCP scope on
-    ``InterfaceDhcpConfig``); *name* is a label. (``docs/proposals/README.md``, question 12,
-    *Identity*; ``docs/archetypes/README.md``, "Matched by key").
+    ``InterfaceDhcpConfig``); *name* is a label. The key: ``docs/proposals/README.md``, question
+    12, *Identity*; ``docs/archetypes/README.md``, "Matched by key".
+
+    *name*: a family that requires a name refuses an empty one per value; a family that holds
+    none refuses a non-empty one per value (``docs/archetypes/README.md``, "Reads back").
     """
 
     mac: str
@@ -759,9 +876,9 @@ class DhcpReservation:
 class ReservedRange:
     """An address range excluded from a DHCP pool.
 
-    ``comment`` is the free-text label some platforms keep with the range. It
-    is optional here: a driver whose management plane requires a label
-    supplies or enforces one at its own boundary, never through this model.
+    ``comment`` is the free-text label some platforms keep with the range: a family that holds
+    no label refuses a non-empty comment per value; a family whose plane requires a label
+    refuses an empty one per value (``docs/archetypes/README.md``, "Reads back").
     """
 
     start: str
@@ -1214,9 +1331,9 @@ class UplinkSelectionRule:
     Its key is ``(scope, match)``, the ``FlowMatch`` compared as
     ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the addresses; the
     ports as ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them).
-    A family with split steering surfaces holds one match in both scopes, and both rules are live.
+    A family with split steering surfaces holds one match in both scopes, and both rules are live
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
-    by key") Its position is its place in the evaluation order and not part of its key, so a write
+    by key"). Its position is its place in the evaluation order and not part of its key, so a write
     pairs requested entries with held ones by the key ("Matched by key"). *name* is a label: no
     member addresses a rule by it, and two rules may share it.
 
