@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import inspect
 import typing
+import warnings
 from collections.abc import Iterator
 from unittest.mock import MagicMock, call
 
@@ -13,6 +14,8 @@ import testoperations.sdwan as sdwan
 from testoperations.sdwan import CarryingUplinks, carrying_uplinks, measure_failover_convergence
 from testprotocols.models import UplinkState, UplinkStatus
 from testprotocols.models.impairment import Blackout
+
+_RELEASED_WARNING = r"measure_failover_convergence\(router\) is deprecated"
 
 # A driver with only the released member names (no ``inject_event``).
 _OLD_NAMES = ["inject_transient"]
@@ -29,7 +32,8 @@ class TestMeasureFailoverConvergence:
         # First call returns original wan, subsequent calls return new wan
         router.get_active_wan_interface.side_effect = ["wan0", "wan0", "wan1"]
 
-        result = measure_failover_convergence(netem, router, "wan0", timeout_ms=3000)
+        with pytest.warns(DeprecationWarning, match=_RELEASED_WARNING):
+            result = measure_failover_convergence(netem, router, "wan0", timeout_ms=3000)
 
         netem.inject_transient.assert_called_once_with("blackout", 3000)
         assert isinstance(result, (int, float))
@@ -39,7 +43,8 @@ class TestMeasureFailoverConvergence:
         router = MagicMock()
         router.get_active_wan_interface.side_effect = ["wan0", "wan1"]
 
-        result = measure_failover_convergence(netem, router, "wan0", timeout_ms=1000)
+        with pytest.warns(DeprecationWarning, match=_RELEASED_WARNING):
+            result = measure_failover_convergence(netem, router, "wan0", timeout_ms=1000)
         assert result >= 0
 
 
@@ -50,6 +55,7 @@ class TestMeasureFailoverConvergence:
 
 
 _NEW_NETEM = ["inject_event"]
+_MAX_READS = 10_000
 
 
 def _status(name: str, carrying: bool | None) -> UplinkStatus:
@@ -66,6 +72,8 @@ class _Uplinks:
 
     def get_uplinks(self) -> list[UplinkStatus]:
         self.calls += 1
+        if self.calls > _MAX_READS:  # a wait that never ends fails here instead of hanging
+            raise AssertionError(f"more than {_MAX_READS} reads: the wait does not end")
         if self._clock is not None:
             self._clock.now += 0.01  # a read takes 10 ms
         return self._reads[min(self.calls, len(self._reads)) - 1]
@@ -181,18 +189,22 @@ def test_the_released_form_ends_its_wait_on_a_none_read() -> None:
     netem = MagicMock(spec=_NEW_NETEM)
     router = MagicMock()
     router.get_active_wan_interface.side_effect = ["wan0", None]
-    assert measure_failover_convergence(netem, router, "wan0") >= 0
+    with pytest.warns(DeprecationWarning, match=_RELEASED_WARNING):
+        assert measure_failover_convergence(netem, router, "wan0") >= 0
     assert router.get_active_wan_interface.call_count == 2
 
 
+class NotSupportedError(Exception):
+    """The driver's own refusal class: ``testprotocols`` defines none (``GAPS.md``,
+    2026-12-02), so a driver raises its own, or its framework's, under this name."""
+
+
 def test_the_released_form_raises_the_members_refusal() -> None:
-    class NotSupportedError(Exception):
-        pass
 
     netem = MagicMock(spec=_NEW_NETEM)
     router = MagicMock()
     router.get_active_wan_interface.side_effect = NotSupportedError("wan1, wan2 carry traffic")
-    with pytest.raises(NotSupportedError):
+    with pytest.raises(NotSupportedError), pytest.warns(DeprecationWarning):
         measure_failover_convergence(netem, router, "wan0")
 
 
@@ -257,6 +269,7 @@ def test_the_operation_texts_state_the_wait_and_the_forms() -> None:
         'a ``None`` read, "no uplink carries traffic", ends its wait',
         "measures to the first read in which *impaired_wan* is not the one carrying uplink",
         "Deprecated: the released form, with *router*",
+        "A call in the released form warns (``DeprecationWarning``, at the caller's line)",
     ):
         assert fragment in doc, fragment
     partition = " ".join((inspect.getdoc(carrying_uplinks) or "").split())
@@ -271,3 +284,33 @@ def test_the_wait_ends_at_the_deadline_when_reads_take_no_time(clock: _Clock) ->
             netem, impaired_wan="wan1", uplinks=_Uplinks(_BOTH), deadline_ms=100
         )
     assert 0.100 - 1e-9 <= clock.now - 100.0 <= 0.101 + 1e-9
+
+
+def test_the_released_form_warns_at_the_callers_line() -> None:
+    netem = MagicMock(spec=_NEW_NETEM)
+    router = MagicMock()
+    router.get_active_wan_interface.side_effect = ["wan1"]
+    with pytest.warns(DeprecationWarning, match=_RELEASED_WARNING) as caught:
+        measure_failover_convergence(netem, router, "wan0")
+    (warning,) = caught
+    assert warning.filename == __file__
+    assert "pass impaired_wan=, uplinks= and deadline_ms= by keyword and drop router" in str(
+        warning.message
+    )
+
+
+def test_the_new_form_does_not_warn(clock: _Clock) -> None:
+    netem = MagicMock(spec=_NEW_NETEM)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        measure_failover_convergence(
+            netem, impaired_wan="wan1", uplinks=_Uplinks(_SWITCHED), deadline_ms=100
+        )
+
+
+def test_a_call_in_neither_form_warns_nothing() -> None:
+    call_any: typing.Any = measure_failover_convergence
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError):
+            call_any(MagicMock(spec=_NEW_NETEM), MagicMock(), "wan1", deadline_ms=100)

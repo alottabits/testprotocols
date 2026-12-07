@@ -13,6 +13,7 @@ Which uplinks carry traffic is read from ``WanUplinks.get_uplinks`` and
 from __future__ import annotations
 
 import time
+import warnings
 from dataclasses import dataclass
 from typing import overload
 
@@ -119,9 +120,10 @@ def measure_failover_convergence(
     otherwise, before the injection).
 
     Deprecated: the released form, with *router*; pass ``impaired_wan=``, ``uplinks=`` and
-    ``deadline_ms=`` by keyword and drop *router*. That call is unchanged at the removal of
-    ``Router.get_active_wan_interface``, when the released form goes. Removal not before the
-    first release 6 months after the release that deprecates it.
+    ``deadline_ms=`` by keyword and drop *router*. A call in the released form warns
+    (``DeprecationWarning``, at the caller's line). The new-form call is unchanged at the
+    removal of ``Router.get_active_wan_interface``, when the released form goes. Removal not
+    before the first release 6 months after the release that deprecates it.
     """
     released = router is not None and uplinks is None and deadline_ms is None
     new = router is None and uplinks is not None and deadline_ms is not None
@@ -131,6 +133,13 @@ def measure_failover_convergence(
             "impaired_wan) or (netem_controller, *, impaired_wan=, uplinks=, deadline_ms=); "
             f"got router={router!r}, impaired_wan={impaired_wan!r}, uplinks={uplinks!r}, "
             f"deadline_ms={deadline_ms!r}"
+        )
+    if router is not None:
+        warnings.warn(
+            "measure_failover_convergence(router) is deprecated; pass impaired_wan=, uplinks= "
+            "and deadline_ms= by keyword and drop router",
+            DeprecationWarning,
+            stacklevel=2,
         )
     inject(netem_controller, Blackout(), timeout_ms, {})
 

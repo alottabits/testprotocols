@@ -652,7 +652,7 @@ their tags and PR history.
   exclusion members' mark in both members.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
 - **model and protocol members** `testprotocols.models.sdwan_appliance:UplinkState`,
-  `UplinkStatus`, `testprotocols.wan_uplinks:WanUplinks.get_uplinks`,
+  `UplinkStatus`, `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink`,
   `set_default_uplink` — the uplink reads come under "Ambiguous object" and the undesignated
   default gets its write, effective at once: a driver reads disagreeing indicators as
@@ -698,15 +698,6 @@ their tags and PR history.
   implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
   period behaviour; at removal `uplink` becomes required and `label` goes.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
-- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_declared_capacities`
-  — within the release, the read returns `dict[str, DeclaredCapacity]` where it returned
-  `dict[str, UplinkCapacity]`, each record with the enforcement tag its family's source
-  supports (`INFORMATIONAL` needs a source that states the figure caps nothing, `ENFORCED` one
-  that states the device shapes to it, anything less `UNSTATED`); a setting that is a
-  declaration stays on the declared pair whether or not the device also enforces it. Migration:
-  wrap each figure in `DeclaredCapacity` with its tag, citing the source in the driver's
-  docstring.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
 
 #### Added
 
@@ -2279,9 +2270,10 @@ their tags and PR history.
 - **parameter** `testoperations.sdwan:measure_failover_convergence(router)` — deprecated.
   Replacement: pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop
   `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when
-  the released form goes. No run-time warning: the released form calls the deprecated member,
-  which a type checker reports. Earliest removal: the first release 6 months after the release
-  that deprecates it.
+  the released form goes. A call in the released form warns (`DeprecationWarning`, at the
+  caller's line), as the released `tcpdump(filters)` does; the new-form call never warns. No
+  type-checker marker. Earliest removal: the first release 6 months after the release that
+  deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
 
@@ -2329,7 +2321,9 @@ their tags and PR history.
   keyword, without `router`; that call is unchanged at the removal. With several uplinks
   carrying, the released call now raises and the test moves to the role read; on a family that
   publishes no role neither form measures a switch (the role read lists every uplink in
-  `role_unknown`, so the wait reaches its deadline).
+  `role_unknown`, so the wait reaches its deadline). A consumer that runs with warnings as
+  errors migrates the released call before it upgrades, or filters its `DeprecationWarning`
+  for the period (`filterwarnings`); the new-form call never warns.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
 
 ## [0.13.0] — 2026-10-15

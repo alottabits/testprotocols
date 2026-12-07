@@ -147,7 +147,8 @@ def test_failover_convergence_works_with_old_and_new_name_drivers() -> None:
     for netem, check in ((_old_netem(), old_check), (_new_netem(), new_check)):
         router = MagicMock()
         router.get_active_wan_interface.side_effect = ["wan0", "wan1"]
-        assert measure_failover_convergence(netem, router, "wan0", timeout_ms=3000) >= 0
+        with pytest.warns(DeprecationWarning, match=r"measure_failover_convergence\(router\)"):
+            assert measure_failover_convergence(netem, router, "wan0", timeout_ms=3000) >= 0
         check(netem)
 
 

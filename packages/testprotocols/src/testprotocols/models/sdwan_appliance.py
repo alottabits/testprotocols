@@ -503,7 +503,7 @@ class UplinkState(StrEnum):
     DOWN = "down"
     STANDBY = "standby"  # deprecated: UP with carrying_traffic=False
     NOT_CONNECTED = "not_connected"
-    UNKNOWN = "unknown"  # usability unknown: an unrecognised word, indicators that disagree
+    UNKNOWN = "unknown"  # the driver cannot say: undetermined, unmapped word, indicators disagree
 
 
 class UplinkStateBasis(StrEnum):
