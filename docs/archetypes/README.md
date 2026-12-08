@@ -392,6 +392,16 @@ Design delta (2026-12-03) (e) measured.
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
   device's own default there ("Read and write reach").
+  An address or a prefix has one standard spelling, the one Python's
+  `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
+  address in lower case with its longest run of zero groups compressed
+  (RFC 5952), and a prefix as an address and its length. A read reports
+  every address and prefix in that spelling, whatever the device prints. A
+  write accepts any valid spelling, compares it with the held value by
+  value and writes the standard one; where the field is a prefix, an
+  address given without a length is the full-length prefix (`/32`,
+  `/128`). A read after the write returns the same value in the standard
+  spelling, which need not be the caller's text.
 - **Matched by key.** In a list write, requested entries are paired with
   held ones by the record's key fields (proposal question 12, "Identity"),
   never by position or by a name that is not part of the key. An object
