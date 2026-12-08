@@ -453,6 +453,12 @@ Design delta (2026-12-03) (e) measured.
   object not reported: it is left out where its member's docstring says
   so and the caller can see it was left out ("Read and write reach";
   proposal question 12, "Partial reads"), and otherwise the read raises.
+  The read that raises is the one that would have to report the object:
+  its own keyed read, and a list read that includes it. Both fail with
+  the no-acknowledgement error, naming the object, in every family: the
+  device holds something the record cannot state, which is neither a
+  caller error nor a per-value refusal. The keyed read and the writes of
+  every other object are unaffected.
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does
