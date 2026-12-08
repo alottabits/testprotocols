@@ -44,6 +44,8 @@ class StaticRoutes(Protocol):
         Reading the routes back (``list_static_routes``) reports them in no particular order.
         A destination with host bits set is malformed (``ValueError``): it is never written as
         the network it lies in (``docs/archetypes/README.md``, "Reads back").
+        A next hop of another address family than the destination (an IPv6 next hop for an
+        IPv4 destination, or the reverse) is malformed too (``ValueError``).
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
