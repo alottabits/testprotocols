@@ -491,7 +491,11 @@ class FhsBinding:
 class NtpServer:
     """An NTP server destination. A family that cannot mark a preferred server refuses
     ``prefer=True`` per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
-    never dropped."""
+    never dropped.
+
+    A server is identified by *host* (an address by value, a name without regard to case;
+    ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is refused
+    per value, whatever *prefer* says; another *prefer* on a held host edits that entry."""
 
     host: str
     prefer: bool = False
