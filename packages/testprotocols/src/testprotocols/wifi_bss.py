@@ -146,8 +146,9 @@ class WifiBss(Protocol):
         """Reconfigure the security of an existing BSS.
 
         Same value space (``WifiSecurityMode``, ``MfpMode``), required-argument
-        rules and *passphrase* format as ``create_bss``. As there, ``WPA3_SAE``, ``WPA3_EAP``, ``WPA3_EAP_192``,
-        ``OWE`` and any BSS on 6 GHz require management-frame protection: a driver applies
+        rules and *passphrase* format as ``create_bss``. As there, ``WPA3_SAE``,
+        ``WPA3_EAP``, ``WPA3_EAP_192``, ``OWE`` and any BSS on 6 GHz require
+        management-frame protection: a driver applies
         ``REQUIRED`` whatever *mfp* says, and the paired read (``get_bss_config``)
         reports ``REQUIRED``.
         Reconfiguration disconnects currently associated clients on most
