@@ -312,7 +312,7 @@ Three statements are contract for every member:
 These statements do not make a driver check every value: outside the fields
 named next, a value a driver does not check is written to the device as
 given, and the device's answer is the outcome ("Acknowledged calls"). An
-address, a prefix and a host name are the exception. Every driver checks
+address, a prefix, a host name and a MAC address are the exception. Every driver checks
 them in every field, from the call's arguments alone and before any request
 to the device: blanks, a control character, host bits where a network is
 meant ("Reads back") and any other malformed text are a caller error in
@@ -436,7 +436,13 @@ Design delta (2026-12-03) (e) measured.
   that length (`192.0.2.0/24`). A prefix with host bits set (`192.0.2.5/24` where a network
   is meant) is malformed, a caller error in every family: it is never
   written as the network it lies in. A field that is an interface's own
-  address with its length keeps those bits. A read after the write
+  address with its length keeps those bits. A MAC address follows the
+  same rules: its standard spelling is six lower-case hexadecimal octets
+  separated by colons (`aa:bb:cc:00:00:01`), a read reports that
+  spelling, and a write accepts any valid spelling (hyphens, dotted
+  groups, upper case), compares by value and writes the standard one;
+  blanks, a control character or other malformed text in a MAC field
+  from a caller are a caller error in every family. A read after the write
   returns the same value in the standard spelling, which need not be the
   caller's text.
 - **Matched by key.** In a list write, requested entries are paired with
