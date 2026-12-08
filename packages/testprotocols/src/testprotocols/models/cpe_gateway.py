@@ -21,11 +21,20 @@ from testprotocols.models.l2_common import StpMode, StpPortState
 
 class WanMode(StrEnum):
     """How the WAN connection obtains its address: a lease, a static assignment or a PPPoE
-    session. IPoE on a tagged uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set."""
+    session. IPoE on a tagged uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set.
+
+    ``UNKNOWN``: the device does not state how the connection obtains its address (a family
+    that publishes an IP connection without its addressing method), or states a word this
+    contract has no member for. A driver reports it and never picks ``DHCP`` or ``STATIC`` in
+    its place (``docs/archetypes/README.md``, "Nothing picked", "Unrecognised word"). It is a
+    read value: a write may carry it only for a connection that reads ``UNKNOWN``, where it
+    leaves the addressing method as the device holds it, so ``set(get())`` sends nothing for
+    it; on any other connection it is a caller error (``ValueError``)."""
 
     DHCP = "dhcp"
     STATIC = "static"
     PPPOE = "pppoe"
+    UNKNOWN = "unknown"
 
 
 class WanIpv6Mode(StrEnum):

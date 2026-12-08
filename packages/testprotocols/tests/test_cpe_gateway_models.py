@@ -18,7 +18,7 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
 @pytest.mark.parametrize(
     ("enum", "names"),
     [
-        (m.WanMode, ("DHCP", "STATIC", "PPPOE")),
+        (m.WanMode, ("DHCP", "STATIC", "PPPOE", "UNKNOWN")),
         (m.WanIpv6Mode, ("DISABLED", "DHCPV6_PD", "SLAAC", "STATIC")),
         (
             m.WanStatus,
