@@ -405,7 +405,9 @@ Design delta (2026-12-03) (e) measured.
   write accepts any valid spelling, compares it with the held value by
   value and writes the standard one; where the field is a prefix, an
   address given without a length is the full-length prefix (`/32`,
-  `/128`). A prefix with host bits set (`192.0.2.5/24` where a network
+  `/128`), and an IPv4 prefix given with a dotted mask
+  (`192.0.2.0/255.255.255.0`) is a valid spelling of the prefix with
+  that length (`192.0.2.0/24`). A prefix with host bits set (`192.0.2.5/24` where a network
   is meant) is malformed, a caller error in every family: it is never
   written as the network it lies in. A field that is an interface's own
   address with its length keeps those bits. A read after the write
