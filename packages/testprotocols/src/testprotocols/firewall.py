@@ -45,6 +45,11 @@ class Firewall(PacketFilter, Protocol):
         :class:`~testprotocols.models.PortMappingProtocol` (``tcp``, ``udp``,
         ``tcp-udp``).
 
+        A new name on an external port and protocol that a held mapping already owns is
+        refused per value, naming the held mapping, and nothing is sent: the held mapping is
+        never overwritten and no second mapping is written on its port
+        (``docs/archetypes/README.md``, "Per-value refusal").
+
         Deprecated: a plain ``str`` *mapping.protocol*; the field narrows to
         :class:`~testprotocols.models.PortMappingProtocol` (see
         :class:`~testprotocols.models.PortMapping`). Removal not before the first release 6
