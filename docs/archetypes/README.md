@@ -442,7 +442,14 @@ Design delta (2026-12-03) (e) measured.
   spelling, and a write accepts any valid spelling (hyphens, dotted
   groups, upper case), compares by value and writes the standard one;
   blanks, a control character or other malformed text in a MAC field
-  from a caller are a caller error in every family. A read after the write
+  from a caller are a caller error in every family. A host name is one
+  or more labels separated by single dots; a label is 1 to 63 letters,
+  digits, hyphens and underscores and neither starts nor ends with a
+  hyphen; the name is at most 253 characters and carries no trailing
+  dot. Any other text in a host-name field from a caller is a caller
+  error in every family. Host names are compared without regard to case
+  (a name held as `NTP.example` is the entry `ntp.example`) and a read
+  reports the name as the device holds it. A read after the write
   returns the same value in the standard spelling, which need not be the
   caller's text.
 - **Matched by key.** In a list write, requested entries are paired with
