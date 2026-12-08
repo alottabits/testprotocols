@@ -436,7 +436,13 @@ Design delta (2026-12-03) (e) measured.
   that length (`192.0.2.0/24`). A prefix with host bits set (`192.0.2.5/24` where a network
   is meant) is malformed, a caller error in every family: it is never
   written as the network it lies in. A field that is an interface's own
-  address with its length keeps those bits. A MAC address follows the
+  address with its length keeps those bits. An IPv6 address may carry a
+  zone after `%` (`fe80::1%eth0`): the zone is one or more letters,
+  digits, dots, underscores and hyphens, and an empty zone or any other
+  character in it is malformed, a caller error in every family. A
+  well-formed zone on a field or family that cannot carry one is refused
+  per value. A zone is compared as written and a read reports it as the
+  device holds it. A MAC address follows the
   same rules: its standard spelling is six lower-case hexadecimal octets
   separated by colons (`aa:bb:cc:00:00:01`), a read reports that
   spelling, and a write accepts any valid spelling (hyphens, dotted
