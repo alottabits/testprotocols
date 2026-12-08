@@ -76,6 +76,13 @@ class WifiBss(Protocol):
           reference a server registered via AaaClient on this device
         - Open / OWE: neither required
 
+        A *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII
+        characters (IEEE 802.11); with ``WPA2_PSK`` alone it may instead be exactly 64
+        hexadecimal digits, the raw key. Any other text is a caller error in every family
+        (``ValueError`` before any device I/O): it is never sent, truncated or padded. The
+        error names the parameter and never holds the passphrase. With any other mode
+        *passphrase* is not used and not checked.
+
         Management-frame protection is required by some security modes (IEEE 802.11 and
         the WPA3 specification): ``WPA3_SAE``, ``WPA3_EAP`` and ``WPA3_EAP_192`` (the
         WPA3-only modes), ``OWE``, and any security mode on a BSS on 6 GHz. For these a
@@ -138,8 +145,8 @@ class WifiBss(Protocol):
     ) -> None:
         """Reconfigure the security of an existing BSS.
 
-        Same value space (``WifiSecurityMode``, ``MfpMode``) and required-argument
-        rules as ``create_bss``. As there, ``WPA3_SAE``, ``WPA3_EAP``, ``WPA3_EAP_192``,
+        Same value space (``WifiSecurityMode``, ``MfpMode``), required-argument
+        rules and *passphrase* format as ``create_bss``. As there, ``WPA3_SAE``, ``WPA3_EAP``, ``WPA3_EAP_192``,
         ``OWE`` and any BSS on 6 GHz require management-frame protection: a driver applies
         ``REQUIRED`` whatever *mfp* says, and the paired read (``get_bss_config``)
         reports ``REQUIRED``.
