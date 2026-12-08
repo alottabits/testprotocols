@@ -299,6 +299,11 @@ Three statements are contract for every member:
   unsupported-capability error (`NotSupportedError`). The two are distinct:
   text that no family could accept is a caller error, and a value another
   family accepts and this one cannot express is a per-value refusal.
+  The address family follows the same line. An IPv6 address where the
+  protocol itself carries only IPv4 (a DHCPv4 pool's DNS servers, its
+  gateway, its range) is a caller error, since no family could accept
+  it; a well-formed address of a family that this family's form cannot
+  take, and another family's can, is a per-value refusal.
   Leading or trailing blanks make an address, a prefix or a host name
   malformed: such text from a caller is a caller error in every family. A
   value the device holds with such blanks is device text, not a caller
