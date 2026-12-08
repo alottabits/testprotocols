@@ -431,7 +431,10 @@ Design delta (2026-12-03) (e) measured.
   the read leaves out ("Read and write reach") still counts for placement:
   where the position of a requested entry relative to it is not
   determined by the request, the write is refused per value, naming the
-  object.
+  object. A list whose entries have no stated key (a list of servers, of
+  hosts, of plain values) is keyed by the entry itself, an address
+  compared by value: a request holding the same entry twice is refused
+  per value, naming it, and nothing is sent.
 - **Ambiguous object.** One object the record cannot state does not fail
   the whole read. Where the record can say "not known" for the ambiguous
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
