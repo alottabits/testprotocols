@@ -966,6 +966,14 @@ class DhcpOption:
 
     An ``INTEGER`` value's width is fixed by its option code (RFC 2132 and the code's own
     definition); a driver refuses a value its device cannot carry.
+
+    An option is identified by *code* within its list. The same code twice in one request is
+    refused per value, naming the code, and nothing is sent. A code that a field of the
+    carrying record already states is not an option of this list: the subnet mask (1), the
+    default gateway (3), the DNS servers (6) and the lease time (51) are written through the
+    record's own fields, and such a code in the list is a caller error in every family
+    (``ValueError`` before any device I/O). A read reports what the device holds under such a
+    code through the field and never in the list as well.
     """
 
     code: int
