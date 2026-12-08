@@ -967,6 +967,11 @@ class DhcpOption:
     An ``INTEGER`` value's width is fixed by its option code (RFC 2132 and the code's own
     definition); a driver refuses a value its device cannot carry.
 
+    *code* is 1 to 254 (a DHCPv4 option code is one byte; 0 is padding and 255 ends the
+    options): any other code is a caller error in every family (``ValueError`` before any
+    device I/O). A code in that range that the family's server sets itself or cannot serve
+    is refused per value.
+
     An option is identified by *code* within its list. The same code twice in one request is
     refused per value, naming the code, and nothing is sent. A code that a field of the
     carrying record already states is not an option of this list: the subnet mask (1), the
