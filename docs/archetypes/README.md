@@ -325,6 +325,15 @@ the object and the field, and so does a write of that object; every other
 object is read and written as usual. A read-only operational record, which
 has no write, reports device text as given.
 
+**Error text.** A caller error names the field by its path in the request
+(`servers[0].host`); it need not show the value, and it never passes on a
+library's own message. A per-value refusal names the value it refuses
+("Per-value refusal"). A device-side error names the object by its key and
+the field, and never quotes a whole line the device holds. No error holds a
+secret, whichever kind it is and even where it would otherwise name the
+value: a password, a key, a community string, a shared secret, or the
+userinfo part of a URL.
+
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
 before any request to the device, reads included. Among checks that need the
