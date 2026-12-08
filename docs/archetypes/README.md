@@ -321,6 +321,14 @@ Python's `str.strip()` removes. A *control character* is any character of
 Unicode category Cc (the C0 codes, DEL and the C1 codes) and the line and
 paragraph separators U+2028 and U+2029, wherever it stands in the text.
 
+One check reaches every text argument, whatever it names: a control
+character in any text a caller passes (a name, a description, a comment, a
+secret) is a caller error in every family, raised from the call's arguments
+alone and before any request to the device. The one exception is a field
+whose docstring says it carries several lines. A driver builds the device's
+own commands and requests from such text, and a line break inside a value
+would otherwise be read by the device as the start of another command.
+
 A device can hold such text all the same, set by another hand: a host name
 with blanks around it, or a prefix with host bits where a network is meant.
 A read does not report it as held, since its own write would refuse it, and
