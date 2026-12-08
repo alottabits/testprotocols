@@ -274,8 +274,9 @@ and P1). The `UNKNOWN` spelling gains a third source: an object the driver canno
 own indicators for the uplink disagree (two health checks that measure it report different
 states), and the driver never picks one ("Nothing picked"); disagreeing indicators are not a
 state the enum lacks, so rule 1 holds, and `UNKNOWN` keeps one meaning, the driver cannot say.
-On `VpnPeerKind.UNKNOWN` (P1), a member of a result enum only (rule 2), the driver cannot place
-the identifier the device prints for the far end, or does not recognise its kind word. The
+On `VpnPeerKind.UNKNOWN` (P1), a member of a result enum only (rule 2), the third source is
+that the driver cannot place the identifier the device prints for the far end; a kind word the
+driver does not recognise is the existing second source ("Unrecognised word"). The
 addendum's items state these further instances of the rules. `UNSTATED`:
 `CapacityEnforcement.UNSTATED` (P12, the cannot-tell member of a result enum, never a guess at
 `INFORMATIONAL`) and `UrlMatchKind.UNSTATED` (P10, the result tag, apart from the request enum

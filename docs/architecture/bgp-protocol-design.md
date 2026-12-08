@@ -196,5 +196,6 @@ the session stopped on the device requires `state is IDLE` beside it. A configur
 which the family documents that the session stays up (a soft graceful shutdown) is not an
 administrative stop: it reads `admin_stopped` `False`, on the configuration basis. Every driver
 that fills `admin_stopped` fills the basis; from the reference corpus the operational basis is
-recorded on 1 family, the device configuration on 4 and the controller configuration on 2, and
-the others read `None`.
+on 1 family, the device configuration on 4 (on 2 of them the neighbour's shutdown setting in the
+configuration read is a device check, and `admin_stopped` and its basis read `None` there until
+it is recorded) and the controller configuration on 2, and the others read `None`.

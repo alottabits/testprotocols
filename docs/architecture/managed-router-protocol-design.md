@@ -6321,9 +6321,11 @@ rows M44 and M50 land.
   key), and an aggregation group by the device's own identifier,
   `LinkAggregationGroup.group_id`, with `remove_group(group_id=)`, as the
   switch designs' deltas of the same day record; each list record states
-  its key (the NAT records by public address and uplink, the forwards by
-  protocol and public ports, the shaping rules by their match, the QoS
-  rules by their selection),
+  its key (the NAT records by public address and uplink, a port forward by
+  protocol, public ports and uplink and a forward nested in a NAT record
+  by its parent's key and its own protocol and public ports, the shaping
+  rules by their match, the DHCP reservations by MAC within their
+  interface's scope),
   and a device holding two entries of one key refuses every write of the
   list ("Matched by key"). P9: `RouteOrigin` gains `NHRP`, `ODR` and
   `LISP`, which the drivers of one family here map from the origin words
@@ -6338,9 +6340,11 @@ rows M44 and M50 land.
   ones, and a write sets only what its read reports back. P13:
   `BgpPeerStatus.admin_stopped_basis` names where `admin_stopped` comes
   from (the BGP design's delta of the same day); on this archetype the
-  operational basis is recorded on one family and the device
-  configuration on two, whose neighbour shutdown setting in the
-  configuration read is a check until it is recorded; the others read
+  operational basis is recorded on one family, and the device
+  configuration is the basis on three: on one recorded from its command
+  reference, and on two whose neighbour shutdown setting in the
+  configuration read is a device check, `admin_stopped` and its basis
+  reading `None` there until the check is recorded; the others read
   `None`.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)

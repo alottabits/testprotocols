@@ -3197,8 +3197,10 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `bring_wan_up` take the uplink name, on the gateway the connection's
   name (`WanConnectionConfig.name`); the released keyword `label` is
   deprecated beside the renamed `uplink`, and the driver warns when it is
-  used; the "by label" of the `wan_admin` line in §4 and of row R9 is
-  superseded. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
+  used; the "by label" of the `wan_admin` line in §4 and of row R9, and
+  "the handle `wan_admin` also takes as its label" of §6's
+  `WanConnectionConfig.name` line ("The WAN connection"), are superseded:
+  `wan_admin` takes the name as the uplink. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
   `HPNA`, `G_HN`, `OTHER` and `UNKNOWN`, a member for every medium a
   reviewed source is recorded documenting; `OTHER` is the gateway stating
   that the host is on a medium outside the list it can name, a closed

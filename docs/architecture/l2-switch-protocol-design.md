@@ -944,9 +944,11 @@ keeps its released reading as the group's selector, the family's identifier or t
 description as each column's released driver read it, and the driver's docstring states which.
 `LinkAggregation.remove_group` keeps its positional `name` for the period and takes the keyword
 `group_id`, exactly one given; at removal it takes `group_id` only, keyword-only, and `name` is
-the group's description. On a write a given `group_id` selects the group; a driver never
-chooses a number, so where the plane assigns identifiers an identifier no group holds is refused
-per value. The 0.14.0 sentences on free names and identifier forms, which the 2026-12-03 delta's
+the group's description. On a write a given `group_id` selects the group: it is updated in
+place, or created under that identifier where the family lets the caller choose identifiers;
+where the plane assigns identifiers, an identifier no group holds is refused per value. With
+`group_id` `None` and `name` a description where the caller chooses identifiers, the write is
+refused per value asking for `group_id` (a driver never chooses a number). The 0.14.0 sentences on free names and identifier forms, which the 2026-12-03 delta's
 `LinkAggregationGroup.name` line records, are replaced by these. `SwitchQos.set_rules` states its
 rule key, the selection as `testoperations.pairs.qos_rule_classifier` reads it (and the `match`
 text where that reads `None`); a device holding two rules of one key refuses every write of the

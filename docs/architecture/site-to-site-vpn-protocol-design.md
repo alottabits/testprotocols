@@ -209,8 +209,8 @@ only. P2: `VpnSessionMetrics` gains `kind` and `name` widens to `str | None`; ea
 figures are not attributed to is `None`, "not resolved", one grain per family (a figure per
 local uplink, per tunnel without a local uplink, or per pair of local uplink and remote site), a
 family that publishes several grains reporting the one that includes the others or refusing.
-This replaces the delta above's "`None` = the family does not report it" for `uplink` and its
-refusal of a family that publishes no per-session figure. A metrics record and a peer record join
+This replaces UM-P11's `uplink` sentence ("`None` = the family does not report it") and the
+delta above's refusal of a family that publishes no per-session figure. A metrics record and a peer record join
 where every part the metrics record resolves equals the peer record's part (the module docstring
 states the join). A figure is admitted where its source names the statistic ("Named
 statistic", `docs/archetypes/README.md`) and the side that measures it, and `figures_span`

@@ -694,7 +694,8 @@ site-to-site VPN design's delta of the same day (the peer kind, the metrics grai
 list, the exclusion exit); with P4, on the families whose exclusions are rules of the steering
 list, `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor
 write a rule carrying the exclusion members' mark, and `set_uplink_selection` refuses per value
-a request whose rules' position relative to a held marked exclusion it does not determine. P2's
+a request whose rules' position relative to a held marked exclusion is not determined by the
+request. P2's
 placement: `get_vpn_session_metrics` was placed as core on a count of 4 of 5 appliance families
 made before the merged proposal's device checks. The recorded counts give 1 family under the
 merged proposal's rules, 2 under the addendum's (a figure per tunnel, a figure per pair of local
@@ -703,7 +704,7 @@ side (1), and none without an overlay figure, against this archetype's core thre
 majority, 3 of 5. The member is recorded here as **optional**: it stays declared on
 `SiteToSiteVpn`, a family without an admitted figure refuses it with the source of the absence,
 no core claim of this archetype rests on it, and it becomes core by a dated note here when
-recorded checks bring the set to 3 of 5. P5: `UplinkState.UNKNOWN` gains a third reason, the
+recorded checks bring the set over this threshold. P5: `UplinkState.UNKNOWN` gains a third reason, the
 product's own indicators for the uplink disagree (two health checks that measure it report
 different states), never resolved by picking one; the uplink reads of `WanUplinks` come under
 "Ambiguous object" (`docs/archetypes/README.md`): an uplink whose state is ambiguous is reported
@@ -720,13 +721,17 @@ inferred); `testoperations.sdwan.carrying_uplinks` partitions the uplinks by tha
 the impaired uplink is reported not carrying and another carrying, the released form with
 `router` deprecated. P10: `ContentFiltering` gains `get_url_patterns` / `set_url_patterns`, an
 action per URL pattern (`WebAction`: `ALLOW`, `BLOCK`, `ALERT`, `DEFER`, `DEFER_LOGGED`), the
-match asked per pattern (`UrlMatch`) or tagged per family (`UrlMatchKind`), in evaluation order;
-the released `set_url_rules` and `read_url_rules` are deprecated beside them, and the
+match asked per pattern (`UrlMatch`) or tagged per family (`UrlMatchKind`), in evaluation order.
+The pair is **core** on this archetype: implementable on 5 of 5 families (on one as rules of a
+firewall list two other members write), above the core threshold of 3 of 5; `BLOCK` on 5 of 5,
+`ALLOW` on 4 of 5, `ALERT` on 1, `DEFER` and `DEFER_LOGGED` on 1; a match per pattern on 2 of 5,
+a fixed match stated on 1, `UNSTATED` on 2 until a device check. The released `set_url_rules`
+and `read_url_rules` are deprecated beside them, and the
 blocked-category members stay as released. The read refuses on a unit where it would leave an entry out,
 until the read of left-out entries of the proposal to follow (`GAPS.md`, 2026-12-07). On the
 family whose URL rules sit in the outbound firewall list, `L3Firewall`'s outbound pair and
 `L7Firewall` leave the rules carrying the URL members' mark out of their reads and writes and
-refuse a request whose position relative to them it does not determine. P11: `RuleAction.REJECT`
+refuse a request whose rules' position relative to them is not determined by the request. P11: `RuleAction.REJECT`
 (the rule itself is set to answer the sender) and `MalwareMode.DETECTION` (detects and logs, does
 not block) are added, `DENY` and `ENABLED` narrowing at the end of a deprecation period;
 `L3Rule.traffic_logging` (`TrafficLogging`: `OFF`, `SECURITY_EVENTS`, `ALL`) is the typed form
