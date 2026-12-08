@@ -254,8 +254,9 @@ class SiteToSiteVpn(Protocol):
 
         *The key.* An exclusion is identified by its match, and its exit is not part of the
         key. Two matches are the same where they agree on ``protocol``, on ``src_cidr`` and
-        ``dst_cidr`` (each as written, ``"any"`` and ``None`` being one value, "any address",
-        during the fields' announced narrowing) and on the ports as
+        ``dst_cidr`` (each by value, whatever its spelling, as "Reads back" states; ``"any"`` and
+        ``None`` being one value, "any address", during the fields' announced narrowing) and on
+        the ports as
         ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them
         (the typed form when filled, else the text parsed, so ``"any"`` and ``()`` are one
         value) (``docs/archetypes/README.md``, "Matched by key"). Two held exclusions of one

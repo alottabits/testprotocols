@@ -304,9 +304,14 @@ Three statements are contract for every member:
   value the device holds with such blanks is device text, not a caller
   error.
 
-These statements do not make a driver check a value. A value a driver does
-not check is written to the device as given, and the device's answer is the
-outcome ("Acknowledged calls").
+These statements do not make a driver check every value: outside the fields
+named next, a value a driver does not check is written to the device as
+given, and the device's answer is the outcome ("Acknowledged calls"). An
+address, a prefix and a host name are the exception. Every driver checks
+them in every field, from the call's arguments alone and before any request
+to the device: blanks, a control character, host bits where a network is
+meant ("Reads back") and any other malformed text are a caller error in
+every family, and are never written as given.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
