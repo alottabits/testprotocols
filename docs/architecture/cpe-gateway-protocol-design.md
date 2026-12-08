@@ -3201,7 +3201,7 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   "the handle `wan_admin` also takes as its label" of §6's
   `WanConnectionConfig.name` line ("The WAN connection"), are superseded:
   `wan_admin` takes the name as the uplink. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
-  `HPNA`, `G_HN`, `OTHER` and `UNKNOWN`, a member for every medium a
+  `HPNA`, `G_HN`, `USB`, `XPON`, `THREAD`, `OTHER` and `UNKNOWN`, a member for every medium a
   reviewed source is recorded documenting; `OTHER` is the gateway stating
   that the host is on a medium outside the list it can name, a closed
   remaining case, and `UNKNOWN` a word the driver does not recognise.

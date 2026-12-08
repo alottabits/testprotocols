@@ -36,7 +36,19 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
         (m.BridgeMemberKind, ("PORT", "WIRELESS_NETWORK")),
         (
             m.HostAttachment,
-            ("ETHERNET", "WIFI", "POWERLINE", "MOCA", "HPNA", "G_HN", "OTHER", "UNKNOWN"),
+            (
+                "ETHERNET",
+                "WIFI",
+                "POWERLINE",
+                "MOCA",
+                "HPNA",
+                "G_HN",
+                "USB",
+                "XPON",
+                "THREAD",
+                "OTHER",
+                "UNKNOWN",
+            ),
         ),  # addendum P9
         (m.AutoMappingProtocol, ("UPNP_IGD", "PCP", "NAT_PMP")),
         (m.UspTransport, ("WEBSOCKET", "MQTT", "STOMP")),

@@ -249,6 +249,9 @@ class HostAttachment(StrEnum):
     MOCA = "moca"  # over coaxial cable (MoCA)
     HPNA = "hpna"  # by HomePNA (ITU-T G.9954); phone or coaxial wiring, which is not stated
     G_HN = "g_hn"  # by ITU-T G.hn over home wiring; which wiring is not stated
+    USB = "usb"  # over a USB link
+    XPON = "xpon"  # over a passive optical network interface
+    THREAD = "thread"  # by Thread, over IEEE 802.15.4 radio
     OTHER = "other"  # the gateway states a medium outside the list it can name
     UNKNOWN = "unknown"  # a word the driver does not recognise, and nothing else
 
