@@ -1931,18 +1931,18 @@ their tags and PR history.
   whose plane requires it refuses an empty one, where a driver supplied or dropped it. Migration:
   pass a value the family holds.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
-- **field** `L3Rule.syslog_enabled` and `traffic_logging` — a family whose logging is set per
-  list writes a request whose rules agree as the list's setting and refuses one whose rules
-  differ, where the driver enabled the list's logging when any rule asked. Migration: the rules
-  of one list agree.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` and `traffic_logging` —
+  a family whose logging is set per list writes a request whose rules agree as the list's
+  setting and refuses one whose rules differ, where the driver enabled the list's logging when
+  any rule asked. Migration: the rules of one list agree.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 - **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — on a family that holds
   more than one logging level, a rule written with `syslog_enabled=True` and `traffic_logging`
   `None` is refused per value, where a driver picked a level. Migration: pass `traffic_logging`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
-- **field** `ShapingRule.name`, `UplinkSelectionRule.name`, `QosRule.name` — where the plane
-  stores no rule name, a non-empty name is refused and the read reports `""`. Migration: write
-  `name=""` there.
+- **field** `testprotocols.models.sdwan_appliance:ShapingRule.name`, `UplinkSelectionRule.name`,
+  `testprotocols.models.switch:QosRule.name` — where the plane stores no rule name, a non-empty
+  name is refused and the read reports `""`. Migration: write `name=""` there.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
 - **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
   `read_url_rules`, `get_url_rules` — the released URL members act on the `ALLOW` and `BLOCK`
