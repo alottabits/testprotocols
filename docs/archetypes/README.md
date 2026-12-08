@@ -311,7 +311,10 @@ address, a prefix and a host name are the exception. Every driver checks
 them in every field, from the call's arguments alone and before any request
 to the device: blanks, a control character, host bits where a network is
 meant ("Reads back") and any other malformed text are a caller error in
-every family, and are never written as given.
+every family, and are never written as given. A *blank* is any character
+Python's `str.strip()` removes. A *control character* is any character of
+Unicode category Cc (the C0 codes, DEL and the C1 codes) and the line and
+paragraph separators U+2028 and U+2029, wherever it stands in the text.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
