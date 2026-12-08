@@ -316,6 +316,15 @@ Python's `str.strip()` removes. A *control character* is any character of
 Unicode category Cc (the C0 codes, DEL and the C1 codes) and the line and
 paragraph separators U+2028 and U+2029, wherever it stands in the text.
 
+A device can hold such text all the same, set by another hand: a host name
+with blanks around it, or a prefix with host bits where a network is meant.
+A read does not report it as held, since its own write would refuse it, and
+does not strip or normalise it, since the device does not hold the result.
+The read of that one object fails with the no-acknowledgement error, naming
+the object and the field, and so does a write of that object; every other
+object is read and written as usual. A read-only operational record, which
+has no write, reports device text as given.
+
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
 before any request to the device, reads included. Among checks that need the
