@@ -299,6 +299,10 @@ Three statements are contract for every member:
   unsupported-capability error (`NotSupportedError`). The two are distinct:
   text that no family could accept is a caller error, and a value another
   family accepts and this one cannot express is a per-value refusal.
+  Leading or trailing blanks make an address, a prefix or a host name
+  malformed: such text from a caller is a caller error in every family. A
+  value the device holds with such blanks is device text, not a caller
+  error.
 
 These statements do not make a driver check a value. A value a driver does
 not check is written to the device as given, and the device's answer is the
