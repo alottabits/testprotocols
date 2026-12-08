@@ -79,7 +79,11 @@ class StaticRoutes(Protocol):
         """Return the configured static routes (config view, not the RIB).
 
         These are the routes of every instance, each with its ``vrf``; ``(vrf, name)`` is unique
-        in the list.
+        in the list. Where the device holds two routes that would share one ``(vrf, name)``, the
+        read raises naming it (``docs/archetypes/README.md``, "Ambiguous object"). Adding or
+        removing a route of another name is unaffected; ``add_static_route`` of that name raises
+        the same way, and ``remove_static_route`` of that name is sent and removes every route
+        held under it.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.
