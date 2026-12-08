@@ -1524,6 +1524,9 @@ class StaticRoute:
     name is never dropped. On such a family a second ``add_static_route`` for the same prefix
     in the same instance updates that route in place (the member is keyed by name within the
     instance).
+    Where the family holds such a field and a held route's field is empty, the read reports the
+    route's destination prefix as its name, and a write of that name leaves the field empty: the
+    prefix is never written into the field.
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
     metrics/administrative distance, and per-route advertise flags grow on evidence.
 
