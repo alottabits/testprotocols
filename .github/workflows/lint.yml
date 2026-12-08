@@ -16,6 +16,11 @@ name: Lint
 # (scripts/contract_surface.py, CONTRIBUTING.md "The contract checks"). The full
 # history is fetched for it, and for the release tag the contract-rule tests
 # compare with.
+#
+# `lint` runs on the minimum supported Python (`requires-python`), which the type
+# checkers are configured for. `test-py314` runs the test suite alone on the newest
+# Python the packages carry a classifier for: a classifier is added only together
+# with a leg here.
 
 on:
   push:
@@ -28,6 +33,8 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -74,3 +81,21 @@ jobs:
           uv run python scripts/contract_surface.py --base "$base_tree" --head . \
             --format md --check-changelog CHANGELOG.md --check-enum-params \
             | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test-py314:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Sync workspace + dev tools
+        run: uv sync
+
+      - name: pytest
+        run: uv run pytest
