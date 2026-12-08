@@ -105,7 +105,7 @@ def test_interface_dhcp_config_reserved_ranges_are_reserved_range_records() -> N
 def test_routed_interface_admin_state_and_mtu_default() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
-    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "255.255.255.255")
+    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "192.0.2.1/32")
     assert iface.enabled is True
     assert iface.mtu is None
 
@@ -113,7 +113,7 @@ def test_routed_interface_admin_state_and_mtu_default() -> None:
 def test_routed_interface_positional_construction_unchanged() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
-    iface = RoutedInterface("vlan10", InterfaceMode.SVI, "192.0.2.1", "255.255.255.0", 10)
+    iface = RoutedInterface("vlan10", InterfaceMode.SVI, "192.0.2.1", "192.0.2.0/24", 10)
     assert iface.vlan_id == 10
     assert iface.enabled is True
 
@@ -122,7 +122,7 @@ def test_routed_interface_disabled_with_mtu() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
     iface = RoutedInterface(
-        "ge0", InterfaceMode.ROUTED, "192.0.2.1", "255.255.255.252", enabled=False, mtu=1500
+        "ge0", InterfaceMode.ROUTED, "192.0.2.1", "192.0.2.0/30", enabled=False, mtu=1500
     )
     assert (iface.enabled, iface.mtu) == (False, 1500)
 
