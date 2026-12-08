@@ -326,9 +326,18 @@ with blanks around it, or a prefix with host bits where a network is meant.
 A read does not report it as held, since its own write would refuse it, and
 does not strip or normalise it, since the device does not hold the result.
 The read of that one object fails with the no-acknowledgement error, naming
-the object and the field, and so does a write of that object; every other
-object is read and written as usual. A read-only operational record, which
-has no write, reports device text as given.
+the object and the field, and so does a write that would keep or change
+that object; every other object is read and written as usual. A read-only
+operational record, which has no write, reports device text as given.
+
+An object whose read fails this way, or as an "Ambiguous object", can still
+be removed: a write that only removes it and names it by its key (its
+`remove_…` or `delete_…` member, or the clear its member defines, such as an
+empty rule list for one binding) is sent, since it needs nothing the read
+could not state. What the driver may remove is unchanged ("Read and write
+reach"; an object referenced elsewhere is not removed). A whole-list write
+that would drop the object only by leaving it out is not such a removal
+and fails as above.
 
 **Error text.** A caller error names the field by its path in the request
 (`servers[0].host`); it need not show the value, and it never passes on a
@@ -482,7 +491,8 @@ Design delta (2026-12-03) (e) measured.
   the no-acknowledgement error, naming the object, in every family: the
   device holds something the record cannot state, which is neither a
   caller error nor a per-value refusal. The keyed read and the writes of
-  every other object are unaffected.
+  every other object are unaffected, and the object can still be removed
+  by its key (above, "A device can hold such text all the same").
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does
