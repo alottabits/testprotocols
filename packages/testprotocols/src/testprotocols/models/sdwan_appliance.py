@@ -691,6 +691,10 @@ class OneToManyNatRule:
     is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
     own *uplink* takes no part in it (``PortForwardRule``).
 
+    A rule with no forwards is written where the family holds the rule as an object of its
+    own. Where the rule exists on the device only through its forwards, a rule with none
+    cannot read back and is refused per value (``docs/archetypes/README.md``, "Reads back").
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
