@@ -41,9 +41,9 @@ class StaticRoutes(Protocol):
         is a different route and is not touched. Idempotent by name within the instance —
         repeating a call converges to the same state.
 
-        Reading the routes back (``list_static_routes``) reports them in no particular order,
-        and a destination written with host bits set may read back network-normalised (host
-        bits cleared).
+        Reading the routes back (``list_static_routes``) reports them in no particular order.
+        A destination with host bits set is malformed (``ValueError``): it is never written as
+        the network it lies in (``docs/archetypes/README.md``, "Reads back").
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
