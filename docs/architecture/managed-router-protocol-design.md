@@ -6347,16 +6347,17 @@ rows M44 and M50 land.
   reading `None` there until the check is recorded; the others read
   `None`.
 - **2026-12-09 — delta: sentences the same `feat:` PR adds beyond the
-  addendum.** These sentences, which no proposal item records, change
-  these records and the deltas above, which stand as written.
+  addendum.** These sentences, which no proposal item records, are
+  recorded here; the records above and their deltas stand as written.
   `RoutedInterface.subnet` is the network the interface address lies in,
   as a prefix, read in the standard spelling in every family
   (`docs/archetypes/README.md`, "Reads back"), and a write accepts any
-  valid spelling of the network, a dotted mask after the address included;
-  a mask alone is a caller error. The per-family `RoutedInterfaces` lines
-  above that say the subnet is written as a dotted mask and reads back so
-  record the device's form; the field reads back as a prefix on every
-  family (the L3 switch design's delta of the same day). `DhcpOption`
+  valid spelling of the network, the network with a dotted mask
+  (`192.0.2.0/255.255.255.0`) included; a mask alone is a caller error.
+  The per-family `RoutedInterfaces` lines above are superseded, as of this
+  delta, where they say the field reads back dotted: the device may hold a
+  dotted mask, and the field reads back as a prefix on every family (the
+  L3 switch design's delta of the same day). `DhcpOption`
   (§9, "DHCP option values"): *code* is 1 to 254, another code a caller
   error; an option is identified by *code* within its list, the same code
   twice refused per value; where the carrying record has the field, the

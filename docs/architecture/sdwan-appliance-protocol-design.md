@@ -752,12 +752,14 @@ merged proposal's P1).
 records; the record above and its deltas stand as written. `ShapingRule.priority` is
 `ShapingPriority | None`, default `None` (released: `ShapingPriority.NORMAL`), beside
 `priority_level`: a rule states at least one of them, both `None` being malformed in every
-family. A family with more levels than the three neutral ones reads `priority_level`, and
+family. A family whose levels are the three neutral ones reads `priority`, with
+`priority_level` `None`; a family with more levels reads `priority_level`, and
 `priority` the neutral level the family documents for that value or `None` where it documents
 none ("Nothing derived"), where the addendum's P11 made that read raise ("Ambiguous object"); a
 given `priority_level` is written with `priority` `None` or its documented neutral level, and
 refused per value beside another level, outside the family's scale or where the family has no
-numbered scale. This replaces the priority read and write of the 2026-12-07 delta above.
+numbered scale. This replaces the read's raise and the write's refusal for a device value with
+no documented neutral level that the `ShapingRule` docstring stated under P11.
 `OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
 object of its own, and refused per value where the rule exists on the device only through its
 forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and
