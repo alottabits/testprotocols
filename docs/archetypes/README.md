@@ -332,7 +332,7 @@ would otherwise be read by the device as the start of another command.
 Every other character in such text is the caller's to choose: a quote, a
 backslash, a space, `?`, `#`, `;` or `/`. A driver either writes the value
 so that the device holds exactly it, or refuses it per value
-(`NotSupportedError`) before any request to the device, naming the value,
+(`NotSupportedError`) before any write to the device, naming the value,
 where the family's management plane has no form that carries the character.
 Written, the value reads back as the same text and takes the same commands
 as a plain value would. A driver never writes a changed or shortened value,
