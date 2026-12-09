@@ -185,7 +185,7 @@ their tags and PR history.
   `get_uplink_bandwidth` / `get_global_client_bandwidth`, returning the limits' fields as the
   released tuples, until their removal.
   Design `docs/architecture/managed-router-protocol-design.md` M76;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.factory_reset(method)` —
   the reset now erases the configuration and keeps the software images (released: the scope
   was unstated). This narrows what a driver may do, effective at once: a reset that also
@@ -314,7 +314,7 @@ their tags and PR history.
   member's `RedundancyState` and the interface address of the member active now. Migration:
   implement it, or the stub `raise NotSupportedError("redundancy group status")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #122.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
@@ -339,7 +339,7 @@ their tags and PR history.
   every other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in
   each.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
   `get_uplink_limits`, `get_uplink_bandwidth` — the limit pair is enforced limits only. Old
   shape: `set_uplink_bandwidth` writes "a limit" that a declaring family filled with its
@@ -353,7 +353,7 @@ their tags and PR history.
   `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair;
   every other driver adds the stub. A test that used the limit pair for a declaring family
   moves to the capacity pair.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #122.
 - **enum** `testprotocols.models:UplinkState` — the state says only whether the uplink is
   usable, and three released members narrow, effective at once: `UP` is "it can forward, whether
   or not it carries traffic now"; `DEGRADED` is "it forwards but is impaired", and nothing else;
@@ -364,7 +364,7 @@ their tags and PR history.
   `UplinkStatus.state_basis`. `LinkStatus.state` and `LinkHealthReport.state` read the narrowed
   meanings too. Migration: a driver maps a coming-up word to `CONNECTING` and an unmapped word to
   `UNKNOWN`, fills `state_basis`, and fills `carrying_traffic` where the family publishes a role.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
 - **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` —
   the parameter is renamed `uplink`, by deprecation, and takes the uplink name: the period
   signature is `get_link_health(self, uplink: str | None = None, *, wan_label: str | None =
@@ -375,7 +375,7 @@ their tags and PR history.
   Migration: every `Router` implementer adds the keyword-only `wan_label` beside the renamed
   `uplink` and implements the period behaviour; at removal `uplink` becomes required and
   `wan_label` goes.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
 - **protocol members** `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink` and
   every member that takes or returns an uplink — one uplink name, effective at once: the name
   `get_uplinks()` reports for the uplink, the device's own key for the WAN interface (the rule
@@ -399,7 +399,7 @@ their tags and PR history.
   label) and a read raises `NotSupportedError` naming the label. The signatures are unchanged.
   Migration: a driver translates each label-keyed member through its uplink list and refuses a
   value it cannot translate one-to-one.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
   `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
   released positions. `load_balancing_enabled` has one definition: default-routed internet
@@ -409,13 +409,13 @@ their tags and PR history.
   the no-period exception (`docs/architecture/precise-types-design.md`): a reviewed family
   reports no value for each, and a twin field would leave the released `bool` required and
   still unfillable. Migration: a driver fills `None` where the family has no such setting.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
 - **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink(uplink: str | None)`
   — the parameter widens to `str | None` (released: `str`), effective at once:
   `set_default_uplink(None)` removes the primary; a family that always holds one refuses `None`
   per value. The first step of "widen, then narrow" for a value going in; nothing narrows
   later. Migration: a driver accepts `None` or refuses it per value.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
 - **protocol members** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)`,
   `get_rule_ports` — the rules' scope is a request parameter, with its paired read.
   `set_rules(rules, ports: PortScope | list[str] | None = None)` replaces the rule list and the
@@ -440,14 +440,14 @@ their tags and PR history.
   call without it, and the read; the stub refuses a port list per value and raises
   `NotSupportedError` from `get_rule_ports`. A driver whose rules mark nothing until a binding
   names them binds the rules or refuses the member.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_trust_mode` — sets the port's
   trust mode only, effective at once: the rules' attachment does not follow it. Old shape: where
   a driver tied the rules to the trust mode, the trust write also attached or detached the rules
   on the port, a second effect `get_trust_mode` did not show; new shape: trust only, the rules'
   ports set by `set_rules` and read by `get_rule_ports`. The signature is unchanged. Migration:
   the trust-coupled drivers stop tying the rules to the trust mode.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — every
   tunnel the device holds, one record per session, whatever the far end is, effective at once.
   `VpnPeerStatus.kind` says what the far end is and which namespace `name` is in: on a
@@ -472,7 +472,7 @@ their tags and PR history.
   record per session, filling `remote_device` and `remote_transport` where its key has those
   parts.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
   `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
@@ -488,7 +488,7 @@ their tags and PR history.
   place, carries unreported values across or refuses per value, leaves unreported objects
   alone, and manages objects whoever created them; it states in a `lossy:` line which
   unreported parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **protocol members** `testprotocols.port_security:PortSecurity.set_access_policy`,
   `testprotocols.storm_control:StormControl.set_config`,
   `testprotocols.spanning_tree:SpanningTree.set_port_config` — brought under "Read and write
@@ -501,7 +501,7 @@ their tags and PR history.
   Migration: a driver updates in place, carries unreported values across or refuses per value,
   leaves unreported objects alone, and manages objects whoever created them; it states in a
   `lossy:` line which unreported parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **protocol members** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — brought under "Read and
@@ -516,7 +516,7 @@ their tags and PR history.
   driver updates in place, carries unreported values across or refuses per value, leaves
   unreported objects alone, and manages objects whoever created them; it states in a `lossy:`
   line which unreported parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **protocol members** `testprotocols.l3_firewall:L3Firewall.set_outbound_rules`,
   `set_inbound_rules`, `set_vpn_rules`, `testprotocols.l7_firewall:L7Firewall.set_rules`,
   `testprotocols.nat_rules:NatRules.set_one_to_one_rules`, `set_one_to_many_rules`,
@@ -534,7 +534,7 @@ their tags and PR history.
   carries unreported values across or refuses per value, leaves unreported objects alone, and
   manages objects whoever created them; it states in a `lossy:` line which unreported
   parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **protocol member** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` — brought
   under "Read and write reach" (`docs/archetypes/README.md`), effective at once, with its
   paired read `get_syslog_servers`. Old shape: released "replace the list", and the sentence
@@ -547,7 +547,7 @@ their tags and PR history.
   across or refuses per value, leaves unreported objects alone, and manages objects whoever
   created them; it states in a `lossy:` line which unreported parameters it treats as neutral;
   a driver that removed such a destination leaves it alone.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
   `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
   route the record describes is listed and managed, whoever created it ("Read and write
@@ -557,7 +557,7 @@ their tags and PR history.
   routes. The signatures and fields are unchanged. Migration: a driver updates in place,
   carries unreported values across or refuses per value, leaves unreported objects alone, and
   manages objects whoever created them.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
   narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
   applies, because the device printed a word the driver's mapping does not hold, or a word for
@@ -574,7 +574,7 @@ their tags and PR history.
   `admin_stopped` where its family publishes it, with `admin_stopped_basis` naming where the
   value comes from (addendum P13).
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
 - **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
   prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
   `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
@@ -587,7 +587,7 @@ their tags and PR history.
   `RouteEntry.origin` keeps its default `UNKNOWN`. Migration: a driver maps the origins its
   family prints.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
   new member, declared on every implementer and optional (a family without an admitted figure
   refuses it, `NotSupportedError`, citing the source of the absence),
@@ -608,7 +608,7 @@ their tags and PR history.
   `raise NotSupportedError("VPN session metrics")`; a driver that builds the record fills
   `kind` and states every field (C5), and `name` widens to `str | None`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` —
   deprecated, and for the period implemented only where the device itself publishes a figure
   per local uplink, effective at once. Old shape: per local uplink, "aggregated over every
@@ -618,7 +618,7 @@ their tags and PR history.
   rather than a figure over `timespan_s` stated in the driver's `lossy:` line, or the read
   refused. The signature is unchanged. Migration: a driver that combines sessions refuses it at
   once (`NotSupportedError`).
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the
   subnet list states the advertisement of local subnets, effective at once: a driver reports
   every local subnet it can advertise, refuses an omitted reported subnet and an unreported
@@ -632,7 +632,7 @@ their tags and PR history.
   value, write a flag by the one admitting entry for the exact prefix on a prefix-list family,
   and refuse every flag change on a prefix-list family that composes `Bgp` until the driver
   states, with its source, whether the overlay's object is `BgpConfig.advertised_networks`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
   `get_vpn_exclusions` — retyped by the ladder's two forms: `set_vpn_exclusions(rules:
   Sequence[FlowMatch | VpnExclusion])` and `get_vpn_exclusions(form: Literal["legacy",
@@ -652,12 +652,12 @@ their tags and PR history.
   device's choice. Migration: implement both forms; a driver not yet updated returns the legacy
   form and refuses `"current"` per value (`NotSupportedError`, naming the migration: implement
   the current form).
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on the families whose exclusions are rules of the steering list,
   the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
   exclusion members' mark in both members.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **model and protocol members** `testprotocols.models.sdwan_appliance:UplinkState`,
   `UplinkStatus`, `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink`,
@@ -669,7 +669,7 @@ their tags and PR history.
   The signatures are unchanged. Migration: map disagreeing indicators to `UNKNOWN` with the
   basis they share, raise `NotSupportedError` naming the uplink for any other ambiguity, and
   on a family without a designation read `""`, accept `None` and refuse a name per value.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **protocol member** `testprotocols.router:Router.get_active_wan_interface` — deprecated, with
   its period behaviour on every family, effective at once: one uplink carrying traffic, its
   name; none, `None`; several, `NotSupportedError` naming them; never a pick by position or
@@ -681,7 +681,7 @@ their tags and PR history.
   it states, and refuses where it has none. The signature is unchanged. Migration: drop the
   pick by position, table order or operational state; raise `NotSupportedError` naming the
   carrying uplinks where there are several.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` —
   deprecated, with its period sentence, effective at once: it removes the SD-WAN policy object
   of the kind `apply_policy` writes whose name is *name*, where exactly one is held, and refuses
@@ -691,7 +691,7 @@ their tags and PR history.
   member is refused whole. The signature is unchanged. Migration: name the object kind
   `apply_policy` writes in the driver's docstring, per family, with its source, and apply the
   period sentence.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
 - **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(uplink, *, label)`,
   `bring_wan_up(uplink, *, label)` — the parameter is renamed `uplink`, by deprecation, and
   takes the uplink name (the name `get_uplinks()` reports on a WAN edge that composes
@@ -704,7 +704,7 @@ their tags and PR history.
   `testprotocols` warns. A positional caller is unaffected. Migration: every `WanLinkAdmin`
   implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
   period behaviour; at removal `uplink` becomes required and `label` goes.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
 - **protocol members** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)`,
   `set_group` — re-keyed by `(interface, group_id)`: a group id is scoped to its interface, so
   the same id on another interface is another group. `get_group` gains the trailing parameter
@@ -719,7 +719,7 @@ their tags and PR history.
   group.group_id)` and leaves a group of that id on another interface alone, effective at once.
   Migration: every implementer of `get_group` adds the parameter and implements the period
   behaviour; `set_group` matches by the full key.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group(name, *, group_id)`,
   `LinkAggregation.set_group`, `testprotocols.models:LinkAggregationGroup.group_id` — the
   aggregation group is keyed by the device's own identifier, `group_id`, which the read fills
@@ -734,7 +734,7 @@ their tags and PR history.
   never chooses a number. At removal the member is `remove_group(*, group_id: str)`, so the
   released first position never changes its meaning. Migration: add the keyword `group_id`,
   fill the field, state the reading of `name` and implement the period behaviour.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
   `remove_endpoint` — a user account and a device registration are removed by two members.
   `remove_registration(aor)` is a new mandatory member: it removes every contact registered for
@@ -751,13 +751,13 @@ their tags and PR history.
   `SipServer` implementer adds `remove_registration`, or the stub
   `raise NotSupportedError("registration removal")` with its source, and implements the period
   behaviour of `remove_endpoint`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.ip_routing:IpRouting.delete_route` — keeps its key,
   *destination*, and comes under "Nothing picked", effective at once: `KeyError` where the host
   holds no static route to *destination*, and a host that holds two refuses the call
   (`NotSupportedError`, naming the interfaces), nothing removed, where a driver removed one or
   both. The signature is unchanged. Migration: refuse two routes to one destination per value.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
@@ -781,7 +781,7 @@ their tags and PR history.
   value. The signatures are unchanged. Migration: drop the merge, the first-match pick and the
   refusal of a same-named request where the family holds the name as a label; apply the
   duplicates refusals.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
@@ -791,14 +791,14 @@ their tags and PR history.
   `name` is the key, one policy per name, `configure_sla_policy` creating the policy or
   updating it in place and `remove_sla_policy` raising `KeyError` where none answers. The
   signatures are unchanged. Migration: apply the refusals.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
   `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
   release, each takes the whole record its `add_` member takes (`BridgeMember`,
   `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
   and kind, `remove_host_override` the override with that name and address (`KeyError` where
   none). Migration: take the record and match by all its fields.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
   `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
   `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping`, `set_dai`,
@@ -825,14 +825,14 @@ their tags and PR history.
   priority rule, fill `traffic_logging` and `syslog_enabled` on a read, report `REJECT` and
   `DETECTION` where the family's form is that, and refuse them per value until the device check
   is recorded.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
   `set_url_patterns` — two members added to a released protocol, composed by
   `SdwanApplianceDevice`. Migration: implement both, or stubs raising `NotSupportedError`; a
   driver reports the `WebAction` members its family holds and refuses the others per value,
   fills `match` per pattern or tags the list's `match_kind`, and refuses where the read would
   leave an entry out.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **protocol members** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
   `read_url_rules`, `get_url_rules` — the period behaviour, effective at once: the released URL
   members act on the `ALLOW` and `BLOCK` patterns only and leave other actions alone;
@@ -842,12 +842,12 @@ their tags and PR history.
   patterns) a request whose blocked pattern can match a URL an allowed pattern matches, or that
   the driver cannot show disjoint; `read_url_rules` and `get_url_rules` refuse where one text is
   held with two matches. Migration: apply the period behaviour in the three members.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
   `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
   sit in the firewall list, the driver leaves out the marked URL rules and adds the refusals.
   Migration: apply the URL members' mark in the four members.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 #### Added
 
@@ -915,7 +915,7 @@ their tags and PR history.
   `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); `LEVELS.md`
   2026-12-06; the host sentence is the one the proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` assigns to its `feat:` PR ("Release and
-  migration"), no proposal item id; PRs #115, #118.
+  migration"), no proposal item id; PRs #115, #122.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
@@ -950,7 +950,7 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
-  PRs #101, #112, #113, #115, #118.
+  PRs #101, #112, #113, #115, #122.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -984,7 +984,7 @@ their tags and PR history.
   session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
   `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M24; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #113, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #113, #122.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
@@ -1069,7 +1069,7 @@ their tags and PR history.
   enforces only, never a declared or measured capacity (that is `UplinkCapacity`); `0`
   unlimited; not negative (stated).
   Design `docs/architecture/managed-router-protocol-design.md` M76;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
 - **fields** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`None`) — the
   server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateway* the
   default gateway handed out. With both given the driver writes them as the pool and does not
@@ -1095,7 +1095,7 @@ their tags and PR history.
   forwarding table took the route from; the two-vendor rule this row first stated never
   shipped. Migration: see *Breaking for driver authors* (`RouteOrigin`) and *Consumer action*.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #122.
 - **fields** `testprotocols.models:VlanConfig.relay_targets` (`list[str]`, default empty) and
   `interface` (`str | None = None`), after the released fields — the relay server addresses,
   as in `InterfaceDhcpConfig.relay_targets`, and the parent interface the VLAN is bound to,
@@ -1156,14 +1156,14 @@ their tags and PR history.
   write. Migration: a driver that does not yet implement the field refuses a non-default value
   per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
   word, or the device says it cannot tell), and one group's observed `state` and
   `active_address`, frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
@@ -1188,7 +1188,7 @@ their tags and PR history.
   alone.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PRs #115, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PRs #115, #122.
 - **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
   `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
   time the family prints for the association with the peer that a tunnel reset tears down
@@ -1201,7 +1201,7 @@ their tags and PR history.
   lifetime or a time of day included; a driver never computes an uptime). Both are per record
   (one per session). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
   device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
   running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
@@ -1226,7 +1226,7 @@ their tags and PR history.
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118;
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
@@ -1300,7 +1300,7 @@ their tags and PR history.
   technology in use reports none; `nr_standalone` is never derived from a configured mode
   setting. Frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
 - **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
   `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
   `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
@@ -1313,7 +1313,7 @@ their tags and PR history.
   standard in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
   `snr_margin_down_db`, `snr_margin_up_db`, the rates `None` unless the line is up). Frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #118.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
 - **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
   `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
   (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
@@ -1327,17 +1327,17 @@ their tags and PR history.
   `DeclaredCapacity.enforcement`); a value given is positive (a driver refuses another), `None`
   the operator declared nothing for that direction. Frozen.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
 - **enum** `testprotocols.models:UplinkStateBasis` — defined in
   `testprotocols.models.sdwan_appliance`: what `UplinkStatus.state` reflects. `HEALTH_CHECK` (an
   active probe of the path), `INTERFACE` (the WAN interface's operational flag),
   `CONTROL_CONNECTION` (the uplink's control session to its controller, not a check of the data
   path), `COMPOSITE` (strictly a status the family mixes from inputs it does not separate) and
   `UNSTATED` (the family does not state what its status reflects).
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
 - **enum member** `testprotocols.models:UplinkState.CONNECTING` — `"connecting"`: the uplink is
   coming up and does not forward yet. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
 - **fields** `testprotocols.models:UplinkStatus.carrying_traffic`, `state_basis` — after the
   released fields. `carrying_traffic: bool | None = None` is the role: `True` where the family
   reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
@@ -1346,17 +1346,17 @@ their tags and PR history.
   beside it reads `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is
   set with `state`, per record; a driver never derives the state from another basis.
   Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
 - **field** `testprotocols.models:UplinkStatus.transport` — `str | None = None`, after
   `state_basis`: the family's transport label or colour, `None` where it has none. Readable,
   never a key: two uplinks may share it; a member keyed by an uplink takes the uplink name
   (`testprotocols.wan_uplinks`).
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
 - **enum** `testprotocols.models:PortScope` — defined in `testprotocols.models.switch`: where
   the QoS classification rules take effect when not a list of ports, for `SwitchQos.set_rules`
   and `SwitchQos.get_rule_ports`. One member, `ALL` (`"all"`), every port of this switch.
   Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
 - **fields** `testprotocols.models:VpnPeerStatus.remote_device`, `remote_transport` — each
   `str | None = None`, after `uptime_start`, in that order: the device's own identifier for the
   far-end device (a system address), filled where the peer name is a site that may hold more
@@ -1365,7 +1365,7 @@ their tags and PR history.
   record names no remote transport. With `kind`, `name` and `uplink` they make the session's
   key. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **enum and field** `testprotocols.models:VpnPeerKind`, `VpnPeerStatus.kind` — defined in
   `testprotocols.models.sdwan_appliance`. `VpnPeerKind`, a result enum, says what the far end of
   a session is and which namespace `VpnPeerStatus.name` is in: `SITE` (`"site"`), a site of the
@@ -1378,7 +1378,7 @@ their tags and PR history.
   remote_transport)`. The default is true of every driver that maps each peer to its hub name
   or refuses the read. Migration: none for a released constructor; see *Breaking for driver
   authors* and *Consumer action*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **fields and enum** `testprotocols.models:BgpPeerStatus.admin_stopped`,
   `BgpPeerStatus.admin_stopped_basis`, `AdminStopBasis` — `admin_stopped: bool | None = None`,
   after `uptime_start`: `True` where the family reports the session stopped by configuration
@@ -1397,7 +1397,7 @@ their tags and PR history.
   `admin_stopped` `False`, on the configuration basis. Migration: see *Breaking for driver
   authors*; none for consumers.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
@@ -1411,7 +1411,7 @@ their tags and PR history.
   *Breaking for driver authors* and *Consumer action*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9 (the first seven);
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9 (the last four);
-  PR #118.
+  PR #122.
 - **enum and model** `testprotocols.models:VpnMetricsSpan`, `VpnSessionMetrics` — defined in
   `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`. `VpnSessionMetrics` (frozen,
   no defaults): `kind` (`VpnPeerKind | None`), `name` (`str | None`), `uplink`,
@@ -1428,7 +1428,7 @@ their tags and PR history.
   fixes), `CURRENT` (a current value, no window) and `UNSTATED` (its cannot-tell member).
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
 - **enum and models** `testprotocols.models:ExclusionExit`, `UplinkClass`, `VpnExclusion` —
   defined in `testprotocols.models.sdwan_appliance`. `ExclusionExit`, a plain `Enum` (request
   and result) so that the exit union stays distinct from `str`, one member `DEVICE_CHOICE`
@@ -1439,12 +1439,12 @@ their tags and PR history.
   are the device's own keys of the exit, never resolved to uplink names. `VpnExclusion`
   (frozen, compares by field, does not hash): `match: FlowMatch`, the key, and `exit: str |
   UplinkClass | ExclusionExit`, required. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form)` — the
   opt-in selector of the read: `form="current"` returns `list[VpnExclusion]`, each exclusion
   with its exit; `form="legacy"`, the default during the period, returns `list[FlowMatch]`.
   Migration: see *Breaking for driver authors* and *Deprecated*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **enum and model** `testprotocols.models:CapacityEnforcement`, `DeclaredCapacity` — defined
   in `testprotocols.models.sdwan_appliance`. `CapacityEnforcement(StrEnum)`, a result tag fixed
   by the device per uplink: `INFORMATIONAL` (the device schedules or steers against the
@@ -1453,33 +1453,33 @@ their tags and PR history.
   member, never a guess at `INFORMATIONAL`). `DeclaredCapacity(capacity: UplinkCapacity,
   enforcement: CapacityEnforcement)`, frozen, no defaults: the record
   `TrafficShaping.get_uplink_declared_capacities` returns per uplink. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
 - **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)` — the
   group's interface, the missing part of the group's key; `None` for a group that holds no
   interface. Omissible for the period, required at removal. Migration: see *Breaking for driver
   authors* and *Deprecated*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **field** `testprotocols.models:LinkAggregationGroup.group_id` — `str | None`, keyword-only,
   default `None`: the device's own identifier of the group, as the family writes it (a group
   number, or the aggregate interface's name); the group's key. The read fills it on every
   record. Migration: see *Breaking for driver authors* and *Deprecated*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(group_id)` — the
   keyword that names the group by its identifier; keyword-only, during the period and after it.
   Migration: see *Breaking for driver authors* and *Deprecated*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.sip_server:SipServer.remove_registration(aor)` — removes the
   registration of the device under the address of record *aor*: every contact registered for it,
   the account left in place; one contact of several is not a selector it has; `KeyError` where
   none answers; confirmed by `get_online_users`. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **enum members** `testprotocols.models:RuleAction.REJECT`, `MalwareMode.DETECTION` —
   `"reject"`: the rule discards the traffic and is itself configured to answer the sender, with
   whichever answer the device's reject sends (the form of the answer not modelled; the meaning
   `FirewallRuleAction.REJECT` has on the packet-filter record); `"detection"`: anti-malware
   detects and logs, does not block. Migration: see *Breaking for driver authors* and *Consumer
   action*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **enum and fields** `testprotocols.models:TrafficLogging`, `L3Rule.traffic_logging`,
   `ShapingRule.priority_level` — `TrafficLogging(StrEnum)`, a request and result enum: `OFF`,
   `SECURITY_EVENTS` (only sessions a security function acted on), `ALL`; no cannot-tell member.
@@ -1489,7 +1489,7 @@ their tags and PR history.
   default (rule C3). `ShapingRule.priority_level: int | None`, keyword-only, default `None`: the
   device's own priority value on the family's documented scale, set on a read where the family
   has more levels than the three neutral ones. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **enums and models** `testprotocols.models:WebAction`, `UrlMatch`, `UrlMatchKind`,
   `UrlPattern`, `UrlPatternList` — defined in `testprotocols.models.sdwan_appliance`.
   `WebAction(StrEnum)`, request and result, the action of one URL pattern: `ALLOW` (the list's
@@ -1505,13 +1505,13 @@ their tags and PR history.
   and the action where one text can sit in two action lists. `UrlPatternList(patterns:
   tuple[UrlPattern, ...], match_kind: UrlMatchKind)`, frozen, the patterns in evaluation order.
   Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns() ->
   UrlPatternList`, `set_url_patterns(patterns: Sequence[UrlPattern]) -> None` — an action per
   URL pattern, the match asked per pattern or tagged per family; the write takes the read's
   tuple and states its failure outcome; the read refuses on a unit where it would leave an
   entry out. Migration: see *Breaking for driver authors*.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 #### Changed
 
@@ -1658,7 +1658,7 @@ their tags and PR history.
   only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
   ("Driver-facing rules and text"), no proposal item id;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #122.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.mac_table:MacTable.get_mac_table`,
   `testprotocols.port_security:PortSecurity.set_access_policy`,
@@ -1672,7 +1672,7 @@ their tags and PR history.
   the loss stated"). Text only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
   ("Driver-facing rules and text"), no proposal item id;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #122.
 - **docstrings** `testprotocols.router:Router.get_routing_table`,
   `testprotocols.access_lists:AccessLists.set_acl`,
   `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (and the module),
@@ -1747,7 +1747,7 @@ their tags and PR history.
   reading of `name` with its source and fills `group_id`.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR
   (Design delta (2026-12-03) (d)), no proposal item id;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #112, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #112, #122.
 - **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
   receives every message of the roles the family can map (all messages on a family with no
   selection per destination), and a family whose mappable roles do not cover every message it
@@ -1767,7 +1767,7 @@ their tags and PR history.
   sends; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #122.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
@@ -1778,7 +1778,7 @@ their tags and PR history.
   requires an allowance refuses an empty list per value; see *Consumer action*. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision
   (Design delta (2026-12-04) (f)), no proposal item id;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
   name, description or comment field); a family with no such field accepts only the destination
   prefix as the name and refuses another name per value, never dropping it; on such a family
@@ -1818,7 +1818,7 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
   proposal item id; Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  PRs #112, #118.
+  PRs #112, #122.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
   docstring only: outbound translation has one writer per device, so on a device whose
   `NatRules` writes outbound translation, by either pair (`set_outbound_rules` or
@@ -1837,7 +1837,7 @@ their tags and PR history.
   family designates as primary" (released: "which uplink carries default-routed traffic"). Text
   only; the widening of the `set_default_uplink` parameter is under *Breaking for driver
   authors*. Migration: a driver that named a default by position, cost or priority reads `""`.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
 - **docstrings** `testprotocols.appliance_vlans:ApplianceVlans`,
   `testprotocols.gateway_redundancy:GatewayRedundancy`,
   `testprotocols.interface_dhcp:InterfaceDhcp`, `testprotocols.link_aggregation:LinkAggregation`,
@@ -1860,7 +1860,7 @@ their tags and PR history.
   signatures are unchanged, and what drivers owe is under *Breaking for driver authors*. A test
   that relied on a write clearing what the read does not show clears it by a member that
   reports it, or not at all.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
 - **docstrings** `testprotocols.models:BgpSessionState`, `VpnPeerState`, `RouteOrigin`,
   `testprotocols.spanning_tree:SpanningTree.set_mode` —
   the cannot-tell member (`docs/architecture/precise-types-design.md`, "The cannot-tell
@@ -1872,52 +1872,52 @@ their tags and PR history.
   on `SpanningTree.set_mode`, raised before any write. `StpMode`'s members are unchanged. Text only; what BGP and routing drivers
   owe is under *Breaking for driver authors*. Migration: a driver that passed
   `StpMode.UNKNOWN` to the device raises `ValueError` before any write.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #122.
 - **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
   `SiteToSiteVpnConfig.subnets` — the list states the advertisement of local subnets: an omitted
   reported subnet and a requested subnet the read does not report are refused per value, a subnet
   is withdrawn with `advertise=False`, and on a prefix-list family the flag is the list's
   evaluation of the exact prefix. Migration: list every reported subnet; withdraw with
   `advertise=False`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` — a `FlowMatch`
   entry the device does not hold is refused per value where the family cannot leave its exit to
   the device, and a request holding two entries of one match is refused per value. Migration:
   pass `VpnExclusion` entries.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
   carrying the exclusion members' mark is neither reported nor written, and a request whose
   rules' position relative to a held marked exclusion is not determined by the request is
   refused per value, naming the rule. Migration: read and write exclusions through
   `SiteToSiteVpn`; give each steering rule a position the request determines.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — `UNKNOWN` also
   covers an uplink whose own indicators disagree; an uplink whose state is ambiguous is reported
   with `UNKNOWN`, and one ambiguous in another field makes `get_uplinks` raise naming it.
   Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink` — on a
   family that holds no designation, `None` writes nothing and a named uplink is refused per
   value. Migration: pass `None` there.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — removes
   only an object of the kind `apply_policy` writes, by its name; where none or several answer,
   or the kind is one another member writes, it is refused, where a driver removed what the name
   matched. Migration: remove a typed rule or policy through its own member.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
 - **member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — writes the group
   `(group.interface, group.group_id)` and leaves a group of that id on another interface alone,
   where it wrote the group `group.group_id`. Migration: set `interface` to the group's own.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **member** `testprotocols.sip_server:SipServer.remove_endpoint` — during the period, on a
   family that holds no removal of an inbound registration (the PBX), a call whose name answers
   only to a registration is refused per value, where elsewhere it removes the registration and
   warns. Migration: none; `remove_registration` is refused there too.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **member** `testprotocols.ip_routing:IpRouting.delete_route` — a host that holds two static
   routes to *destination* refuses the call. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,
   `testprotocols.appliance_vlans:ApplianceVlans`, `testprotocols.interface_dhcp:InterfaceDhcp` —
@@ -1925,25 +1925,25 @@ their tags and PR history.
   the list is refused per value, and a request holding two entries of one key is refused per
   value, where some drivers merged them or took one. Migration: a test names each entry by its
   key.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
   `DhcpReservation.name` — a family that holds no label or name refuses a non-empty one, and one
   whose plane requires it refuses an empty one, where a driver supplied or dropped it. Migration:
   pass a value the family holds.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` and `traffic_logging` —
   a family whose logging is set per list writes a request whose rules agree as the list's
   setting and refuses one whose rules differ, where the driver enabled the list's logging when
   any rule asked. Migration: the rules of one list agree.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — on a family that holds
   more than one logging level, a rule written with `syslog_enabled=True` and `traffic_logging`
   `None` is refused per value, where a driver picked a level. Migration: pass `traffic_logging`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:ShapingRule.name`, `UplinkSelectionRule.name`,
   `testprotocols.models.switch:QosRule.name` — where the plane stores no rule name, a non-empty
   name is refused and the read reports `""`. Migration: write `name=""` there.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
   `read_url_rules`, `get_url_rules` — the released URL members act on the `ALLOW` and `BLOCK`
   patterns only and leave other actions alone; `set_url_rules` writes allowed patterns before
@@ -1953,7 +1953,7 @@ their tags and PR history.
   pattern can match a URL an allowed pattern matches or the driver cannot show they are
   disjoint; `read_url_rules` and `get_url_rules` refuse where one text is held with two
   matches. Migration: move to the URL pattern pair.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
   `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
   sit in the firewall list, a rule carrying the URL members' mark is neither reported nor
@@ -1961,7 +1961,7 @@ their tags and PR history.
   determined by the request, and every request where the family's rule names cannot carry the
   mark, is refused per value, naming the rule. Migration: read and write URL rules through
   `ContentFiltering`; give each firewall rule a position the request determines.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 #### Deprecated
 
@@ -2160,59 +2160,59 @@ their tags and PR history.
   `carrying_traffic=False` beside it; at removal the member goes. Earliest removal: the first
   release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models:LinkStatus.state`: `UplinkState.STANDBY` — deprecated.
   Replacement: `UplinkState.UP`; the record carries no role, which is read from
   `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models:LinkHealthReport.state`: `UplinkState.STANDBY` — deprecated.
   Replacement: `UplinkState.UP`; the record carries no role, which is read from
   `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.router:Router.get_link_health(wan_label)` — deprecated.
   Replacement: `uplink`; at removal `uplink` becomes required and `wan_label` goes. During the
   period a driver reads whichever of the two is given and warns (`DeprecationWarning`) when
   `wan_label` is used. Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`
   (`""`: no primary) — deprecated. Replacement: `str | None`, `None` no primary (announced).
   Earliest removal: the first release 6 months after the release that deprecates it; the
   annotation does not change before it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` return
   `str` (`""`: no primary) — deprecated. Replacement: `str | None` (announced narrowing).
   Earliest removal: the first release 6 months after the release that deprecates it; the
   return annotation does not change before it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default
   `None`) — deprecated. Replacement: `ports` required, `PortScope | list[str]`; at removal the
   default goes. During the period a call without `ports` is accepted: the driver warns
   (`DeprecationWarning`) and acts as `PortScope.ALL`. Earliest removal: the first release 6
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — deprecated.
   Replacement: `get_vpn_session_metrics` (per session, on the peer record's key; the caller
   selects by key). During the period the member is implemented only where the device itself
   publishes a figure per local uplink; a driver that would have to combine sessions refuses it.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` —
   deprecated. Replacement: `advertise` passed; at removal the field is required. Every request
   states each subnet's flag, and `advertise=False` is the only withdrawal, so the default is a
   caller's choice made silently. No run-time warning. Earliest removal: the first release 6
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with
   `FlowMatch` entries — deprecated. Replacement: `VpnExclusion` (narrows to
   `Sequence[VpnExclusion]`). During the period a `FlowMatch` entry whose match the device holds
@@ -2220,7 +2220,7 @@ their tags and PR history.
   selection where the family can leave the exit to it, else refused per value. Earliest
   removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")`
   as the default — deprecated. Replacement: `form="current"`; the default flips at the end of
   the period, and the selector's own row is added then, for its removal after a second period.
@@ -2228,7 +2228,7 @@ their tags and PR history.
   nothing warns at run time). Earliest removal: the first release 6 months after the release
   that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.router:Router.get_active_wan_interface` — deprecated. Replacement:
   `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through
   `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux
@@ -2236,21 +2236,21 @@ their tags and PR history.
   traffic. A type checker reports every use (`category=None`; nothing warns at run time).
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — deprecated.
   Replacement: none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection`
   without it, an SLA policy by `remove_sla_policy`. No record defines the name the member
   selects by. A type checker reports every use (`category=None`; nothing warns at run time).
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`,
   `bring_wan_up(label)` — deprecated. Replacement: `uplink`; at removal `uplink` becomes
   required and `label` goes. During the period a driver reads whichever of the two is given and
   warns (`DeprecationWarning`) when `label` is used. Earliest removal: the first release 6
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without
   `interface` — deprecated. Replacement: `interface`, the group's interface or `None` for a
   group that holds none; at removal `interface` becomes required. During the period a driver
@@ -2258,7 +2258,7 @@ their tags and PR history.
   (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` —
   deprecated. Replacement: `group_id=`; at removal `name` goes and `group_id` is
   keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning:
@@ -2266,76 +2266,76 @@ their tags and PR history.
   `name` is used. Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector —
   deprecated. Replacement: `group_id` selects; at removal `name` is the group's description
   only (`""` where the group holds none). During the period `name` keeps its released reading,
   which each driver states. No run-time warning. Earliest removal: the first release 6 months
   after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as
   "the group `name` selects" — deprecated. Replacement: a named `group_id`; at removal `None`
   only creates a group where the plane assigns identifiers, and is refused per value elsewhere.
   No run-time warning. Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of
   record — deprecated. Replacement: `remove_registration`; at removal `endpoint` names a user
   only. During the period a driver that removes a registration through it warns
   (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — deprecated.
   Replacement: `traffic_logging`; read through `testoperations.pairs.l3_rule_traffic_logging`.
   After the period `syslog_enabled` goes and `traffic_logging` defaults to `TrafficLogging.OFF`.
   No run-time warning. Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:L3Rule.action`: `RuleAction.DENY` in its released
   meaning — deprecated. Replacement: `DENY` for a discard, `REJECT` for a rule set to answer.
   During the period a driver not yet updated may still report `DENY` with its released meaning
   (the rule blocks, whether or not it is set to answer); after it `DENY` is a discard only.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:L7Rule.action`: `RuleAction.DENY` in its released
   meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released
   meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
   months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in
   its released meaning — deprecated. Replacement: `ENABLED` for blocking, `DETECTION` for
   detect-only. During the period a driver not yet updated may still report `ENABLED` with its
   released meaning (anti-malware is on, whether it blocks or only detects). Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with
   `ENABLED` in its released meaning — deprecated. Replacement: as `MalwareConfig.mode`.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules` — deprecated.
   Replacement: `set_url_patterns`. A type checker reports every use (`category=None`; nothing
   warns at run time). Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.content_filtering:ContentFiltering.read_url_rules` — deprecated.
   Replacement: `get_url_patterns`. A type checker reports every use (`category=None`; nothing
   warns at run time); the already deprecated `get_url_rules` follows it during the period.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 
 #### Fixed
 
@@ -2416,7 +2416,7 @@ their tags and PR history.
   that expected `UNKNOWN` for it expects the member.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P9;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PRs #112, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PRs #112, #122.
 - **enum member** `testprotocols.models:StpMode.OFF` — a reader that matches `StpMode`
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.
@@ -2432,7 +2432,7 @@ their tags and PR history.
   plane requires an allowance on every rule.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
   decision (Design delta (2026-12-04) (f)), no proposal item id;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
   names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
   family with no name field.
@@ -2447,14 +2447,14 @@ their tags and PR history.
   `state is UplinkState.UP and carrying_traffic is False` on `UplinkStatus`
   (`carrying_traffic is False` alone also matches an uplink that is down). A reader that matches
   `UplinkState` exhaustively handles `CONNECTING`, which a type checker reports as unhandled.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
 - **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` — a
   keyword caller passes `uplink=`; a positional caller changes nothing. A consumer that runs
   with warnings as errors migrates the call before it upgrades, or filters this
   `DeprecationWarning` for the period (`filterwarnings`); the migrated call never warns. A test
   that compared a member's uplink with a label compares it with `get_uplinks()` names, and
   reads a label from `UplinkStatus.transport`.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
 - **model** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings` — a reader handles
   `None` in `load_balancing_enabled` and `active_active_vpn`, which reads "the family has no
   such setting". `default_uplink` (and `get_default_uplink`) is the designated primary, which
@@ -2462,26 +2462,26 @@ their tags and PR history.
   that relied on the default uplink carrying all default-routed traffic checks
   `load_balancing_enabled is not True` first. A restore passes `settings.default_uplink or
   None` to `set_default_uplink` until removal.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)` — a caller
   adds `ports=PortScope.ALL` or the ports it means; during the period a call without `ports`
   keeps working, warned, with every port of the switch. A consumer that runs with warnings as
   errors migrates the call before it upgrades, or filters this `DeprecationWarning` for the
   period (`filterwarnings`); the migrated call never warns. A test reads where the rules take
   effect with `get_rule_ports`, and a trust write no longer moves them.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — a test
   that de-duplicated peers by name, or picked the first record, selects by the complete key
   `(kind, name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found
   by that name on a `VpnPeerKind.SITE` record. A test that asserts over every record and means
   the sites selects `kind is VpnPeerKind.SITE`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — a test that read
   `BgpSessionState.UNKNOWN` as "shut" reads `admin_stopped`: "shut, not failing" is
   `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does
   not publish the stop.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
   reader moves to `get_vpn_session_metrics` before the removal and selects the records it
   needs by key, a per-uplink figure by `name is None`; a test of the deprecated read on a
@@ -2489,13 +2489,13 @@ their tags and PR history.
   admitted figure then, it has none to read. A test that compares figures across families
   requires the same `figures_span` on both.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — a test
   that withdrew a subnet by omitting it lists it with `advertise=False`; a test that advertised
   a prefix no local network holds through `subnets` is refused (the device's own
   advertised-prefix list is not modelled); a caller that builds `VpnSubnet(subnet)` passes
   `advertise=` explicitly.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
   `get_vpn_exclusions` — a released call keeps working where the exclusions already exist or the
   family leaves the exit to the device; on the family that requires a named exit, and on any
@@ -2504,49 +2504,49 @@ their tags and PR history.
   `DEVICE_CHOICE` where the device is to choose among the uplinks the family breaks out to the
   internet by; a reader of exits passes `form="current"`, and a caller that passes no argument
   passes `form="current"` before the flip (the type checker reports the call until then).
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — a test treats
   `UNKNOWN` as "cannot tell": a test that needs a state requires it. A test that sets a default
   uplink on a family without a designation is refused; it passes `None` for no designation.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **protocol member** `testprotocols.router:Router.get_active_wan_interface` — a test reads
   `testoperations.sdwan.carrying_uplinks(device.uplinks).carrying`. With several uplinks
   carrying, the released call now raises and the test moves to the role read; on a family
   that publishes no role neither the member nor the role read names a carrying uplink (the
   role read lists every uplink in `role_unknown`).
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down`,
   `bring_wan_up` — a keyword caller passes `uplink=`; a consumer that runs with warnings as
   errors migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for
   the period.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
 - **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — a
   caller that removed a typed rule or policy by it writes the typed list without the rule, or
   calls `remove_sla_policy`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` — a test
   that reads one redundancy group passes its interface, or `None` for a group that holds none,
   and sets `interface` on a group it writes; a consumer that runs with warnings as errors
   migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
   period.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group` — a test
   that removes an aggregation group passes its identifier as the keyword `group_id=`, during the
   period and after it (the positional `name` is kept only for the period); a test that writes a
   group names it by `group_id`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.sip_server:SipServer.remove_endpoint` — a test that removes
   a registered device calls `remove_registration`; a consumer that runs with warnings as errors
   migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
   period.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes
   — a test that relied on a driver's pick between two same-named objects names the object by its
   key; a test that writes a list the device holds duplicates in removes them on the device
   first; on a family that stores no rule name, a test writes `name=""`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **enums and fields** `testprotocols.models:RuleAction`, `MalwareMode`, `L3Rule.syslog_enabled`,
   `ReservedRange.comment`, `DhcpReservation.name` — a test that means "blocked" reads `action in
   {RuleAction.DENY, RuleAction.REJECT}`, and one that means a rule set to answer reads `REJECT`
@@ -2559,7 +2559,7 @@ their tags and PR history.
   test passes a non-empty one; on a family that holds none, a test passes `""`. On a family that
   stores no rule name, a test writes `name=""`; on a family whose logging is per list, the rules
   of one list agree.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
   `set_url_patterns`, `set_url_rules`, `read_url_rules` — a restore reads `get_url_patterns` and
   writes it back (`set_url_patterns` takes the list's `patterns`); a test on a family that holds
@@ -2568,7 +2568,7 @@ their tags and PR history.
   blocked patterns disjoint; on the two-stage family, a unit whose allowed patterns an earlier
   driver wrote as exemptions of a wider scope, which the new read raises on, is rewritten
   through the URL pair after upgrading (`set_url_patterns` with the patterns as `ALLOW`).
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 ### testoperations
 
@@ -2588,14 +2588,14 @@ their tags and PR history.
   after `peer_states`: every record `get_vpn_peers` returned, in the order read, unchanged
   (`verify_home` fills it; a `HomeDetails` built with the released three fields reads `()`).
   Migration: a reader of `peer_states` moves to `peers` (see *Deprecated*).
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #122.
 - **operation and record** `testoperations.sdwan:carrying_uplinks`, `CarryingUplinks` —
   `carrying_uplinks(uplinks: WanUplinks) -> CarryingUplinks`: one `get_uplinks()` read
   partitioned by `UplinkStatus.carrying_traffic` into `carrying`, `not_carrying` and
   `role_unknown` (`carrying_traffic` `None`, never counted as carrying or not carrying), each a
   `tuple[str, ...]` in the read's order; frozen; the operation asserts nothing. It replaces
   `Router.get_active_wan_interface`. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **parameters** `testoperations.sdwan:measure_failover_convergence(uplinks, deadline_ms)` —
   the new form, keyword-only and without `router`:
   `measure_failover_convergence(netem_controller, *, impaired_wan, uplinks, deadline_ms,
@@ -2606,13 +2606,13 @@ their tags and PR history.
   `role_unknown` never ending the wait, and raises `TimeoutError` naming `impaired_wan`,
   `deadline_ms` and the last `CarryingUplinks` read when the deadline passes first; nothing is
   left to undo on any exit. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **operation** `testoperations.pairs:l3_rule_traffic_logging` —
   `l3_rule_traffic_logging(rule: L3Rule) -> TrafficLogging | None`: `traffic_logging` when
   filled; else `TrafficLogging.OFF` where `syslog_enabled` is `False`; else `None`, "the record
   states only that the rule logs", never read as `ALL`. Removed with `L3Rule.syslog_enabled`.
   Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **parameters** `testoperations.segmentation:build_deny_rule(traffic_logging, action)`,
   `find_matching_deny(action)` — keyword-only; `action: RuleAction` takes `DENY` or `REJECT`
   (`ALLOW` raises `ValueError`), omitted it is `DENY` and the call warns (a private sentinel of
@@ -2621,10 +2621,10 @@ their tags and PR history.
   fills both forms (`syslog_enabled` is `traffic_logging is not OFF`); `syslog_enabled` and
   `traffic_logging` both given raise `ValueError`. After the period `traffic_logging` and
   `action` are required. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **operation** `testoperations.segmentation:SpokeCandidate.model` (read-only during the period)
   and the constructor keyword `model`; `select_roles(source_model=)`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Changed
 
@@ -2668,7 +2668,7 @@ their tags and PR history.
   unchanged. The docstring states the operation's three checks and reads "Appliance-side"
   where it named a product.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **docstrings** `testoperations.homing:set_subnet_advertised`, with the module docstring and
   the helper behind `home_client` — they rest on "Read and write reach"
   (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
@@ -2679,15 +2679,15 @@ their tags and PR history.
   where it said "replaces the VLAN". UM-P7's change is text only; the behaviour addendum P3
   changes is under the entries below.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **operation** `testoperations.homing:home_client`, `realize` — on an appliance that is not
   the target the advertisement is withdrawn before the VLAN is deleted, and withdrawal keeps
   the subnet's entry with `advertise=False`. Migration: none.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **operation** `testoperations.homing:set_subnet_advertised` — advertising a subnet the read
   does not report raises the driver's `NotSupportedError`, where the entry was appended.
   Migration: define the subnet first.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **operation** `testoperations.sdwan:measure_failover_convergence` — without `uplinks=` it
   raises the `NotSupportedError` of `Router.get_active_wan_interface` where several uplinks
   carry traffic or the family publishes no role, where it took the driver's pick; with
@@ -2695,10 +2695,10 @@ their tags and PR history.
   deadline; on the released form a `None` read ends the wait, so that form measures to the
   first read in which `impaired_wan` is not the one carrying uplink. Migration: pass
   `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
   raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Deprecated
 
@@ -2720,7 +2720,7 @@ their tags and PR history.
   it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testoperations.sdwan:measure_failover_convergence(router)` — deprecated.
   Replacement: pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop
   `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when
@@ -2729,7 +2729,7 @@ their tags and PR history.
   type-checker marker. Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testoperations.segmentation:build_deny_rule(syslog_enabled)`, and the call with
   neither logging keyword — deprecated; the default is now `None` (released `True`): given, it
   warns and gives `TrafficLogging.ALL` for `True` and `OFF` for `False`; with neither keyword the
@@ -2740,7 +2740,7 @@ their tags and PR history.
   pass traffic_logging"). Earliest removal: the first release 6 months after the release that
   deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called
   without `action` — deprecated. Replacement: `action` passed; required at removal. The call
   without it builds and finds the released `DENY` rule and warns (`DeprecationWarning`, at the
@@ -2748,19 +2748,19 @@ their tags and PR history.
   "find_matching_deny() without action is deprecated; pass action"). Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **field** `testoperations.segmentation:SpokeCandidate.mx_model` — deprecated. Replacement:
   `model`, the same position; at removal `model` is the field and `mx_model` goes. Earliest
   removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **parameter** `testoperations.segmentation:select_roles(source_mx_model=)` as a keyword —
   deprecated. Replacement: `source_model`, the same position; at removal the keyword goes. A
   call that passes it warns (`DeprecationWarning`, at the caller's line:
   "select_roles(source_mx_model) is deprecated; pass source_model"). Earliest removal: the
   first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #118.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 
 #### Fixed
 
@@ -2785,7 +2785,7 @@ their tags and PR history.
 - **docstrings** `testoperations.segmentation` (module, `SpokeCandidate`, `select_roles` and its
   error message) and `testoperations.homing:verify_home` — neutral words in place of a vendor's
   product and overlay names. Text only.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Consumer action
 
@@ -2796,15 +2796,15 @@ their tags and PR history.
   records differ, and absent where only `GATEWAY` or `UNKNOWN` records carry it; a test
   comparing whole `HomeDetails` / `HomeVerification` records adds `peers`.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **operation** `testoperations.homing:verify_home` — a caller that meant every tunnel,
   gateways included, reads `details.peers` and judges the records itself; `peers_reachable`
   judges the site peers, and a record whose kind the driver cannot tell counts against it.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **operation** `testoperations.homing:set_subnet_advertised` — a caller that advertised a
   subnet not yet local defines it first (the member that owns the local network), then
   advertises it.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **operation** `testoperations.sdwan:measure_failover_convergence` — a test calls
   `measure_failover_convergence(netem, impaired_wan=..., uplinks=..., deadline_ms=...)` by
   keyword, without `router`; that call is unchanged at the removal. With several uplinks
@@ -2813,7 +2813,7 @@ their tags and PR history.
   `role_unknown`, so the wait reaches its deadline). A consumer that runs with warnings as
   errors migrates the released call before it upgrades, or filters its `DeprecationWarning`
   for the period (`filterwarnings`); the new-form call never warns.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
 - **operations** `testoperations.segmentation:build_deny_rule(syslog_enabled)`,
   `find_matching_deny` — a caller of `build_deny_rule` passes `traffic_logging=` in place of
   `syslog_enabled=` (the keyword's default is now `None`, released `True`; a call that omits
@@ -2825,13 +2825,13 @@ their tags and PR history.
   stated". During the period a rule from `build_deny_rule` carries `traffic_logging`, so it does
   not compare equal to a rule read from a driver that has not yet filled the field: a test
   confirms the rule with `find_matching_deny`, not with `==` or `in`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
 - **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
   caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
   with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the
   `DeprecationWarning` for the period; a consumer that reads `asdict` keys or calls
   `dataclasses.replace` with the released field moves to `model` at the removal.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #118.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 ## [0.13.0] — 2026-10-15
 
