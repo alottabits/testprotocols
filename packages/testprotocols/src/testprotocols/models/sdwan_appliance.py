@@ -540,7 +540,7 @@ class ShapingRule:
     them: both ``None`` is malformed (``ValueError``) in every family. Both default to ``None``, so
     a caller states the one it means.
 
-    On a read, a family whose levels are the three neutral ones reports *priority* and
+    On a read, a family whose levels are the three neutral ones reports *priority*, with
     *priority_level* ``None``. A family with more levels reports *priority_level*, and *priority*
     is the neutral level the family documents for that value, or ``None`` where it documents none:
     a driver never reports a picked neutral level for a device value ("Nothing derived").
