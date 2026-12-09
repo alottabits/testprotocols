@@ -329,6 +329,17 @@ whose docstring says it carries several lines. A driver builds the device's
 own commands and requests from such text, and a line break inside a value
 would otherwise be read by the device as the start of another command.
 
+Every other character in such text is the caller's to choose: a quote, a
+backslash, a space, `?`, `#`, `;` or `/`. A driver either writes the value
+so that the device holds exactly it, or refuses it per value
+(`NotSupportedError`) before any request to the device, naming the value,
+where the family's management plane has no form that carries the character.
+Written, the value reads back as the same text and takes the same commands
+as a plain value would. A driver never writes a changed or shortened value,
+and no character of a value ends or alters the command it stands in. A field
+whose docstring gives its text a narrower form is checked against that form
+first.
+
 A device can hold such text all the same, set by another hand: a host name
 with blanks around it, or a prefix with host bits where a network is meant.
 A read does not report it as held, since its own write would refuse it, and
