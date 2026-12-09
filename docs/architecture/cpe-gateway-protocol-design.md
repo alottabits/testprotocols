@@ -3212,3 +3212,28 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   Ethernet and Wi-Fi. With P11, a DHCP range label or reservation name the
   family cannot hold is refused per value, never supplied or dropped. No
   manifest Outcome or placement changes.
+- **2026-12-09 — delta: the WAN addressing method not stated, three more
+  attachment media, a held port mapping, the passphrase format.** The
+  `feat:` PR of the unambiguous-members proposals adds these sentences,
+  which no proposal item records; the records above stand as written.
+  `WanMode.UNKNOWN`: the device does not state how the connection obtains
+  its address, or states a word with no member; a driver reports it and
+  never picks `DHCP` or `STATIC` in its place ("Nothing picked",
+  "Unrecognised word", `docs/archetypes/README.md`). A write may carry it
+  only for a connection that reads `UNKNOWN`, leaving the addressing method
+  as held, and on any other connection it is a caller error. The
+  `WanConnection` line of column 4 under "Lossy mappings as built", whose
+  family publishes no addressing method, reads `UNKNOWN` where it read
+  `DHCP`. `HostAttachment` gains `USB` (over a USB link), `XPON` (over a
+  passive optical network interface) and `THREAD` (by Thread, over IEEE
+  802.15.4 radio). They are added outside the addendum's P9, whose text
+  admits neither USB nor IEEE 802.15.4 radio as a host medium; the P9 line
+  of the 2026-12-07 delta above lists them with the P9 members.
+  `Firewall.add_port_mapping` refuses per value, naming the held mapping, a
+  new name on an external port and protocol a held mapping already owns:
+  the held mapping is never overwritten and no second mapping is written on
+  its port. `WifiBss.create_bss` and `set_security`: a passphrase given
+  with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters,
+  and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits;
+  any other text is a caller error in every family, never sent, truncated
+  or padded. No manifest Outcome or placement changes.

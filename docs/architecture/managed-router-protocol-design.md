@@ -6346,6 +6346,32 @@ rows M44 and M50 land.
   configuration read is a device check, `admin_stopped` and its basis
   reading `None` there until the check is recorded; the others read
   `None`.
+- **2026-12-09 — delta: sentences the same `feat:` PR adds beyond the
+  addendum.** These sentences, which no proposal item records, change
+  these records and the deltas above, which stand as written.
+  `RoutedInterface.subnet` is the network the interface address lies in,
+  as a prefix, read in the standard spelling in every family
+  (`docs/archetypes/README.md`, "Reads back"), and a write accepts any
+  valid spelling of the network, a dotted mask after the address included;
+  a mask alone is a caller error. The per-family `RoutedInterfaces` lines
+  above that say the subnet is written as a dotted mask and reads back so
+  record the device's form; the field reads back as a prefix on every
+  family (the L3 switch design's delta of the same day). `DhcpOption`
+  (§9, "DHCP option values"): *code* is 1 to 254, another code a caller
+  error; an option is identified by *code* within its list, the same code
+  twice refused per value; where the carrying record has the field, the
+  subnet mask (1), the default gateway (3), the DNS servers (6) and the
+  lease time (51) are written through it, such a code in the list being a
+  caller error, and a read that finds both under one code and differing
+  fails ("Ambiguous object"). `AccessLists.set_acl`: a list another binding
+  also names is not rewritten in place; the driver gives the binding a
+  list of its own where the family can, and otherwise refuses the write
+  per value, naming the other bindings. `AaaClient.add_server` and
+  `update_server`: *address* is an IP address or a host name, and a family
+  whose device form takes only an IP address refuses a host name per
+  value. The static-route sentences are recorded in the static-routes
+  design's delta of the same day, and `ShapingRule.priority`, now optional
+  beside `priority_level`, in the SD-WAN appliance design's.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

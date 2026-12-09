@@ -974,3 +974,15 @@ switch column is recorded printing them, and the columns' route-table origin wor
 check (an origin found with no member reads
 `UNKNOWN` until a later proposal names it). P11: `RuleAction.REJECT` reaches the routed
 access-list rules (`SwitchAclRule`) as the L2 delta states.
+
+**2026-12-09 — the routed interface's subnet is a prefix.** The `feat:` PR of the
+unambiguous-members proposals states the form of `RoutedInterface.subnet`, which the record above
+leaves unstated and no proposal item records; the record and its deltas stand as written.
+`subnet` is the network the interface address lies in, as a prefix (`192.0.2.0/24`;
+`192.0.2.1/32` for a host address), read in the standard spelling in every family
+(`docs/archetypes/README.md`, "Reads back"); `RoutedInterfaces.set_interface` accepts any valid
+spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone, a prefix with host
+bits set and an `ip_address` that does not lie in `subnet` are caller errors in every family; a
+family or interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value. The
+inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of `NtpServer` and
+`SyslogServer`, change with the L2 document's delta of the same day.

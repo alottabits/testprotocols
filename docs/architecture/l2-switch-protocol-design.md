@@ -964,3 +964,17 @@ no switch-wide form, where the driver applied it to every VLAN with a stated los
 narrows to a rule not so set at the end of its period; a column whose rules have one discarding
 action and no option to answer refuses `REJECT` per value, and an interface's unreachables
 setting stays outside the record.
+
+**2026-12-09 — a VLAN still named, and the server keys.** The `feat:` PR of the
+unambiguous-members proposals adds these sentences, which no proposal item records; the record
+above and its deltas stand as written. `SwitchVlans.delete_vlan`: a VLAN that a port (as its
+access VLAN, its native VLAN, or in an allowed list that states it), a routed interface of the
+VLAN or a binding on the VLAN still names is not deleted; the delete is refused per value, naming
+the VLAN and the first such referrer, from the driver's own read before any write, and a trunk
+with no allowed list names no VLAN. `NtpServer` is identified by `host`, and `SyslogServer` by
+`host` and `port`, the host an address compared by value or a name compared without regard to
+case (`docs/archetypes/README.md`, "Matched by key"): one host twice in an NTP request, or one
+host and port twice in a syslog request, is refused per value; one host on two ports is two
+syslog destinations, and a column that holds one destination per host refuses the second per
+value. Another `prefer` on a held NTP host, or other `roles` on a held syslog host and port,
+edits that entry.

@@ -746,3 +746,19 @@ hold is refused per value, never dropped, rounded or supplied. P12: the declared
 `ENFORCED`, `UNSTATED`), so whether a declaration also caps traffic is a tag per uplink on
 the read, never a field of the write (`SPLITS.md`, the 2026-12-07 note in the entry of the
 merged proposal's P1).
+
+**2026-12-09 — the shaping priority optional, a NAT rule with no forwards, the syslog key.** The
+`feat:` PR of the unambiguous-members proposals adds these sentences, which no proposal item
+records; the record above and its deltas stand as written. `ShapingRule.priority` is
+`ShapingPriority | None`, default `None` (released: `ShapingPriority.NORMAL`), beside
+`priority_level`: a rule states at least one of them, both `None` being malformed in every
+family. A family with more levels than the three neutral ones reads `priority_level`, and
+`priority` the neutral level the family documents for that value or `None` where it documents
+none ("Nothing derived"), where the addendum's P11 made that read raise ("Ambiguous object"); a
+given `priority_level` is written with `priority` `None` or its documented neutral level, and
+refused per value beside another level, outside the family's scale or where the family has no
+numbered scale. This replaces the priority read and write of the 2026-12-07 delta above.
+`OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
+object of its own, and refused per value where the rule exists on the device only through its
+forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and
+`port` ("Matched by key"), as the L2 switch design's delta of the same day records.
