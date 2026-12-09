@@ -129,7 +129,8 @@ def test_shaping_rule_uses_normalized_vocabulary() -> None:
     )
     assert rule.priority == "low"
     default = ShapingRule(name="x", match_type=L7MatchType.HOST, value="1.2.3.4")
-    assert default.priority is ShapingPriority.NORMAL
+    assert default.priority is None
+    assert default.priority_level is None
 
 
 def test_uplink_state_and_status() -> None:

@@ -2426,18 +2426,23 @@ def test_addendum_p11_records() -> None:
     )
     shaping_doc = _doc(ShapingRule)
     for fragment in (
-        "*priority_level* is the device's own priority value on the family's documented scale,"
-        " which the driver's docstring states.",
-        "On a read it is set where the family has more levels than the three neutral ones, and"
-        " ``None`` where its levels are those three",
-        'the read raises naming the rule ("Ambiguous object"), never reporting a picked level',
-        "With ``None``, *priority* is written, and refused per value where the family maps the"
-        ' neutral level to more than one of its values ("Nothing picked")',
+        "*priority* is the neutral level and *priority_level* the device's own priority value on"
+        " the family's documented scale, which the driver's docstring states.",
+        "A rule states at least one of them: both ``None`` is malformed (``ValueError``) in every"
+        " family. Both default to ``None``",
+        "*priority* is the neutral level the family documents for that value, or ``None`` where it"
+        " documents none: a driver never reports a picked neutral level for a device value",
+        "a given *priority_level* is written as given, with *priority* ``None`` or the neutral"
+        " level the family documents for that value",
+        "With *priority_level* ``None``, *priority* is written, and refused per value where the"
+        ' family documents no single value for that neutral level ("Nothing picked")',
         "a family whose levels are words, not numbers, refuses a given *priority_level* per value",
         "A ``bandwidth_limit_kbps`` the family cannot express is refused per value",
     ):
         assert fragment in shaping_doc, fragment
     assert "nearest form" not in shaping_doc
+    by_name = {f.name: (str(f.type), f.default) for f in shaping}
+    assert by_name["priority"] == ("ShapingPriority | None", None)
     assert (
         "A family whose plane requires an allowance on every rule refuses an empty list per value."
         in _doc(OneToOneNatRule)

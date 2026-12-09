@@ -530,24 +530,30 @@ class ShapingRule:
     after the release that deprecates it.
 
     ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
-    DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
+    DSCP marking (``None`` = leave unmarked); ``priority`` and ``priority_level`` set relative
+    scheduling.
     A ``bandwidth_limit_kbps`` the family cannot express is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
 
-    *priority_level* is the device's own priority value on the family's documented scale, which the
-    driver's docstring states. On a read it is set where the family has more levels than the three
-    neutral ones, and ``None`` where its levels are those three; *priority* reads the neutral level
-    the family documents for the value. *priority* has no value for "none documented" and
-    ``ShapingPriority`` no cannot-tell member, so a rule whose device value has no documented
-    neutral level cannot be stated: the read raises naming the rule ("Ambiguous object"), never
-    reporting a picked level. On a write, a given *priority_level* is written as given; it is
-    refused per value (``NotSupportedError``, another family accepting the combination) where the
-    family documents no neutral level for it, or where *priority* is not that level. With ``None``,
-    *priority* is written, and refused per value where the family maps the neutral level to more
-    than one of its values ("Nothing picked"). ``set(get())`` is then exact. *priority_level* is an
-    ``int``, the device's own number; a family whose levels are words, not numbers, refuses a given
-    *priority_level* per value and raises on a read of a rule whose level it cannot state, until a
-    proposal retypes the field to the device's word.
+    *priority* is the neutral level and *priority_level* the device's own priority value on the
+    family's documented scale, which the driver's docstring states. A rule states at least one of
+    them: both ``None`` is malformed (``ValueError``) in every family. Both default to ``None``, so
+    a caller states the one it means.
+
+    On a read, a family whose levels are the three neutral ones reports *priority* and
+    *priority_level* ``None``. A family with more levels reports *priority_level*, and *priority*
+    is the neutral level the family documents for that value, or ``None`` where it documents none:
+    a driver never reports a picked neutral level for a device value ("Nothing derived").
+
+    On a write, a given *priority_level* is written as given, with *priority* ``None`` or the
+    neutral level the family documents for that value. It is refused per value
+    (``NotSupportedError``, another family accepting the combination) where *priority* is any
+    other level, where the value is outside the family's scale, or where the family has no numbered
+    scale. With *priority_level* ``None``, *priority* is written, and refused per value where the
+    family documents no single value for that neutral level ("Nothing picked"). ``set(get())`` is
+    then exact. *priority_level* is an ``int``, the device's own number; a family whose levels are
+    words, not numbers, refuses a given *priority_level* per value and raises on a read of a rule
+    whose level it cannot state, until a proposal retypes the field to the device's word.
 
     Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
     a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
@@ -566,7 +572,7 @@ class ShapingRule:
     value: str | None
     bandwidth_limit_kbps: int | None = None
     dscp_tag: int | None = None
-    priority: ShapingPriority = ShapingPriority.NORMAL
+    priority: ShapingPriority | None = None
     match: TrafficMatch | None = field(default=None, kw_only=True)
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
 
