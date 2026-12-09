@@ -814,7 +814,9 @@ their tags and PR history.
   on a device value with no documented neutral level ("Ambiguous object"); a write writes a
   given `priority_level`, refuses one with no documented neutral level or another `priority`,
   and with `None` refuses a neutral level that maps to several values ("Nothing picked"); a
-  family whose levels are words refuses a given `priority_level`. On a family that holds more
+  family whose levels are words refuses a given `priority_level`. The `ShapingRule.priority`
+  entry below, no proposal, replaces the read's raise and the write's refusal of a
+  `priority_level` with no documented neutral level. On a family that holds more
   than one logging level, a rule with `traffic_logging` `None` and `syslog_enabled=True` is
   refused per value; a family without the security-only setting refuses `SECURITY_EVENTS`. On a
   family with both forms an updated driver writes `RuleAction.DENY` as the discard and
@@ -848,6 +850,207 @@ their tags and PR history.
   sit in the firewall list, the driver leaves out the marked URL rules and adds the refusals.
   Migration: apply the URL members' mark in the four members.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules, the address, prefix, host-name and MAC fields —
+  `docs/archetypes/README.md`, "Driver-facing rules" and "Reads back", effective at once: every
+  driver checks an address, a prefix, a host name and a MAC address in every field, from the
+  call's arguments alone and before any request to the device. Leading or trailing blanks (a
+  *blank* is any character `str.strip()` removes), a control character (Unicode category Cc and
+  U+2028, U+2029, wherever it stands), a prefix with host bits set where a network is meant
+  (`192.0.2.5/24`; a field that is an interface's own address with its length keeps them), an
+  IPv6 zone after `%` that is empty or holds a character other than letters, digits, dots,
+  underscores and hyphens, a host name that is not one or more labels separated by single dots
+  (a label 1 to 63 letters, digits, hyphens and underscores, neither starting nor ending with a
+  hyphen; the name at most 253 characters, no trailing dot), and any other malformed text are a
+  caller error (`ValueError`) in every family, never written as given (a prefix is never written
+  as the network it lies in). A value the device holds with such blanks is device text, not a
+  caller error. A well-formed zone on a field or family that cannot carry one is refused per
+  value. The section said a value a driver does not check is written as given, these fields
+  included. Migration: check the four kinds of field before any request and raise `ValueError`
+  for malformed text. no proposal; PR #122.
+- **behaviour** the driver-facing rule `Reads back`, one standard spelling —
+  `docs/archetypes/README.md`, effective at once: an address or a prefix has one standard
+  spelling, the one Python's `ipaddress` module prints (an IPv4 address in dotted decimal, an
+  IPv6 address in lower case with its longest run of zero groups compressed, RFC 5952, a prefix
+  as an address and its length), and a MAC address six lower-case hexadecimal octets separated
+  by colons. A read reports every address, prefix and MAC address in that spelling, whatever
+  the device prints. A write accepts any valid spelling (where the field is a prefix, an address
+  without a length is the full-length prefix and an IPv4 prefix with a dotted mask,
+  `192.0.2.0/255.255.255.0`, the prefix of that length; a MAC address with hyphens, dotted groups
+  or upper case), compares it with the held value by value and writes the standard one. Host
+  names are compared without regard to case and read as the device holds them; an IPv6 zone is
+  compared as written and read as the device holds it.
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` compares `src_cidr` and
+  `dst_cidr` by value, whatever the spelling, where it compared them as written. Migration:
+  report addresses, prefixes and MAC addresses in the standard spelling, and compare by value
+  on a write. no proposal; PR #122.
+- **behaviour** driver-facing rules, the address family — `docs/archetypes/README.md`,
+  "Driver-facing rules", effective at once: an IPv6 address where the protocol itself carries
+  only IPv4 (a DHCPv4 pool's DNS servers, its gateway, its range) is a caller error
+  (`ValueError`), since no family could accept it; a well-formed address of an address family
+  that this family's form cannot take, and another family's can, is refused per value.
+  Migration: raise `ValueError` for the first and `NotSupportedError` for the second, before
+  any write. no proposal; PR #122.
+- **behaviour** driver-facing rules, the characters of a text argument —
+  `docs/archetypes/README.md`, "Driver-facing rules", effective at once: a control character in
+  any text a caller passes (a name, a description, a comment, a secret) is a caller error in
+  every family, raised from the call's arguments alone and before any request to the device,
+  except in a field whose docstring says it carries several lines. Every other character (a
+  quote, a backslash, a space, `?`, `#`, `;`, `/`) is the caller's to choose: the driver writes
+  the value so that the device holds exactly it, reading back as the same text and taking the
+  same commands as a plain value, or refuses it per value (`NotSupportedError`) naming the
+  value, before any write, where the family's plane has no form that carries the character. A
+  driver never writes a changed or shortened value, and no character of a value ends or alters
+  the command it stands in; a field whose docstring gives its text a narrower form is checked
+  against that form first. Migration: raise `ValueError` for a control character; write every
+  other character exactly, or refuse it per value. no proposal; PR #122.
+- **behaviour** driver-facing rules, an object the read cannot state —
+  `docs/archetypes/README.md`, "Driver-facing rules" and "Ambiguous object", effective at once:
+  text the device holds that the object's own write would refuse (a host name with blanks around
+  it, a prefix with host bits where a network is meant) is neither reported as held nor stripped
+  or normalised: the read of that object fails with the no-acknowledgement error, naming the
+  object and the field, and so does a write that would keep or change it; every other object is
+  read and written as usual, and a read-only operational record reports device text as given.
+  For an "Ambiguous object" that the record cannot state, the read that raises is its own keyed
+  read and a list read that includes it, with the no-acknowledgement error naming the object, in
+  every family. Either object can still be removed by a write that only removes it and names it
+  by its key (its `remove_…` or `delete_…` member, or the clear its member defines); what the
+  driver may remove is unchanged, and a whole-list write that would drop the object only by
+  leaving it out fails as above. Migration: raise the no-acknowledgement error on such an
+  object's reads and writes, and send its keyed removal. no proposal; PR #122.
+- **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
+  `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
+  of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
+  value; a request holding the same entry twice is refused per value, naming it, and nothing is
+  sent. Migration: refuse the repeated entry per value before any request. no proposal; PR #122.
+- **behaviour** driver-facing rules, error text — `docs/archetypes/README.md`, "Error text",
+  effective at once: a caller error names the field by its path in the request
+  (`servers[0].host`), need not show the value and never passes on a library's own message; a
+  per-value refusal names the value it refuses; a device-side error names the object by its key
+  and the field and never quotes a whole line the device holds. No error holds a secret (a
+  password, a key, a community string, a shared secret, the userinfo part of a URL), whichever
+  kind it is and even where it would otherwise name the value. Migration: word the errors so.
+  no proposal; PR #122.
+- **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address
+  lies in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
+  spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts
+  any valid spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone
+  (`255.255.255.0`), a prefix with host bits set, and an `ip_address` that does not lie in
+  `subnet` are caller errors in every family (`ValueError` before any device I/O); a family or
+  interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value (released: the
+  form not stated). Migration: read and write the field as a prefix, and raise `ValueError` for
+  a mask alone; see *Consumer action*. no proposal; design
+  `docs/architecture/l3-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+- **field** `testprotocols.models:ShapingRule.priority` — now `ShapingPriority | None`, default
+  `None` (released: `ShapingPriority`, default `ShapingPriority.NORMAL`). `priority` is the
+  neutral level and `priority_level` the device's own value; a rule states at least one of them,
+  and both `None` is malformed (`ValueError`) in every family. On a read a family with more
+  levels than the three neutral ones reports `priority_level`, and `priority` the neutral level
+  the family documents for that value or `None` where it documents none ("Nothing derived"),
+  where the addendum's text made that read raise. On a write a given `priority_level` is
+  written as given, with `priority` `None` or the neutral level the family documents for it, and
+  is refused per value where `priority` is another level, where the value is outside the
+  family's scale or where the family has no numbered scale; with `priority_level` `None`,
+  `priority` is written, refused per value where the family documents no single value for that
+  level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both
+  are `None`, read `None` where no neutral level is documented; see *Consumer action*. no
+  proposal; design `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta);
+  PR #122.
+- **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
+  release: the device does not state how the connection obtains its address, or states a word
+  this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
+  place ("Nothing picked", "Unrecognised word"). It is a read value: a write may carry it only
+  for a connection that reads `UNKNOWN`, where it leaves the addressing method as the device
+  holds it, so `set(get())` sends nothing for it; on any other connection it is a caller error
+  (`ValueError`). Migration: report `UNKNOWN` for a connection whose addressing method the family
+  does not publish, where `DHCP` was reported, and accept it on a write as stated. no proposal;
+  design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+- **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
+  enum new in this release: a host over a USB link, over a passive optical network interface,
+  and by Thread over IEEE 802.15.4 radio. They are added outside the addendum's P9, whose text
+  admits neither USB nor IEEE 802.15.4 radio. Migration: a driver whose family states one of
+  these media reports its member. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.add_static_route` — a
+  destination with host bits set is malformed (`ValueError`) and never written as the network it
+  lies in ("Reads back"), where the docstring said it may read back network-normalised; a next
+  hop of another address family than the destination (an IPv6 next hop for an IPv4
+  destination, or the reverse) is malformed too (`ValueError`). Migration: raise `ValueError`
+  for both. no proposal; design `docs/architecture/static-routes-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — where
+  the device holds two routes that would share one `(vrf, name)`, the read raises naming it
+  ("Ambiguous object"); adding or removing a route of another name is unaffected,
+  `add_static_route` of that name raises the same way, and `remove_static_route` of that name is
+  sent and removes every route held under it. Migration: raise for the shared name, and remove
+  every route under it. no proposal; design `docs/architecture/static-routes-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
+  description or comment field and a held route's field is empty, the read reports the route's
+  destination prefix as its name, and a write of that name leaves the field empty: the prefix is
+  never written into the field. Migration: read and write an empty field so. no proposal;
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+- **model** `testprotocols.models:DhcpOption` — *code* is 1 to 254 (a DHCPv4 option code is one
+  byte; 0 is padding and 255 ends the options): another code is a caller error (`ValueError`
+  before any device I/O), and a code in the range that the family's server sets itself or cannot
+  serve is refused per value. An option is identified by *code* within its list: the same code
+  twice in one request is refused per value, naming the code, and nothing is sent. Where the
+  carrying record has the field, the subnet mask (1), the default gateway (3), the DNS servers
+  (6) and the lease time (51) are written through it, and such a code in the list is a caller
+  error (`ValueError` before any device I/O); a read reports what the device holds under such a
+  code through the field and never in the list as well, and fails where the device holds both
+  and they differ ("Ambiguous object"). A code the record has no field for is an option like any
+  other. Migration: apply the range, the key and the field-owned codes. no proposal; design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.switch_vlans:SwitchVlans.delete_vlan` — a VLAN that
+  something on the device still names is not deleted: where a port (as its access VLAN, its
+  native VLAN, or in an allowed list that states it), a routed interface of the VLAN, or a
+  binding on the VLAN names *vlan_id*, the delete is refused per value (`NotSupportedError`
+  naming the VLAN and the first such referrer), from the driver's own read before any write; a
+  trunk with no allowed list names no VLAN and blocks no delete. Migration: read the referrers
+  and refuse such a delete. no proposal; design `docs/architecture/l2-switch-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.access_lists:AccessLists.set_acl` — a list another binding
+  also names is not rewritten in place, since the write would change what that binding filters:
+  the driver gives *binding* a list of its own where the family can, and otherwise refuses the
+  write per value, naming the other bindings ("Per-value refusal"); the deprecated `SwitchAcl`
+  keeps its released behaviour for its period. Migration: write a list of the binding's own, or
+  refuse. no proposal; design `docs/architecture/managed-router-protocol-design.md` (2026-12-09
+  delta); PR #122.
+- **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
+  external port and protocol that a held mapping already owns is refused per value, naming the
+  held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
+  is written on its port ("Per-value refusal"). Migration: refuse such a mapping before any
+  write. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09
+  delta); PR #122.
+- **model** `testprotocols.models:OneToManyNatRule` — a rule with no forwards is written where
+  the family holds the rule as an object of its own; where the rule exists on the device only
+  through its forwards, a rule with none cannot read back and is refused per value ("Reads
+  back"). Migration: refuse such a rule there. no proposal; design
+  `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.wifi_bss:WifiBss.create_bss`, `set_security` — a
+  *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters
+  (IEEE 802.11), and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits, the raw
+  key; any other text is a caller error in every family (`ValueError` before any device I/O),
+  never sent, truncated or padded, and the error names the parameter and never holds the
+  passphrase. With any other mode *passphrase* is not used and not checked. Migration: check the
+  passphrase so before any I/O. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` —
+  *address* is an IP address or a host name ("Reads back"), and malformed text is a
+  `ValueError`; a family whose device form takes only an IP address refuses a host name per
+  value (`NotSupportedError`) before any write; `update_server` takes *address* as
+  `add_server` does. Migration: check *address* and refuse a host name where the family takes only an IP address.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta);
+  PR #122.
+- **models** `testprotocols.models:NtpServer`, `SyslogServer` — each states its key ("Matched by
+  key"): an NTP server is identified by *host*, and a syslog destination by *host* and *port*,
+  the host an address compared by value or a name compared without regard to case. One NTP host
+  twice in a request is refused per value, whatever *prefer* says, and another *prefer* on a
+  held host edits that entry; one host on two ports is two syslog destinations, a family that
+  holds one destination per host refuses the second per value, the same host and port twice in
+  a request is refused per value whatever *roles* say, and other *roles* on a held host and port
+  edit that entry. Migration: pair and refuse by that key. no proposal; design
+  `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
 
 #### Added
 
@@ -938,7 +1141,8 @@ their tags and PR history.
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
   never raises for it and never reports it as another status. `HostAttachment` is `ETHERNET`,
   `WIFI`, `POWERLINE` (over the mains wiring), `MOCA` (over coaxial cable), `HPNA` and `G_HN`
-  (each by its home-wiring standard, which wiring not stated), `OTHER` (the gateway states, in a
+  (each by its home-wiring standard, which wiring not stated), `USB`, `XPON` and `THREAD` (see
+  *Breaking for driver authors*), `OTHER` (the gateway states, in a
   word the driver recognises, that the host is on a medium outside the list it can name; never a
   device word the enum lacks) and `UNKNOWN`, a medium word the driver does not recognise and
   nothing else; a medium a reviewed family documents is a member of its own, and
@@ -2569,6 +2773,47 @@ their tags and PR history.
   driver wrote as exemptions of a wider scope, which the new read raises on, is rewritten
   through the URL pair after upgrading (`set_url_patterns` with the patterns as `ALLOW`).
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules, the text a caller passes — `docs/archetypes/README.md`,
+  "Driver-facing rules", "Reads back" and "Matched by key": a caller handles `ValueError`, in
+  every family and before any request, for an address, prefix, host name or MAC address with
+  leading or trailing blanks, a control character, host bits where a network is meant, a
+  malformed IPv6 zone or host name, or other malformed text; for an IPv6 address where the
+  protocol carries only IPv4; and for a control character in any text argument outside a field
+  whose docstring says it carries several lines. It handles `NotSupportedError` for an address
+  of a family the device's form cannot take, a zone the field or family cannot carry, a
+  character the family's plane has no form for, and the same entry twice in a list with no
+  stated key. A read reports addresses, prefixes and MAC addresses in the standard spelling, so
+  a test compares them by value, not as the text it wrote; the read of an object whose held text
+  its own write would refuse raises the no-acknowledgement error, and the object can still be
+  removed by its key. no proposal; PR #122.
+- **field** `testprotocols.models:RoutedInterface.subnet` — a caller passes the network as a
+  prefix (`192.0.2.0/24`, or the address with a dotted mask), where a mask alone raises
+  `ValueError`, and a reader reads a prefix. no proposal; PR #122.
+- **field** `testprotocols.models:ShapingRule.priority` — a caller that relied on the default
+  `ShapingPriority.NORMAL` passes it; a rule with neither `priority` nor `priority_level` raises
+  `ValueError`; a reader handles `priority` `None`, a device level with no documented neutral
+  level, where that read raised. no proposal; PR #122.
+- **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
+  `THREAD` — a reader that matches either enum exhaustively handles the new members, which a
+  type checker reports as unhandled; a connection whose addressing method the family does not
+  publish reads `WanMode.UNKNOWN`, where it read `DHCP`, and a write of `UNKNOWN` is accepted
+  only for a connection that reads it. no proposal; PR #122.
+- **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
+  `SyslogServer`, `OneToManyNatRule`,
+  `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,
+  `testprotocols.switch_vlans:SwitchVlans.delete_vlan`,
+  `testprotocols.access_lists:AccessLists.set_acl`,
+  `testprotocols.firewall:Firewall.add_port_mapping`,
+  `testprotocols.wifi_bss:WifiBss.create_bss`, `set_security`,
+  `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a caller handles
+  `ValueError` for a DHCP option code outside 1 to 254 or one a field of the record states, a
+  static-route destination with host bits or a next hop of the other address family, a
+  passphrase outside the stated format, and malformed server address text; and
+  `NotSupportedError` for a DHCP option code twice, an NTP host or syslog host and port twice, a
+  NAT rule with no forwards where it cannot read back, a VLAN something still names, a shared
+  access list the family cannot split, a held external port under a new name, and a host name
+  where the family takes only an IP address. `list_static_routes` raises where the device holds
+  two routes under one `(vrf, name)`. no proposal; PR #122.
 
 ### testoperations
 
