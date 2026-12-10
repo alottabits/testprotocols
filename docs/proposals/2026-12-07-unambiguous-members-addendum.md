@@ -3654,7 +3654,7 @@ None.
 ## Design delta (2026-12-09)
 
 P9, `HostAttachment`. The `feat:` PR adds `USB`, `XPON` and `THREAD` beside the members P9
-admits, by the maintainer's decision of 2026-12-09 outside P9's text, which admits neither USB
+admits, by the maintainer's decision of 2026-12-08 outside P9's text, which admits neither USB
 nor IEEE 802.15.4 radio as a host medium. The CPE-gateway design's delta of 2026-12-09
 (`docs/architecture/cpe-gateway-protocol-design.md`, "2026-12-09 — delta: the WAN addressing
 method not stated, three more attachment media, a held port mapping, the passphrase format")
