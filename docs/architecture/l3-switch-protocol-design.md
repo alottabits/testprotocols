@@ -976,8 +976,9 @@ check (an origin found with no member reads
 access-list rules (`SwitchAclRule`) as the L2 delta states.
 
 **2026-12-09 — the routed interface's subnet is a prefix.** The `feat:` PR of the
-unambiguous-members proposals states the form of `RoutedInterface.subnet`, which the record above
-leaves unstated and no proposal item records; the record and its deltas stand as written.
+unambiguous-members proposals states the form of `RoutedInterface.subnet`, which this record
+leaves unstated (the managed-router design recorded it as a dotted mask on its eight families)
+and no proposal item records; the record and its deltas stand as written.
 `subnet` is the network the interface address lies in, as a prefix (`192.0.2.0/24`;
 `192.0.2.1/32` for a host address), read in the standard spelling in every family
 (`docs/archetypes/README.md`, "Reads back"); `RoutedInterfaces.set_interface` accepts any valid
