@@ -998,10 +998,13 @@ their tags and PR history.
   PR #122. *Temporary row: the release PR removes it.*
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
   enum new in this release: a host over a USB link, over a passive optical network interface,
-  and by Thread over IEEE 802.15.4 radio. They are added outside the addendum's P9, whose text
-  admits neither USB nor IEEE 802.15.4 radio. No released version carries the earlier shape, so
-  a consumer of a released version has nothing to do. Migration: a driver whose family states one
-  of these media reports its member. no proposal; design
+  and by Thread over IEEE 802.15.4 radio. They are added by the maintainer's decision of
+  2026-12-09, outside the addendum's P9, whose text admits neither USB nor IEEE 802.15.4 radio;
+  the source is the standard device data model, whose layer-1 interface tables for USB, xPON and
+  Thread a host's layer-1 interface reference can name (the design's 2026-12-09 delta; the
+  addendum's Design delta (2026-12-09) points to it). No released version carries the earlier
+  shape, so a consumer of a released version has nothing to do. Migration: a driver whose family
+  states one of these media reports its member. no proposal; design
   `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122. *Temporary
   row: the release PR removes it.*
 - **protocol member** `testprotocols.static_routes:StaticRoutes.add_static_route` — a

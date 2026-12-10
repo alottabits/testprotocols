@@ -3201,8 +3201,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   "the handle `wan_admin` also takes as its label" of §6's
   `WanConnectionConfig.name` line ("The WAN connection"), are superseded:
   `wan_admin` takes the name as the uplink. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
-  `HPNA`, `G_HN`, `USB`, `XPON`, `THREAD`, `OTHER` and `UNKNOWN`, a member for every medium a
-  reviewed source is recorded documenting; `OTHER` is the gateway stating
+  `HPNA`, `G_HN`, `OTHER` and `UNKNOWN`, a member for every medium a
+  reviewed source is recorded documenting (`USB`, `XPON` and `THREAD` are
+  added by the delta of 2026-12-09 below); `OTHER` is the gateway stating
   that the host is on a medium outside the list it can name, a closed
   remaining case, and `UNKNOWN` a word the driver does not recognise.
   `LanHost.attachment` `None` is stated per host: the gateway does not
@@ -3226,9 +3227,15 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   family publishes no addressing method, reads `UNKNOWN` where it read
   `DHCP`. `HostAttachment` gains `USB` (over a USB link), `XPON` (over a
   passive optical network interface) and `THREAD` (by Thread, over IEEE
-  802.15.4 radio). They are added outside the addendum's P9, whose text
-  admits neither USB nor IEEE 802.15.4 radio as a host medium; the P9 line
-  of the 2026-12-07 delta above lists them with the P9 members.
+  802.15.4 radio). They are added by the maintainer's decision of
+  2026-12-09, outside the addendum's P9, whose text admits neither USB nor
+  IEEE 802.15.4 radio as a host medium. The source is the Broadband Forum
+  TR-181 device data model: it defines the layer-1 interface tables
+  `Device.USB.`, `Device.XPON.` and `Device.Thread.` that a host's layer-1
+  interface reference can name (USB interfaces carrying Ethernet frames, an
+  optical network unit's interfaces, an IEEE 802.15.4 radio). It documents
+  tables a host's layer-1 reference can name, not an enumerated host-medium
+  word.
   `Firewall.add_port_mapping` refuses per value, naming the held mapping, a
   new name on an external port and protocol a held mapping already owns:
   the held mapping is never overwritten and no second mapping is written on

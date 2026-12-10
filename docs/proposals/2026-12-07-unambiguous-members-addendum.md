@@ -3650,3 +3650,12 @@ None.
 ### Notes
 - **N1 (P4).** The P4 data-policy row of "Vendor facts to confirm" (`:3223`) still gives its interim as "`UplinkClass` and `DEVICE_CHOICE` refused per value". Affected (`:841`) and Device checks 3 (`:3172`–`:3174`) now refuse a named uplink as well. The row cites Device checks 3, so the body is not wrong. Still, read alone, the row suggests a named exit is written there. Adding "and a named uplink; no new exclusion written" would align it.
 - **N2.** In "Vendor facts to confirm", the new P7 row sits between P4 rows (a P4 row follows the two P7 rows at `:3226`). Grouping the rows by item would make the table easier to scan.
+
+## Design delta (2026-12-09)
+
+P9, `HostAttachment`. The `feat:` PR adds `USB`, `XPON` and `THREAD` beside the members P9
+admits, by the maintainer's decision of 2026-12-09 outside P9's text, which admits neither USB
+nor IEEE 802.15.4 radio as a host medium. The CPE-gateway design's delta of 2026-12-09
+(`docs/architecture/cpe-gateway-protocol-design.md`, "2026-12-09 — delta: the WAN addressing
+method not stated, three more attachment media, a held port mapping, the passphrase format")
+records them and names their source.
