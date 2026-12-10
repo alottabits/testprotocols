@@ -1627,7 +1627,8 @@ their tags and PR history.
   reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
   with no reason implied (`state` says which), `None` where no role is known: the family
   publishes none, or the driver does not recognise the uplink's status word (the `state`
-  beside it reads `UNKNOWN`). `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is
+  beside it reads `UNKNOWN`); `None` never counts as either role, carrying traffic or not.
+  `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is
   set with `state`, per record; a driver never derives the state from another basis.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
