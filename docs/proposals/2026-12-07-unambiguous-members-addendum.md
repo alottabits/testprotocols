@@ -3659,3 +3659,9 @@ nor IEEE 802.15.4 radio as a host medium. The CPE-gateway design's delta of 2026
 (`docs/architecture/cpe-gateway-protocol-design.md`, "2026-12-09 — delta: the WAN addressing
 method not stated, three more attachment media, a held port mapping, the passphrase format")
 records them and names their source.
+
+P11, `ShapingRule.priority` (*added 2026-12-10*). The read P11 made raise for a device level
+with no documented neutral level now reports `priority` `None` beside `priority_level`, by the
+maintainer's decision of 2026-12-09: the SD-WAN appliance design's delta of 2026-12-09
+(`docs/architecture/sdwan-appliance-protocol-design.md`, "2026-12-09 — the shaping priority
+optional, a NAT rule with no forwards, the syslog key") records it.
