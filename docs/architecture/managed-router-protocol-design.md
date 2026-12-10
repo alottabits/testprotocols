@@ -6357,7 +6357,12 @@ rows M44 and M50 land.
   The per-family `RoutedInterfaces` lines above are superseded, as of this
   delta, where they say the field reads back dotted: the device may hold a
   dotted mask, and the field reads back as a prefix on every family (the
-  L3 switch design's delta of the same day). `DhcpOption`
+  L3 switch design's delta of the same day). The stated form takes effect
+  in this release without a deprecation period, by the maintainer's
+  decision, since two forms could not coexist with one meaning; this is a
+  maintainer departure outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period
+  exception", the paragraph of 2026-12-10). `DhcpOption`
   (§9, "DHCP option values"): *code* is 1 to 254, another code a caller
   error; an option is identified by *code* within its list, the same code
   twice refused per value; where the carrying record has the field, the

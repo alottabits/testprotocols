@@ -763,7 +763,11 @@ no documented neutral level that the `ShapingRule` docstring stated under P11. A
 holds with no priority reads `NORMAL` with `priority_level` `None`, the device's default
 scheduling being `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a
 family or rule sends no priority command, and a family whose rules hold no priority reads
-`NORMAL` and refuses every other level, and any `priority_level`, per value.
+`NORMAL` and refuses every other level, and any `priority_level`, per value. The released
+type and default change in this release without a deprecation period, by the maintainer's
+decision, since two forms could not coexist with one meaning; this is a maintainer departure
+outside the no-period exception (`docs/architecture/precise-types-design.md`, "The no-period
+exception", the paragraph of 2026-12-10).
 `OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
 object of its own, and refused per value where the rule exists on the device only through its
 forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and

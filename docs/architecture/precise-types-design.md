@@ -119,6 +119,20 @@ their drivers filled a constant or a different quantity. A twin field would leav
 `bool` required and still unfillable. `None` is "the family has no such setting", never a
 constant.
 
+*Added 2026-12-10.* The three instances are not the whole record of released fields changed
+at once. Two more change in this release without a deprecation period, outside this
+exception: they are maintainer departures from the rule on released defaults and deprecation
+periods (`docs/proposals/README.md`, the placement ladder), not further instances of it.
+`ShapingRule.priority` is widened from `ShapingPriority`, default `ShapingPriority.NORMAL`, to
+`ShapingPriority | None`, default `None`. `RoutedInterface.subnet` has its form stated (the
+network as a prefix), so that a mask alone is now a `ValueError`. The maintainer's decision
+of 2026-12-10 keeps both as stated Breaking changes, each departing from the written rule on
+released defaults and the deprecation period by maintainer decision, since two forms could
+not coexist with one meaning. The changes are recorded in the 2026-12-09 deltas of
+`sdwan-appliance-protocol-design.md`, `l3-switch-protocol-design.md` and
+`managed-router-protocol-design.md`, and in their *Breaking for driver authors* rows of
+`CHANGELOG.md`.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of

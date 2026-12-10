@@ -982,7 +982,9 @@ their tags and PR history.
   period, a departure from the rule on released defaults and deprecation periods
   (`docs/proposals/README.md`, the placement ladder) that the maintainer decided for these two
   fields, `RoutedInterface.subnet` and `ShapingRule.priority`, since two forms could not coexist
-  with one meaning. no proposal; design `docs/architecture/l3-switch-protocol-design.md`
+  with one meaning, recorded outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+  2026-12-10). no proposal; design `docs/architecture/l3-switch-protocol-design.md`
   (2026-12-09 delta); PR #122.
 - **field** `testprotocols.models:ShapingRule.priority` — now `ShapingPriority | None`, default
   `None` (released: `ShapingPriority`, default `ShapingPriority.NORMAL`). `priority` is the
@@ -1006,8 +1008,10 @@ their tags and PR history.
   effect in this release without a deprecation period, a departure from the rule on released
   defaults and deprecation periods (`docs/proposals/README.md`, the placement ladder) that the
   maintainer decided for these two fields, `RoutedInterface.subnet` and `ShapingRule.priority`,
-  since two forms could not coexist with one meaning. no proposal; design
-  `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta); PR #122.
+  since two forms could not coexist with one meaning, recorded outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+  2026-12-10). no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
+  (2026-12-09 delta); PR #122.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
   this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
