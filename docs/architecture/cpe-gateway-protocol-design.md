@@ -3238,7 +3238,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   interface reference can name (USB interfaces carrying Ethernet frames, an
   optical network unit's interfaces, an IEEE 802.15.4 radio). It documents
   tables a host's layer-1 reference can name, not an enumerated host-medium
-  word.
+  word; the reference is the parameter
+  `Device.Hosts.Host.{i}.Layer1Interface` of the TR-181 Device:2 data
+  model.
   `Firewall.add_port_mapping` refuses per value, naming the held mapping, a
   new name on an external port and protocol a held mapping already owns:
   the held mapping is never overwritten and no second mapping is written on
