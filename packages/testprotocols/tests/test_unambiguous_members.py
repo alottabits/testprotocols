@@ -3155,6 +3155,9 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         "It applies to the key alone: a name that is not the key (a description, a label) is a"
         " selector, and a removal by such a name that two held objects answer to stays under"
         ' "Nothing picked", refused per value and nothing removed.',
+        "A removal by key that removes some of the objects and not all (one is referenced"
+        " elsewhere and is not removed, or the device rejects a step) raises naming the step"
+        ' ("Write outcome"); the driver puts nothing back',
         'A selector two held objects answer to is refused (proposal question 12, "Identity"),'
         " except by a removal by key, which removes every object held under the key and so"
         " picks none",

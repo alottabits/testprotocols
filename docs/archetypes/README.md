@@ -381,7 +381,11 @@ objects. This holds for every removal by key, whether or not the read of
 those objects fails. It applies to the key alone: a name that is not the
 key (a description, a label) is a selector, and a removal by such a name
 that two held objects answer to stays under "Nothing picked", refused per
-value and nothing removed.
+value and nothing removed. A removal by key that removes some of the
+objects and not all (one is referenced elsewhere and is not removed, or the
+device rejects a step) raises naming the step ("Write outcome"); the driver
+puts nothing back, so the state is the as-found objects where the family
+commits atomically, otherwise the removals applied before that step.
 
 **Error text.** A caller error names the field by its path in the request
 (`servers[0].host`); it need not show the value, and it never passes on a

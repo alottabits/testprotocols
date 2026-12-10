@@ -950,10 +950,11 @@ their tags and PR history.
   nothing is picked, since the caller asked for the key to be gone. This applies to the key
   alone: a removal by a name that is not the key (a description, a label) that two held objects
   answer to stays under "Nothing picked", and "Nothing picked" keeps refusing every other
-  selector two held objects answer to (the section did not state which
-  read fails, nor the removal). Migration: raise the no-acknowledgement error on such an
-  object's reads and writes, and send its keyed removal, removing every object held under the
-  key. no proposal; PR #122.
+  selector two held objects answer to. A removal by key that removes some of the objects and not
+  all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
+  not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
+  such an object's reads and writes, and send its keyed removal, removing every object held under
+  the key. no proposal; PR #122.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
   of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
