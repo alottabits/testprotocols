@@ -2961,8 +2961,14 @@ their tags and PR history.
   `traffic_logging` both given raise `ValueError`. After the period `traffic_logging` and
   `action` are required. Migration: none.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
-- **operation** `testoperations.segmentation:SpokeCandidate.model` (read-only during the period)
-  and the constructor keyword `model`; `select_roles(source_model=)`.
+- **field and parameters** `testoperations.segmentation:SpokeCandidate.model` (read-only during
+  the period), the constructor keyword `model`, and `select_roles(source_model=)` — `model` is
+  the spoke's appliance model: during the period a read-only property returning the released
+  field `mx_model`. The constructor takes `model` or the released keyword `mx_model`, exactly
+  one (`ValueError` otherwise); `select_roles` takes `source_model`, in the released
+  parameter's position, or the released keyword `source_mx_model`, exactly one (`ValueError`
+  otherwise). A positional call is unchanged. Migration: pass `model=` and `source_model=` by
+  keyword, and read `.model`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Changed
