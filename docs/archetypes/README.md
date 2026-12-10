@@ -502,7 +502,8 @@ Design delta (2026-12-03) (e) measured.
   compared by value: a request holding the same entry twice is refused
   per value, naming it, and nothing is sent.
 - **Ambiguous object.** One object the record cannot state fails a read
-  only where nothing true can be reported for it. Where the record can say "not known" for the ambiguous
+  only where nothing true can be reported for it. Where the record can
+  say "not known" for the ambiguous
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
   is reported with that value: `NatRules.get_uplink_translation` lists an
   uplink whose state is `UNKNOWN` or `None`. Only where the object's key

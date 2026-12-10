@@ -1725,7 +1725,8 @@ def test_addendum_p5_uplink_reads_under_ambiguous_object() -> None:
         ), doc
         assert (
             "where the ambiguous part is *transport*, an address field or the uplink's name,"
-            " the read raises (``NotSupportedError``, naming the uplink)" in doc
+            " the read raises (``NotSupportedError``, naming the uplink by the device's own"
+            " identifier)" in doc
         ), doc
         assert "an ambiguous uplink is reported or named in a raise, never left out" in doc
     assert (

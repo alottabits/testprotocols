@@ -786,8 +786,8 @@ class UplinkStatus:
     publishes it. *transport* ``None`` means "it has none" and the address fields' empty values
     mean "not reported", so neither says "not known": where the ambiguous part is *transport*,
     an address field or the uplink's name, the read raises (``NotSupportedError``, naming the
-    uplink). The uplink reads name no uplink they leave out, so an ambiguous uplink is
-    reported or named in a raise, never left out.
+    uplink by the device's own identifier). The uplink reads name no uplink they leave out, so
+    an ambiguous uplink is reported or named in a raise, never left out.
 
     *name* is the uplink name (``testprotocols.wan_uplinks``). *transport* is the family's
     transport label or colour, ``None`` where it has none; it is readable, never a key: two

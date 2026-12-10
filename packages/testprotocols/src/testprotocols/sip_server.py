@@ -106,7 +106,8 @@ class SipServer(Protocol):
         """Remove a device registration: this member removes the registration of the device
         under the address of record *aor*: every contact registered for that address of
         record, the account left in place; one contact of several is not a selector this
-        member has. It raises ``KeyError`` where none answers.
+        member has. It raises ``KeyError`` where none answers. *aor* is written
+        ``user@domain``, without the ``sip:`` scheme, the domain as ``aor_domain`` gives it.
 
         A family that holds no administrative removal of an inbound registration refuses the
         member (``NotSupportedError``, citing its source): on the recorded voice families the

@@ -69,7 +69,9 @@ class SwitchQos(Protocol):
         ports means the rules take effect on the ports named and on no other. An empty port
         list with a non-empty rule list is a ``ValueError``, and a port the switch does not
         have a ``KeyError``, both before any write. ``set_rules([], ...)`` is accepted with any
-        scope, ``[]`` included: with no rules there is nothing to take effect. Paired reads
+        scope, ``[]`` included: with no rules there is nothing to take effect. The scope of an
+        empty rule list is not held: ``get_rule_ports`` then reads ``[]`` whatever scope was
+        passed, the one stated exception to "Reads back". Paired reads
         ``get_rules`` and ``get_rule_ports``.
 
         A family that attaches the rules switch-wide only refuses a port list per value

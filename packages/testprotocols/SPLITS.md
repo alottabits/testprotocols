@@ -601,7 +601,9 @@ per remote device, and the reference drivers of 8 of the 13 families that carrie
 into the per-uplink one, which "Nothing derived" (`docs/archetypes/README.md`) forbids; "products report it as a windowed aggregate" holds
 only for the families that publish a per-uplink figure. The split from
 `Router.get_wan_path_metrics` stands, and `timespan_s` keeps its meaning
-(`docs/proposals/2026-12-05-unambiguous-members.md`, P11).
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P11). *Update, addendum P1 and P2:*
+the key is `(kind, name, uplink, remote_device, remote_transport)` and the read reports at
+one grain per family, a part the figures are not attributed to being `None`.
 
 ---
 

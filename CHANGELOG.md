@@ -338,9 +338,9 @@ their tags and PR history.
   itself reading both directions `None`. A record with one direction `None` is refused per
   value until a device shows the family accepts it. A value given is positive: zero or a
   negative value is a caller error (`ValueError`), raised before any device I/O. Migration: a
-  driver whose setting is a declared capacity implements the pair on it, with the tag its family's source supports;
-  every other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in
-  each.
+  driver whose setting is a declared capacity implements the pair on it, with the tag its
+  family's source supports; every other driver adds the stub
+  `raise NotSupportedError("declared uplink capacity")` in each.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
@@ -425,8 +425,10 @@ their tags and PR history.
   scope together: `PortScope.ALL` is every port of this switch, a port list the ports named and
   no other; an empty port list with a non-empty rule list is a `ValueError`, a port the switch
   does not have a `KeyError`, both before any write; `set_rules([], ...)` is accepted with any
-  scope. `get_rule_ports() -> PortScope | list[str]` returns the scope, `[]` when no rules are
-  held, and `set_rules(get_rules(), get_rule_ports())` always sends a call the member accepts.
+  scope, which is not held: `get_rule_ports` then reads `[]` whatever scope was passed, the one
+  stated exception to "Reads back". `get_rule_ports() -> PortScope | list[str]` returns the
+  scope, `[]` when no rules are held, and `set_rules(get_rules(), get_rule_ports())` always
+  sends a call the member accepts.
   Old shape: the rules applied where the family's convention put them (switch-wide, on every
   switch of a shared network object, on the ports trusting DSCP, or nowhere until a binding
   named them), and `get_rules` read them back on all four; new shape: the caller names the scope
@@ -670,8 +672,9 @@ their tags and PR history.
   naming an uplink ambiguous in another field, never leaves an ambiguous uplink out, and
   implements `set_default_uplink(None)` as a no-op where its family holds no designation.
   The signatures are unchanged. Migration: map disagreeing indicators to `UNKNOWN` with the
-  basis they share, raise `NotSupportedError` naming the uplink for any other ambiguity, and
-  on a family without a designation read `""`, accept `None` and refuse a name per value.
+  basis they share, raise `NotSupportedError` naming the uplink by the device's own identifier
+  for any other ambiguity, and on a family without a designation read `""`, accept `None` and
+  refuse a name per value.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **protocol member** `testprotocols.router:Router.get_active_wan_interface` — deprecated, with
   its period behaviour on every family, effective at once: one uplink carrying traffic, its
@@ -741,7 +744,8 @@ their tags and PR history.
 - **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
   `remove_endpoint` — a user account and a device registration are removed by two members.
   `remove_registration(aor)` is a new mandatory member: it removes every contact registered for
-  the address of record *aor*, the account left in place, and raises `KeyError` where none
+  the address of record *aor* (written `user@domain`, without the `sip:` scheme, the domain as
+  `aor_domain` gives it), the account left in place, and raises `KeyError` where none
   answers; a family that holds no administrative removal of an inbound registration refuses it
   (`NotSupportedError`, citing its source): implemented on the proxy/registrar family, refused
   with its source on the PBX family, the confirming read `get_online_users` on both.
@@ -815,13 +819,8 @@ their tags and PR history.
   on a plane with no switch-wide form are refused per value, where a driver supplied, dropped,
   rounded or applied them per VLAN; a family whose logging is set per list writes a request
   whose rules agree as the list's setting and refuses one whose rules differ. The shaping
-  priority: a read sets `priority_level` where the family has more than three levels and raises
-  on a device value with no documented neutral level ("Ambiguous object"); a write writes a
-  given `priority_level`, refuses one with no documented neutral level or another `priority`,
-  and with `None` refuses a neutral level that maps to several values ("Nothing picked"); a
-  family whose levels are words refuses a given `priority_level`. The `ShapingRule.priority`
-  entry below, no proposal, replaces the read's raise and the write's refusal of a
-  `priority_level` with no documented neutral level. On a family that holds more
+  priority: a read sets `priority_level` where the family has more than three levels; the rest
+  of the priority rule is the `ShapingRule.priority` entry below. On a family that holds more
   than one logging level, a rule with `traffic_logging` `None` and `syslog_enabled=True` is
   refused per value; a family without the security-only setting refuses `SECURITY_EVENTS`. On a
   family with both forms an updated driver writes `RuleAction.DENY` as the discard and
@@ -1704,7 +1703,9 @@ their tags and PR history.
 - **protocol member** `testprotocols.sip_server:SipServer.remove_registration(aor)` — removes the
   registration of the device under the address of record *aor*: every contact registered for it,
   the account left in place; one contact of several is not a selector it has; `KeyError` where
-  none answers; confirmed by `get_online_users`. Migration: see *Breaking for driver authors*.
+  none answers; *aor* written `user@domain`, without the `sip:` scheme, the domain as
+  `aor_domain` gives it; confirmed by `get_online_users`. Migration: see *Breaking for driver
+  authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **enum members** `testprotocols.models:RuleAction.REJECT`, `MalwareMode.DETECTION` —
   `"reject"`: the rule discards the traffic and is itself configured to answer the sender, with
@@ -2433,8 +2434,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 - **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — deprecated.
-  Replacement: `get_vpn_session_metrics` (per session, on the peer record's key; the caller
-  selects by key). During the period the member is implemented only where the device itself
+  Replacement: `get_vpn_session_metrics` (at the family's grain, on the peer record's key; the
+  caller selects by key). During the period the member is implemented only where the device itself
   publishes a figure per local uplink; a driver that would have to combine sessions refuses it.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
@@ -2825,9 +2826,10 @@ their tags and PR history.
   level, where the released field was never `None`. no proposal; PR #122.
 - **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
   `THREAD` — only for a test written against `main` since PR #101: a reader that matches either
-  enum exhaustively handles the new members, which a type checker reports as unhandled; a connection whose addressing method the family does not
-  publish reads `WanMode.UNKNOWN`, where it read `DHCP`, and a write of `UNKNOWN` is accepted
-  only for a connection that reads it. no proposal; PR #122.
+  enum exhaustively handles the new members, which a type checker reports as unhandled; a
+  connection whose addressing method the family does not publish reads `WanMode.UNKNOWN`,
+  where it read `DHCP`, and a write of `UNKNOWN` is accepted only for a connection that reads
+  it. no proposal; PR #122.
 - **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
   `SyslogServer`, `OneToManyNatRule`, `StaticRoute.name`,
   `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,

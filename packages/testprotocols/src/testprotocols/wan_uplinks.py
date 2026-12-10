@@ -43,8 +43,9 @@ class WanUplinks(Protocol):
         ``UNKNOWN``, and *carrying_traffic* as the family publishes it (two of the product's
         own indicators for the uplink that disagree are such a state); where the ambiguous
         part is *transport*, an address field or the uplink's name, the read raises
-        (``NotSupportedError``, naming the uplink). It names no uplink it leaves out, so an
-        ambiguous uplink is reported or named in a raise, never left out.
+        (``NotSupportedError``, naming the uplink by the device's own identifier). It names no
+        uplink it leaves out, so an ambiguous uplink is reported or named in a raise, never left
+        out.
         """
         ...
 

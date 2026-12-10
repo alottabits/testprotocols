@@ -238,9 +238,10 @@ class HostAttachment(StrEnum):
     word"). ``OTHER``: the gateway states, in a word the driver recognises, that the host is on
     a medium outside the list it can name, a closed remaining case (``docs/proposals/README.md``,
     question 12, *Values carry their meaning*); it is never used for a device word the enum
-    lacks, which gets its own member by a later proposal, or reads ``UNKNOWN`` until then.
-    ``None`` on ``LanHost.attachment`` has one meaning, at the grain of the host: the gateway
-    does not state how this host attaches.
+    lacks, which gets its own member by a later proposal; until then the driver's mapping does
+    not hold the word, so it reads ``UNKNOWN``, listed with the driver as a check (as
+    ``RouteOrigin`` states it). ``None`` on ``LanHost.attachment`` has one meaning, at the
+    grain of the host: the gateway does not state how this host attaches.
     """
 
     ETHERNET = "ethernet"
