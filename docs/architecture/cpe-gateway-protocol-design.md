@@ -3217,9 +3217,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   attachment media, a held port mapping, the passphrase format.** The
   `feat:` PR of the unambiguous-members proposals (PR #122) adds these
   sentences, which no proposal item records, by the maintainer's decisions
-  of 2026-12-08 (the addressing method, the held port mapping and the
-  passphrase format) and of 2026-12-10 (the media's source), the three
-  media by the decision dated below; the records above stand as written.
+  of 2026-12-08 (the addressing method, the three media, the held port
+  mapping and the passphrase format) and of 2026-12-10 (the media's
+  source); the records above stand as written.
   `WanMode.UNKNOWN`: the device does not state how the connection obtains
   its address, or states a word with no member; a driver reports it and
   never picks `DHCP` or `STATIC` in its place ("Nothing picked",
@@ -3231,7 +3231,7 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `DHCP`. `HostAttachment` gains `USB` (over a USB link), `XPON` (over a
   passive optical network interface) and `THREAD` (by Thread, over IEEE
   802.15.4 radio). They are added by the maintainer's decision of
-  2026-12-09, outside the addendum's P9, whose text admits neither USB nor
+  2026-12-08, outside the addendum's P9, whose text admits neither USB nor
   IEEE 802.15.4 radio as a host medium. The source is the Broadband Forum
   TR-181 device data model: it defines the layer-1 interface tables
   `Device.USB.`, `Device.XPON.` and `Device.Thread.` that a host's layer-1
