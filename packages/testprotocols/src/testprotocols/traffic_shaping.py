@@ -47,7 +47,8 @@ class TrafficShaping(Protocol):
 
         *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before
         any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
-        driver removes that direction's limit and never writes a zero rate.
+        driver removes that direction's limit and never writes a zero rate. An *uplink* the
+        device does not hold raises ``KeyError``, from the driver's own read before any write.
 
         The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
         the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
@@ -92,11 +93,12 @@ class TrafficShaping(Protocol):
         uplink name (``testprotocols.wan_uplinks``).
 
         A value given is positive: zero or a negative value is a caller error (``ValueError``),
-        raised before any device I/O. ``None`` in a direction has one meaning, in the write and
-        in the read: the operator declared nothing for that direction. *capacity* declares the
-        capacity of *uplink*; a record with both directions ``None`` removes the declaration,
-        which leaves the link in the family's automatic mode. What the device uses where nothing
-        is declared is not this pair's business.
+        raised before any device I/O. An *uplink* the device does not hold raises ``KeyError``,
+        from the driver's own read before any write. ``None`` in a direction has one meaning, in
+        the write and in the read: the operator declared nothing for that direction. *capacity*
+        declares the capacity of *uplink*; a record with both directions ``None`` removes the
+        declaration, which leaves the link in the family's automatic mode. What the device uses
+        where nothing is declared is not this pair's business.
 
         A family that can only declare both directions together refuses per value a record with
         one direction ``None``; a family with no automatic mode refuses per value the record with
@@ -221,7 +223,8 @@ class TrafficShaping(Protocol):
 
     def get_class_counters(self, uplink: str) -> list[ClassCounters]:
         """Return the per-class counters on the named WAN *uplink*, the uplink name
-        (``testprotocols.wan_uplinks``).
+        (``testprotocols.wan_uplinks``). Raises ``KeyError`` for an uplink the device does not
+        hold.
 
         One record per class and direction the family counts; the family's default class is
         not reported. A counter the family does not publish is ``None``; a record that is mostly

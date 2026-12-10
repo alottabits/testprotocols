@@ -101,6 +101,21 @@ def test_p1_docstrings() -> None:
     assert "the fields of ``get_uplink_limits()``" in tuples
 
 
+# An uplink the device does not hold (the maintainer's decision of 2026-12-10)
+def test_traffic_shaping_uplink_not_held_raises_key_error() -> None:
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    write = (
+        "An *uplink* the device does not hold raises ``KeyError``, from the driver's own read"
+        " before any write."
+    )
+    assert write in _doc(TrafficShaping.set_uplink_declared_capacity)
+    assert write in _doc(TrafficShaping.set_uplink_bandwidth)
+    assert "Raises ``KeyError`` for an uplink the device does not hold." in _doc(
+        TrafficShaping.get_class_counters
+    )
+
+
 # --- P2: uplink state is usability; role and basis beside it ---
 
 

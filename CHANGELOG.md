@@ -337,9 +337,10 @@ their tags and PR history.
   link in the family's automatic mode; the read lists every uplink, a link the device measures
   itself reading both directions `None`. A record with one direction `None` is refused per
   value until a device shows the family accepts it. A value given is positive: zero or a
-  negative value is a caller error (`ValueError`), raised before any device I/O. Migration: a
-  driver whose setting is a declared capacity implements the pair on it, with the tag its
-  family's source supports; every other driver adds the stub
+  negative value is a caller error (`ValueError`), raised before any device I/O. An `uplink` the
+  device does not hold raises `KeyError`, from the driver's own read before any write.
+  Migration: a driver whose setting is a declared capacity implements the pair on it, with the
+  tag its family's source supports; every other driver adds the stub
   `raise NotSupportedError("declared uplink capacity")` in each.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
@@ -400,7 +401,9 @@ their tags and PR history.
   status read's name, a label readable as `UplinkStatus.transport`. Where the translation is
   not one-to-one, a write is refused per value (`NotSupportedError` naming the uplink and the
   label) and a read fails with the no-acknowledgement error naming the label ("Ambiguous
-  object"). The signatures are unchanged.
+  object"). On `TrafficShaping`, an uplink the device does not hold raises `KeyError`: from the
+  driver's own read before any write on `set_uplink_bandwidth` and
+  `set_uplink_declared_capacity`, and on `get_class_counters`. The signatures are unchanged.
   Migration: a driver translates each label-keyed member through its uplink list and refuses a
   value it cannot translate one-to-one.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
