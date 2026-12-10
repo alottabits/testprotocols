@@ -13,10 +13,10 @@ uplink name is the name ``get_uplinks()`` reports for the uplink, the device's o
 WAN interface, and every member that takes or returns an uplink uses that name. Where a family
 keys a member's device data by a label, a colour or an object id, the driver translates
 between that key and the uplink name. Where the translation is not one-to-one, a write is
-refused per value (``NotSupportedError`` naming the uplink and the label), and a read raises
-``NotSupportedError`` naming the label rather than reporting an uplink it cannot name, so that
-a test tells an untranslatable label from a device failure. A label is readable as
-``UplinkStatus.transport``, never a key.
+refused per value (``NotSupportedError`` naming the uplink and the label), and a read fails
+with the no-acknowledgement error naming the label rather than reporting an uplink it cannot
+name, since the record's key cannot be stated (``docs/archetypes/README.md``,
+"Ambiguous object"). A label is readable as ``UplinkStatus.transport``, never a key.
 
 Formerly ``ApplianceUplinks``.
 """
@@ -42,8 +42,8 @@ class WanUplinks(Protocol):
         ``UplinkStatus``): an uplink whose state is ambiguous is reported with *state*
         ``UNKNOWN``, and *carrying_traffic* as the family publishes it (two of the product's
         own indicators for the uplink that disagree are such a state); where the ambiguous
-        part is *transport*, an address field or the uplink's name, the read raises
-        (``NotSupportedError``, naming the uplink by the device's own identifier). It names no
+        part is *transport*, an address field or the uplink's name, the read fails with the
+        no-acknowledgement error, naming the uplink by the device's own identifier. It names no
         uplink it leaves out, so an ambiguous uplink is reported or named in a raise, never left
         out.
         """

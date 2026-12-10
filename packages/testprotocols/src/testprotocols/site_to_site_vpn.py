@@ -153,11 +153,12 @@ class SiteToSiteVpn(Protocol):
         cannot place reads ``VpnPeerKind.UNKNOWN``, and is never left out. Each record carries
         the device's own key for the session, complete and unique,
         ``(kind, name, uplink, remote_device, remote_transport)`` (``VpnPeerStatus``). A driver
-        refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a peer at
-        all (the device prints no identifier for it), or where it cannot state the key: on a
-        unit that holds an IPv4 and an IPv6 session to one peer over one uplink where the
-        device's identifier of the tunnel does not include the address family
-        (``VpnPeerStatus``, *Address family*). A family that cannot name the remote
+        refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a peer at all (the
+        device prints no identifier for it). Where it cannot state the key, the read fails with
+        the no-acknowledgement error, naming the peer (``docs/archetypes/README.md``,
+        "Ambiguous object"): on a unit that holds an IPv4 and an IPv6 session to one peer over
+        one uplink where the device's identifier of the tunnel does not include the address
+        family (``VpnPeerStatus``, *Address family*). A family that cannot name the remote
         transport of its sessions reports one record per ``(name, uplink)`` with the state the
         device itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints
         only per-session states; disagreeing sessions are never reported as

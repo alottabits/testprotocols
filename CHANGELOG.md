@@ -399,7 +399,8 @@ their tags and PR history.
   label, an object id, a transport label several interfaces share); new shape: one key, the
   status read's name, a label readable as `UplinkStatus.transport`. Where the translation is
   not one-to-one, a write is refused per value (`NotSupportedError` naming the uplink and the
-  label) and a read raises `NotSupportedError` naming the label. The signatures are unchanged.
+  label) and a read fails with the no-acknowledgement error naming the label ("Ambiguous
+  object"). The signatures are unchanged.
   Migration: a driver translates each label-keyed member through its uplink list and refuses a
   value it cannot translate one-to-one.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
@@ -461,10 +462,11 @@ their tags and PR history.
   by the device's own name; a tunnel whose far end the driver cannot place reads `UNKNOWN`,
   never left out ("Ambiguous object"). The record's key is the device's own key for the
   session, complete: `(kind, name, uplink, remote_device, remote_transport)` is unique;
-  nothing folded, nothing repeated. A driver refuses the read (`NotSupportedError`) only where
-  it cannot name a peer at all, or cannot state the key: on a unit holding an IPv4 and an IPv6
-  session to one peer over one uplink where the device's tunnel identifier does not include
-  the address family, naming the peer. A family that cannot name the remote transport
+  nothing folded, nothing repeated. A driver refuses the read (`NotSupportedError`) where it
+  cannot name a peer at all; where it cannot state the key, the read fails with the
+  no-acknowledgement error, naming the peer ("Ambiguous object"): on a unit holding an IPv4 and
+  an IPv6 session to one peer over one uplink where the device's tunnel identifier does not
+  include the address family. A family that cannot name the remote transport
   of its sessions reports one record per `(name, uplink)` with the state the device itself
   prints for that pair, or refuses the read where the device prints only per-session states; a
   driver never derives a pair's state from its sessions' states, and disagreeing sessions are
@@ -672,8 +674,8 @@ their tags and PR history.
   naming an uplink ambiguous in another field, never leaves an ambiguous uplink out, and
   implements `set_default_uplink(None)` as a no-op where its family holds no designation.
   The signatures are unchanged. Migration: map disagreeing indicators to `UNKNOWN` with the
-  basis they share, raise `NotSupportedError` naming the uplink by the device's own identifier
-  for any other ambiguity, and on a family without a designation read `""`, accept `None` and
+  basis they share, raise the no-acknowledgement error naming the uplink by the device's own
+  identifier for any other ambiguity, and on a family without a designation read `""`, accept `None` and
   refuse a name per value.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
 - **protocol member** `testprotocols.router:Router.get_active_wan_interface` — deprecated, with
@@ -793,8 +795,9 @@ their tags and PR history.
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
   is unique on the device, a device that holds the id on two parent interfaces is refused per
-  value by every member that names it (`NotSupportedError`, naming the interfaces) and
-  `list_vlans` raises naming the id and the interfaces ("Ambiguous object"); an SLA policy's
+  value by every member that selects one VLAN by it (`NotSupportedError`, naming the
+  interfaces; "Nothing picked") and `list_vlans` fails with the no-acknowledgement error,
+  naming the id and the interfaces ("Ambiguous object"); an SLA policy's
   `name` is the key, one policy per name, `configure_sla_policy` creating the policy or
   updating it in place and `remove_sla_policy` raising `KeyError` where none answers. The
   signatures are unchanged. Migration: apply the refusals.

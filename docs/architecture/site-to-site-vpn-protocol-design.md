@@ -197,9 +197,11 @@ namespace `name` is in: on `SITE` the name `VpnHub.name` takes for the site, as 
 binds it; on `GATEWAY`, an endpoint that is not a site of the overlay, and on `UNKNOWN`, a far
 end the driver cannot place, the device's own name. The key of the delta above gains the kind,
 `(kind, name, uplink, remote_device, remote_transport)`, and its refusal narrows: a driver
-refuses `get_vpn_peers` only where it cannot name a peer at all, or cannot state the key (two
-sessions with one peer over one uplink that differ only in address family, where the device's
-tunnel identifier names none; `GAPS.md`, 2026-12-07). "Third-party / non-overlay tunnels" leave
+refuses `get_vpn_peers` only where it cannot name a peer at all. Where it cannot state the key
+(two sessions with one peer over one uplink that differ only in address family, where the
+device's tunnel identifier names none; `GAPS.md`, 2026-12-07), the read fails with the
+no-acknowledgement error, naming the peer ("Ambiguous object", `docs/archetypes/README.md`).
+"Third-party / non-overlay tunnels" leave
 the out-of-scope list: they are reported with kind `GATEWAY`. `SiteToSiteVpnWhiteBox.reset_tunnel`
 takes a `SITE` peer's name and refuses a name only `GATEWAY` or `UNKNOWN` records carry.
 `testoperations.homing.verify_home` states its verdict over site peers: at least one `SITE`

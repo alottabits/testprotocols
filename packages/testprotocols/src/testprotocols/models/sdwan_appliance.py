@@ -785,9 +785,9 @@ class UplinkStatus:
     ambiguous is reported with *state* ``UNKNOWN``, and *carrying_traffic* as the family
     publishes it. *transport* ``None`` means "it has none" and the address fields' empty values
     mean "not reported", so neither says "not known": where the ambiguous part is *transport*,
-    an address field or the uplink's name, the read raises (``NotSupportedError``, naming the
-    uplink by the device's own identifier). The uplink reads name no uplink they leave out, so
-    an ambiguous uplink is reported or named in a raise, never left out.
+    an address field or the uplink's name, the read fails with the no-acknowledgement error,
+    naming the uplink by the device's own identifier. The uplink reads name no uplink they leave
+    out, so an ambiguous uplink is reported or named in a raise, never left out.
 
     *name* is the uplink name (``testprotocols.wan_uplinks``). *transport* is the family's
     transport label or colour, ``None`` where it has none; it is readable, never a key: two
@@ -1188,8 +1188,10 @@ class VpnPeerStatus:
     the driver cannot tell whether the far end is a site. A tunnel whose far end the driver
     cannot place is reported with ``VpnPeerKind.UNKNOWN``, not left out
     (``docs/archetypes/README.md``, "Ambiguous object"). A driver refuses ``get_vpn_peers``
-    (``NotSupportedError``) only where it cannot name a peer at all (the device prints no
-    identifier for it), or where it cannot state the key (below). ``state`` is the
+    (``NotSupportedError``) where it cannot name a peer at all (the device prints no identifier
+    for it). Where it cannot state the key (below), the read fails with the no-acknowledgement
+    error, naming the peer: the device holds sessions the record cannot tell apart, which is
+    neither a caller error nor a per-value refusal ("Ambiguous object"). ``state`` is the
     state the device prints for this session. ``uplink`` names the local uplink carrying the
     session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
@@ -1219,11 +1221,11 @@ class VpnPeerStatus:
     family are two records only where the device's own identifier of the tunnel includes the
     address family; the remote transport the device names then differs between them, and
     ``remote_transport`` carries the device's word as printed. Where it does not, the two
-    sessions share every key part the device prints, the key cannot be stated, and the driver
-    refuses ``get_vpn_peers`` (``NotSupportedError``, naming the peer) on a unit that holds
-    both sessions. A family that prints the address family in a field of its own beside the
-    tunnel (a path type), not in the remote transport's word, is refused the same way on such a
-    dual-stack unit: the record has no field for it.
+    sessions share every key part the device prints, the key cannot be stated, and
+    ``get_vpn_peers`` fails with the no-acknowledgement error, naming the peer, on a unit that
+    holds both sessions ("Ambiguous object"). A family that prints the address family in a
+    field of its own beside the tunnel (a path type), not in the remote transport's word, fails
+    the same way on such a dual-stack unit: the record has no field for it.
 
     *kind* defaults to ``VpnPeerKind.SITE``: a driver that maps every peer to the name its hub
     write takes, refusing the read where it cannot, returns site peers only; a driver that

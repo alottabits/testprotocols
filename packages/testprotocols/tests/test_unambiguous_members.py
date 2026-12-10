@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+import re
 from enum import StrEnum
 from typing import Any
 
@@ -237,11 +238,14 @@ def test_p3_the_rule_sentence() -> None:
         " key for the WAN interface",
         "the driver translates between that key and the uplink name",
         "a write is refused per value (``NotSupportedError`` naming the uplink and the label)",
-        "a read raises ``NotSupportedError`` naming the label",
+        "a read fails with the no-acknowledgement error naming the label rather than reporting"
+        " an uplink it cannot name, since the record's key cannot be stated",
         "and every member that takes or returns an uplink uses that name",
-        "so that a test tells an untranslatable label from a device failure",
     ):
         assert fragment in doc
+    # I1 (A): the justification of NotSupportedError for an untranslatable label is gone
+    assert "a read raises ``NotSupportedError`` naming the label" not in doc
+    assert "so that a test tells an untranslatable label from a device failure" not in doc
 
 
 @pytest.mark.parametrize(("module", "owner", "member"), BOUND)
@@ -478,7 +482,7 @@ def test_p6_peer_record() -> None:
     for fragment in (
         # addendum P1: the namespace per kind, the five-part key, the narrowed refusal
         "``name`` is the name ``VpnHub.name`` takes for the same site, one namespace per family",
-        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a"
+        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a"
         " peer at all",
         "The record's key is the device's own key for the session, complete:"
         " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
@@ -518,7 +522,9 @@ def test_p6_members() -> None:
     for fragment in (
         "one record per session",
         "the name ``VpnHub.name`` takes for the same site",
-        "refuses ``get_vpn_peers`` (``NotSupportedError``) only where",
+        "refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a peer at all",
+        "Where it cannot state the key, the read fails with the no-acknowledgement error, naming"
+        " the peer",
         "never reported as ``VpnPeerState.UNKNOWN``",
         "Empty list when the device participates in no overlay.",
     ):
@@ -1300,8 +1306,9 @@ def test_addendum_p1_peer_record_sentences() -> None:
         "The record's key is the device's own key for the session, complete:"
         " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
         "a gateway and a site may carry the same name on a family",
-        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a"
-        " peer at all (the device prints no identifier for it), or where it cannot state the key",
+        "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a"
+        " peer at all (the device prints no identifier for it). Where it cannot state the key"
+        " (below), the read fails with the no-acknowledgement error, naming the peer",
         "A tunnel whose far end the driver cannot place is reported with ``VpnPeerKind.UNKNOWN``,"
         " not left out",
         '"Ambiguous object"',
@@ -1309,10 +1316,10 @@ def test_addendum_p1_peer_record_sentences() -> None:
         " records only where the device's own identifier of the tunnel includes the address"
         " family",
         "``remote_transport`` carries the device's word as printed",
-        "the key cannot be stated, and the driver refuses ``get_vpn_peers``"
-        " (``NotSupportedError``, naming the peer) on a unit that holds both sessions",
+        "the key cannot be stated, and ``get_vpn_peers`` fails with the no-acknowledgement"
+        " error, naming the peer, on a unit that holds both sessions",
         "A family that prints the address family in a field of its own beside the tunnel (a path"
-        " type), not in the remote transport's word, is refused the same way on such a dual-stack"
+        " type), not in the remote transport's word, fails the same way on such a dual-stack"
         " unit: the record has no field for it",
         "*kind* defaults to ``VpnPeerKind.SITE``",
     ):
@@ -1334,7 +1341,7 @@ def test_addendum_p1_members_and_module() -> None:
         " whatever the far end is",
         "``VpnPeerStatus.kind`` says what the far end is",
         "``(kind, name, uplink, remote_device, remote_transport)``",
-        "refuses ``get_vpn_peers`` (``NotSupportedError``) only where it cannot name a peer at all",
+        "refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a peer at all",
         "on a unit that holds an IPv4 and an IPv6 session to one peer over one uplink",
     ):
         assert fragment in peers, fragment
@@ -1725,8 +1732,8 @@ def test_addendum_p5_uplink_reads_under_ambiguous_object() -> None:
         ), doc
         assert (
             "where the ambiguous part is *transport*, an address field or the uplink's name,"
-            " the read raises (``NotSupportedError``, naming the uplink by the device's own"
-            " identifier)" in doc
+            " the read fails with the no-acknowledgement error, naming the uplink by the device's"
+            " own identifier" in doc
         ), doc
         assert "an ambiguous uplink is reported or named in a raise, never left out" in doc
     assert (
@@ -2242,8 +2249,9 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     for fragment in (
         "the id is unique on the device",
         "A device that holds the id on two parent interfaces is refused per value by every"
-        " member that names it (``NotSupportedError``, naming the interfaces), and ``list_vlans``"
-        " raises naming the id and the interfaces, since the record's key cannot be stated"
+        " member that selects one VLAN by it (``NotSupportedError``, naming the interfaces;"
+        ' "Nothing picked"), and ``list_vlans`` fails with the no-acknowledgement error, naming'
+        " the id and the interfaces, since the record's key cannot be stated"
         ' ("Ambiguous object").',
     ):
         assert fragment in vlans, fragment
@@ -3001,3 +3009,80 @@ def test_shaping_rule_builds_with_both_priorities_none() -> None:
     assert rule.priority is None
     assert rule.priority_level is None
     assert "both ``None`` is malformed (``ValueError``) in every family" in _doc(ShapingRule)
+
+
+# "Ambiguous object": every docstring that cites the rule and names the error a read raises names
+# the one docs/archetypes/README.md states, the no-acknowledgement error, in every family.
+_AMBIGUOUS = '"Ambiguous object"'
+_RAISES = re.compile(r"\b(?:raise|raises|fail|fails)\b")
+_OTHER_ERRORS = ("``NotSupportedError``", "``ValueError``", "``KeyError``")
+
+
+def _ambiguous_object_scopes() -> list[tuple[str, str]]:
+    """Each sentence citing the rule, and each paragraph headed by it, with its owner's name."""
+    import importlib
+    import pkgutil
+
+    import testprotocols
+
+    docs: list[tuple[str, str]] = []
+    for info in pkgutil.walk_packages(testprotocols.__path__, "testprotocols."):
+        module = importlib.import_module(info.name)
+        docs.append((info.name, inspect.getdoc(module) or ""))
+        for name, cls in inspect.getmembers(module, inspect.isclass):
+            if cls.__module__ != module.__name__:
+                continue
+            docs.append((f"{info.name}.{name}", inspect.getdoc(cls) or ""))
+            for member_name, member in vars(cls).items():
+                if inspect.isfunction(member):
+                    docs.append((f"{info.name}.{name}.{member_name}", inspect.getdoc(member) or ""))
+    scopes: list[tuple[str, str]] = []
+    for owner, doc in docs:
+        for paragraph in doc.split("\n\n"):
+            text = " ".join(paragraph.split())
+            if text.startswith("*Ambiguous"):
+                scopes.append((owner, text))
+                continue
+            for sentence in re.split(r"(?<=[.:])\s+(?=[A-Z*`])", text):
+                if _AMBIGUOUS in sentence:
+                    scopes.append((owner, sentence))
+    return scopes
+
+
+def test_ambiguous_object_names_the_readme_error() -> None:
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parents[3] / "docs" / "archetypes" / "README.md").read_text()
+    assert (
+        "Both fail with the no-acknowledgement error, naming the object, in every family"
+        in " ".join(readme.split())
+    )
+    scopes = _ambiguous_object_scopes()
+    named = []
+    for owner, scope in scopes:
+        for clause in scope.split(";"):
+            verbs = list(_RAISES.finditer(clause))
+            ends = [v.start() for v in verbs[1:]] + [len(clause)] * bool(verbs)
+            for verb, end in zip(verbs, ends, strict=True):
+                # the error a raise names is the first one written after its verb
+                tail = clause[verb.end() : end]
+                found = [
+                    (tail.index(e), e)
+                    for e in (*_OTHER_ERRORS, "no-acknowledgement error")
+                    if e in tail
+                ]
+                if not found:
+                    continue
+                error = min(found)[1]
+                assert error == "no-acknowledgement error", (owner, clause)
+                named.append(owner)
+    # positive controls: the walk finds the citing docstrings, and the ones that name the error
+    assert len(scopes) >= 15, scopes
+    for owner in (
+        "testprotocols.appliance_vlans.ApplianceVlans",
+        "testprotocols.appliance_vlans.ApplianceVlans.list_vlans",
+        "testprotocols.models.sdwan_appliance.UplinkStatus",
+        "testprotocols.wan_uplinks.WanUplinks.get_uplinks",
+        "testprotocols.models.sdwan_appliance.VpnPeerStatus",
+    ):
+        assert owner in named, (owner, named)
