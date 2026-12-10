@@ -782,9 +782,10 @@ class UplinkStatus:
     implied (held in reserve, failed, disconnected or still coming up alike; *state* says
     which); ``None`` where no role is known: the family publishes none, or the driver does not
     recognise the uplink's status word (the *state* beside it reads ``UNKNOWN``). ``None``
-    never counts as either role, carrying traffic or not. On a role-publishing family every uplink therefore has a value, save one whose word the driver
-    does not recognise. A failed, disconnected or coming-up uplink reads ``False`` beside its
-    *state*. An ``UNKNOWN`` state leaves the role as it is: a family that publishes a role
+    never counts as either role, carrying traffic or not. On a role-publishing family every
+    uplink therefore has a value, save one whose word the driver does not recognise. A failed,
+    disconnected or coming-up uplink reads ``False`` beside its *state*. An ``UNKNOWN`` state
+    leaves the role as it is: a family that publishes a role
     reports the role it publishes beside an ``UNKNOWN`` state, and a family that publishes none
     reads ``None``.
 
