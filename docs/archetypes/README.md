@@ -284,8 +284,8 @@ maintainer's decisions of 2026-12-07). Those five bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
 (`docs/proposals/README.md`, question 12). The clauses the release adds on
-addresses, prefixes, host names, MAC addresses and the characters of text
-(the address-family and blank clauses of the three statements below and
+addresses, prefixes, host names, MAC addresses and the characters of text,
+on which read raises and on the removal by key (the address-family and blank clauses of the three statements below and
 the paragraphs that follow them, "Error text" included; under "Reads
 back", the standard spelling; under "Matched by key", a list with no
 stated key; under "Ambiguous object", which read raises and the removal by
