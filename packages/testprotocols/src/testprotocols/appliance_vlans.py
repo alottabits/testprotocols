@@ -27,8 +27,9 @@ class ApplianceVlans(Protocol):
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key"). A device that holds the id on two parent interfaces is refused per value by every
     member that selects one VLAN by it (``NotSupportedError``, naming the interfaces; "Nothing
-    picked"), and ``list_vlans`` fails with the no-acknowledgement error, naming the id and the
-    interfaces, since the record's key cannot be stated ("Ambiguous object").
+    picked"), ``delete_vlan`` removes every VLAN held under the id, and ``list_vlans`` fails
+    with the no-acknowledgement error, naming the id and the interfaces, since the record's key
+    cannot be stated ("Ambiguous object").
     """
 
     def list_vlans(self) -> list[VlanConfig]:
@@ -81,7 +82,10 @@ class ApplianceVlans(Protocol):
         that module. Deleting a missing VLAN may raise or succeed by plane;
         callers needing idempotence should check first (``get_vlan`` raises
         KeyError when absent). A plane that cannot remove a required / last LAN
-        VLAN raises unsupported-capability.
+        VLAN raises unsupported-capability. Where the device holds *vlan_id* on two or more
+        parent interfaces, the call is sent and removes every VLAN held under the id, so one
+        call can remove several device objects (``docs/archetypes/README.md``, "Where two or
+        more held objects answer to the key itself").
         """
         ...
 

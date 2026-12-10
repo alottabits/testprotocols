@@ -739,9 +739,13 @@ their tags and PR history.
   `None` is the released form, `name` selecting. Every `LinkAggregation` implementer fills
   `group_id` and states its reading of `name` (the family's group identifier, or the group's
   description where its released driver selected by description), with its source, and a driver
-  never chooses a number. At removal the member is `remove_group(*, group_id: str)`, so the
+  never chooses a number. During the period, where two or more groups answer `name`, the call
+  is sent and removes every one of them, so one call can remove several groups (the removal by
+  key, `docs/archetypes/README.md`); the released member, "Remove the group *name*", left the
+  case unstated. At removal the member is `remove_group(*, group_id: str)`, so the
   released first position never changes its meaning. Migration: add the keyword `group_id`,
-  fill the field, state the reading of `name` and implement the period behaviour.
+  fill the field, state the reading of `name` and implement the period behaviour, removing
+  every group that answers `name`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
   `remove_endpoint` — a user account and a device registration are removed by two members.
@@ -762,10 +766,12 @@ their tags and PR history.
   behaviour of `remove_endpoint`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol member** `testprotocols.ip_routing:IpRouting.delete_route` — keeps its key,
-  *destination*, and comes under "Nothing picked", effective at once: `KeyError` where the host
-  holds no static route to *destination*, and a host that holds two refuses the call
-  (`NotSupportedError`, naming the interfaces), nothing removed, where a driver removed one or
-  both. The signature is unchanged. Migration: refuse two routes to one destination per value.
+  *destination*, and comes under the removal by key (`docs/archetypes/README.md`), effective at
+  once: `KeyError` where the host holds no static route to *destination*; where the host holds
+  two or more, the call is sent and removes every route held under the key, so one call can
+  remove several routes. Old shape: "the static route to *destination*", the case of two routes
+  to one destination unstated, a driver removing one or both. The signature is unchanged.
+  Migration: remove every static route the host holds to *destination*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
@@ -796,11 +802,14 @@ their tags and PR history.
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
   is unique on the device, a device that holds the id on two parent interfaces is refused per
   value by every member that selects one VLAN by it (`NotSupportedError`, naming the
-  interfaces; "Nothing picked") and `list_vlans` fails with the no-acknowledgement error,
-  naming the id and the interfaces ("Ambiguous object"); an SLA policy's
-  `name` is the key, one policy per name, `configure_sla_policy` creating the policy or
-  updating it in place and `remove_sla_policy` raising `KeyError` where none answers. The
-  signatures are unchanged. Migration: apply the refusals.
+  interfaces; "Nothing picked"), `delete_vlan` is sent and removes every VLAN held under the
+  id, so one call can remove several device objects, and `list_vlans` fails with the
+  no-acknowledgement error, naming the id and the interfaces ("Ambiguous object"); an SLA
+  policy's `name` is the key, one policy per name, `configure_sla_policy` creating the policy
+  or updating it in place and `remove_sla_policy` raising `KeyError` where none answers. Old
+  shape of `delete_vlan`: the removal of "the LAN VLAN identified by *vlan_id*", the case of an
+  id on two parent interfaces unstated. The signatures are unchanged. Migration: apply the
+  refusals, and remove every VLAN held under the id in `delete_vlan`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
   `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
@@ -928,9 +937,13 @@ their tags and PR history.
   every family. Either object can still be removed by a write that only removes it and names it
   by its key (its `remove_…` or `delete_…` member, or the clear its member defines); what the
   driver may remove is unchanged, and a whole-list write that would drop the object only by
-  leaving it out fails as above (the section did not state which read fails, nor the
-  removal). Migration: raise the no-acknowledgement error on such an
-  object's reads and writes, and send its keyed removal. no proposal; PR #122.
+  leaving it out fails as above. Where two or more held objects answer to the key itself, a
+  removal by key removes every one of them, so one call can remove several device objects;
+  nothing is picked, since the caller asked for the key to be gone, and "Nothing picked" keeps
+  refusing every other selector two held objects answer to (the section did not state which
+  read fails, nor the removal). Migration: raise the no-acknowledgement error on such an
+  object's reads and writes, and send its keyed removal, removing every object held under the
+  key. no proposal; PR #122.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
   of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
@@ -2155,8 +2168,9 @@ their tags and PR history.
   only to a registration is refused per value, where elsewhere it removes the registration and
   warns. Migration: none; `remove_registration` is refused there too.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
-- **member** `testprotocols.ip_routing:IpRouting.delete_route` — a host that holds two static
-  routes to *destination* refuses the call. Migration: none.
+- **member** `testprotocols.ip_routing:IpRouting.delete_route` — on a host that holds two or
+  more static routes to *destination*, the call removes every one of them. Migration: a test
+  that must keep one of them does not remove the destination on such a host.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,

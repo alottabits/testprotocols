@@ -14,7 +14,8 @@ class LinkAggregation(Protocol):
     A group is identified by its *group_id*, the device's own identifier
     (``LinkAggregationGroup``; ``docs/proposals/README.md``, question 12, *Identity*); a
     member that selects one group raises ``KeyError`` where none answers and refuses per value
-    (``NotSupportedError``, naming the groups) where two do ("Nothing picked").
+    (``NotSupportedError``, naming the groups) where two do ("Nothing picked"); ``remove_group``
+    removes every group that answers instead.
     """
 
     def list_groups(self) -> list[LinkAggregationGroup]:
@@ -48,12 +49,14 @@ class LinkAggregation(Protocol):
 
         During the period the released positional *name* is kept, read the same way as
         ``LinkAggregationGroup.name`` (the family's group identifier, or the group's description
-        where the family's released driver selected by description); two groups answering it
-        are refused per value (``NotSupportedError``, naming them). Of *name* and *group_id*
-        exactly one is given (``ValueError`` otherwise), and the driver warns
-        (``DeprecationWarning``, attributed to the caller's line) when *name* is used; nothing
-        in ``testprotocols`` warns. A consumer that runs with warnings as errors migrates the
-        call before it upgrades, or filters this ``DeprecationWarning`` for the period.
+        where the family's released driver selected by description); where two or more groups
+        answer it, the call is sent and removes every one of them, so one call can remove
+        several groups (``docs/archetypes/README.md``, "Where two or more held objects answer to
+        the key itself"). Of *name* and *group_id* exactly one is given (``ValueError``
+        otherwise), and the driver warns (``DeprecationWarning``, attributed to the caller's
+        line) when *name* is used; nothing in ``testprotocols`` warns. A consumer that runs with
+        warnings as errors migrates the call before it upgrades, or filters this
+        ``DeprecationWarning`` for the period.
 
         At removal the member is ``remove_group(*, group_id: str)``, the identifier as the
         keyword *group_id* only: the released first position goes with *name* rather than

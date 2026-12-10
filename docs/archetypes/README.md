@@ -374,6 +374,12 @@ reach"; an object referenced elsewhere is not removed). A whole-list write
 that would drop the object only by leaving it out is not such a removal
 and fails as above.
 
+Where two or more held objects answer to the key itself, the removal
+removes every one of them; nothing is picked, since the caller asked for
+the key to be gone. One removal can therefore remove several device
+objects. This holds for every removal by key, whether or not the read of
+those objects fails.
+
 **Error text.** A caller error names the field by its path in the request
 (`servers[0].host`); it need not show the value, and it never passes on a
 library's own message. A per-value refusal names the value it refuses
@@ -571,8 +577,10 @@ Design delta (2026-12-03) (e) measured.
   nothing to pick: no default derived from cost or priority where no
   parameter designates one, no first match by position or table order.
   A selector two held objects answer to is refused (proposal question 12,
-  "Identity"), and a figure is never combined from others ("Nothing
-  derived"). An interpretation a test needs is a `testoperations`
+  "Identity"), except by a removal by key, which removes every object held
+  under the key and so picks none (above, "Where two or more held objects
+  answer to the key itself"); a figure is never combined from others
+  ("Nothing derived"). An interpretation a test needs is a `testoperations`
   operation that names it.
 - **Named statistic.** A figure is reported only where a recorded source
   names its statistic (an average, a maximum, the latest sample);

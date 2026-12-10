@@ -2102,7 +2102,7 @@ def test_addendum_p7_sip_server_two_namespaces_in_two_members() -> None:
     assert "(user or device)" not in endpoint
 
 
-def test_addendum_p7_delete_route_keeps_its_key_and_refuses_two_routes() -> None:
+def test_addendum_p7_delete_route_keeps_its_key_and_removes_every_route() -> None:
     from pathlib import Path
 
     from testprotocols.ip_routing import IpRouting
@@ -2111,9 +2111,9 @@ def test_addendum_p7_delete_route_keeps_its_key_and_refuses_two_routes() -> None
     assert [(p.name, p.annotation) for p in sig.parameters.values()][1:] == [("destination", "str")]
     doc = _doc(IpRouting.delete_route)
     for fragment in (
-        "Delete the static route to *destination*; ``KeyError`` where the host holds none. A"
-        " host that holds two static routes to *destination* refuses the call"
-        " (``NotSupportedError``, naming the interfaces), nothing removed.",
+        "Delete the static route to *destination*; ``KeyError`` where the host holds none."
+        " Where the host holds two or more static routes to *destination*, the call is sent and"
+        " removes every route held under the key, so one call can remove several routes",
         "the observation that confirms a deletion is a reachability probe toward *destination*"
         " from the host (the route's traffic no longer takes the deleted route)",
         "``GAPS.md``",
@@ -2250,8 +2250,9 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
         "the id is unique on the device",
         "A device that holds the id on two parent interfaces is refused per value by every"
         " member that selects one VLAN by it (``NotSupportedError``, naming the interfaces;"
-        ' "Nothing picked"), and ``list_vlans`` fails with the no-acknowledgement error, naming'
-        " the id and the interfaces, since the record's key cannot be stated"
+        ' "Nothing picked"), ``delete_vlan`` removes every VLAN held under the id, and'
+        " ``list_vlans`` fails with the no-acknowledgement error, naming the id and the"
+        " interfaces, since the record's key cannot be stated"
         ' ("Ambiguous object").',
     ):
         assert fragment in vlans, fragment
@@ -3086,3 +3087,58 @@ def test_ambiguous_object_names_the_readme_error() -> None:
         "testprotocols.models.sdwan_appliance.VpnPeerStatus",
     ):
         assert owner in named, (owner, named)
+
+
+# A removal by key removes every object held under the key (the maintainer's decision of
+# 2026-12-10); "Nothing picked" keeps refusing every other selector two held objects answer to.
+def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
+    from pathlib import Path
+
+    from testprotocols.appliance_vlans import ApplianceVlans
+    from testprotocols.ip_routing import IpRouting
+    from testprotocols.link_aggregation import LinkAggregation
+    from testprotocols.static_routes import StaticRoutes
+
+    readme = " ".join(
+        (Path(__file__).resolve().parents[3] / "docs" / "archetypes" / "README.md")
+        .read_text()
+        .split()
+    )
+    for fragment in (
+        "Where two or more held objects answer to the key itself, the removal removes every one"
+        " of them; nothing is picked, since the caller asked for the key to be gone. One removal"
+        " can therefore remove several device objects.",
+        'A selector two held objects answer to is refused (proposal question 12, "Identity"),'
+        " except by a removal by key, which removes every object held under the key and so"
+        " picks none",
+    ):
+        assert fragment in readme, fragment
+    pointer = (
+        '(``docs/archetypes/README.md``, "Where two or more held objects answer to the key itself")'
+    )
+    for member, fragment in (
+        (
+            IpRouting.delete_route,
+            "the call is sent and removes every route held under the key, so one call can remove"
+            " several routes",
+        ),
+        (
+            ApplianceVlans.delete_vlan,
+            "Where the device holds *vlan_id* on two or more parent interfaces, the call is sent"
+            " and removes every VLAN held under the id, so one call can remove several device"
+            " objects",
+        ),
+        (
+            LinkAggregation.remove_group,
+            "where two or more groups answer it, the call is sent and removes every one of them,"
+            " so one call can remove several groups",
+        ),
+    ):
+        doc = _doc(member)
+        assert fragment in doc, fragment
+        assert pointer in doc, member
+        assert "NotSupportedError``, naming them" not in doc
+    assert "``delete_vlan`` removes every VLAN held under the id" in _doc(ApplianceVlans)
+    assert "``remove_group`` removes every group that answers instead" in _doc(LinkAggregation)
+    # control: the member that already said so still does
+    assert "is sent and removes every route held under it" in _doc(StaticRoutes.list_static_routes)
