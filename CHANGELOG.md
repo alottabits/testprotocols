@@ -403,9 +403,11 @@ their tags and PR history.
   label) and a read fails with the no-acknowledgement error naming the label ("Ambiguous
   object"). On `TrafficShaping`, an uplink the device does not hold raises `KeyError`: from the
   driver's own read before any write on `set_uplink_bandwidth` and
-  `set_uplink_declared_capacity`, and on `get_class_counters`. The signatures are unchanged.
-  Migration: a driver translates each label-keyed member through its uplink list and refuses a
-  value it cannot translate one-to-one.
+  `set_uplink_declared_capacity`, and on `get_class_counters` (released `set_uplink_bandwidth`:
+  the case unstated). The signatures are unchanged. Migration: a driver translates each
+  label-keyed member through its uplink list, refuses a value it cannot translate one-to-one,
+  and raises `KeyError` for an uplink the device does not hold on the three `TrafficShaping`
+  members.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
   `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
@@ -2198,6 +2200,10 @@ their tags and PR history.
   more static routes to *destination*, the call removes every one of them. Migration: a test
   that must keep one of them does not remove the destination on such a host.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **member** `testprotocols.appliance_vlans:ApplianceVlans.delete_vlan` — on a device that holds
+  *vlan_id* on two or more parent interfaces, the call removes every VLAN held under the id.
+  Migration: a test that must keep one of them does not delete the id on such a device.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,
   `testprotocols.appliance_vlans:ApplianceVlans`, `testprotocols.interface_dhcp:InterfaceDhcp` —
@@ -2878,7 +2884,7 @@ their tags and PR history.
   enum exhaustively handles the new members, which a type checker reports as unhandled; a
   connection whose addressing method the family does not publish reads `WanMode.UNKNOWN`,
   where it read `DHCP`, and a write of `UNKNOWN` is accepted only for a connection that reads
-  it. no proposal; PR #122.
+  it. no proposal; PR #122. *Temporary row: the release PR removes it.*
 - **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
   `SyslogServer`, `OneToManyNatRule`, `StaticRoute.name`,
   `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,
