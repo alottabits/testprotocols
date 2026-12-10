@@ -3248,4 +3248,6 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters,
   and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits;
   any other text is a caller error in every family, never sent, truncated
-  or padded. No manifest Outcome or placement changes.
+  or padded. The 8-to-63-character passphrase is the one the
+  passphrase-to-PSK mapping of IEEE Std 802.11 takes. No manifest Outcome
+  or placement changes.
