@@ -159,4 +159,6 @@ as its name, and a write of that name leaves the field empty. `list_static_route
 device holds two routes that would share one `(vrf, name)`, the read raises naming it
 ("Ambiguous object"); `add_static_route` of that name raises the same way, `remove_static_route`
 of that name is sent and removes every route held under it, and routes of other names are
-unaffected.
+unaffected. A route the device holds with several next hops, or with a next hop that is not an
+address, is such a case in every family: `StaticRoute.next_hop` states one address, so the read
+raises naming the route, and the route can still be removed by its name (`GAPS.md`, 2026-12-09).
