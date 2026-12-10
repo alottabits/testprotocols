@@ -197,7 +197,8 @@ namespace `name` is in: on `SITE` the name `VpnHub.name` takes for the site, as 
 binds it; on `GATEWAY`, an endpoint that is not a site of the overlay, and on `UNKNOWN`, a far
 end the driver cannot place, the device's own name. The key of the delta above gains the kind,
 `(kind, name, uplink, remote_device, remote_transport)`, and its refusal narrows: a driver
-refuses `get_vpn_peers` only where it cannot name a peer at all. Where it cannot state the key
+refuses `get_vpn_peers` where it cannot name a peer at all, beside the refusal the delta above
+states for a family that cannot name the remote transport. Where it cannot state the key
 (two sessions with one peer over one uplink that differ only in address family, where the
 device's tunnel identifier names none; `GAPS.md`, 2026-12-07), the read fails with the
 no-acknowledgement error, naming the peer ("Ambiguous object", `docs/archetypes/README.md`).
