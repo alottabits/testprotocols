@@ -2321,6 +2321,10 @@ def test_addendum_p9_origins_and_media() -> None:
         " medium outside the list it can name",
         "it is never used for a device word the enum lacks",
         "named for the medium where the word fixes one",
+        "and so is a medium the standard device data model defines as a layer-1 interface table"
+        " that a host's interface reference can name, admitted by the maintainer's decision of"
+        " 2026-12-09 (``USB``, ``XPON``, ``THREAD``;",
+        "which gets its own member by a later proposal or a maintainer's decision",
     ):
         assert fragment in media, fragment
     for doc in (_doc(LanHost), _doc(HostTable.list_hosts)):
