@@ -996,8 +996,8 @@ their tags and PR history.
   as given, with `priority` `None` or the neutral level the family documents for it, and is
   refused per value where `priority` is another level, where the value is outside the family's
   scale or where the family has no numbered scale; with `priority_level` `None`, `priority` is
-  written, refused per value where the family documents no single value for that level ("Nothing
-  picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
+  written (`NORMAL` to a rule or family that holds no priority sends nothing), refused per value
+  where the family documents no single value for that level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
   `None` where no neutral level is documented, read `NORMAL` for a rule that holds no priority and
   send no priority command for a write of `NORMAL` to it; see *Consumer action*. The change takes
   effect in this release without a deprecation period, a departure from the rule on released

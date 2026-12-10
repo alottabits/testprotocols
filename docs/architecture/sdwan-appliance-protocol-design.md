@@ -758,12 +758,12 @@ family. A family whose levels are the three neutral ones reads `priority`, with
 none ("Nothing derived"), where the addendum's P11 made that read raise ("Ambiguous object"); a
 given `priority_level` is written with `priority` `None` or its documented neutral level, and
 refused per value beside another level, outside the family's scale or where the family has no
-numbered scale. A rule the device holds with no priority reads `NORMAL` with `priority_level`
-`None`, the device's default scheduling being `NORMAL` by definition, not a derived value; a
-write of `NORMAL` to such a family or rule sends no priority command, and a family whose rules
-hold no priority reads `NORMAL` and refuses every other level, and any `priority_level`, per
-value. This replaces the read's raise and the write's refusal for a device value with
-no documented neutral level that the `ShapingRule` docstring stated under P11.
+numbered scale. This replaces the read's raise and the write's refusal for a device value with
+no documented neutral level that the `ShapingRule` docstring stated under P11. A rule the device
+holds with no priority reads `NORMAL` with `priority_level` `None`, the device's default
+scheduling being `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a
+family or rule sends no priority command, and a family whose rules hold no priority reads
+`NORMAL` and refuses every other level, and any `priority_level`, per value.
 `OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
 object of its own, and refused per value where the rule exists on the device only through its
 forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and

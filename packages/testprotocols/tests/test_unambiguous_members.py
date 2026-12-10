@@ -2469,8 +2469,9 @@ def test_addendum_p11_records() -> None:
         " documents none: a driver never reports a picked neutral level for a device value",
         "a given *priority_level* is written as given, with *priority* ``None`` or the neutral"
         " level the family documents for that value",
-        "With *priority_level* ``None``, *priority* is written, and refused per value where the"
-        ' family documents no single value for that neutral level ("Nothing picked")',
+        "With *priority_level* ``None``, *priority* is written (``NORMAL`` to a rule or family"
+        " that holds no priority sends nothing, above), and refused per value where the family"
+        ' documents no single value for that neutral level ("Nothing picked")',
         "a family whose levels are words, not numbers, refuses a given *priority_level* per value",
         "A ``bandwidth_limit_kbps`` the family cannot express is refused per value",
     ):

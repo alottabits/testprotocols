@@ -554,12 +554,14 @@ class ShapingRule:
     On a write, a given *priority_level* is written as given, with *priority* ``None`` or the
     neutral level the family documents for that value. It is refused per value
     (``NotSupportedError``, another family accepting the combination) where *priority* is any
-    other level, where the value is outside the family's scale, or where the family has no numbered
-    scale. With *priority_level* ``None``, *priority* is written, and refused per value where the
-    family documents no single value for that neutral level ("Nothing picked"). ``set(get())`` is
-    then exact. *priority_level* is an ``int``, the device's own number; a family whose levels are
-    words, not numbers, refuses a given *priority_level* per value and raises on a read of a rule
-    whose level it cannot state, until a proposal retypes the field to the device's word.
+    other level, where the value is outside the family's scale, or where the family has no
+    numbered scale. With *priority_level* ``None``, *priority* is written (``NORMAL`` to a rule
+    or family that holds no priority sends nothing, above), and refused per value where the
+    family documents no single value for that neutral level ("Nothing picked"). ``set(get())``
+    is then exact. *priority_level* is an ``int``, the device's own number; a family whose
+    levels are words, not numbers, refuses a given *priority_level* per value and raises on a
+    read of a rule whose level it cannot state, until a proposal retypes the field to the
+    device's word.
 
     Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
     a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
