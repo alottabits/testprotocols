@@ -908,9 +908,11 @@ their tags and PR history.
   `docs/archetypes/README.md`, "Driver-facing rules" and "Ambiguous object", effective at once:
   text the device holds that the object's own write would refuse (a host name with blanks around
   it, a prefix with host bits where a network is meant) is neither reported as held nor stripped
-  or normalised: the read of that object fails with the no-acknowledgement error, naming the
-  object and the field, and so does a write that would keep or change it; every other object is
-  read and written as usual, and a read-only operational record reports device text as given.
+  or normalised: the read that would have to report that object (its keyed read, and a list
+  read that includes it) fails with the no-acknowledgement error, naming the object and the
+  field, and so does a write that would keep or change it; the keyed reads and the writes of
+  every other object are unaffected, and a read-only operational record reports malformed device
+  text as given, a well-formed address still in the standard spelling.
   For an "Ambiguous object" that the record cannot state, the read that raises is its own keyed
   read and a list read that includes it, with the no-acknowledgement error naming the object, in
   every family. Either object can still be removed by a write that only removes it and names it

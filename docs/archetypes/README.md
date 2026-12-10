@@ -344,10 +344,15 @@ A device can hold such text all the same, set by another hand: a host name
 with blanks around it, or a prefix with host bits where a network is meant.
 A read does not report it as held, since its own write would refuse it, and
 does not strip or normalise it, since the device does not hold the result.
-The read of that one object fails with the no-acknowledgement error, naming
-the object and the field, and so does a write that would keep or change
-that object; every other object is read and written as usual. A read-only
-operational record, which has no write, reports device text as given.
+The read that would have to report that object fails with the
+no-acknowledgement error, naming the object and the field: its own keyed
+read, and a list read that includes it ("Ambiguous object"). So does a
+write that would keep or change that object. The keyed reads and the
+writes of every other object are unaffected. A read-only operational
+record, which has no write that could refuse the text, does not fail on
+it: it reports such malformed text as the device gives it. A well-formed
+address, prefix or MAC address in it is still reported in the standard
+spelling ("Reads back").
 
 An object whose read fails this way, or as an "Ambiguous object", can still
 be removed: a write that only removes it and names it by its key (its
@@ -496,8 +501,8 @@ Design delta (2026-12-03) (e) measured.
   hosts, of plain values) is keyed by the entry itself, an address
   compared by value: a request holding the same entry twice is refused
   per value, naming it, and nothing is sent.
-- **Ambiguous object.** One object the record cannot state does not fail
-  the whole read. Where the record can say "not known" for the ambiguous
+- **Ambiguous object.** One object the record cannot state fails a read
+  only where nothing true can be reported for it. Where the record can say "not known" for the ambiguous
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
   is reported with that value: `NatRules.get_uplink_translation` lists an
   uplink whose state is `UNKNOWN` or `None`. Only where the object's key
