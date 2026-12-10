@@ -283,7 +283,14 @@ key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
 maintainer's decisions of 2026-12-07). Those five bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
-(`docs/proposals/README.md`, question 12). A member's docstring cites a rule
+(`docs/proposals/README.md`, question 12). The clauses the release adds on
+addresses, prefixes, host names, MAC addresses and the characters of text
+(the address-family and blank clauses of the three statements below and
+the paragraphs that follow them, "Error text" included; under "Reads
+back", the standard spelling; under "Matched by key", a list with no
+stated key; under "Ambiguous object", which read raises and the removal by
+key) are not so limited: they bind every member, released ones included,
+from that release on. A member's docstring cites a rule
 by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
