@@ -2878,3 +2878,126 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
     source = inspect.getsource(cpe_gateway)
     assert "of the WAN by label" not in source
     assert "administrative down/up of the WAN by its uplink name" in source
+
+
+# the 2026-12-09 sentences that rest on no proposal (the design deltas of that date): a pin
+# is their only guard
+@pytest.mark.parametrize(
+    ("module", "owner", "member", "fragment"),
+    [
+        (
+            "testprotocols.models",
+            "WanMode",
+            None,
+            "It is a read value: a write may carry it only for a connection that reads"
+            " ``UNKNOWN``, where it leaves the addressing method as the device holds it, so"
+            " ``set(get())`` sends nothing for it; on any other connection it is a caller error"
+            " (``ValueError``).",
+        ),
+        (
+            "testprotocols.models",
+            "RoutedInterface",
+            None,
+            "``subnet`` is the network that address lies in, as a prefix (``192.0.2.0/24``;"
+            " ``192.0.2.1/32`` for a host address).",
+        ),
+        (
+            "testprotocols.models",
+            "RoutedInterface",
+            None,
+            "A mask alone (``255.255.255.0``), a prefix with host bits set, and an ``ip_address``"
+            " that does not lie in ``subnet`` are caller errors in every family (``ValueError``"
+            " before any device I/O).",
+        ),
+        (
+            "testprotocols.models",
+            "DhcpOption",
+            None,
+            "*code* is 1 to 254 (a DHCPv4 option code is one byte; 0 is padding and 255 ends the"
+            " options): any other code is a caller error in every family (``ValueError`` before"
+            " any device I/O).",
+        ),
+        (
+            "testprotocols.models",
+            "DhcpOption",
+            None,
+            "An option is identified by *code* within its list. The same code twice in one"
+            " request is refused per value, naming the code, and nothing is sent.",
+        ),
+        (
+            "testprotocols.wifi_bss",
+            "WifiBss",
+            "create_bss",
+            "A *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII"
+            " characters (IEEE 802.11); with ``WPA2_PSK`` alone it may instead be exactly 64"
+            " hexadecimal digits, the raw key.",
+        ),
+        (
+            "testprotocols.wifi_bss",
+            "WifiBss",
+            "set_security",
+            "required-argument rules and *passphrase* format as ``create_bss``",
+        ),
+        (
+            "testprotocols.static_routes",
+            "StaticRoutes",
+            "list_static_routes",
+            "Where the device holds two routes that would share one ``(vrf, name)``, the read"
+            ' raises naming it (``docs/archetypes/README.md``, "Ambiguous object").',
+        ),
+        (
+            "testprotocols.static_routes",
+            "StaticRoutes",
+            "list_static_routes",
+            "``remove_static_route`` of that name is sent and removes every route held under it.",
+        ),
+        (
+            "testprotocols.static_routes",
+            "StaticRoutes",
+            "list_static_routes",
+            "A route the device holds with several next hops, or with a next hop that is not an"
+            " address, is such a case in every family",
+        ),
+        (
+            "testprotocols.firewall",
+            "Firewall",
+            "add_port_mapping",
+            "A new name on an external port and protocol that a held mapping already owns is"
+            " refused per value, naming the held mapping, and nothing is sent",
+        ),
+        (
+            "testprotocols.switch_vlans",
+            "SwitchVlans",
+            "delete_vlan",
+            "the delete is refused per value (``NotSupportedError`` naming the VLAN and the first"
+            " such referrer), from the driver's own read before any write",
+        ),
+        (
+            "testprotocols.switch_vlans",
+            "SwitchVlans",
+            "delete_vlan",
+            "A trunk with no allowed list names no VLAN and blocks no delete.",
+        ),
+        (
+            "testprotocols.access_lists",
+            "AccessLists",
+            "set_acl",
+            "A list another binding also names is not rewritten in place, since the write would"
+            " change what that binding filters",
+        ),
+    ],
+)
+def test_no_proposal_2026_12_09_sentences_pinned(
+    module: str, owner: str, member: str | None, fragment: str
+) -> None:
+    assert fragment in _doc(_target(module, owner, member))
+
+
+# ShapingRule: "both ``None`` is malformed" is the driver's check, not the record's
+def test_shaping_rule_builds_with_both_priorities_none() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule
+
+    rule = ShapingRule("n", None, None)
+    assert rule.priority is None
+    assert rule.priority_level is None
+    assert "both ``None`` is malformed (``ValueError``) in every family" in _doc(ShapingRule)
