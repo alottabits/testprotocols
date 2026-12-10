@@ -324,8 +324,12 @@ paragraph separators U+2028 and U+2029, wherever it stands in the text.
 One check reaches every text argument, whatever it names: a control
 character in any text a caller passes (a name, a description, a comment, a
 secret) is a caller error in every family, raised from the call's arguments
-alone and before any request to the device. The one exception is a field
-whose docstring says it carries several lines. A driver builds the device's
+alone and before any request to the device. Two cases are outside the
+check: a field whose docstring says it carries several lines, and a member
+that hands the caller's text to the device as its own input rather than as
+a value inside a command the driver builds
+(`testprotocols.hw_console:Console.execute_command` and `sendline`, on the
+console `HwConsole.get_console` returns). A driver builds the device's
 own commands and requests from such text, and a line break inside a value
 would otherwise be read by the device as the start of another command.
 

@@ -898,10 +898,13 @@ their tags and PR history.
   `docs/archetypes/README.md`, "Driver-facing rules", effective at once: a control character in
   any text a caller passes (a name, a description, a comment, a secret) is a caller error in
   every family, raised from the call's arguments alone and before any request to the device,
-  except in a field whose docstring says it carries several lines. Every other character (a
-  quote, a backslash, a space, `?`, `#`, `;`, `/`) is the caller's to choose: the driver writes
-  the value so that the device holds exactly it, reading back as the same text and taking the
-  same commands as a plain value, or refuses it per value (`NotSupportedError`) naming the
+  except in a field whose docstring says it carries several lines and in a member that hands
+  the caller's text to the device as its own input rather than as a value inside a command the
+  driver builds (`testprotocols.hw_console:Console.execute_command` and `sendline`, on the
+  console `HwConsole.get_console` returns). Every other character (a quote, a backslash, a
+  space, `?`, `#`, `;`, `/`) is the caller's to choose: the driver writes the value so that the
+  device holds exactly it, reading back as the same text and taking the same commands as a
+  plain value, or refuses it per value (`NotSupportedError`) naming the
   value, before any write, where the family's plane has no form that carries the character. A
   driver never writes a changed or shortened value, and no character of a value ends or alters
   the command it stands in; a field whose docstring gives its text a narrower form is checked
@@ -2809,7 +2812,8 @@ their tags and PR history.
   leading or trailing blanks, a control character, host bits where a network is meant, a
   malformed IPv6 zone or host name, or other malformed text; for an IPv6 address where the
   protocol carries only IPv4; and for a control character in any text argument outside a field
-  whose docstring says it carries several lines. It handles `NotSupportedError` for an address
+  whose docstring says it carries several lines and outside the console input of
+  `Console.execute_command` and `sendline`. It handles `NotSupportedError` for an address
   of a family the device's form cannot take, a zone the field or family cannot carry, a
   character the family's plane has no form for, and the same entry twice in a list with no
   stated key. A read reports addresses, prefixes and MAC addresses in the standard spelling, so
