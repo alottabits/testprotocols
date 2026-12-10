@@ -962,37 +962,44 @@ their tags and PR history.
   kind it is and even where it would otherwise name the value (the section did not state what
   an error names or holds). Migration: word the errors so.
   no proposal; PR #122.
-- **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address
-  lies in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
-  spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts
-  any valid spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone
+- **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
+  in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
+  spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts any
+  valid spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone
   (`255.255.255.0`), a prefix with host bits set, and an `ip_address` that does not lie in
   `subnet` are caller errors in every family (`ValueError` before any device I/O); a family or
-  interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value (released: the
-  form not stated). Migration: read and write the field as a prefix, and raise `ValueError` for
-  a mask alone; see *Consumer action*. no proposal; design
-  `docs/architecture/l3-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+  interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value (released: the form
+  not stated). Migration: read and write the field as a prefix, and raise `ValueError` for a mask
+  alone; see *Consumer action*. The change takes effect in this release without a deprecation
+  period, a departure from the rule on released defaults and deprecation periods
+  (`docs/proposals/README.md`, the placement ladder) that the maintainer decided for these two
+  fields, `RoutedInterface.subnet` and `ShapingRule.priority`, since two forms could not coexist
+  with one meaning. no proposal; design `docs/architecture/l3-switch-protocol-design.md`
+  (2026-12-09 delta); PR #122.
 - **field** `testprotocols.models:ShapingRule.priority` — now `ShapingPriority | None`, default
   `None` (released: `ShapingPriority`, default `ShapingPriority.NORMAL`). `priority` is the
   neutral level and `priority_level` the device's own value; a rule states at least one of them,
-  and both `None` is malformed (`ValueError`) in every family. On a read a family whose levels
-  are the three neutral ones reports `priority`, with `priority_level` `None`; a family with more
+  and both `None` is malformed (`ValueError`) in every family. On a read a family whose levels are
+  the three neutral ones reports `priority`, with `priority_level` `None`; a family with more
   levels than the three neutral ones reports `priority_level`, and `priority` the neutral level
-  the family documents for that value or `None` where it documents none ("Nothing derived"),
-  where the addendum's text made that read raise. A rule the device holds with no priority
-  reads `ShapingPriority.NORMAL` with `priority_level` `None`: the device's default scheduling
-  is `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a family or rule
-  sends no priority command, and a family whose rules hold no priority reads `NORMAL` and
-  refuses every other level, and any `priority_level`, per value. On a write a given
-  `priority_level` is written as given, with `priority` `None` or the neutral level the family documents for it, and
-  is refused per value where `priority` is another level, where the value is outside the
-  family's scale or where the family has no numbered scale; with `priority_level` `None`,
-  `priority` is written, refused per value where the family documents no single value for that
-  level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both
-  are `None`, read `None` where no neutral level is documented, read `NORMAL` for a rule that
-  holds no priority and send no priority command for a write of `NORMAL` to it; see *Consumer
-  action*. no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
-  (2026-12-09 delta); PR #122.
+  the family documents for that value or `None` where it documents none ("Nothing derived"), where
+  the addendum's text made that read raise. A rule the device holds with no priority reads
+  `ShapingPriority.NORMAL` with `priority_level` `None`: the device's default scheduling is
+  `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a family or rule sends
+  no priority command, and a family whose rules hold no priority reads `NORMAL` and refuses every
+  other level, and any `priority_level`, per value. On a write a given `priority_level` is written
+  as given, with `priority` `None` or the neutral level the family documents for it, and is
+  refused per value where `priority` is another level, where the value is outside the family's
+  scale or where the family has no numbered scale; with `priority_level` `None`, `priority` is
+  written, refused per value where the family documents no single value for that level ("Nothing
+  picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
+  `None` where no neutral level is documented, read `NORMAL` for a rule that holds no priority and
+  send no priority command for a write of `NORMAL` to it; see *Consumer action*. The change takes
+  effect in this release without a deprecation period, a departure from the rule on released
+  defaults and deprecation periods (`docs/proposals/README.md`, the placement ladder) that the
+  maintainer decided for these two fields, `RoutedInterface.subnet` and `ShapingRule.priority`,
+  since two forms could not coexist with one meaning. no proposal; design
+  `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta); PR #122.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
   this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
