@@ -3033,6 +3033,13 @@ their tags and PR history.
   does not report raises the driver's `NotSupportedError`, where the entry was appended.
   Migration: define the subnet first.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **docstring** `testoperations.homing:set_subnet_advertised` — tells the caller to pass a
+  subnet, and a VLAN's subnet, in the standard spelling the reads report ("Reads back"): the
+  operations compare subnets as strings, so another spelling matches no reported entry
+  (advertising it passes a second entry for the driver to refuse, withdrawing it writes
+  nothing, and `verify_home` reads it as neither defined nor advertised). The behaviour is
+  unchanged. Migration: pass subnets in the standard spelling.
+  no proposal; PR #122.
 - **operation** `testoperations.sdwan:measure_failover_convergence` — without `uplinks=` it
   raises the `NotSupportedError` of `Router.get_active_wan_interface` where several uplinks
   carry traffic or the family publishes no role, where it took the driver's pick; with

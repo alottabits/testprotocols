@@ -154,7 +154,12 @@ def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> N
 
     Subnets match by exact string equality — the same rule
     :func:`_set_advertise` and :func:`verify_home` apply; no CIDR
-    normalisation.
+    normalisation. Reads report a subnet in its standard spelling
+    (``docs/archetypes/README.md``, "Reads back"), so pass *subnet*, and a
+    VLAN's subnet, in that spelling (``192.0.2.0/24``): another spelling
+    matches no reported entry, so advertising it passes a second entry for
+    the driver to refuse, withdrawing it writes nothing, and
+    :func:`verify_home` reads it as neither defined nor advertised.
 
     A converged state performs no write: when the rebuilt configuration equals
     the one read, ``set_vpn_config`` is not called — a configuration push that
