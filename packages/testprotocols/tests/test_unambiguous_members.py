@@ -3012,6 +3012,23 @@ def test_shaping_rule_builds_with_both_priorities_none() -> None:
     assert "both ``None`` is malformed (``ValueError``) in every family" in _doc(ShapingRule)
 
 
+# ShapingRule: a rule the device holds with no priority (the maintainer's decision of 2026-12-10)
+def test_shaping_rule_with_no_priority_reads_normal() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule
+
+    doc = _doc(ShapingRule)
+    for fragment in (
+        "A rule the device holds with no priority reads ``ShapingPriority.NORMAL`` with"
+        " *priority_level* ``None``: the device's default scheduling is ``NORMAL`` by"
+        " definition, not a derived value.",
+        "A write of ``NORMAL`` to such a family or rule sends no priority command.",
+        "A family whose rules hold no priority reads ``NORMAL`` and refuses every other level,"
+        " and any *priority_level*, per value.",
+        "both ``None`` is malformed (``ValueError``) in every family",
+    ):
+        assert fragment in doc, fragment
+
+
 # "Ambiguous object": every docstring that cites the rule and names the error a read raises names
 # the one docs/archetypes/README.md states, the no-acknowledgement error, in every family.
 _AMBIGUOUS = '"Ambiguous object"'

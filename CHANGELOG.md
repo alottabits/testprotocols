@@ -976,15 +976,20 @@ their tags and PR history.
   are the three neutral ones reports `priority`, with `priority_level` `None`; a family with more
   levels than the three neutral ones reports `priority_level`, and `priority` the neutral level
   the family documents for that value or `None` where it documents none ("Nothing derived"),
-  where the addendum's text made that read raise. On a write a given `priority_level` is
-  written as given, with `priority` `None` or the neutral level the family documents for it, and
+  where the addendum's text made that read raise. A rule the device holds with no priority
+  reads `ShapingPriority.NORMAL` with `priority_level` `None`: the device's default scheduling
+  is `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a family or rule
+  sends no priority command, and a family whose rules hold no priority reads `NORMAL` and
+  refuses every other level, and any `priority_level`, per value. On a write a given
+  `priority_level` is written as given, with `priority` `None` or the neutral level the family documents for it, and
   is refused per value where `priority` is another level, where the value is outside the
   family's scale or where the family has no numbered scale; with `priority_level` `None`,
   `priority` is written, refused per value where the family documents no single value for that
   level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both
-  are `None`, read `None` where no neutral level is documented; see *Consumer action*. no
-  proposal; design `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta);
-  PR #122.
+  are `None`, read `None` where no neutral level is documented, read `NORMAL` for a rule that
+  holds no priority and send no priority command for a write of `NORMAL` to it; see *Consumer
+  action*. no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
+  (2026-12-09 delta); PR #122.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
   this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
@@ -2847,7 +2852,9 @@ their tags and PR history.
 - **field** `testprotocols.models:ShapingRule.priority` — a caller that relied on the default
   `ShapingPriority.NORMAL` passes it; a rule with neither `priority` nor `priority_level` raises
   `ValueError`; a reader handles `priority` `None`, a device level with no documented neutral
-  level, where the released field was never `None`. no proposal; PR #122.
+  level, where the released field was never `None`; a rule the device holds with no priority
+  still reads `NORMAL`, and on a family whose rules hold no priority every other level is
+  refused. no proposal; PR #122.
 - **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
   `THREAD` — only for a test written against `main` since PR #101: a reader that matches either
   enum exhaustively handles the new members, which a type checker reports as unhandled; a

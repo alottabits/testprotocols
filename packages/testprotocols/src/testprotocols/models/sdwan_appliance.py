@@ -545,6 +545,12 @@ class ShapingRule:
     is the neutral level the family documents for that value, or ``None`` where it documents none:
     a driver never reports a picked neutral level for a device value ("Nothing derived").
 
+    A rule the device holds with no priority reads ``ShapingPriority.NORMAL`` with
+    *priority_level* ``None``: the device's default scheduling is ``NORMAL`` by definition, not a
+    derived value. A write of ``NORMAL`` to such a family or rule sends no priority command. A
+    family whose rules hold no priority reads ``NORMAL`` and refuses every other level, and any
+    *priority_level*, per value.
+
     On a write, a given *priority_level* is written as given, with *priority* ``None`` or the
     neutral level the family documents for that value. It is refused per value
     (``NotSupportedError``, another family accepting the combination) where *priority* is any
