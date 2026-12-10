@@ -3102,7 +3102,7 @@ def test_ambiguous_object_names_the_readme_error() -> None:
         in " ".join(readme.split())
     )
     scopes = _ambiguous_object_scopes()
-    named = []
+    named: list[str] = []
     for owner, scope in scopes:
         for clause in scope.split(";"):
             verbs = list(_RAISES.finditer(clause))
