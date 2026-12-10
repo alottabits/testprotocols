@@ -82,11 +82,13 @@ class DeviceHealth(Protocol):
 class DeviceHealthWhiteBox(DeviceHealth, Protocol):
     """White-box extension of DeviceHealth: the kernel's load average.
 
-    Drivers whose family publishes a kernel load average satisfy it; a driver whose family
-    publishes none satisfies the base ``DeviceHealth`` alone. Tests that need the figure check
+    A router or gateway driver carries it where its family publishes a kernel load average. A
+    router or gateway driver whose family publishes none satisfies the base ``DeviceHealth``
+    alone. Every host driver carries it, because the host protocol ``DeviceManagement`` extends
+    it: through ``DeviceManagement``, a host that hides the load-average figure refuses
+    ``read_load_average`` (``NotSupportedError``). Tests that need the figure check
     ``isinstance(device.health, DeviceHealthWhiteBox)`` and accept the skip on drivers that do
-    not satisfy it (LEVELS.md). The host protocol ``DeviceManagement`` extends it: a host
-    always has the figure.
+    not satisfy it, and the refusal on a host that hides the figure (LEVELS.md).
     """
 
     def read_load_average(self) -> LoadAverage:
@@ -94,7 +96,9 @@ class DeviceHealthWhiteBox(DeviceHealth, Protocol):
 
         A read of its own beside ``DeviceHealth.read_cpu_load``: it has no scope, so it is
         never part of a scoped processor figure. The five- and fifteen-minute figures are
-        ``None`` where the family prints only the one-minute figure. A driver whose family
-        publishes no load average does not carry the extension.
+        ``None`` where the family prints only the one-minute figure. A router or gateway driver
+        whose family publishes no load average does not carry the extension; a host driver
+        carries it through ``DeviceManagement`` and refuses the read (``NotSupportedError``)
+        where the host hides the figure.
         """
         ...

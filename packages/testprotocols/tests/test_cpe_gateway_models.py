@@ -18,7 +18,7 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
 @pytest.mark.parametrize(
     ("enum", "names"),
     [
-        (m.WanMode, ("DHCP", "STATIC", "PPPOE")),
+        (m.WanMode, ("DHCP", "STATIC", "PPPOE", "UNKNOWN")),
         (m.WanIpv6Mode, ("DISABLED", "DHCPV6_PD", "SLAAC", "STATIC")),
         (
             m.WanStatus,
@@ -34,7 +34,22 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
         ),
         (m.ProvisioningMode, ("IPV4", "IPV6", "DUAL_STACK")),
         (m.BridgeMemberKind, ("PORT", "WIRELESS_NETWORK")),
-        (m.HostAttachment, ("ETHERNET", "WIFI")),
+        (
+            m.HostAttachment,
+            (
+                "ETHERNET",
+                "WIFI",
+                "POWERLINE",
+                "MOCA",
+                "HPNA",
+                "G_HN",
+                "USB",
+                "XPON",
+                "THREAD",
+                "OTHER",
+                "UNKNOWN",
+            ),
+        ),  # addendum P9
         (m.AutoMappingProtocol, ("UPNP_IGD", "PCP", "NAT_PMP")),
         (m.UspTransport, ("WEBSOCKET", "MQTT", "STOMP")),
     ],

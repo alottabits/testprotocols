@@ -53,10 +53,12 @@ class DnsForwarder(Protocol):
         """
         ...
 
-    def remove_host_override(self, name: str) -> None:
-        """Remove the override for *name*; paired read ``list_host_overrides``.
+    def remove_host_override(self, override: DnsHostOverride) -> None:
+        """Remove *override*; paired read ``list_host_overrides``.
 
-        Raises ``KeyError`` if no override for *name* exists.
+        The member takes the whole record, as ``add_host_override`` does: it removes the override
+        with that name and address (``KeyError`` if none). Raises ``KeyError`` where an override
+        of that name is held with another address: the address is part of the key.
         """
         ...
 

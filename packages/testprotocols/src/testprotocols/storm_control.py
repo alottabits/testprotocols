@@ -16,7 +16,12 @@ class StormControl(Protocol):
     """
 
     def set_config(self, config: StormControlConfig) -> None:
-        """Apply storm-control thresholds for ``config.port``."""
+        """Apply storm-control thresholds for ``config.port``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+        """
         ...
 
     def get_config(self, port: str) -> StormControlConfig:

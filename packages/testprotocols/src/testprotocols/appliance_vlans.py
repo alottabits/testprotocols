@@ -21,21 +21,58 @@ from testprotocols.models.sdwan_appliance import DhcpLease, VlanConfig
 
 @runtime_checkable
 class ApplianceVlans(Protocol):
-    """Abstract contract for an appliance's LAN VLANs and DHCP."""
+    """Abstract contract for an appliance's LAN VLANs and DHCP.
+
+    A VLAN is identified by its id (*vlan_id*): the id is unique on the device
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key"). A device that holds the id on two parent interfaces is refused per value by every
+    write that keeps or changes one VLAN selected by it (``set_vlan``; ``NotSupportedError``,
+    naming the interfaces; "Nothing picked"), ``delete_vlan`` removes every VLAN held under the
+    id, and ``get_vlan`` and ``list_vlans`` fail with the no-acknowledgement error, naming the id
+    and the interfaces, since the record's key cannot be stated ("Ambiguous object").
+    """
 
     def list_vlans(self) -> list[VlanConfig]:
-        """Return every configured LAN VLAN."""
+        """Return every configured LAN VLAN.
+
+        A device that holds one VLAN id on two parent interfaces makes the read fail with the
+        no-acknowledgement error, naming the id and the interfaces ("Ambiguous object"; the class
+        docstring).
+        """
         ...
 
     def get_vlan(self, vlan_id: int) -> VlanConfig:
         """Return the VLAN with *vlan_id*.
 
-        Raises KeyError if no VLAN with that id exists.
+        Raises KeyError if no VLAN with that id exists. A device that holds *vlan_id* on two
+        parent interfaces makes the read fail with the no-acknowledgement error, naming the id
+        and the interfaces ("Ambiguous object"; the class docstring).
         """
         ...
 
     def set_vlan(self, config: VlanConfig) -> None:
-        """Create or replace the VLAN identified by ``config.vlan_id``."""
+        """Write the VLAN identified by ``config.vlan_id``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+
+        Requested entries are paired with held ones by the key, *mac* within the VLAN
+        (``DhcpReservation``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        The DHCP reservations of the VLAN are keyed by *mac* within it. Where the device holds two
+        entries of one key, the read reports both, and every write of the list is refused per value
+        (``NotSupportedError``, naming them), ``set(get())`` included: the list cannot be written
+        through this member until the device holds one entry per key. A request holding two entries
+        of one key is refused per value (``NotSupportedError``, naming the key), before any write.
+        This is not a caller error: a device can hold it.
+        """
         ...
 
     def delete_vlan(self, vlan_id: int) -> None:
@@ -47,7 +84,10 @@ class ApplianceVlans(Protocol):
         that module. Deleting a missing VLAN may raise or succeed by plane;
         callers needing idempotence should check first (``get_vlan`` raises
         KeyError when absent). A plane that cannot remove a required / last LAN
-        VLAN raises unsupported-capability.
+        VLAN raises unsupported-capability. Where the device holds *vlan_id* on two or more
+        parent interfaces, the call is sent and removes every VLAN held under the id, so one
+        call can remove several device objects (``docs/archetypes/README.md``, "Where two or
+        more held objects answer to the key itself").
         """
         ...
 

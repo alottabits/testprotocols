@@ -60,6 +60,12 @@ class AccessLists(Protocol):
         object without the mark stays, whoever created it
         (``docs/archetypes/README.md``, "Read and write reach").
 
+        A list another binding also names is not rewritten in place, since the write would
+        change what that binding filters: the driver gives *binding* a list of its own where
+        the family can, and otherwise refuses the write per value, naming the other bindings
+        (``docs/archetypes/README.md``, "Per-value refusal"). The deprecated ``SwitchAcl``
+        keeps its released behaviour for its period.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits
         atomically, otherwise the steps applied before the rejection.

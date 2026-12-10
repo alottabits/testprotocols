@@ -283,7 +283,14 @@ key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
 maintainer's decisions of 2026-12-07). Those five bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
-(`docs/proposals/README.md`, question 12). A member's docstring cites a rule
+(`docs/proposals/README.md`, question 12). The clauses the release adds on
+addresses, prefixes, host names, MAC addresses and the characters of text,
+on which read raises and on the removal by key (the address-family and blank clauses of the three statements below and
+the paragraphs that follow them, "Error text" included; under "Reads
+back", the standard spelling; under "Matched by key", a list with no
+stated key; under "Ambiguous object", which read raises and the removal by
+key) are not so limited: they bind every member, released ones included,
+from that release on. A member's docstring cites a rule
 by its name
 (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
 particular to the member. The *plane* is the management interface the driver
@@ -299,10 +306,95 @@ Three statements are contract for every member:
   unsupported-capability error (`NotSupportedError`). The two are distinct:
   text that no family could accept is a caller error, and a value another
   family accepts and this one cannot express is a per-value refusal.
+  The address family follows the same line. An IPv6 address where the
+  protocol itself carries only IPv4 (a DHCPv4 pool's DNS servers, its
+  gateway, its range) is a caller error, since no family could accept
+  it; a well-formed address of a family that this family's form cannot
+  take, and another family's can, is a per-value refusal.
+  Leading or trailing blanks make an address, a prefix or a host name
+  malformed: such text from a caller is a caller error in every family. A
+  value the device holds with such blanks is device text, not a caller
+  error.
 
-These statements do not make a driver check a value. A value a driver does
-not check is written to the device as given, and the device's answer is the
-outcome ("Acknowledged calls").
+These statements do not make a driver check every value: outside the fields
+named next, a value a driver does not check is written to the device as
+given, and the device's answer is the outcome ("Acknowledged calls"). An
+address, a prefix, a host name and a MAC address are the exception. Every driver checks
+them in every field, from the call's arguments alone and before any request
+to the device: blanks, a control character, host bits where a network is
+meant ("Reads back") and any other malformed text are a caller error in
+every family, and are never written as given. A *blank* is any character
+Python's `str.strip()` removes. A *control character* is any character of
+Unicode category Cc (the C0 codes, DEL and the C1 codes) and the line and
+paragraph separators U+2028 and U+2029, wherever it stands in the text.
+
+One check reaches every text argument, whatever it names: a control
+character in any text a caller passes (a name, a description, a comment, a
+secret) is a caller error in every family, raised from the call's arguments
+alone and before any request to the device. Two cases are outside the
+check: a field whose docstring says it carries several lines, and a member
+that hands the caller's text to the device as its own input rather than as
+a value inside a command the driver builds
+(`testprotocols.hw_console:Console.execute_command` and `sendline`, on the
+console `HwConsole.get_console` returns). A driver builds the device's
+own commands and requests from such text, and a line break inside a value
+would otherwise be read by the device as the start of another command.
+
+Every other character in such text is the caller's to choose: a quote, a
+backslash, a space, `?`, `#`, `;` or `/`. A driver either writes the value
+so that the device holds exactly it, or refuses it per value
+(`NotSupportedError`) before any write to the device, naming the value,
+where the family's management plane has no form that carries the character.
+Written, the value reads back as the same text and takes the same commands
+as a plain value would. A driver never writes a changed or shortened value,
+and no character of a value ends or alters the command it stands in. A field
+whose docstring gives its text a narrower form is checked against that form
+first.
+
+A device can hold such text all the same, set by another hand: a host name
+with blanks around it, or a prefix with host bits where a network is meant.
+A read does not report it as held, since its own write would refuse it, and
+does not strip or normalise it, since the device does not hold the result.
+The read that would have to report that object fails with the
+no-acknowledgement error, naming the object and the field: its own keyed
+read, and a list read that includes it ("Ambiguous object"). So does a
+write that would keep or change that object. The keyed reads and the
+writes of every other object are unaffected. A read-only operational
+record, which has no write that could refuse the text, does not fail on
+it: it reports such malformed text as the device gives it. A well-formed
+address, prefix or MAC address in it is still reported in the standard
+spelling ("Reads back").
+
+An object whose read fails this way, or as an "Ambiguous object", can still
+be removed: a write that only removes it and names it by its key (its
+`remove_…` or `delete_…` member, or the clear its member defines, such as an
+empty rule list for one binding) is sent, since it needs nothing the read
+could not state. What the driver may remove is unchanged ("Read and write
+reach"; an object referenced elsewhere is not removed). A whole-list write
+that would drop the object only by leaving it out is not such a removal
+and fails as above.
+
+Where two or more held objects answer to the key itself, the removal
+removes every one of them; nothing is picked, since the caller asked for
+the key to be gone. One removal can therefore remove several device
+objects. This holds for every removal by key, whether or not the read of
+those objects fails. It applies to the key alone: a name that is not the
+key (a description, a label) is a selector, and a removal by such a name
+that two held objects answer to stays under "Nothing picked", refused per
+value and nothing removed. A removal by key that removes some of the
+objects and not all (one is referenced elsewhere and is not removed, or the
+device rejects a step) raises naming the step ("Write outcome"); the driver
+puts nothing back, so the state is the as-found objects where the family
+commits atomically, otherwise the removals applied before that step.
+
+**Error text.** A caller error names the field by its path in the request
+(`servers[0].host`); it need not show the value, and it never passes on a
+library's own message. A per-value refusal names the value it refuses
+("Per-value refusal"). A device-side error names the object by its key and
+the field, and never quotes a whole line the device holds. No error holds a
+secret, whichever kind it is and even where it would otherwise name the
+value: a password, a key, a community string, a shared secret, or the
+userinfo part of a URL.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
@@ -379,21 +471,63 @@ Design delta (2026-12-03) (e) measured.
   this rule; until then it keeps the behaviour its docstring states. The
   maintainer's decision of 2026-12-05, recorded in the Design delta of that
   date of `docs/proposals/2026-12-04-managed-router-scope.md` and in the
-  body of PR #115.
+  body of PR #115. *Added 2026-12-07*: the released write members that have
+  a paired read, of the capabilities the four reference archetypes compose,
+  were brought under the rule by P7 of the released-members proposal,
+  `docs/proposals/2026-12-05-unambiguous-members.md`.
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
   device's own default there ("Read and write reach").
+  An address or a prefix has one standard spelling, the one Python's
+  `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
+  address in lower case with its longest run of zero groups compressed
+  (RFC 5952), and a prefix as an address and its length. A read reports
+  every address and prefix in that spelling, whatever the device prints. A
+  write accepts any valid spelling, compares it with the held value by
+  value and writes the standard one; where the field is a prefix, an
+  address given without a length is the full-length prefix (`/32`,
+  `/128`), and an IPv4 prefix given with a dotted mask
+  (`192.0.2.0/255.255.255.0`) is a valid spelling of the prefix with
+  that length (`192.0.2.0/24`). A prefix with host bits set (`192.0.2.5/24` where a network
+  is meant) is malformed, a caller error in every family: it is never
+  written as the network it lies in. A field that is an interface's own
+  address with its length keeps those bits. An IPv6 address may carry a
+  zone after `%` (`fe80::1%eth0`): the zone is one or more letters,
+  digits, dots, underscores and hyphens, and an empty zone or any other
+  character in it is malformed, a caller error in every family. A
+  well-formed zone on a field or family that cannot carry one is refused
+  per value. A zone is compared as written and a read reports it as the
+  device holds it. A MAC address follows the
+  same rules: its standard spelling is six lower-case hexadecimal octets
+  separated by colons (`aa:bb:cc:00:00:01`), a read reports that
+  spelling, and a write accepts any valid spelling (hyphens, dotted
+  groups, upper case), compares by value and writes the standard one;
+  blanks, a control character or other malformed text in a MAC field
+  from a caller are a caller error in every family. A host name is one
+  or more labels separated by single dots; a label is 1 to 63 letters,
+  digits, hyphens and underscores and neither starts nor ends with a
+  hyphen; the name is at most 253 characters and carries no trailing
+  dot. Any other text in a host-name field from a caller is a caller
+  error in every family. Host names are compared without regard to case
+  (a name held as `NTP.example` is the entry `ntp.example`) and a read
+  reports the name as the device holds it. A read after the write
+  returns the same value in the standard spelling, which need not be the
+  caller's text.
 - **Matched by key.** In a list write, requested entries are paired with
   held ones by the record's key fields (proposal question 12, "Identity"),
   never by position or by a name that is not part of the key. An object
   the read leaves out ("Read and write reach") still counts for placement:
   where the position of a requested entry relative to it is not
   determined by the request, the write is refused per value, naming the
-  object.
-- **Ambiguous object.** One object the record cannot state does not fail
-  the whole read. Where the record can say "not known" for the ambiguous
+  object. A list whose entries have no stated key (a list of servers, of
+  hosts, of plain values) is keyed by the entry itself, an address
+  compared by value: a request holding the same entry twice is refused
+  per value, naming it, and nothing is sent.
+- **Ambiguous object.** One object the record cannot state fails a read
+  only where nothing true can be reported for it. Where the record can
+  say "not known" for the ambiguous
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
   is reported with that value: `NatRules.get_uplink_translation` lists an
   uplink whose state is `UNKNOWN` or `None`. Only where the object's key
@@ -401,6 +535,13 @@ Design delta (2026-12-03) (e) measured.
   object not reported: it is left out where its member's docstring says
   so and the caller can see it was left out ("Read and write reach";
   proposal question 12, "Partial reads"), and otherwise the read raises.
+  The read that raises is the one that would have to report the object:
+  its own keyed read, and a list read that includes it. Both fail with
+  the no-acknowledgement error, naming the object, in every family: the
+  device holds something the record cannot state, which is neither a
+  caller error nor a per-value refusal. The keyed read and the writes of
+  every other object are unaffected, and the object can still be removed
+  by its key (above, "A device can hold such text all the same").
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does
@@ -443,8 +584,10 @@ Design delta (2026-12-03) (e) measured.
   nothing to pick: no default derived from cost or priority where no
   parameter designates one, no first match by position or table order.
   A selector two held objects answer to is refused (proposal question 12,
-  "Identity"), and a figure is never combined from others ("Nothing
-  derived"). An interpretation a test needs is a `testoperations`
+  "Identity"), except by a removal by key, which removes every object held
+  under the key and so picks none (above, "Where two or more held objects
+  answer to the key itself"); a figure is never combined from others
+  ("Nothing derived"). An interpretation a test needs is a `testoperations`
   operation that names it.
 - **Named statistic.** A figure is reported only where a recorded source
   names its statistic (an average, a maximum, the latest sample);

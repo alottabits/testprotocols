@@ -46,6 +46,10 @@ class AaaClient(Protocol):
         never equals a server name); a device that reserves a name, such as
         ``local``, refuses it as a value it cannot carry.
 
+        *address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads
+        back"); malformed text is a ``ValueError``. A family whose device form takes only an
+        IP address refuses a host name per value (``NotSupportedError``) before any write.
+
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
         with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
@@ -71,6 +75,7 @@ class AaaClient(Protocol):
 
         Only fields passed (non-None) are changed, except the ports on a protocol change.
         Raises KeyError if *name* is not registered.
+        *address* is as in ``add_server``.
 
         A *protocol* equal to the held one is no change. A *protocol* change without *port*
         sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.

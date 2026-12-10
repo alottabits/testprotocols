@@ -85,7 +85,7 @@ to `T | None` at once, without a deprecation period. Both conditions must hold: 
 family reports no value for the field (so a driver for it can only invent one), and
 neither a twin field (C3) nor a rename-then-reclaim keeps the released form usable (a
 twin would leave the released field required and still unfillable). The change is
-recorded under *Breaking for driver authors* with its migration line. There are two
+recorded under *Breaking for driver authors* with its migration line. There are three
 instances. The first: `WifiRadioStats.tx_retries` and `tx_failed` (`int` to
 `int | None`). TR-181 gives retry counters per SSID, not per radio; Wi-Fi Data Elements
 has no radio counters (checked
@@ -110,7 +110,28 @@ P10). Two reviewed router families print a process list with a process id and no
 keep that required `timedelta` beside it, still unfillable. One reviewed gateway family
 wrote a CPU time of `0` for "none", a false fact as in the first instance.
 `ProcessInfo.pid` stays `int`: no reviewed family prints a process row without a process
-id.
+id. The third (*added 2026-12-07*): `UplinkSelectionSettings.load_balancing_enabled` and
+`active_active_vpn` (`bool` to `bool | None`; proposal
+`docs/proposals/2026-12-05-unambiguous-members.md` P4). A reviewed family reports no value
+for each: a reviewed SD-WAN appliance family publishes no load-balancing setting, and
+several have no active-active switch, their tunnels being concurrent, or not, by design;
+their drivers filled a constant or a different quantity. A twin field would leave the released
+`bool` required and still unfillable. `None` is "the family has no such setting", never a
+constant.
+
+*Added 2026-12-10.* The three instances are not the whole record of released fields changed
+at once. Two more change in this release without a deprecation period, outside this
+exception: they are maintainer departures from the rule on released defaults and deprecation
+periods (`docs/proposals/README.md`, the placement ladder), not further instances of it.
+`ShapingRule.priority` is widened from `ShapingPriority`, default `ShapingPriority.NORMAL`, to
+`ShapingPriority | None`, default `None`. `RoutedInterface.subnet` has its form stated (the
+network as a prefix), so that a mask alone is now a `ValueError`. The maintainer's decision
+of 2026-12-10 keeps both as stated Breaking changes, each departing from the written rule on
+released defaults and the deprecation period by maintainer decision, since two forms could
+not coexist with one meaning. The changes are recorded in the 2026-12-09 deltas of
+`sdwan-appliance-protocol-design.md`, `l3-switch-protocol-design.md` and
+`managed-router-protocol-design.md`, and in their *Breaking for driver authors* rows of
+`CHANGELOG.md`.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
@@ -182,6 +203,19 @@ shapes below are the only ones used.
   for both packages. The dev group requires `mypy>=1.17`: `deprecated` came in mypy 1.14
   and `exhaustive-match` in 1.17, and an unknown code in `enable_error_code` fails the run.
 
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P4).
+One `Literal` in the contract, an exception confined to the placement ladder's opt-in selector:
+`SiteToSiteVpn.get_vpn_exclusions(form: Literal["legacy", "current"])`, the ladder's own
+spelling of the selector for values coming out (`docs/proposals/README.md`, the placement
+ladder, "an **opt-in selector**: `form="legacy"` stays the default for the period while callers
+opt into `form="current"`"), and its first use. The selector picks a return form during a
+retype; it is not a domain value, and a closed set of values stays an enum, never a `Literal`,
+as before. The same item puts a plain `Enum` in a `str` union: `VpnExclusion.exit: str |
+UplinkClass | ExclusionExit`, where `ExclusionExit` (its one member `DEVICE_CHOICE`) is a plain
+`Enum`, not a `StrEnum`, so that no uplink name equals the member. It follows
+`LoginSource = str | LocalAccounts` (`docs/architecture/managed-router-protocol-design.md`,
+`OperatorLogin`).
+
 ## The cannot-tell member
 
 *Added 2026-12-06 (maintainer decision of 2026-12-05; the PR #115 review, note N3 of the
@@ -231,6 +265,47 @@ Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 A released enum without the member gains it as an added enum member, which the contract
 surface check reports as an addition; a consumer that matches the enum exhaustively adds
 the case.
+
+*Added 2026-12-07* (proposal `docs/proposals/2026-12-05-unambiguous-members.md`, P2, P8 to
+P11). Further instances of `UNKNOWN`: `BgpSessionState.UNKNOWN` and `VpnPeerState.UNKNOWN`,
+whose docstrings now give it the cannot-tell meaning (the released `BgpSessionState`
+sentence, "absorbs vendor representations that do not map to an FSM state", read as an
+`OTHER` and is replaced); `RouteOrigin.UNKNOWN`, narrowed to "the origin is not known" once
+every printed origin has a member; the cannot-tell sentence on `RedundancyState.UNKNOWN` and
+`DslLineStatus.UNKNOWN`; and `UNKNOWN` added to the four result-only enums new in this
+cycle, `ProbeVerdict`, `WpsSessionState`, `CellularTechnology` and `HostAttachment` (a word
+the driver does not recognise, and nothing else). Further instances of `UNSTATED`:
+`UplinkStateBasis.UNSTATED` (what the uplink's state reflects) and `VpnMetricsSpan.UNSTATED`
+(what a session's figures cover). `StpMode` breaks rule 2: it is both the request enum of
+`SpanningTree.set_mode` and the result enum of `get_mode` (and of `BridgeConfig.stp_mode`),
+and its `UNKNOWN` may also absorb modes the enum lacks, which rule 1 excludes; it is
+recorded for a split into a request enum and a result enum (`GAPS.md`, 2026-12-07), and until
+then `StpMode.UNKNOWN` on a write is a caller error (`ValueError`).
+
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P5
+and P1). The `UNKNOWN` spelling gains a third source: an object the driver cannot state under
+"Ambiguous object" (`docs/archetypes/README.md`). On `UplinkState.UNKNOWN` (P5) the product's
+own indicators for the uplink disagree (two health checks that measure it report different
+states), and the driver never picks one ("Nothing picked"); disagreeing indicators are not a
+state the enum lacks, so rule 1 holds, and `UNKNOWN` keeps one meaning, the driver cannot say.
+On `VpnPeerKind.UNKNOWN` (P1), a member of a result enum only (rule 2), the third source is
+that the driver cannot place the identifier the device prints for the far end; a kind word the
+driver does not recognise is the existing second source ("Unrecognised word"). The
+addendum's items state these further instances of the rules. `UNSTATED`:
+`CapacityEnforcement.UNSTATED` (P12, the cannot-tell member of a result enum, never a guess at
+`INFORMATIONAL`) and `UrlMatchKind.UNSTATED` (P10, the result tag, apart from the request enum
+`UrlMatch`). No cannot-tell member, by rule 2: `ExclusionExit` (P4; an exit the driver cannot
+state comes under "Ambiguous object" and the read raises) and `WebAction` (P10; passed and
+returned, so an action word the driver does not recognise makes the read raise). No `UNKNOWN`,
+so an unrecognised word makes the read raise, naming the rule: `RuleAction` and the new
+`TrafficLogging` (P11); `MalwareMode` and `ShapingPriority` have no cannot-tell member either, and
+a value they cannot state raises under "Ambiguous object" (P11). (*Added 2026-12-10*: for
+`ShapingPriority` this now holds only where the SD-WAN appliance design's delta of 2026-12-09
+leaves the read raising; a device level with no documented neutral level reads
+`ShapingRule.priority` `None` beside `priority_level`.) `HostAttachment.OTHER` (P9) is
+a closed remaining case, as `UplinkTranslationState.OTHER` is: the gateway states that the host
+is on a medium outside the list it can name, apart from `UNKNOWN` (a word the driver does not
+recognise) and from `LanHost.attachment` `None` (the gateway does not state the medium).
 
 ## Deprecation shapes
 

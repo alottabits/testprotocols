@@ -19,6 +19,10 @@ class PortSecurity(Protocol):
     def set_access_policy(self, policy: AccessPolicy) -> None:
         """Apply the access policy for ``policy.port``.
 
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+
         A ``policy.policy_type`` the family cannot set is refused per value
         (``docs/archetypes/README.md``, "Per-value refusal").
         """

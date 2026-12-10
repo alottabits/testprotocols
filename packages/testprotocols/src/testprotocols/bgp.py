@@ -1,7 +1,8 @@
 """BGP template — WAN edge (twin and managed appliance).
 
-Defines the abstract contract for a WAN edge's BGP: whole-replace
-configuration (local AS + neighbors + advertised networks) plus operational
+Defines the abstract contract for a WAN edge's BGP: one configuration record
+(local AS + neighbors + advertised networks), written within its read's reach
+(``docs/archetypes/README.md``, "Read and write reach"), plus operational
 reads of neighbor session state and learned prefixes.
 
 The config/read split is deliberate and per-method: the configuration write
@@ -10,7 +11,7 @@ management planes, while the two *operational* reads are not — a product
 without a published BGP state read raises unsupported-capability on those
 methods rather than approximating.
 
-In scope: BGP process configuration (whole-replace, idempotent), neighbor
+In scope: BGP process configuration (one record, idempotent), neighbor
 session status, learned-prefix read.
 
 Out of scope: RIB reads (see ``router``), static routes (see
@@ -31,7 +32,11 @@ class Bgp(Protocol):
     """Abstract contract for a WAN edge's BGP configuration and state."""
 
     def set_bgp_config(self, config: BgpConfig) -> None:
-        """Replace the BGP configuration with *config* (idempotent).
+        """Write the BGP configuration *config* (idempotent).
+
+        The reported fields are written; an object in the record is created or updated in place,
+        one absent is removed only if the read reports it; unreported parameters keep their
+        values (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the configuration back (``get_bgp_config``) reports the neighbours and the
         advertised networks in no particular order, and a device that removes a disabled BGP process

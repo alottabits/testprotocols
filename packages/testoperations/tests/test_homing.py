@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Iterable
 from unittest.mock import MagicMock
 
 import pytest
+from testoperations import homing
 from testoperations.homing import (
     HomeAssignment,
     HomeDetails,
@@ -19,6 +21,7 @@ from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     VlanConfig,
     VpnHub,
+    VpnPeerKind,
     VpnPeerState,
     VpnPeerStatus,
     VpnRole,
@@ -84,11 +87,11 @@ def test_home_client_withdraws_from_previous_before_defining() -> None:
     home_client(vlan, target_lan, target_vpn, previous_lan=previous_lan, previous_vpn=previous_vpn)
 
     previous_lan.delete_vlan.assert_called_once_with(2639)
-    # previous advertisement withdrawn (subnet removed from previous vpn config)
+    # addendum P3: the advertisement is withdrawn with the entry kept, its flag off
     prev_cfg = previous_vpn.set_vpn_config.call_args.args[0]
-    assert all(s.subnet != "10.1.30.0/24" for s in prev_cfg.subnets)
-    # withdraw happens before define
-    assert order == ["withdraw", "vpn-withdraw", "define", "vpn-advertise"]
+    assert prev_cfg.subnets == [VpnSubnet(subnet="10.1.30.0/24", advertise=False)]
+    # withdraw-before-delete on the previous appliance, then define and advertise on the target
+    assert order == ["vpn-withdraw", "withdraw", "define", "vpn-advertise"]
 
 
 def test_home_client_skips_withdraw_when_vlan_absent_on_previous() -> None:
@@ -124,6 +127,7 @@ def test_verify_home_all_true_when_defined_advertised_and_peers_reachable() -> N
             defined_subnet="10.1.30.0/24",
             defined_gateway="10.1.30.1",
             peer_states={"site-b": VpnPeerState.REACHABLE, "site-a": VpnPeerState.REACHABLE},
+            peers=tuple(target_vpn.get_vpn_peers.return_value),
         ),
     )
 
@@ -182,6 +186,237 @@ def test_verify_home_released_dict_reads_through_the_record_with_a_warning() -> 
         assert v["details"] == released["details"]
     with pytest.warns(DeprecationWarning):
         assert v == released
+
+
+# ------------------------------------------------- verify_home: the records as read (P6)
+
+
+def _verify(peers: list[VpnPeerStatus]) -> HomeVerification:
+    vlan = _vlan()
+    target_lan = MagicMock()
+    target_lan.get_vlan.return_value = vlan
+    target_vpn = _vpn_mock([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
+    target_vpn.get_vpn_peers.return_value = peers
+    return verify_home(vlan, target_lan, target_vpn)
+
+
+def _differing() -> list[VpnPeerStatus]:
+    """``hub-a`` on two uplinks with different states; ``hub-b`` on one, reachable."""
+    return [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+    ]
+
+
+def test_verify_home_keeps_every_record_as_read() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert isinstance(details.peers, tuple)
+    assert len(details.peers) == 3
+    assert all(got is read for got, read in zip(details.peers, records, strict=True))
+
+
+def test_peer_states_holds_the_state_a_names_records_share() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert details.peer_states == {
+        "hub-a": VpnPeerState.UNREACHABLE,
+        "hub-b": VpnPeerState.REACHABLE,
+    }
+
+
+def test_peer_states_leaves_out_a_name_whose_records_differ() -> None:
+    details = _verify(_differing()).details
+
+    assert "hub-b" in details.peer_states  # positive control
+    assert details.peer_states["hub-b"] is VpnPeerState.REACHABLE
+    assert "hub-a" not in details.peer_states
+    assert VpnPeerState.UNKNOWN not in details.peer_states.values()
+    assert dict(details.peer_states) == {"hub-b": VpnPeerState.REACHABLE}
+
+
+def test_peer_states_keeps_a_name_out_once_later_records_agree() -> None:
+    records = [
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan2"),
+        VpnPeerStatus(name="hub-a", state=VpnPeerState.UNREACHABLE, uplink="wan3"),
+        VpnPeerStatus(name="hub-b", state=VpnPeerState.REACHABLE, uplink="wan1"),
+    ]
+
+    details = _verify(records).details
+
+    assert details.peer_states == {"hub-b": VpnPeerState.REACHABLE}  # positive control
+    assert "hub-a" not in details.peer_states
+    assert len(details.peers) == 4
+
+
+def test_an_unknown_record_makes_peers_reachable_false_and_counts_as_no_state() -> None:
+    v = _verify(
+        [
+            VpnPeerStatus(name="hub-a", state=VpnPeerState.REACHABLE, uplink="wan1"),
+            VpnPeerStatus(name="hub-b", state=VpnPeerState.UNKNOWN, uplink="wan1"),
+        ]
+    )
+
+    assert v.peers_reachable is False
+    assert len(v.details.peers) == 2  # positive control: both records are there
+    assert not any(p.state is VpnPeerState.UNREACHABLE for p in v.details.peers)
+
+
+def test_no_overlay_reads_false() -> None:
+    v = _verify([])
+
+    assert v.peers_reachable is False
+    assert v.details.peers == ()
+    assert v.details.peer_states == {}
+
+
+def test_the_released_details_dict_follows_peer_states() -> None:
+    v = _verify(_differing())
+
+    with pytest.warns(DeprecationWarning):
+        details = v["details"]
+
+    assert details == {
+        "defined_subnet": "10.1.30.0/24",
+        "defined_gateway": "10.1.30.1",
+        "peer_states": {"hub-b": "reachable"},
+    }
+
+
+def test_reading_peer_states_or_peers_never_warns() -> None:
+    v = _verify(_differing())
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert v.details.peer_states == {"hub-b": VpnPeerState.REACHABLE}
+        assert len(v.details.peers) == 3
+
+
+def test_home_details_built_as_released_has_no_peers() -> None:
+    assert HomeDetails(None, None, {}) == HomeDetails(None, None, {}, ())
+    assert HomeDetails(None, None, {}).peers == ()
+
+
+def _collapsed(obj: object) -> str:
+    doc: str | None = getattr(obj, "__doc__", None)
+    return " ".join((doc or "").split())
+
+
+# ------------------------------- verify_home over site peers (addendum P1, the peer kind)
+
+
+def _peer(name: str, state: VpnPeerState, kind: VpnPeerKind) -> VpnPeerStatus:
+    return VpnPeerStatus(name=name, state=state, uplink="wan1", kind=kind)
+
+
+def test_a_gateway_record_takes_no_part_in_the_verdict() -> None:
+    v = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("gw-1", VpnPeerState.UNREACHABLE, VpnPeerKind.GATEWAY),
+        ]
+    )
+
+    assert v.peers_reachable is True
+    assert len(v.details.peers) == 2  # every record kept as read, the kind included
+    assert v.details.peers[1].kind is VpnPeerKind.GATEWAY
+
+
+def test_gateway_records_alone_read_false() -> None:
+    v = _verify([_peer("gw-1", VpnPeerState.REACHABLE, VpnPeerKind.GATEWAY)])
+
+    assert v.peers_reachable is False
+    assert v.details.peer_states == {}
+
+
+def test_an_unknown_kind_record_never_makes_the_verdict_true() -> None:
+    v = _verify([_peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN)])
+
+    assert v.peers_reachable is False
+
+
+def test_an_unknown_kind_record_not_reachable_makes_the_verdict_false() -> None:
+    reachable = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    )
+    not_reachable = _verify(
+        [
+            _peer("site-b", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("peer-x", VpnPeerState.UNREACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    )
+
+    assert reachable.peers_reachable is True  # positive control
+    assert not_reachable.peers_reachable is False
+
+
+def test_peer_states_holds_site_records_only() -> None:
+    details = _verify(
+        [
+            _peer("hub-a", VpnPeerState.REACHABLE, VpnPeerKind.SITE),
+            _peer("hub-a", VpnPeerState.UNREACHABLE, VpnPeerKind.GATEWAY),
+            _peer("peer-x", VpnPeerState.REACHABLE, VpnPeerKind.UNKNOWN),
+        ]
+    ).details
+
+    assert details.peer_states == {"hub-a": VpnPeerState.REACHABLE}
+    assert len(details.peers) == 3
+
+
+def test_verify_home_and_home_details_state_the_site_verdict() -> None:
+    doc = _collapsed(verify_home)
+    for fragment in (
+        "``peers_reachable`` is at least one site record, and every record that may be a site"
+        " reads reachable",
+        "A ``VpnPeerKind.GATEWAY`` record takes no part in the verdict",
+        "a ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a gateway",
+        "a caller that needs every tunnel, gateways included, reads ``details.peers``",
+    ):
+        assert fragment in doc, fragment
+    assert "every record ``get_vpn_peers`` returns reads ``VpnPeerState.REACHABLE``" not in doc
+    details_doc = _collapsed(HomeDetails)
+    assert "holds the ``VpnPeerKind.SITE`` records only" in details_doc
+
+
+def test_homing_docstrings_rest_on_the_reach_rule() -> None:
+    reach_texts = (homing, homing._set_advertise, set_subnet_advertised)  # pyright: ignore[reportPrivateUsage]  # the private helper's docstring is pinned too
+    for obj in reach_texts:
+        doc = _collapsed(obj)
+        assert '"Read and write reach"' in doc, obj
+        assert "replaced whole" not in doc, obj
+        assert "whole-replace" not in doc, obj
+
+    doc = _collapsed(home_client)
+    assert "updates the VLAN in place (``ApplianceVlans.set_vlan``)" in doc
+    assert "re-advertises the subnet with no duplication" in doc  # positive control
+    assert "replaces the VLAN" not in doc
+
+    doc = _collapsed(verify_home)
+    assert doc.startswith("Appliance-side verification"), doc
+    assert "``VpnPeerState.REACHABLE``" in doc
+    assert "never counts as reachable and never as unreachable" in doc
+    assert "The members it composes" in doc  # the caller's-choice check, addendum P1 wording
+
+    details_doc = _collapsed(HomeDetails)
+    assert "Deprecated: ``peer_states``" in details_doc
+    assert "a name whose records differ is left out of the mapping" in details_doc
 
 
 def _appliance(name: str, defined_vlan_ids: Iterable[int] = ()) -> MagicMock:
@@ -310,7 +545,8 @@ def test_set_subnet_advertised_withdraw_keeps_entry_with_flag_off() -> None:
     ]
 
 
-def test_set_subnet_advertised_appends_absent_entry_on_advertise() -> None:
+def test_set_subnet_advertised_passes_an_unreported_subnet_as_requested() -> None:
+    # addendum P3: the request carries it, so the driver's per-value refusal reaches the caller
     vpn = _vpn_with_hubs([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
 
     set_subnet_advertised(vpn, "203.0.113.0/24", advertise=True)
@@ -353,3 +589,105 @@ def test_set_subnet_advertised_matches_subnet_by_exact_string() -> None:
         VpnSubnet(subnet="203.0.113.0/24", advertise=False),
         VpnSubnet(subnet="203.0.113.0/25", advertise=True),
     ]
+
+
+# ----------------------------------------- the subnet list and withdraw-before-delete (addendum P3)
+
+
+class _Refused(Exception):
+    """Stands in for the driver's per-value refusal of a subnet the read does not report."""
+
+
+def test_set_subnet_advertised_lets_the_drivers_refusal_reach_the_caller() -> None:
+    vpn = _vpn_with_hubs([VpnSubnet(subnet="10.1.30.0/24", advertise=True)])
+    vpn.set_vpn_config.side_effect = _Refused("203.0.113.0/24")
+
+    with pytest.raises(_Refused):
+        set_subnet_advertised(vpn, "203.0.113.0/24", advertise=True)
+
+
+def test_the_helper_withdraws_by_flag_and_never_drops_an_entry() -> None:
+    vpn = _vpn_with_hubs(_three_subnets())
+
+    homing._set_advertise(vpn, "10.1.30.0/24", advertise=False)  # pyright: ignore[reportPrivateUsage]  # the helper's withdrawal form is pinned
+
+    written: SiteToSiteVpnConfig = vpn.set_vpn_config.call_args.args[0]
+    assert written.subnets == [
+        VpnSubnet(subnet="10.1.30.0/24", advertise=False),
+        VpnSubnet(subnet="203.0.113.0/24", advertise=False),
+        VpnSubnet(subnet="10.1.31.0/24", advertise=True),
+    ]
+    assert written.hubs == [VpnHub(name="hub-a", use_default_route=True), VpnHub(name="hub-b")]
+
+
+def test_the_helper_writes_nothing_to_withdraw_an_unreported_subnet() -> None:
+    vpn = _vpn_with_hubs([VpnSubnet(subnet="10.1.31.0/24", advertise=True)])
+
+    homing._set_advertise(vpn, "10.1.30.0/24", advertise=False)  # pyright: ignore[reportPrivateUsage]  # the helper's withdrawal form is pinned
+
+    vpn.set_vpn_config.assert_not_called()
+
+
+def test_the_helper_advertises_by_flag_in_place() -> None:
+    vpn = _vpn_with_hubs(_three_subnets())
+
+    homing._set_advertise(vpn, "203.0.113.0/24", advertise=True)  # pyright: ignore[reportPrivateUsage]  # the helper's advertisement form is pinned
+
+    written: SiteToSiteVpnConfig = vpn.set_vpn_config.call_args.args[0]
+    assert [(s.subnet, s.advertise) for s in written.subnets] == [
+        ("10.1.30.0/24", True),
+        ("203.0.113.0/24", True),
+        ("10.1.31.0/24", True),
+    ]
+
+
+def test_realize_withdraws_before_it_deletes_on_every_other_appliance() -> None:
+    order: list[str] = []
+    site_c = _appliance("site-c")
+    site_a = _appliance("site-a", defined_vlan_ids=[2639])
+    site_a.vpn.get_vpn_config.return_value = SiteToSiteVpnConfig(
+        role=VpnRole.SPOKE, hubs=[], subnets=[VpnSubnet(subnet="10.1.30.0/24", advertise=True)]
+    )
+    site_a.vpn.set_vpn_config.side_effect = _note(order, "a-withdraw")
+    site_a.lan.delete_vlan.side_effect = _note(order, "a-delete")
+    site_c.lan.set_vlan.side_effect = _note(order, "c-define")
+    site_c.vpn.set_vpn_config.side_effect = _note(order, "c-advertise")
+
+    realize([HomeAssignment(vlan=_vlan(), target=site_c)], [site_c, site_a])
+
+    assert order == ["a-withdraw", "a-delete", "c-define", "c-advertise"]
+    withdrawn: SiteToSiteVpnConfig = site_a.vpn.set_vpn_config.call_args.args[0]
+    assert withdrawn.subnets == [VpnSubnet(subnet="10.1.30.0/24", advertise=False)]
+
+
+def test_homing_texts_state_the_subnet_list_and_the_order() -> None:
+    module = _collapsed(homing)
+    assert (
+        "a request lists every subnet the read reports and states each one's advertisement; the"
+        " write never creates or removes a subnet" in module
+    )
+    assert '"Read and write reach"' in module  # positive control
+    for obj in (homing, homing._set_advertise, set_subnet_advertised):  # pyright: ignore[reportPrivateUsage]  # the helper's docstring is pinned too
+        doc = _collapsed(obj)
+        assert "a subnet absent from the record that the read reports is removed" not in doc, obj
+    advertised = _collapsed(set_subnet_advertised)
+    assert "an absent entry is appended with ``advertise=True`` when advertising" not in advertised
+    assert "the driver's ``NotSupportedError`` reaches the caller" in advertised
+    helper = _collapsed(homing._set_advertise)  # pyright: ignore[reportPrivateUsage]  # the helper's docstring is pinned too
+    assert (
+        "every entry the read reports is passed back in its position, and an entry the read"
+        " does not report is passed as requested, for the driver to refuse" in helper
+    )
+    assert "never drops or appends" not in helper
+    for op in (home_client, realize):
+        doc = _collapsed(op)
+        assert (
+            "Withdraw-before-delete: the advertisement is withdrawn while the subnet is still"
+            " local, then the VLAN definition is removed" in doc
+        ), op
+        assert (
+            "An admitting entry an earlier delete-then-withdraw run left behind is for a prefix"
+            " that is no longer local, so the read does not report it and these operations do"
+            " not clean it; it is removed on the device." in doc
+        ), op
+        assert "remove the VLAN definition and its advertisement there first" not in doc, op

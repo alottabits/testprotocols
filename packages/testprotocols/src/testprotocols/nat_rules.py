@@ -2,11 +2,11 @@
 
 Defines the abstract contract for a device's NAT surfaces: 1:1 NAT, 1:Many
 (PAT), port-forwarding (DNAT) and outbound source NAT (port overload). Each is a
-list read and replaced as a whole — the outcome-keyed shape, distinct from the
-host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by name) used
-by the Linux digital twin — except outbound source NAT on a device where it is a
-setting of each uplink, read per uplink and set one uplink at a time. A typed
-read reports the translations the device holds.
+list read as a whole and replaced within its read's reach — the outcome-keyed shape,
+distinct from the host-tier ``nat.Nat`` (iptables SNAT/DNAT primitives, add/remove by
+name) used by the Linux digital twin — except outbound source NAT on a device where it
+is a setting of each uplink, read per uplink and set one uplink at a time. A typed read
+reports the translations the device holds.
 
 In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
 the per-uplink outbound translation setting, and the read of the translations the device
@@ -35,15 +35,35 @@ class NatRules(Protocol):
     """Abstract contract for a device's NAT rule sets.
 
     Four rule lists (1:1, 1:Many, port forwarding and outbound source NAT), each replaced
-    whole; outbound source translation as a setting of each uplink, for a device that holds it
-    that way; and the read of the translations the device holds.
+    within its read's reach (``docs/archetypes/README.md``, "Read and write reach");
+    outbound source translation as a setting of each uplink, for a device that holds it that
+    way; and the read of the translations the device holds.
     """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
         """Replace the 1:1 NAT mapping list with *rules*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Reading the list back (``get_one_to_one_rules``) reports the mappings in no particular
         order.
+
+        Requested entries are paired with held ones by the key, ``(public_ip, uplink)``
+        (``OneToOneNatRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        Where the device holds two entries of one key, the read reports both, and every write of the
+        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
+        list cannot be written through this member until the device holds one entry per key. A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the key), before any write. This is not a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found 1:1 NAT mapping list where the family commits atomically, otherwise the
@@ -58,8 +78,28 @@ class NatRules(Protocol):
     def set_one_to_many_rules(self, rules: list[OneToManyNatRule]) -> None:
         """Replace the 1:Many (PAT) mapping list with *rules*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Reading the list back (``get_one_to_many_rules``) reports the mappings, and each mapping's
         port forwards, in no particular order.
+
+        Requested entries are paired with held ones by the key, ``(public_ip, uplink)``, and within
+        a mapping each forward's ``(protocol, public ports)`` (``OneToManyNatRule``,
+        ``PortForwardRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        Where the device holds two entries of one key, the read reports both, and every write of the
+        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
+        list cannot be written through this member until the device holds one entry per key. A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the key), before any write. This is not a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found 1:Many mapping list where the family commits atomically, otherwise the
@@ -74,8 +114,27 @@ class NatRules(Protocol):
     def set_port_forwarding_rules(self, rules: list[PortForwardRule]) -> None:
         """Replace the port-forwarding rule list with *rules*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Reading the list back (``get_port_forwarding_rules``) reports the rules in no particular
         order.
+
+        Requested entries are paired with held ones by the key, ``(protocol, public ports, uplink)``
+        (``PortForwardRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        Where the device holds two entries of one key, the read reports both, and every write of the
+        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
+        list cannot be written through this member until the device holds one entry per key. A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the key), before any write. This is not a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found port-forwarding rule list where the family commits atomically,
@@ -152,8 +211,9 @@ class NatRules(Protocol):
         """Return the outbound source translation of every uplink, in no particular order.
 
         For a device whose outbound source translation is a setting of each uplink. One entry per
-        uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through, as
-        ``OutboundNatRule.uplink`` and ``TrafficShaping.set_uplink_bandwidth`` name it.
+        uplink of the device, keyed by ``uplink``, the WAN interface traffic leaves through: the
+        uplink name (``testprotocols.wan_uplinks``), as ``OutboundNatRule.uplink`` and
+        ``TrafficShaping.set_uplink_bandwidth`` name it.
         ``state`` is how traffic leaving by that uplink is translated (``UplinkTranslationState``),
         a default the device holds included. ``None`` has one meaning: the device does not
         publish the translation state of this uplink. Every uplink the device holds is listed,
@@ -171,9 +231,9 @@ class NatRules(Protocol):
         """Turn outbound source translation on or off on *uplink*; no other uplink changes.
 
         For a device whose outbound source translation is a setting of each uplink. *uplink* is
-        an uplink name as ``get_uplink_translation`` reports it. ``enabled=True`` sets
-        ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False`` sets
-        ``UplinkTranslationState.UNTRANSLATED``.
+        the uplink name (``testprotocols.wan_uplinks``), as ``get_uplink_translation`` reports
+        it. ``enabled=True`` sets ``UplinkTranslationState.OWN_ADDRESS``; ``enabled=False``
+        sets ``UplinkTranslationState.UNTRANSLATED``.
 
         Raises ``KeyError`` for an uplink the device does not hold, from the driver's own read,
         before any write. An uplink whose state is ``OTHER``, ``UNKNOWN`` or ``None`` is refused

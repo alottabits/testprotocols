@@ -308,11 +308,12 @@ def test_p3_ospf_neighbours() -> None:
 def test_p4_bgp_uptime() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    assert _fields(BgpPeerStatus)[-2:] == [
+    # UM-P8 adds admin_stopped, and addendum P13 admin_stopped_basis, after them
+    assert _fields(BgpPeerStatus)[-4:-2] == [
         ("uptime_seconds", "int | None", None),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert _fields(BgpPeerStatus)[-3][0] == "prefixes_received"
+    assert _fields(BgpPeerStatus)[-5][0] == "prefixes_received"
     peer = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.ESTABLISHED)
     assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
     doc = _doc(BgpPeerStatus)
@@ -655,7 +656,7 @@ def test_p8_group_status() -> None:
         "get_group_status",
     }
     sig = inspect.signature(GatewayRedundancy.get_group_status)
-    assert list(sig.parameters) == ["self", "group_id"]
+    assert list(sig.parameters) == ["self", "group_id", "interface"]  # addendum P7: full key
     assert sig.return_annotation == "RedundancyGroupStatus"
     doc = _doc(GatewayRedundancy.get_group_status)
     for phrase in (
@@ -769,11 +770,12 @@ def test_p10_tunnel_reset_and_uptime() -> None:
     assert "reset_tunnel" not in protocol_attrs(SiteToSiteVpn)
     assert "SiteToSiteVpnWhiteBox" in testprotocols.__all__
     assert testprotocols.SiteToSiteVpnWhiteBox is SiteToSiteVpnWhiteBox
-    assert _fields(VpnPeerStatus)[-2:] == [
+    # P6 of the unambiguous-members proposal appends remote_device and remote_transport.
+    assert _fields(VpnPeerStatus)[3:5] == [
         ("uptime_seconds", "int | None", None),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert _fields(VpnPeerStatus)[-3][0] == "uplink"
+    assert _fields(VpnPeerStatus)[2][0] == "uplink"
     sig = inspect.signature(SiteToSiteVpnWhiteBox.reset_tunnel)
     assert list(sig.parameters) == ["self", "peer"]
     assert sig.parameters["peer"].annotation == "str"
@@ -938,6 +940,7 @@ def test_probe_verdict_says_what_it_means() -> None:
         ("UNREACHABLE", "unreachable"),
         ("NOT_REACHED", "not_reached"),
         ("PENDING", "pending"),
+        ("UNKNOWN", "unknown"),
     ]
     for m in ProbeVerdict:
         assert_str_value(m, m.value)
@@ -961,9 +964,9 @@ def test_probe_verdict_says_what_it_means() -> None:
         " ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``"
     ) in route
     assert (
-        "While the verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict"
-        " (``None``), whether the route is installed is the family's; each driver records it in"
-        " a ``lossy:`` line with its source"
+        "While the verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the"
+        " family publishes no verdict (``None``), whether the route is installed is the family's;"
+        " each driver records it in a ``lossy:`` line with its source"
     ) in route
     assert "unreachable, and installed otherwise" not in route
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
@@ -1368,6 +1371,7 @@ def test_p18_p19_records() -> None:
         ("UMTS", "umts"),
         ("LTE", "lte"),
         ("NR", "nr"),
+        ("UNKNOWN", "unknown"),
     ]
     assert_str_value(CellularTechnology.NR, "nr")
     assert [f[0] for f in _fields(CellularState)] == [

@@ -1,8 +1,11 @@
 """Overlay-participation operations over the sdwan_appliance surface.
 
-Two families share this module because both edit the same whole-replace
-site-to-site VPN configuration (``SiteToSiteVpn.set_vpn_config`` takes the
-complete overlay participation):
+Two families share this module because both edit the site-to-site VPN
+configuration through its paired read and write (``SiteToSiteVpn.get_vpn_config``
+/ ``set_vpn_config``; ``docs/archetypes/README.md``, "Read and write reach"):
+``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and for the
+subnets a request lists every subnet the read reports and states each one's
+advertisement; the write never creates or removes a subnet. The two families:
 
 - **Client homing** (``home_client`` / ``realize`` / ``verify_home``): homing a
   client to a location = define the client's fixed LAN VLAN on that location's
@@ -30,7 +33,9 @@ from testprotocols.devices.sdwan import SdwanApplianceDevice
 from testprotocols.models.sdwan_appliance import (
     SiteToSiteVpnConfig,
     VlanConfig,
+    VpnPeerKind,
     VpnPeerState,
+    VpnPeerStatus,
     VpnSubnet,
 )
 from testprotocols.site_to_site_vpn import SiteToSiteVpn
@@ -41,12 +46,24 @@ from testoperations._released import ReleasedMapping
 @dataclass(frozen=True)
 class HomeDetails:
     """What :func:`verify_home` read: the VLAN's *defined_subnet* and *defined_gateway* (each
-    ``None`` when the VLAN is not defined on the appliance) and the overlay's *peer_states*
-    by peer name."""
+    ``None`` when the VLAN is not defined on the appliance), the overlay's *peer_states* by
+    peer name, and *peers*, every record ``get_vpn_peers`` returned, in the order read and
+    unchanged, the kind included (``()`` in a record built with the released three fields).
+
+    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. The mapping
+    holds the ``VpnPeerKind.SITE`` records only: a gateway or an unknown record that shares a
+    site's name never merges into the site's entry, and a caller that needs their states reads
+    ``peers``. A peer has one record per session (``VpnPeerStatus``), so during the period the
+    mapping holds, for each site name, the state its records share; a name whose records
+    differ is left out of the mapping, so that the mapping never states a state no record has.
+    Reading the field never warns. At removal ``peer_states`` goes and ``peers`` stays. Removal
+    not before the first release 6 months after the release that deprecates it.
+    """
 
     defined_subnet: str | None
     defined_gateway: str | None
     peer_states: Mapping[str, VpnPeerState]
+    peers: tuple[VpnPeerStatus, ...] = ()
 
     def released_form(self) -> dict[str, object]:  # object: deprecated form kept until removal
         """The released ``details`` dict."""
@@ -94,19 +111,28 @@ def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
 def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* is advertised (or not), leaving role/hubs intact.
 
-    The overlay config is replaced whole (protocol contract), so we filter the
-    subnet out and re-add it with the desired flag — idempotent either way.
-
-    Withdrawing **drops** the subnet's entry: the homing callers remove the
-    subnet's VLAN definition in the same operation, so the subnet is no longer
-    local and an entry for it has nothing to describe. For a subnet that stays
-    local after the withdrawal, use the public :func:`set_subnet_advertised`,
-    which keeps the entry with the flag off. Subnets match by exact string
-    equality.
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports, and a request
+    lists every subnet the read reports and states each one's advertisement; the
+    write never creates or removes a subnet (``docs/archetypes/README.md``, "Read
+    and write reach"). So this withdraws a subnet by writing its entry with
+    ``advertise=False``, and writes nothing where the read does not report it; it
+    advertises one by setting the flag of the entry the read reports, a subnet the
+    read does not report being passed as requested so that the driver's refusal
+    reaches the caller. In the configuration it writes, every entry the read reports is
+    passed back in its position, and an entry the read does not report is passed as
+    requested, for the driver to refuse. The homing
+    callers withdraw while the subnet is still local, before they delete its VLAN.
+    Subnets match by exact string equality.
     """
     cfg = vpn.get_vpn_config()
-    subnets = [s for s in cfg.subnets if s.subnet != subnet]
-    if advertise:
+    reported = any(s.subnet == subnet for s in cfg.subnets)
+    if not advertise and not reported:
+        return
+    subnets = [
+        VpnSubnet(subnet=s.subnet, advertise=advertise) if s.subnet == subnet else s
+        for s in cfg.subnets
+    ]
+    if not reported:
         subnets.append(VpnSubnet(subnet=subnet, advertise=True))
     vpn.set_vpn_config(SiteToSiteVpnConfig(role=cfg.role, hubs=cfg.hubs, subnets=subnets))
 
@@ -114,28 +140,34 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
 def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* carries *advertise*; all else preserved.
 
-    The overlay configuration is replaced whole (the ``SiteToSiteVpn``
-    contract), so this reads it, changes exactly one thing and writes it back:
+    ``set_vpn_config`` writes the fields ``get_vpn_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach"), so this reads the
+    configuration, changes exactly one thing and writes the record back:
 
     - an entry for *subnet* that already exists keeps its position and takes
       the requested flag;
-    - an absent entry is appended with ``advertise=True`` when advertising,
-      and left absent when withdrawing;
+    - a subnet the read does not report is not local, so advertising it is
+      refused by the write (the driver's ``NotSupportedError`` reaches the
+      caller: the subnet is passed as requested), and withdrawing it writes
+      nothing;
     - the role and the hubs pass through unchanged.
 
     Subnets match by exact string equality — the same rule
     :func:`_set_advertise` and :func:`verify_home` apply; no CIDR
-    normalisation.
+    normalisation. Reads report a subnet in its standard spelling
+    (``docs/archetypes/README.md``, "Reads back"), so pass *subnet*, and a
+    VLAN's subnet, in that spelling (``192.0.2.0/24``): another spelling
+    matches no reported entry, so advertising it passes a second entry for
+    the driver to refuse, withdrawing it writes nothing, and
+    :func:`verify_home` reads it as neither defined nor advertised.
 
     A converged state performs no write: when the rebuilt configuration equals
     the one read, ``set_vpn_config`` is not called — a configuration push that
     changes nothing is still a push. Idempotent. Assertion-free; raises only on
     operational failure.
 
-    Sibling of the private :func:`_set_advertise`, which drops the entry on
-    withdraw because its callers delete the subnet's VLAN in the same
-    operation; this one keeps the entry with the flag off, for a subnet that
-    stays local — a static route's, or a VLAN's that is not being removed.
+    Sibling of the private :func:`_set_advertise`, which the homing operations
+    call; both keep a withdrawn subnet's entry with the flag off.
     """
     cfg = vpn.get_vpn_config()
     subnets = [
@@ -155,13 +187,42 @@ def verify_home(
     target_lan: ApplianceVlans,
     target_vpn: SiteToSiteVpn,
 ) -> HomeVerification:
-    """MX-side verification that *vlan* is homed on the target appliance.
+    """Appliance-side verification that *vlan* is homed on the target appliance.
 
     Reads (no writes): the VLAN is defined with the expected subnet/gateway, its
-    subnet is advertised into the overlay, and every VPN peer is REACHABLE.
-    ``peers_reachable`` is observational — empty peer list (no overlay) reads as
-    False. The in-guest half (gateway reachability from the test namespace) is
-    the plugin's ``verify_homing``; the caller composes the two vantage points.
+    subnet is advertised into the overlay, and the overlay's site peers read
+    ``VpnPeerState.REACHABLE``. The verdict is stated over the site peers
+    (``VpnPeerStatus.kind``): ``peers_reachable`` is at least one site record, and every
+    record that may be a site reads reachable; that is, at least one record reads
+    ``kind is VpnPeerKind.SITE``, and every record whose kind is ``VpnPeerKind.SITE`` or
+    ``VpnPeerKind.UNKNOWN`` reads ``VpnPeerState.REACHABLE``. A ``VpnPeerKind.GATEWAY``
+    record takes no part in the verdict. ``peers_reachable`` is observational — an
+    empty peer list (no overlay) reads as False. The in-guest
+    half (gateway reachability from the test namespace) is the plugin's
+    ``verify_homing``; the caller composes the two vantage points.
+
+    ``details.peers`` holds every record ``get_vpn_peers`` returned, in the order
+    read, unchanged, the kind included; a caller that needs every tunnel, gateways
+    included, reads ``details.peers``. The deprecated ``details.peer_states`` holds
+    the ``VpnPeerKind.SITE`` records only: for each site name, the state its records
+    share, leaving out a name whose records differ (:class:`HomeDetails`).
+
+    - *Cannot-tell values.* The verdict acts on ``VpnPeerState.REACHABLE``; a
+      record that reads ``VpnPeerState.UNKNOWN`` never counts as reachable and
+      never as unreachable: it makes ``peers_reachable``
+      ``False``, which says "not every record reads reachable", never "a peer is
+      unreachable" (a caller that asserts unreachability reads the records'
+      ``state`` for ``VpnPeerState.UNREACHABLE``). Likewise
+      a ``VpnPeerKind.UNKNOWN``-kind record never counts as a site and never as a
+      gateway: it never makes the verdict ``True``, and one that does not read
+      ``VpnPeerState.REACHABLE`` makes it ``False``, which says "not every peer that
+      may be a site reads reachable", never "a site is unreachable".
+    - *The caller's choice.* The members it composes (``get_vlan``,
+      ``get_vpn_config``, ``get_vpn_peers``) take no choice the capability makes
+      the caller name, and the operation makes none.
+    - *No mixed figures.* ``peers_reachable`` combines one field of one member
+      with one meaning (each session's reachability) over the records that may be
+      sites, and ``details.peers`` keeps each record as read.
 
     Returns a :class:`HomeVerification`. The released dict (keys ``vlan_defined``,
     ``subnet_advertised``, ``peers_reachable``, ``details``) still reads through the record
@@ -178,8 +239,11 @@ def verify_home(
     cfg = target_vpn.get_vpn_config()
     subnet_advertised = any(s.subnet == vlan.subnet and s.advertise for s in cfg.subnets)
 
-    peers = target_vpn.get_vpn_peers()
-    peers_reachable = bool(peers) and all(p.state is VpnPeerState.REACHABLE for p in peers)
+    peers = tuple(target_vpn.get_vpn_peers())
+    may_be_sites = [p for p in peers if p.kind is not VpnPeerKind.GATEWAY]
+    peers_reachable = any(p.kind is VpnPeerKind.SITE for p in peers) and all(
+        p.state is VpnPeerState.REACHABLE for p in may_be_sites
+    )
 
     return HomeVerification(
         vlan_defined=vlan_defined,
@@ -188,9 +252,25 @@ def verify_home(
         details=HomeDetails(
             defined_subnet=None if defined is None else defined.subnet,
             defined_gateway=None if defined is None else defined.appliance_ip,
-            peer_states={p.name: p.state for p in peers},
+            peer_states=_shared_states(tuple(p for p in peers if p.kind is VpnPeerKind.SITE)),
+            peers=peers,
         ),
     )
+
+
+def _shared_states(peers: tuple[VpnPeerStatus, ...]) -> dict[str, VpnPeerState]:
+    """For each peer name, the state its records share; a name whose records differ is left
+    out (no state is derived for it, and it is not mapped to ``VpnPeerState.UNKNOWN``)."""
+    states: dict[str, VpnPeerState] = {}
+    differing: set[str] = set()
+    for p in peers:
+        if p.name in differing:
+            continue
+        held = states.setdefault(p.name, p.state)
+        if held is not p.state:
+            del states[p.name]
+            differing.add(p.name)
+    return states
 
 
 def home_client(
@@ -203,15 +283,20 @@ def home_client(
 ) -> None:
     """Home a client whose fixed LAN VLAN is *vlan* onto the target appliance.
 
-    Withdraw-before-define: if a previous appliance is given, remove the VLAN
-    definition and its advertisement there first, then define + advertise on the
-    target. Idempotent — re-homing to the same target replaces the VLAN and
-    re-advertises the subnet with no duplication.
+    Withdraw-before-define: if a previous appliance is given, withdraw the VLAN
+    there first, then define + advertise on the target. Withdraw-before-delete: the
+    advertisement is withdrawn while the subnet is still local, then the VLAN
+    definition is removed; withdrawal keeps the subnet's entry with
+    ``advertise=False``. An admitting entry an earlier delete-then-withdraw run left
+    behind is for a prefix that is no longer local, so the read does not report it and
+    these operations do not clean it; it is removed on the device. Idempotent —
+    re-homing to the same target updates the VLAN in place
+    (``ApplianceVlans.set_vlan``) and re-advertises the subnet with no duplication.
     """
-    if previous_lan is not None:
-        _delete_if_present(previous_lan, vlan.vlan_id)
     if previous_vpn is not None:
         _set_advertise(previous_vpn, vlan.subnet, advertise=False)
+    if previous_lan is not None:
+        _delete_if_present(previous_lan, vlan.vlan_id)
     target_lan.set_vlan(vlan)
     _set_advertise(target_vpn, vlan.subnet, advertise=True)
 
@@ -230,15 +315,20 @@ def realize(
 ) -> None:
     """Apply a whole homing topology idempotently, enforcing single-definer.
 
-    For each assignment: withdraw the VLAN (definition + advertisement) from every
-    appliance that is NOT its target, then define + advertise on the target. Safe
-    to re-run; restore-to-default is this function with the default assignments.
+    For each assignment: withdraw the VLAN (advertisement + definition) from every
+    appliance that is NOT its target, then define + advertise on the target.
+    Withdraw-before-delete: the advertisement is withdrawn while the subnet is still
+    local, then the VLAN definition is removed; withdrawal keeps the subnet's entry
+    with ``advertise=False``. An admitting entry an earlier delete-then-withdraw run
+    left behind is for a prefix that is no longer local, so the read does not report
+    it and these operations do not clean it; it is removed on the device. Safe to
+    re-run; restore-to-default is this function with the default assignments.
     """
     for a in assignments:
         for ap in all_appliances:
             if ap is a.target:
                 continue
-            _delete_if_present(ap.lan, a.vlan.vlan_id)
             _set_advertise(ap.vpn, a.vlan.subnet, advertise=False)
+            _delete_if_present(ap.lan, a.vlan.vlan_id)
         a.target.lan.set_vlan(a.vlan)
         _set_advertise(a.target.vpn, a.vlan.subnet, advertise=True)

@@ -2193,3 +2193,24 @@ None.
 
 - **N1 (P11):** The rewrapped lines are uneven: `:1178` runs past the document's line width, and `:1580` breaks after "uplink; the check". The rendered text is unaffected. Reflow them on any later edit.
 - **N2:** The appended record ends with the response to the round-2 review. The review on e0bf533, and this one, are not yet below it. Append both, as the earlier responses are, so the record shows why the neutrality wording changed.
+
+## Design delta (2026-12-07)
+
+P2, `UplinkStatus.carrying_traffic`. The accepted text says that on a role-publishing family
+every uplink has a value, and that `None` is "the family publishes no role"; it gives no value
+for an uplink whose status word the driver does not recognise, where the state reads `UNKNOWN`
+and neither `False` nor `None` as written is true of the role. The implementation reads `None`
+there, and the field's `None` sentence is widened to "`None` where no role is known: the
+family publishes none, or the driver does not recognise the uplink's status word (the `state`
+beside it reads `UNKNOWN`)"; the field comment reads "None = no role known". The accepted
+sentence "On a role-publishing family every uplink therefore has a value" gains "save one whose
+word the driver does not recognise", and the list that follows it is its own sentence: "A
+failed, disconnected or coming-up uplink reads `False` beside its `state`." The maintainer's
+decision of 2026-12-06; no signature, default or member changes.
+
+P8, `BridgeConfig`. "Release and migration" lists the record's docstring under *Changed*, for
+the sentence that makes `StpMode.UNKNOWN` a caller error on a write. `BridgeConfig` is new in
+0.14.0, so the sentence is recorded on the record's unreleased *Added* changelog row, amended
+in place as the repository requires for an unreleased row, and no *Changed* entry is made:
+it would describe a shape no release carried. The docstring sentence is as the item gives it;
+no signature, default or member changes.

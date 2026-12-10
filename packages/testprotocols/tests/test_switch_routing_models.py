@@ -105,7 +105,7 @@ def test_interface_dhcp_config_reserved_ranges_are_reserved_range_records() -> N
 def test_routed_interface_admin_state_and_mtu_default() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
-    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "255.255.255.255")
+    iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "192.0.2.1/32")
     assert iface.enabled is True
     assert iface.mtu is None
 
@@ -113,7 +113,7 @@ def test_routed_interface_admin_state_and_mtu_default() -> None:
 def test_routed_interface_positional_construction_unchanged() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
-    iface = RoutedInterface("vlan10", InterfaceMode.SVI, "192.0.2.1", "255.255.255.0", 10)
+    iface = RoutedInterface("vlan10", InterfaceMode.SVI, "192.0.2.1", "192.0.2.0/24", 10)
     assert iface.vlan_id == 10
     assert iface.enabled is True
 
@@ -122,7 +122,7 @@ def test_routed_interface_disabled_with_mtu() -> None:
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
     iface = RoutedInterface(
-        "ge0", InterfaceMode.ROUTED, "192.0.2.1", "255.255.255.252", enabled=False, mtu=1500
+        "ge0", InterfaceMode.ROUTED, "192.0.2.1", "192.0.2.0/30", enabled=False, mtu=1500
     )
     assert (iface.enabled, iface.mtu) == (False, 1500)
 
@@ -154,9 +154,16 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
     assert d.pool_end is None
 
 
-@pytest.mark.parametrize("word", ["eigrp", "kernel"])
-def test_route_origin_rejects_an_origin_the_vocabulary_excludes(word: str) -> None:
+@pytest.mark.parametrize("word", ["access", "other"])
+def test_route_origin_has_no_other_member_and_no_vendor_word_member(word: str) -> None:
     from testprotocols.models.wan_edge import RouteOrigin
 
+    # A member is named for the protocol or the route kind, never for a vendor's word ("access"),
+    # and the enum has no OTHER member ("other"): an unrecognised word reads UNKNOWN.
+    values = {m.value for m in RouteOrigin}
+    assert "subscriber" in values  # positive control
+    assert RouteOrigin("subscriber") is RouteOrigin.SUBSCRIBER
+    assert word not in values
+    assert word.upper() not in RouteOrigin.__members__
     with pytest.raises(ValueError):
         RouteOrigin(word)

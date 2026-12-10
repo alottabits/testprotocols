@@ -44,6 +44,8 @@ PROTOCOLS = [
             "set_url_rules",
             "get_url_rules",
             "read_url_rules",
+            "get_url_patterns",
+            "set_url_patterns",
         },
     ),
     (
@@ -116,6 +118,8 @@ PROTOCOLS = [
             "get_vpn_peers",
             "get_vpn_exclusions",
             "set_vpn_exclusions",
+            "get_vpn_path_metrics",
+            "get_vpn_session_metrics",
         },
     ),
 ]

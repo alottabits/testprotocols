@@ -64,6 +64,11 @@ from testprotocols.models import (
     WifiRadioStats,
     WifiStation,
 )
+from testprotocols.models.sdwan_appliance import (
+    UplinkSelectionSettings,
+    VpnPeerState,
+    VpnPeerStatus,
+)
 
 # The origin/main FirewallRule fields only, with the port as released text.
 RELEASED_FIREWALL_RULE_KWARGS: dict[str, object] = {
@@ -130,6 +135,18 @@ RELEASED_APP_FLOW_KWARGS: dict[str, object] = {
     "bytes_received": 2,
 }
 
+RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS: dict[str, object] = {
+    "default_uplink": "wan1",
+    "load_balancing_enabled": True,
+    "active_active_vpn": False,
+}
+
+RELEASED_VPN_PEER_STATUS_KWARGS: dict[str, object] = {
+    "name": "hub-a",
+    "state": VpnPeerState.REACHABLE,
+    "uplink": "wan1",
+}
+
 
 def _build[T](factory: Callable[..., T], kwargs: dict[str, object]) -> T:
     """*factory* called with *kwargs*, failing on any warning."""
@@ -174,6 +191,13 @@ def test_released_records_build_as_released() -> None:
     flow = _build(AppFlow, RELEASED_APP_FLOW_KWARGS)
     _stored_as_given(flow, RELEASED_APP_FLOW_KWARGS)
 
+    settings = _build(UplinkSelectionSettings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+    _stored_as_given(settings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+
+    peer = _build(VpnPeerStatus, RELEASED_VPN_PEER_STATUS_KWARGS)
+    _stored_as_given(peer, RELEASED_VPN_PEER_STATUS_KWARGS)
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
+
 
 def test_released_records_keep_released_positions() -> None:
     with warnings.catch_warnings():
@@ -184,10 +208,13 @@ def test_released_records_keep_released_positions() -> None:
             ThreatCategory.SCAN,
         )  # fmt: skip
         qos = QosRule("q", "")
+        peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE, "wan1")
     assert rule.dst_port == "53"
     assert event.ts == ""
     assert event.category is ThreatCategory.SCAN
     assert qos.match == ""
+    assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "wan1")
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
 
 
 def test_routed_interface_and_static_route_keep_released_positions() -> None:

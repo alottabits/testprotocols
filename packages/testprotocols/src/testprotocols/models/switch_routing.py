@@ -70,7 +70,15 @@ class RedundancyRole(StrEnum):
 class RoutedInterface:
     """An L3 interface — SVI, routed port, or loopback.
 
-    ``ip_address`` is the interface IP (the SVI IP for an SVI). Reuses the
+    ``ip_address`` is the interface IP (the SVI IP for an SVI). ``subnet`` is the network
+    that address lies in, as a prefix (``192.0.2.0/24``; ``192.0.2.1/32`` for a host
+    address). A read reports it in the standard spelling in every family
+    (``docs/archetypes/README.md``, "Reads back"); a write (``set_interface``) accepts any
+    valid spelling of the network, ``192.0.2.0/255.255.255.0`` included. A mask alone
+    (``255.255.255.0``), a prefix with host bits set, and an ``ip_address`` that does not
+    lie in ``subnet`` are caller errors in every family (``ValueError`` before any device
+    I/O). A family or interface kind that holds only IPv4 here refuses an IPv6 ``subnet``
+    per value. Reuses the
     appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record carries only the
     L3 addressing identity, the administrative state and the MTU.
 
@@ -160,7 +168,10 @@ class OspfInterfaceSettings:
 
 @dataclass
 class OspfConfig:
-    """Whole-config-replace OSPF configuration.
+    """OSPF configuration, read and written as one record.
+
+    ``Ospf.set_ospf_config`` writes the fields ``get_ospf_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
@@ -247,7 +258,12 @@ class RedundancyGroup:
 
 class RedundancyState(StrEnum):
     """This member's state in a redundancy group, as ``GatewayRedundancy.get_group_status``
-    reads it."""
+    reads it.
+
+    ``UNKNOWN``: the driver cannot tell which state applies: the device printed a word the
+    driver's mapping does not hold, or says it cannot tell (``docs/archetypes/README.md``,
+    "Unrecognised word").
+    """
 
     ACTIVE = "active"  # this member answers for the virtual address
     STANDBY = "standby"  # it backs the active member up

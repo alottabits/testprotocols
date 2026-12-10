@@ -137,3 +137,29 @@ instance, and `list_static_routes` lists every instance, `(vrf, name)` unique. O
 whose route name is the destination prefix, the name is the prefix within the instance (the
 maintainer's decision, recorded in the proposal's Design delta (2026-12-05)). The passages
 above, which key a route by name alone, stand as written for the main table.
+
+**2026-12-07 — the static routes the device holds.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P7; its `feat:` PR) brings the pair
+under "Read and write reach" (`docs/archetypes/README.md`): `StaticRoutes` is the contract
+for the static routes the device holds, and every static route the record describes is
+listed and managed, whoever created it. "testbed-managed" and "A testbed-owned static route"
+above no longer hold; a driver that lists or removes only the routes it created, or those
+carrying its own name pattern, lists and manages them all. The record above stands as
+written.
+
+**2026-12-09 — malformed destinations and next hops, an empty name field, two routes under one
+name.** The `feat:` PR of the unambiguous-members proposals (PR #122) adds these sentences,
+which no proposal item records, by the maintainer's decisions of 2026-12-08 and, for a route
+with several next hops, of 2026-12-10; the record above and its deltas stand as written.
+`add_static_route`: a destination with host bits set is malformed (`ValueError`) and is never
+written as the network it lies in (`docs/archetypes/README.md`, "Reads back"), where the docstring said such a
+destination may read back network-normalised; a next hop of another address family than the
+destination is malformed too. `StaticRoute.name`: where the family holds a name, description or
+comment field and a held route's field is empty, the read reports the route's destination prefix
+as its name, and a write of that name leaves the field empty. `list_static_routes`: where the
+device holds two routes that would share one `(vrf, name)`, the read raises naming it
+("Ambiguous object"); `add_static_route` of that name raises the same way, `remove_static_route`
+of that name is sent and removes every route held under it, and routes of other names are
+unaffected. A route the device holds with several next hops, or with a next hop that is not an
+address, is such a case in every family: `StaticRoute.next_hop` states one address, so the read
+raises naming the route, and the route can still be removed by its name (`GAPS.md`, 2026-12-09).

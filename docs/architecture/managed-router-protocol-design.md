@@ -6246,6 +6246,140 @@ rows M44 and M50 land.
   load average carries on its `health` object; a driver whose family prints
   none does not carry it. The bullet above is superseded on that point. No
   manifest row changes. Status stays `verified`.
+- **2026-12-07 — delta: the declared uplink capacity, unsupported on all
+  eight families (P1).** The unambiguous-members proposal
+  (`docs/proposals/2026-12-05-unambiguous-members.md`, P1; its `feat:` PR)
+  narrows `TrafficShaping.set_uplink_bandwidth` / `get_uplink_limits` to a
+  limit the device enforces and adds a declared-capacity pair,
+  `set_uplink_declared_capacity` / `get_uplink_declared_capacities`
+  (`UplinkCapacity`; `SPLITS.md`, 2026-12-07). Every family keeps the limit
+  pair, the mixed family refusing a non-zero downlink limit per value, since
+  its downlink figure is a reference the input policy is computed against
+  and limits no traffic. No family has a declared form the new pair can
+  write, so the pair is recorded here as a documented per-method
+  unsupported case on all eight families, which keeps it below this
+  archetype's core threshold without a capability of its own. It is
+  revisited if the proposal's device check 2 shows that the mixed family's
+  downlink reference figure can stand as a downlink-only declaration.
+- **2026-12-07 — delta: a member for every printed origin (P9).** The same
+  proposal, P9, supersedes the per-family lines that read EIGRP, kernel,
+  subscriber, DHCP, PPP, VPN and modem routes "as UNKNOWN" for those
+  origins: `RouteOrigin` gains `EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
+  `PPP`, `VPN` (an IPsec route included) and `CELLULAR` (a modem's data
+  session), a member for every origin a reviewed family prints, named for
+  the protocol or the route kind, and `UNKNOWN` means only that the origin
+  is not known (the producer does not classify the route, or the driver
+  does not recognise the printed word). Until the proposal's device check 5
+  shows whether the two subscriber words name the same route kind, each of
+  the two drivers maps its word to `SUBSCRIBER` only where its cited
+  documentation says the route is installed for an access session the
+  device terminates, and otherwise reads it `UNKNOWN`, listed as a check.
+  The maintainer's fallback, should the enum grow out of hand, is a retype
+  of `RouteEntry.origin` to text by deprecation; its trigger is a prompt
+  to reconsider, not an automatic switch: when more than ten members are
+  admitted on one reviewed family's evidence alone, or an origin can be
+  named only by a vendor's word, the next proposal that adds an origin
+  argues why the enum stays (`GAPS.md`, 2026-12-07).
+- **2026-12-07 — delta: the other items of the same proposal, as they
+  reach this archetype.** P7: the paired writes are written under "Read
+  and write reach" (`docs/archetypes/README.md`), so the per-family
+  `StaticRoutes` lines that leave uncommented routes out as not
+  testbed-owned are superseded: every static route the record describes
+  is listed and managed, whoever created it. P11: the per-family
+  `SiteToSiteVpn.get_vpn_path_metrics` lines describe the read now
+  deprecated; the per-session read `get_vpn_session_metrics` is recorded in
+  the site-to-site VPN design's delta of the same day. P6: the session key
+  `(name, uplink, remote_device, remote_transport)` has no remote part on
+  these families, which build one tunnel per peer and local interface.
+- **2026-12-07 — delta: the addendum items, as they reach this archetype.**
+  The addendum to the same proposal
+  (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`; the same
+  `feat:` PR) changes these records and the deltas above, which stand as
+  written. P2's placement: `get_vpn_session_metrics` was placed as core on
+  a count of 5 of 8 families, the three trigger families among them, made
+  before the merged proposal's device checks. The recorded counts give 2
+  families under the merged proposal's rules, neither a trigger family, 2
+  under the addendum's, 4 more once a recorded check settles them (the
+  three trigger families, whose printed probe result's coverage is unread,
+  and one whose statistic is to be named), and 2 that publish no overlay
+  figure, against this archetype's core threshold, the three trigger
+  families and 5 of 8. The member is recorded here as **optional**: it
+  stays declared on `SiteToSiteVpn`, a family without an admitted figure
+  refuses it with the source of the absence, no core claim rests on it,
+  and it becomes core by a dated note here when recorded checks bring the
+  set over the threshold, the trigger families' checks first. P1, P3 and
+  P4 reach `SiteToSiteVpn` as the site-to-site VPN design's delta of the
+  same day records: every family here builds tunnels per peer address and
+  reports kind `SITE` only; a family whose overlay advertises from a
+  prefix list reports each local subnet with that list's evaluation of its
+  exact prefix, and refuses every flag change per value until its driver
+  states, with its source, whether that object is the one
+  `BgpConfig.advertised_networks` writes (where it is, `set_bgp_config`
+  owns it). P7: a redundancy group is identified by `(interface,
+  group_id)` (`GatewayRedundancy.get_group` gains a trailing `interface`,
+  omissible for the period; `set_group` writes and leaves alone by that
+  key), and an aggregation group by the device's own identifier,
+  `LinkAggregationGroup.group_id`, with `remove_group(group_id=)`, as the
+  switch designs' deltas of the same day record; each list record states
+  its key (the NAT records by public address and uplink, a port forward by
+  protocol, public ports and uplink and a forward nested in a NAT record
+  by its parent's key and its own protocol and public ports, the shaping
+  rules by their match, the DHCP reservations by MAC within their
+  interface's scope),
+  and a device holding two entries of one key refuses every write of the
+  list ("Matched by key"). P9: `RouteOrigin` gains `NHRP`, `ODR` and
+  `LISP`, which the drivers of one family here map from the origin words
+  its route table prints, beside `OMP` from an appliance family; a printed
+  origin with no member still reads `UNKNOWN` until a later proposal
+  names it. P11:
+  `RuleAction.REJECT` names an access-list rule itself set to answer the
+  sender, and `DENY` narrows at the end of its period; on the four
+  families whose access-list rule actions are not yet read from their
+  command reference, `REJECT` is refused per value. `ShapingRule.priority_level` carries the device's own
+  priority number where the family has more levels than the three neutral
+  ones, and a write sets only what its read reports back. P13:
+  `BgpPeerStatus.admin_stopped_basis` names where `admin_stopped` comes
+  from (the BGP design's delta of the same day); on this archetype the
+  operational basis is recorded on one family, and the device
+  configuration is the basis on three: on one recorded from its command
+  reference, and on two whose neighbour shutdown setting in the
+  configuration read is a device check, `admin_stopped` and its basis
+  reading `None` there until the check is recorded; the others read
+  `None`.
+- **2026-12-09 — delta: sentences the same `feat:` PR adds beyond the
+  addendum.** These sentences, which no proposal item records, are
+  recorded here; the `feat:` PR is PR #122, and the sentences carry the
+  maintainer's decisions of 2026-12-08, save the one dated below; the
+  records above and their deltas stand as written.
+  `RoutedInterface.subnet` is the network the interface address lies in,
+  as a prefix, read in the standard spelling in every family
+  (`docs/archetypes/README.md`, "Reads back"), and a write accepts any
+  valid spelling of the network, the network with a dotted mask
+  (`192.0.2.0/255.255.255.0`) included; a mask alone is a caller error.
+  The per-family `RoutedInterfaces` lines above are superseded, as of this
+  delta, where they say the field reads back dotted: the device may hold a
+  dotted mask, and the field reads back as a prefix on every family (the
+  L3 switch design's delta of the same day). The stated form takes effect
+  in this release without a deprecation period, by the maintainer's
+  decision of 2026-12-10, since two forms could not coexist with one
+  meaning; this is a maintainer departure outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period
+  exception", the paragraph of 2026-12-10). `DhcpOption`
+  (§9, "DHCP option values"): *code* is 1 to 254, another code a caller
+  error; an option is identified by *code* within its list, the same code
+  twice refused per value; where the carrying record has the field, the
+  subnet mask (1), the default gateway (3), the DNS servers (6) and the
+  lease time (51) are written through it, such a code in the list being a
+  caller error, and a read that finds both under one code and differing
+  fails ("Ambiguous object"). `AccessLists.set_acl`: a list another binding
+  also names is not rewritten in place; the driver gives the binding a
+  list of its own where the family can, and otherwise refuses the write
+  per value, naming the other bindings. `AaaClient.add_server` and
+  `update_server`: *address* is an IP address or a host name, and a family
+  whose device form takes only an IP address refuses a host name per
+  value. The static-route sentences are recorded in the static-routes
+  design's delta of the same day, and `ShapingRule.priority`, now optional
+  beside `priority_level`, in the SD-WAN appliance design's.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

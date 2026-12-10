@@ -13,7 +13,8 @@ from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 class OutboundNatRule:
     """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address.
 
-    One rule per uplink, keyed by *uplink*; ports are always rewritten (port overload).
+    One rule per uplink, keyed by *uplink*, the uplink name (``testprotocols.wan_uplinks``);
+    ports are always rewritten (port overload).
     *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
     inside source. *translated_address* is the one address the sources share (a pool of one),
     ``None`` meaning the uplink's own address.
@@ -43,7 +44,8 @@ class UplinkTranslationState(StrEnum):
 class UplinkTranslation:
     """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
 
-    *uplink* is the WAN interface traffic leaves through, the key.
+    *uplink* is the WAN interface traffic leaves through, the key: the uplink name
+    (``testprotocols.wan_uplinks``).
     *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
     ``None`` has one meaning: the device does not publish the translation state of this uplink.
     A translation word the driver does not recognise is ``UNKNOWN``, never ``None``.
@@ -156,12 +158,16 @@ class ProbeVerdict(StrEnum):
     exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
     two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
     publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
+
+    ``UNKNOWN``: a word the driver does not recognise, and nothing else
+    (``docs/archetypes/README.md``, "Unrecognised word").
     """
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
     NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result yet
     PENDING = "pending"  # the probe is held and has produced no result yet
+    UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
 class ProbeSpan(StrEnum):
@@ -313,13 +319,15 @@ class CellularTechnology(StrEnum):
     """The radio technology of a cellular data session, one member per generation.
 
     ``NR`` is any 5G connection, standalone or not; ``CellularState.nr_standalone`` tells the two
-    apart.
+    apart. ``UNKNOWN``: a word the driver does not recognise, and nothing else
+    (``docs/archetypes/README.md``, "Unrecognised word").
     """
 
     GSM = "gsm"
     UMTS = "umts"
     LTE = "lte"
     NR = "nr"
+    UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
 @dataclass(frozen=True)
@@ -329,7 +337,8 @@ class CellularState:
     Every field is ``None`` where the family, or the technology in use, reports none. *operator*
     is the network's name, ``None`` where the family prints digits only; *plmn* is the network's
     MCC and MNC digits, ``None`` where it prints a name only. *plmn* is the MCC followed by the
-    MNC, digits only with no separator. *technology* is that of the data session.
+    MNC, digits only with no separator. *technology* is that of the data session; an
+    unrecognised technology word reads ``UNKNOWN``.
     *nr_standalone* is ``True`` for 5G standalone and ``False`` for 5G non-standalone
     (an LTE anchor with NR data); it is ``None`` where *technology* is not ``NR``, and where the
     family does not publish the mode in a read. A configured mode setting is not a read of the
@@ -354,7 +363,9 @@ class CellularState:
 class DslLineStatus(StrEnum):
     """The training state of an xDSL line, as ``DslLineState.state`` names it.
 
-    *state* ``UP`` means synchronised and carrying data.
+    *state* ``UP`` means synchronised and carrying data. ``UNKNOWN``: the driver cannot tell
+    which state applies: the device printed a word the driver's mapping does not hold, or says
+    it cannot tell (``docs/archetypes/README.md``, "Unrecognised word").
     """
 
     UP = "up"

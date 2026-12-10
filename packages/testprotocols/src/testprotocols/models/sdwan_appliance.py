@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 from testprotocols.models.ports import PortRange
 
@@ -28,10 +28,53 @@ from testprotocols.models.syslog import SyslogServer as SyslogServer
 
 
 class RuleAction(StrEnum):
-    """Action a firewall rule takes on a match."""
+    """Action a rule takes on a match: what the rule says.
+
+    ``ALLOW``: the rule passes the traffic. ``DENY``: the rule discards the traffic. ``REJECT``: the
+    rule itself is configured to answer the sender, with whichever answer the device's reject sends
+    (an ICMP unreachable, a TCP reset); the form of the answer is not modelled. Whether the device
+    answers a discard because of an interface or device-wide setting is outside the rule record:
+    these members neither read nor write it. ``DENY`` makes no claim that a discard goes unanswered.
+
+    Per family: a family whose rules have one discarding action and no option to answer reports
+    ``DENY`` and refuses ``REJECT`` per value; a family with a separate reject action, or whose deny
+    carries an explicit option to answer, reports ``REJECT`` for a rule with that action or that
+    option set, and ``DENY`` for the others. The same holds in an access-list rule
+    (``SwitchAclRule``): an interface's unreachables setting is outside the record. ``REJECT`` has
+    the meaning ``FirewallRuleAction.REJECT`` already has on the packet-filter record (the rule
+    answers the sender); the two enums stay separate (``FirewallRuleAction`` also holds actions
+    these rule lists do not have). An unrecognised action word makes the read raise, naming the rule
+    (``docs/archetypes/README.md``, "Unrecognised word": the enum has no ``UNKNOWN`` member).
+
+    *The period.* The narrowed meaning of ``DENY`` takes effect at the end of the deprecation period
+    of its released meaning, not at once. During the period a driver not yet updated may still
+    report ``DENY`` with its released meaning (the rule blocks, whether or not it is set to answer),
+    and writes it as it did. An updated driver reports ``REJECT`` where its family's form is that
+    and accepts it on a write; on a family that holds both forms it writes ``DENY`` as the discard,
+    the narrowed meaning, never a pick between the two ("Nothing picked"), and on a family with one
+    blocking form it writes that form. After the period ``DENY`` has the narrowed meaning only.
+
+    Deprecated: ``DENY`` in its released meaning (the rule blocks, whether or not it is set to
+    answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer. Removal not before the
+    first release 6 months after the release that deprecates it.
+    """
 
     ALLOW = "allow"
-    DENY = "deny"
+    DENY = "deny"  # the rule discards the traffic (after the period: and is not set to answer)
+    REJECT = "reject"  # the rule discards the traffic and is itself set to answer the sender
+
+
+class TrafficLogging(StrEnum):
+    """How much a rule logs (``L3Rule.traffic_logging``); a request and result enum.
+
+    A family without the security-only setting refuses ``SECURITY_EVENTS`` per value
+    (``docs/archetypes/README.md``, "Reads back"). An unrecognised logging word makes the read
+    raise, naming the rule ("Unrecognised word": the enum has no ``UNKNOWN`` member).
+    """
+
+    OFF = "off"
+    SECURITY_EVENTS = "security_events"  # only sessions a security function acted on
+    ALL = "all"
 
 
 class RuleProtocol(StrEnum):
@@ -69,10 +112,33 @@ class L3Rule:
     until then. Removal not before the first release 6 months after the release that
     deprecates it.
 
-    ``syslog_enabled`` is per-rule intent. Products whose firewall logging is
-    only list- or segment-scoped approximate it in the driver (enable scoped
-    logging when any rule requests it) — an accepted, documented approximation,
-    not a contract violation.
+    *traffic_logging* is the rule's logging level, the typed form beside the released
+    *syslog_enabled*, by the text/typed pair pattern (widen, then narrow): an updated driver fills
+    both on a read (``syslog_enabled`` is ``traffic_logging is not OFF``). On a write it takes
+    *traffic_logging* when filled; with it ``None``, ``syslog_enabled=False`` writes ``OFF``, and on
+    a family that holds more than one logging level a rule with ``traffic_logging`` ``None`` and
+    ``syslog_enabled=True`` is refused per value, naming the rule and asking for
+    ``traffic_logging``; on a family with one level, ``True`` writes it ("Nothing picked"). A family
+    without the security-only setting refuses ``SECURITY_EVENTS`` per value. Read the level with
+    ``testoperations.pairs.l3_rule_traffic_logging``, whose ``None`` means "the record states only
+    that the rule logs". An unrecognised logging or action word makes the read raise, naming the
+    rule.
+
+    A family whose logging is set per list or per segment, not per rule, writes a request whose
+    rules agree on the logging level as that list's setting, and reads each rule with it; a request
+    whose rules differ is refused per value, naming the rules (``docs/archetypes/README.md``, "Reads
+    back").
+
+    Deprecated: *syslog_enabled*; use *traffic_logging*, read through
+    ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
+    *traffic_logging* defaults to ``TrafficLogging.OFF``, the typed form of the released default
+    ``False`` (rule C3 of ``docs/architecture/precise-types-design.md``). Removal not before the
+    first release 6 months after the release that deprecates it.
+
+    Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule blocks, whether or
+    not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer, as
+    ``RuleAction`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
 
     action: RuleAction
@@ -82,9 +148,10 @@ class L3Rule:
     dst_cidr: str = "any"
     dst_port: str | None = "any"
     comment: str = ""
-    syslog_enabled: bool = False
+    syslog_enabled: bool = False  # deprecated: use traffic_logging
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
 
 
 class L7MatchType(StrEnum):
@@ -119,6 +186,11 @@ class L7Rule:
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
+
+    Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule blocks, whether or
+    not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set to answer, as
+    ``RuleAction`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
 
     action: RuleAction
@@ -180,6 +252,120 @@ class UrlRules:
 
     allowed: tuple[str, ...] = ()
     blocked: tuple[str, ...] = ()
+
+
+class WebAction(StrEnum):  # request and result
+    """The action of one URL pattern (``UrlPattern``): the URL list's verdict, or none.
+
+    ``ALLOW``, ``BLOCK`` and ``ALERT`` are the URL list's own verdict, which a category action
+    does not change: ``ALLOW`` is not blocked by the URL list or by a category, whatever its
+    category's action, ``BLOCK`` is denied whatever its category's action, and ``ALERT`` is as
+    ``ALLOW``, the visit logged. ``DEFER`` gives no verdict for a matching URL: the filters after
+    the list decide (its use is an exception carved out of a broader entry of the same ordered
+    list), and ``DEFER_LOGGED`` is as ``DEFER``, the visit logged. ``ALERT`` and
+    ``DEFER_LOGGED`` are both logged and are two members because their verdicts differ, not
+    their logging: an ``ALERT`` pattern is reachable, a ``DEFER_LOGGED`` one is reachable only if
+    the filters after the list allow it. ``ALLOW`` and ``ALERT`` differ by logging only:
+    ``ALERT`` is logged as an alert, ``ALLOW`` is not. This is the precedence of each member over
+    a category action on the same URL.
+
+    A family reports the members it holds and refuses the others per value
+    (``NotSupportedError``; a family with allow and block lists only holds ``ALLOW`` and
+    ``BLOCK``). A family whose documentation does not state whether its allow list overrides a
+    category block refuses ``ALLOW`` per value, and its read raises on a held allow entry
+    (``docs/archetypes/README.md``, "Ambiguous object"), until a device check settles it: the
+    meaning is never guessed.
+
+    A pattern held under an action the family has and this enum does not name (a warning page
+    the user may pass, and its password-gated variant, are such actions) is not reported
+    (``ContentFiltering.get_url_patterns`` states what follows). A pattern under an action word
+    the driver does not recognise makes the read raise, naming the pattern: the enum is passed
+    and returned, so it has no cannot-tell member, and "Ambiguous object" applies. No ``OTHER``
+    member.
+    """
+
+    ALLOW = "allow"  # the list's verdict: not blocked by the URL list or by a category;
+    #                  not logged as an alert
+    BLOCK = "block"  # the list's verdict: denied whatever its category's action
+    ALERT = "alert"  # as ALLOW, and the visit is logged
+    DEFER = "defer"  # no verdict: the filters after the list decide
+    DEFER_LOGGED = "defer_logged"  # as DEFER, and the visit is logged
+
+
+class UrlMatch(StrEnum):  # request and result: how one pattern matches
+    """How one URL pattern matches (``UrlPattern.match``).
+
+    Where the family holds the match per pattern, it is the caller's choice, asked per pattern;
+    where the family fixes one match for every pattern, ``UrlPatternList.match_kind`` names it
+    and no pattern carries one. The driver never picks a match (``docs/archetypes/README.md``,
+    "Nothing picked"). A pattern the device holds with a match the family has and this enum does
+    not name is not reported (``ContentFiltering.get_url_patterns``). A test that compares match
+    results across families requires the same match on both. No ``OTHER`` member.
+    """
+
+    EXACT_HOST = "exact_host"  # the URL's host equals the pattern's; a path in it is a prefix
+    DOMAIN = "domain"  # the host equals the pattern's or is a subdomain of it; a path
+    #                    in the pattern is a prefix of the URL's path
+    SUBSTRING = "substring"  # the URL contains the pattern
+    WILDCARD = "wildcard"  # the URL matches the pattern, "*" standing for any characters
+
+
+class UrlMatchKind(StrEnum):  # result tag on the list, fixed by the family
+    """How the patterns of a URL list match (``UrlPatternList.match_kind``): a result tag the
+    family fixes.
+
+    ``PER_PATTERN``: each pattern carries its own ``UrlMatch``, the caller's choice, or the match
+    that follows from the pattern's text where the family matches by it. ``EXACT_HOST``,
+    ``DOMAIN``, ``SUBSTRING`` and ``WILDCARD``: the family matches every pattern that way, as the
+    ``UrlMatch`` member of the same name states. ``UNSTATED``: the family's documentation does
+    not say how a pattern matches (a family whose patterns are regular expressions, with what
+    they are matched against not stated, reads ``UNSTATED``); the cannot-tell member, never a
+    guess at one of the others. ``PER_PATTERN`` and ``UNSTATED`` are values only a device
+    reports, so the request side of the match is ``UrlMatch``.
+    """
+
+    PER_PATTERN = "per_pattern"  # each pattern carries its own UrlMatch, the caller's choice
+    EXACT_HOST = "exact_host"  # the family matches every pattern this way
+    DOMAIN = "domain"
+    SUBSTRING = "substring"
+    WILDCARD = "wildcard"
+    UNSTATED = "unstated"  # the family does not state how a pattern matches
+
+
+@dataclass(frozen=True)
+class UrlPattern:
+    """One URL pattern of the URL list ``ContentFiltering`` manages, with its action.
+
+    *pattern* is the text as the device holds it; *action* the ``WebAction``; *match* the
+    pattern's own ``UrlMatch`` where the family holds the match per pattern, ``None`` where the
+    family fixes one match for every pattern (``UrlPatternList.match_kind`` names it).
+
+    A pattern's key is its text where the family fixes the match, its text and match where the
+    family holds the match per pattern, and, on a family that can hold one text in several
+    action lists, its action besides (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key").
+    """
+
+    pattern: str
+    action: WebAction
+    match: UrlMatch | None = None  # the pattern's own match; None = the family's fixed one
+
+
+@dataclass(frozen=True)
+class UrlPatternList:
+    """The URL patterns ``ContentFiltering.get_url_patterns`` reports, with the family's tag.
+
+    *patterns* is in evaluation order: the first reported pattern a URL matches gives its
+    verdict. A family that evaluates by action precedence rather than by a held order (an
+    allowed pattern winning over a blocked one; or the strictest action of the patterns a URL
+    matches applying, ``BLOCK`` before ``ALERT`` before ``ALLOW``) reports the patterns in that
+    precedence, so that the order stated here is still the evaluation order. Patterns of one
+    action have no order among them there; they are reported sorted by key and compared as a
+    set. *match_kind* tags how the patterns match (``UrlMatchKind``).
+    """
+
+    patterns: tuple[UrlPattern, ...]  # in evaluation order
+    match_kind: UrlMatchKind
 
 
 class ApplicationCategory(StrEnum):
@@ -282,11 +468,50 @@ class ShapingPriority(StrEnum):
 class BandwidthLimit:
     """A down/up bandwidth limit in kbps; ``0`` means unlimited in that direction.
 
-    Neither value is negative (a driver refuses a negative one).
+    A limit the device enforces, never a declared or measured capacity (a declared capacity is
+    an ``UplinkCapacity``). Neither value is negative (a driver refuses a negative one).
     """
 
     down_kbps: int
     up_kbps: int
+
+
+@dataclass(frozen=True)
+class UplinkCapacity:
+    """The capacity the operator declared for an uplink, per direction: the figure the device
+    schedules or steers against. Whether it also caps traffic is
+    ``DeclaredCapacity.enforcement``. A value given is positive (zero or a negative value is a
+    ``ValueError``); None in a direction = the operator declared nothing for it."""
+
+    down_kbps: int | None
+    up_kbps: int | None
+
+
+class CapacityEnforcement(StrEnum):
+    """Whether a declared capacity also caps the uplink's traffic: a result tag, fixed by the
+    device per uplink (``DeclaredCapacity.enforcement``), never a field of the write.
+
+    The tag is the family's documented behaviour, per uplink where the family sets it per
+    uplink; the driver's docstring cites the source. ``INFORMATIONAL`` needs a source that
+    states the figure caps nothing; ``ENFORCED`` one that states the device shapes to it;
+    anything less reads ``UNSTATED``. ``UNSTATED`` is the cannot-tell member of a result enum,
+    read wherever no source states the behaviour, never a guess at ``INFORMATIONAL``.
+    """
+
+    INFORMATIONAL = "informational"  # the device schedules or steers against it; it caps no traffic
+    ENFORCED = "enforced"  # the device also shapes the uplink's traffic to it
+    UNSTATED = "unstated"  # the family does not state whether it caps traffic
+
+
+@dataclass(frozen=True)
+class DeclaredCapacity:
+    """One uplink's declared capacity, as ``TrafficShaping.get_uplink_declared_capacities``
+    reads it: *capacity*, the figure the operator entered, and *enforcement*, whether the device
+    also caps the uplink's traffic to it (``CapacityEnforcement``). A write takes *capacity*
+    only (``set_uplink_declared_capacity``); the device fixes *enforcement*."""
+
+    capacity: UplinkCapacity
+    enforcement: CapacityEnforcement
 
 
 @dataclass
@@ -305,13 +530,49 @@ class ShapingRule:
     after the release that deprecates it.
 
     ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
-    DSCP marking (``None`` = leave unmarked); ``priority`` sets relative scheduling.
-    A ``bandwidth_limit_kbps`` the family cannot express is refused per value, or
-    written in the nearest form the family has with the loss stated
-    (``docs/archetypes/README.md``, "Per-value refusal").
+    DSCP marking (``None`` = leave unmarked); ``priority`` and ``priority_level`` set relative
+    scheduling.
+    A ``bandwidth_limit_kbps`` the family cannot express is refused per value
+    (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
 
-    Where the plane stores no rule name, a written *name* is dropped, the driver states
-    the loss, and the read names each rule by its position.
+    *priority* is the neutral level and *priority_level* the device's own priority value on the
+    family's documented scale, which the driver's docstring states. A rule states at least one of
+    them: both ``None`` is malformed (``ValueError``) in every family. Both default to ``None``, so
+    a caller states the one it means.
+
+    On a read, a family whose levels are the three neutral ones reports *priority*, with
+    *priority_level* ``None``. A family with more levels reports *priority_level*, and *priority*
+    is the neutral level the family documents for that value, or ``None`` where it documents none:
+    a driver never reports a picked neutral level for a device value ("Nothing derived").
+
+    A rule the device holds with no priority reads ``ShapingPriority.NORMAL`` with
+    *priority_level* ``None``: the device's default scheduling is ``NORMAL`` by definition, not a
+    derived value. A write of ``NORMAL`` to such a family or rule sends no priority command. A
+    family whose rules hold no priority reads ``NORMAL`` and refuses every other level, and any
+    *priority_level*, per value.
+
+    On a write, a given *priority_level* is written as given, with *priority* ``None`` or the
+    neutral level the family documents for that value. It is refused per value
+    (``NotSupportedError``, another family accepting the combination) where *priority* is any
+    other level, where the value is outside the family's scale, or where the family has no
+    numbered scale. With *priority_level* ``None``, *priority* is written (``NORMAL`` to a rule
+    or family that holds no priority sends nothing, above), and refused per value where the
+    family documents no single value for that neutral level ("Nothing picked"). ``set(get())``
+    is then exact. *priority_level* is an ``int``, the device's own number; a family whose
+    levels are words, not numbers, refuses a given *priority_level* per value and raises on a
+    read of a rule whose level it cannot state, until a proposal retypes the field to the
+    device's word.
+
+    Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
+    a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
+    never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
+    order and not part of its key, so a write pairs requested entries with held ones by the key
+    ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
+    it.
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str
@@ -319,8 +580,9 @@ class ShapingRule:
     value: str | None
     bandwidth_limit_kbps: int | None = None
     dscp_tag: int | None = None
-    priority: ShapingPriority = ShapingPriority.NORMAL
+    priority: ShapingPriority | None = None
     match: TrafficMatch | None = field(default=None, kw_only=True)
+    priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -355,9 +617,22 @@ class PortForwardRule:
     ``OneToManyNatRule.port_forwards``) fills both forms. ``""`` and ``()`` mean no port
     given; a family that forwards one port or one range refuses other values per value.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    A rule is identified by ``(protocol, public ports, uplink)``, the public ports as
+    ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key").
+
+    Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
+    ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
+    field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
+    request the field is the parent's value or left at its default ``"any"``, which reads "the
+    parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
+    no family holds a forward on another uplink than its parent's.
 
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
@@ -391,13 +666,17 @@ class OneToOneNatRule:
     traffic passes is then the device's own firewall policy, and a test that needs inbound
     traffic admitted states an allowance. A family that cannot hold an allowance refuses a
     non-empty list per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
-    never dropped. A family whose plane requires an allowance on every rule writes the widest
-    one for an empty list and reads that rule back with that widest allowance, not as an
-    empty list, so a test sees that inbound traffic is admitted; the driver states the loss.
+    never dropped. A family whose plane requires an allowance on every rule refuses an empty list
+    per value.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    A rule is identified by ``(public_ip, uplink)``; *name* is a label
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -416,9 +695,19 @@ class OneToOneNatRule:
 class OneToManyNatRule:
     """A 1:many (PAT) mapping — one public IP, many port-based forwards.
 
-    ``"any"`` in *uplink* is every uplink. A family that binds this kind of rule to no
+    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
+    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
     uplink refuses a named *uplink* per value, and a family that binds it to exactly one
     uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    It carries no name: it is identified by ``(public_ip, uplink)`` (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
+    is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
+    own *uplink* takes no part in it (``PortForwardRule``).
+
+    A rule with no forwards is written where the family holds the rule as an object of its
+    own. Where the rule exists on the device only through its forwards, a rule with none
+    cannot read back and is refused per value (``docs/archetypes/README.md``, "Reads back").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -435,32 +724,103 @@ class OneToManyNatRule:
 
 
 class UplinkState(StrEnum):
-    """Operational state of a WAN uplink.
+    """Whether a WAN uplink is usable; its role is ``UplinkStatus.carrying_traffic``.
 
-    ``DEGRADED`` covers vendor states reporting a link that is forwarding but
-    impaired (unstable / lossy / connecting) — normalized here so drivers do
-    not collapse such states into ``UP``. ``UNKNOWN`` is a state the product could
-    not determine (for example a link with no health data yet), distinct from
-    ``DOWN``.
+    The state says only whether the uplink is usable. ``UP``: it can forward, whether or not it
+    carries traffic now. ``DEGRADED``: it forwards but is impaired, and nothing else.
+    ``CONNECTING``: it is coming up and does not forward yet. ``DOWN`` and ``NOT_CONNECTED``
+    keep their meanings. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
+    because the product says it cannot determine it, because it printed a word the driver
+    does not map, or because the product's own indicators for this uplink disagree (two
+    health checks that measure it report different states). A driver never picks one
+    indicator ("Nothing picked"); the record's ``state_basis`` names the basis the
+    indicators share. ``UNKNOWN`` keeps one meaning: the driver cannot say. An unrecognised
+    word reads ``UNKNOWN`` and never fails the list (``docs/archetypes/README.md``,
+    "Unrecognised word"; ``UNKNOWN`` is a cannot-tell member, never an ``OTHER``). What the
+    state reflects is ``UplinkStatus.state_basis``.
+
+    Deprecated: ``STANDBY`` (usable, held in reserve); an updated driver reports ``UP`` with
+    ``UplinkStatus.carrying_traffic`` ``False``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
-    UP = "up"
-    DEGRADED = "degraded"
+    UP = "up"  # usable: the uplink can forward, whatever its role
+    DEGRADED = "degraded"  # forwarding, but impaired; nothing else
+    CONNECTING = "connecting"  # coming up, not yet forwarding
     DOWN = "down"
-    STANDBY = "standby"
+    STANDBY = "standby"  # deprecated: UP with carrying_traffic=False
     NOT_CONNECTED = "not_connected"
-    UNKNOWN = "unknown"
+    UNKNOWN = "unknown"  # the driver cannot say: undetermined, unmapped word, indicators disagree
+
+
+class UplinkStateBasis(StrEnum):
+    """What ``UplinkStatus.state`` reflects, as ``UplinkStatus.state_basis`` reports it.
+
+    ``HEALTH_CHECK``: an active probe of the path (a health or SLA check). ``INTERFACE``: the
+    WAN interface's operational flag. ``CONTROL_CONNECTION``: the state of the uplink's control
+    session to its controller, not a check of the data path. ``COMPOSITE``: strictly a status
+    the family mixes from inputs it does not separate. ``UNSTATED``: the family does not state
+    what its status reflects.
+    """
+
+    HEALTH_CHECK = "health_check"  # an active probe of the path (a health or SLA check)
+    INTERFACE = "interface"  # the WAN interface's operational flag
+    CONTROL_CONNECTION = "control_connection"  # the uplink's control session to its controller
+    COMPOSITE = "composite"  # mixed from inputs the family does not separate
+    UNSTATED = "unstated"  # the family does not state what its status reflects
 
 
 @dataclass
 class UplinkStatus:
     """Current status of a single WAN uplink (read-only observation).
 
+    *state* says only whether the uplink is usable (``UplinkState``). An unrecognised word
+    reads ``UplinkState.UNKNOWN`` and never fails the list.
+
+    *carrying_traffic* is the role: ``True`` where the family reports the uplink as carrying
+    traffic; ``False`` where the family reports it as not carrying traffic, with no reason
+    implied (held in reserve, failed, disconnected or still coming up alike; *state* says
+    which); ``None`` where no role is known: the family publishes none, or the driver does not
+    recognise the uplink's status word (the *state* beside it reads ``UNKNOWN``). ``None``
+    never counts as either role, carrying traffic or not. On a role-publishing family every
+    uplink therefore has a value, save one whose word the driver does not recognise. A failed,
+    disconnected or coming-up uplink reads ``False`` beside its *state*. An ``UNKNOWN`` state
+    leaves the role as it is: a family that publishes a role
+    reports the role it publishes beside an ``UNKNOWN`` state, and a family that publishes none
+    reads ``None``.
+
+    *Ambiguous object* (``docs/archetypes/README.md``, "Ambiguous object"): of the record's
+    fields only *state* has a cannot-tell value, ``UNKNOWN``, so an uplink whose state is
+    ambiguous is reported with *state* ``UNKNOWN``, and *carrying_traffic* as the family
+    publishes it. *transport* ``None`` means "it has none" and the address fields' empty values
+    mean "not reported", so neither says "not known": where the ambiguous part is *transport*,
+    an address field or the uplink's name, the read fails with the no-acknowledgement error,
+    naming the uplink by the device's own identifier. The uplink reads name no uplink they leave
+    out, so an ambiguous uplink is reported or named in a raise, never left out.
+
+    *name* is the uplink name (``testprotocols.wan_uplinks``). *transport* is the family's
+    transport label or colour, ``None`` where it has none; it is readable, never a key: two
+    uplinks may share it.
+
+    *state_basis* is set with *state* and says what the state reflects (``UplinkStateBasis``);
+    a driver never derives the state from another basis. The basis is per record: where the
+    family's usual basis has no value for an uplink (no health check measures it), the driver
+    reports the basis it does read for that uplink (the interface flag, ``INTERFACE``), or
+    ``UNKNOWN`` with the usual basis where it reads none. The field defaults to ``UNSTATED``:
+    a driver not yet updated leaves it, which is true of it.
+
     ``ip``, ``gateway``, ``public_ip`` and ``primary_dns`` are ``""`` when the
     product does not report them.
 
     Deprecated: ``""`` as "not reported" in those fields; they become ``str | None``, with
     ``None`` meaning not reported, and ``""`` means not reported until then. Removal not
+    before the first release 6 months after the release that deprecates it.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. During the period a driver may still report
+    it, with its released meaning (usable, held in reserve) and ``carrying_traffic=False``
+    beside it; an updated driver reports ``UP`` with ``carrying_traffic=False``. A reader that
+    tested ``STANDBY`` tests ``state is UplinkState.UP and carrying_traffic is False``
+    (``carrying_traffic is False`` alone also matches an uplink that is down). Removal not
     before the first release 6 months after the release that deprecates it.
     """
 
@@ -470,6 +830,9 @@ class UplinkStatus:
     gateway: str = ""
     public_ip: str = ""
     primary_dns: str = ""
+    carrying_traffic: bool | None = None  # None = no role known
+    state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
+    transport: str | None = None  # the family's transport label or colour; None = it has none
 
 
 # --- Threat prevention (IDS / IPS + malware) ---
@@ -496,10 +859,32 @@ class IntrusionSensitivity(StrEnum):
 
 
 class MalwareMode(StrEnum):
-    """Anti-malware operating mode."""
+    """Anti-malware operating mode.
+
+    ``DISABLED``: off. ``ENABLED``: detects and blocks (the narrowed meaning, after the period).
+    ``DETECTION``: detects and logs, does not block. After the period a family with an on/off switch
+    only holds ``ENABLED`` and refuses ``DETECTION`` per value; a family whose only "on" monitors
+    reads ``DETECTION`` and refuses ``ENABLED``. A family that sets the mode per protocol reads the
+    mode its protocols share; where they differ, the configuration has no one mode, and under
+    "Ambiguous object" the read raises, naming the protocols (``MalwareMode`` has no cannot-tell
+    member); a write sets every protocol the family scans to the requested mode.
+
+    *The period* (as ``RuleAction``'s). The narrowed meaning of ``ENABLED`` takes effect at the end
+    of the deprecation period of its released meaning, not at once. During the period a driver not
+    yet updated may still report ``ENABLED`` with its released meaning (anti-malware is on, whether
+    it blocks or only detects), and writes it as it did. An updated driver reports ``DETECTION``
+    where its family's form is that and accepts it on a write; on a family that holds both forms it
+    writes ``ENABLED`` as blocking, never a pick between the two ("Nothing picked"), and on a family
+    with one "on" it writes that form. After the period ``ENABLED`` has the narrowed meaning only.
+
+    Deprecated: ``ENABLED`` in its released meaning (anti-malware is on, whether it blocks or only
+    detects); ``ENABLED`` for blocking, ``DETECTION`` for detect-only. Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
 
     DISABLED = "disabled"
-    ENABLED = "enabled"
+    ENABLED = "enabled"  # narrowed after the period: detects and blocks
+    DETECTION = "detection"  # detects and logs, does not block
 
 
 class SecurityAction(StrEnum):
@@ -532,7 +917,13 @@ class IntrusionConfig:
 
 @dataclass
 class MalwareConfig:
-    """Anti-malware configuration state."""
+    """Anti-malware configuration state.
+
+    Deprecated: ``MalwareMode.ENABLED`` in its released meaning in *mode* (anti-malware is on,
+    whether it blocks or only detects); ``ENABLED`` for blocking, ``DETECTION`` for detect-only, as
+    ``MalwareMode`` states the period. Removal not before the first release 6 months after the
+    release that deprecates it.
+    """
 
     mode: MalwareMode
 
@@ -590,6 +981,21 @@ class DhcpOption:
 
     An ``INTEGER`` value's width is fixed by its option code (RFC 2132 and the code's own
     definition); a driver refuses a value its device cannot carry.
+
+    *code* is 1 to 254 (a DHCPv4 option code is one byte; 0 is padding and 255 ends the
+    options): any other code is a caller error in every family (``ValueError`` before any
+    device I/O). A code in that range that the family's server sets itself or cannot serve
+    is refused per value.
+
+    An option is identified by *code* within its list. The same code twice in one request is
+    refused per value, naming the code, and nothing is sent. A code that a field of the
+    carrying record states is not an option of this list: where the record has the field,
+    the subnet mask (1), the default gateway (3), the DNS servers (6) and the lease time (51)
+    are written through it, and such a code in the list is a caller error in every family
+    (``ValueError`` before any device I/O). A read reports what the device holds under such a
+    code through the field and never in the list as well; where the device holds both and
+    they differ, the read fails (``docs/archetypes/README.md``, "Ambiguous object"). A code
+    the record has no field for is an option of the list like any other.
     """
 
     code: int
@@ -599,7 +1005,15 @@ class DhcpOption:
 
 @dataclass
 class DhcpReservation:
-    """A fixed IP assignment for a known MAC."""
+    """A fixed IP assignment for a known MAC.
+
+    A reservation is identified by *mac* within its VLAN (within its interface's DHCP scope on
+    ``InterfaceDhcpConfig``); *name* is a label. The key: ``docs/proposals/README.md``, question
+    12, *Identity*; ``docs/archetypes/README.md``, "Matched by key".
+
+    *name*: a family that requires a name refuses an empty one per value; a family that holds
+    none refuses a non-empty one per value (``docs/archetypes/README.md``, "Reads back").
+    """
 
     mac: str
     ip: str
@@ -610,9 +1024,9 @@ class DhcpReservation:
 class ReservedRange:
     """An address range excluded from a DHCP pool.
 
-    ``comment`` is the free-text label some platforms keep with the range. It
-    is optional here: a driver whose management plane requires a label
-    supplies or enforces one at its own boundary, never through this model.
+    ``comment`` is the free-text label some platforms keep with the range: a family that holds
+    no label refuses a non-empty comment per value; a family whose plane requires a label
+    refuses an empty one per value (``docs/archetypes/README.md``, "Reads back").
     """
 
     start: str
@@ -684,7 +1098,12 @@ class VpnRole(StrEnum):
 
 
 class VpnPeerState(StrEnum):
-    """Reachability of a site-to-site VPN peer."""
+    """Reachability of a site-to-site VPN peer.
+
+    ``UNKNOWN``: the driver cannot tell whether the peer is reachable: the device says it
+    cannot tell, or printed a word the driver's mapping does not hold
+    (``docs/archetypes/README.md``, "Unrecognised word").
+    """
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"
@@ -696,8 +1115,9 @@ class VpnHub:
     """A hub a spoke connects to.
 
     ``name`` is the testbed-level hub identifier; the plugin maps it to the
-    vendor's id. ``use_default_route`` points the spoke's default route into
-    the overlay via this hub.
+    vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site, on a
+    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route``
+    points the spoke's default route into the overlay via this hub.
     """
 
     name: str
@@ -706,7 +1126,15 @@ class VpnHub:
 
 @dataclass
 class VpnSubnet:
-    """A local subnet and whether it participates in the overlay."""
+    """A local subnet and whether it is advertised into the overlay.
+
+    ``advertise=False`` is "not advertised" on every family; a request states each subnet's
+    flag, and ``advertise=False`` is the only withdrawal (``SiteToSiteVpn.set_vpn_config``).
+
+    Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At removal
+    the field is required. Removal not before the first release 6 months after the release that
+    deprecates it.
+    """
 
     subnet: str
     advertise: bool = True
@@ -714,11 +1142,18 @@ class VpnSubnet:
 
 @dataclass
 class SiteToSiteVpnConfig:
-    """Complete overlay-participation config — read and replaced whole.
+    """Complete overlay-participation config, read and written as one record.
+
+    ``SiteToSiteVpn.set_vpn_config`` writes the fields ``get_vpn_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     ``hubs`` is only meaningful for ``VpnRole.SPOKE`` and is ordered by
-    priority. ``subnets`` lists the local subnets and whether each is
-    advertised into the overlay.
+    priority. ``subnets`` lists the local subnets the family can advertise into the overlay,
+    each with whether it is advertised. The read reports every such subnet, advertised or not;
+    the write sets each flag and neither creates nor removes a subnet, an omitted reported
+    subnet and an unreported requested one being refused per value
+    (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
+    with ``Bgp.set_bgp_config``).
     """
 
     role: VpnRole
@@ -726,19 +1161,92 @@ class SiteToSiteVpnConfig:
     subnets: list[VpnSubnet] = field(default_factory=list[VpnSubnet])
 
 
+class VpnPeerKind(StrEnum):
+    """What the far end of a site-to-site VPN session is, and which namespace
+    ``VpnPeerStatus.name`` is in.
+
+    A result enum only (``docs/architecture/precise-types-design.md``, "The cannot-tell
+    member", rule 2); ``UNKNOWN`` is its cannot-tell member.
+
+    - ``SITE``: a site of the overlay; ``name`` is the name ``VpnHub.name`` takes for it, one
+      namespace per family.
+    - ``GATEWAY``: an endpoint that is not a site of the overlay, as the family documents it
+      (a gateway the overlay provides, a VPN endpoint configured on the device outside the
+      overlay); ``name`` is the device's own name for it; no hub write takes it.
+    - ``UNKNOWN``: the driver cannot tell whether the far end is a site: the device prints an
+      identifier the driver cannot place, or a kind word the driver does not recognise
+      (``docs/archetypes/README.md``, "Unrecognised word"). ``name`` is the device's own
+      identifier.
+    """
+
+    SITE = "site"  # a site of the overlay: name is the name VpnHub.name takes for it
+    GATEWAY = "gateway"  # an endpoint that is not a site of the overlay: name is the device's own
+    UNKNOWN = "unknown"  # the driver cannot tell whether the far end is a site
+
+
 @dataclass
 class VpnPeerStatus:
-    """Observed status of one site-to-site VPN peer (read-only).
+    """Observed status of one site-to-site VPN session (read-only).
 
-    ``name`` is the peer's testbed-level site name (normalized; the plugin
-    maps the vendor's peer identifier). ``uplink`` names the local uplink
-    carrying the tunnel when the product reports it, else ``""``.
+    ``get_vpn_peers`` reports every tunnel the device holds, one record per session, whatever
+    the far end is. ``kind`` says what the far end is, and which namespace ``name`` is in
+    (``VpnPeerKind``): on a ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name``
+    takes for the same site, one namespace per family; on a ``VpnPeerKind.GATEWAY`` record it
+    is the device's own name for an endpoint that is not a site of the overlay, which no hub
+    write takes; on a ``VpnPeerKind.UNKNOWN`` record it is the device's own identifier, where
+    the driver cannot tell whether the far end is a site. A tunnel whose far end the driver
+    cannot place is reported with ``VpnPeerKind.UNKNOWN``, not left out
+    (``docs/archetypes/README.md``, "Ambiguous object"). A driver refuses ``get_vpn_peers``
+    (``NotSupportedError``) where it cannot name a peer at all (the device prints no identifier
+    for it). Where it cannot state the key (below), the read fails with the no-acknowledgement
+    error, naming the peer: the device holds sessions the record cannot tell apart, which is
+    neither a caller error nor a per-value refusal ("Ambiguous object"). ``state`` is the
+    state the device prints for this session. ``uplink`` names the local uplink carrying the
+    session when the product reports it, else ``""``; a name is the uplink name
+    (``testprotocols.wan_uplinks``).
+
+    The record's key is the device's own key for the session, complete:
+    ``(kind, name, uplink, remote_device, remote_transport)`` is unique; a gateway and a site
+    may carry the same name on a family. A family that builds one
+    session per pair of local uplink and remote transport, or per remote device of a site,
+    reports one record per session, each with the state the device prints for that session:
+    nothing folded, nothing repeated, and no record whose state stands for several sessions.
+    *remote_transport* is the peer's transport the session runs to, as the device names it; it
+    is not an uplink of this device, so it is not named ``uplink``. *remote_device* is the
+    device's own identifier for the far-end device (a system address), filled where the peer
+    name is a site that may hold more than one device. Each ``None`` has one meaning: on
+    *remote_transport*, the record names no remote transport; on *remote_device*, the record
+    names no remote device. Where the family does not report the local uplink, the record's
+    ``uplink`` is not reported and there is one record per peer (and remote part, where
+    reported). A family that holds sessions per remote transport but cannot name the remote
+    transport in its read reports one record per ``(name, uplink)`` with the state the device
+    itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints only
+    per-session states: a driver never derives a pair's state from its sessions' states
+    (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported
+    as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning
+    (``docs/archetypes/README.md``, "Unrecognised word").
+
+    *Address family.* Two sessions with one peer over one uplink that differ only in address
+    family are two records only where the device's own identifier of the tunnel includes the
+    address family; the remote transport the device names then differs between them, and
+    ``remote_transport`` carries the device's word as printed. Where it does not, the two
+    sessions share every key part the device prints, the key cannot be stated, and
+    ``get_vpn_peers`` fails with the no-acknowledgement error, naming the peer, on a unit that
+    holds both sessions ("Ambiguous object"). A family that prints the address family in a
+    field of its own beside the tunnel (a path type), not in the remote transport's word, fails
+    the same way on such a dual-stack unit: the record has no field for it.
+
+    *kind* defaults to ``VpnPeerKind.SITE``: a driver that maps every peer to the name its hub
+    write takes, refusing the read where it cannot, returns site peers only; a driver that
+    listed tunnels to endpoints outside the overlay among its peers reads them ``SITE`` until
+    it is updated.
 
     *uptime_seconds* is the up time the family prints for the association with the peer that a
     tunnel reset tears down (the key-exchange association), whether or not the family offers
     ``reset_tunnel``; where the family offers ``reset_tunnel``, the read confirms it on every
     such family: the reset tears down that association, so *uptime_seconds* restarts where the
-    family prints it (``SiteToSiteVpnWhiteBox``). *uptime_start* says what started that clock:
+    family prints it (``SiteToSiteVpnWhiteBox``). The uptime fields are per record: a reset is
+    confirmed on each record of the peer. *uptime_start* says what started that clock:
     ``UptimeStart.ESTABLISHED`` where the family's documentation states the printed time belongs
     to that association and starts at its establishment; ``UptimeStart.UNSTATED`` where the
     family prints a peer up time without stating which association it belongs to or what starts
@@ -760,6 +1268,81 @@ class VpnPeerStatus:
     uplink: str = ""
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
+    remote_device: str | None = None  # None: the record names no remote device
+    remote_transport: str | None = None  # None: the record names no remote transport
+    kind: VpnPeerKind = VpnPeerKind.SITE  # what the far end is; a key part
+
+
+class VpnMetricsSpan(StrEnum):
+    """What the figures of a ``VpnSessionMetrics`` record cover, fixed by the device.
+
+    A result enum only; ``UNSTATED`` is its cannot-tell member. A probe the driver runs for the
+    window reads ``REQUESTED_WINDOW``.
+    """
+
+    # the figures cover the window the caller asked (timespan_s)
+    REQUESTED_WINDOW = "requested_window"
+    # the figures cover a window the device fixes, not the one asked
+    DEVICE_WINDOW = "device_window"
+    # a current value; no window
+    CURRENT = "current"
+    # the family does not state what the figures cover
+    UNSTATED = "unstated"
+
+
+@dataclass(frozen=True)
+class VpnSessionMetrics:
+    """Overlay path quality as the device measures it over the window, at the grain the
+    family publishes.
+
+    *The key.* Every record has the identifying parts of the peer record (``VpnPeerStatus``),
+    ``(kind, name, uplink, remote_device, remote_transport)``, each part with the meaning
+    ``VpnPeerStatus`` gives it, ``uplink`` being the uplink name
+    (``testprotocols.wan_uplinks``), and each part the figures are not attributed to is
+    ``None`` with one meaning, **not resolved**: the device does not attribute the figures to
+    one value of that part. A figure per local uplink has ``kind`` and ``name`` ``None`` (it
+    covers every peer the uplink carries); a figure per tunnel on a family whose metrics name
+    no local uplink has ``uplink`` ``None``; a figure per pair of local uplink and remote site
+    has the remote parts ``None``. ``kind`` is ``None`` exactly when ``name`` is. All records
+    of one read resolve the same parts (one grain per family), and the key is unique in the
+    list.
+
+    *Several grains.* A family that publishes figures at more than one grain reports one,
+    fixed for the family and recorded in the archetype's matrix: the grain whose resolved parts
+    include the resolved parts of every other grain the family publishes. Where no grain it
+    publishes includes the others (one resolves the remote site and not the uplink, another
+    the uplink and not the remote site), the family refuses the member (``NotSupportedError``,
+    naming the grains) until a later proposal names which one is reported; a driver never picks
+    between grains (``docs/archetypes/README.md``, "Nothing picked").
+
+    *The admission rule.* "Named statistic" (``docs/archetypes/README.md``) admits a figure
+    whose recorded source names its statistic; the record adds one condition of its own: the
+    source also names the side that measures it (which end, over which tunnel or uplink). A
+    figure that fails either is ``None`` ("Nothing derived"). Each figure is the one the device
+    publishes over the window: a driver never computes one, whether from the samples of one
+    session or across sessions (``docs/archetypes/README.md``, "Nothing derived").
+
+    *figures_span* is the span tag "Named statistic" names (``VpnMetricsSpan``), and it states
+    what the source says the figures cover: ``DEVICE_WINDOW`` where it names a window the
+    device fixes, ``UNSTATED`` where it names none, ``REQUESTED_WINDOW`` and ``CURRENT`` as
+    ``VpnMetricsSpan`` defines them. The record has one tag: where the documentation states a
+    window for some of the record's figures and not for others, the record reads ``UNSTATED``.
+    Where it states a window the device fixes for every figure, of different lengths per
+    figure, the record reads ``DEVICE_WINDOW``, and the driver's docstring states each figure's
+    window. A window the documentation states for something else (a threshold check evaluated
+    over the last probes) is not a window of the published figure.
+    """
+
+    kind: VpnPeerKind | None  # as VpnPeerStatus.kind; None = not resolved to a peer
+    name: str | None  # as VpnPeerStatus.name; None = not resolved to a peer
+    uplink: str | None  # the local uplink; None = not resolved to one local uplink
+    remote_device: str | None  # None = not resolved to one remote device
+    remote_transport: str | None  # None = not resolved to one remote transport
+    latency_ms: float | None  # None = no admitted figure
+    jitter_ms: float | None
+    loss_percent: float | None
+    mos: float | None
+    figures_span: VpnMetricsSpan  # what the source says the figures cover
 
 
 # --- Path steering (uplink selection) ---
@@ -812,6 +1395,75 @@ class FlowMatch:
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
 
 
+class ExclusionExit(Enum):
+    """The exit of an overlay exclusion that names no uplink and no class (request and result).
+
+    A plain ``Enum``, not a ``StrEnum``: it never compares equal to an uplink name, so the
+    union ``str | UplinkClass | ExclusionExit`` of ``VpnExclusion.exit`` stays distinct from
+    ``str``, as ``LocalAccounts`` keeps ``LoginSource`` distinct from a server name.
+
+    - ``DEVICE_CHOICE``: breakout by the device's own selection among the uplinks the family
+      breaks out to the internet by (a set the family fixes; the driver states it, with its
+      source). It is the caller's explicit choice, never a default.
+
+    ``ExclusionExit`` has no cannot-tell member (``docs/architecture/precise-types-design.md``,
+    "The cannot-tell member", rule 2): an exclusion whose exit the driver cannot state falls
+    under "Ambiguous object" (``docs/archetypes/README.md``), and the read raises naming it.
+    """
+
+    DEVICE_CHOICE = "device_choice"  # breakout by the device's own selection (the family's set)
+
+
+@dataclass(frozen=True)
+class UplinkClass:
+    """A class of uplinks as the exit of an overlay exclusion (request and result).
+
+    "The uplinks whose ``UplinkStatus.transport`` reads one of *transports*, the device
+    choosing among them": one meaning, whatever the number of labels; a one-label class,
+    ``UplinkClass(frozenset({"label"}))``, is the common case. The labels are in the namespace
+    of ``UplinkStatus.transport``, never a key of an uplink, since two uplinks may share it.
+    *transports* is non-empty: a driver refuses an empty class per value
+    (``NotSupportedError``). The labels have no order and none occurs twice, so two classes
+    holding the same labels are equal and hash alike.
+
+    Here the labels are the device's own keys of the exit, not a list of uplinks: the read
+    reports ``UplinkClass(labels)`` where the device holds the exit as a class, whatever the
+    number of uplinks that carry the labels on the unit today, and never resolves them to
+    uplink names; a class that one uplink carries today is still the class, and is reported as
+    the uplink only where the device itself holds the uplink. A caller that needs the uplinks
+    reads ``get_uplinks()`` and selects by ``transport``. A label no uplink of the unit carries
+    is accepted where the family's label form admits it: the device holds the exit as written
+    and its read reports it back. A label outside the family's label form is refused per value
+    (``NotSupportedError``, naming the form). A wildcard is never a label of an
+    ``UplinkClass``, since no ``UplinkStatus.transport`` reads it: a class holding one is
+    refused per value. A family whose class vocabulary is not shown to be the one its
+    ``UplinkStatus.transport`` reads refuses an ``UplinkClass`` per value, and its read raises
+    on a class exit ("Ambiguous object", ``docs/archetypes/README.md``).
+    """
+
+    transports: frozenset[str]  # labels UplinkStatus.transport reads; non-empty
+
+
+@dataclass(frozen=True)
+class VpnExclusion:
+    """One overlay exclusion: the flows it matches and the exit they leave by.
+
+    ``match`` is the key; ``exit`` is required: an uplink name
+    (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
+    ``UplinkClass``, the class of uplinks it leaves by; or ``ExclusionExit.DEVICE_CHOICE``,
+    breakout by the device's own selection among the uplinks the family breaks out to the
+    internet by. ``FlowMatch`` stays a match only; the exit is a field of the exclusion, the
+    one record that has an action. Two exclusions are the same exclusion where their matches
+    are the same, as ``SiteToSiteVpn.set_vpn_exclusions`` states.
+
+    The record compares by field and does not hash: its ``match`` is a ``FlowMatch``, a record
+    that does not hash.
+    """
+
+    match: FlowMatch  # the key
+    exit: str | UplinkClass | ExclusionExit  # an uplink name, a class of uplinks, or DEVICE_CHOICE
+
+
 @dataclass
 class UplinkSelectionRule:
     """One ordered uplink-steering rule.
@@ -820,12 +1472,26 @@ class UplinkSelectionRule:
     via ``configure_sla_policy``), traffic matching ``match`` is steered to
     ``preferred_uplink`` while the class is met and fails over when it is
     breached. With ``performance_class=None`` the preference is static —
-    failover occurs only on uplink loss.
+    failover occurs only on uplink loss. ``preferred_uplink`` is the uplink name
+    (``testprotocols.wan_uplinks``).
 
     A match, a preferred uplink or a performance class the family cannot express is refused
-    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane stores no rule
-    name, a written *name* is dropped, the driver states the loss, and the read names
-    each rule by its position.
+    per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Its key is ``(scope, match)``, the ``FlowMatch`` compared as
+    ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the addresses; the
+    ports as ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them).
+    A family with split steering surfaces holds one match in both scopes, and both rules are live
+    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
+    by key"). Its position is its place in the evaluation order and not part of its key, so a write
+    pairs requested entries with held ones by the key ("Matched by key"). *name* is a label: no
+    member addresses a rule by it, and two rules may share it.
+
+    ``performance_class`` pairs by the SLA policy's key, its *name* (``SLAPolicy``: one policy
+    per name).
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str
@@ -839,17 +1505,41 @@ class UplinkSelectionRule:
 class UplinkSelectionSettings:
     """The scalar half of the uplink-selection surface (read-only snapshot).
 
-    The network-wide settings that frame the ordered rule list: which uplink
-    carries default-routed traffic, whether load balancing across uplinks is
-    on, and whether the overlay runs tunnels over all active uplinks
-    concurrently (``active_active_vpn`` — a prerequisite on some products for
-    performance-class steering to evaluate at all). Frozen: a captured
-    snapshot is a restore target, so it must not mutate after capture.
+    The network-wide settings that frame the ordered rule list: the designated
+    primary uplink, whether load balancing across uplinks is on, and whether the
+    overlay runs tunnels over all active uplinks concurrently (``active_active_vpn``
+    — a prerequisite on some products for performance-class steering to evaluate
+    at all). Frozen: a captured snapshot is a restore target, so it must not
+    mutate after capture.
+
+    ``default_uplink`` is the uplink the family designates as primary, by the uplink name
+    (``testprotocols.wan_uplinks``). It carries all default-routed traffic that no
+    uplink-selection rule steers elsewhere only while ``load_balancing_enabled`` is not
+    ``True``; with load balancing on, default-routed traffic is shared and the primary keeps
+    its designation. ``""`` means the family holds no primary; a driver never names one by
+    position or by inference from a cost or priority. A designation is a setting the family
+    documents as the default or primary uplink; a cost, priority, weight or position is not
+    one ("Nothing picked"). A family that holds no such setting reads ``""`` (``None`` after
+    the period) on every unit, accepts ``set_default_uplink(None)`` as a write that changes
+    nothing, and refuses a named uplink (``NotSupportedError``, nothing sent).
+
+    ``load_balancing_enabled`` has one definition: default-routed internet traffic is shared
+    across more than one uplink. ``None`` where the family publishes no such setting; a
+    quantity of the overlay alone (a multipath limit) is not reported here.
+
+    ``active_active_vpn`` is the setting ``SdwanPolicyManager.set_active_active_vpn``
+    writes; ``None`` where the family has no such setting (its tunnels are concurrent, or
+    not, by design), never a constant.
+
+    Deprecated: ``""`` as "no primary" in *default_uplink*; the field becomes
+    ``str | None``, with ``None`` where the family holds no primary, and ``""`` means that
+    until then. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
     default_uplink: str
-    load_balancing_enabled: bool
-    active_active_vpn: bool
+    load_balancing_enabled: bool | None
+    active_active_vpn: bool | None
 
 
 # --- Static routes ---
@@ -857,7 +1547,10 @@ class UplinkSelectionSettings:
 
 @dataclass
 class StaticRoute:
-    """A testbed-owned static route.
+    """A static route, one of the static routes the device holds.
+
+    Every static route the record describes is listed and managed, whoever created it
+    (``docs/archetypes/README.md``, "Read and write reach").
 
     ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
     ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
@@ -867,8 +1560,13 @@ class StaticRoute:
     name is never dropped. On such a family a second ``add_static_route`` for the same prefix
     in the same instance updates that route in place (the member is keyed by name within the
     instance).
+    Where the family holds such a field and a held route's field is empty, the read reports the
+    route's destination prefix as its name, and a write of that name leaves the field empty: the
+    prefix is never written into the field.
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
-    metrics/administrative distance, and per-route advertise flags grow on evidence.
+    metrics/administrative distance, and per-route advertise flags grow on evidence. A held
+    route with several next hops, or with an interface as its next hop, cannot be stated by
+    this record (``StaticRoutes.list_static_routes``).
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name
@@ -883,10 +1581,11 @@ class StaticRoute:
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.PENDING``, or where the family publishes no verdict (``None``),
-    whether the route is installed is the family's; each driver records it in a ``lossy:`` line with
-    its source, and a test waits for a verdict before it asserts on the route. A family that cannot
-    bind a route to a named probe refuses a non-``None`` ``probe`` per value.
+    verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
+    no verdict (``None``), whether the route is installed is the family's; each driver records it
+    in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
+    route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per
+    value.
     """
 
     name: str
@@ -904,8 +1603,17 @@ class BgpSessionState(StrEnum):
 
     The RFC 4271 state vocabulary — protocol-standard, not vendor-specific,
     so the full set is seeded (the grow-on-evidence rule applies to vendor
-    taxonomies, not to standardized protocol states). ``UNKNOWN`` absorbs
-    vendor representations that do not map to an FSM state.
+    taxonomies, not to standardized protocol states). The enum holds the states, not their
+    causes.
+
+    A word the family prints that names no FSM state maps to the FSM state the family
+    documents the session to be in: an administratively stopped session is ``IDLE`` (RFC 4271
+    has no administrative state; a stopped session stays in Idle), and
+    ``BgpPeerStatus.admin_stopped`` says whether the family reports the stop. ``UNKNOWN``: the
+    driver cannot tell which FSM state applies: the device printed a word the driver's mapping
+    does not hold, or a word for which the family documents no FSM state (a session being
+    cleared or removed), or says it cannot tell (``docs/archetypes/README.md``, "Unrecognised
+    word").
     """
 
     IDLE = "idle"
@@ -928,11 +1636,13 @@ class BgpNeighbor:
 
 @dataclass
 class BgpConfig:
-    """Complete BGP configuration — read and replaced whole.
+    """Complete BGP configuration, read and written as one record.
 
     ``enabled`` / ``as_number`` / ``neighbors`` are semantically coupled,
     and most reviewed management planes expose BGP as one object, so the
-    surface is whole-config replace (idempotent), not per-neighbor CRUD.
+    surface is one configuration write (idempotent), not per-neighbor CRUD;
+    ``Bgp.set_bgp_config`` writes the fields ``get_bgp_config`` reports
+    (``docs/archetypes/README.md``, "Read and write reach").
     ``advertised_networks`` lists CIDRs announced to peers; products that
     auto-advertise their overlay subnets and offer no per-network control
     raise unsupported-capability when it is non-empty. On a plane with no form that
@@ -967,6 +1677,17 @@ class UptimeStart(StrEnum):
     UNSTATED = "unstated"
 
 
+class AdminStopBasis(StrEnum):
+    """Where ``BgpPeerStatus.admin_stopped`` comes from.
+
+    A setting a controller holds may not yet be on the device.
+    """
+
+    OPERATIONAL = "operational"  # the device's operational report for the session
+    DEVICE_CONFIGURATION = "device_configuration"  # the neighbour's shutdown setting on the device
+    CONTROLLER_CONFIGURATION = "controller_configuration"  # the shutdown setting a controller holds
+
+
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
@@ -985,6 +1706,21 @@ class BgpPeerStatus:
     comparison of two reads of the same peer for "was it lost in between" holds for
     ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting
     that clock on a loss, which the documentation does not state.
+
+    ``admin_stopped`` is ``True`` where the family reports the session stopped by
+    configuration (the neighbour shut down), ``False`` where it reports that it is not, and
+    ``None`` where the family does not publish it. The driver fills it from what the family
+    publishes for the session (a state word, a flag, the neighbour's shutdown setting) and
+    never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A test that
+    needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is True``.
+
+    ``admin_stopped_basis`` says where the value comes from; it is set exactly when
+    ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with
+    ``uptime_seconds``. A configuration basis states the setting, not that the device has
+    applied it: a test that needs the session stopped on the device requires ``state is IDLE``
+    beside it. A configured shutdown value under which the family documents that the session
+    stays up (a soft graceful shutdown) is not an administrative stop: it reads
+    ``admin_stopped`` ``False``, on the configuration basis.
     """
 
     peer_ip: str
@@ -993,3 +1729,5 @@ class BgpPeerStatus:
     prefixes_received: int | None = None
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
+    admin_stopped: bool | None = None  # None = the family does not publish it
+    admin_stopped_basis: AdminStopBasis | None = None  # set exactly when admin_stopped is

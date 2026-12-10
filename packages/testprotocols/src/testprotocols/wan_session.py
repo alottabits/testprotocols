@@ -57,7 +57,7 @@ class WanSession(Protocol):
         ``RoutedInterfaces.set_interface``). On a gateway connection in
         ``DHCP`` or ``STATIC`` mode raises ``NotSupportedError``: use ``dhcp_client`` (release
         and renew) for the lease and ``wan_admin`` (down and up, with the connection's name as
-        the label) for the administrative state; their paired read on a gateway is
+        the uplink name) for the administrative state; their paired read on a gateway is
         ``get_wan_state``.
         Raises ``KeyError`` if no connection or interface named *name* exists.
         """

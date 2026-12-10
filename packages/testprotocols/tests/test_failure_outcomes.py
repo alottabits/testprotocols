@@ -16,6 +16,8 @@ TAIL = " where the family commits atomically, otherwise the steps applied before
 TAILS: dict[tuple[str, str], str] = {
     ("SiteToSiteVpn", "set_vpn_exclusions"): TAIL[:-1]
     + ", the vendor rule kinds outside this contract included.",
+    # ``SwitchQos.set_rules`` keeps the released sentence and extends it to the scope (P5).
+    ("SwitchQos", "set_rules"): TAIL[:-1] + "; the sentence covers the scope.",
 }
 
 MEMBERS: list[tuple[str, str, str]] = [
@@ -27,6 +29,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("nat_rules", "NatRules", "set_uplink_translation"),
     ("traffic_shaping", "TrafficShaping", "set_shaping_rules"),
     ("traffic_shaping", "TrafficShaping", "set_uplink_bandwidth"),
+    ("traffic_shaping", "TrafficShaping", "set_uplink_declared_capacity"),
     ("traffic_shaping", "TrafficShaping", "set_global_client_bandwidth"),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_config"),
     ("site_to_site_vpn", "SiteToSiteVpn", "set_vpn_exclusions"),
@@ -62,6 +65,8 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("l3_firewall", "L3Firewall", "set_vpn_rules"),
     ("switch_qos", "SwitchQos", "set_rules"),
     ("content_filtering", "ContentFiltering", "set_url_rules"),
+    # addendum P10
+    ("content_filtering", "ContentFiltering", "set_url_patterns"),
 ]
 
 

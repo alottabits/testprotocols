@@ -2066,7 +2066,7 @@ review (corpus commit `0becd5e`); a later driver change re-records them here.
 - `PortStatus`: no error or discard counters are published (all 0); `MaxBitRate` is the rate (`Auto` or a non-number reads ``None``); the WAN's rate is not read (``None``); `PhysicalLinkStatus` other than `Up` reads DOWN.
 - `Tr069Client`: `enabled` reads ``True`` while an ACS URL is configured (GetInfo publishes no enable); an empty user name reads ``None``; one action per step, applied at once: a rejection leaves the steps before it.
 - `UspAgent`: a write adds the controller (`AddUSPController`, every access right granted, no MQTT topics, no credentials), then deletes the other entries from the last to the first: a rejection of the add leaves the table as found, a rejection of a delete leaves two controllers; the agent's endpoint identifier is the TR-369 `os::` form built from DeviceInfo (`os::<OUI>-<ProductClass>-<SerialNumber>`).
-- `WanConnection`: an IP connection reads ``WanMode.DHCP`` (its addressing method is not published); a write makes the connection routed (`IP_Routed`: the gateway's connection, never a bridge); one action per step (`SetConnectionType`, then `SetUserName` and `SetPassword`), applied at once: a rejection leaves the steps before it.
+- `WanConnection`: an IP connection reads ``WanMode.UNKNOWN`` (its addressing method is not published); a write makes the connection routed (`IP_Routed`: the gateway's connection, never a bridge); one action per step (`SetConnectionType`, then `SetUserName` and `SetPassword`), applied at once: a rejection leaves the steps before it.
 - `WanConnection.get_wan_connection`: a connection with an IPv6 address reads ``WanIpv6Mode.DHCPV6_PD`` (the IPv6 addressing method is not published)
 - `WanConnection.get_wan_state`: the provisioning mode is derived — IPv4 when the status is Connected with an address, IPv6 when the IGD names an IPv6 address
 - `WifiBss`: `vlan_id` and `max_clients` read ``None``, the DTIM period reads 1 and the captive portal off (none is published); the MFP mode reads REQUIRED for WPA3 and OWE, OPTIONAL for the mixed mode, OFF otherwise (not published); `OWETrans` reads OWE and `WPAand11i` WPA2-PSK; an SSID is applied at once with a Wi-Fi restart (§8 column 4); one action per step, applied at once: a rejection leaves the steps before it.
@@ -3178,3 +3178,76 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   else" to `UNSYNCHRONISED` are superseded: a word outside the listed set
   reads `UNKNOWN`. `NtpSyncStatus` is unreleased. No manifest Outcome or
   placement changes.
+- **2026-12-07 — delta: keys, the WAN uplink name and the attachment media
+  (unambiguous-members addendum P7, P8, P9).** The addendum to the
+  unambiguous-members proposal
+  (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`; the
+  `feat:` PR of the proposal) changes these records, which stand as
+  written above. P7: the removals of two capabilities new in 0.14.0 take
+  the whole record, as their `add_` members do:
+  `L2Bridge.remove_member(bridge, member: BridgeMember)` removes the member
+  with that name and kind (a wireless member named by the `WifiBss` name,
+  a port by the port's name as the family names it), and
+  `DnsForwarder.remove_host_override(override: DnsHostOverride)` the
+  override with that name and address; the signatures with a name alone
+  in §6 are superseded. A `DhcpReservation` is identified by `mac` within
+  its interface's DHCP scope, its `name` a label, and a device holding two
+  reservations of one key refuses the write ("Matched by key",
+  `docs/archetypes/README.md`). P8: `WanLinkAdmin.bring_wan_down` /
+  `bring_wan_up` take the uplink name, on the gateway the connection's
+  name (`WanConnectionConfig.name`); the released keyword `label` is
+  deprecated beside the renamed `uplink`, and the driver warns when it is
+  used; the "by label" of the `wan_admin` line in §4 and of row R9, and
+  "the handle `wan_admin` also takes as its label" of §6's
+  `WanConnectionConfig.name` line ("The WAN connection"), are superseded:
+  `wan_admin` takes the name as the uplink. P9: `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`, `MOCA`,
+  `HPNA`, `G_HN`, `OTHER` and `UNKNOWN`, a member for every medium a
+  reviewed source is recorded documenting (`USB`, `XPON` and `THREAD` are
+  added by the delta of 2026-12-09 below); `OTHER` is the gateway stating
+  that the host is on a medium outside the list it can name, a closed
+  remaining case, and `UNKNOWN` a word the driver does not recognise.
+  `LanHost.attachment` `None` is stated per host: the gateway does not
+  state how this host attaches, so a family that publishes the medium for
+  some hosts and leaves it empty for one reads `None` for that one. From
+  the reference corpus, 3 of the 5 families map at least one medium beyond
+  Ethernet and Wi-Fi. With P11, a DHCP range label or reservation name the
+  family cannot hold is refused per value, never supplied or dropped. No
+  manifest Outcome or placement changes.
+- **2026-12-09 — delta: the WAN addressing method not stated, three more
+  attachment media, a held port mapping, the passphrase format.** The
+  `feat:` PR of the unambiguous-members proposals (PR #122) adds these
+  sentences, which no proposal item records, by the maintainer's decisions
+  of 2026-12-08 (the addressing method, the three media, the held port
+  mapping and the passphrase format) and of 2026-12-10 (the media's
+  source); the records above stand as written.
+  `WanMode.UNKNOWN`: the device does not state how the connection obtains
+  its address, or states a word with no member; a driver reports it and
+  never picks `DHCP` or `STATIC` in its place ("Nothing picked",
+  "Unrecognised word", `docs/archetypes/README.md`). A write may carry it
+  only for a connection that reads `UNKNOWN`, leaving the addressing method
+  as held, and on any other connection it is a caller error. The
+  `WanConnection` line of column 4 under "Lossy mappings as built", whose
+  family publishes no addressing method, reads `UNKNOWN` where it read
+  `DHCP`. `HostAttachment` gains `USB` (over a USB link), `XPON` (over a
+  passive optical network interface) and `THREAD` (by Thread, over IEEE
+  802.15.4 radio). They are added by the maintainer's decision of
+  2026-12-08, outside the addendum's P9, whose text admits neither USB nor
+  IEEE 802.15.4 radio as a host medium. The source is the Broadband Forum
+  TR-181 device data model: it defines the layer-1 interface tables
+  `Device.USB.`, `Device.XPON.` and `Device.Thread.` that a host's layer-1
+  interface reference can name (USB interfaces carrying Ethernet frames, an
+  optical network unit's interfaces, an IEEE 802.15.4 radio). It documents
+  tables a host's layer-1 reference can name, not an enumerated host-medium
+  word; the reference is the parameter
+  `Device.Hosts.Host.{i}.Layer1Interface` of the TR-181 Device:2 data
+  model.
+  `Firewall.add_port_mapping` refuses per value, naming the held mapping, a
+  new name on an external port and protocol a held mapping already owns:
+  the held mapping is never overwritten and no second mapping is written on
+  its port. `WifiBss.create_bss` and `set_security`: a passphrase given
+  with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters,
+  and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits;
+  any other text is a caller error in every family, never sent, truncated
+  or padded. The 8-to-63-character passphrase is the one the
+  passphrase-to-PSK mapping of IEEE Std 802.11 takes. No manifest Outcome
+  or placement changes.

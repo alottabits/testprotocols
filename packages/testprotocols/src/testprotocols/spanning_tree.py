@@ -18,7 +18,8 @@ class SpanningTree(Protocol):
         ``StpMode.OFF`` disables spanning tree where the plane can. It is refused per value
         (``docs/archetypes/README.md``, "Per-value refusal") where the plane has no off form,
         and by a family whose ``get_mode`` cannot report ``StpMode.OFF``, so no family
-        accepts a write its paired read cannot show.
+        accepts a write its paired read cannot show. ``StpMode.UNKNOWN`` is a caller error
+        (``ValueError``), raised before any write.
         """
         ...
 
@@ -32,7 +33,12 @@ class SpanningTree(Protocol):
         ...
 
     def set_port_config(self, config: StpPortConfig) -> None:
-        """Apply per-port guard/edge/path-cost/priority for ``config.port``."""
+        """Apply per-port guard/edge/path-cost/priority for ``config.port``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+        """
         ...
 
     def get_port_config(self, port: str) -> StpPortConfig:

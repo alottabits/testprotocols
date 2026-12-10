@@ -149,3 +149,94 @@ Protocols define intent only; drivers raise the framework's
 unsupported-capability error where a product cannot satisfy a method (e.g.
 a product whose overlay role is fixed by the controller). No new error
 types are introduced.
+
+## Deltas
+
+**2026-12-07 — the peer name, the session key and the metrics per session.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P6, P7 and
+P11; its `feat:` PR) changes the records above, which stand as first written. P6:
+`VpnPeerStatus.name` is the name `VpnHub.name` takes for the same site, one namespace per
+family, superseding "peer site name (normalized; plugin maps)"; a driver that cannot map the
+peer's identifier to that name refuses `get_vpn_peers`. The `VpnHub` record is unchanged. The
+record's key is the device's own key for the session, complete and unique:
+`(name, uplink, remote_device, remote_transport)`, with two new defaulted fields,
+`remote_device` (the device's own identifier for the far-end device) and `remote_transport`
+(the peer's transport the session runs to), each `None` where the record names none. A
+family reports one record per session with the state the device prints for it: nothing
+folded, nothing repeated, and a pair's state never derived from its sessions' states; a
+family that cannot name the remote transport reports one record per `(name, uplink)` with the
+state the device prints for that pair, or refuses the read. `VpnPeerState.UNKNOWN` keeps its
+cannot-tell meaning and is never the state of disagreeing sessions. The reset of
+`SiteToSiteVpnWhiteBox.reset_tunnel(peer)` tears down the key-exchange association with the
+peer over every session and is confirmed on each record of the peer; the peer name stays its
+handle, and that of the configuration pair. `testoperations.homing.verify_home` keeps every
+record as read in `HomeDetails.peers`, and the mapping by name, `peer_states`, is
+deprecated. P7: `set_vpn_config` is written under "Read and write reach"
+(`docs/archetypes/README.md`) and no longer "replaced whole": the reported fields are
+written, a hub or subnet in the record is created or updated in place, one absent is
+removed only if the read reports it, and unreported parameters keep their values. P11:
+`get_vpn_session_metrics(timespan_s) -> list[VpnSessionMetrics]` reads the overlay path
+quality per session, on the peer record's key, each figure the one the device publishes for
+the session over the window (`None` where the family publishes none, never computed by the
+driver), with `figures_span` (`VpnMetricsSpan`: `REQUESTED_WINDOW`, `DEVICE_WINDOW`,
+`CURRENT`, `UNSTATED`) saying what the figures cover. A device figure for a `(name, uplink)`
+pair that covers several sessions is one record with the remote parts `None`; an empty list
+means no session had a measurement in the window. A family that publishes no per-session
+figure refuses the member. `get_vpn_path_metrics`, per local uplink, is deprecated: during
+the period it is implemented only where the device itself publishes a figure per local
+uplink, and a driver that would have to combine sessions refuses it (`SPLITS.md`,
+2026-08-10, update of 2026-12-07).
+
+**2026-12-07 — the peer kind, the metrics grain, the subnet list and the exclusion exit.** The
+addendum to the unambiguous-members proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`,
+P1 to P4; the same `feat:` PR) changes the records above and the delta before this one, which
+stand as written. P1: `get_vpn_peers` reports every tunnel the device holds, one record per
+session, whatever the far end is, and the new defaulted field `VpnPeerStatus.kind`
+(`VpnPeerKind`: `SITE`, `GATEWAY`, `UNKNOWN`; default `SITE`) says what the far end is and which
+namespace `name` is in: on `SITE` the name `VpnHub.name` takes for the site, as the delta above
+binds it; on `GATEWAY`, an endpoint that is not a site of the overlay, and on `UNKNOWN`, a far
+end the driver cannot place, the device's own name. The key of the delta above gains the kind,
+`(kind, name, uplink, remote_device, remote_transport)`, and its refusal narrows: a driver
+refuses `get_vpn_peers` where it cannot name a peer at all, beside the refusal the delta above
+states for a family that cannot name the remote transport. Where it cannot state the key
+(two sessions with one peer over one uplink that differ only in address family, where the
+device's tunnel identifier names none; `GAPS.md`, 2026-12-07), the read fails with the
+no-acknowledgement error, naming the peer ("Ambiguous object", `docs/archetypes/README.md`).
+"Third-party / non-overlay tunnels" leave
+the out-of-scope list: they are reported with kind `GATEWAY`. `SiteToSiteVpnWhiteBox.reset_tunnel`
+takes a `SITE` peer's name and refuses a name only `GATEWAY` or `UNKNOWN` records carry.
+`testoperations.homing.verify_home` states its verdict over site peers: at least one `SITE`
+record, and every record that may be a site (`SITE` or `UNKNOWN`) reads `REACHABLE`; a `GATEWAY`
+record takes no part, and the deprecated `HomeDetails.peer_states` holds the `SITE` records
+only. P2: `VpnSessionMetrics` gains `kind` and `name` widens to `str | None`; each key part the
+figures are not attributed to is `None`, "not resolved", one grain per family (a figure per
+local uplink, per tunnel without a local uplink, or per pair of local uplink and remote site), a
+family that publishes several grains reporting the one that includes the others or refusing.
+This replaces UM-P11's `uplink` sentence ("`None` = the family does not report it") and the
+delta above's refusal of a family that publishes no per-session figure. A metrics record and a peer record join
+where every part the metrics record resolves equals the peer record's part (the module docstring
+states the join). A figure is admitted where its source names the statistic ("Named
+statistic", `docs/archetypes/README.md`) and the side that measures it, and `figures_span`
+gains its `UNSTATED` reading for a source that states a window for some figures and not others.
+The session read is an optional member of `SiteToSiteVpn`, below the core threshold of both
+archetypes that compose it (the SD-WAN appliance and managed-router designs record the counts).
+P3: `SiteToSiteVpnConfig.subnets` lists the local subnets the family can advertise into the
+overlay, each with its flag, advertised or not; the write sets the flags and neither creates nor
+removes a subnet, an omitted reported subnet and a requested unreported one being refused per
+value. On a family whose overlay advertises from a prefix list of the device's own, the flag is
+that list's evaluation of the subnet's exact prefix, and an entry for a prefix that is no local
+subnet is left alone; where `BgpConfig.advertised_networks` writes the same object,
+`set_bgp_config` owns it. The delta above's "one absent is removed only if the read reports it"
+holds for `hubs` only. `VpnSubnet.advertise`'s default `True` is deprecated, and the homing
+operations withdraw an advertisement before they delete the subnet's VLAN. P4: the exclusion
+list's record is `VpnExclusion(match, exit)`, the exit required: an uplink name, an
+`UplinkClass` (the uplinks whose `UplinkStatus.transport` reads one of its labels, the device
+choosing among them), or `ExclusionExit.DEVICE_CHOICE` (the device's own selection among the
+uplinks the family breaks out to the internet by). `set_vpn_exclusions` takes `FlowMatch` and
+`VpnExclusion` entries for the period, and `get_vpn_exclusions(form=...)` returns the legacy
+`FlowMatch` list by default and the exclusions with their exits for `form="current"`, the
+default flipping at the end of the period. An exclusion is keyed by its match; an exit the record
+does not state is under "Ambiguous object" (`GAPS.md`, 2026-12-07). Where the exclusions are rules
+of the steering list `SdwanPolicyManager.set_uplink_selection` writes, the two members tell them
+apart by a mark the driver writes and refuse a write whose position relative to the other's rules
+the request does not determine.

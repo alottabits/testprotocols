@@ -1,6 +1,6 @@
 """Static-route template — WAN edge (twin and managed appliance).
 
-Defines the abstract contract for testbed-managed static routes: per-entry
+Defines the abstract contract for the static routes the device holds: per-entry
 CRUD keyed by ``StaticRoute.name``, plus a configuration-view read. All
 reviewed management planes store static routes as individual objects, so the
 contract is per-entry CRUD — deliberately not the whole-list-replace shape
@@ -10,7 +10,8 @@ used by the firewall/steering policies.
 the *operational* routing table (RIB) read stays on
 ``router.Router.get_routing_table``.
 
-In scope: add/update, remove, and list testbed-managed static routes.
+In scope: add/update, remove, and list the static routes the device holds, whoever
+created them.
 
 Out of scope: RIB reads (see ``router``), dynamic routing — BGP — (deferred
 in GAPS.md), and policy-based routing / steering (see
@@ -26,7 +27,11 @@ from testprotocols.models.sdwan_appliance import StaticRoute
 
 @runtime_checkable
 class StaticRoutes(Protocol):
-    """Abstract contract for a WAN edge's testbed-managed static routes."""
+    """Abstract contract for a WAN edge's static routes: the static routes the device holds.
+
+    Every static route the record describes is listed and managed, whoever created it
+    (``docs/archetypes/README.md``, "Read and write reach").
+    """
 
     def add_static_route(self, route: StaticRoute) -> None:
         """Create the route ``route.name`` in ``route.vrf``, or update it in place.
@@ -36,9 +41,11 @@ class StaticRoutes(Protocol):
         is a different route and is not touched. Idempotent by name within the instance —
         repeating a call converges to the same state.
 
-        Reading the routes back (``list_static_routes``) reports them in no particular order,
-        and a destination written with host bits set may read back network-normalised (host
-        bits cleared).
+        Reading the routes back (``list_static_routes``) reports them in no particular order.
+        A destination with host bits set is malformed (``ValueError``): it is never written as
+        the network it lies in (``docs/archetypes/README.md``, "Reads back").
+        A next hop of another address family than the destination (an IPv6 next hop for an
+        IPv4 destination, or the reverse) is malformed too (``ValueError``).
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
@@ -74,7 +81,15 @@ class StaticRoutes(Protocol):
         """Return the configured static routes (config view, not the RIB).
 
         These are the routes of every instance, each with its ``vrf``; ``(vrf, name)`` is unique
-        in the list.
+        in the list. Where the device holds two routes that would share one ``(vrf, name)``, the
+        read raises naming it (``docs/archetypes/README.md``, "Ambiguous object"). Adding or
+        removing a route of another name is unaffected; ``add_static_route`` of that name raises
+        the same way, and ``remove_static_route`` of that name is sent and removes every route
+        held under it. A route the device holds with several next hops, or with a next hop that
+        is not an address, is such a case in every family: ``StaticRoute.next_hop`` states one
+        address, so the record cannot state the route, whether the device holds it as one object
+        or as several routes to one destination, and this read raises naming it; the route can
+        still be removed by its name. Several next hops on the record are a ``GAPS.md`` entry.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.

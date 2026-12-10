@@ -416,6 +416,11 @@ Concretely:
   the cross-vendor review recorded earlier in this document, so the old list was
   wrong. Only `UNKNOWN` is new, from the precise-types change, PR #73. Listing
   `DEGRADED` is not a design change.)
+
+  (Update of the record, 2026-12-07: since the unambiguous-members proposal, P2,
+  the `UplinkState` list is `{UP,DEGRADED,CONNECTING,DOWN,STANDBY,NOT_CONNECTED,UNKNOWN}`;
+  `CONNECTING` is new and `STANDBY`, a role rather than a state, is deprecated. See the
+  dated delta of that day at the end of this document.)
 - **Taxonomies are normalized key sets owned by `testprotocols`** —
   `ContentCategory` and `ApplicationCategory`. A test blocks
   `ContentCategory.GAMBLING` or an `ApplicationCategory` member — **never a
@@ -649,3 +654,124 @@ lines those sets apply is not carried over, since no appliance record field is
 secret-typed (the proposal's Design delta (2026-12-03) (e)). The date in the record's
 "Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
 one (the deprecation register's wording).
+
+**2026-12-07 — the unambiguous-members items.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`; its `feat:` PR) changes these
+records of the appliance; the record above stands as it was verified. P2: `UplinkState`
+says only whether the uplink is usable. `UP` is usable, whether or not it carries traffic
+now; `DEGRADED` forwards but is impaired, and nothing else; the new `CONNECTING` is coming up
+and not yet forwarding; `UNKNOWN` is the cannot-tell member, an unrecognised status word
+included, which never fails the list; `STANDBY` is deprecated. The role moves to
+`UplinkStatus.carrying_traffic` (`True` carrying traffic, `False` reported as not carrying
+it, no reason implied; `None` where no role is known: the family publishes none, or the
+driver does not recognise the uplink's status word, the proposal's Design delta
+(2026-12-07)); two of the five families publish a role. What the state reflects is a tag
+per record, `UplinkStatus.state_basis` (`HEALTH_CHECK`, `INTERFACE`,
+`CONTROL_CONNECTION`, `COMPOSITE`, `UNSTATED`), set with the state and never derived from
+another basis; the proposal grades one family each as health check, interface and control
+connection and two as composite, and the reference drivers record each family's basis with
+its source. P3 adds `UplinkStatus.transport`, the family's transport label or colour,
+readable and never a key: the uplink name of every member is the name `get_uplinks()`
+reports (`testprotocols.wan_uplinks`). P4: `UplinkSelectionSettings.default_uplink` and
+`SdwanPolicyManager.get_default_uplink` name the uplink the family designates as primary,
+which carries all default-routed traffic that no rule steers elsewhere only while
+`load_balancing_enabled` is not `True`; `""` (announced; `None` at removal) is "the family
+holds no primary", and a driver never names one by position or from a cost or priority.
+`load_balancing_enabled` is default-routed internet traffic shared across more than one
+uplink, and `active_active_vpn` the setting `set_active_active_vpn` writes; each is `None`
+where the family has no such setting, never a constant or an overlay quantity.
+`set_default_uplink(None)` removes the primary, and a family that always holds one refuses
+`None` per value. The settings record of each family in the verification record above is
+superseded on these points. P7: the "flat ordered list replaced whole" of `L3Firewall`, and
+the other appliance lists and objects, are written under "Read and write reach"
+(`docs/archetypes/README.md`): a write reaches what its read reports, nothing else.
+
+**2026-12-07 — the addendum items.** The addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P1 to P6 and P10 to P12; the same
+`feat:` PR) changes these records of the appliance and the delta before this one, which stand
+as written. P1 to P4 reach the appliance through `SiteToSiteVpn` and are recorded in the
+site-to-site VPN design's delta of the same day (the peer kind, the metrics grain, the subnet
+list, the exclusion exit); with P4, on the families whose exclusions are rules of the steering
+list, `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor
+write a rule carrying the exclusion members' mark, and `set_uplink_selection` refuses per value
+a request whose rules' position relative to a held marked exclusion is not determined by the
+request. P2's
+placement: `get_vpn_session_metrics` was placed as core on a count of 4 of 5 appliance families
+made before the merged proposal's device checks. The recorded counts give 1 family under the
+merged proposal's rules, 2 under the addendum's (a figure per tunnel, a figure per pair of local
+uplink and remote site), 3 more once a recorded check names a statistic (2) or shows a measuring
+side (1), and none without an overlay figure, against this archetype's core threshold, a
+majority, 3 of 5. The member is recorded here as **optional**: it stays declared on
+`SiteToSiteVpn`, a family without an admitted figure refuses it with the source of the absence,
+no core claim of this archetype rests on it, and it becomes core by a dated note here when
+recorded checks bring the set over this threshold. P5: `UplinkState.UNKNOWN` gains a third reason, the
+product's own indicators for the uplink disagree (two health checks that measure it report
+different states), never resolved by picking one; the uplink reads of `WanUplinks` come under
+"Ambiguous object" (`docs/archetypes/README.md`): an uplink whose state is ambiguous is reported
+with `UNKNOWN` and its role as published, and an ambiguity in `transport`, an address field or
+the name makes the read raise naming the uplink, so no uplink is left out. A family that holds no
+setting designating a primary uplink reads `""` from `get_default_uplink` on every unit, accepts
+`set_default_uplink(None)` as a write that changes nothing and refuses a named uplink; a cost,
+priority, weight or position is not a designation. The default uplink is a designation on 1 of 5
+families, so the delta above's "`set_default_uplink(None)` removes the primary" holds there
+only. P6: `Router.get_active_wan_interface` is deprecated (one carrying uplink, its name; none,
+`None`; several, refused naming them; the role is `UplinkStatus.carrying_traffic`, never
+inferred); `testoperations.sdwan.carrying_uplinks` partitions the uplinks by that role, and
+`measure_failover_convergence` takes `uplinks=` and a required `deadline_ms=` and waits until
+the impaired uplink is reported not carrying and another carrying, the released form with
+`router` deprecated. P10: `ContentFiltering` gains `get_url_patterns` / `set_url_patterns`, an
+action per URL pattern (`WebAction`: `ALLOW`, `BLOCK`, `ALERT`, `DEFER`, `DEFER_LOGGED`), the
+match asked per pattern (`UrlMatch`) or tagged per family (`UrlMatchKind`), in evaluation order.
+The pair is **core** on this archetype: implementable on 5 of 5 families (on one as rules of a
+firewall list two other members write), above the core threshold of 3 of 5; `BLOCK` on 5 of 5,
+`ALLOW` on 4 of 5, `ALERT` on 1, `DEFER` and `DEFER_LOGGED` on 1; a match per pattern on 2 of 5,
+a fixed match stated on 1, `UNSTATED` on 2 until a device check. The released `set_url_rules`
+and `read_url_rules` are deprecated beside them, and the
+blocked-category members stay as released. The read refuses on a unit where it would leave an entry out,
+until the read of left-out entries of the proposal to follow (`GAPS.md`, 2026-12-07). On the
+family whose URL rules sit in the outbound firewall list, `L3Firewall`'s outbound pair and
+`L7Firewall` leave the rules carrying the URL members' mark out of their reads and writes and
+refuse a request whose rules' position relative to them is not determined by the request. P11: `RuleAction.REJECT`
+(the rule itself is set to answer the sender) and `MalwareMode.DETECTION` (detects and logs, does
+not block) are added, `DENY` and `ENABLED` narrowing at the end of a deprecation period;
+`L3Rule.traffic_logging` (`TrafficLogging`: `OFF`, `SECURITY_EVENTS`, `ALL`) is the typed form
+beside the deprecated `syslog_enabled`, and `ShapingRule.priority_level` carries the device's
+own priority number. A family whose logging is set per list or per segment writes a request
+whose rules agree on the level as that list's setting and refuses one whose rules differ, which
+supersedes the "approximation documented on `L3Rule.syslog_enabled`" of the record above. A
+write sets only what its read reports back ("Reads back"), so a rule
+name, a DHCP range label or reservation name, a bandwidth limit or an allowance the family cannot
+hold is refused per value, never dropped, rounded or supplied. P12: the declared read returns
+`DeclaredCapacity`, the declared figures with `CapacityEnforcement` (`INFORMATIONAL`,
+`ENFORCED`, `UNSTATED`), so whether a declaration also caps traffic is a tag per uplink on
+the read, never a field of the write (`SPLITS.md`, the 2026-12-07 note in the entry of the
+merged proposal's P1).
+
+**2026-12-09 — the shaping priority optional, a NAT rule with no forwards, the syslog key.** The
+`feat:` PR of the unambiguous-members proposals (PR #122) adds these sentences, which no proposal
+item records, by the maintainer's decisions of 2026-12-08 (the NAT rule, the syslog key),
+2026-12-09 (the optional priority) and 2026-12-10 (a rule with no priority); the record above
+and its deltas stand as written. `ShapingRule.priority` is
+`ShapingPriority | None`, default `None` (released: `ShapingPriority.NORMAL`), beside
+`priority_level`: a rule states at least one of them, both `None` being malformed in every
+family. A family whose levels are the three neutral ones reads `priority`, with
+`priority_level` `None`; a family with more levels reads `priority_level`, and
+`priority` the neutral level the family documents for that value or `None` where it documents
+none ("Nothing derived"), where the addendum's P11 made that read raise ("Ambiguous object"); a
+given `priority_level` is written with `priority` `None` or its documented neutral level, and
+refused per value beside another level, outside the family's scale or where the family has no
+numbered scale. This replaces the read's raise and the write's refusal for a device value with
+no documented neutral level that the `ShapingRule` docstring stated under P11. A rule the device
+holds with no priority reads `NORMAL` with `priority_level` `None`, the device's default
+scheduling being `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a
+family or rule sends no priority command, and a family whose rules hold no priority reads
+`NORMAL` and refuses every other level, and any `priority_level`, per value. The released
+type and default change in this release without a deprecation period, by the maintainer's
+decision of 2026-12-10, since two forms could not coexist with one meaning; this is a
+maintainer departure outside the no-period exception
+(`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+2026-12-10).
+`OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
+object of its own, and refused per value where the rule exists on the device only through its
+forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and
+`port` ("Matched by key"), as the L2 switch design's delta of the same day records.

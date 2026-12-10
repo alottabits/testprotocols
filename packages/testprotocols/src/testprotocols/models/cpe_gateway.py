@@ -21,11 +21,20 @@ from testprotocols.models.l2_common import StpMode, StpPortState
 
 class WanMode(StrEnum):
     """How the WAN connection obtains its address: a lease, a static assignment or a PPPoE
-    session. IPoE on a tagged uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set."""
+    session. IPoE on a tagged uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set.
+
+    ``UNKNOWN``: the device does not state how the connection obtains its address (a family
+    that publishes an IP connection without its addressing method), or states a word this
+    contract has no member for. A driver reports it and never picks ``DHCP`` or ``STATIC`` in
+    its place (``docs/archetypes/README.md``, "Nothing picked", "Unrecognised word"). It is a
+    read value: a write may carry it only for a connection that reads ``UNKNOWN``, where it
+    leaves the addressing method as the device holds it, so ``set(get())`` sends nothing for
+    it; on any other connection it is a caller error (``ValueError``)."""
 
     DHCP = "dhcp"
     STATIC = "static"
     PPPOE = "pppoe"
+    UNKNOWN = "unknown"
 
 
 class WanIpv6Mode(StrEnum):
@@ -108,7 +117,7 @@ class WanIpv6:
 
 @dataclass(frozen=True)
 class WanConnectionConfig:
-    """One WAN connection: its *name* (the label ``wan_admin`` takes too), its *mode* and the
+    """One WAN connection: its *name* (the uplink name ``wan_admin`` takes too), its *mode* and the
     mode-specific parts. A part that does not apply to the mode is ``None``; a configuration
     whose parts contradict its mode is rejected before any write."""
 
@@ -181,7 +190,12 @@ class BridgeMemberKind(StrEnum):
 
 @dataclass(frozen=True)
 class BridgeMember:
-    """One bridge member by *name* and *kind*."""
+    """One bridge member by *name* and *kind*, the member's key (``L2Bridge.add_member``,
+    ``remove_member``).
+
+    A ``BridgeMember`` of kind ``WIRELESS_NETWORK`` is named by the ``WifiBss`` name
+    (``WifiBss.create_bss(name)``); one of kind ``PORT`` by the port's name as the family names it.
+    """
 
     name: str
     kind: BridgeMemberKind
@@ -190,10 +204,11 @@ class BridgeMember:
 @dataclass(frozen=True)
 class BridgeConfig:
     """One bridge. *stp_mode* on a write (``L2Bridge.create_bridge``): ``StpMode.OFF``
-    disables spanning tree on the bridge, and ``None`` leaves the family's default as the
-    device sets it; on a read, ``None`` is "not reported". The record carries no membership
-    and no address: ``add_member`` and ``remove_member`` own membership, ``interface_dhcp``
-    owns the address on the bridge."""
+    disables spanning tree on the bridge, ``None`` leaves the family's default as the device
+    sets it, and ``StpMode.UNKNOWN`` is a caller error (``ValueError``), raised before any
+    write; on a read it is the cannot-tell member, and ``None`` keeps "not reported". The
+    record carries no membership and no address: ``add_member`` and ``remove_member`` own
+    membership, ``interface_dhcp`` owns the address on the bridge."""
 
     name: str
     stp_mode: StpMode | None = None
@@ -213,19 +228,51 @@ class BridgeMemberState:
 
 
 class HostAttachment(StrEnum):
-    """How a host attaches to the gateway. The set is closed by the contract: a host on a
-    medium the set lacks reads ``None``."""
+    """How a host attaches to the gateway, as ``LanHost.attachment`` reads it.
+
+    A medium a reviewed family documents is a member of its own; ``USB``, ``XPON`` and
+    ``THREAD`` are members by the maintainer's decision of 2026-12-09, each the medium of a
+    layer-1 interface table of the standard device data model that a host's interface reference
+    can name (``docs/architecture/cpe-gateway-protocol-design.md``, the 2026-12-09 delta); no
+    other table of that model is admitted by it. Each is named for the medium where the word
+    fixes one, so two standards on one medium share it (both powerline standards are
+    ``POWERLINE``), and otherwise for the standard: ``HPNA`` and ``G_HN`` each run over more
+    than one kind of home wiring and the word does not say which. ``UNKNOWN``: a word the driver
+    does not recognise, and nothing else (``docs/archetypes/README.md``, "Unrecognised word").
+    ``OTHER``: the gateway states, in a word the driver recognises, that the host is on a medium
+    outside the list it can name, a closed remaining case (``docs/proposals/README.md``,
+    question 12, *Values carry their meaning*); it is never used for a device word the enum
+    lacks, which gets its own member by a later proposal or a maintainer's decision; until then
+    the driver's mapping does not hold the word, so it reads ``UNKNOWN``, listed with the driver
+    as a check (as ``RouteOrigin`` states it). ``None`` on ``LanHost.attachment`` has one
+    meaning, at the grain of the host: the gateway does not state how this host attaches.
+    """
 
     ETHERNET = "ethernet"
     WIFI = "wifi"
+    POWERLINE = "powerline"  # over the mains wiring (HomePlug, UPA)
+    MOCA = "moca"  # over coaxial cable (MoCA)
+    HPNA = "hpna"  # by HomePNA (ITU-T G.9954); phone or coaxial wiring, which is not stated
+    G_HN = "g_hn"  # by ITU-T G.hn over home wiring; which wiring is not stated
+    USB = "usb"  # over a USB link
+    XPON = "xpon"  # over a passive optical network interface
+    THREAD = "thread"  # by Thread, over IEEE 802.15.4 radio
+    OTHER = "other"  # the gateway states a medium outside the list it can name
+    UNKNOWN = "unknown"  # a word the driver does not recognise, and nothing else
 
 
 @dataclass(frozen=True)
 class LanHost:
     """One host the gateway knows. *mac* is the canonical lowercase colon-separated form.
     *ipv4_address* and *hostname* are ``None`` where the host has none the gateway knows;
-    *attachment* is ``None`` where the family does not publish how the host attaches, or the
-    medium is outside the set; *interface* is ``None`` where the family publishes no interface.
+    *interface* is ``None`` where the family publishes no interface.
+
+    *attachment* is ``None`` where the gateway does not state how this host attaches (a family
+    that publishes the medium for some hosts and leaves it empty for this one reads ``None`` for
+    this one; a family that publishes no medium reads ``None`` for every host),
+    ``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise, and
+    ``HostAttachment.OTHER`` where the gateway states that the host is on a medium outside its
+    own list; the three never overlap.
     """
 
     mac: str

@@ -24,5 +24,10 @@ class SwitchPorts(Protocol):
         ...
 
     def set_port(self, port: SwitchPort) -> None:
-        """Create or replace the port identified by ``port.name``."""
+        """Write the port identified by ``port.name``.
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+        """
         ...

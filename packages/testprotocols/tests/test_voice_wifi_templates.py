@@ -78,6 +78,7 @@ PROTOCOLS = [
             "get_online_users",
             "add_user",
             "remove_endpoint",
+            "remove_registration",  # addendum P7
             "allocate_number",
             # Registration
             "get_expire_timer",

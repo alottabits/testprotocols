@@ -3,13 +3,14 @@
 Pure, assertion-free helpers for a spoke-to-spoke segmentation test:
 
 * :func:`select_roles` resolves the three roles the test needs — a *source*
-  spoke of a requested MX model, and a *destination* and *control* drawn
-  **deterministically** from the remaining spokes in the same AutoVPN domain
+  spoke of a requested appliance model, and a *destination* and *control* drawn
+  **deterministically** from the remaining spokes in the same overlay domain
   (so all three share a hub and can peer). Nothing is tied to a specific spoke;
   the caller builds the candidate list from discovery and acts on the result.
 * :func:`build_deny_rule` constructs the directional VPN-firewall ``L3Rule`` for
-  a given rule *shape* (host ``/32`` vs subnet scope, and protocol).
-* :func:`find_matching_deny` locates that deny in a read of the effective policy.
+  a given rule *shape* (host ``/32`` vs subnet scope, and protocol), with the blocking
+  form (``DENY`` or ``REJECT``) and the logging level the caller names.
+* :func:`find_matching_deny` locates that rule in a read of the effective policy.
 * :func:`derive_decoy_target` derives a provably-inert ("decoy") deny target
   from a reserved documentation range, with a fail-closed non-collision check
   against the in-use CIDRs the caller supplies.
@@ -20,11 +21,14 @@ The module imports only testprotocols models — no devices, no vendor SDKs.
 from __future__ import annotations
 
 import ipaddress
+import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast, overload, override
 
-from testprotocols.models import L3Rule, RuleAction, RuleProtocol
+from testprotocols._compat import deprecated
+from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
 
 from testoperations._compat import coerce_enum
 
@@ -36,20 +40,61 @@ class DenyScope(StrEnum):
     SUBNET = "subnet"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class SpokeCandidate:
     """A spoke eligible to play a role in the test.
 
-    *name* is the spoke's network identity, *mx_model* the MX behind it (joined
-    from inventory), *hub* the AutoVPN hub it homes to (the **domain key** — two
-    spokes can peer only if they share a hub), and *subnet* its advertised VPN
-    subnet.
+    *name* is the spoke's network identity, *model* its appliance model (joined from
+    inventory), *hub* the overlay hub it homes to (the domain key: two spokes can peer only if
+    they share a hub), and *subnet* its advertised overlay subnet.
+
+    During the period the record keeps its released field, ``mx_model``, declared in the same
+    position with the same type, so ``dataclasses.fields``, ``asdict``, ``repr``, equality,
+    hashing and a ``dataclasses.replace`` that names the released field keep their released
+    behaviour; ``model`` is a read-only property returning its value. The constructor takes
+    ``model`` or the released keyword, exactly one (``ValueError`` naming both otherwise); a
+    positional call is unchanged. The released keyword is marked for type checkers only and
+    never warns at run time, since ``dataclasses.replace`` passes it on every call; for the same
+    reason ``dataclasses.replace(c, model=...)`` raises ``ValueError`` during the period, and a
+    caller replaces through the released field until the removal. At the removal ``model``
+    becomes the field, in the same position, and the released name goes.
+
+    Deprecated: use ``model``. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
 
     name: str
-    mx_model: str
+    mx_model: str  # declared as released: same position, same type
     hub: str
     subnet: str
+
+    @overload
+    def __init__(self, name: str, model: str, hub: str, subnet: str) -> None: ...
+    @overload
+    @deprecated("use model", category=None)  # type checkers only
+    def __init__(self, name: str, *, mx_model: str, hub: str, subnet: str) -> None: ...
+    def __init__(
+        self,
+        name: str,
+        model: str | None = None,
+        hub: str | None = None,
+        subnet: str | None = None,
+        *,
+        mx_model: str | None = None,
+    ) -> None:
+        if (model is None) == (mx_model is None):
+            raise ValueError("SpokeCandidate: pass model or mx_model, exactly one")
+        if hub is None or subnet is None:
+            raise TypeError("SpokeCandidate: hub and subnet are required")
+        object.__setattr__(self, "name", name)
+        object.__setattr__(self, "mx_model", model if model is not None else mx_model)
+        object.__setattr__(self, "hub", hub)
+        object.__setattr__(self, "subnet", subnet)
+
+    @property
+    def model(self) -> str:
+        """The spoke's appliance model: the released field's value (read-only)."""
+        return self.mx_model
 
 
 @dataclass(frozen=True)
@@ -65,22 +110,44 @@ class NoEligibleSelectionError(Exception):
     """The discovered topology cannot satisfy the requested role selection."""
 
 
-def select_roles(candidates: Sequence[SpokeCandidate], source_mx_model: str) -> RoleAssignment:
+def select_roles(
+    candidates: Sequence[SpokeCandidate],
+    source_model: str | None = None,
+    *,
+    source_mx_model: str | None = None,
+) -> RoleAssignment:
     """Resolve (source, destination, control) over *candidates*.
 
-    The source is the first spoke (ordered by name, for determinism) whose
-    ``mx_model`` equals *source_mx_model*; the destination and control are the
-    next two spokes (by name) sharing the source's hub. Raises
-    :class:`NoEligibleSelectionError` when no spoke of the model exists, or when
-    fewer than two further same-domain spokes are available.
+    The source is the first spoke (ordered by name, for determinism) whose ``model`` equals
+    *source_model*; the destination and control are the next two spokes (by name) sharing the
+    source's hub. Raises :class:`NoEligibleSelectionError` when no spoke of the model exists, or
+    when fewer than two further same-domain spokes are available.
+
+    *source_model* keeps the released parameter's position, so a positional call is unchanged.
+    During the period the released keyword, ``source_mx_model``, is kept, keyword-only: exactly
+    one of the two is given (``ValueError`` otherwise), and the released keyword warns
+    (``DeprecationWarning``, attributed to the caller's line). At the removal *source_model* is
+    required and the released keyword goes.
+
+    Deprecated: use ``source_model``. Removal not before the first release 6 months after the
+    release that deprecates it.
     """
+    if (source_model is None) == (source_mx_model is None):
+        raise ValueError("select_roles: pass source_model or source_mx_model, exactly one")
+    if source_mx_model is not None:
+        warnings.warn(
+            "select_roles(source_mx_model) is deprecated; pass source_model",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        source_model = source_mx_model
     ordered = sorted(candidates, key=lambda c: c.name)
 
-    source = next((c for c in ordered if c.mx_model == source_mx_model), None)
+    source = next((c for c in ordered if c.model == source_model), None)
     if source is None:
-        available = sorted({c.mx_model for c in ordered})
+        available = sorted({c.model for c in ordered})
         raise NoEligibleSelectionError(
-            f"no spoke with MX model {source_mx_model!r}; available models: {available}"
+            f"no spoke with appliance model {source_model!r}; available models: {available}"
         )
 
     peers = [c for c in ordered if c is not source and c.hub == source.hub]
@@ -94,6 +161,33 @@ def select_roles(candidates: Sequence[SpokeCandidate], source_mx_model: str) -> 
     return RoleAssignment(source=source, destination=peers[0], control=peers[1])
 
 
+class _Omitted:
+    """The private sentinel the two operations below detect an omitted *action* with."""
+
+    @override
+    def __repr__(self) -> str:
+        return "<omitted>"
+
+
+# Typed as the keyword's own type, so the public signature reads ``action: RuleAction``; the
+# operations compare by identity and never pass it on.
+_ACTION_OMITTED: RuleAction = cast("RuleAction", _Omitted())
+
+
+def _blocking(action: RuleAction, op: str) -> RuleAction:
+    """The blocking form the caller named, ``DENY`` (with a warning) where it named none."""
+    if action is _ACTION_OMITTED:
+        warnings.warn(
+            f"{op}() without action is deprecated; pass action", DeprecationWarning, stacklevel=3
+        )
+        return RuleAction.DENY
+    if action not in (RuleAction.DENY, RuleAction.REJECT):
+        raise ValueError(
+            f"{op}: action must be RuleAction.DENY or RuleAction.REJECT, not {action!r}"
+        )
+    return action
+
+
 def build_deny_rule(
     *,
     scope: DenyScope | str,
@@ -103,51 +197,108 @@ def build_deny_rule(
     dest_subnet: str,
     dest_host: str,
     comment: str = "",
-    syslog_enabled: bool = True,
+    syslog_enabled: bool | None = None,
+    traffic_logging: TrafficLogging | None = None,
+    action: RuleAction = _ACTION_OMITTED,
 ) -> L3Rule:
-    """Build the directional source->destination deny rule for a rule shape.
+    """Build the directional source->destination blocking rule for a rule shape.
 
     *scope* is a :class:`DenyScope` and selects the match width: ``HOST`` denies a
     single ``/32`` host pair (built from *source_host* / *dest_host*); ``SUBNET``
     denies the whole *source_subnet* -> *dest_subnet*. *proto* is a
     ``RuleProtocol``. A plain string naming a member (``"host"``, ``"icmp"``) is
     deprecated: it warns and is converted; any other string raises ``ValueError``
-    listing the legal values. ``syslog_enabled`` defaults on so the denial is
-    auditable (Success Guarantee 2). The rule matches every port and fills both port
+    listing the legal values. The rule matches every port and fills both port
     forms (the released text ``"any"`` and the empty tuple), so a driver reading either
     form sees the same rule.
+
+    *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
+    ``ValueError``), so the caller names the blocking form its family holds; it is typed
+    ``RuleAction``, the type of ``L3Rule.action`` it fills. Omitted, it is ``DENY``, which
+    builds the released rule, and the call warns (``DeprecationWarning``, at the caller), since
+    *action* becomes required at the end of the period.
+
+    The logging comes from the caller: *traffic_logging* when given; else *syslog_enabled* when
+    given, which warns and gives ``TrafficLogging.ALL`` for ``True`` and ``TrafficLogging.OFF``
+    for ``False``; with neither, ``ALL``, as the released default ``True`` built, and the call
+    warns, since *traffic_logging* becomes required; both given raise ``ValueError``. The rule
+    carries both forms (``syslog_enabled`` is ``traffic_logging is not OFF``), so a driver not
+    yet updated reads the released field.
+
+    The operation reads no tagged value (it builds a rule, nothing is read), and *action* and
+    the logging are the caller's and pass into the rule unchanged.
+
+    Deprecated: *syslog_enabled*, and the call with neither logging keyword; pass
+    *traffic_logging*. Deprecated: the call without *action*; pass it. At removal
+    *traffic_logging* and *action* are required and *syslog_enabled* goes. Removal not before
+    the first release 6 months after the release that deprecates it.
     """
     width = coerce_enum(DenyScope, scope, what="scope")
     protocol = coerce_enum(RuleProtocol, proto, what="proto")
+    if syslog_enabled is not None and traffic_logging is not None:
+        raise ValueError("build_deny_rule: pass traffic_logging or syslog_enabled, not both")
+    blocking = _blocking(action, "build_deny_rule")
+    if traffic_logging is not None:
+        level = traffic_logging
+    elif syslog_enabled is not None:
+        warnings.warn(
+            "build_deny_rule(syslog_enabled) is deprecated; pass traffic_logging",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        level = TrafficLogging.ALL if syslog_enabled else TrafficLogging.OFF
+    else:
+        warnings.warn(
+            "build_deny_rule() without traffic_logging is deprecated; pass traffic_logging",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        level = TrafficLogging.ALL
     if width is DenyScope.HOST:
         src_cidr, dst_cidr = f"{source_host}/32", f"{dest_host}/32"
     else:
         src_cidr, dst_cidr = source_subnet, dest_subnet
 
     return L3Rule(
-        action=RuleAction.DENY,
+        action=blocking,
         protocol=protocol,
         src_cidr=src_cidr,
         src_port="any",
         dst_cidr=dst_cidr,
         dst_port="any",
         comment=comment,
-        syslog_enabled=syslog_enabled,
+        syslog_enabled=level is not TrafficLogging.OFF,
         src_ports=(),
         dst_ports=(),
+        traffic_logging=level,
     )
 
 
 def find_matching_deny(
-    rules: Sequence[L3Rule], *, protocol: RuleProtocol, src_cidr: str, dst_cidr: str
+    rules: Sequence[L3Rule],
+    *,
+    protocol: RuleProtocol,
+    src_cidr: str,
+    dst_cidr: str,
+    action: RuleAction = _ACTION_OMITTED,
 ) -> L3Rule | None:
-    """Return the active DENY rule matching protocol + src/dst CIDR, or ``None``.
+    """Return the first rule matching *protocol*, *src_cidr* and *dst_cidr* whose action equals
+    *action*, or ``None``.
 
-    Used to confirm an applied deny is present in a read of the effective policy.
+    Used to confirm an applied blocking rule is present in a read of the effective policy.
+    *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
+    ``ValueError``) and is compared exactly: a ``REJECT`` rule is not found for ``DENY``, nor
+    the reverse. Omitted, it is ``DENY``, which finds the released rule, and the call warns
+    (``DeprecationWarning``, at the caller), since *action* becomes required at the end of the
+    period.
+
+    Deprecated: the call without *action*; pass it. At removal *action* is required. Removal
+    not before the first release 6 months after the release that deprecates it.
     """
+    blocking = _blocking(action, "find_matching_deny")
     for rule in rules:
         if (
-            rule.action is RuleAction.DENY
+            rule.action == blocking
             and rule.protocol == protocol
             and rule.src_cidr == src_cidr
             and rule.dst_cidr == dst_cidr

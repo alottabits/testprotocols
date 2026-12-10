@@ -178,11 +178,14 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M82; PR #66.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.get_uplink_limits() -> dict[str, BandwidthLimit]`
   and `get_global_client_limit() -> BandwidthLimit` — new mandatory members, the
-  record-returning names of the tuple readers. `get_uplink_limits` lists every uplink; an
-  uplink without a limit reads `BandwidthLimit(0, 0)` (unlimited). Migration: implement them, and keep
+  record-returning names of the tuple readers. `get_uplink_limits` lists every uplink and reads
+  enforced limits only; an uplink without a limit reads `BandwidthLimit(0, 0)` (unlimited), which
+  is "no limit", never a measured or declared link, and a family whose uplink setting is only a
+  declared capacity refuses it. Migration: implement them, and keep
   `get_uplink_bandwidth` / `get_global_client_bandwidth`, returning the limits' fields as the
   released tuples, until their removal.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+  Design `docs/architecture/managed-router-protocol-design.md` M76;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.factory_reset(method)` —
   the reset now erases the configuration and keeps the software images (released: the scope
   was unstated). This narrows what a driver may do, effective at once: a reset that also
@@ -241,7 +244,8 @@ their tags and PR history.
   `lease_remaining_s`. no proposal (the maintainer's decision before the release: no
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
-  publishes it; the seconds left in a lease carry one name); PR #113.
+  publishes it; the seconds left in a lease carry one name); PR #113. *Temporary row: the
+  release PR removes it.*
 - **protocol members** `testprotocols.devices.router:ManagedRouterDevice.probes`,
   `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent` and
   `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
@@ -256,6 +260,7 @@ their tags and PR history.
   implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
   needs nothing, as it satisfies `WanSession` as it stands.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
+  *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`,
   `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
   NAT, two pairs with one meaning each. For a device whose outbound source translation is a
@@ -304,18 +309,824 @@ their tags and PR history.
   to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
   non-`None` value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
-- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status` —
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status(group_id, interface)` —
   new mandatory member: the observed state of one redundancy group as a
-  `RedundancyGroupStatus`, keyed as `get_group` (`KeyError` if absent): this member's
-  `RedundancyState` and the interface address of the member active now. Migration: implement
-  it, or the stub `raise NotSupportedError("redundancy group status")`.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+  `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
+  required (`interface` `None` for a group that holds no interface; `KeyError` if absent): this
+  member's `RedundancyState` and the interface address of the member active now. Migration:
+  implement it, or the stub `raise NotSupportedError("redundancy group status")`.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #122.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
   publish; a family that counts per queue names the shared queue in `queue`. Migration: implement it, or the stub
   `raise NotSupportedError("per-class counters")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P9; PR #115.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_declared_capacity`,
+  `get_uplink_declared_capacities` — new mandatory members: the capacity the operator declared
+  for an uplink, per direction, as an `UplinkCapacity` (the figure the device schedules or
+  steers against), `set_uplink_declared_capacity(uplink, capacity: UplinkCapacity)`; the read
+  returns `dict[str, DeclaredCapacity]`, each record the `capacity` with its `enforcement` tag
+  (`CapacityEnforcement`: whether the device also caps the uplink's traffic to it, the
+  family's documented behaviour per uplink, `UNSTATED` where no source states it), and
+  `set(get())` writes `capacity`. A setting that is a declaration stays on this pair whether
+  or not the device also enforces it, and a write to an uplink the read tags `ENFORCED` also
+  caps its traffic. `None` in a direction, in the write and in the read: the operator declared
+  nothing for it; a record with both directions `None` removes the declaration and leaves the
+  link in the family's automatic mode; the read lists every uplink, a link the device measures
+  itself reading both directions `None`. A record with one direction `None` is refused per
+  value until a device shows the family accepts it. A value given is positive: zero or a
+  negative value is a caller error (`ValueError`), raised before any device I/O. An `uplink` the
+  device does not hold raises `KeyError`, from the driver's own read before any write.
+  Migration: a driver whose setting is a declared capacity implements the pair on it, with the
+  tag its family's source supports; every other driver adds the stub
+  `raise NotSupportedError("declared uplink capacity")` in each.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
+  `get_uplink_limits`, `get_uplink_bandwidth` — the limit pair is enforced limits only. Old
+  shape: `set_uplink_bandwidth` writes "a limit" that a declaring family filled with its
+  declared capacity. New shape: the limit pair is enforced limits only, the capacity pair
+  carries the declaration; a family whose uplink setting is only a declared capacity refuses
+  both members whole (`NotSupportedError`), a family that enforces a limit in one direction
+  only refuses per value a non-zero limit in the other (`0` stays "no limit in that
+  direction"), and `get_uplink_bandwidth` follows `get_uplink_limits`. The signatures are
+  unchanged, so the narrowing is effective at once. Migration: a driver whose setting is a
+  declared capacity implements `set_uplink_declared_capacity` /
+  `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair;
+  every other driver adds the stub. A test that used the limit pair for a declaring family
+  moves to the capacity pair.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PR #122.
+- **enum** `testprotocols.models:UplinkState` — the state says only whether the uplink is
+  usable, and three released members narrow, effective at once: `UP` is "it can forward, whether
+  or not it carries traffic now"; `DEGRADED` is "it forwards but is impaired", and nothing else;
+  `UNKNOWN` is "the driver cannot say whether the uplink is usable", because the product says it
+  cannot determine it or printed a word the driver does not map. Old shape: `UP` and `DEGRADED`
+  each held several meanings, `STANDBY` a role, an unmapped word raised and failed the list; new
+  shape: usability only, the role in `UplinkStatus.carrying_traffic`, the basis in
+  `UplinkStatus.state_basis`. `LinkStatus.state` and `LinkHealthReport.state` read the narrowed
+  meanings too. Migration: a driver maps a coming-up word to `CONNECTING` and an unmapped word to
+  `UNKNOWN`, fills `state_basis`, and fills `carrying_traffic` where the family publishes a role.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
+- **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` —
+  the parameter is renamed `uplink`, by deprecation, and takes the uplink name: the period
+  signature is `get_link_health(self, uplink: str | None = None, *, wan_label: str | None =
+  None)`. The released keyword `wan_label` keeps working for the period: a driver reads
+  whichever of the two is given, raises `ValueError` when both or neither is given, and warns
+  (`DeprecationWarning`, `stacklevel=2` from the member, so the warning names the caller's line)
+  when `wan_label` is used; nothing in `testprotocols` warns. A positional caller is unaffected.
+  Migration: every `Router` implementer adds the keyword-only `wan_label` beside the renamed
+  `uplink` and implements the period behaviour; at removal `uplink` becomes required and
+  `wan_label` goes.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
+- **protocol members** `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink` and
+  every member that takes or returns an uplink — one uplink name, effective at once: the name
+  `get_uplinks()` reports for the uplink, the device's own key for the WAN interface (the rule
+  in the `testprotocols.wan_uplinks` module docstring, cited by each member). Bound:
+  `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
+  `get_class_counters`, `set_uplink_declared_capacity`, `get_uplink_declared_capacities`;
+  `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`) and
+  `get_vpn_session_metrics` (`VpnSessionMetrics.uplink`); `VpnPeerStatus.uplink`;
+  `UplinkSelectionRule.preferred_uplink`, `UplinkSelectionSettings.default_uplink`,
+  `SdwanPolicyManager.get_default_uplink`, `set_default_uplink`;
+  `NatRules.get_uplink_translation`, `set_uplink_translation`
+  (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of
+  `PortForwardRule`, `OneToOneNatRule` and `OneToManyNatRule`; `Router.get_wan_path_metrics`
+  (its keys, which were "WAN interface names") and `Router.get_link_health` (its `uplink`).
+  `get_class_counters`, the NAT uplink-translation pair, `OutboundNatRule` and the
+  declared-capacity pair are new in this release and carry the rule from their first release.
+  Old shape: "the uplink" undefined, each member keyed as the family's data is keyed (a link
+  label, an object id, a transport label several interfaces share); new shape: one key, the
+  status read's name, a label readable as `UplinkStatus.transport`. Where the translation is
+  not one-to-one, a write is refused per value (`NotSupportedError` naming the uplink and the
+  label) and a read fails with the no-acknowledgement error naming the label ("Ambiguous
+  object"). On `TrafficShaping`, an uplink the device does not hold raises `KeyError`: from the
+  driver's own read before any write on `set_uplink_bandwidth` and
+  `set_uplink_declared_capacity`, and on `get_class_counters` (released `set_uplink_bandwidth`:
+  the case unstated). The signatures are unchanged. Migration: a driver translates each
+  label-keyed member through its uplink list, refuses a value it cannot translate one-to-one,
+  and raises `KeyError` for an uplink the device does not hold on the three `TrafficShaping`
+  members.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
+- **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
+  `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
+  released positions. `load_balancing_enabled` has one definition: default-routed internet
+  traffic is shared across more than one uplink; a quantity of the overlay alone (a multipath
+  limit) is not reported here. `active_active_vpn` is the setting `set_active_active_vpn`
+  writes, never a constant. A type change of released fields with no deprecation period, under
+  the no-period exception (`docs/architecture/precise-types-design.md`): a reviewed family
+  reports no value for each, and a twin field would leave the released `bool` required and
+  still unfillable. Migration: a driver fills `None` where the family has no such setting.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink(uplink: str | None)`
+  — the parameter widens to `str | None` (released: `str`), effective at once:
+  `set_default_uplink(None)` removes the primary; a family that always holds one refuses `None`
+  per value. The first step of "widen, then narrow" for a value going in; nothing narrows
+  later. Migration: a driver accepts `None` or refuses it per value.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
+- **protocol members** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)`,
+  `get_rule_ports` — the rules' scope is a request parameter, with its paired read.
+  `set_rules(rules, ports: PortScope | list[str] | None = None)` replaces the rule list and the
+  scope together: `PortScope.ALL` is every port of this switch, a port list the ports named and
+  no other; an empty port list with a non-empty rule list is a `ValueError`, a port the switch
+  does not have a `KeyError`, both before any write; `set_rules([], ...)` is accepted with any
+  scope, which is not held: `get_rule_ports` then reads `[]` whatever scope was passed, the one
+  stated exception to "Reads back". `get_rule_ports() -> PortScope | list[str]` returns the
+  scope, `[]` when no rules are held, and `set_rules(get_rules(), get_rule_ports())` always
+  sends a call the member accepts.
+  Old shape: the rules applied where the family's convention put them (switch-wide, on every
+  switch of a shared network object, on the ports trusting DSCP, or nowhere until a binding
+  named them), and `get_rules` read them back on all four; new shape: the caller names the scope
+  and the read shows it. During the period a call without `ports` is accepted: the driver warns
+  (`DeprecationWarning`, `stacklevel=2` from the member, so the warning names the caller's line)
+  and acts as `PortScope.ALL`; nothing in `testprotocols` warns. A family that attaches the
+  rules switch-wide only refuses a port list per value; a family whose rules live in a shared
+  object follows "Shared-object scope": it accepts `PortScope.ALL`, states the network-wide
+  reach in a `lossy:` line and refuses per value a port list it cannot narrow; where the family
+  documents an atomic replace of the rules and the scope (one commit of a candidate
+  configuration; a configuration session), the driver uses it, and only a window it cannot avoid
+  is a `lossy:` line citing its source. The released failure-outcome sentence stays and covers
+  the scope. Migration: every switch driver adds the parameter, with the period's handling of a
+  call without it, and the read; the stub refuses a port list per value and raises
+  `NotSupportedError` from `get_rule_ports`. A driver whose rules mark nothing until a binding
+  names them binds the rules or refuses the member.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.set_trust_mode` — sets the port's
+  trust mode only, effective at once: the rules' attachment does not follow it. Old shape: where
+  a driver tied the rules to the trust mode, the trust write also attached or detached the rules
+  on the port, a second effect `get_trust_mode` did not show; new shape: trust only, the rules'
+  ports set by `set_rules` and read by `get_rule_ports`. The signature is unchanged. Migration:
+  the trust-coupled drivers stop tying the rules to the trust mode.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — every
+  tunnel the device holds, one record per session, whatever the far end is, effective at once.
+  `VpnPeerStatus.kind` says what the far end is and which namespace `name` is in: on a
+  `VpnPeerKind.SITE` record `name` is the name `VpnHub.name` takes for the same site, one
+  namespace per family; a `GATEWAY` record names an endpoint that is not a site of the overlay
+  by the device's own name; a tunnel whose far end the driver cannot place reads `UNKNOWN`,
+  never left out ("Ambiguous object"). The record's key is the device's own key for the
+  session, complete: `(kind, name, uplink, remote_device, remote_transport)` is unique;
+  nothing folded, nothing repeated. A driver refuses the read (`NotSupportedError`) where it
+  cannot name a peer at all; where it cannot state the key, the read fails with the
+  no-acknowledgement error, naming the peer ("Ambiguous object"): on a unit holding an IPv4 and
+  an IPv6 session to one peer over one uplink where the device's tunnel identifier does not
+  include the address family. A family that cannot name the remote transport
+  of its sessions reports one record per `(name, uplink)` with the state the device itself
+  prints for that pair, or refuses the read where the device prints only per-session states; a
+  driver never derives a pair's state from its sessions' states, and disagreeing sessions are
+  never reported as `VpnPeerState.UNKNOWN`. Old shape: "the peer's testbed-level site name",
+  unbound to the hub's name, with multiplicity unstated; new shape: the hub's name on a site
+  record, one record per session keyed `(kind, name, uplink, remote_device,
+  remote_transport)`. The signature is unchanged. Migration: a driver maps its peer identifier
+  to the name its hub write takes on a site record, reports a tunnel to an endpoint outside the
+  overlay with kind `GATEWAY` and one it cannot place with kind `UNKNOWN`; it reports one
+  record per session, filling `remote_device` and `remote_transport` where its key has those
+  parts.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `testprotocols.link_aggregation:LinkAggregation.set_group`,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface`,
+  `testprotocols.switch_ports:SwitchPorts.set_port` — brought under "Read and write reach"
+  (`docs/archetypes/README.md`), effective at once, each with its paired read (`get_vlan`,
+  `get_group`, `get_interface_dhcp`, `list_groups`, `get_interface`, `get_port`). Old shape:
+  "Create or replace" the object, which permitted a recreate that resets what the record does
+  not hold; new shape: "Create the object, or update in place the parameters the record
+  holds"; every other parameter keeps its value; a family that can only recreate carries the
+  other values across or refuses. The signatures are unchanged. Migration: a driver updates in
+  place, carries unreported values across or refuses per value, leaves unreported objects
+  alone, and manages objects whoever created them; it states in a `lossy:` line which
+  unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **protocol members** `testprotocols.port_security:PortSecurity.set_access_policy`,
+  `testprotocols.storm_control:StormControl.set_config`,
+  `testprotocols.spanning_tree:SpanningTree.set_port_config` — brought under "Read and write
+  reach" (`docs/archetypes/README.md`), effective at once, each with its paired read
+  (`get_access_policy`, `get_config`, `get_port_config`). Old shape: "Apply" the record, silent
+  on the parameters it does not hold; new shape: the "Apply" line gains "Create the object, or
+  update in place the parameters the record holds"; every other parameter keeps its value; a
+  family that can only recreate carries the other values across or refuses. Breaking for a
+  driver that resets the parameters the record does not hold. The signatures are unchanged.
+  Migration: a driver updates in place, carries unreported values across or refuses per value,
+  leaves unreported objects alone, and manages objects whoever created them; it states in a
+  `lossy:` line which unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **protocol members** `testprotocols.bgp:Bgp.set_bgp_config`,
+  `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — brought under "Read and
+  write reach" (`docs/archetypes/README.md`), effective at once, each with its paired read
+  (`get_bgp_config`, `get_ospf_config`, `get_vpn_config`). Old shape: a configuration replaced
+  whole ("read and replaced whole" in `BgpConfig`, `SiteToSiteVpnConfig` and the
+  `site_to_site_vpn` module, "replaces the previous state whole", "whole-replace" in the `bgp`
+  module), which permitted resetting a neighbour's, area's or hub's unreported parameters and
+  removing objects the read leaves out; new shape: the reported fields are written; an object
+  in the record is created or updated in place, one absent is removed only if the read reports
+  it; unreported parameters keep their values. The signatures are unchanged. Migration: a
+  driver updates in place, carries unreported values across or refuses per value, leaves
+  unreported objects alone, and manages objects whoever created them; it states in a `lossy:`
+  line which unreported parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **protocol members** `testprotocols.l3_firewall:L3Firewall.set_outbound_rules`,
+  `set_inbound_rules`, `set_vpn_rules`, `testprotocols.l7_firewall:L7Firewall.set_rules`,
+  `testprotocols.nat_rules:NatRules.set_one_to_one_rules`, `set_one_to_many_rules`,
+  `set_port_forwarding_rules` (released on `ApplianceNat`),
+  `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.content_filtering:ContentFiltering.set_blocked_categories`, `set_url_rules`,
+  `testprotocols.ntp_config:NtpConfig.set_ntp_servers` — brought under "Read and write reach"
+  (`docs/archetypes/README.md`), effective at once, each with its `get_` read. Old shape: a list
+  replaced whole ("wholesale" in the outbound and inbound L3 writes), which permitted removing
+  entries the read does not report (a category outside `ContentCategory`, a rule with a
+  condition the record cannot state); new shape: the write replaces and removes only what its
+  read reports; an unreported entry is left alone, and a write that would have to remove it is
+  refused per value. The signatures are unchanged. Migration: a driver updates in place,
+  carries unreported values across or refuses per value, leaves unreported objects alone, and
+  manages objects whoever created them; it states in a `lossy:` line which unreported
+  parameters it treats as neutral.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **protocol member** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` — brought
+  under "Read and write reach" (`docs/archetypes/README.md`), effective at once, with its
+  paired read `get_syslog_servers`. Old shape: released "replace the list", and the sentence
+  this release added (PR #113) that the write "also removes a held destination that receives
+  no messages (the one `get_syslog_servers` does not report)"; new shape: the write replaces
+  and removes only what its read reports; an unreported entry is left alone, and a write that
+  would have to remove it is refused per value: a held destination that receives no messages
+  is left alone. The added sentence is withdrawn; the member is released, the sentence is not.
+  The signature is unchanged. Migration: a driver updates in place, carries unreported values
+  across or refuses per value, leaves unreported objects alone, and manages objects whoever
+  created them; it states in a `lossy:` line which unreported parameters it treats as neutral;
+  a driver that removed such a destination leaves it alone.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
+  `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
+  route the record describes is listed and managed, whoever created it ("Read and write
+  reach", `docs/archetypes/README.md`), effective at once. Old shape: "testbed-managed static
+  routes", "A testbed-owned static route" (ownership by creator); new shape: the routes the
+  device holds, whoever created them. Breaking for a driver that lists or removes only its own
+  routes. The signatures and fields are unchanged. Migration: a driver updates in place,
+  carries unreported values across or refuses per value, leaves unreported objects alone, and
+  manages objects whoever created them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
+  narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
+  applies, because the device printed a word the driver's mapping does not hold, or a word for
+  which the family documents no FSM state (a session being cleared or removed), or says it
+  cannot tell. A word the family prints that names no FSM state maps to the FSM state the
+  family documents the session to be in: an administratively stopped session is `IDLE`
+  (RFC 4271 has no administrative state), and the new `BgpPeerStatus.admin_stopped` says whether
+  the family reports the stop, filled from what the family publishes for the session and never
+  from the FSM state. No member is added or removed: the enum holds the states, not their
+  causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and the administrative
+  stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
+  state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
+  unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
+  `admin_stopped` where its family publishes it, with `admin_stopped_basis` naming where the
+  value comes from (addendum P13).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+- **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
+  prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
+  `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
+  vendor's word, and `UNKNOWN` narrows to "the origin is not known": the producer does not
+  classify the route, or the driver does not recognise the printed word. Old shape: a printed
+  origin with no member read `UNKNOWN`, released as "the back-compat default for callers that
+  do not classify the route"; new shape: each printed origin has a member, and `UNKNOWN` is
+  "not known" only; a word the driver's family documents and the enum does not yet name reads
+  `UNKNOWN` only until its member lands, listed with the driver as a check.
+  `RouteEntry.origin` keeps its default `UNKNOWN`. Migration: a driver maps the origins its
+  family prints.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` —
+  new member, declared on every implementer and optional (a family without an admitted figure
+  refuses it, `NotSupportedError`, citing the source of the absence),
+  `get_vpn_session_metrics(timespan_s: int) -> list[VpnSessionMetrics]`: overlay path quality
+  at the family's grain, on the peer record's key `(kind, name, uplink, remote_device,
+  remote_transport)`, each part the figures are not attributed to `None`, "not resolved" (a
+  figure per local uplink: `kind` and `name` `None`; per tunnel on a family whose metrics name
+  no local uplink: `uplink` `None`; per pair of local uplink and remote site: the remote parts
+  `None`). One grain per family, the key unique in the list; a family that publishes several
+  grains reports the one whose resolved parts include the others', or refuses the member
+  naming the grains ("Nothing picked"). The read joins `get_vpn_peers` by the join the
+  `site_to_site_vpn` module docstring states. A figure is admitted where its recorded source
+  names its statistic ("Named statistic") and the side that measures it, else it is `None`; a
+  driver never computes one from others. No `peer` filter: the caller selects by any key part.
+  `[]` means nothing had a measurement in the window; a family that publishes an overlay
+  figure at any of these grains implements the member, one that publishes none refuses it.
+  Migration: every `SiteToSiteVpn` implementer adds the member, or the stub
+  `raise NotSupportedError("VPN session metrics")`; a driver that builds the record fills
+  `kind` and states every field (C5), and `name` widens to `str | None`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` —
+  deprecated, and for the period implemented only where the device itself publishes a figure
+  per local uplink, effective at once. Old shape: per local uplink, "aggregated over every
+  overlay peer, or over the single peer named by *peer*", a windowed aggregate a driver could
+  make; new shape: the device's own per-uplink figure; *peer* refused per value
+  (`NotSupportedError`) where that figure is not a figure for the named peer; a current value
+  rather than a figure over `timespan_s` stated in the driver's `lossy:` line, or the read
+  refused. The signature is unchanged. Migration: a driver that combines sessions refuses it at
+  once (`NotSupportedError`).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the
+  subnet list states the advertisement of local subnets, effective at once: a driver reports
+  every local subnet it can advertise, refuses an omitted reported subnet and an unreported
+  requested one, applies the prefix-list sentences and, on a router family, the BGP sentence.
+  Old shape: an omitted subnet's fate was the driver's, and some drivers reported their prefix
+  list's entries; new shape: every local subnet the family can advertise is reported with its
+  flag, the write sets the flags and never creates or removes a subnet, an omission or an
+  unreported subnet is refused per value (`NotSupportedError`) before any write, and on a
+  prefix-list family the flag is the list's evaluation of the exact prefix. The signature is
+  unchanged. Migration: report the local subnets with their flags, refuse the two cases per
+  value, write a flag by the one admitting entry for the exact prefix on a prefix-list family,
+  and refuse every flag change on a prefix-list family that composes `Bgp` until the driver
+  states, with its source, whether the overlay's object is `BgpConfig.advertised_networks`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
+  `get_vpn_exclusions` — retyped by the ladder's two forms: `set_vpn_exclusions(rules:
+  Sequence[FlowMatch | VpnExclusion])` and `get_vpn_exclusions(form: Literal["legacy",
+  "current"] = "legacy")`, declared by two overloads, the legacy one (`form: Literal["legacy"]
+  = "legacy"`, returning `list[FlowMatch]`) marked `deprecated(..., category=None)`, the current
+  one (`form: Literal["current"]`) returning `list[VpnExclusion]`. Every implementer accepts
+  `VpnExclusion` entries and adds the `form` parameter, declaring both overloads and marking its
+  own legacy overload with the same marker (a single legacy signature does not satisfy the
+  protocol). Each exclusion states its exit: an uplink name, an `UplinkClass` or
+  `ExclusionExit.DEVICE_CHOICE`; a family refuses per value each form it does not hold, a
+  request holding two entries of one match, and a write that would replace an exclusion whose
+  exit the record does not state; a `FlowMatch` entry whose match the device holds keeps that
+  exclusion's exit, and one it does not hold is created with the device's own selection where
+  the family can leave the exit to it, else refused per value. The current-form read raises on
+  an exit the driver cannot state ("Ambiguous object"). Old shape: the exit was the driver's
+  pick; new shape: each exclusion names its exit, names its class of uplinks, or asks for the
+  device's choice. Migration: implement both forms; a driver not yet updated returns the legacy
+  form and refuses `"current"` per value (`NotSupportedError`, naming the migration: implement
+  the current form).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+  `set_uplink_selection` — on the families whose exclusions are rules of the steering list,
+  the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
+  exclusion members' mark in both members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **model and protocol members** `testprotocols.models.sdwan_appliance:UplinkState`,
+  `UplinkStatus`, `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink`,
+  `set_default_uplink` — the uplink reads come under "Ambiguous object" and the undesignated
+  default gets its write, effective at once: a driver reads disagreeing indicators as
+  `UNKNOWN`, reports an uplink whose state is ambiguous instead of failing the read, raises
+  naming an uplink ambiguous in another field, never leaves an ambiguous uplink out, and
+  implements `set_default_uplink(None)` as a no-op where its family holds no designation.
+  The signatures are unchanged. Migration: map disagreeing indicators to `UNKNOWN` with the
+  basis they share, raise the no-acknowledgement error naming the uplink by the device's own
+  identifier for any other ambiguity, and on a family without a designation read `""`, accept `None` and
+  refuse a name per value.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
+- **protocol member** `testprotocols.router:Router.get_active_wan_interface` — deprecated, with
+  its period behaviour on every family, effective at once: one uplink carrying traffic, its
+  name; none, `None`; several, `NotSupportedError` naming them; never a pick by position or
+  table order ("Nothing picked"). "Carrying traffic" is the role the family reports
+  (`UplinkStatus.carrying_traffic`), never inferred from an operational or health state; a
+  family that publishes no role refuses the member; `flow_dst` is answered only where the
+  device itself reports the path for a destination, and refused per value otherwise. On the
+  Linux SD-WAN router twin the driver applies it from the role its own source reports, which
+  it states, and refuses where it has none. The signature is unchanged. Migration: drop the
+  pick by position, table order or operational state; raise `NotSupportedError` naming the
+  carrying uplinks where there are several.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` —
+  deprecated, with its period sentence, effective at once: it removes the SD-WAN policy object
+  of the kind `apply_policy` writes whose name is *name*, where exactly one is held, and refuses
+  per value (`NotSupportedError`, naming *name*), nothing sent, where none of that kind or
+  several answer; who created the object plays no part; on a family whose policy object is a
+  kind another member of this capability writes (an uplink-selection rule, an SLA policy) the
+  member is refused whole. The signature is unchanged. Migration: name the object kind
+  `apply_policy` writes in the driver's docstring, per family, with its source, and apply the
+  period sentence.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
+- **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(uplink, *, label)`,
+  `bring_wan_up(uplink, *, label)` — the parameter is renamed `uplink`, by deprecation, and
+  takes the uplink name (the name `get_uplinks()` reports on a WAN edge that composes
+  `WanUplinks`; a key of `Router.get_wan_interface_status()` on the Linux twin; the
+  connection's name, `WanConnectionConfig.name`, on a gateway): the period signature is
+  `bring_wan_down(self, uplink: str | None = None, *, label: str | None = None)`, and the same
+  for `bring_wan_up`. The released keyword `label` keeps working for the period: a driver reads
+  whichever of the two is given, raises `ValueError` when both or neither is given, and warns
+  (`DeprecationWarning`, attributed to the caller's line) when `label` is used; nothing in
+  `testprotocols` warns. A positional caller is unaffected. Migration: every `WanLinkAdmin`
+  implementer adds the keyword-only `label` beside the renamed `uplink` and implements the
+  period behaviour; at removal `uplink` becomes required and `label` goes.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
+- **protocol members** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)`,
+  `set_group` — re-keyed by `(interface, group_id)`: a group id is scoped to its interface, so
+  the same id on another interface is another group. `get_group` gains the trailing parameter
+  `interface: str | None = ...`; `None` states "the group holds no interface" (a pair of
+  appliances), never "omitted". During the period *interface* may be omitted: the protocol
+  declares the default `...` and holds no sentinel object, and each implementer detects the
+  omission with a private sentinel default of its own; omitted, the member is the released form,
+  selecting by id alone, returns the one group that holds the id, raises `KeyError` where none
+  does and refuses per value (`NotSupportedError`, naming the interfaces) where two do, and the
+  driver warns (`DeprecationWarning`, attributed to the caller's line); nothing in
+  `testprotocols` warns. `set_group(group)` writes the group `(group.interface,
+  group.group_id)` and leaves a group of that id on another interface alone, effective at once.
+  Migration: every implementer of `get_group` adds the parameter and implements the period
+  behaviour; `set_group` matches by the full key.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group(name, *, group_id)`,
+  `LinkAggregation.set_group`, `testprotocols.models:LinkAggregationGroup.group_id` — the
+  aggregation group is keyed by the device's own identifier, `group_id`, which the read fills
+  on every record. The period signature is `remove_group(self, name: str | None = None, *,
+  group_id: str | None = None)`: of the released positional `name` and the keyword
+  `group_id` exactly one is given (`ValueError` otherwise), and the driver warns
+  (`DeprecationWarning`, attributed to the caller's line) when `name` is used; nothing in
+  `testprotocols` warns. A given `group_id` selects the group on `set_group`; `group_id`
+  `None` is the released form, `name` selecting. Every `LinkAggregation` implementer fills
+  `group_id` and states its reading of `name` (the family's group identifier, or the group's
+  description where its released driver selected by description), with its source, and a driver
+  never chooses a number. During the period, where `name` is the family's identifier of the
+  group, its key, the call removes every group held under it (the removal by key,
+  `docs/archetypes/README.md`); where `name` is the description or other text that is not the
+  key and two or more groups answer it, the call is refused per value, naming the groups,
+  nothing removed ("Nothing picked"); the released member, "Remove the group *name*", left the
+  case unstated. At removal the member is `remove_group(*, group_id: str)`, so the released
+  first position never changes its meaning. Migration: add the keyword `group_id`, fill the
+  field, state the reading of `name` and implement the period behaviour, removing every group
+  held under a `name` that is the key and refusing a description two groups answer.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
+  `remove_endpoint` — a user account and a device registration are removed by two members.
+  `remove_registration(aor)` is a new mandatory member: it removes every contact registered for
+  the address of record *aor* (written `user@domain`, without the `sip:` scheme, the domain as
+  `aor_domain` gives it), the account left in place, and raises `KeyError` where none
+  answers; a family that holds no administrative removal of an inbound registration refuses it
+  (`NotSupportedError`, citing its source): implemented on the proxy/registrar family, refused
+  with its source on the PBX family, the confirming read `get_online_users` on both.
+  `remove_endpoint(endpoint)` removes the user account *endpoint* (`KeyError` where none
+  answers); during the period it keeps its released reading, a user or a device: where only a
+  registration answers it removes the registration and the driver warns (`DeprecationWarning`,
+  attributed to the caller's line), on a family that refuses `remove_registration` it is
+  refused per value instead, and where both a user and a registration answer it is refused per
+  value, naming both. The signature of `remove_endpoint` is unchanged. Migration: every
+  `SipServer` implementer adds `remove_registration`, or the stub
+  `raise NotSupportedError("registration removal")` with its source, and implements the period
+  behaviour of `remove_endpoint`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol member** `testprotocols.ip_routing:IpRouting.delete_route` — keeps its key,
+  *destination*, and comes under the removal by key (`docs/archetypes/README.md`), effective at
+  once: `KeyError` where the host holds no static route to *destination*; where the host holds
+  two or more, the call is sent and removes every route held under the key, so one call can
+  remove several routes. Old shape: "the static route to *destination*", the case of two routes
+  to one destination unstated, a driver removing one or both. The signature is unchanged.
+  Migration: remove every static route the host holds to *destination*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
+  `set_one_to_many_rules`, `set_port_forwarding_rules`,
+  `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — each list record's key is
+  stated and the writes come under "Matched by key", effective at once: requested entries are
+  paired with held ones by the key, never by position or by a label; where the device holds two
+  entries of one key the read reports both and every write of the list is refused per value
+  (`NotSupportedError`, naming them), `set(get())` included; a request holding two entries of
+  one key is refused per value (`NotSupportedError`, naming the key), before any write; where
+  the family's device keys an entry by its name, a request holding two entries of one name is
+  refused per value, nothing sent. The keys: a shaping rule's match, a steering rule's
+  `(scope, match)`, a QoS rule's selection (with the `match` text where the classifier reads
+  `None`), `(protocol, public ports, uplink)` for a port forward, `(public_ip, uplink)` for a 1:1
+  and a 1:Many mapping, each nested forward by the parent's key and its own `(protocol, public
+  ports)`, a DHCP reservation's `mac` within its VLAN or interface scope; text/typed pairs are
+  compared through their `testoperations.pairs` readers. A nested forward's `uplink` other than
+  the parent's or `"any"` is a caller error (`ValueError`, before any read). Where the plane
+  stores no rule name, the read reports `name` `""` and a write refuses a non-empty name per
+  value. The signatures are unchanged. Migration: drop the merge, the first-match pick and the
+  refusal of a same-named request where the family holds the name as a label; apply the
+  duplicates refusals.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
+  `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
+  is unique on the device, a device that holds the id on two parent interfaces is refused per
+  value by every write that keeps or changes one VLAN selected by it (`set_vlan`;
+  `NotSupportedError`, naming the interfaces; "Nothing picked"), `delete_vlan` is sent and
+  removes every VLAN held under the id, so one call can remove several device objects, and
+  `get_vlan` and `list_vlans` fail with the no-acknowledgement error, naming the id and the
+  interfaces ("Ambiguous object"); an SLA
+  policy's `name` is the key, one policy per name, `configure_sla_policy` creating the policy
+  or updating it in place and `remove_sla_policy` raising `KeyError` where none answers. Old
+  shape of `delete_vlan`: the removal of "the LAN VLAN identified by *vlan_id*", the case of an
+  id on two parent interfaces unstated. The signatures are unchanged. Migration: apply the
+  refusals, and remove every VLAN held under the id in `delete_vlan`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
+  `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
+  release, each takes the whole record its `add_` member takes (`BridgeMember`,
+  `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
+  and kind, `remove_host_override` the override with that name and address (`KeyError` where
+  none). No released version carries the earlier shape, so a consumer of a released version has
+  nothing to do. Migration: take the record and match by all its fields.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+  *Temporary row: the release PR removes it.*
+- **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
+  `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
+  `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping`, `set_dai`,
+  `testprotocols.threat_prevention:ThreatPrevention.set_malware` — a write sets only what its
+  read reports back ("Reads back"), effective at once: a DHCP range label a family holds none
+  of, or an empty one its plane requires, is refused per value, and the same for a reservation
+  name; a rule name the plane does not store, a bandwidth limit the family cannot express, an
+  empty inbound allowance on a family that requires one and `GLOBAL` snooping or inspection
+  on a plane with no switch-wide form are refused per value, where a driver supplied, dropped,
+  rounded or applied them per VLAN; a family whose logging is set per list writes a request
+  whose rules agree as the list's setting and refuses one whose rules differ. The shaping
+  priority: a read sets `priority_level` where the family has more than three levels; the rest
+  of the priority rule is the `ShapingRule.priority` entry below. On a family that holds more
+  than one logging level, a rule with `traffic_logging` `None` and `syslog_enabled=True` is
+  refused per value; a family without the security-only setting refuses `SECURITY_EVENTS`. On a
+  family with both forms an updated driver writes `RuleAction.DENY` as the discard and
+  `MalwareMode.ENABLED` as blocking, never a pick; after the period `DENY` and `ENABLED` have
+  the narrowed meanings only. A family that sets the malware mode per protocol raises on a read
+  where the protocols differ and writes every protocol it scans. An unrecognised logging or
+  action word makes the read raise, naming the rule. Migration: apply the refusals and the
+  priority rule, fill `traffic_logging` and `syslog_enabled` on a read, report `REJECT` and
+  `DETECTION` where the family's form is that, and refuse them per value until the device check
+  is recorded.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
+  `set_url_patterns` — two members added to a released protocol, composed by
+  `SdwanApplianceDevice`. Migration: implement both, or stubs raising `NotSupportedError`; a
+  driver reports the `WebAction` members its family holds and refuses the others per value,
+  fills `match` per pattern or tags the list's `match_kind`, and refuses where the read would
+  leave an entry out.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
+  `read_url_rules`, `get_url_rules` — the period behaviour, effective at once: the released URL
+  members act on the `ALLOW` and `BLOCK` patterns only and leave other actions alone;
+  `set_url_rules` writes allowed patterns before blocked ones on an ordered family, writes them
+  as the exemption narrowed to the category filter on the family whose allow entry defers to
+  it, and on a family where the strictest action applies refuses per value (naming the two
+  patterns) a request whose blocked pattern can match a URL an allowed pattern matches, or that
+  the driver cannot show disjoint; `read_url_rules` and `get_url_rules` refuse where one text is
+  held with two matches. Migration: apply the period behaviour in the three members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+  `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
+  sit in the firewall list, the driver leaves out the marked URL rules and adds the refusals.
+  Migration: apply the URL members' mark in the four members.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules, the address, prefix, host-name and MAC fields —
+  `docs/archetypes/README.md`, "Driver-facing rules" and "Reads back", effective at once: every
+  driver checks an address, a prefix, a host name and a MAC address in every field, from the
+  call's arguments alone and before any request to the device. Leading or trailing blanks (a
+  *blank* is any character `str.strip()` removes), a control character (Unicode category Cc and
+  U+2028, U+2029, wherever it stands), a prefix with host bits set where a network is meant
+  (`192.0.2.5/24`; a field that is an interface's own address with its length keeps them), an
+  IPv6 zone after `%` that is empty or holds a character other than letters, digits, dots,
+  underscores and hyphens, a host name that is not one or more labels separated by single dots
+  (a label 1 to 63 letters, digits, hyphens and underscores, neither starting nor ending with a
+  hyphen; the name at most 253 characters, no trailing dot), and any other malformed text are a
+  caller error (`ValueError`) in every family, never written as given (a prefix is never written
+  as the network it lies in). A value the device holds with such blanks is device text, not a
+  caller error. A well-formed zone on a field or family that cannot carry one is refused per
+  value. The section said a value a driver does not check is written as given, these fields
+  included. Migration: check the four kinds of field before any request and raise `ValueError`
+  for malformed text. no proposal; PR #122.
+- **behaviour** the driver-facing rule `Reads back`, one standard spelling —
+  `docs/archetypes/README.md`, effective at once: an address or a prefix has one standard
+  spelling, the one Python's `ipaddress` module prints (an IPv4 address in dotted decimal, an
+  IPv6 address in lower case with its longest run of zero groups compressed, RFC 5952, a prefix
+  as an address and its length), and a MAC address six lower-case hexadecimal octets separated
+  by colons. A read reports every address, prefix and MAC address in that spelling, whatever
+  the device prints. A write accepts any valid spelling (where the field is a prefix, an address
+  without a length is the full-length prefix and an IPv4 prefix with a dotted mask,
+  `192.0.2.0/255.255.255.0`, the prefix of that length; a MAC address with hyphens, dotted groups
+  or upper case), compares it with the held value by value and writes the standard one. Host
+  names are compared without regard to case and read as the device holds them; an IPv6 zone is
+  compared as written and read as the device holds it.
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` compares `src_cidr` and
+  `dst_cidr` by value, whatever the spelling, where it compared them as written. Migration:
+  report addresses, prefixes and MAC addresses in the standard spelling, and compare by value
+  on a write. no proposal; PR #122.
+- **behaviour** driver-facing rules, the address family — `docs/archetypes/README.md`,
+  "Driver-facing rules", effective at once: an IPv6 address where the protocol itself carries
+  only IPv4 (a DHCPv4 pool's DNS servers, its gateway, its range) is a caller error
+  (`ValueError`), since no family could accept it; a well-formed address of an address family
+  that this family's form cannot take, and another family's can, is refused per value (the
+  section stated no rule for the address family). Migration: raise `ValueError` for the first
+  and `NotSupportedError` for the second, before any write. no proposal; PR #122.
+- **behaviour** driver-facing rules, the characters of a text argument —
+  `docs/archetypes/README.md`, "Driver-facing rules", effective at once: a control character in
+  any text a caller passes (a name, a description, a comment, a secret) is a caller error in
+  every family, raised from the call's arguments alone and before any request to the device,
+  except in a field whose docstring says it carries several lines and in a member that hands
+  the caller's text to the device as its own input rather than as a value inside a command the
+  driver builds (`testprotocols.hw_console:Console.execute_command` and `sendline`, on the
+  console `HwConsole.get_console` returns). Every other character (a quote, a backslash, a
+  space, `?`, `#`, `;`, `/`) is the caller's to choose: the driver writes the value so that the
+  device holds exactly it, reading back as the same text and taking the same commands as a
+  plain value, or refuses it per value (`NotSupportedError`) naming the
+  value, before any write, where the family's plane has no form that carries the character. A
+  driver never writes a changed or shortened value, and no character of a value ends or alters
+  the command it stands in; a field whose docstring gives its text a narrower form is checked
+  against that form first (the section stated no rule for the characters of other text).
+  Migration: raise `ValueError` for a control character; write every
+  other character exactly, or refuse it per value. no proposal; PR #122.
+- **behaviour** driver-facing rules, an object the read cannot state —
+  `docs/archetypes/README.md`, "Driver-facing rules" and "Ambiguous object", effective at once:
+  text the device holds that the object's own write would refuse (a host name with blanks around
+  it, a prefix with host bits where a network is meant) is neither reported as held nor stripped
+  or normalised: the read that would have to report that object (its keyed read, and a list
+  read that includes it) fails with the no-acknowledgement error, naming the object and the
+  field, and so does a write that would keep or change it; the keyed reads and the writes of
+  every other object are unaffected, and a read-only operational record reports malformed device
+  text as given, a well-formed address still in the standard spelling.
+  For an "Ambiguous object" that the record cannot state, the read that raises is its own keyed
+  read and a list read that includes it, with the no-acknowledgement error naming the object, in
+  every family. Either object can still be removed by a write that only removes it and names it
+  by its key (its `remove_…` or `delete_…` member, or the clear its member defines); what the
+  driver may remove is unchanged, and a whole-list write that would drop the object only by
+  leaving it out fails as above. Where two or more held objects answer to the key itself, a
+  removal by key removes every one of them, so one call can remove several device objects;
+  nothing is picked, since the caller asked for the key to be gone. This applies to the key
+  alone: a removal by a name that is not the key (a description, a label) that two held objects
+  answer to stays under "Nothing picked", and "Nothing picked" keeps refusing every other
+  selector two held objects answer to. A removal by key that removes some of the objects and not
+  all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
+  not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
+  such an object's reads and writes, and send its keyed removal, removing every object held under
+  the key. no proposal; PR #122.
+- **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
+  `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
+  of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
+  value; a request holding the same entry twice is refused per value, naming it, and nothing is
+  sent (the rule stated no key for such a list). Migration: refuse the repeated entry per value
+  before any request. no proposal; PR #122.
+- **behaviour** driver-facing rules, error text — `docs/archetypes/README.md`, "Error text",
+  effective at once: a caller error names the field by its path in the request
+  (`servers[0].host`), need not show the value and never passes on a library's own message; a
+  per-value refusal names the value it refuses; a device-side error names the object by its key
+  and the field and never quotes a whole line the device holds. No error holds a secret (a
+  password, a key, a community string, a shared secret, the userinfo part of a URL), whichever
+  kind it is and even where it would otherwise name the value (the section did not state what
+  an error names or holds). Migration: word the errors so.
+  no proposal; PR #122.
+- **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
+  in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
+  spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts any
+  valid spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone
+  (`255.255.255.0`), a prefix with host bits set, and an `ip_address` that does not lie in
+  `subnet` are caller errors in every family (`ValueError` before any device I/O); a family or
+  interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value (released: the form
+  not stated). Migration: read and write the field as a prefix, and raise `ValueError` for a mask
+  alone; see *Consumer action*. The change takes effect in this release without a deprecation
+  period, a departure from the rule on released defaults and deprecation periods
+  (`docs/proposals/README.md`, the placement ladder) that the maintainer decided for these two
+  fields, `RoutedInterface.subnet` and `ShapingRule.priority`, since two forms could not coexist
+  with one meaning, recorded outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+  2026-12-10). no proposal; design `docs/architecture/l3-switch-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **field** `testprotocols.models:ShapingRule.priority` — now `ShapingPriority | None`, default
+  `None` (released: `ShapingPriority`, default `ShapingPriority.NORMAL`). `priority` is the
+  neutral level and `priority_level` the device's own value; a rule states at least one of them,
+  and both `None` is malformed (`ValueError`) in every family. On a read a family whose levels are
+  the three neutral ones reports `priority`, with `priority_level` `None`; a family with more
+  levels than the three neutral ones reports `priority_level`, and `priority` the neutral level
+  the family documents for that value or `None` where it documents none ("Nothing derived"), where
+  the addendum's text made that read raise. A rule the device holds with no priority reads
+  `ShapingPriority.NORMAL` with `priority_level` `None`: the device's default scheduling is
+  `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a family or rule sends
+  no priority command, and a family whose rules hold no priority reads `NORMAL` and refuses every
+  other level, and any `priority_level`, per value. On a write a given `priority_level` is written
+  as given, with `priority` `None` or the neutral level the family documents for it, and is
+  refused per value where `priority` is another level, where the value is outside the family's
+  scale or where the family has no numbered scale; with `priority_level` `None`, `priority` is
+  written (`NORMAL` to a rule or family that holds no priority sends nothing), refused per value
+  where the family documents no single value for that level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
+  `None` where no neutral level is documented, read `NORMAL` for a rule that holds no priority and
+  send no priority command for a write of `NORMAL` to it; see *Consumer action*. The change takes
+  effect in this release without a deprecation period, a departure from the rule on released
+  defaults and deprecation periods (`docs/proposals/README.md`, the placement ladder) that the
+  maintainer decided for these two fields, `RoutedInterface.subnet` and `ShapingRule.priority`,
+  since two forms could not coexist with one meaning, recorded outside the no-period exception
+  (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+  2026-12-10). no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
+  release: the device does not state how the connection obtains its address, or states a word
+  this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
+  place ("Nothing picked", "Unrecognised word"). It is a read value: a write may carry it only
+  for a connection that reads `UNKNOWN`, where it leaves the addressing method as the device
+  holds it, so `set(get())` sends nothing for it; on any other connection it is a caller error
+  (`ValueError`). No released version carries the earlier shape, so a consumer of a released
+  version has nothing to do. Migration: report `UNKNOWN` for a connection whose addressing method
+  the family does not publish, where `DHCP` was reported, and accept it on a write as stated. no
+  proposal; design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta);
+  PR #122. *Temporary row: the release PR removes it.*
+- **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
+  enum new in this release: a host over a USB link, over a passive optical network interface,
+  and by Thread over IEEE 802.15.4 radio. They are added by the maintainer's decision of
+  2026-12-09, outside the addendum's P9, whose text admits neither USB nor IEEE 802.15.4 radio;
+  the source is the standard device data model, whose layer-1 interface tables for USB, xPON and
+  Thread a host's layer-1 interface reference can name (the design's 2026-12-09 delta; the
+  addendum's Design delta (2026-12-09) points to it). No released version carries the earlier
+  shape, so a consumer of a released version has nothing to do. Migration: a driver whose family
+  states one of these media reports its member. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122. *Temporary
+  row: the release PR removes it.*
+- **protocol member** `testprotocols.static_routes:StaticRoutes.add_static_route` — a
+  destination with host bits set is malformed (`ValueError`) and never written as the network it
+  lies in ("Reads back"), where the docstring said it may read back network-normalised; a next
+  hop of another address family than the destination (an IPv6 next hop for an IPv4
+  destination, or the reverse) is malformed too (`ValueError`). Migration: raise `ValueError`
+  for both. no proposal; design `docs/architecture/static-routes-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — where
+  the device holds two routes that would share one `(vrf, name)`, the read raises naming it
+  ("Ambiguous object"); adding or removing a route of another name is unaffected,
+  `add_static_route` of that name raises the same way, and `remove_static_route` of that name is
+  sent and removes every route held under it (the docstring stated `(vrf, name)` unique in the
+  list, and not what a device holding two reads). A route the device holds with several next
+  hops, or with a next hop that is not an address, is such a case in every family:
+  `StaticRoute.next_hop` states one address, so the read raises naming the route, and the route
+  can still be removed by its name (`StaticRoute` states it too); several next hops on the record
+  are `GAPS.md` 2026-12-09. Migration: raise for the shared name and for such a route, and remove
+  every route under the name. no proposal; design
+  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+- **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
+  description or comment field and a held route's field is empty, the read reports the route's
+  destination prefix as its name, and a write of that name leaves the field empty: the prefix is
+  never written into the field (the docstring did not state the read of an empty field).
+  Migration: read and write an empty field so. no proposal;
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+- **model** `testprotocols.models:DhcpOption` — *code* is 1 to 254 (a DHCPv4 option code is one
+  byte; 0 is padding and 255 ends the options): another code is a caller error (`ValueError`
+  before any device I/O), and a code in the range that the family's server sets itself or cannot
+  serve is refused per value. An option is identified by *code* within its list: the same code
+  twice in one request is refused per value, naming the code, and nothing is sent. Where the
+  carrying record has the field, the subnet mask (1), the default gateway (3), the DNS servers
+  (6) and the lease time (51) are written through it, and such a code in the list is a caller
+  error (`ValueError` before any device I/O); a read reports what the device holds under such a
+  code through the field and never in the list as well, and fails where the device holds both
+  and they differ ("Ambiguous object"). A code the record has no field for is an option like any
+  other (released: the code range, the key and the field-owned codes not stated). Migration:
+  apply the range, the key and the field-owned codes. no proposal; design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.switch_vlans:SwitchVlans.delete_vlan` — a VLAN that
+  something on the device still names is not deleted: where a port (as its access VLAN, its
+  native VLAN, or in an allowed list that states it), a routed interface of the VLAN, or a
+  binding on the VLAN names *vlan_id*, the delete is refused per value (`NotSupportedError`
+  naming the VLAN and the first such referrer), from the driver's own read before any write; a
+  trunk with no allowed list names no VLAN and blocks no delete (released: only the refusal
+  where VLANs are implicit stated). Migration: read the referrers
+  and refuse such a delete. no proposal; design `docs/architecture/l2-switch-protocol-design.md`
+  (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.access_lists:AccessLists.set_acl` — a member of the
+  protocol new in this release: a list another binding also names is not rewritten in place,
+  since the write would change what that binding filters: the driver gives *binding* a list of
+  its own where the family can, and otherwise refuses the write per value, naming the other
+  bindings ("Per-value refusal"); the deprecated `SwitchAcl` keeps its released behaviour for its
+  period (the docstring did not state a shared list). No released version carries the earlier
+  shape, so a consumer of a released version has nothing to do.
+  Migration: write a list of the binding's own, or refuse. no proposal; design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+  *Temporary row: the release PR removes it.*
+- **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
+  external port and protocol that a held mapping already owns is refused per value, naming the
+  held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
+  is written on its port ("Per-value refusal") (released: not stated). Migration: refuse such a
+  mapping before any write. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+- **model** `testprotocols.models:OneToManyNatRule` — a rule with no forwards is written where
+  the family holds the rule as an object of its own; where the rule exists on the device only
+  through its forwards, a rule with none cannot read back and is refused per value ("Reads
+  back") (released: not stated). Migration: refuse such a rule there. no proposal; design
+  `docs/architecture/sdwan-appliance-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.wifi_bss:WifiBss.create_bss`, `set_security` — a
+  *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters
+  (IEEE 802.11), and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits, the raw
+  key; any other text is a caller error in every family (`ValueError` before any device I/O),
+  never sent, truncated or padded, and the error names the parameter and never holds the
+  passphrase. With any other mode *passphrase* is not used and not checked (released: the
+  format not stated). Migration: check the passphrase so before any I/O. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` —
+  *address* is an IP address or a host name ("Reads back"), and malformed text is a
+  `ValueError`; a family whose device form takes only an IP address refuses a host name per
+  value (`NotSupportedError`) before any write; `update_server` takes *address* as
+  `add_server` does (released: the address form not stated). Migration: check *address* and
+  refuse a host name where the family takes only an IP address.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta);
+  PR #122.
+- **models** `testprotocols.models:NtpServer`, `SyslogServer` — each states its key ("Matched by
+  key"): an NTP server is identified by *host*, and a syslog destination by *host* and *port*,
+  the host an address compared by value or a name compared without regard to case. One NTP host
+  twice in a request is refused per value, whatever *prefer* says, and another *prefer* on a
+  held host edits that entry; one host on two ports is two syslog destinations, a family that
+  holds one destination per host refuses the second per value, the same host and port twice in
+  a request is refused per value whatever *roles* say, and other *roles* on a held host and port
+  edit that entry (released: no key stated). Migration: pair and refuse by that key. no
+  proposal; design `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
 
 #### Added
 
@@ -371,15 +1182,19 @@ their tags and PR history.
   `DeviceManagement`, which inherits it (`SPLITS.md` 2026-10-20; `GAPS.md` 2026-06-11 updated).
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M14, M16, M17; PR #101.
 - **white-box extension** `testprotocols.device_health:DeviceHealthWhiteBox` — the kernel's
-  load average (`read_load_average() -> LoadAverage`), carried only by a driver whose family
-  publishes it: not a member of `DeviceHealth` and not an archetype attribute; on the managed
-  router and the CPE gateway such a driver carries it on its `health` object, and a test checks
-  `isinstance(device.health, DeviceHealthWhiteBox)`; a driver whose family publishes no load
-  average does not carry the extension. The host protocol `DeviceManagement` extends it.
-  Migration: none; a driver without the figure satisfies the base alone.
+  load average (`read_load_average() -> LoadAverage`): not a member of `DeviceHealth` and not
+  an archetype attribute; on the managed router and the CPE gateway it is carried only by a
+  driver whose family publishes the figure, on its `health` object, and a test checks
+  `isinstance(device.health, DeviceHealthWhiteBox)`; a router or gateway driver whose family
+  publishes no load average does not carry the extension. The host protocol
+  `DeviceManagement` extends it, so every host driver carries it: through `DeviceManagement`, a
+  host that hides the load-average figure refuses `read_load_average` (`NotSupportedError`).
+  Migration: none; a router or gateway driver without the figure satisfies the base alone.
   no proposal; maintainer decisions 2026-12-06, design
   `docs/architecture/cpe-gateway-protocol-design.md` M14 (delta 2026-12-06); `LEVELS.md`
-  2026-12-06; PR #115.
+  2026-12-06; the host sentence is the one the proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` assigns to its `feat:` PR ("Release and
+  migration"), no proposal item id; PRs #115, #122.
 - **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
   endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
   `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
@@ -393,14 +1208,32 @@ their tags and PR history.
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
   `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
-  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge and
-  `None` leaves the family's default; on a read `None` is "not reported".
+  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge,
+  `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
+  raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
+  "not reported".
   `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
-  never raises for it and never reports it as another status.
+  never raises for it and never reports it as another status. `HostAttachment` is `ETHERNET`,
+  `WIFI`, `POWERLINE` (over the mains wiring), `MOCA` (over coaxial cable), `HPNA` and `G_HN`
+  (each by its home-wiring standard, which wiring not stated), `USB`, `XPON` and `THREAD` (see
+  *Breaking for driver authors*), `OTHER` (the gateway states, in a
+  word the driver recognises, that the host is on a medium outside the list it can name; never a
+  device word the enum lacks) and `UNKNOWN`, a medium word the driver does not recognise and
+  nothing else; a medium a reviewed family documents is a member of its own, and `USB`, `XPON`
+  and `THREAD` are members by the maintainer's decision of 2026-12-09, each the medium of a
+  layer-1 interface table of the standard device data model that a host's interface reference
+  can name, and
+  `LanHost.attachment` is `None` per host, where the gateway does not state how this host
+  attaches (a family that publishes no medium reads `None` for every host); the three never
+  overlap. `BridgeMember` is the member's key, `WIRELESS_NETWORK` named by the `WifiBss` name,
+  `PORT` by the port's name as the family names it.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; PRs #101, #112, #113, #115.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
+  PRs #101, #112, #113, #115, #122.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -431,8 +1264,10 @@ their tags and PR history.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
-  session state: `session` and `method`.
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M24; PRs #101, #113.
+  session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
+  `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
+  Design `docs/architecture/cpe-gateway-protocol-design.md` M24; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #113, #122.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
@@ -513,9 +1348,11 @@ their tags and PR history.
   address range; plain frozen records; the constraints are stated, a driver refuses another
   value.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M84; PR #66.
-- **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; `0` unlimited; not
-  negative (stated).
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M76; PR #66.
+- **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; a limit the device
+  enforces only, never a declared or measured capacity (that is `UplinkCapacity`); `0`
+  unlimited; not negative (stated).
+  Design `docs/architecture/managed-router-protocol-design.md` M76;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
 - **fields** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`None`) — the
   server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateway* the
   default gateway handed out. With both given the driver writes them as the pool and does not
@@ -535,12 +1372,13 @@ their tags and PR history.
 - **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — `"isis"`,
   `"rip"` and `"aggregate"`; `AGGREGATE` is a route the device itself originates as the summary
   of more specific routes it holds, whatever protocol then advertises it. The docstring states
-  the vocabulary rule in place of "`ISIS` / `RIP` grow on evidence": a member is admitted where
-  families of at least two vendors, in at least two archetype sets, print it, and it names a
-  routing protocol or a route kind (`CONNECTED` and `LOCAL` are route kinds), not the source the
-  forwarding table took the route from. Producers are unchanged: `UNKNOWN` stays valid for
-  every route. Migration: none for drivers; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+  the vocabulary rule in place of "`ISIS` / `RIP` grow on evidence": a member is admitted for
+  every origin a reviewed family prints, named for the protocol or the route kind (`CONNECTED`
+  and `LOCAL` are route kinds), never for a vendor's word, and not for the source the
+  forwarding table took the route from; the two-vendor rule this row first stated never
+  shipped. Migration: see *Breaking for driver authors* (`RouteOrigin`) and *Consumer action*.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9; PRs #112, #122.
 - **fields** `testprotocols.models:VlanConfig.relay_targets` (`list[str]`, default empty) and
   `interface` (`str | None = None`), after the released fields — the relay server addresses,
   as in `InterfaceDhcpConfig.relay_targets`, and the parent interface the VLAN is bound to,
@@ -596,14 +1434,19 @@ their tags and PR history.
   identified by its name within that instance and `list_static_routes` listing every
   instance, `(vrf, name)` unique; and the name
   of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
-  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING` or `None` (a `lossy:` line);
-  a `vrf` or `probe` the device does not hold raises `KeyError` before any write. Migration: a driver that does not yet implement the field refuses a
-  non-default value per value (`NotSupportedError`); none may ignore it.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; PR #115.
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
+  `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
+  write. Migration: a driver that does not yet implement the field refuses a non-default value
+  per value (`NotSupportedError`); none may ignore it.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
-  `STANDBY`, `INIT`, `UNKNOWN`), and one group's observed `state` and `active_address`, frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; PR #115.
+  `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
+  word, or the device says it cannot tell), and one group's observed `state` and
+  `active_address`, frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
@@ -621,8 +1464,14 @@ their tags and PR history.
   it), which re-establishes on its own; `KeyError` for an unknown peer; a family that can only
   reset every peer at once refuses the member; it tears down the key-exchange association with
   the peer and everything negotiated under it, and a family that can only clear a peer's data
-  associations refuses it. Migration: none; a driver without a per-peer reset satisfies the base alone.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+  associations refuses it. The reset acts over every session with the peer and is confirmed on
+  each record of the peer. *peer* is the name of a `VpnPeerKind.SITE` record; a name that only
+  `GATEWAY` or `UNKNOWN` records carry is refused (`NotSupportedError`, naming the peer),
+  nothing sent. Migration: none; a driver without a per-peer reset satisfies the base
+  alone.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PRs #115, #122.
 - **fields** `testprotocols.models:VpnPeerStatus.uptime_seconds` (`int | None = None`, after
   `uplink`) and `uptime_start` (`UptimeStart | None = None`, after `uptime_seconds`) — the up
   time the family prints for the association with the peer that a tunnel reset tears down
@@ -632,8 +1481,10 @@ their tags and PR history.
   establishment, `UNSTATED` where it prints a peer up time without stating either, never
   `EARLIER`; set exactly when `uptime_seconds` is set, both `None` where the family prints no
   time for that association (a time known to belong to another association, a remaining
-  lifetime or a time of day included; a driver never computes an uptime). Migration: none.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10; PR #115.
+  lifetime or a time of day included; a driver never computes an uptime). Both are per record
+  (one per session). Migration: none.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
   device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
   running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
@@ -646,8 +1497,9 @@ their tags and PR history.
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
   `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
-  while the probe has produced no result yet — or `None` where the family publishes no verdict
-  of its own, never derived; `rtt_ms`;
+  while the probe has produced no result yet, `UNKNOWN` a word the driver does not recognise
+  and nothing else — or `None` where the family publishes no verdict of its own, never
+  derived; `rtt_ms`;
   `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
   `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both figures of
   one read over the same span), both frozen; the result does not reuse
@@ -656,7 +1508,8 @@ their tags and PR history.
   *source* of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
@@ -723,12 +1576,14 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
 - **enum and model** `testprotocols.models:CellularTechnology`, `CellularState` — defined in
   `testprotocols.models.router`: the technology of the data session, one member per generation
-  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), and the link's state (`registered`,
+  (`GSM`, `UMTS`, `LTE`, `NR`, any 5G connection), plus `UNKNOWN`, a technology word the
+  driver does not recognise and nothing else, and the link's state (`registered`,
   `operator`, `plmn`, `technology`, `nr_standalone`, `rssi_dbm`, `rsrp_dbm`, `rsrq_db`,
   `sinr_db`, `apn`, `ip_address`, `session_up`), every field `None` where the family or the
   technology in use reports none; `nr_standalone` is never derived from a configured mode
   setting. Frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
 - **capability protocol** `testprotocols.dsl_wan:DslWan` — the read of an xDSL line:
   `get_dsl_state` takes the family's own name for the line (`KeyError` if absent) and returns a
   `DslLineState`. Read only. The xDSL tier stands on the evidence bar (a majority of the
@@ -736,16 +1591,214 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
 - **enum and model** `testprotocols.models:DslLineStatus`, `DslLineState` — defined in
   `testprotocols.models.router`: the training state (`UP`, synchronised and carrying data;
-  `TRAINING`; `DOWN`; `UNKNOWN`), and the line's state (`state`; `mode`, the trained standard
-  in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
+  `TRAINING`; `DOWN`; `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
+  word, or the device says it cannot tell), and the line's state (`state`; `mode`, the trained
+  standard in the family's own word, an open value; `downstream_kbps`, `upstream_kbps`,
   `snr_margin_down_db`, `snr_margin_up_db`, the rates `None` unless the line is up). Frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P19; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
 - **tier protocols** `testprotocols.devices.router:CellularRouterDevice`, `DslRouterDevice`,
   `PppRouterDevice` — each a strict superset of `ManagedRouterDevice` adding one facet
   (`cellular_wan: CellularWan`, `dsl_wan: DslWan`, `wan_session: WanSession`); not registered,
   a test pins against them with `isinstance`. `DslRouterDevice`, like `DslWan`, stands on the
   evidence bar, not on a numbered intent of the request.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P18–P20; PR #115.
+- **model** `testprotocols.models:UplinkCapacity` — defined in
+  `testprotocols.models.sdwan_appliance`, beside `BandwidthLimit`: `down_kbps`, `up_kbps`, each
+  `int | None`, no defaults; the capacity the operator declared for an uplink, the figure the
+  device schedules or steers against (whether it also caps traffic is
+  `DeclaredCapacity.enforcement`); a value given is positive (zero or a negative value is a
+  `ValueError`, raised before any device I/O), `None` the operator declared nothing for that
+  direction. Frozen.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
+- **enum** `testprotocols.models:UplinkStateBasis` — defined in
+  `testprotocols.models.sdwan_appliance`: what `UplinkStatus.state` reflects. `HEALTH_CHECK` (an
+  active probe of the path), `INTERFACE` (the WAN interface's operational flag),
+  `CONTROL_CONNECTION` (the uplink's control session to its controller, not a check of the data
+  path), `COMPOSITE` (strictly a status the family mixes from inputs it does not separate) and
+  `UNSTATED` (the family does not state what its status reflects).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
+- **enum member** `testprotocols.models:UplinkState.CONNECTING` — `"connecting"`: the uplink is
+  coming up and does not forward yet. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
+- **fields** `testprotocols.models:UplinkStatus.carrying_traffic`, `state_basis` — after the
+  released fields. `carrying_traffic: bool | None = None` is the role: `True` where the family
+  reports the uplink as carrying traffic, `False` where it reports it as not carrying traffic,
+  with no reason implied (`state` says which), `None` where no role is known: the family
+  publishes none, or the driver does not recognise the uplink's status word (the `state`
+  beside it reads `UNKNOWN`); `None` never counts as either role, carrying traffic or not.
+  `state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED` is
+  set with `state`, per record; a driver never derives the state from another basis.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
+- **field** `testprotocols.models:UplinkStatus.transport` — `str | None = None`, after
+  `state_basis`: the family's transport label or colour, `None` where it has none. Readable,
+  never a key: two uplinks may share it; a member keyed by an uplink takes the uplink name
+  (`testprotocols.wan_uplinks`).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
+- **enum** `testprotocols.models:PortScope` — defined in `testprotocols.models.switch`: where
+  the QoS classification rules take effect when not a list of ports, for `SwitchQos.set_rules`
+  and `SwitchQos.get_rule_ports`. One member, `ALL` (`"all"`), every port of this switch.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+- **fields** `testprotocols.models:VpnPeerStatus.remote_device`, `remote_transport` — each
+  `str | None = None`, after `uptime_start`, in that order: the device's own identifier for the
+  far-end device (a system address), filled where the peer name is a site that may hold more
+  than one device, `None` where the record names no remote device; the peer's transport the
+  session runs to, as the device names it (not an uplink of this device), `None` where the
+  record names no remote transport. With `kind`, `name` and `uplink` they make the session's
+  key. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **enum and field** `testprotocols.models:VpnPeerKind`, `VpnPeerStatus.kind` — defined in
+  `testprotocols.models.sdwan_appliance`. `VpnPeerKind`, a result enum, says what the far end of
+  a session is and which namespace `VpnPeerStatus.name` is in: `SITE` (`"site"`), a site of the
+  overlay, `name` being the name `VpnHub.name` takes for it; `GATEWAY` (`"gateway"`), an
+  endpoint that is not a site of the overlay (a gateway the overlay provides, a VPN endpoint
+  configured on the device outside the overlay), `name` being the device's own name for it;
+  `UNKNOWN` (`"unknown"`), the driver cannot tell whether the far end is a site, `name` being
+  the device's own identifier. `VpnPeerStatus.kind: VpnPeerKind = VpnPeerKind.SITE`, after
+  `remote_transport`, a key part: the key is `(kind, name, uplink, remote_device,
+  remote_transport)`. The default is true of every driver that maps each peer to its hub name
+  or refuses the read. Migration: none for a released constructor; see *Breaking for driver
+  authors* and *Consumer action*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **fields and enum** `testprotocols.models:BgpPeerStatus.admin_stopped`,
+  `BgpPeerStatus.admin_stopped_basis`, `AdminStopBasis` — `admin_stopped: bool | None = None`,
+  after `uptime_start`: `True` where the family reports the session stopped by configuration
+  (the neighbour shut down), `False` where it reports that it is not, `None` where the family
+  does not publish it. Filled from what the family publishes for the session (a state word, a
+  flag, the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
+  `state is IDLE` and `admin_stopped is True`. `admin_stopped_basis: AdminStopBasis | None =
+  None`, after `admin_stopped`, says where the value comes from: `AdminStopBasis(StrEnum)`
+  `OPERATIONAL` (the device's operational report for the session), `DEVICE_CONFIGURATION` (the
+  neighbour's shutdown setting on the device), `CONTROLLER_CONFIGURATION` (the shutdown setting
+  a controller holds); it is set exactly when `admin_stopped` is set and `None` together with
+  it, as `uptime_start` is with `uptime_seconds`. A configuration basis states the setting, not
+  that the device has applied it: a test that needs the session stopped on the device requires
+  `state is IDLE` beside it. A configured shutdown value under which the family documents that
+  the session stays up (a soft graceful shutdown) is not an administrative stop: it reads
+  `admin_stopped` `False`, on the configuration basis. Migration: see *Breaking for driver
+  authors*; none for consumers.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+- **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
+  `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
+  `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
+  outside the routing processes; `"subscriber"`, installed for an access session the device
+  terminates; `"dhcp"`, installed from a DHCP lease the device holds; `"ppp"`, installed by a
+  PPP session (its peer or its default route); `"vpn"`, installed by a VPN tunnel's
+  negotiation; `"cellular"`, installed by a cellular modem's data session; `"omp"`, learned by
+  OMP, an SD-WAN overlay's route distribution protocol; `"nhrp"`, installed by NHRP resolution
+  (RFC 2332); `"odr"`, learned by on-demand routing from a stub neighbour's discovery protocol;
+  `"lisp"`, installed by the Locator/ID Separation Protocol (RFC 9300). Migration: see
+  *Breaking for driver authors* and *Consumer action*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P9 (the first seven);
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9 (the last four);
+  PR #122.
+- **enum and model** `testprotocols.models:VpnMetricsSpan`, `VpnSessionMetrics` — defined in
+  `testprotocols.models.sdwan_appliance`, beside `VpnPeerStatus`. `VpnSessionMetrics` (frozen,
+  no defaults): `kind` (`VpnPeerKind | None`), `name` (`str | None`), `uplink`,
+  `remote_device`, `remote_transport` (the peer record's key, each part with the meaning
+  `VpnPeerStatus` gives it, and `None` with one meaning, "not resolved": the device does not
+  attribute the figures to one value of that part; `kind` is `None` exactly when `name` is;
+  all records of one read resolve the same parts), then `latency_ms`, `jitter_ms`,
+  `loss_percent`, `mos` (each `float | None`, `None` where no figure is admitted: the source
+  names no statistic or no measuring side) and `figures_span`, one tag per record: `UNSTATED`
+  where the source states a window for some figures and not for others, `DEVICE_WINDOW` where
+  it states a device-fixed window for each, the driver's docstring stating each figure's
+  window. `VpnMetricsSpan`, a result enum, says what the figures cover:
+  `REQUESTED_WINDOW` (the window the caller asked), `DEVICE_WINDOW` (a window the device
+  fixes), `CURRENT` (a current value, no window) and `UNSTATED` (its cannot-tell member).
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
+- **enum and models** `testprotocols.models:ExclusionExit`, `UplinkClass`, `VpnExclusion` —
+  defined in `testprotocols.models.sdwan_appliance`. `ExclusionExit`, a plain `Enum` (request
+  and result) so that the exit union stays distinct from `str`, one member `DEVICE_CHOICE`
+  (`"device_choice"`): breakout by the device's own selection among the uplinks the family
+  breaks out to the internet by, a set the family fixes and the driver states; no cannot-tell
+  member. `UplinkClass` (frozen): `transports: frozenset[str]`, non-empty, the uplinks whose
+  `UplinkStatus.transport` reads one of the labels, the device choosing among them; the labels
+  are the device's own keys of the exit, never resolved to uplink names. `VpnExclusion`
+  (frozen, compares by field, does not hash): `match: FlowMatch`, the key, and `exit: str |
+  UplinkClass | ExclusionExit`, required. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form)` — the
+  opt-in selector of the read: `form="current"` returns `list[VpnExclusion]`, each exclusion
+  with its exit; `form="legacy"`, the default during the period, returns `list[FlowMatch]`.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **enum and model** `testprotocols.models:CapacityEnforcement`, `DeclaredCapacity` — defined
+  in `testprotocols.models.sdwan_appliance`. `CapacityEnforcement(StrEnum)`, a result tag fixed
+  by the device per uplink: `INFORMATIONAL` (the device schedules or steers against the
+  declared figure; it caps no traffic), `ENFORCED` (the device also shapes the uplink's traffic
+  to it), `UNSTATED` (the family does not state whether it caps traffic; the cannot-tell
+  member, never a guess at `INFORMATIONAL`). `DeclaredCapacity(capacity: UplinkCapacity,
+  enforcement: CapacityEnforcement)`, frozen, no defaults: the record
+  `TrafficShaping.get_uplink_declared_capacities` returns per uplink. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
+- **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group(interface)` — the
+  group's interface, the missing part of the group's key; `None` for a group that holds no
+  interface. Omissible for the period, required at removal. Migration: see *Breaking for driver
+  authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **field** `testprotocols.models:LinkAggregationGroup.group_id` — `str | None`, keyword-only,
+  default `None`: the device's own identifier of the group, as the family writes it (a group
+  number, or the aggregate interface's name); the group's key. The read fills it on every
+  record. Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(group_id)` — the
+  keyword that names the group by its identifier; keyword-only, during the period and after it.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol member** `testprotocols.sip_server:SipServer.remove_registration(aor)` — removes the
+  registration of the device under the address of record *aor*: every contact registered for it,
+  the account left in place; one contact of several is not a selector it has; `KeyError` where
+  none answers; *aor* written `user@domain`, without the `sip:` scheme, the domain as
+  `aor_domain` gives it; confirmed by `get_online_users`. Migration: see *Breaking for driver
+  authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **enum members** `testprotocols.models:RuleAction.REJECT`, `MalwareMode.DETECTION` —
+  `"reject"`: the rule discards the traffic and is itself configured to answer the sender, with
+  whichever answer the device's reject sends (the form of the answer not modelled; the meaning
+  `FirewallRuleAction.REJECT` has on the packet-filter record); `"detection"`: anti-malware
+  detects and logs, does not block. Migration: see *Breaking for driver authors* and *Consumer
+  action*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **enum and fields** `testprotocols.models:TrafficLogging`, `L3Rule.traffic_logging`,
+  `ShapingRule.priority_level` — `TrafficLogging(StrEnum)`, a request and result enum: `OFF`,
+  `SECURITY_EVENTS` (only sessions a security function acted on), `ALL`; no cannot-tell member.
+  `L3Rule.traffic_logging: TrafficLogging | None`, keyword-only, default `None`: the typed form
+  beside the released `syslog_enabled` (`syslog_enabled` is `traffic_logging is not OFF` on a
+  read); after the period it defaults to `TrafficLogging.OFF`, the typed form of the released
+  default (rule C3). `ShapingRule.priority_level: int | None`, keyword-only, default `None`: the
+  device's own priority value on the family's documented scale, set on a read where the family
+  has more levels than the three neutral ones. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **enums and models** `testprotocols.models:WebAction`, `UrlMatch`, `UrlMatchKind`,
+  `UrlPattern`, `UrlPatternList` — defined in `testprotocols.models.sdwan_appliance`.
+  `WebAction(StrEnum)`, request and result, the action of one URL pattern: `ALLOW` (the list's
+  verdict: not blocked by the URL list or by a category; not logged as an alert), `BLOCK`
+  (denied whatever its category's action), `ALERT` (as `ALLOW`, the visit logged), `DEFER` (no
+  verdict: the filters after the list decide), `DEFER_LOGGED` (as `DEFER`, the visit logged);
+  no cannot-tell member, an unrecognised word makes the read raise. `UrlMatch(StrEnum)`,
+  request and result, how one pattern matches: `EXACT_HOST`, `DOMAIN`, `SUBSTRING`, `WILDCARD`.
+  `UrlMatchKind(StrEnum)`, a result tag fixed by the family: `PER_PATTERN`, `EXACT_HOST`,
+  `DOMAIN`, `SUBSTRING`, `WILDCARD`, `UNSTATED` (the cannot-tell member). `UrlPattern(pattern:
+  str, action: WebAction, match: UrlMatch | None = None)`, frozen: `match` the pattern's own,
+  `None` the family's fixed one; the key is the text, with the match where it is the caller's
+  and the action where one text can sit in two action lists. `UrlPatternList(patterns:
+  tuple[UrlPattern, ...], match_kind: UrlMatchKind)`, frozen, the patterns in evaluation order.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns() ->
+  UrlPatternList`, `set_url_patterns(patterns: Sequence[UrlPattern]) -> None` — an action per
+  URL pattern, the match asked per pattern or tagged per family; the write takes the read's
+  tuple and states its failure outcome; the read refuses on a unit where it would leave an
+  entry out. Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 #### Changed
 
@@ -881,29 +1934,32 @@ their tags and PR history.
   `OneToOneNatRule`, `OneToManyNatRule`, `ContentCategory`, `IntrusionMode`, `BgpConfig` and
   `SyslogServer` — each states, citing a driver-facing rule where one applies, what a family
   does where its plane lacks the form: policy rules with no name (`remove_policy` raises
-  unsupported-capability; a written rule name is dropped with the loss stated and rules read by
-  position), no per-flow record (an aggregate entry), a primary-uplink preference several
+  unsupported-capability; where the plane stores no rule name the read reports `name` `""` and a
+  write refuses a non-empty name per value — addendum P7 and P11 replace the 0.14.0 text, a name
+  dropped with the loss stated and rules read by position), no per-flow record (an aggregate entry), a primary-uplink preference several
   uplinks share (the others move below, ending their load sharing; stated), no single-tunnel
   form (`False` refused per value), a NAT rule kind bound to no uplink (a named uplink refused
   per value), a performance class, category, intrusion mode or `enabled=False` it cannot
-  express (refused per value), a shaping limit (refused, or the nearest form with the loss
-  stated), no port setting for a syslog destination (another port refused per value). Text
+  express (refused per value), a shaping limit (refused per value; addendum P11 removes the
+  0.14.0 "or the nearest form with the loss stated"), no port setting for a syslog destination (another port refused per value). Text
   only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
-  ("Driver-facing rules and text"), no proposal item id; PR #110.
+  ("Driver-facing rules and text"), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #122.
 - **docstrings** `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping` and
   `set_dai`, `testprotocols.mac_table:MacTable.get_mac_table`,
   `testprotocols.port_security:PortSecurity.set_access_policy`,
-  `testprotocols.switch_qos:SwitchQos.set_rules`, `testprotocols.models:SwitchPort`, `QosRule`
-  and `OspfConfig` — `PER_VLAN` with no VLAN is a caller error on a family that has the
-  per-VLAN scope, and `GLOBAL` without a switch-wide form is every VLAN, stated, or refused per
-  value; an asynchronously computed table is returned complete or raises the
-  no-acknowledgement error; a policy type, an isolated port, a voice VLAN, a `cos` or
-  `OspfVersion.V3` the family cannot set is refused per value; QoS rules apply where the
-  family's convention attaches them, stated by the driver; a rule name the plane does not
-  store is dropped with the loss stated. Text only; the signatures are unchanged.
+  `testprotocols.models:SwitchPort`, `QosRule` and `OspfConfig` — `PER_VLAN` with no VLAN is a
+  caller error on a family that has the per-VLAN scope, and `GLOBAL` without a switch-wide form
+  is refused per value (addendum P11 replaces the 0.14.0 "every VLAN, stated"); an
+  asynchronously computed table is returned complete or raises the no-acknowledgement error; a
+  policy type, an isolated port, a voice VLAN, a `cos` or `OspfVersion.V3` the family cannot set
+  is refused per value; where the plane stores no rule name the read reports `name` `""` and a
+  write refuses a non-empty name per value (addendum P7 and P11 replace the 0.14.0 "dropped with
+  the loss stated"). Text only; the signatures are unchanged.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `fix:` PR
-  ("Driver-facing rules and text"), no proposal item id; PR #110.
+  ("Driver-facing rules and text"), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #110, #122.
 - **docstrings** `testprotocols.router:Router.get_routing_table`,
   `testprotocols.access_lists:AccessLists.set_acl`,
   `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (and the module),
@@ -961,19 +2017,24 @@ their tags and PR history.
   with `RELAY`; a driver raises `ValueError` for an empty list before any write. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
   (2026-12-03)), no proposal item id; PR #112.
-- **field** `testprotocols.models:LinkAggregationGroup.name` — the group's description, a free
-  name, addressing the group that carries it, else a new one; where a family's groups carry no
-  description, the group's identifier; a name in the family's identifier form is also accepted
-  where the family has one, and how it is resolved differs among the reference drivers (the
-  proposal's Design delta (2026-12-03) (d)) (released: no meaning stated). Two exceptions: a
-  family whose plane holds no description for a group, and whose identifier the caller chooses,
-  refuses a name outside its identifier form per value; where the plane assigns the group id and
-  holds no name, a free name is neither refused nor kept, the group is created under the
-  assigned id and the driver states the loss. Migration: a driver that refused a free name
-  carries it as the group's description. Text the proposal
-  `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR (Design delta
-  (2026-12-03) (d), the maintainer's decision, which replaces the proposed wording "the
-  family's identifier form; another name refused per value"), no proposal item id; PR #112.
+- **field** `testprotocols.models:LinkAggregationGroup.name` — during the deprecation period of
+  its released reading, the group's selector, as each family's released driver read it: the
+  family's group identifier, or the group's description where that driver selected by
+  description, the driver's docstring stating which with its source, and the read filling it the
+  same way; beside a given `group_id` it is written by that reading (a `name` other than
+  `group_id` refused per value where it is the identifier), and with `group_id` `None` it selects,
+  a group being created under `name` only where `name` is the identifier and the caller chooses
+  identifiers, under the assigned identifier where the plane assigns them, and refused per value
+  asking for `group_id` where `name` is a description (a driver never chooses a number); after
+  the period, the group's description only (`""` where the group holds none), and a family whose
+  groups hold no description reads `""` and refuses a non-empty one per value (released: no
+  meaning stated). This replaces the 0.14.0 text of the harmonisation proposal's Design delta
+  (2026-12-03) (d) ("a free name, kept as the group's description", a free name neither refused
+  nor kept where the plane assigns the id, the loss stated). Migration: a driver states its
+  reading of `name` with its source and fills `group_id`.
+  Text the proposal `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR
+  (Design delta (2026-12-03) (d)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P11; PRs #112, #122.
 - **field** `testprotocols.models:SyslogServer.roles` — an empty list means the destination
   receives every message of the roles the family can map (all messages on a family with no
   selection per destination), and a family whose mappable roles do not cover every message it
@@ -983,28 +2044,28 @@ their tags and PR history.
   destination what the device sends, and on a read reports the roles whose messages it sends,
   at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
   not report a destination the device holds that receives no messages, and
-  `set_syslog_servers` replaces the whole destination list, and so also removes such a held
-  destination (released: no meaning stated). Migration: a driver that wrote no destination, or
-  a destination that receives nothing, for an empty list sends it every message of the roles
-  it can map, and states the loss where those do not cover every message; a driver whose
-  replace left a held destination that receives no messages removes it; a driver that selects
-  per role and ignored a role it cannot map refuses it per value; a driver that cannot select per
-  destination and read back an empty list reports the roles it sends; see *Consumer action*.
-  Text the proposal
+  `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
+  `docs/archetypes/README.md`) (released: no meaning stated). Migration: a driver that wrote no
+  destination, or a destination that receives nothing, for an empty list sends it every
+  message of the roles it can map, and states the loss where those do not cover every message;
+  a driver whose replace removed a held destination that receives no messages leaves it alone;
+  a driver that selects per role and ignored a role it cannot map refuses it per value; a
+  driver that cannot select per destination and read back an empty list reports the roles it
+  sends; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #122.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
   that cannot hold an allowance refuses a non-empty list per value, never dropping it; a family
-  whose plane requires an allowance on every rule writes the widest one for an empty list and
-  reads that rule back with that widest allowance, not as an empty list, so a test sees that
-  inbound traffic is admitted; the driver states the loss (released: no meaning stated).
+  whose plane requires an allowance on every rule refuses an empty list per value (released: no
+  meaning stated; addendum P11 replaces the 0.14.0 widest allowance written for an empty list).
   Migration: a driver that dropped a non-empty list refuses it per value; a driver whose plane
-  requires an allowance states the loss of the widest one it writes for an empty list, and
-  reads that rule back with the widest allowance; see *Consumer action*. Text the proposal
-  `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  requires an allowance refuses an empty list per value; see *Consumer action*. Text the
+  proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision
+  (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
   name, description or comment field); a family with no such field accepts only the destination
   prefix as the name and refuses another name per value, never dropping it; on such a family
@@ -1029,8 +2090,9 @@ their tags and PR history.
   `OneToOneNatRule`, `OneToManyNatRule`, `UplinkSelectionRule` and `L7Rule` — a switch-wide-only
   product refuses `PER_VLAN` per value (released: it may map `PER_VLAN` to `GLOBAL`), a
   per-VLAN call without its VLAN is a caller error raised before that refusal, and the global
-  scope is every VLAN, with the loss stated where the plane has no switch-wide form (no longer
-  "or refused per value"); a family with a stated maximum number of syslog destinations
+  scope is switch-wide, the VLANs created later included, `GLOBAL` refused per value where the
+  plane has no switch-wide form (addendum P11 replaces the 0.14.0 "every VLAN, with the loss
+  stated": applying it to every VLAN held now is another setting); a family with a stated maximum number of syslog destinations
   refuses a longer list per value; `set_active_active_vpn` raises where the overlay's tunnels
   are always concurrent or never; a group holding several virtual addresses reads back with its
   first; a NAT rule kind a family binds to exactly one uplink refuses `"any"` per value; a
@@ -1042,13 +2104,156 @@ their tags and PR history.
   the reference drivers do, and a driver that differs aligns with the sentence. Text the
   proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `feat:` PR ("Driver-facing rules and text"; Design delta (2026-12-03)), no
-  proposal item id; PR #112.
+  proposal item id; Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  PRs #112, #122.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
   docstring only: outbound translation has one writer per device, so on a device whose
   `NatRules` writes outbound translation, by either pair (`set_outbound_rules` or
   `set_uplink_translation`), the member refuses `masquerade=True` per value (maintainer
   decision 2026-12-06); no signature change. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+- **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` and
+  `set_default_uplink` — the designated primary: the uplink the family designates as primary,
+  which carries all default-routed traffic that no uplink-selection rule steers elsewhere only
+  while `load_balancing_enabled` is not `True`; with load balancing on, default-routed traffic
+  is shared and the primary keeps its designation. This replaces the released sentence that the
+  default uplink "carries all default-routed traffic"; the names are kept (maintainer decision
+  2026-12-06). `""` means the family holds no primary; a driver never names one by position or
+  by inference from a cost or priority. `set_default_uplink` "changes only which uplink the
+  family designates as primary" (released: "which uplink carries default-routed traffic"). Text
+  only; the widening of the `set_default_uplink` parameter is under *Breaking for driver
+  authors*. Migration: a driver that named a default by position, cost or priority reads `""`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
+- **docstrings** `testprotocols.appliance_vlans:ApplianceVlans`,
+  `testprotocols.gateway_redundancy:GatewayRedundancy`,
+  `testprotocols.interface_dhcp:InterfaceDhcp`, `testprotocols.link_aggregation:LinkAggregation`,
+  `testprotocols.routed_interfaces:RoutedInterfaces`, `testprotocols.switch_ports:SwitchPorts`,
+  `testprotocols.port_security:PortSecurity`, `testprotocols.storm_control:StormControl`,
+  `testprotocols.spanning_tree:SpanningTree`, `testprotocols.bgp:Bgp`, `testprotocols.ospf:Ospf`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn`, `testprotocols.l3_firewall:L3Firewall`,
+  `testprotocols.l7_firewall:L7Firewall`, `testprotocols.nat_rules:NatRules`,
+  `testprotocols.traffic_shaping:TrafficShaping`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager`,
+  `testprotocols.content_filtering:ContentFiltering`, `testprotocols.ntp_config:NtpConfig`,
+  `testprotocols.syslog_config:SyslogConfig`, `testprotocols.static_routes:StaticRoutes`,
+  `testprotocols.models:SiteToSiteVpnConfig`, `BgpConfig`, `OspfConfig`, `StaticRoute` — the
+  released paired writes these modules hold, and the module and record docstrings that described
+  them, cite "Read and write reach" (`docs/archetypes/README.md`) and lose the sentences
+  contrary to it ("Create or replace", "read and replaced whole", "replaces the previous state
+  whole", "whole-replace", "whole-config replace", "Whole-config-replace", "replaced as a
+  whole" on the L3, L7 and NAT modules, "wholesale", "replaced whole" on the NAT lists, the
+  removal of a held syslog destination, "testbed-managed", "testbed-owned"). Text only; the
+  signatures are unchanged, and what drivers owe is under *Breaking for driver authors*. A test
+  that relied on a write clearing what the read does not show clears it by a member that
+  reports it, or not at all.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+- **docstrings** `testprotocols.models:BgpSessionState`, `VpnPeerState`, `RouteOrigin`,
+  `testprotocols.spanning_tree:SpanningTree.set_mode` —
+  the cannot-tell member (`docs/architecture/precise-types-design.md`, "The cannot-tell
+  member"). `BgpSessionState` loses "`UNKNOWN` absorbs vendor representations that do not map
+  to an FSM state" and states how a non-FSM word maps and what `UNKNOWN` means;
+  `VpnPeerState.UNKNOWN`, which had no sentence, is "the driver cannot tell whether the peer is
+  reachable"; `RouteOrigin` loses "the back-compat default" and states the admission rule and
+  `UNKNOWN` as "the origin is not known". `StpMode.UNKNOWN` is a caller error (`ValueError`)
+  on `SpanningTree.set_mode`, raised before any write. `StpMode`'s members are unchanged. Text only; what BGP and routing drivers
+  owe is under *Breaking for driver authors*. Migration: a driver that passed
+  `StpMode.UNKNOWN` to the device raises `ValueError` before any write.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8, P9; PR #122.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `SiteToSiteVpnConfig.subnets` — the list states the advertisement of local subnets: an omitted
+  reported subnet and a requested subnet the read does not report are refused per value, a subnet
+  is withdrawn with `advertise=False`, and on a prefix-list family the flag is the list's
+  evaluation of the exact prefix. Migration: list every reported subnet; withdraw with
+  `advertise=False`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` — a `FlowMatch`
+  entry the device does not hold is refused per value where the family cannot leave its exit to
+  the device, and a request holding two entries of one match is refused per value. Migration:
+  pass `VpnExclusion` entries.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
+  `set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
+  carrying the exclusion members' mark is neither reported nor written, and a request whose
+  rules' position relative to a held marked exclusion is not determined by the request is
+  refused per value, naming the rule. Migration: read and write exclusions through
+  `SiteToSiteVpn`; give each steering rule a position the request determines.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — `UNKNOWN` also
+  covers an uplink whose own indicators disagree; an uplink whose state is ambiguous is reported
+  with `UNKNOWN`, and one ambiguous in another field makes `get_uplinks` raise naming it.
+  Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_default_uplink` — on a
+  family that holds no designation, `None` writes nothing and a named uplink is refused per
+  value. Migration: pass `None` there.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — removes
+  only an object of the kind `apply_policy` writes, by its name; where none or several answer,
+  or the kind is one another member writes, it is refused, where a driver removed what the name
+  matched. Migration: remove a typed rule or policy through its own member.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
+- **member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — writes the group
+  `(group.interface, group.group_id)` and leaves a group of that id on another interface alone,
+  where it wrote the group `group.group_id`. Migration: set `interface` to the group's own.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **member** `testprotocols.sip_server:SipServer.remove_endpoint` — during the period, on a
+  family that holds no removal of an inbound registration (the PBX), a call whose name answers
+  only to a registration is refused per value, where elsewhere it removes the registration and
+  warns. Migration: none; `remove_registration` is refused there too.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **member** `testprotocols.ip_routing:IpRouting.delete_route` — on a host that holds two or
+  more static routes to *destination*, the call removes every one of them. Migration: a test
+  that must keep one of them does not remove the destination on such a host.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **member** `testprotocols.appliance_vlans:ApplianceVlans.delete_vlan` — on a device that holds
+  *vlan_id* on two or more parent interfaces, the call removes every VLAN held under the id.
+  Migration: a test that must keep one of them does not delete the id on such a device.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`, `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes,
+  `testprotocols.appliance_vlans:ApplianceVlans`, `testprotocols.interface_dhcp:InterfaceDhcp` —
+  each list record's key is stated; where the device holds two entries of one key every write of
+  the list is refused per value, and a request holding two entries of one key is refused per
+  value, where some drivers merged them or took one. Migration: a test names each entry by its
+  key.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
+  `DhcpReservation.name` — a family that holds no label or name refuses a non-empty one, and one
+  whose plane requires it refuses an empty one, where a driver supplied or dropped it. Migration:
+  pass a value the family holds.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` and `traffic_logging` —
+  a family whose logging is set per list writes a request whose rules agree as the list's
+  setting and refuses one whose rules differ, where the driver enabled the list's logging when
+  any rule asked. Migration: the rules of one list agree.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — on a family that holds
+  more than one logging level, a rule written with `syslog_enabled=True` and `traffic_logging`
+  `None` is refused per value, where a driver picked a level. Migration: pass `traffic_logging`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:ShapingRule.name`, `UplinkSelectionRule.name`,
+  `testprotocols.models.switch:QosRule.name` — where the plane stores no rule name, a non-empty
+  name is refused and the read reports `""`. Migration: write `name=""` there.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
+  `read_url_rules`, `get_url_rules` — the released URL members act on the `ALLOW` and `BLOCK`
+  patterns only and leave other actions alone; `set_url_rules` writes allowed patterns before
+  blocked ones on an ordered family, writes them as the exemption narrowed to the category
+  filter on the family whose allow entry defers to it, and on the custom-category family, where
+  the strictest action applies, is refused per value (naming the two patterns) where a blocked
+  pattern can match a URL an allowed pattern matches or the driver cannot show they are
+  disjoint; `read_url_rules` and `get_url_rules` refuse where one text is held with two
+  matches. Migration: move to the URL pattern pair.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
+  `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
+  sit in the firewall list, a rule carrying the URL members' mark is neither reported nor
+  written; a request whose rules' position relative to a held marked URL rule is not
+  determined by the request, and every request where the family's rule names cannot carry the
+  mark, is refused per value, naming the rule. Migration: read and write URL rules through
+  `ContentFiltering`; give each firewall rule a position the request determines.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 
 #### Deprecated
 
@@ -1241,6 +2446,188 @@ their tags and PR history.
   annotations and defaults do not change before it.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+- **field** `testprotocols.models:UplinkStatus.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP` with `carrying_traffic=False`. During the period a driver may
+  still report `STANDBY`, with its released meaning (usable, held in reserve) and
+  `carrying_traffic=False` beside it; at removal the member goes. Earliest removal: the first
+  release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models:LinkStatus.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP`; the record carries no role, which is read from
+  `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models:LinkHealthReport.state`: `UplinkState.STANDBY` — deprecated.
+  Replacement: `UplinkState.UP`; the record carries no role, which is read from
+  `UplinkStatus.carrying_traffic` where the device composes `WanUplinks`. Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.router:Router.get_link_health(wan_label)` — deprecated.
+  Replacement: `uplink`; at removal `uplink` becomes required and `wan_label` goes. During the
+  period a driver reads whichever of the two is given and warns (`DeprecationWarning`) when
+  `wan_label` is used. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`
+  (`""`: no primary) — deprecated. Replacement: `str | None`, `None` no primary (announced).
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  annotation does not change before it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` return
+  `str` (`""`: no primary) — deprecated. Replacement: `str | None` (announced narrowing).
+  Earliest removal: the first release 6 months after the release that deprecates it; the
+  return annotation does not change before it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default
+  `None`) — deprecated. Replacement: `ports` required, `PortScope | list[str]`; at removal the
+  default goes. During the period a call without `ports` is accepted: the driver warns
+  (`DeprecationWarning`) and acts as `PortScope.ALL`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — deprecated.
+  Replacement: `get_vpn_session_metrics` (at the family's grain, on the peer record's key; the
+  caller selects by key). During the period the member is implemented only where the device itself
+  publishes a figure per local uplink; a driver that would have to combine sessions refuses it.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` —
+  deprecated. Replacement: `advertise` passed; at removal the field is required. Every request
+  states each subnet's flag, and `advertise=False` is the only withdrawal, so the default is a
+  caller's choice made silently. No run-time warning. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with
+  `FlowMatch` entries — deprecated. Replacement: `VpnExclusion` (narrows to
+  `Sequence[VpnExclusion]`). During the period a `FlowMatch` entry whose match the device holds
+  keeps that exclusion's exit, and one it does not hold is created with the device's own
+  selection where the family can leave the exit to it, else refused per value. Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")`
+  as the default — deprecated. Replacement: `form="current"`; the default flips at the end of
+  the period, and the selector's own row is added then, for its removal after a second period.
+  A type checker reports every call that resolves to the legacy overload (`category=None`;
+  nothing warns at run time). Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.router:Router.get_active_wan_interface` — deprecated. Replacement:
+  `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through
+  `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux
+  SD-WAN router twin (Out of scope). One name cannot say which of several uplinks carry
+  traffic. A type checker reports every use (`category=None`; nothing warns at run time).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — deprecated.
+  Replacement: none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection`
+  without it, an SLA policy by `remove_sla_policy`. No record defines the name the member
+  selects by. A type checker reports every use (`category=None`; nothing warns at run time).
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`,
+  `bring_wan_up(label)` — deprecated. Replacement: `uplink`; at removal `uplink` becomes
+  required and `label` goes. During the period a driver reads whichever of the two is given and
+  warns (`DeprecationWarning`) when `label` is used. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without
+  `interface` — deprecated. Replacement: `interface`, the group's interface or `None` for a
+  group that holds none; at removal `interface` becomes required. During the period a driver
+  detects the omission with its own sentinel, selects by id alone and warns
+  (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` —
+  deprecated. Replacement: `group_id=`; at removal `name` goes and `group_id` is
+  keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning:
+  a positional call fails loudly. During the period a driver warns (`DeprecationWarning`) when
+  `name` is used. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector —
+  deprecated. Replacement: `group_id` selects; at removal `name` is the group's description
+  only (`""` where the group holds none). During the period `name` keeps its released reading,
+  which each driver states. No run-time warning. Earliest removal: the first release 6 months
+  after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as
+  "the group `name` selects" — deprecated. Replacement: a named `group_id`; at removal `None`
+  only creates a group where the plane assigns identifiers, and is refused per value elsewhere.
+  No run-time warning. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of
+  record — deprecated. Replacement: `remove_registration`; at removal `endpoint` names a user
+  only. During the period a driver that removes a registration through it warns
+  (`DeprecationWarning`). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` — deprecated.
+  Replacement: `traffic_logging`; read through `testoperations.pairs.l3_rule_traffic_logging`.
+  After the period `syslog_enabled` goes and `traffic_logging` defaults to `TrafficLogging.OFF`.
+  No run-time warning. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:L3Rule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: `DENY` for a discard, `REJECT` for a rule set to answer.
+  During the period a driver not yet updated may still report `DENY` with its released meaning
+  (the rule blocks, whether or not it is set to answer); after it `DENY` is a discard only.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:L7Rule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released
+  meaning — deprecated. Replacement: as `L3Rule.action`. Earliest removal: the first release 6
+  months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in
+  its released meaning — deprecated. Replacement: `ENABLED` for blocking, `DETECTION` for
+  detect-only. During the period a driver not yet updated may still report `ENABLED` with its
+  released meaning (anti-malware is on, whether it blocks or only detects). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with
+  `ENABLED` in its released meaning — deprecated. Replacement: as `MalwareConfig.mode`.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.content_filtering:ContentFiltering.set_url_rules` — deprecated.
+  Replacement: `set_url_patterns`. A type checker reports every use (`category=None`; nothing
+  warns at run time). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **member** `testprotocols.content_filtering:ContentFiltering.read_url_rules` — deprecated.
+  Replacement: `get_url_patterns`. A type checker reports every use (`category=None`; nothing
+  warns at run time); the already deprecated `get_url_rules` follows it during the period.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 
 #### Fixed
 
@@ -1313,10 +2700,15 @@ their tags and PR history.
   documented unsupported case catches the test framework's `NotSupportedError` there, the
   exception the contract documents; `testprotocols` defines neither exception. no proposal;
   design `docs/architecture/cpe-gateway-protocol-design.md` M33, M24; PR #101.
-- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE` — a reader that
-  matches `RouteOrigin` exhaustively handles the three new members, which a type checker reports
-  as unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; PR #112.
+- **enum members** `testprotocols.models:RouteOrigin.ISIS`, `RIP`, `AGGREGATE`, `EIGRP`,
+  `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — a
+  reader that matches `RouteOrigin` exhaustively handles the fourteen new members, which a type checker reports as
+  unhandled; a reader that falls back on `UNKNOWN` or a default branch is unaffected. A route
+  whose printed origin now has a member reads that member where it read `UNKNOWN`, so a test
+  that expected `UNKNOWN` for it expects the member.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P5; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P9;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P9; PRs #112, #122.
 - **enum member** `testprotocols.models:StpMode.OFF` — a reader that matches `StpMode`
   exhaustively handles `OFF`, which a type checker reports as unhandled; a switch whose
   spanning tree is off reads `OFF` where it read `UNKNOWN`.
@@ -1328,9 +2720,11 @@ their tags and PR history.
   decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — a caller that passes a
   non-empty list handles `NotSupportedError` on a family that cannot hold an allowance, where
-  the list was dropped before.
+  the list was dropped before, and one that passes an empty list handles it on a family whose
+  plane requires an allowance on every rule.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
-  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+  decision (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
   names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
   family with no name field.
@@ -1341,6 +2735,179 @@ their tags and PR history.
   was dropped before.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
   decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+- **enum** `testprotocols.models:UplinkState` — a reader that tested `STANDBY` tests
+  `state is UplinkState.UP and carrying_traffic is False` on `UplinkStatus`
+  (`carrying_traffic is False` alone also matches an uplink that is down). A reader that matches
+  `UplinkState` exhaustively handles `CONNECTING`, which a type checker reports as unhandled.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P2; PR #122.
+- **protocol member** `testprotocols.router:Router.get_link_health(uplink, *, wan_label)` — a
+  keyword caller passes `uplink=`; a positional caller changes nothing. A consumer that runs
+  with warnings as errors migrates the call before it upgrades, or filters this
+  `DeprecationWarning` for the period (`filterwarnings`); the migrated call never warns. A test
+  that compared a member's uplink with a label compares it with `get_uplinks()` names, and
+  reads a label from `UplinkStatus.transport`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
+- **model** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings` — a reader handles
+  `None` in `load_balancing_enabled` and `active_active_vpn`, which reads "the family has no
+  such setting". `default_uplink` (and `get_default_uplink`) is the designated primary, which
+  carries all default-routed traffic only while `load_balancing_enabled` is not `True`: a test
+  that relied on the default uplink carrying all default-routed traffic checks
+  `load_balancing_enabled is not True` first. A restore passes `settings.default_uplink or
+  None` to `set_default_uplink` until removal.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P4; PR #122.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules(rules, ports)` — a caller
+  adds `ports=PortScope.ALL` or the ports it means; during the period a call without `ports`
+  keeps working, warned, with every port of the switch. A consumer that runs with warnings as
+  errors migrates the call before it upgrades, or filters this `DeprecationWarning` for the
+  period (`filterwarnings`); the migrated call never warns. A test reads where the rules take
+  effect with `get_rule_ports`, and a trust write no longer moves them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_peers` — a test
+  that de-duplicated peers by name, or picked the first record, selects by the complete key
+  `(kind, name, uplink, remote_device, remote_transport)`; a peer named in a hub write is found
+  by that name on a `VpnPeerKind.SITE` record. A test that asserts over every record and means
+  the sites selects `kind is VpnPeerKind.SITE`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — a test that read
+  `BgpSessionState.UNKNOWN` as "shut" reads `admin_stopped`: "shut, not failing" is
+  `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does
+  not publish the stop.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
+  reader moves to `get_vpn_session_metrics` before the removal and selects the records it
+  needs by key, a per-uplink figure by `name is None`; a test of the deprecated read on a
+  family whose driver now refuses it moves to the session read, and on a family that has no
+  admitted figure then, it has none to read. A test that compares figures across families
+  requires the same `figures_span` on both.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P11;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P2; PR #122.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — a test
+  that withdrew a subnet by omitting it lists it with `advertise=False`; a test that advertised
+  a prefix no local network holds through `subnets` is refused (the device's own
+  advertised-prefix list is not modelled); a caller that builds `VpnSubnet(subnet)` passes
+  `advertise=` explicitly.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
+  `get_vpn_exclusions` — a released call keeps working where the exclusions already exist or the
+  family leaves the exit to the device; on the family that requires a named exit, and on any
+  unit where the test means one uplink, the test passes `VpnExclusion` entries; on a family
+  whose exit is a class, it passes `UplinkClass` with the labels read from `get_uplinks()`, and
+  `DEVICE_CHOICE` where the device is to choose among the uplinks the family breaks out to the
+  internet by; a reader of exits passes `form="current"`, and a caller that passes no argument
+  passes `form="current"` before the flip (the type checker reports the call until then).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+- **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — a test treats
+  `UNKNOWN` as "cannot tell": a test that needs a state requires it. A test that sets a default
+  uplink on a family without a designation is refused; it passes `None` for no designation.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P5; PR #122.
+- **protocol member** `testprotocols.router:Router.get_active_wan_interface` — a test reads
+  `testoperations.sdwan.carrying_uplinks(device.uplinks).carrying`. With several uplinks
+  carrying, the released call now raises and the test moves to the role read; on a family
+  that publishes no role neither the member nor the role read names a carrying uplink (the
+  role read lists every uplink in `role_unknown`).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **protocol members** `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down`,
+  `bring_wan_up` — a keyword caller passes `uplink=`; a consumer that runs with warnings as
+  errors migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for
+  the period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
+- **protocol member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` — a
+  caller that removed a typed rule or policy by it writes the typed list without the rule, or
+  calls `remove_sla_policy`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P8; PR #122.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` — a test
+  that reads one redundancy group passes its interface, or `None` for a group that holds none,
+  and sets `interface` on a group it writes; a consumer that runs with warnings as errors
+  migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
+  period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol member** `testprotocols.link_aggregation:LinkAggregation.remove_group` — a test
+  that removes an aggregation group passes its identifier as the keyword `group_id=`, during the
+  period and after it (the positional `name` is kept only for the period); a test that writes a
+  group names it by `group_id`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol member** `testprotocols.sip_server:SipServer.remove_endpoint` — a test that removes
+  a registered device calls `remove_registration`; a consumer that runs with warnings as errors
+  migrates the call before it upgrades, or filters the driver's `DeprecationWarning` for the
+  period.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules`, the `testprotocols.nat_rules:NatRules` writes
+  — a test that relied on a driver's pick between two same-named objects names the object by its
+  key; a test that writes a list the device holds duplicates in removes them on the device
+  first; on a family that stores no rule name, a test writes `name=""`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+- **enums and fields** `testprotocols.models:RuleAction`, `MalwareMode`, `L3Rule.syslog_enabled`,
+  `ReservedRange.comment`, `DhcpReservation.name` — a test that means "blocked" reads `action in
+  {RuleAction.DENY, RuleAction.REJECT}`, and one that means a rule set to answer reads `REJECT`
+  after the period; a test that means "anti-malware on" reads `mode in {MalwareMode.ENABLED,
+  MalwareMode.DETECTION}`; an exhaustive match of the two enums adds the cases; a reader of
+  `syslog_enabled` reads `testoperations.pairs.l3_rule_traffic_logging` and treats its `None` as
+  "logs, level not stated"; a writer of `L3Rule` on a family with several logging levels passes
+  `traffic_logging`. On a family whose plane requires a range label or a reservation name, the
+  released default `""` of `ReservedRange.comment` and `DhcpReservation.name` is refused, and a
+  test passes a non-empty one; on a family that holds none, a test passes `""`. On a family that
+  stores no rule name, a test writes `name=""`; on a family whose logging is per list, the rules
+  of one list agree.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **protocol members** `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
+  `set_url_patterns`, `set_url_rules`, `read_url_rules` — a restore reads `get_url_patterns` and
+  writes it back (`set_url_patterns` takes the list's `patterns`); a test on a family that holds
+  the match per pattern names it; a test that means "the filters after the list decide" passes
+  `DEFER` where the family holds it; on the custom-category family a test keeps its allowed and
+  blocked patterns disjoint; on the two-stage family, a unit whose allowed patterns an earlier
+  driver wrote as exemptions of a wider scope, which the new read raises on, is rewritten
+  through the URL pair after upgrading (`set_url_patterns` with the patterns as `ALLOW`).
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules, the text a caller passes — `docs/archetypes/README.md`,
+  "Driver-facing rules", "Reads back" and "Matched by key": a caller handles `ValueError`, in
+  every family and before any request, for an address, prefix, host name or MAC address with
+  leading or trailing blanks, a control character, host bits where a network is meant, a
+  malformed IPv6 zone or host name, or other malformed text; for an IPv6 address where the
+  protocol carries only IPv4; and for a control character in any text argument outside a field
+  whose docstring says it carries several lines and outside the console input of
+  `Console.execute_command` and `sendline`. It handles `NotSupportedError` for an address
+  of a family the device's form cannot take, a zone the field or family cannot carry, a
+  character the family's plane has no form for, and the same entry twice in a list with no
+  stated key. A read reports addresses, prefixes and MAC addresses in the standard spelling, so
+  a test compares them by value, not as the text it wrote; the read of an object whose held text
+  its own write would refuse raises the no-acknowledgement error, and the object can still be
+  removed by its key. no proposal; PR #122.
+- **field** `testprotocols.models:RoutedInterface.subnet` — a caller passes the network as a
+  prefix (`192.0.2.0/24`, or the network with a dotted mask, `192.0.2.0/255.255.255.0`), where a
+  mask alone, a prefix with host bits set or an `ip_address` outside `subnet` raises
+  `ValueError`, and a reader reads a prefix. no proposal; PR #122.
+- **field** `testprotocols.models:ShapingRule.priority` — a caller that relied on the default
+  `ShapingPriority.NORMAL` passes it; a rule with neither `priority` nor `priority_level` raises
+  `ValueError`; a reader handles `priority` `None`, a device level with no documented neutral
+  level, where the released field was never `None`; a rule the device holds with no priority
+  still reads `NORMAL`, and on a family whose rules hold no priority every other level is
+  refused. no proposal; PR #122.
+- **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
+  `THREAD` — only for a test written against `main` since PR #101: a reader that matches either
+  enum exhaustively handles the new members, which a type checker reports as unhandled; a
+  connection whose addressing method the family does not publish reads `WanMode.UNKNOWN`,
+  where it read `DHCP`, and a write of `UNKNOWN` is accepted only for a connection that reads
+  it. no proposal; PR #122. *Temporary row: the release PR removes it.*
+- **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
+  `SyslogServer`, `OneToManyNatRule`, `StaticRoute.name`,
+  `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,
+  `testprotocols.switch_vlans:SwitchVlans.delete_vlan`,
+  `testprotocols.access_lists:AccessLists.set_acl`,
+  `testprotocols.firewall:Firewall.add_port_mapping`,
+  `testprotocols.wifi_bss:WifiBss.create_bss`, `set_security`,
+  `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a caller handles
+  `ValueError` for a DHCP option code outside 1 to 254 or one a field of the record states, a
+  static-route destination with host bits or a next hop of the other address family, a
+  passphrase outside the stated format, and malformed server address text; and
+  `NotSupportedError` for a DHCP option code twice, an NTP host or syslog host and port twice, a
+  NAT rule with no forwards where it cannot read back, a VLAN something still names, a shared
+  access list the family cannot split, a held external port under a new name, and a host name
+  where the family takes only an IP address. `list_static_routes` raises where the device holds
+  two routes under one `(vrf, name)`; `StaticRoute.name` reads the destination prefix for a held
+  route whose name field is empty. no proposal; PR #122.
 
 ### testoperations
 
@@ -1356,6 +2923,53 @@ their tags and PR history.
   binding text. Each goes in the release that removes its text fields. Migration: none.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M87;
   PR #66.
+- **field** `testoperations.homing:HomeDetails.peers` — `tuple[VpnPeerStatus, ...] = ()`,
+  after `peer_states`: every record `get_vpn_peers` returned, in the order read, unchanged
+  (`verify_home` fills it; a `HomeDetails` built with the released three fields reads `()`).
+  Migration: a reader of `peer_states` moves to `peers` (see *Deprecated*).
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PR #122.
+- **operation and record** `testoperations.sdwan:carrying_uplinks`, `CarryingUplinks` —
+  `carrying_uplinks(uplinks: WanUplinks) -> CarryingUplinks`: one `get_uplinks()` read
+  partitioned by `UplinkStatus.carrying_traffic` into `carrying`, `not_carrying` and
+  `role_unknown` (`carrying_traffic` `None`, never counted as carrying or not carrying), each a
+  `tuple[str, ...]` in the read's order; frozen; the operation asserts nothing. It replaces
+  `Router.get_active_wan_interface`. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **parameters** `testoperations.sdwan:measure_failover_convergence(uplinks, deadline_ms)` —
+  the new form, keyword-only and without `router`:
+  `measure_failover_convergence(netem_controller, *, impaired_wan, uplinks, deadline_ms,
+  timeout_ms=3000)`, declared by an overload beside the released form's; `router` and
+  `impaired_wan` default to `None` in the implementation, and the call is checked at run time
+  to be one of the two forms (`ValueError` otherwise, before the injection). It waits until
+  `impaired_wan` is in `not_carrying` and another uplink is in `carrying`, an uplink in
+  `role_unknown` never ending the wait, and raises `TimeoutError` naming `impaired_wan`,
+  `deadline_ms` and the last `CarryingUplinks` read when the deadline passes first; nothing is
+  left to undo on any exit. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **operation** `testoperations.pairs:l3_rule_traffic_logging` —
+  `l3_rule_traffic_logging(rule: L3Rule) -> TrafficLogging | None`: `traffic_logging` when
+  filled; else `TrafficLogging.OFF` where `syslog_enabled` is `False`; else `None`, "the record
+  states only that the rule logs", never read as `ALL`. Removed with `L3Rule.syslog_enabled`.
+  Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **parameters** `testoperations.segmentation:build_deny_rule(traffic_logging, action)`,
+  `find_matching_deny(action)` — keyword-only; `action: RuleAction` takes `DENY` or `REJECT`
+  (`ALLOW` raises `ValueError`), omitted it is `DENY` and the call warns (a private sentinel of
+  `testoperations`); `find_matching_deny` returns the rule whose action equals it.
+  `traffic_logging: TrafficLogging | None = None`: the logging of the rule; `build_deny_rule`
+  fills both forms (`syslog_enabled` is `traffic_logging is not OFF`); `syslog_enabled` and
+  `traffic_logging` both given raise `ValueError`. After the period `traffic_logging` and
+  `action` are required. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **field and parameters** `testoperations.segmentation:SpokeCandidate.model` (read-only during
+  the period), the constructor keyword `model`, and `select_roles(source_model=)` — `model` is
+  the spoke's appliance model: during the period a read-only property returning the released
+  field `mx_model`. The constructor takes `model` or the released keyword `mx_model`, exactly
+  one (`ValueError` otherwise); `select_roles` takes `source_model`, in the released
+  parameter's position, or the released keyword `source_mx_model`, exactly one (`ValueError`
+  otherwise). A positional call is unchanged. Migration: pass `model=` and `source_model=` by
+  keyword, and read `.model`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Changed
 
@@ -1383,6 +2997,60 @@ their tags and PR history.
   plane spells it otherwise. Text only; no reader changes. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` assigns to its `feat:` PR ("Driver-facing rules
   and text"), no proposal item id; PR #112.
+- **operation** `testoperations.homing:verify_home` — the verdict is stated over the overlay's
+  site peers: `peers_reachable` is at least one site record, and every record that may be a
+  site reads reachable (at least one record of kind `VpnPeerKind.SITE`, and every record of
+  kind `SITE` or `UNKNOWN` reads `VpnPeerState.REACHABLE`); a `GATEWAY` record takes no part,
+  and an `UNKNOWN`-kind record never makes the verdict `True` and counts against it where it
+  does not read reachable. On a family whose driver reported tunnels to endpoints outside the
+  overlay among its peers, those tunnels no longer decide `peers_reachable`; no overlay still
+  reads `False`. `details.peer_states` holds the `SITE` records only: for each site name, the
+  state its records share, leaving out a name whose records differ, where it kept the state of
+  the name's last record; it never maps such a name to `VpnPeerState.UNKNOWN`. A record that
+  reads `VpnPeerState.UNKNOWN` counts as no state: it never counts as reachable and never as
+  unreachable, and makes `peers_reachable` `False`. `details.peers` keeps every record as read,
+  the kind included, and the released `details` dict follows `peer_states`, its keys
+  unchanged. The docstring states the operation's three checks and reads "Appliance-side"
+  where it named a product.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **docstrings** `testoperations.homing:set_subnet_advertised`, with the module docstring and
+  the helper behind `home_client` — they rest on "Read and write reach"
+  (`docs/archetypes/README.md`) where they rested on a configuration "replaced whole (the
+  `SiteToSiteVpn` contract)": `set_vpn_config` writes the fields `get_vpn_config` reports,
+  and a request lists every subnet the read reports and states each one's advertisement; the
+  write never creates or removes a subnet. `home_client` says
+  that re-homing to the same target updates the VLAN in place (`ApplianceVlans.set_vlan`),
+  where it said "replaces the VLAN". UM-P7's change is text only; the behaviour addendum P3
+  changes is under the entries below.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **operation** `testoperations.homing:home_client`, `realize` — on an appliance that is not
+  the target the advertisement is withdrawn before the VLAN is deleted, and withdrawal keeps
+  the subnet's entry with `advertise=False`. Migration: none.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **operation** `testoperations.homing:set_subnet_advertised` — advertising a subnet the read
+  does not report raises the driver's `NotSupportedError`, where the entry was appended.
+  Migration: define the subnet first.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **docstring** `testoperations.homing:set_subnet_advertised` — tells the caller to pass a
+  subnet, and a VLAN's subnet, in the standard spelling the reads report ("Reads back"): the
+  operations compare subnets as strings, so another spelling matches no reported entry
+  (advertising it passes a second entry for the driver to refuse, withdrawing it writes
+  nothing, and `verify_home` reads it as neither defined nor advertised). The behaviour is
+  unchanged. Migration: pass subnets in the standard spelling.
+  no proposal; PR #122.
+- **operation** `testoperations.sdwan:measure_failover_convergence` — without `uplinks=` it
+  raises the `NotSupportedError` of `Router.get_active_wan_interface` where several uplinks
+  carry traffic or the family publishes no role, where it took the driver's pick; with
+  `uplinks=` and `deadline_ms=` it waits on the reported role and raises `TimeoutError` at the
+  deadline; on the released form a `None` read ends the wait, so that form measures to the
+  first read in which `impaired_wan` is not the one carrying uplink. Migration: pass
+  `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
+  raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 #### Deprecated
 
@@ -1396,6 +3064,55 @@ their tags and PR history.
   the first release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M93;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testoperations.homing:HomeDetails.peer_states` — deprecated. Replacement: `peers`
+  (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes. During the
+  period the mapping holds the `VpnPeerKind.SITE` records only: for each site name, the state
+  its records share; a name whose records differ is left out of the mapping. Reading the field
+  never warns. Earliest removal: the first release 6 months after the release that deprecates
+  it.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testoperations.sdwan:measure_failover_convergence(router)` — deprecated.
+  Replacement: pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop
+  `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when
+  the released form goes. A call in the released form warns (`DeprecationWarning`, at the
+  caller's line), as the released `tcpdump(filters)` does; the new-form call never warns. No
+  type-checker marker. Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testoperations.segmentation:build_deny_rule(syslog_enabled)`, and the call with
+  neither logging keyword — deprecated; the default is now `None` (released `True`): given, it
+  warns and gives `TrafficLogging.ALL` for `True` and `OFF` for `False`; with neither keyword the
+  rule logs `ALL`, as the released default built, and the call warns. Replacement:
+  `traffic_logging`; at removal `traffic_logging` becomes required. A call in the released form
+  warns (`DeprecationWarning`, at the caller's line: "build_deny_rule(syslog_enabled) is
+  deprecated; pass traffic_logging", "build_deny_rule() without traffic_logging is deprecated;
+  pass traffic_logging"). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called
+  without `action` — deprecated. Replacement: `action` passed; required at removal. The call
+  without it builds and finds the released `DENY` rule and warns (`DeprecationWarning`, at the
+  caller's line: "build_deny_rule() without action is deprecated; pass action",
+  "find_matching_deny() without action is deprecated; pass action"). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **field** `testoperations.segmentation:SpokeCandidate.mx_model` — deprecated. Replacement:
+  `model`, the same position; at removal `model` is the field and `mx_model` goes. Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **parameter** `testoperations.segmentation:select_roles(source_mx_model=)` as a keyword —
+  deprecated. Replacement: `source_model`, the same position; at removal the keyword goes. A
+  call that passes it warns (`DeprecationWarning`, at the caller's line:
+  "select_roles(source_mx_model) is deprecated; pass source_model"). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
 
 #### Fixed
 
@@ -1417,6 +3134,56 @@ their tags and PR history.
   a signature.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M94; PR #66.
+- **docstrings** `testoperations.segmentation` (module, `SpokeCandidate`, `select_roles` and its
+  error message) and `testoperations.homing:verify_home` — neutral words in place of a vendor's
+  product and overlay names. Text only.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
+
+#### Consumer action
+
+- **field** `testoperations.homing:HomeDetails.peer_states` — a reader moves to `peers`, and a
+  test selects a peer's records by the complete key `(kind, name, uplink, remote_device,
+  remote_transport)`; a test that read `peer_states[name]` for a peer with several records
+  found the state of whichever record came last, and now finds the name absent where its
+  records differ, and absent where only `GATEWAY` or `UNKNOWN` records carry it; a test
+  comparing whole `HomeDetails` / `HomeVerification` records adds `peers`.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **operation** `testoperations.homing:verify_home` — a caller that meant every tunnel,
+  gateways included, reads `details.peers` and judges the records itself; `peers_reachable`
+  judges the site peers, and a record whose kind the driver cannot tell counts against it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
+- **operation** `testoperations.homing:set_subnet_advertised` — a caller that advertised a
+  subnet not yet local defines it first (the member that owns the local network), then
+  advertises it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
+- **operation** `testoperations.sdwan:measure_failover_convergence` — a test calls
+  `measure_failover_convergence(netem, impaired_wan=..., uplinks=..., deadline_ms=...)` by
+  keyword, without `router`; that call is unchanged at the removal. With several uplinks
+  carrying, the released call now raises and the test moves to the role read; on a family that
+  publishes no role neither form measures a switch (the role read lists every uplink in
+  `role_unknown`, so the wait reaches its deadline). A consumer that runs with warnings as
+  errors migrates the released call before it upgrades, or filters its `DeprecationWarning`
+  for the period (`filterwarnings`); the new-form call never warns.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P6; PR #122.
+- **operations** `testoperations.segmentation:build_deny_rule(syslog_enabled)`,
+  `find_matching_deny` — a caller of `build_deny_rule` passes `traffic_logging=` in place of
+  `syslog_enabled=` (the keyword's default is now `None`, released `True`; a call that omits
+  both still logs `ALL`); a caller of `build_deny_rule` or `find_matching_deny` passes `action=`,
+  `RuleAction.REJECT` for a rule set to answer the sender. A call in the released form warns; a
+  consumer that runs with warnings as errors migrates it before it upgrades, or filters its
+  `DeprecationWarning` for the period. A reader of `L3Rule.syslog_enabled` reads
+  `testoperations.pairs.l3_rule_traffic_logging` and treats its `None` as "logs, level not
+  stated". During the period a rule from `build_deny_rule` carries `traffic_logging`, so it does
+  not compare equal to a rule read from a driver that has not yet filled the field: a test
+  confirms the rule with `find_matching_deny`, not with `==` or `in`.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
+  caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
+  with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the
+  `DeprecationWarning` for the period; a consumer that reads `asdict` keys or calls
+  `dataclasses.replace` with the released field moves to `model` at the removal.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
 
 ## [0.13.0] — 2026-10-15
 

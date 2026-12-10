@@ -589,6 +589,22 @@ per-uplink `PathMetrics` — the split is by *what is measured*, not by shape.
   a windowed aggregate — the freshness trade belongs to the caller, and a
   hidden default would bake one test's window into the contract.
 
+**Update 2026-12-07:** the overlay tunnel quantity is now carried per session by
+`SiteToSiteVpn.get_vpn_session_metrics(timespan_s)`, one `VpnSessionMetrics` record per
+session on the key of the peer record (`name`, `uplink`, `remote_device`,
+`remote_transport`), each figure the device's own over the window and its span tagged
+(`figures_span`); `get_vpn_path_metrics` is deprecated, and during the period it is
+implemented only where the device itself publishes a figure per local uplink. Why: the
+per-uplink key is incomplete on the families whose sessions run per remote transport or
+per remote device, and the reference drivers of 8 of the 13 families that carried the read
+(5 SD-WAN appliance and 8 managed-router families) combined per-session or per-peer figures
+into the per-uplink one, which "Nothing derived" (`docs/archetypes/README.md`) forbids; "products report it as a windowed aggregate" holds
+only for the families that publish a per-uplink figure. The split from
+`Router.get_wan_path_metrics` stands, and `timespan_s` keeps its meaning
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P11). *Update, addendum P1 and P2:*
+the key is `(kind, name, uplink, remote_device, remote_transport)` and the read reports at
+one grain per family, a part the figures are not attributed to being `None`.
+
 ---
 
 ## 2026-08-17 — scan/fetch kept on `NmapScanner` / `HttpClient` (not folded into `PacketInjector`)
@@ -1008,3 +1024,16 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
 **Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).
 **Update 2026-12-05:** `WanStatus` gained `UNKNOWN` (a printed status word the driver does not recognise) and `reset_session` became a documented session reset only (proposal Design delta (2026-12-05), P20); the move itself is unchanged.
+
+---
+
+## 2026-12-07 — `TrafficShaping` uplink bandwidth: one member's two meanings become a limit pair and a declared-capacity pair
+
+**Signal:** proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1. `set_uplink_bandwidth` wrote a limit the device enforces on some reviewed families and the link's declared capacity, a figure the device schedules or steers against and which caps nothing, on others; one family took the uplink direction as a limit and the downlink as a reference figure. The read inherited the fold: a link whose capacity the device measures itself read as `BandwidthLimit(0, 0)`, "unlimited" (the 2026-12-04 cross-family meaning entry in `GAPS.md`).
+**Decision:** extend — `set_uplink_bandwidth` / `get_uplink_limits` keep one meaning, a limit the device enforces, and a new pair carries the declaration: `set_uplink_declared_capacity(uplink, capacity)` / `get_uplink_declared_capacities()`, over the new record `UplinkCapacity(down_kbps, up_kbps)`, `None` in a direction meaning the operator declared nothing for it. One device setting has one writer.
+**Rationale:**
+- A defaulted field on `BandwidthLimit` would give that record the two meanings the split separates, and a flag parameter on `set_uplink_bandwidth` would keep one member with two effects.
+- No new capability: `TrafficShaping` owns uplink bandwidth, and the SD-WAN appliance has families on both sides.
+- No managed-router family has a declared form the pair can write, so the pair is a documented per-method unsupported case on all eight families there (`docs/architecture/managed-router-protocol-design.md`, 2026-12-07), below that archetype's core threshold without a capability of its own; a rung-6 capability for one archetype's concern would split `TrafficShaping`.
+**Migration impact:** a driver whose setting is a declared capacity implements `set_uplink_declared_capacity` / `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair; every other driver adds the stub (`raise NotSupportedError("declared uplink capacity")`). A test that used the limit pair for a declaring family moves to the capacity pair. The signatures of the released pair are unchanged, so the narrowing is effective at once (CHANGELOG, *Breaking for driver authors*).
+**Update 2026-12-07:** before its first release the declared read returns `DeclaredCapacity(capacity, enforcement)`, the enforcement a `CapacityEnforcement` tag (`INFORMATIONAL`, `ENFORCED`, `UNSTATED`) fixed by the device per uplink (proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12). One reviewed family's declared figure also caps traffic, on the circuits whose QoS setting is on. The sentence "a family whose declaration is shown to cap traffic implements the limit pair on that setting" is replaced: a setting that is a declaration stays on the declared pair whether or not the device also enforces it, the limit pair keeps the settings that are only limits, and one device setting keeps one writer. `UplinkCapacity` no longer says it limits no traffic; the write keeps `UplinkCapacity`.

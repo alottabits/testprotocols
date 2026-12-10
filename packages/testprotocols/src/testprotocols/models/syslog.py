@@ -37,6 +37,12 @@ class SyslogServer:
 
     A family whose plane holds no port setting refuses a *port* other than the one it
     sends to per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    A destination is identified by *host* and *port* (the host an address by value or a name
+    without regard to case; ``docs/archetypes/README.md``, "Matched by key"): one host on two
+    ports is two destinations, and a family that holds one destination per host refuses the
+    second per value. The same host and port twice in a request is refused per value,
+    whatever *roles* say; other *roles* on a held host and port edit that entry.
     """
 
     host: str

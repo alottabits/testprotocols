@@ -13,7 +13,10 @@ from testprotocols.models.sdwan_appliance import UplinkState
 
 @dataclass
 class PathMetrics:
-    """Holds measured path quality metrics for a WAN link."""
+    """Holds measured path quality metrics for a WAN link.
+
+    *link_name* repeats the uplink name (``testprotocols.wan_uplinks``) the record is keyed by.
+    """
 
     latency_ms: float
     jitter_ms: float
@@ -35,6 +38,12 @@ class LinkStatus:
     :class:`~testprotocols.models.UplinkState`. Deprecated: ``""`` as "no address" in
     *ip_address*; the field becomes ``str | None``, and ``""`` means none until then.
     Removal not before the first release 6 months after the release that deprecates each.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     name: str
@@ -43,16 +52,23 @@ class LinkStatus:
 
 
 class RouteOrigin(StrEnum):
-    """How a route was learned. ``UNKNOWN`` is the back-compat default for callers that do
-    not classify the route.
+    """How a route was learned.
 
-    A member is admitted where families of at least two vendors, in at least two archetype
-    sets, print it, and it names a routing protocol or a route kind, not the source the
-    forwarding table took the route from. ``CONNECTED`` and ``LOCAL`` are route kinds (a
-    route to an attached subnet; a route to an address the device holds). ``AGGREGATE`` is
-    a route the device itself originates as the summary of more specific routes it holds,
-    whatever protocol then advertises it; a driver maps the printed origin its cited
-    reference describes that way.
+    The set is closed over the reviewed families: a member is admitted for every origin a
+    reviewed family prints, named for the protocol or the route kind, never for a vendor's
+    word, and never for the source the forwarding table took the route from. ``CONNECTED`` and
+    ``LOCAL`` are route kinds (a route to an attached subnet; a route to an address the device
+    holds). ``AGGREGATE`` is a route the device itself originates as the summary of more
+    specific routes it holds, whatever protocol then advertises it; a driver maps the printed
+    origin its cited reference describes that way. A driver maps each origin its family prints
+    to its member, with the cited word.
+
+    ``UNKNOWN`` means the origin is not known: the producer does not classify the route, or the
+    driver does not recognise the printed word (``docs/archetypes/README.md``, "Unrecognised
+    word"). It is never the name for an origin a reviewed family prints: that origin is a
+    member of its own. A word the driver's family documents and the enum does not yet name is
+    the gap the admission rule closes: it is read ``UNKNOWN`` only until its member lands, listed
+    with the driver as a check.
     """
 
     UNKNOWN = "unknown"
@@ -64,6 +80,17 @@ class RouteOrigin(StrEnum):
     ISIS = "isis"
     RIP = "rip"
     AGGREGATE = "aggregate"
+    EIGRP = "eigrp"  # learned by EIGRP (RFC 7868)
+    KERNEL = "kernel"  # held by the operating system's kernel outside the routing processes
+    SUBSCRIBER = "subscriber"  # installed for an access session the device terminates
+    DHCP = "dhcp"  # installed from a DHCP lease the device holds
+    PPP = "ppp"  # installed by a PPP session (its peer or its default route)
+    VPN = "vpn"  # installed by a VPN tunnel's negotiation
+    CELLULAR = "cellular"  # installed by a cellular modem's data session
+    OMP = "omp"  # learned by OMP, an SD-WAN overlay's route distribution protocol
+    NHRP = "nhrp"  # installed by NHRP resolution (RFC 2332)
+    ODR = "odr"  # learned by on-demand routing from a stub neighbour's discovery protocol
+    LISP = "lisp"  # installed by the Locator/ID Separation Protocol (RFC 9300)
 
 
 @dataclass(frozen=True)
@@ -120,7 +147,13 @@ class RouteEntry:
 
 @dataclass
 class SLAPolicy:
-    """Holds SLA thresholds for latency, jitter, and packet loss."""
+    """Holds SLA thresholds for latency, jitter, and packet loss.
+
+    *name* is the key, one policy per name (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"): ``SdwanPolicyManager.configure_sla_policy``
+    creates the policy ``policy.name`` or updates it in place, and
+    ``UplinkSelectionRule.performance_class`` pairs by this key.
+    """
 
     name: str
     max_latency_ms: float = 150.0
@@ -148,6 +181,12 @@ class LinkHealthReport:
     uplink's up state (which families do so is a stated gap in the SD-WAN appliance design's
     verification record). Removal not before the first release 6 months after the release
     that deprecates it.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     state: UplinkState | str

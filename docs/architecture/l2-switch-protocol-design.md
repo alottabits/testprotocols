@@ -911,3 +911,71 @@ the plane assigns the group id and the free name is dropped, a stated loss; and 
 whose plane holds no description for a group, refuses a name outside its identifier form per
 value; a voice VLAN on a non-access port is refused per value on two columns and written as
 given on three, where whether the plane applies it there is not established.
+
+**2026-12-07 — `switch_qos`: a required rule scope, and trust mode alone.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P5; its
+`feat:` PR) changes the `switch_qos` record above; the record stands as it was verified.
+The caller names where the classification rules take effect: `SwitchQos.set_rules(rules,
+ports)` replaces the rule list and its scope together, `ports` being `PortScope.ALL` (every
+port of this switch) or the ports named, and the new `get_rule_ports()` reads the scope back
+(`PortScope.ALL`, the ports, or `[]` when no rules are held), so that `set_rules(get_rules(),
+get_rule_ports())` is always a call the member accepts. An empty port list with rules is a
+`ValueError` and an unknown port a `KeyError`, both before any write. During the deprecation
+period a call without `ports` still acts as `PortScope.ALL`, warned by the driver. A family
+that attaches the rules switch-wide only refuses a port list per value; a family that cannot
+make the rules take effect refuses the member; where the family documents an atomic replace,
+the driver uses it. `set_trust_mode` now changes only the trust mode of the port: the rules'
+attachment does not follow it, which ends the tie to the trust mode some drivers made. A
+family whose rules live in a shared object of several switches follows "Shared-object scope"
+(`docs/archetypes/README.md`) as it stands: it accepts `PortScope.ALL`, states the
+network-wide reach in a `lossy:` line, and refuses a port list per value where it cannot
+narrow the rules to ports; the maintainer schedules a separate review of that rule against
+question 12 (`GAPS.md`, 2026-12-04 cross-family meaning entry). Where the record above
+grades `SwitchQos.set_rules` ◐ because the rules are held unbound, the driver now binds the
+rules to the scope or refuses the member (the item's Affected).
+
+**2026-12-07 — the aggregation group's key, and writes that read back.** The addendum to the
+unambiguous-members proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7 and
+P11; the same `feat:` PR) changes these records; the record above and its deltas stand as
+written. P7: the aggregation group is keyed by the device's own identifier, the new keyword field
+`LinkAggregationGroup.group_id` (a group number, or the aggregate interface's name, as the
+family writes it), which the read fills on every record; during the deprecation period `name`
+keeps its released reading as the group's selector, the family's identifier or the group's
+description as each column's released driver read it, and the driver's docstring states which.
+`LinkAggregation.remove_group` keeps its positional `name` for the period and takes the keyword
+`group_id`, exactly one given; at removal it takes `group_id` only, keyword-only, and `name` is
+the group's description. On a write a given `group_id` selects the group: it is updated in
+place, or created under that identifier where the family lets the caller choose identifiers;
+where the plane assigns identifiers, an identifier no group holds is refused per value. With
+`group_id` `None` and `name` a description where the caller chooses identifiers, the write is
+refused per value asking for `group_id` (a driver never chooses a number). The 0.14.0 sentences on free names and identifier forms, which the 2026-12-03 delta's
+`LinkAggregationGroup.name` line records, are replaced by these. `SwitchQos.set_rules` states its
+rule key, the selection as `testoperations.pairs.qos_rule_classifier` reads it (and the `match`
+text where that reads `None`); a device holding two rules of one key refuses every write of the
+list, and a request holding two is refused per value ("Matched by key",
+`docs/archetypes/README.md`). P11: a write sets only what its read reports back ("Reads back"):
+a rule name the plane does not store reads `""` and a non-empty one is refused per value, where
+the name was dropped with a stated loss; after the period of `name`'s released reading, a
+column whose groups hold no description reads `name` `""` and refuses a non-empty one, where the
+group was created under the assigned id with the name's loss stated; and
+`FirstHopSecurity.set_dhcp_snooping` / `set_dai` refuse `GLOBAL` per value where the plane has
+no switch-wide form, where the driver applied it to every VLAN with a stated loss.
+`RuleAction.REJECT` is added, the access-list rule itself set to answer the sender, and `DENY`
+narrows to a rule not so set at the end of its period; a column whose rules have one discarding
+action and no option to answer refuses `REJECT` per value, and an interface's unreachables
+setting stays outside the record.
+
+**2026-12-09 — a VLAN still named, and the server keys.** The `feat:` PR of the
+unambiguous-members proposals (PR #122) adds these sentences, which no proposal item records,
+by the maintainer's decisions of 2026-12-08; the record
+above and its deltas stand as written. `SwitchVlans.delete_vlan`: a VLAN that a port (as its
+access VLAN, its native VLAN, or in an allowed list that states it), a routed interface of the
+VLAN or a binding on the VLAN still names is not deleted; the delete is refused per value, naming
+the VLAN and the first such referrer, from the driver's own read before any write, and a trunk
+with no allowed list names no VLAN. `NtpServer` is identified by `host`, and `SyslogServer` by
+`host` and `port`, the host an address compared by value or a name compared without regard to
+case (`docs/archetypes/README.md`, "Matched by key"): one host twice in an NTP request, or one
+host and port twice in a syslog request, is refused per value; one host on two ports is two
+syslog destinations, and a column that holds one destination per host refuses the second per
+value. Another `prefer` on a held NTP host, or other `roles` on a held syslog host and port,
+edits that entry.

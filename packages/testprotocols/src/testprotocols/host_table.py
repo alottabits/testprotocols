@@ -27,8 +27,12 @@ class HostTable(Protocol):
         """Return every host the gateway knows.
 
         ``LanHost.mac`` is the canonical lowercase colon-separated form, canonicalised by the
-        driver. ``attachment`` is ``None`` where the family does not publish how the host
-        attaches or the medium is outside the closed ``HostAttachment`` set.
+        driver. ``attachment`` is ``None`` where the gateway does not state how this host attaches
+        (a family that publishes the medium for some hosts and leaves it empty for this one reads
+        ``None`` for this one; a family that publishes no medium reads ``None`` for every host),
+        ``HostAttachment.UNKNOWN`` for a medium word the driver does not recognise, and
+        ``HostAttachment.OTHER`` where the gateway states that the host is on a medium outside
+        its own list; the three never overlap.
         """
         ...
 

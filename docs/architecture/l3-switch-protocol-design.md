@@ -934,3 +934,61 @@ two, where whether the plane applies it there is not established. The 2026-10-23
 `LinkHealthReport.loss_percent` entry this record updated is closed (`GAPS.md`,
 "Implemented", 2026-12-03); its closure names the `RedundancyGroup.virtual_ip` sentinel the
 update recorded.
+
+**2026-12-07 — a member for every printed origin.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P9; its `feat:` PR) supersedes the
+findings line "`RouteOrigin` seeds five protocols: IS-IS, RIP and other printed protocols
+read `UNKNOWN`" above, whose IS-IS and RIP the 2026-12-03 delta already records as read.
+`RouteOrigin` admits a member for every origin a reviewed family prints, named for the
+protocol or the route kind, never for a vendor's word; the two-vendor admission rule of the
+harmonisation proposal goes. Seven members are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`,
+`DHCP`, `PPP`, `VPN`, `CELLULAR`), and `UNKNOWN` means only that the origin is not known: the
+producer does not classify the route, or the driver does not recognise the printed word. A
+column maps each origin its family prints to its member, with the cited word; the
+reference drivers record each column's printed origin list as a device check of the
+proposal, and an origin found with no member gets one under the same rule. The inherited L2
+layer's `switch_qos` changes with the L2 document's delta of the same day (P5), and the
+paired writes of both layers are written under "Read and write reach" (P7,
+`docs/archetypes/README.md`).
+
+**2026-12-07 — the redundancy group's key, four more origins, and writes that read back.** The
+addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7, P9 and P11; the same `feat:`
+PR) changes these records; the record above and its deltas stand as written. P7: a redundancy
+group is identified by `(interface, group_id)`, the parts `RedundancyGroup` already carries,
+since a VRRP group id is scoped to its LAN (RFC 5798) and one switch holds group 1 on several
+interfaces as a matter of course. `GatewayRedundancy.get_group(group_id, interface)` gains the
+trailing parameter, omissible for the deprecation period (the released form, selecting by id
+alone, refusing per value where two interfaces hold the id) and required at removal;
+`get_group_status`, new in 0.14.0, takes the full key now; `set_group(group)` writes the group
+`(group.interface, group.group_id)` and leaves a group of that id on another interface alone.
+*interface* `None` states "the group holds no interface" (the warm-spare column), never
+"omitted". The inherited layer's aggregation group, rule keys and "Reads back" refusals change
+with the L2 document's delta of the same day, the `GLOBAL` mapping with a stated loss recorded
+in the 2026-12-03 delta above among them: `GLOBAL` is now refused per value where the plane has
+no switch-wide form. P9: `RouteOrigin` gains `OMP` (an SD-WAN overlay's route distribution
+protocol), `NHRP`, `ODR` (on-demand routing) and `LISP`, a member for each origin the item's
+evidence records printed, beside the seven of the delta above. From the reference corpus the
+drivers of one appliance family map `OMP` and of one router family `NHRP`, `ODR` and `LISP`; no
+switch column is recorded printing them, and the columns' route-table origin words stay a device
+check (an origin found with no member reads
+`UNKNOWN` until a later proposal names it). P11: `RuleAction.REJECT` reaches the routed
+access-list rules (`SwitchAclRule`) as the L2 delta states.
+
+**2026-12-09 — the routed interface's subnet is a prefix.** The `feat:` PR of the
+unambiguous-members proposals (PR #122), by the maintainer's decision of 2026-12-08, states the
+form of `RoutedInterface.subnet`, which this record
+leaves unstated (the managed-router design recorded it as a dotted mask on its eight families)
+and no proposal item records; the record and its deltas stand as written.
+`subnet` is the network the interface address lies in, as a prefix (`192.0.2.0/24`;
+`192.0.2.1/32` for a host address), read in the standard spelling in every family
+(`docs/archetypes/README.md`, "Reads back"); `RoutedInterfaces.set_interface` accepts any valid
+spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone, a prefix with host
+bits set and an `ip_address` that does not lie in `subnet` are caller errors in every family; a
+family or interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value. The
+stated form takes effect in this release without a deprecation period, by the maintainer's
+decision of 2026-12-10, since two forms could not coexist with one meaning; this is a
+maintainer departure outside the no-period exception
+(`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+2026-12-10). The inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of
+`NtpServer` and `SyslogServer`, change with the L2 document's delta of the same day.

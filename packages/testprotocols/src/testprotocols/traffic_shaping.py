@@ -1,17 +1,21 @@
 """Traffic-shaping template — managed SD-WAN appliance.
 
 Defines the abstract contract for an appliance's bandwidth and QoS shaping:
-per-uplink bandwidth caps, a global per-client cap, and an ordered set of
-shaping rules that match a traffic class and limit / DSCP-mark / prioritize it.
+per-uplink bandwidth caps, the capacity the operator declared for an uplink, a
+global per-client cap, and an ordered set of shaping rules that match a traffic
+class and limit / DSCP-mark / prioritize it.
 
-In scope: uplink bandwidth, global per-client bandwidth, and the shaping-rule
-list (which also carries DSCP marking).
+In scope: uplink bandwidth limits, the uplink's declared capacity, global
+per-client bandwidth, and the shaping-rule list (which also carries DSCP
+marking).
 
-Support note: per-uplink caps, shaping rules, and DSCP marking are universal
-across reviewed appliance families; the **global per-client cap is not** —
-several families expose no per-client/per-host primitive, and their drivers
-raise unsupported-capability on the per-client methods (a coverage gap, not
-a contract leak).
+Support note: shaping rules and DSCP marking are universal across reviewed
+appliance families; the per-uplink limit and the declared capacity are not —
+a family whose uplink setting is only a declared capacity refuses the limit
+pair, and a family with no declared capacity refuses the declared pair; nor is
+the **global per-client cap** — several families expose no per-client/per-host
+primitive, and their drivers raise unsupported-capability on the per-client
+methods (a coverage gap, not a contract leak).
 
 Out of scope: SD-WAN path selection / SLA steering (see ``sdwan_policy_manager``),
 firewall rules (see ``l3_firewall`` / ``l7_firewall``), and link impairment
@@ -24,7 +28,12 @@ from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
 from testprotocols.models.router import ClassCounters
-from testprotocols.models.sdwan_appliance import BandwidthLimit, ShapingRule
+from testprotocols.models.sdwan_appliance import (
+    BandwidthLimit,
+    DeclaredCapacity,
+    ShapingRule,
+    UplinkCapacity,
+)
 
 
 @runtime_checkable
@@ -32,11 +41,28 @@ class TrafficShaping(Protocol):
     """Abstract contract for an appliance's bandwidth / QoS shaping."""
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
-        """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*.
+        """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*: a limit the device
+        enforces on the uplink's traffic (a shaper or policer caps it). *uplink* is the uplink
+        name (``testprotocols.wan_uplinks``).
 
         *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before
         any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
-        driver removes that direction's limit and never writes a zero rate.
+        driver removes that direction's limit and never writes a zero rate. An *uplink* the
+        device does not hold raises ``KeyError``, from the driver's own read before any write.
+
+        The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
+        the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
+        also shapes to it; ``get_uplink_limits`` does not report a declaration the declared read
+        tags ``ENFORCED``. A family whose uplink setting is only a declared capacity refuses
+        both members whole (``NotSupportedError``). A family that enforces a limit in one
+        direction and not in the other refuses per value a non-zero limit in the direction it
+        cannot enforce; ``0`` stays "no limit in that direction". A setting that is a
+        declaration stays on the declared pair whether or not the device also enforces it; the
+        limit pair keeps the settings that are only limits; one device setting has one writer,
+        and a family with two separate settings implements both pairs. A family whose enforced
+        limit is also its
+        load-balancing weight states in a ``lossy:`` line that this write also moves the uplink's
+        share of load-balanced traffic.
 
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
@@ -49,8 +75,66 @@ class TrafficShaping(Protocol):
         ...
 
     def get_uplink_limits(self) -> dict[str, BandwidthLimit]:
-        """Return ``{uplink: BandwidthLimit}`` for every uplink; an uplink without a limit reads
-        ``BandwidthLimit(0, 0)`` (unlimited)."""
+        """Return ``{uplink: BandwidthLimit}`` for every uplink: a limit the device enforces on
+        the uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``).
+
+        An uplink without a limit reads ``BandwidthLimit(0, 0)`` (unlimited); ``(0, 0)`` is never
+        a measured or a declared capacity (a declared capacity is read by
+        ``get_uplink_declared_capacities``). A family whose uplink setting is only a declared
+        capacity refuses the member (``NotSupportedError``), as it refuses
+        ``set_uplink_bandwidth``.
+        """
+        ...
+
+    def set_uplink_declared_capacity(self, uplink: str, capacity: UplinkCapacity) -> None:
+        """Declare the capacity of the named WAN *uplink*: the figure the operator entered, which
+        the device schedules or steers against; whether it also caps traffic is the declared
+        read's tag (``UplinkCapacity``; ``DeclaredCapacity.enforcement``). *uplink* is the
+        uplink name (``testprotocols.wan_uplinks``).
+
+        A value given is positive: zero or a negative value is a caller error (``ValueError``),
+        raised before any device I/O. An *uplink* the device does not hold raises ``KeyError``,
+        from the driver's own read before any write. ``None`` in a direction has one meaning, in
+        the write and in the read: the operator declared nothing for that direction. *capacity*
+        declares the capacity of *uplink*; a record with both directions ``None`` removes the
+        declaration, which leaves the link in the family's automatic mode. What the device uses
+        where nothing is declared is not this pair's business.
+
+        A family that can only declare both directions together refuses per value a record with
+        one direction ``None``; a family with no automatic mode refuses per value the record with
+        both ``None``. A record with one direction declared and the other ``None`` is refused per
+        value by every family until a device shows the family accepts it; the driver then
+        follows the device.
+
+        A write to an uplink the read tags ``ENFORCED`` also caps its traffic: a test reads the
+        tag first. A setting that is a declaration stays on the declared pair whether or not the
+        device also enforces it; the limit pair keeps the settings that are only limits; one
+        device setting has one writer, and a family with two separate settings implements both
+        pairs. A family with no declared capacity refuses this pair (``NotSupportedError``).
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found declaration on *uplink* where the family commits atomically, otherwise
+        the steps applied before the rejection.
+        """
+        ...
+
+    def get_uplink_declared_capacities(self) -> dict[str, DeclaredCapacity]:
+        """Return ``{uplink: DeclaredCapacity}``: the capacity the operator declared for each
+        uplink, with whether the device also caps traffic to it
+        (``DeclaredCapacity.enforcement``). Keyed by the uplink name
+        (``testprotocols.wan_uplinks``).
+
+        The tag is the family's documented behaviour, per uplink where the family sets it per
+        uplink, and the driver's docstring cites the source (``CapacityEnforcement``); where no
+        source states it, it reads ``UNSTATED``. ``set(get())`` writes ``capacity``: the paired
+        write takes the record's *capacity* only.
+
+        The read lists every uplink and always returns a record: a link whose capacity the device
+        measures itself reads both directions ``None``. ``None`` in a direction means the operator
+        declared nothing for it. What the device uses where nothing is declared is not this
+        pair's business. A family with no declared capacity refuses the member
+        (``NotSupportedError``).
+        """
         ...
 
     @deprecated(
@@ -60,7 +144,8 @@ class TrafficShaping(Protocol):
     )
     def get_uplink_bandwidth(self) -> dict[str, tuple[int, int]]:
         """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink: the fields of
-        ``get_uplink_limits()``.
+        ``get_uplink_limits()``, enforced limits only; it refuses where that member refuses.
+        Keyed by the uplink name (``testprotocols.wan_uplinks``).
 
         Deprecated: use :meth:`get_uplink_limits`. Removal not before the first release 6 months
         after the release that deprecates it.
@@ -100,6 +185,10 @@ class TrafficShaping(Protocol):
     def set_shaping_rules(self, rules: list[ShapingRule]) -> None:
         """Replace the ordered shaping-rule list with *rules*.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Each rule's traffic class is its *match* when filled, else its released
         *match_type* / *value*; a match kind the product cannot classify on is refused per
         value, before any change.
@@ -107,6 +196,20 @@ class TrafficShaping(Protocol):
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
         downlink limit, and a downlink limit beside a held rule limit.
+
+        Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
+        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
+        *Identity*), never by position or by a label, and no selector is resolved by a pick
+        ("Nothing picked"): two entries of one request that share a label are accepted where the
+        family holds the name as a label; where the family's device keys the entry by that name (it
+        refuses a second entry of one name), a request holding two entries of one name is refused
+        per value (``NotSupportedError``, naming the name), nothing sent.
+
+        Where the device holds two entries of one key, the read reports both, and every write of the
+        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
+        list cannot be written through this member until the device holds one entry per key. A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the key), before any write. This is not a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found shaping-rule list where the family commits atomically, otherwise the
@@ -119,7 +222,9 @@ class TrafficShaping(Protocol):
         ...
 
     def get_class_counters(self, uplink: str) -> list[ClassCounters]:
-        """Return the per-class counters on the named WAN *uplink*.
+        """Return the per-class counters on the named WAN *uplink*, the uplink name
+        (``testprotocols.wan_uplinks``). Raises ``KeyError`` for an uplink the device does not
+        hold.
 
         One record per class and direction the family counts; the family's default class is
         not reported. A counter the family does not publish is ``None``; a record that is mostly

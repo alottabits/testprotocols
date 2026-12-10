@@ -181,6 +181,16 @@ class QosTrustMode(StrEnum):
     UNTRUSTED = "untrusted"
 
 
+class PortScope(StrEnum):
+    """Where the QoS classification rules take effect, when not a list of ports
+    (``SwitchQos.set_rules``, ``SwitchQos.get_rule_ports``).
+
+    ``ALL`` is every port of this switch.
+    """
+
+    ALL = "all"
+
+
 class FhsTrustState(StrEnum):
     """First-hop-security trust level assigned to a port."""
 
@@ -244,19 +254,43 @@ class StpPortConfig:
 class LinkAggregationGroup:
     """A link-aggregation group (LAG) by member ports + mode.
 
-    *name* is a free name, kept as the group's description: a write addresses the group that
-    carries it, else creates one, the driver choosing its number where the plane numbers
-    groups. A name in the family's identifier form (a group number, an aggregate interface's
-    name) is also accepted where the family has one. Two exceptions. A family whose groups
-    hold no description, and whose identifier the caller chooses, refuses a name outside its
-    identifier form per value. A family whose plane assigns the group id and holds no name
-    creates the group under the assigned id and states the loss of the name. A test that
-    must hold across families passes a free name and allows for the two exceptions.
+    *group_id* is the device's own identifier of the group, as the family writes it (a group
+    number, or the aggregate interface's name); the read fills it on every record. A group is
+    identified by *group_id* (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key").
+
+    During the period *name* keeps its released reading, the group's selector, as each family's
+    released driver read it: the family's group identifier, or the group's description where
+    that driver selected by description; the driver's docstring states which, with its source,
+    and the read fills *name* the same way. On a write, a given *group_id* selects the group: it
+    is updated in place, or created under that identifier where the family lets the caller
+    choose identifiers; where the plane assigns them, an identifier no group holds is refused
+    per value. Beside a given *group_id*, *name* is written by its reading: where it is the
+    identifier, a *name* other than *group_id* is refused per value; where it is the
+    description, it is written as the description. *group_id* ``None`` is the released form:
+    *name* selects, the one group it names is updated, two answering is refused per value, and
+    otherwise a group is created, under *name* where *name* is the identifier and the caller
+    chooses identifiers, under the identifier the plane assigns where the plane assigns them,
+    and refused per value asking for *group_id* where *name* is a description and the caller
+    chooses identifiers (a driver never chooses a number).
+
+    After the period *name* is the group's description only (``""`` where the group holds
+    none), *group_id* selects, and ``None`` creates a group only where the plane assigns
+    identifiers and is refused per value elsewhere. After the period of *name*'s released
+    reading, a family whose groups hold no description reads *name* ``""`` and refuses a
+    non-empty one per value (``docs/archetypes/README.md``, "Reads back").
+
+    Deprecated: *name* as the group's selector; *group_id* selects; at removal *name* is the
+    group's description only. Deprecated: *group_id* ``None`` on a write as "the group *name*
+    selects"; pass a named *group_id*; at removal ``None`` only creates a group where the plane
+    assigns identifiers. Removal not before the first release 6 months after the release that
+    deprecates it.
     """
 
-    name: str
+    name: str  # the period: the released selector; after it: the description
     member_ports: list[str]
     mode: AggregationMode = AggregationMode.LACP
+    group_id: str | None = field(default=None, kw_only=True)  # the device's identifier
 
 
 @dataclass
@@ -320,6 +354,12 @@ class SwitchAclRule:
     narrow to ``str | None``, with ``None`` meaning any address, and ``"any"`` means any
     address until then. Removal not before the first release 6 months after the release
     that deprecates it.
+
+    *action* is ``RuleAction``: an interface's unreachables setting is outside the record, as on the
+    firewall rules. Deprecated: ``RuleAction.DENY`` in its released meaning in *action* (the rule
+    blocks, whether or not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set
+    to answer, as ``RuleAction`` states the period. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     action: RuleAction
@@ -408,9 +448,20 @@ class QosRule:
 
     The driver maps the selection to its product's QoS classifier; ``dscp`` and
     ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
-    per value (``docs/archetypes/README.md``, "Per-value refusal"). Where the plane
-    stores no rule name, a written *name* is dropped, the driver states the loss, and
-    the read names each rule by its position.
+    per value (``docs/archetypes/README.md``, "Per-value refusal").
+
+    Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads it; where that
+    reads ``None`` (every frame, or a selection a classifier cannot express), the ``match`` text is
+    a key part as well (``None`` read as ``""``), so an every-frame rule and an inexpressible
+    selection are two keys. Where a field has a text and a typed form, the key compares the value
+    the ``testoperations.pairs`` reader gives, never the raw fields (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Its position is its
+    place in the evaluation order and not part of its key, so a write pairs requested entries with
+    held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
+    and two rules may share it.
+
+    Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
+    non-empty *name* per value.
     """
 
     name: str
@@ -440,7 +491,11 @@ class FhsBinding:
 class NtpServer:
     """An NTP server destination. A family that cannot mark a preferred server refuses
     ``prefer=True`` per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
-    never dropped."""
+    never dropped.
+
+    A server is identified by *host* (an address by value, a name without regard to case;
+    ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is refused
+    per value, whatever *prefer* says; another *prefer* on a held host edits that entry."""
 
     host: str
     prefer: bool = False

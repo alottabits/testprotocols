@@ -155,6 +155,33 @@ The design records behind the current rows are in
 | `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and `tx_discards` (`0`: no counter of that kind) | `int \| None`, default `None`; `None` no counter of that kind (announced) | field | next release | next release + 6 months |
 | `OspfConfig.router_id` (`""`: the device chooses or publishes none) | `str \| None`, `None` the device chooses or publishes none (announced) | field | next release | next release + 6 months |
 | `EventLogEntry.hostname` (`""`: the log line carries no host) | `str \| None`, `None` the log line carries no host; never the device's own name (announced) | field | next release | next release + 6 months |
+| `UplinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP` with `carrying_traffic=False` | field | next release | next release + 6 months |
+| `LinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
+| `LinkHealthReport.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
+| `testprotocols.router:Router.get_link_health(wan_label)` | `uplink`; at removal `uplink` becomes required and `wan_label` goes | parameter | next release | next release + 6 months |
+| `UplinkSelectionSettings.default_uplink` (`""`: no primary) | `str \| None`, `None` no primary (announced) | field | next release | next release + 6 months |
+| `SdwanPolicyManager.get_default_uplink` return `str` (`""`: no primary) | `str \| None` (announced narrowing) | member | next release | next release + 6 months |
+| `testprotocols.switch_qos:SwitchQos.set_rules` without `ports` (the default `None`) | `ports` required, `PortScope \| list[str]` (narrows; at removal the default goes) | parameter | next release | next release + 6 months |
+| `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` | `get_vpn_session_metrics` (at the family's grain, on the peer record's key; the caller selects by key) | member | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:VpnSubnet.advertise` default `True` | `advertise` passed; at removal the field is required | field | next release | next release + 6 months |
+| `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions(rules)` with `FlowMatch` entries | `VpnExclusion` (narrows to `Sequence[VpnExclusion]`) | parameter | next release | next release + 6 months |
+| `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form="legacy")` as the default | `form="current"`; the default flips at the end of the period, and the selector's own row is added then, for its removal after a second period | parameter | next release | next release + 6 months |
+| `testprotocols.router:Router.get_active_wan_interface` | `WanUplinks.get_uplinks` and `UplinkStatus.carrying_traffic`, read through `testoperations.sdwan.carrying_uplinks`; the removal also waits on a role read for the Linux SD-WAN router twin (Out of scope) | member | next release | next release + 6 months |
+| `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy` | none, as for `apply_policy`: a rule is removed by writing `set_uplink_selection` without it, an SLA policy by `remove_sla_policy` | member | next release | next release + 6 months |
+| `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`, `bring_wan_up(label)` | `uplink`; at removal `uplink` becomes required and `label` goes | parameter | next release | next release + 6 months |
+| `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without `interface` | `interface`, the group's interface or `None` for a group that holds none; at removal `interface` becomes required | parameter | next release | next release + 6 months |
+| `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` | `group_id=`; at removal `name` goes and `group_id` is keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning | parameter | next release | next release + 6 months |
+| `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector | `group_id` selects; at removal `name` is the group's description only | field | next release | next release + 6 months |
+| `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as "the group `name` selects" | a named `group_id`; at removal `None` only creates a group where the plane assigns identifiers | field | next release | next release + 6 months |
+| `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of record | `remove_registration`; at removal `endpoint` names a user only | parameter | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L3Rule.syslog_enabled` | `traffic_logging`; read through `testoperations.pairs.l3_rule_traffic_logging` | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L3Rule.action`: `RuleAction.DENY` in its released meaning | `DENY` for a discard, `REJECT` for a rule set to answer | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:L7Rule.action`: `RuleAction.DENY` in its released meaning | as `L3Rule.action` | field | next release | next release + 6 months |
+| `testprotocols.models.switch:SwitchAclRule.action`: `RuleAction.DENY` in its released meaning | as `L3Rule.action` | field | next release | next release + 6 months |
+| `testprotocols.models.sdwan_appliance:MalwareConfig.mode`: `MalwareMode.ENABLED` in its released meaning | `ENABLED` for blocking, `DETECTION` for detect-only | field | next release | next release + 6 months |
+| `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with `ENABLED` in its released meaning | as `MalwareConfig.mode` | parameter | next release | next release + 6 months |
+| `testprotocols.content_filtering:ContentFiltering.set_url_rules` | `set_url_patterns` | member | next release | next release + 6 months |
+| `testprotocols.content_filtering:ContentFiltering.read_url_rules` | `get_url_patterns` | member | next release | next release + 6 months |
 
 **testoperations**
 
@@ -167,3 +194,9 @@ The design records behind the current rows are in
 | reading `IperfSession`, `HomeVerification` or `FlowPair` as the released dict (indexing, `get`, `in`, `len`, `keys`, `items`, `values`, iteration, `==` a dict, `as_dict()`) | the record's fields; the mapping access is removed | member | 0.13.0 | 2027-04-15 |
 | `testoperations.pcap_capture:tcpdump(filters)` as a BPF `str` | `capture_filter` (`CaptureFilter`); at removal `filters` goes | parameter | next release | next release + 6 months |
 | `testoperations.pcap_capture:read_tcpdump(opts)` as decoder arguments | `display_filter`, `fields`; at removal `opts` goes | parameter | next release | next release + 6 months |
+| `testoperations.homing:HomeDetails.peer_states` | `peers` (every record `get_vpn_peers` returned, as read); at removal `peer_states` goes | field | next release | next release + 6 months |
+| `testoperations.sdwan:measure_failover_convergence(router)` | pass `impaired_wan=`, `uplinks=` and `deadline_ms=` by keyword and drop `router`; that call is unchanged at the removal of `Router.get_active_wan_interface`, when the released form goes | parameter | next release | next release + 6 months |
+| `testoperations.segmentation:build_deny_rule(syslog_enabled)`, and the call with neither logging keyword | `traffic_logging`; at removal `traffic_logging` becomes required | parameter | next release | next release + 6 months |
+| `testoperations.segmentation:build_deny_rule`, `find_matching_deny` called without `action` | `action` passed; required at removal | parameter | next release | next release + 6 months |
+| `testoperations.segmentation:SpokeCandidate.mx_model` (the field and its constructor keyword: docstring and type-checker marker, no run-time warning) | `model`, the same position; at removal `model` is the field and `mx_model` goes | field | next release | next release + 6 months |
+| `testoperations.segmentation:select_roles(source_mx_model=)` as a keyword | `source_model`, the same position; at removal the keyword goes | parameter | next release | next release + 6 months |

@@ -18,32 +18,71 @@ class GatewayRedundancy(Protocol):
     A group that holds several virtual addresses reads back (``list_groups``,
     ``get_group``) with its first one in *virtual_ip*: the primary address, where the
     family names one.
+
+    A group is identified by ``(interface, group_id)`` (``docs/proposals/README.md``,
+    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"): a group id is
+    scoped to its interface, so one device may hold the same id on several interfaces, each
+    another group. No member resolves a selector two groups answer to by a pick ("Nothing
+    picked").
     """
 
     def list_groups(self) -> list[RedundancyGroup]:
         """Return every redundancy group."""
         ...
 
-    def get_group(self, group_id: int) -> RedundancyGroup:
-        """Return the redundancy group *group_id*. Raises KeyError if absent."""
-        ...
+    def get_group(self, group_id: int, interface: str | None = ...) -> RedundancyGroup:
+        """Return the redundancy group ``(interface, group_id)``. Raises ``KeyError`` where none
+        answers.
 
-    def set_group(self, group: RedundancyGroup) -> None:
-        """Create or replace the redundancy group ``group.group_id``.
+        A group is identified by ``(interface, group_id)``, the parts ``RedundancyGroup``
+        already carries; the same id on another interface is another group. *interface*
+        ``None`` states "the group holds no interface" (a pair of appliances), the meaning
+        ``RedundancyGroup.interface`` ``None`` takes at the end of that field's announced
+        narrowing (``""`` until then, which a driver reads alike); it never means "omitted".
 
-        A write rejected at any step raises naming the step; the driver puts nothing back. The state
-        is then the as-found group ``group.group_id`` (absent if it was absent) where the family
-        commits atomically, otherwise the steps applied before the rejection.
+        During the period *interface* may be omitted: the protocol declares a default
+        (``...``) and holds no sentinel object (rule C1 of
+        ``docs/architecture/precise-types-design.md``), and each implementer detects the
+        omission with a private sentinel default of its own. Omitted, ``get_group`` is the
+        released form, selecting by id alone: it returns the group *group_id* where one group
+        holds that id, raises ``KeyError`` where none does, and refuses per value
+        (``NotSupportedError``, naming the interfaces) where two do; the driver warns
+        (``DeprecationWarning``, attributed to the caller's line), and nothing in
+        ``testprotocols`` warns. Positional callers keep their order: the new parameter comes
+        last, and nothing shifts at removal.
+
+        Deprecated: *group_id* without *interface*; pass *interface*, the group's interface or
+        ``None`` for a group that holds none. At removal *interface* becomes required. Removal
+        not before the first release 6 months after the release that deprecates it.
         """
         ...
 
-    def get_group_status(self, group_id: int) -> RedundancyGroupStatus:
-        """Return the observed state of the redundancy group *group_id*: this member's state
-        and the member that is active now.
+    def set_group(self, group: RedundancyGroup) -> None:
+        """Write one redundancy group, selected by its key.
 
-        Keyed as ``get_group``. Raises ``KeyError`` if the group is absent. *active_address*
-        is the interface address of the member that is active now: this member's own when it
-        is the active one, and ``None`` where the family does not print it.
+        ``set_group(group)`` writes the group ``(group.interface, group.group_id)`` and leaves a
+        group of that id on another interface alone (the key: the class docstring).
+
+        Create the object, or update in place the parameters the record holds; every other
+        parameter keeps its value; a family that can only recreate carries the other values
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found group ``(group.interface, group.group_id)`` (absent if it was
+        absent) where the family commits atomically, otherwise the steps applied before the
+        rejection.
+        """
+        ...
+
+    def get_group_status(self, group_id: int, interface: str | None) -> RedundancyGroupStatus:
+        """Return the observed state of the redundancy group ``(interface, group_id)``: this
+        member's state and the member that is active now.
+
+        Keyed as ``get_group``, and takes the full key now: *interface* is required, ``None``
+        for a group that holds no interface. Raises ``KeyError`` if the group is absent.
+        *active_address* is the interface address of the member that is active now: this
+        member's own when it is the active one, and ``None`` where the family does not print
+        it.
 
         The priority and preemption in use are not read: ``RedundancyGroup`` sets neither.
         No member forces a failover: a test forces one with the existing writes,

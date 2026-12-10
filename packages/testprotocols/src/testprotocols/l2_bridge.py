@@ -72,10 +72,14 @@ class L2Bridge(Protocol):
         """
         ...
 
-    def remove_member(self, bridge: str, member_name: str) -> None:
-        """Remove the member *member_name* from *bridge*; paired read ``get_members``.
+    def remove_member(self, bridge: str, member: BridgeMember) -> None:
+        """Remove *member* from *bridge*; paired read ``get_members``.
 
-        Raises ``KeyError`` if no bridge named *bridge* exists or it has no such member.
+        The member takes the whole record, as ``add_member`` does: it removes the member with that
+        name and kind (``KeyError`` if *bridge* has none). A ``BridgeMember`` of kind
+        ``WIRELESS_NETWORK`` is named by the ``WifiBss`` name (``WifiBss.create_bss(name)``); one of
+        kind ``PORT`` by the port's name as the family names it. Raises ``KeyError`` if no bridge
+        named *bridge* exists.
         """
         ...
 

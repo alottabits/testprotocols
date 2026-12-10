@@ -1644,6 +1644,11 @@ vendors in at least two archetype sets print; EIGRP is printed by one vendor's f
 so it gets no member (`docs/proposals/2026-12-02-harmonisation.md`, P5 and "Not
 proposed").
 
+**Update (2026-12-07, the unambiguous-members proposal, P9):** the entry stands for the
+protocol. `RouteOrigin` now admits a member for every origin a reviewed family prints, and
+`RouteOrigin.EIGRP` names the routes the protocol installs; the protocol itself stays outside
+the neutral contract (`docs/proposals/2026-12-05-unambiguous-members.md`, P9).
+
 ---
 
 ## 2026-09-28 — `CarrierEthernet` (EVC) for carrier Metro-Ethernet switches [priority: low]
@@ -2019,6 +2024,9 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - One sentence in the member's or record's own docstring, as for the four members of the harmonisation proposal's Design delta (2026-12-04) (f); no new global rule.
 - A family that cannot give the chosen meaning refuses per value or states the loss.
 **Cross-references:** `traffic_shaping.py`, `routing_read.py`, `models/wan_edge.py` (`RouteEntry.vrf`), `device_health.py`, `models/device_management.py` (`CpuLoad`, `MemoryUtilization`), `models/switch.py` (`PortStatusEntry`); `docs/proposals/2026-12-02-harmonisation.md`, Design delta (2026-12-04) (f).
+**Update 2026-12-07** (`docs/proposals/2026-12-05-unambiguous-members.md`):
+- `set_uplink_bandwidth` is settled by P1: the limit pair holds enforced limits only, and a declared capacity has a pair of its own (`set_uplink_declared_capacity`, `get_uplink_declared_capacities`; `SPLITS.md` 2026-12-07). The `ShapingRule` limit stays recorded here.
+- The "Shared-object scope" rule (`docs/archetypes/README.md`) is to be reviewed against question 12 across every member it touches, a review the maintainer schedules separately; P5 follows the rule as it stands ("Out of scope").
 
 ---
 
@@ -2078,6 +2086,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A wait for a probe verdict before a test asserts on a route that follows the probe.
 - A reset confirmed by an uptime lower than the time since the call, or by the status leaving and returning.
 **Cross-references:** `reachability_probe.py`, `site_to_site_vpn.py` (`SiteToSiteVpnWhiteBox`), `wan_session.py`, `models/sdwan_appliance.py` (`BgpPeerStatus`, `VpnPeerStatus`); the 2026-09-04 budgeted-BGP-awaits entry (this file).
+**Update 2026-12-07:** a reader or wait over the fields `docs/proposals/2026-12-05-unambiguous-members.md` adds (`UplinkStatus.carrying_traffic` and `state_basis`, the per-session `VpnPeerStatus` records, `BgpPeerStatus.admin_stopped`, `VpnSessionMetrics`) is for a separate review, as here; the proposal changes one operation, `testoperations.homing.verify_home` (P6), and the reset of a peer is confirmed on each of its records.
 
 ---
 
@@ -2115,3 +2124,120 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - Check, per family that counts per queue, whether the classifier rule has its own documented match counter, and on which read.
 - Where one exists, the driver reports it as `matched_*` with the queue figures still under `queue`; a record then mixes the class's own matched count with shared queue drops, which the field definitions already allow.
 **Cross-references:** `traffic_shaping.py` (`get_class_counters`), `models/router.py` (`ClassCounters`); the proposal's Design delta (2026-12-05), P9.
+
+---
+
+## 2026-12-07 — `TrafficShaping.get_uplink_measured_capacities`: the capacity a device measured for an uplink [priority: low]
+
+**Signal:** `docs/proposals/2026-12-05-unambiguous-members.md`, P1 and "Out of scope" (maintainer decision 2026-12-06, 1). P1 gives the uplink's declared capacity a pair of its own (`set_uplink_declared_capacity`, `get_uplink_declared_capacities`), where a link whose capacity the device measures itself reads both directions `None`: nothing is declared for it. A read of the capacity the device measured is wanted beside the declared pair.
+**Trigger to act:** evidence of where the reviewed families publish the measured figure: the read and the field, per family.
+**Out of scope right now because:** where the reviewed families publish the measured figure could not be confirmed from their documentation; the proposal names the read as a gap, pending evidence.
+**Design notes (when picked up):**
+- `get_uplink_measured_capacities() -> dict[str, UplinkCapacity]`, keyed by the uplink name (`testprotocols.wan_uplinks`), as the proposal sketches it.
+- `None` in a direction where the device holds no measurement for it; a family that never measures refuses the member (`NotSupportedError`).
+- Read only: a measurement has no write, and it stays apart from the declared pair, as the declaration stays apart from the limit.
+- `UplinkCapacity`'s docstring speaks of a declaration; reusing the record for a measurement widens that sentence.
+**Cross-references:** `traffic_shaping.py`, `models/sdwan_appliance.py` (`UplinkCapacity`, `BandwidthLimit`); `SPLITS.md` 2026-12-07; the 2026-12-04 cross-family meaning entry (this file).
+
+---
+
+## 2026-12-07 — `StpMode`: split into a request enum and a result enum [priority: low]
+
+**Signal:** `docs/proposals/2026-12-05-unambiguous-members.md`, P8 and "Out of scope" (maintainer decision 2026-12-06, 21). `StpMode` is both the enum a caller passes (`SpanningTree.set_mode(mode: StpMode)`) and the enum a read returns (`SpanningTree.get_mode`), which rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md`) excludes: the request and the result are two enums. Its `UNKNOWN`, "a mode the driver cannot classify", may also absorb real vendor modes the enum has no member for, which rule 1 excludes. `BridgeConfig.stp_mode` (`L2Bridge`) is the same enum on a write (`create_bridge`) and on a read (`list_bridges`, `get_bridge`).
+**Trigger to act:** a reviewed switch family that reports a mode the enum has no member for, or the next change proposal to `SpanningTree` or `L2Bridge`.
+**Out of scope right now because:** the maintainer decided no split in this cycle; it is a rung-5 change on a released enum, with its deprecation period. Meanwhile `StpMode.UNKNOWN` passed to `set_mode` or in the `BridgeConfig` given to `create_bridge` is a caller error (`ValueError`), raised before any write; on a read it is the cannot-tell member, and `BridgeConfig.stp_mode = None` keeps "not reported".
+**Design notes (when picked up):**
+- A request enum with no cannot-tell member, and a result enum whose `UNKNOWN` is an unrecognised word only (rules 1 to 3 of "The cannot-tell member").
+- First a check of which modes the reviewed switch families report; each reported mode is a member of the result enum, not `UNKNOWN`.
+- A rung-5 change: the released parameter of `set_mode` and the return of `get_mode` are retyped by deprecation, and `BridgeConfig.stp_mode` follows.
+**Cross-references:** `spanning_tree.py`, `l2_bridge.py`, `models/l2_common.py` (`StpMode`), `models/cpe_gateway.py` (`BridgeConfig`); `docs/architecture/precise-types-design.md` ("The cannot-tell member").
+
+---
+
+## 2026-12-07 — the session metrics read on the probe families: the orchestration broken down [priority: low]
+
+**Signal:** `docs/proposals/2026-12-05-unambiguous-members.md`, P11 and "Out of scope" (the round-2 review, note N3). On the families whose driver runs a probe per peer and tunnel, `SiteToSiteVpn.get_vpn_session_metrics(timespan_s)` configures or starts a probe, waits for the window and reads the result: an orchestration inside one member, kept whole as the released `get_vpn_path_metrics` already is.
+**Trigger to act:** a test that needs the probe, the wait or the cleanup under its own control, or a second operation that repeats the sequence.
+**Out of scope right now because:** the breakdown is a later item; the member is kept whole until then, and its records carry `VpnMetricsSpan.REQUESTED_WINDOW` on those families.
+**Design notes (when picked up):**
+- The `ReachabilityProbe` members (`set_probe`, `get_probe_state`, `remove_probe`), combined by a `testoperations` operation that owns the wait for the window and the cleanup of the probe.
+- The session read stays the member a test calls where the device publishes a per-session figure of its own.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_session_metrics`), `reachability_probe.py`, `models/sdwan_appliance.py` (`VpnSessionMetrics`, `VpnMetricsSpan`); the 2026-12-04 waits-and-sequences entry (this file).
+
+---
+
+## 2026-12-07 — two follow-ups the unambiguous-members proposal leaves out [priority: low]
+
+**Signal:** `docs/proposals/2026-12-05-unambiguous-members.md`, "Out of scope".
+- A name for a rung-5 narrowing in `docs/proposals/README.md`: P7 narrows released docstrings and records it as `extend`, which the ladder defines as "add a member" (the round-2 review, note N4); a separate `docs:` change.
+- A retype of `RouteEntry.origin` to text: the maintainer's fallback should `RouteOrigin` grow out of hand (P9).
+**Trigger to act:** the next `docs:` change to the placement ladder, for the first; for the second, the P9 trigger, a prompt and not an automatic switch: more than ten members admitted on one reviewed family's evidence alone, or an origin that can be named only by a vendor's word.
+**Out of scope right now because:** neither changes a member in this cycle; the proposal names both as separate changes.
+**Design notes (when picked up):**
+- Past the P9 trigger, the next proposal that adds an origin argues why the enum stays; a retype to text is a retype by deprecation.
+**Cross-references:** `docs/proposals/README.md` (the placement ladder), `models/wan_edge.py` (`RouteOrigin`, `RouteEntry.origin`); the 2026-09-28 EIGRP entry (this file).
+
+---
+
+## 2026-12-07 — `SiteToSiteVpn.get_vpn_peers` on a dual-stack unit whose tunnel identifier names no address family [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P1 (*Address family*) and Device checks, 1. A family that runs an IPv4 and an IPv6 session to one peer over one uplink holds two sessions whose key parts (`kind`, `name`, `uplink`, `remote_device`, `remote_transport`) can be equal. They are two records only where the device's own identifier of the tunnel includes the address family. Where it does not, the key cannot be stated and `get_vpn_peers` fails with the no-acknowledgement error, naming the peer, on a unit that holds both sessions ("Ambiguous object", `docs/archetypes/README.md`). A family that prints the address family in a field of its own beside the tunnel (a path type), not in the remote transport's word, fails the same way: `VpnPeerStatus` has no field for it.
+**Trigger to act:** a recorded reply that shows how such a family tells the two sessions apart (Device checks, 1), or a test that reads peer state on a dual-stack unit of such a family.
+**Out of scope right now because:** no recorded reply shows the family's identifier of the two sessions; a field for the address family would be added on that evidence, not ahead of it.
+**Design notes (when picked up):**
+- Where the device's identifier carries the address family, `remote_transport` carries the device's word as printed and nothing is added.
+- Where the family prints it in a field of its own, a defaulted key field on `VpnPeerStatus` (and the matching part of `VpnSessionMetrics`), `None` where the record names no address family, added by a `feat:` change.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_peers`), `models/sdwan_appliance.py` (`VpnPeerStatus`, `VpnPeerKind`).
+
+---
+
+## 2026-12-07 — `VpnExclusion`: the exclusion exits the record does not state [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P4 and Device checks, 3. `VpnExclusion.exit` states three exits: an uplink name, a class of uplinks (`UplinkClass`) and the device's own selection among the uplinks the family breaks out to the internet by (`ExclusionExit.DEVICE_CHOICE`). On the family whose exclusion is a path-policy rule, the exit holds active paths, backup paths and failure paths, each path a path type and a circuit label, and a label may be a wildcard over a whole circuit category. The record states active direct paths with concrete labels (an `UplinkClass`) and one active direct path whose label is the documented wildcard over the whole public circuit category (`DEVICE_CHOICE`). Every other exit comes under "Ambiguous object" (`docs/archetypes/README.md`): backup paths, failure paths, a wildcard other than the documented whole-public-category form (the private-category wildcard among them), and a mix of a direct and an overlay path. `get_vpn_exclusions(form="current")` raises naming the exclusion and what its exit holds, and a `set_vpn_exclusions` entry that would replace such an exclusion is refused per value, naming it.
+**Trigger to act:** a recorded count of units holding such exits (Device checks, 3), or a test that writes or reads an exclusion with a backup or failure path.
+**Out of scope right now because:** the record holds one exit per exclusion; an ordered set of exits with fallback, and a direct exit by the device's selection among private circuits, are concepts no other reviewed family is recorded holding.
+**Design notes (when picked up):**
+- An ordered exit list (active, then backup, then failure) on `VpnExclusion`, keeping `exit` as the active exit; or a record of its own for the path-policy exit.
+- A private-category device choice is not `DEVICE_CHOICE`, whose set is the public circuits on that family; it needs its own member or a class form.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_exclusions`, `set_vpn_exclusions`), `models/sdwan_appliance.py` (`VpnExclusion`, `UplinkClass`, `ExclusionExit`), `sdwan_policy_manager.py` (`get_uplink_selection`, `set_uplink_selection`).
+
+---
+
+## 2026-12-07 — a static-route read on the archetypes that compose `IpRouting` [priority: low]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7. `IpRouting.delete_route(destination)` selects the static route `add_route(destination, gw_interface)` installs by its destination alone, although a host may hold two routes to one destination. The CPE, client and WAN host archetypes that compose `IpRouting` compose no `RoutingRead`, so no read in the contract shows the static routes `add_route` installs: neither the deletion nor a key with the gateway interface can be confirmed by a read. The member keeps *destination* as its key, and on a host that holds two or more static routes to it the call removes every one of them (`docs/archetypes/README.md`, the removal by key); for the period of this entry, the observation that confirms a deletion is a reachability probe toward *destination* from the host (the route's traffic no longer takes the deleted route).
+**Trigger to act:** a test that needs to read the static routes such a host holds, or one that removes one of two routes to one destination.
+**Out of scope right now because:** a trailing *gw_interface* on `delete_route` would select a route no read in the contract could confirm; the read comes first.
+**Design notes (when picked up):**
+- A read of the host's static routes on `IpRouting` (or `RoutingRead` composed by these archetypes), each route with its destination and its gateway interface.
+- With the read in place, a re-key of `delete_route` by `(destination, gw_interface)` through rung 5, the released form kept for a period.
+**Cross-references:** `ip_routing.py` (`add_route`, `delete_route`), `routing_read.py` (`RoutingRead`), `devices/cpe.py`, `devices/client.py`, `devices/wan.py`.
+
+---
+
+## 2026-12-07 — one device list, the entries a list read leaves out, and own or shared configuration: the concerns to follow [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, "Out of scope" ("To follow, in a proposal of its own"). Three concerns the reference drivers met while implementing `docs/proposals/2026-12-05-unambiguous-members.md` are named gaps, to be proposed together; question 12 of `docs/proposals/README.md` (*One device list*, *Partial reads*) states what they must meet:
+- which members share one device list, and the position of an entry across them (a first-match list that holds the entries of several members, or a policy table that holds firewall rules and translation rules);
+- a read of the entries a list read leaves out, each with the reason it leaves it out;
+- whether a unit's configuration is its own or taken from a shared object, with the switch between the two.
+Until that proposal lands, a member the addendum adds or changes refuses where it cannot be right (`NotSupportedError`, naming the object, the list or the setting, before any write): a write that would move an entry it reports across an entry it does not report ("Matched by key", `docs/archetypes/README.md`), a read whose order is not the order the device evaluates, and a read that would leave entries out where the caller cannot see it (the addendum's P10, `ContentFiltering.get_url_patterns`). A unit whose configuration of that kind is taken from a shared object follows "Shared-object scope" (`docs/archetypes/README.md`). A released read that leaves entries out keeps its docstring's statement under "Read and write reach"; under question 12 that is a note on a released member, and the proposal to follow is its rung-5 correction.
+**Trigger to act:** the proposal to follow. Related, listed apart in the addendum's "Out of scope": modelling the reasons an entry is left out as fields of the records (a disabled flag first), the maintainer's recorded plan after 0.14.0.
+**Out of scope right now because:** the members that meet these concerns are that proposal's; the addendum's items refuse where they cannot be right instead.
+**Design notes (when picked up):**
+- The shared lists the addendum records: exclusions and steering rules in one policy list on three appliance families (P4, the exclusion members' mark); the URL rules in the outbound firewall list on one family (P10, the URL members' mark); a prefix list the overlay advertisement and `BgpConfig.advertised_networks` may share (P3, `set_bgp_config` the owner).
+- The left-out entries the addendum's reads refuse on: `ContentFiltering.get_url_patterns` on a unit where it would leave an entry out (P10).
+- The switch between own and shared configuration, beside "Shared-object scope" (the 2026-12-04 cross-family meaning entry, this file).
+- An action per content category (P10, "Out of scope") follows with the read of left-out entries it depends on; a URL pattern behind a warning page the user may pass (P10, "Out of scope") follows once a family's evidence states that its appliance enforces it.
+**Cross-references:** `site_to_site_vpn.py` (`set_vpn_exclusions`, `set_vpn_config`), `sdwan_policy_manager.py` (`set_uplink_selection`), `content_filtering.py` (`get_url_patterns`, `set_url_patterns`), `l3_firewall.py`, `l7_firewall.py`, `bgp.py` (`set_bgp_config`); `docs/archetypes/README.md` ("Matched by key", "Shared-object scope", "Read and write reach"); the 2026-12-04 cross-family meaning entry (this file).
+
+---
+
+## 2026-12-09 — `StaticRoute`: several next hops, and an interface as next hop [priority: medium]
+
+**Signal:** `StaticRoute.next_hop` states one next-hop address. A route the device holds with several next hops, or with a next hop that is not an address, cannot be stated by the record, so `StaticRoutes.list_static_routes` raises naming it ("Ambiguous object", `docs/archetypes/README.md`): on a device that holds one such route the list cannot be read. The route can still be removed by its name.
+**Trigger to act:** a test on a device that holds a multipath static route, or a static route whose next hop is an interface.
+**Out of scope right now because:** no test has needed to read such a route; the record states one address, and the interface-bound next hop already grows on evidence (`StaticRoute`'s docstring).
+**Design notes (when picked up):**
+- `next_hops` as a tuple, by deprecation of `next_hop` (a rung-5 change, with its period).
+**Cross-references:** `static_routes.py` (`list_static_routes`, `remove_static_route`), `models/sdwan_appliance.py` (`StaticRoute`); `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta).

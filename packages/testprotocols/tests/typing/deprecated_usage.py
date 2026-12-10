@@ -12,6 +12,7 @@ reports a deprecated name on the statement's first line and pyright on the name'
 line, so no single comment would serve both.
 """
 
+from testoperations.segmentation import SpokeCandidate
 from testprotocols import models, switch_acl
 from testprotocols.arp_client import ArpClient
 from testprotocols.content_filtering import ContentFiltering
@@ -29,6 +30,7 @@ from testprotocols.pcap_capture import PcapCapture
 from testprotocols.router import Router
 from testprotocols.sdwan_policy_manager import SdwanPolicyManager
 from testprotocols.sip_server import SipServer
+from testprotocols.site_to_site_vpn import SiteToSiteVpn
 from testprotocols.snmp_client import SnmpClient
 from testprotocols.traffic_shaping import TrafficShaping
 from testprotocols.wifi_client import WifiClient
@@ -52,6 +54,7 @@ def uses(
     router: Router,
     policy: SdwanPolicyManager,
     sip: SipServer,
+    vpn: SiteToSiteVpn,
     snmp: SnmpClient,
     shaping: TrafficShaping,
     wifi: WifiClient,
@@ -63,6 +66,8 @@ def uses(
         switch_acl.SwitchAcl,  # type: ignore[deprecated]  # the use under check
         arp.get_arp_table,  # type: ignore[deprecated]  # the use under check
         content.get_url_rules,  # type: ignore[deprecated]  # the use under check
+        content.set_url_rules,  # type: ignore[deprecated]  # the use under check
+        content.read_url_rules,  # type: ignore[deprecated]  # the use under check
         device.get_memory_utilization,  # type: ignore[deprecated]  # the use under check
         device.get_running_processes,  # type: ignore[deprecated]  # the use under check
         device.read_event_logs,  # type: ignore[deprecated]  # the use under check
@@ -80,13 +85,21 @@ def uses(
         pcap.stop_tcpdump,  # type: ignore[deprecated]  # the use under check
         pcap.tshark_read_pcap,  # type: ignore[deprecated]  # the use under check
         router.get_telemetry,  # type: ignore[deprecated]  # the use under check
+        router.get_active_wan_interface,  # type: ignore[deprecated]  # the use under check
         policy.apply_policy,  # type: ignore[deprecated]  # the use under check
+        policy.remove_policy,  # type: ignore[deprecated]  # the use under check
         sip.get_rtpengine_stats,  # type: ignore[deprecated]  # the use under check
         sip.get_mwi_status,  # type: ignore[deprecated]  # the use under check
         sip.get_offline_messages,  # type: ignore[deprecated]  # the use under check
+        vpn.get_vpn_path_metrics,  # type: ignore[deprecated]  # the use under check
+        vpn.get_vpn_exclusions(),  # type: ignore[deprecated]  # the legacy overload, by default
+        vpn.get_vpn_exclusions(form="legacy"),  # type: ignore[deprecated]  # the legacy overload
+        vpn.get_vpn_exclusions(form="current"),  # not deprecated: no ignore, so none reported
         snmp.execute_snmp_command,  # type: ignore[deprecated]  # the use under check
         shaping.get_uplink_bandwidth,  # type: ignore[deprecated]  # the use under check
         shaping.get_global_client_bandwidth,  # type: ignore[deprecated]  # the use under check
         wifi.iwlist_supported_channels,  # type: ignore[deprecated]  # the use under check
         radio.get_mode,  # type: ignore[deprecated]  # the use under check
+        SpokeCandidate("s", mx_model="m", hub="h", subnet="n"),  # type: ignore[deprecated]  # the released keyword
+        SpokeCandidate("s", model="m", hub="h", subnet="n"),  # not deprecated: no ignore
     ]

@@ -1,4 +1,4 @@
-"""OSPF dynamic-routing configuration (whole-config replace)."""
+"""OSPF dynamic-routing configuration (one configuration record)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ class Ospf(Protocol):
     """
 
     def set_ospf_config(self, config: OspfConfig) -> None:
-        """Replace the OSPF configuration.
+        """Write the OSPF configuration *config*.
+
+        The reported fields are written; an object in the record is created or updated in place,
+        one absent is removed only if the read reports it; unreported parameters keep their
+        values (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the configuration back (``get_ospf_config``) reports areas and interfaces in no
         particular order; a device that renders area IDs dotted reports ``0`` as ``0.0.0.0``; a

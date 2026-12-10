@@ -20,6 +20,10 @@ class NtpConfig(Protocol):
     def set_ntp_servers(self, servers: list[NtpServer]) -> None:
         """Replace the NTP-server list.
 
+        The write replaces and removes only what its read reports; an unreported entry is left
+        alone, and a write that would have to remove it is refused per value
+        (``docs/archetypes/README.md``, "Read and write reach").
+
         Reading the list back (``get_ntp_servers``) reports the servers in no particular order.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
