@@ -148,9 +148,10 @@ carrying its own name pattern, lists and manages them all. The record above stan
 written.
 
 **2026-12-09 — malformed destinations and next hops, an empty name field, two routes under one
-name.** The `feat:` PR of the unambiguous-members proposals adds these sentences, which no
-proposal item records; the record above and its deltas stand as written. `add_static_route`: a
-destination with host bits set is malformed (`ValueError`) and is never written as the network
+name.** The `feat:` PR of the unambiguous-members proposals (PR #122) adds these sentences,
+which no proposal item records, by the maintainer's decisions of 2026-12-08 and, for a route
+with several next hops, of 2026-12-10; the record above and its deltas stand as written.
+`add_static_route`: a destination with host bits set is malformed (`ValueError`) and is never written as the network
 it lies in (`docs/archetypes/README.md`, "Reads back"), where the docstring said such a
 destination may read back network-normalised; a next hop of another address family than the
 destination is malformed too. `StaticRoute.name`: where the family holds a name, description or

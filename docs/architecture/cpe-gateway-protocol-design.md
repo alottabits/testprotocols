@@ -3215,8 +3215,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   manifest Outcome or placement changes.
 - **2026-12-09 — delta: the WAN addressing method not stated, three more
   attachment media, a held port mapping, the passphrase format.** The
-  `feat:` PR of the unambiguous-members proposals adds these sentences,
-  which no proposal item records; the records above stand as written.
+  `feat:` PR of the unambiguous-members proposals (PR #122) adds these
+  sentences, which no proposal item records, by the maintainer's decisions
+  of 2026-12-08 (the addressing method, the held port mapping and the
+  passphrase format) and of 2026-12-10 (the media's source), the three
+  media by the decision dated below; the records above stand as written.
   `WanMode.UNKNOWN`: the device does not state how the connection obtains
   its address, or states a word with no member; a driver reports it and
   never picks `DHCP` or `STATIC` in its place ("Nothing picked",

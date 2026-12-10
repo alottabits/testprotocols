@@ -966,7 +966,8 @@ action and no option to answer refuses `REJECT` per value, and an interface's un
 setting stays outside the record.
 
 **2026-12-09 — a VLAN still named, and the server keys.** The `feat:` PR of the
-unambiguous-members proposals adds these sentences, which no proposal item records; the record
+unambiguous-members proposals (PR #122) adds these sentences, which no proposal item records,
+by the maintainer's decisions of 2026-12-08; the record
 above and its deltas stand as written. `SwitchVlans.delete_vlan`: a VLAN that a port (as its
 access VLAN, its native VLAN, or in an allowed list that states it), a routed interface of the
 VLAN or a binding on the VLAN still names is not deleted; the delete is refused per value, naming

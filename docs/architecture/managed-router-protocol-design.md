@@ -6348,7 +6348,9 @@ rows M44 and M50 land.
   `None`.
 - **2026-12-09 — delta: sentences the same `feat:` PR adds beyond the
   addendum.** These sentences, which no proposal item records, are
-  recorded here; the records above and their deltas stand as written.
+  recorded here; the `feat:` PR is PR #122, and the sentences carry the
+  maintainer's decisions of 2026-12-08, save the one dated below; the
+  records above and their deltas stand as written.
   `RoutedInterface.subnet` is the network the interface address lies in,
   as a prefix, read in the standard spelling in every family
   (`docs/archetypes/README.md`, "Reads back"), and a write accepts any
@@ -6359,8 +6361,8 @@ rows M44 and M50 land.
   dotted mask, and the field reads back as a prefix on every family (the
   L3 switch design's delta of the same day). The stated form takes effect
   in this release without a deprecation period, by the maintainer's
-  decision, since two forms could not coexist with one meaning; this is a
-  maintainer departure outside the no-period exception
+  decision of 2026-12-10, since two forms could not coexist with one
+  meaning; this is a maintainer departure outside the no-period exception
   (`docs/architecture/precise-types-design.md`, "The no-period
   exception", the paragraph of 2026-12-10). `DhcpOption`
   (§9, "DHCP option values"): *code* is 1 to 254, another code a caller

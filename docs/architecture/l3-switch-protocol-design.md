@@ -976,7 +976,8 @@ check (an origin found with no member reads
 access-list rules (`SwitchAclRule`) as the L2 delta states.
 
 **2026-12-09 — the routed interface's subnet is a prefix.** The `feat:` PR of the
-unambiguous-members proposals states the form of `RoutedInterface.subnet`, which this record
+unambiguous-members proposals (PR #122), by the maintainer's decision of 2026-12-08, states the
+form of `RoutedInterface.subnet`, which this record
 leaves unstated (the managed-router design recorded it as a dotted mask on its eight families)
 and no proposal item records; the record and its deltas stand as written.
 `subnet` is the network the interface address lies in, as a prefix (`192.0.2.0/24`;
@@ -986,7 +987,8 @@ spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone, a pre
 bits set and an `ip_address` that does not lie in `subnet` are caller errors in every family; a
 family or interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value. The
 stated form takes effect in this release without a deprecation period, by the maintainer's
-decision, since two forms could not coexist with one meaning; this is a maintainer departure
-outside the no-period exception (`docs/architecture/precise-types-design.md`, "The no-period
-exception", the paragraph of 2026-12-10). The inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of `NtpServer` and
-`SyslogServer`, change with the L2 document's delta of the same day.
+decision of 2026-12-10, since two forms could not coexist with one meaning; this is a
+maintainer departure outside the no-period exception
+(`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+2026-12-10). The inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of
+`NtpServer` and `SyslogServer`, change with the L2 document's delta of the same day.
