@@ -299,7 +299,10 @@ state comes under "Ambiguous object" and the read raises) and `WebAction` (P10; 
 returned, so an action word the driver does not recognise makes the read raise). No `UNKNOWN`,
 so an unrecognised word makes the read raise, naming the rule: `RuleAction` and the new
 `TrafficLogging` (P11); `MalwareMode` and `ShapingPriority` have no cannot-tell member either, and
-a value they cannot state raises under "Ambiguous object" (P11). `HostAttachment.OTHER` (P9) is
+a value they cannot state raises under "Ambiguous object" (P11). (*Added 2026-12-10*: for
+`ShapingPriority` this now holds only where the SD-WAN appliance design's delta of 2026-12-09
+leaves the read raising; a device level with no documented neutral level reads
+`ShapingRule.priority` `None` beside `priority_level`.) `HostAttachment.OTHER` (P9) is
 a closed remaining case, as `UplinkTranslationState.OTHER` is: the gateway states that the host
 is on a medium outside the list it can name, apart from `UNKNOWN` (a word the driver does not
 recognise) and from `LanHost.attachment` `None` (the gateway does not state the medium).
