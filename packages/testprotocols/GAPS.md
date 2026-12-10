@@ -2230,3 +2230,14 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 - The switch between own and shared configuration, beside "Shared-object scope" (the 2026-12-04 cross-family meaning entry, this file).
 - An action per content category (P10, "Out of scope") follows with the read of left-out entries it depends on; a URL pattern behind a warning page the user may pass (P10, "Out of scope") follows once a family's evidence states that its appliance enforces it.
 **Cross-references:** `site_to_site_vpn.py` (`set_vpn_exclusions`, `set_vpn_config`), `sdwan_policy_manager.py` (`set_uplink_selection`), `content_filtering.py` (`get_url_patterns`, `set_url_patterns`), `l3_firewall.py`, `l7_firewall.py`, `bgp.py` (`set_bgp_config`); `docs/archetypes/README.md` ("Matched by key", "Shared-object scope", "Read and write reach"); the 2026-12-04 cross-family meaning entry (this file).
+
+---
+
+## 2026-12-09 — `StaticRoute`: several next hops, and an interface as next hop [priority: medium]
+
+**Signal:** `StaticRoute.next_hop` states one next-hop address. A route the device holds with several next hops, or with a next hop that is not an address, cannot be stated by the record, so `StaticRoutes.list_static_routes` raises naming it ("Ambiguous object", `docs/archetypes/README.md`): on a device that holds one such route the list cannot be read. The route can still be removed by its name.
+**Trigger to act:** a test on a device that holds a multipath static route, or a static route whose next hop is an interface.
+**Out of scope right now because:** no test has needed to read such a route; the record states one address, and the interface-bound next hop already grows on evidence (`StaticRoute`'s docstring).
+**Design notes (when picked up):**
+- `next_hops` as a tuple, by deprecation of `next_hop` (a rung-5 change, with its period).
+**Cross-references:** `static_routes.py` (`list_static_routes`, `remove_static_route`), `models/sdwan_appliance.py` (`StaticRoute`); `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta).

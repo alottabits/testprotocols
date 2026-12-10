@@ -85,7 +85,11 @@ class StaticRoutes(Protocol):
         read raises naming it (``docs/archetypes/README.md``, "Ambiguous object"). Adding or
         removing a route of another name is unaffected; ``add_static_route`` of that name raises
         the same way, and ``remove_static_route`` of that name is sent and removes every route
-        held under it.
+        held under it. A route the device holds with several next hops, or with a next hop that
+        is not an address, is such a case in every family: ``StaticRoute.next_hop`` states one
+        address, so the record cannot state the route, whether the device holds it as one object
+        or as several routes to one destination, and this read raises naming it; the route can
+        still be removed by its name. Several next hops on the record are a ``GAPS.md`` entry.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.

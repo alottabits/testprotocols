@@ -1553,7 +1553,9 @@ class StaticRoute:
     route's destination prefix as its name, and a write of that name leaves the field empty: the
     prefix is never written into the field.
     ``next_hop`` is a next-hop IP address; interface-bound next hops,
-    metrics/administrative distance, and per-route advertise flags grow on evidence.
+    metrics/administrative distance, and per-route advertise flags grow on evidence. A held
+    route with several next hops, or with an interface as its next hop, cannot be stated by
+    this record (``StaticRoutes.list_static_routes``).
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name

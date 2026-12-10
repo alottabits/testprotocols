@@ -989,9 +989,13 @@ their tags and PR history.
   ("Ambiguous object"); adding or removing a route of another name is unaffected,
   `add_static_route` of that name raises the same way, and `remove_static_route` of that name is
   sent and removes every route held under it (the docstring stated `(vrf, name)` unique in the
-  list, and not what a device holding two reads). Migration: raise for the shared name, and remove
-  every route under it. no proposal; design `docs/architecture/static-routes-protocol-design.md`
-  (2026-12-09 delta); PR #122.
+  list, and not what a device holding two reads). A route the device holds with several next
+  hops, or with a next hop that is not an address, is such a case in every family:
+  `StaticRoute.next_hop` states one address, so the read raises naming the route, and the route
+  can still be removed by its name (`StaticRoute` states it too); several next hops on the record
+  are `GAPS.md` 2026-12-09. Migration: raise for the shared name and for such a route, and remove
+  every route under the name. no proposal; design
+  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held route's field is empty, the read reports the route's
   destination prefix as its name, and a write of that name leaves the field empty: the prefix is
