@@ -2264,13 +2264,18 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     for fragment in (
         "the id is unique on the device",
         "A device that holds the id on two parent interfaces is refused per value by every"
-        " member that selects one VLAN by it (``NotSupportedError``, naming the interfaces;"
-        ' "Nothing picked"), ``delete_vlan`` removes every VLAN held under the id, and'
-        " ``list_vlans`` fails with the no-acknowledgement error, naming the id and the"
-        " interfaces, since the record's key cannot be stated"
-        ' ("Ambiguous object").',
+        " write that keeps or changes one VLAN selected by it (``set_vlan``;"
+        ' ``NotSupportedError``, naming the interfaces; "Nothing picked"), ``delete_vlan``'
+        " removes every VLAN held under the id, and ``get_vlan`` and ``list_vlans`` fail with"
+        " the no-acknowledgement error, naming the id and the interfaces, since the record's key"
+        ' cannot be stated ("Ambiguous object").',
     ):
         assert fragment in vlans, fragment
+    assert (
+        "A device that holds *vlan_id* on two parent interfaces makes the read fail with the"
+        " no-acknowledgement error, naming the id and the interfaces"
+        in _doc(ApplianceVlans.get_vlan)
+    )
 
 
 def test_addendum_p7_whole_record_removals() -> None:
@@ -3114,6 +3119,7 @@ def test_ambiguous_object_names_the_readme_error() -> None:
     for owner in (
         "testprotocols.appliance_vlans.ApplianceVlans",
         "testprotocols.appliance_vlans.ApplianceVlans.list_vlans",
+        "testprotocols.appliance_vlans.ApplianceVlans.get_vlan",
         "testprotocols.models.sdwan_appliance.UplinkStatus",
         "testprotocols.wan_uplinks.WanUplinks.get_uplinks",
         "testprotocols.models.sdwan_appliance.VpnPeerStatus",

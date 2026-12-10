@@ -804,10 +804,11 @@ their tags and PR history.
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
   is unique on the device, a device that holds the id on two parent interfaces is refused per
-  value by every member that selects one VLAN by it (`NotSupportedError`, naming the
-  interfaces; "Nothing picked"), `delete_vlan` is sent and removes every VLAN held under the
-  id, so one call can remove several device objects, and `list_vlans` fails with the
-  no-acknowledgement error, naming the id and the interfaces ("Ambiguous object"); an SLA
+  value by every write that keeps or changes one VLAN selected by it (`set_vlan`;
+  `NotSupportedError`, naming the interfaces; "Nothing picked"), `delete_vlan` is sent and
+  removes every VLAN held under the id, so one call can remove several device objects, and
+  `get_vlan` and `list_vlans` fail with the no-acknowledgement error, naming the id and the
+  interfaces ("Ambiguous object"); an SLA
   policy's `name` is the key, one policy per name, `configure_sla_policy` creating the policy
   or updating it in place and `remove_sla_policy` raising `KeyError` where none answers. Old
   shape of `delete_vlan`: the removal of "the LAN VLAN identified by *vlan_id*", the case of an

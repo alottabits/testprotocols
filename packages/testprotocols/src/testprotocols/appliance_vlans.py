@@ -26,10 +26,10 @@ class ApplianceVlans(Protocol):
     A VLAN is identified by its id (*vlan_id*): the id is unique on the device
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key"). A device that holds the id on two parent interfaces is refused per value by every
-    member that selects one VLAN by it (``NotSupportedError``, naming the interfaces; "Nothing
-    picked"), ``delete_vlan`` removes every VLAN held under the id, and ``list_vlans`` fails
-    with the no-acknowledgement error, naming the id and the interfaces, since the record's key
-    cannot be stated ("Ambiguous object").
+    write that keeps or changes one VLAN selected by it (``set_vlan``; ``NotSupportedError``,
+    naming the interfaces; "Nothing picked"), ``delete_vlan`` removes every VLAN held under the
+    id, and ``get_vlan`` and ``list_vlans`` fail with the no-acknowledgement error, naming the id
+    and the interfaces, since the record's key cannot be stated ("Ambiguous object").
     """
 
     def list_vlans(self) -> list[VlanConfig]:
@@ -44,7 +44,9 @@ class ApplianceVlans(Protocol):
     def get_vlan(self, vlan_id: int) -> VlanConfig:
         """Return the VLAN with *vlan_id*.
 
-        Raises KeyError if no VLAN with that id exists.
+        Raises KeyError if no VLAN with that id exists. A device that holds *vlan_id* on two
+        parent interfaces makes the read fail with the no-acknowledgement error, naming the id
+        and the interfaces ("Ambiguous object"; the class docstring).
         """
         ...
 
