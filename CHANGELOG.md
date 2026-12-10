@@ -742,13 +742,15 @@ their tags and PR history.
   `None` is the released form, `name` selecting. Every `LinkAggregation` implementer fills
   `group_id` and states its reading of `name` (the family's group identifier, or the group's
   description where its released driver selected by description), with its source, and a driver
-  never chooses a number. During the period, where two or more groups answer `name`, the call
-  is sent and removes every one of them, so one call can remove several groups (the removal by
-  key, `docs/archetypes/README.md`); the released member, "Remove the group *name*", left the
-  case unstated. At removal the member is `remove_group(*, group_id: str)`, so the
-  released first position never changes its meaning. Migration: add the keyword `group_id`,
-  fill the field, state the reading of `name` and implement the period behaviour, removing
-  every group that answers `name`.
+  never chooses a number. During the period, where `name` is the family's identifier of the
+  group, its key, the call removes every group held under it (the removal by key,
+  `docs/archetypes/README.md`); where `name` is the description or other text that is not the
+  key and two or more groups answer it, the call is refused per value, naming the groups,
+  nothing removed ("Nothing picked"); the released member, "Remove the group *name*", left the
+  case unstated. At removal the member is `remove_group(*, group_id: str)`, so the released
+  first position never changes its meaning. Migration: add the keyword `group_id`, fill the
+  field, state the reading of `name` and implement the period behaviour, removing every group
+  held under a `name` that is the key and refusing a description two groups answer.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
 - **protocol members** `testprotocols.sip_server:SipServer.remove_registration`,
   `remove_endpoint` — a user account and a device registration are removed by two members.
@@ -943,8 +945,10 @@ their tags and PR history.
   driver may remove is unchanged, and a whole-list write that would drop the object only by
   leaving it out fails as above. Where two or more held objects answer to the key itself, a
   removal by key removes every one of them, so one call can remove several device objects;
-  nothing is picked, since the caller asked for the key to be gone, and "Nothing picked" keeps
-  refusing every other selector two held objects answer to (the section did not state which
+  nothing is picked, since the caller asked for the key to be gone. This applies to the key
+  alone: a removal by a name that is not the key (a description, a label) that two held objects
+  answer to stays under "Nothing picked", and "Nothing picked" keeps refusing every other
+  selector two held objects answer to (the section did not state which
   read fails, nor the removal). Migration: raise the no-acknowledgement error on such an
   object's reads and writes, and send its keyed removal, removing every object held under the
   key. no proposal; PR #122.

@@ -378,7 +378,10 @@ Where two or more held objects answer to the key itself, the removal
 removes every one of them; nothing is picked, since the caller asked for
 the key to be gone. One removal can therefore remove several device
 objects. This holds for every removal by key, whether or not the read of
-those objects fails.
+those objects fails. It applies to the key alone: a name that is not the
+key (a description, a label) is a selector, and a removal by such a name
+that two held objects answer to stays under "Nothing picked", refused per
+value and nothing removed.
 
 **Error text.** A caller error names the field by its path in the request
 (`servers[0].host`); it need not show the value, and it never passes on a

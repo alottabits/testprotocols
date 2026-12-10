@@ -3150,6 +3150,9 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         "Where two or more held objects answer to the key itself, the removal removes every one"
         " of them; nothing is picked, since the caller asked for the key to be gone. One removal"
         " can therefore remove several device objects.",
+        "It applies to the key alone: a name that is not the key (a description, a label) is a"
+        " selector, and a removal by such a name that two held objects answer to stays under"
+        ' "Nothing picked", refused per value and nothing removed.',
         'A selector two held objects answer to is refused (proposal question 12, "Identity"),'
         " except by a removal by key, which removes every object held under the key and so"
         " picks none",
@@ -3172,8 +3175,8 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         ),
         (
             LinkAggregation.remove_group,
-            "where two or more groups answer it, the call is sent and removes every one of them,"
-            " so one call can remove several groups",
+            "Where *name* is the family's identifier of the group, its key, the call removes every"
+            " group held under it, so one call can remove several groups",
         ),
     ):
         doc = _doc(member)
@@ -3181,6 +3184,16 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         assert pointer in doc, member
         assert "NotSupportedError``, naming them" not in doc
     assert "``delete_vlan`` removes every VLAN held under the id" in _doc(ApplianceVlans)
-    assert "``remove_group`` removes every group that answers instead" in _doc(LinkAggregation)
+    assert (
+        "``remove_group`` by the group's key removes every group held under it; by a *name* that"
+        " is not the key, it is such a selector." in _doc(LinkAggregation)
+    )
+    # a name that is not the key stays under "Nothing picked"
+    assert (
+        "Where *name* is the group's description or other text that is not the key and two or"
+        " more groups answer to it, the call is refused per value (``NotSupportedError``, naming"
+        ' the groups), nothing removed ("Nothing picked"): a description is a selector, not a'
+        " key." in _doc(LinkAggregation.remove_group)
+    )
     # control: the member that already said so still does
     assert "is sent and removes every route held under it" in _doc(StaticRoutes.list_static_routes)

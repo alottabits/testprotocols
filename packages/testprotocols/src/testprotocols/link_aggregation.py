@@ -14,8 +14,9 @@ class LinkAggregation(Protocol):
     A group is identified by its *group_id*, the device's own identifier
     (``LinkAggregationGroup``; ``docs/proposals/README.md``, question 12, *Identity*); a
     member that selects one group raises ``KeyError`` where none answers and refuses per value
-    (``NotSupportedError``, naming the groups) where two do ("Nothing picked"); ``remove_group``
-    removes every group that answers instead.
+    (``NotSupportedError``, naming the groups) where two do ("Nothing picked"). ``remove_group``
+    by the group's key removes every group held under it; by a *name* that is not the key, it
+    is such a selector.
     """
 
     def list_groups(self) -> list[LinkAggregationGroup]:
@@ -49,13 +50,16 @@ class LinkAggregation(Protocol):
 
         During the period the released positional *name* is kept, read the same way as
         ``LinkAggregationGroup.name`` (the family's group identifier, or the group's description
-        where the family's released driver selected by description); where two or more groups
-        answer it, the call is sent and removes every one of them, so one call can remove
-        several groups (``docs/archetypes/README.md``, "Where two or more held objects answer to
-        the key itself"). Of *name* and *group_id* exactly one is given (``ValueError``
-        otherwise), and the driver warns (``DeprecationWarning``, attributed to the caller's
-        line) when *name* is used; nothing in ``testprotocols`` warns. A consumer that runs with
-        warnings as errors migrates the call before it upgrades, or filters this
+        where the family's released driver selected by description). Where *name* is the
+        family's identifier of the group, its key, the call removes every group held under it,
+        so one call can remove several groups (``docs/archetypes/README.md``, "Where two or more
+        held objects answer to the key itself"). Where *name* is the group's description or
+        other text that is not the key and two or more groups answer to it, the call is refused
+        per value (``NotSupportedError``, naming the groups), nothing removed ("Nothing picked"):
+        a description is a selector, not a key. Of *name* and *group_id* exactly one is given
+        (``ValueError`` otherwise), and the driver warns (``DeprecationWarning``, attributed to
+        the caller's line) when *name* is used; nothing in ``testprotocols`` warns. A consumer
+        that runs with warnings as errors migrates the call before it upgrades, or filters this
         ``DeprecationWarning`` for the period.
 
         At removal the member is ``remove_group(*, group_id: str)``, the identifier as the
