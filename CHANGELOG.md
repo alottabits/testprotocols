@@ -244,7 +244,8 @@ their tags and PR history.
   `lease_remaining_s`. no proposal (the maintainer's decision before the release: no
   reference driver fills either removed field; `last_sync` is re-added as a defaulted field
   when a consumer needs it, `GAPS.md` 2026-12-04, and `remaining_s` is added when a family
-  publishes it; the seconds left in a lease carry one name); PR #113.
+  publishes it; the seconds left in a lease carry one name); PR #113. *Temporary row: the
+  release PR removes it.*
 - **protocol members** `testprotocols.devices.router:ManagedRouterDevice.probes`,
   `flow_export`, `port_link`, `control_plane`, `management_services`, `snmp_agent` and
   `testprotocols.wan_connection:WanConnection.get_wan_state`, `reset_session` and the base
@@ -259,6 +260,7 @@ their tags and PR history.
   implements its members or refuses them with `NotSupportedError`; a `WanConnection` driver
   needs nothing, as it satisfies `WanSession` as it stands.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12–P17, P20; PR #115.
+  *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.nat_rules:NatRules.set_outbound_rules`, `get_outbound_rules`,
   `get_uplink_translation`, `set_uplink_translation` — new mandatory members: outbound source
   NAT, two pairs with one meaning each. For a device whose outbound source translation is a
@@ -797,8 +799,10 @@ their tags and PR history.
   release, each takes the whole record its `add_` member takes (`BridgeMember`,
   `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
   and kind, `remove_host_override` the override with that name and address (`KeyError` where
-  none). Migration: take the record and match by all its fields.
+  none). No released version carries the earlier shape, so a consumer of a released version has
+  nothing to do. Migration: take the record and match by all its fields.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+  *Temporary row: the release PR removes it.*
 - **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
   `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
   `testprotocols.first_hop_security:FirstHopSecurity.set_dhcp_snooping`, `set_dai`,
@@ -968,15 +972,19 @@ their tags and PR history.
   place ("Nothing picked", "Unrecognised word"). It is a read value: a write may carry it only
   for a connection that reads `UNKNOWN`, where it leaves the addressing method as the device
   holds it, so `set(get())` sends nothing for it; on any other connection it is a caller error
-  (`ValueError`). Migration: report `UNKNOWN` for a connection whose addressing method the family
-  does not publish, where `DHCP` was reported, and accept it on a write as stated. no proposal;
-  design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+  (`ValueError`). No released version carries the earlier shape, so a consumer of a released
+  version has nothing to do. Migration: report `UNKNOWN` for a connection whose addressing method
+  the family does not publish, where `DHCP` was reported, and accept it on a write as stated. no
+  proposal; design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta);
+  PR #122. *Temporary row: the release PR removes it.*
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
   enum new in this release: a host over a USB link, over a passive optical network interface,
   and by Thread over IEEE 802.15.4 radio. They are added outside the addendum's P9, whose text
-  admits neither USB nor IEEE 802.15.4 radio. Migration: a driver whose family states one of
-  these media reports its member. no proposal; design
-  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+  admits neither USB nor IEEE 802.15.4 radio. No released version carries the earlier shape, so
+  a consumer of a released version has nothing to do. Migration: a driver whose family states one
+  of these media reports its member. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122. *Temporary
+  row: the release PR removes it.*
 - **protocol member** `testprotocols.static_routes:StaticRoutes.add_static_route` — a
   destination with host bits set is malformed (`ValueError`) and never written as the network it
   lies in ("Reads back"), where the docstring said it may read back network-normalised; a next
@@ -1029,9 +1037,11 @@ their tags and PR history.
   since the write would change what that binding filters: the driver gives *binding* a list of
   its own where the family can, and otherwise refuses the write per value, naming the other
   bindings ("Per-value refusal"); the deprecated `SwitchAcl` keeps its released behaviour for its
-  period (the docstring did not state a shared list).
+  period (the docstring did not state a shared list). No released version carries the earlier
+  shape, so a consumer of a released version has nothing to do.
   Migration: write a list of the binding's own, or refuse. no proposal; design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+  *Temporary row: the release PR removes it.*
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -2812,8 +2822,8 @@ their tags and PR history.
   `ValueError`; a reader handles `priority` `None`, a device level with no documented neutral
   level, where the released field was never `None`. no proposal; PR #122.
 - **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
-  `THREAD` — a reader that matches either enum exhaustively handles the new members, which a
-  type checker reports as unhandled; a connection whose addressing method the family does not
+  `THREAD` — only for a test written against `main` since PR #101: a reader that matches either
+  enum exhaustively handles the new members, which a type checker reports as unhandled; a connection whose addressing method the family does not
   publish reads `WanMode.UNKNOWN`, where it read `DHCP`, and a write of `UNKNOWN` is accepted
   only for a connection that reads it. no proposal; PR #122.
 - **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
