@@ -230,22 +230,22 @@ class BridgeMemberState:
 class HostAttachment(StrEnum):
     """How a host attaches to the gateway, as ``LanHost.attachment`` reads it.
 
-    A medium a reviewed family documents is a member of its own, and so is a medium the standard
-    device data model defines as a layer-1 interface table that a host's interface reference can
-    name, admitted by the maintainer's decision of 2026-12-09 (``USB``, ``XPON``, ``THREAD``;
-    ``docs/architecture/cpe-gateway-protocol-design.md``, the 2026-12-09 delta). Each is named
-    for the medium where the word fixes one, so two standards on one medium share it (both
-    powerline standards are ``POWERLINE``), and otherwise for the standard: ``HPNA`` and
-    ``G_HN`` each run over more than one kind of home wiring and the word does not say which.
-    ``UNKNOWN``: a word the driver does not recognise, and nothing else
-    (``docs/archetypes/README.md``, "Unrecognised word"). ``OTHER``: the gateway states, in a
-    word the driver recognises, that the host is on a medium outside the list it can name, a
-    closed remaining case (``docs/proposals/README.md``, question 12, *Values carry their
-    meaning*); it is never used for a device word the enum lacks, which gets its own member by a
-    later proposal or a maintainer's decision; until then the driver's mapping does not hold the
-    word, so it reads ``UNKNOWN``, listed with the driver as a check (as ``RouteOrigin`` states
-    it). ``None`` on ``LanHost.attachment`` has one meaning, at the grain of the host: the
-    gateway does not state how this host attaches.
+    A medium a reviewed family documents is a member of its own; ``USB``, ``XPON`` and
+    ``THREAD`` are members by the maintainer's decision of 2026-12-09, each the medium of a
+    layer-1 interface table of the standard device data model that a host's interface reference
+    can name (``docs/architecture/cpe-gateway-protocol-design.md``, the 2026-12-09 delta); no
+    other table of that model is admitted by it. Each is named for the medium where the word
+    fixes one, so two standards on one medium share it (both powerline standards are
+    ``POWERLINE``), and otherwise for the standard: ``HPNA`` and ``G_HN`` each run over more
+    than one kind of home wiring and the word does not say which. ``UNKNOWN``: a word the driver
+    does not recognise, and nothing else (``docs/archetypes/README.md``, "Unrecognised word").
+    ``OTHER``: the gateway states, in a word the driver recognises, that the host is on a medium
+    outside the list it can name, a closed remaining case (``docs/proposals/README.md``,
+    question 12, *Values carry their meaning*); it is never used for a device word the enum
+    lacks, which gets its own member by a later proposal or a maintainer's decision; until then
+    the driver's mapping does not hold the word, so it reads ``UNKNOWN``, listed with the driver
+    as a check (as ``RouteOrigin`` states it). ``None`` on ``LanHost.attachment`` has one
+    meaning, at the grain of the host: the gateway does not state how this host attaches.
     """
 
     ETHERNET = "ethernet"

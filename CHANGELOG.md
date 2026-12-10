@@ -1214,9 +1214,10 @@ their tags and PR history.
   *Breaking for driver authors*), `OTHER` (the gateway states, in a
   word the driver recognises, that the host is on a medium outside the list it can name; never a
   device word the enum lacks) and `UNKNOWN`, a medium word the driver does not recognise and
-  nothing else; a medium a reviewed family documents is a member of its own, and so is a medium
-  the standard device data model defines as a layer-1 interface table that a host's interface
-  reference can name, admitted by the maintainer's decision of 2026-12-09, and
+  nothing else; a medium a reviewed family documents is a member of its own, and `USB`, `XPON`
+  and `THREAD` are members by the maintainer's decision of 2026-12-09, each the medium of a
+  layer-1 interface table of the standard device data model that a host's interface reference
+  can name, and
   `LanHost.attachment` is `None` per host, where the gateway does not state how this host
   attaches (a family that publishes no medium reads `None` for every host); the three never
   overlap. `BridgeMember` is the member's key, `WIRELESS_NETWORK` named by the `WifiBss` name,
