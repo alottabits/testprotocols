@@ -91,12 +91,12 @@ class TrafficShaping(Protocol):
         read's tag (``UplinkCapacity``; ``DeclaredCapacity.enforcement``). *uplink* is the
         uplink name (``testprotocols.wan_uplinks``).
 
-        A value given is positive; a driver refuses another before any device I/O. ``None`` in a
-        direction has one meaning, in the write and in the read: the operator declared nothing
-        for that direction. *capacity* declares the capacity of *uplink*; a record with both
-        directions ``None`` removes the declaration, which leaves the link in the family's
-        automatic mode. What the device uses where nothing is declared is not this pair's
-        business.
+        A value given is positive: zero or a negative value is a caller error (``ValueError``),
+        raised before any device I/O. ``None`` in a direction has one meaning, in the write and
+        in the read: the operator declared nothing for that direction. *capacity* declares the
+        capacity of *uplink*; a record with both directions ``None`` removes the declaration,
+        which leaves the link in the family's automatic mode. What the device uses where nothing
+        is declared is not this pair's business.
 
         A family that can only declare both directions together refuses per value a record with
         one direction ``None``; a family with no automatic mode refuses per value the record with

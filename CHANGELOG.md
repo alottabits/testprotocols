@@ -336,8 +336,9 @@ their tags and PR history.
   nothing for it; a record with both directions `None` removes the declaration and leaves the
   link in the family's automatic mode; the read lists every uplink, a link the device measures
   itself reading both directions `None`. A record with one direction `None` is refused per
-  value until a device shows the family accepts it. Migration: a driver whose setting is a
-  declared capacity implements the pair on it, with the tag its family's source supports;
+  value until a device shows the family accepts it. A value given is positive: zero or a
+  negative value is a caller error (`ValueError`), raised before any device I/O. Migration: a
+  driver whose setting is a declared capacity implements the pair on it, with the tag its family's source supports;
   every other driver adds the stub `raise NotSupportedError("declared uplink capacity")` in
   each.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
@@ -1555,8 +1556,9 @@ their tags and PR history.
   `testprotocols.models.sdwan_appliance`, beside `BandwidthLimit`: `down_kbps`, `up_kbps`, each
   `int | None`, no defaults; the capacity the operator declared for an uplink, the figure the
   device schedules or steers against (whether it also caps traffic is
-  `DeclaredCapacity.enforcement`); a value given is positive (a driver refuses another), `None`
-  the operator declared nothing for that direction. Frozen.
+  `DeclaredCapacity.enforcement`); a value given is positive (zero or a negative value is a
+  `ValueError`, raised before any device I/O), `None` the operator declared nothing for that
+  direction. Frozen.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12; PR #122.
 - **enum** `testprotocols.models:UplinkStateBasis` — defined in

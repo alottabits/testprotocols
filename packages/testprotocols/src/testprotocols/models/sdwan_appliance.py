@@ -480,8 +480,8 @@ class BandwidthLimit:
 class UplinkCapacity:
     """The capacity the operator declared for an uplink, per direction: the figure the device
     schedules or steers against. Whether it also caps traffic is
-    ``DeclaredCapacity.enforcement``. A value given is positive (a driver refuses another);
-    None in a direction = the operator declared nothing for it."""
+    ``DeclaredCapacity.enforcement``. A value given is positive (zero or a negative value is a
+    ``ValueError``); None in a direction = the operator declared nothing for it."""
 
     down_kbps: int | None
     up_kbps: int | None
