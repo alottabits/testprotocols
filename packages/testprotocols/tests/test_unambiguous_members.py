@@ -3020,6 +3020,71 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "A list another binding also names is not rewritten in place, since the write would"
             " change what that binding filters",
         ),
+        (
+            "testprotocols.static_routes",
+            "StaticRoutes",
+            "add_static_route",
+            "A destination with host bits set is malformed (``ValueError``): it is never written"
+            ' as the network it lies in (``docs/archetypes/README.md``, "Reads back").',
+        ),
+        (
+            "testprotocols.static_routes",
+            "StaticRoutes",
+            "add_static_route",
+            "A next hop of another address family than the destination (an IPv6 next hop for an"
+            " IPv4 destination, or the reverse) is malformed too (``ValueError``).",
+        ),
+        (
+            "testprotocols.models",
+            "StaticRoute",
+            None,
+            "Where the family holds such a field and a held route's field is empty, the read"
+            " reports the route's destination prefix as its name, and a write of that name leaves"
+            " the field empty: the prefix is never written into the field.",
+        ),
+        (
+            "testprotocols.models",
+            "OneToManyNatRule",
+            None,
+            "A rule with no forwards is written where the family holds the rule as an object of"
+            " its own. Where the rule exists on the device only through its forwards, a rule with"
+            " none cannot read back and is refused per value",
+        ),
+        (
+            "testprotocols.aaa_client",
+            "AaaClient",
+            "add_server",
+            '*address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads'
+            ' back"); malformed text is a ``ValueError``. A family whose device form takes only'
+            " an IP address refuses a host name per value (``NotSupportedError``) before any"
+            " write.",
+        ),
+        (
+            "testprotocols.aaa_client",
+            "AaaClient",
+            "update_server",
+            "*address* is as in ``add_server``.",
+        ),
+        (
+            "testprotocols.models",
+            "NtpServer",
+            None,
+            "A server is identified by *host* (an address by value, a name without regard to case;"
+            ' ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is'
+            " refused per value, whatever *prefer* says; another *prefer* on a held host edits"
+            " that entry.",
+        ),
+        (
+            "testprotocols.models",
+            "SyslogServer",
+            None,
+            "A destination is identified by *host* and *port* (the host an address by value or a"
+            ' name without regard to case; ``docs/archetypes/README.md``, "Matched by key"): one'
+            " host on two ports is two destinations, and a family that holds one destination per"
+            " host refuses the second per value. The same host and port twice in a request is"
+            " refused per value, whatever *roles* say; other *roles* on a held host and port edit"
+            " that entry.",
+        ),
     ],
 )
 def test_no_proposal_2026_12_09_sentences_pinned(
