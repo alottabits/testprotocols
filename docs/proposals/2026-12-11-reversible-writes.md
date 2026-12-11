@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-11 |
 | Use case | `reversible-writes` — maintainer-originated: every write the managed router composes can be undone through the contract, and a static route is one record per next hop, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `accepted with conditions` |
 
 ## Summary
@@ -1060,7 +1060,10 @@ inside a named profile (Neutrality evidence). The driver never picks either. The
 `get_zone_firewall_enabled` reads `True` where both address families activate the profile that holds
 the capability's zone pairs, and `False` where neither activates a profile; where the two differ in
 state or in profile, or activate a profile that does not hold the zone pairs, the read raises naming
-them ("Ambiguous object"). `set_zone_firewall_enabled(False)` removes both activations.
+them ("Ambiguous object"). Where more than one held profile holds the capability's zone pairs, the
+read raises naming the profiles ("Ambiguous object") whatever is activated, as the write refuses
+`True` there: the read reports `True` only where exactly one held profile holds them.
+`set_zone_firewall_enabled(False)` removes both activations.
 `set_zone_firewall_enabled(True)` is accepted wherever exactly one held profile holds the
 capability's zone pairs, whatever other profiles the device holds: the profile is then determined
 without a choice, the state the read requires for `True`, so a found `True` can always be written
@@ -1108,7 +1111,8 @@ other 7, each with a cited form. The switch: 1 of 8 router families has one, and
 is cited; the other 6 that compose the capability read `None`. On that family the switch is one
 activation per address family; `True` is accepted wherever exactly one held profile holds the zone
 pairs, whatever other profiles are held, and refused per value where none or more than one does (a
-`GAPS.md` entry). The `DROP` refusal
+`GAPS.md` entry); the read raises naming the profiles where more than one holds them, so it reports
+`True` only where `True` can be written back. The `DROP` refusal
 applies to 1 family, and its pages now show a bare pair between two different zones discarding, so
 there `DROP` is held as a pair and the refusal stays only within one zone, where two of its pages
 disagree (a device check), for the pair from the management zone to the device itself, which
@@ -3110,8 +3114,9 @@ Each is stated as design in its item; listed here so that a reviewer can weigh i
 - The refusal for an unmet prerequisite is a per-value `NotSupportedError`, as `AaaClient` refuses
   an entry that does not match the login accounting switch (P1, "No side effects", sentence 3).
 - On the one family whose zone firewall switch activates a named profile, `True` is accepted
-  wherever exactly one held profile holds the zone pairs, whatever other profiles are held, so a
-  found `True` is always writable back; the refusals name a device-side step instead of a member,
+  wherever exactly one held profile holds the zone pairs, whatever other profiles are held, and the
+  read raises naming the profiles where more than one holds them, so a found `True` is always
+  writable back; the refusals name a device-side step instead of a member,
   since no member creates the profile; a device holding no profile cannot be brought to the enabled
   state through the contract, a stated gap against the Undo principle with its `GAPS.md` entry
   (P5).
@@ -3119,8 +3124,9 @@ Each is stated as design in its item; listed here so that a reviewer can weigh i
   as the clear form beside it (P10).
 - `get_bound_list` and `set_bound_list` refuse on the 2 rule-block families, so that `None` keeps
   one meaning: no list is bound to the slot (P13).
-- The login-order read without a level raises naming the levels where they differ ("Ambiguous
-  object") (P8).
+- `get_command_authorization(level=None)` and `get_accounting(level=None)` raise naming the levels
+  where they differ ("Ambiguous object"); `level` has no default, and `get_login_order` takes none
+  (P8).
 - A line's mode is a prerequisite of the login order: `set_login_order` with an order is refused
   while a line does not authenticate by it, so a test is told before the write that logins do not
   use it (P8).
@@ -3276,26 +3282,42 @@ revision; the author took the first option of C2.
 | N3 (P8) | The round-2 response cites rule 2 of "The cannot-tell member" and the `StpMode` entry as the precedent for the split. | "Round 2 — response to conditions", C6 |
 | N4 (P14) | *Affected* lists `set_one_to_one_rules`, `set_one_to_many_rules` and `set_port_forwarding_rules` as released on `ApplianceNat`. | P14 Affected |
 
+## Round 3 review — response to conditions
+
+The review of the revision that answered round 2 (2026-12-11, round 3, the last) accepted every
+item with conditions: C1, carried and deferred to the `feat!:` PR, C2 (P5) and C3 (the Outcome),
+with notes N1 to N3. Each is answered in this revision.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1–P14) | Carried: it binds the `feat!:` PR, as the document states; nothing further in this file. | "Release and migration"; Outcome |
+| C2 (P5) | `get_zone_firewall_enabled` raises naming the profiles ("Ambiguous object") where more than one held profile holds the capability's zone pairs, as the write refuses `True` there; the read reports `True` only where exactly one holds them, so a found `True` can always be written back. | P5 Proposed design, *The switch per address family*; P5 Affected; "Choices made by the author" |
+| C3 (P1–P14) | The Outcome records every item as `accepted with conditions`; the binding column is kept, and P5 also binds C2. | Outcome |
+| N1 | The header reads round 3. | Header |
+| N2 | The pull request's description states four enums, three required keyword-only fields and one defaulted field. | The pull request |
+| N3 (P8) | The bullet names `get_command_authorization(level=None)` and `get_accounting(level=None)` as the reads that raise where levels differ. | "Choices made by the author" |
+
 ## Outcome
 
-Decided by the maintainer on 2026-12-11, after the round-2 review.
+Decided by the maintainer on 2026-12-11, after the round-3 review. Every item is accepted with the
+conditions its row binds on the `feat!:` PR.
 
 | Item | Decision | Date | Binds the `feat!:` PR |
 | --- | --- | --- | --- |
-| P1 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 1 |
-| P2 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 2; the departure recorded in `precise-types-design.md` |
-| P3 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 3; the departure recorded in `precise-types-design.md` |
-| P4 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 4; the departure recorded in `precise-types-design.md` |
-| P5 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 5 |
-| P6 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 6 |
-| P7 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 7; the departure recorded in `precise-types-design.md`; the grading of the shared switch and appliance families before that PR ("Release and migration", *Precondition of the `feat!:` PR*) |
-| P8 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 8 |
-| P9 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 9 |
-| P10 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 10; the exception recorded in `precise-types-design.md` |
-| P11 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 11 |
-| P12 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 12 |
-| P14 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 14 |
-| P13 | accepted | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 13 |
+| P1 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 1 |
+| P2 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 2; the departure recorded in `precise-types-design.md` |
+| P3 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 3; the departure recorded in `precise-types-design.md` |
+| P4 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 4; the departure recorded in `precise-types-design.md` |
+| P5 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 5; C2 of the round-3 review (the read raises naming the profiles where more than one held profile holds the zone pairs), stated in this revision |
+| P6 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 6 |
+| P7 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 7; the departure recorded in `precise-types-design.md`; the grading of the shared switch and appliance families before that PR ("Release and migration", *Precondition of the `feat!:` PR*) |
+| P8 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 8 |
+| P9 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 9 |
+| P10 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 10; the exception recorded in `precise-types-design.md` |
+| P11 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 11 |
+| P12 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 12 |
+| P14 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 14 |
+| P13 | accepted with conditions | 2026-12-11 | C1 (the manifest rows with the placements of "Release and migration"; the `GAPS.md` entries of each documented per-method unsupported case; the reference drivers in the plugin driver shape, acknowledging every call); the item's device check 13 |
 
 ---
 
@@ -3809,3 +3831,143 @@ No finding.
 - N2 (P8): A read-back written back to `set_remote_login_auth` has to be mapped (`RemoteLoginAuthKind` → `RemoteLoginAuth`, `UNKNOWN` → `AS_HELD`). Under rule C6 of the precise-types design, that transition belongs in `testoperations`. Consider naming the restore mapping among the deferred `testoperations` operations under "Out of scope".
 - N3 (P8): The round-2 response cites `UrlMatch` / `UrlMatchKind` as the precedent for the split. In the contract, `UrlMatch` serves both request and result, and `UrlMatchKind` is a separate result tag, not a request/result pair of one vocabulary. The precedent the rule names is rule 2 of "The cannot-tell member" and the `StpMode` entry. Citing those would be more exact.
 - N4 (P14): *Affected* (line 2455) still lists only `set_one_to_one_rules` as released on `ApplianceNat`. The Mechanism (line 2433) and the changelog of public `main` show that `set_one_to_many_rules` and `set_port_forwarding_rules` were released there too. Align the sentence.
+
+## Review response (testprotocols review team, 2026-12-11)
+
+This is round 3, the last the cap allows for this proposal. The revision answers the round-2 review (C1 carried, C2 on P5) and adds an Outcome. The full question set was re-applied to the current text. The new findings come from the P5 text written for round-2 C2, and from the Outcome.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Rules unchanged since round 2. The sweep table is complete. C1 carried to the `feat!:` PR. |
+| P2 | accept with conditions | yes | One record per next hop with a complete key. The per-route/per-next-hop preference and the switch family's `None` exception are stated. C1 only. |
+| P3 | accept with conditions | yes | `""` is a recorded departure with a *Consumer action*. C1 only. |
+| P4 | accept with conditions | yes | Required keyword-only fields fail loudly. `remove_group` is placed below the threshold. C1 only. |
+| P5 | accept with conditions | yes | Round-2 C2 is met for one profile holding the zone pairs. The read still reports `True` on a device where two profiles hold them, and that found value cannot be written back (C2). |
+| P6 | accept with conditions | yes | Carried. C1 only. |
+| P7 | accept with conditions | yes | Carried. The grading of the shared families is a stated precondition of the `feat!:` PR. C1 only. |
+| P8 | accept with conditions | yes | Request/result enums and the required `level` stand. C1 only. |
+| P9 | accept with conditions | yes | Carried. C1 only. |
+| P10 | accept with conditions | yes | The shared `SecretForm` is a recorded maintainer exception. C1 only. |
+| P11 | accept with conditions | yes | Carried. C1 only. |
+| P12 | accept with conditions | yes | Carried. C1 only. |
+| P14 | accept with conditions | yes | The static-translation writes refuse while a needed mark is missing. C1 only. |
+| P13 | accept with conditions | yes | The bound-list pair is core at 6 of 8, including every trigger family. C1 only. |
+
+### Round-2 conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 (P1–P14) | deferred to the `feat!:` PR, as the document states | `pr-head/docs/proposals/2026-12-11-reversible-writes.md:2799`, `:2806`–`:2839`, `:3272` |
+| C2 (P5) | met for a device on which exactly one profile holds the zone pairs. A remaining case is raised as C2 below. | `pr-head/docs/proposals/2026-12-11-reversible-writes.md:1064`–`:1069`, `:1109`–`:1111`, `:2752`, `:3112` |
+
+The round-2 notes N1 to N4 are answered at `:383`–`:385`, `:2623`–`:2626`, `:3251` and in P14 *Affected*. Notes bind nothing, and they are not re-checked here.
+
+### 0. Neutrality
+
+Passes. Every vendor, product and document name in the design text sits inside a **Neutrality evidence** block: P1 288–312, P2 516–547, P3 746–800, P4 962–982, P5 1121–1144, P6 1244–1267, P7 1484–1516, P8 1716–1737, P9 1853–1879, P10 2079–2140, P11 2221–2238, P12 2311–2331, P14 2470–2480, P13 2580–2591. The only other occurrences are in the appended review responses.
+
+The Summary, the item design text, "Out of scope", "Release and migration", "Reviewer questions", "Settled by the maintainer", "Choices made by the author", "Device checks", both response tables and the Outcome name families by count only. The use case is a neutral id. The diff adds exactly one file under `docs/proposals/`, which matches `KIND=proposal`.
+
+### 1. Recorded decisions
+
+Nothing is reopened silently. The reopened decisions are listed in "Reviewer questions" §1, each with the item's Need as evidence:
+
+- "Read and write reach", the removal clause;
+- the static-routes design's name as the handle;
+- the managed-router design's top-privilege-level read;
+- the harmonisation `OspfConfig.router_id` row;
+- the `SiteToSiteVpnConfig.hubs` sentence.
+
+The four departures (P2, P7, P4, P3) and the `SecretForm` exception (P10) are maintainer decisions of 2026-12-11, listed under "Recorded departures" (`:2727`). The `feat!:` PR records them in `precise-types-design.md`.
+
+### 2. Vendor and tool neutrality
+
+The items use the managed-router design's reviewed-family list. It is ratified (`managed-router-protocol-design.md`, review record: "family list ratified"; 8 families, 3 trigger families). The shared items grade the switch, appliance and gateway families from their own designs' lists. No list is borrowed or improvised.
+
+### 3. Placement ladder walked
+
+No change since round 2, and no cheaper rung was missed:
+
+- P2's name form is `deprecate`, on the pattern of `LinkAggregation.remove_group`. The record break is a stated departure.
+- P10's `secret` is rung 3, beside rung-5 widened parameters.
+- P3–P7, P11, P12 and P14 are `extend`: new members, plus narrowings of released docstrings.
+- P8 and P13 amend protocols that are new in 0.14.0.
+- The protocol-level `...` default for the key form's `gateway` and `interface` has a released precedent in `GatewayRedundancy.get_group(group_id, interface=...)`.
+- `testoperations` holds no caller of a renamed or retyped member, so no fallback is owed.
+
+### 4. Correct home
+
+All items are contract meanings and members in `testprotocols`. The restore mapping of the remote-login modes is named as a deferred `testoperations` operation (`:2623`), in line with rule C6.
+
+### 5. Overlap with capability protocols
+
+No unseen overlap. Each switch is a pair on the capability whose writes depend on it. The two shared device settings (the router ID and the AAA server order) are stated as one device list with two readers, and each write refuses what would change the other's read.
+
+### 6. Overlap with operations
+
+None.
+
+### 7. One consumer, and why now
+
+**Substitute accepted:** the maintainer-originated need, with neutrality evidence across the 8 router families and, for the shared members, across the shared families. "Why now" holds: the archetype is unreleased.
+
+**Corpus impact** (reference corpus, commit b0eb27a). The placement table (`:2816`–`:2835`) adds up to 27 new members: 7 core and 20 documented per-method unsupported cases, none a tier. Every core row reaches all 3 trigger families and at least 5 of 8. The router matrix agrees that one family refuses `FirewallZones` whole, so `remove_forwarding` is 7 of the 7 families that compose the capability.
+
+The manifest rows, the `GAPS.md` entries and the reference drivers can only land with the `feat!:` PR. So can the plugin driver shape and acknowledgement of every call, which the document states at `:2799`–`:2805`. They stay C1.
+
+### 8. Every write verifiable
+
+Unchanged since round 2. Every new write has its paired read, as listed in "Reviewer questions" §8. No member promises the resulting state or asks for a read-back. The multi-step writes name their steps and their failure outcome. P5's `set_zone_firewall_enabled` pairs with `get_zone_firewall_enabled`; its undo gap is a question-12 matter (C2).
+
+### 9. Precise types
+
+No `Any` or `object`. The closed sets are enums: `SecretForm`, `NatInterfaceRole`, `RemoteLoginAuth` and `RemoteLoginAuthKind`. The five new records (`Secret`, `InterfaceService`, `NatInterfaceMark`, `OneToOneUplinkState`, `RemoteLoginLine`) are frozen dataclasses with no checks. `AaaServerConfig.secret` defaults to a frozen `Secret`, which a dataclass accepts as a default. No imprecise member is added.
+
+### 10. Proportionality
+
+27 members, 5 records and 4 enums; three required keyword-only fields (P4) and one defaulted field (P10). There is no `OTHER` member, no raw-word companion, and no runtime code in `testprotocols`: the name-form warning lives in the driver (C1), and `Secret` holds no check (C5).
+
+What a type checker catches afterwards:
+
+- a driver missing a removal member or a switch pair;
+- a positional or `next_hop` `StaticRoute`;
+- a released `RedundancyGroup(...)` that omits the new fields;
+- a cannot-tell value passed to `set_remote_login_auth`;
+- a `get_bgp_config()` caller that ignores `None`.
+
+This is proportionate: `yes` on every row.
+
+### 11. Method grain
+
+- **Atomic:** no new window.
+- **Orthogonal:** on the profile family, `set_zone_firewall_enabled` writes only the two activations, creates no profile, and refuses rather than choose a profile.
+- **Covered:** each refusal carries a `GAPS.md` entry.
+- **Orchestration:** nothing new.
+
+No finding.
+
+### 12. Unambiguous members
+
+- **P5, one meaning and undo (on lines changed for round-2 C2).** The read says `True` "where both address families activate the profile that holds the capability's zone pairs" (`:1060`). It raises only where the families differ, or where they activate a profile that does not hold the pairs (`:1061`–`:1063`). The write refuses `True` "where no held profile, or more than one, holds the zone pairs" (`:1067`–`:1068`).
+  - On a device where two profiles hold the zone pairs and both address families activate one of them, the read text gives `True`: the activated profile does hold the pairs, and no raise condition applies. Its definite article ("the profile that holds") leaves the driver to interpret a case it does not cover.
+  - From that state, `set_zone_firewall_enabled(False)` is accepted, and the found `True` is then refused.
+  - So the claim at `:1066` and in "Choices made by the author" (`:3113`), "a found `True` can always be written back", does not hold there. This breaches P1's "Undo" on the very member C2 was about (C2).
+- **P8, ask or tag:** met. `level` is required. The request enum has no cannot-tell member, and the result enum has `UNKNOWN` with the unrecognised-word sentence. The write is keyed by the device's own line name. One stale wording is N3.
+- **P2, values carry their meaning:** met. The `None` of `distance` names the released switch family's exception until its pass (`:382`–`:385`).
+- **Identity, omission, partial reads, one device list:** unchanged since round 2. No finding.
+
+### Conditions
+
+- C1 [was C1] (P1–P14): deferred to the `feat!:` PR, as the proposal states (`:2799`, `:2806`):
+  - update the "12. Landing manifest" rows of `docs/architecture/managed-router-protocol-design.md` with exactly the placements of the table at `:2816`;
+  - record every documented per-method unsupported case in `GAPS.md`, on each family that refuses it;
+  - before that PR merges, every router reference driver implements or refuses each new and changed member with its source, and the switch, appliance and CPE gateway drivers do the same for the shared members;
+  - those implementations have the plugin driver shape and acknowledge every call: they check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+- C2 (P5): on the family whose switch activates a named profile per address family, state that `get_zone_firewall_enabled` raises naming the profiles ("Ambiguous object") where more than one held profile holds the capability's zone pairs, as the write already refuses `True` there. The read then reports `True` only where exactly one profile holds them, which makes "a found `True` can always be written back" true. Apply this in P5's *The switch per address family* paragraph (`:1059`–`:1063`), its *Affected* sentence (`:1109`) and the "Choices made by the author" bullet (`:3112`).
+- C3 (P1–P14): the Outcome records every item as `accepted`, yet every item's review decision is `accept with conditions`, and each still binds C1 (and, after this round, P5 binds C2). Record each item as `accepted with conditions`, as the merged managed-router-scope proposal does for items with a binding condition. Keep the binding column, adding C2 for P5. Then the Outcome, the header Status and this table agree.
+
+### Notes
+
+- N1: the header still reads `Round | 2`. This revision answers the round-2 review, so this is round 3. Setting the field to 3 keeps the record exact.
+- N2: the PR body says "3 new enums, 4 defaulted fields". The document now has four enums (`:2955`, with `RemoteLoginAuthKind`), three required keyword-only fields and one defaulted field. The PR body is not the record, so this only misleads a reader of the PR page.
+- N3 (P8): the "Choices made by the author" bullet "The login-order read without a level raises naming the levels where they differ" (`:3122`) predates round-2 C7. `get_login_order` takes no level, and `level` now has no default. The raise belongs to `get_command_authorization(level=None)` and `get_accounting(level=None)` (`:1611`–`:1613`). Rewording the bullet would match the item.
