@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-11 |
 | Use case | `reversible-writes` — maintainer-originated: every write the managed router composes can be undone through the contract, and a static route is one record per next hop, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -66,10 +66,13 @@ and P3 only, so it can move to a proposal of its own without editing the others.
 
 Release status is read from the tag `v0.13.0`. A name, member, field or meaning present there is
 released, and its change takes a rung-5 path of the placement ladder or is stated as a departure
-from it, with the reason (Release and migration). Two departures are the maintainer's decisions
-of 2026-12-11: the `StaticRoute` record breaks in 0.14.0 with no deprecation period (P2), and
+from it, with the reason (Release and migration). Four departures are the maintainer's decisions
+of 2026-12-11: the `StaticRoute` record breaks in 0.14.0 with no deprecation period (P2);
 `get_bgp_config()` / `get_ospf_config()` return `None` for no process from 0.14.0, with no
-selector period (P7).
+selector period (P7); `RedundancyGroup`'s three new fields are required keyword-only, so a
+released construction fails loudly (P4); and `""` on a `RoutedInterface` write removes the held
+primary address (P3). One exception to the request/result rule is the maintainer's decision of
+the same date: `SecretForm` stays one enum for read and write (P10).
 
 Vendor and tool names appear only in Neutrality evidence. "Router families" are the eight
 reviewed families of the managed router (`docs/architecture/managed-router-protocol-design.md`,
@@ -237,6 +240,7 @@ it as a literal. Every case found is brought under the rules in this cycle, sort
 | Flow export collector port and source | 1 of 8 | `FlowExport.set_flow_export(None)` | the port and source address an earlier write set, left behind | leftover | `None` takes them away |
 | Per-uplink 1:1 NAT enable | 1 of 8 | `NatRules.set_one_to_one_rules` | a per-interface switch that every 1:1 mapping on the uplink relies on, never removed | judgement: own thing | P14: its own read and write; the rule write refused while a rule's uplink lacks it |
 | Inside and outside NAT marks | 1 of 8 | `NatRules.set_outbound_rules` | per-interface inside and outside marks other NAT rules rely on, never removed | own thing | P14: their own read and write; the rule write refused while a mark it needs is missing |
+| Static translations on the NAT marks | 1 of 8 | `NatRules.set_one_to_one_rules`, `set_one_to_many_rules`, `set_port_forwarding_rules` | the inside and outside marks the static translations rely on | own thing (the marks above) | P14: the rule writes refused while a mark they need is missing, naming `set_nat_interface_marks` |
 | Shared router ID | 1 of 8 | `Ospf.set_ospf_config(router_id)` | a device-wide router ID both protocols read, held in neither protocol's context | own thing, reported | P7: both capabilities report and write it, a write through one refused while the other's process is held; `get_device_router_id` reports it too (on 4 more families BGP only falls back to a device-wide ID, which no write of this contract sets: P7's per-family table) |
 | Accounting audit flags | 1 of 8 | `OperatorLogin.set_accounting` | three audit flags of the accounting slot, switched on, left on | judgement: nothing but the slot's accounting uses them | leftover: `set_accounting([])`, and a write that leaves the slot's server out, return them to the documented default; stated on the member |
 | Remote-login authentication mode | 1 of 8 | `OperatorLogin.set_login_order` | the authentication mode of every remote-login line | own thing | P8: its own read and write; the order write refused while a line does not use the login order |
@@ -272,6 +276,10 @@ where their refusal or statement is a sentence of the contract (`RoutedInterface
 `set_accounting`, `FlowExport.set_flow_export`); the rest is in P3, P5, P6, P7, P8, P10, P11, P12
 and P14.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): no member of its own; the rules bind every member the other items
+place.
+
 **Affected**: `docs/archetypes/README.md` and `docs/proposals/README.md`; every reference driver
 of the managed router, through the write members it implements; the switch, appliance and CPE
 gateway drivers through the shared members the items change. *Breaking for driver authors*: a driver
@@ -293,6 +301,7 @@ that set a prerequisite or left a leftover stops, per the table.
 | Collector port and source | FortiOS, `collector-port`, `source-ip`, defaults `2055` and `0.0.0.0` (FortiOS 7.2.0 CLI Reference, `config system netflow`) |
 | 1:1 NAT interface switch | Comware 7, `nat static enable` on the interface; `undo nat static enable` cited (NAT commands) |
 | Inside and outside marks | IOS-XE, `ip nat inside`, `ip nat outside`; `no ip nat { inside \| outside }` cited (IP Addressing Services Command Reference [4000 Series ISRs]) |
+| Static translations on the marks | IOS-XE, the static-translation task marks `ip nat inside` (step 6) and `ip nat outside` (step 10) (IP Addressing Configuration Guide, Cisco IOS XE 17.x, "Configuring NAT for IP Address Conservation") |
 | Shared router ID | Junos OS, `routing-options router-id`; SR OS, the `router "Base"` `router-id`, which "is used by both OSPF and BGP" where the protocol holds none of its own (Router Configuration Guide 24.10.R1) |
 | Accounting audit flags | FortiOS, `login-audit`, `config-change-audit`, `cli-cmd-audit` (each "default enable" in its cited reference) |
 | Remote-login mode | Comware 7, `authentication-mode scheme` in `line class vty` and each overriding `line vty` view |
@@ -372,9 +381,18 @@ parts of the next hop, `None` included. The record is keyword-only (`kw_only=Tru
   as its documentation states it (the driver's docstring names the scale and the source).
   `None` means none is configured on the entry and the device default applies. It is never
   scaled to a neutral range. A family whose entry holds no distance reads `None` and refuses a
-  non-`None` one per value. Where a family holds two such settings (a distance and a priority,
-  or a cost and a preference flag), `distance` is the one its documentation names the
-  administrative distance; the other is a `GAPS.md` entry for that family.
+  non-`None` one per value. Where a family holds two such settings (a distance and a priority, or a
+  cost and a preference flag), `distance` is the one its documentation names the administrative
+  distance; the other is a `GAPS.md` entry for that family. Where a family holds a preference per
+  route and one per next hop, both named so by its documentation (1 router family), `distance` is
+  the per-next-hop one, the only one a record per next hop states: the driver never picks between
+  them. On that managed-router family, whose driver of the member is new in 0.14.0, a held per-route
+  preference is an entry the read cannot state, so the read raises naming it, as for the other
+  entries it cannot state (*`list_static_routes`* below); the write never writes one, and the
+  per-route setting is a `GAPS.md` entry for that family. The released switch family of the same
+  operating system keeps its released reading: the route is listed and the per-route preference
+  is not reported, a loss its driver states in a `lossy:` line, with a `GAPS.md` entry lifted in
+  the switch pass.
 - `vrf` and `probe` keep their meaning; `probe` is the probe this next hop follows.
 - `interface` is reported wherever the entry holds one, also where the family stores the
   interface the gateway lies behind. A family whose entry always names an exit interface reads
@@ -426,11 +444,13 @@ that runs with warnings as errors migrates the call before it upgrades, or filte
 *`list_static_routes`* reports every entry the device holds, of every instance, one record per
 next hop, in no particular order. An entry it cannot state still raises naming it, as today: a
 discard or blackhole entry, a next hop learned from DHCP, a next hop in another routing
-instance. The read never newly raises for the new fields. Where the family's cited pages do not
-show the distance or the interface next hop but the driver's parse already carries it, the read
-reports it, with an `unverified:` mark on the driver's line; a write of such a value is refused
-per value until the page shows its form. Where a family's driver does not parse the value yet,
-it parses it from the output its read already fetches and reports it the same way, with
+instance. No released read newly raises for the new fields: the raise for a held per-route
+preference (the `distance` bullet above) applies only on the managed-router family, whose driver
+of the member is new in 0.14.0. Where the family's cited
+pages do not show the distance or the interface next hop but the driver's parse already carries it,
+the read reports it, with an `unverified:` mark on the driver's line; a write of such a value is
+refused per value until the page shows its form. Where a family's driver does not parse the value
+yet, it parses it from the output its read already fetches and reports it the same way, with
 `unverified:` where no cited page shows the field. A family whose read output cannot carry the
 value is brought to the maintainer before the `feat!:` PR is opened; its read never reports
 `None` for a value it did not read (Settled by the maintainer; Device checks). An entry the
@@ -461,6 +481,10 @@ unable to state the routes the device holds.
 `docs/architecture/static-routes-protocol-design.md`; a `DEPRECATIONS.md` row for the name form; the
 departure in `docs/architecture/precise-types-design.md`; `GAPS.md` entries (Release and migration).
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the key form of `remove_static_route` and the changed `StaticRoute`,
+`add_static_route` and `list_static_routes`: core (8 of 8, every trigger family among them).
+
 **Affected**: `StaticRoutes`, composed by the managed router (8 families), the SD-WAN appliance
 (5) and the managed switch (7). Every driver changes its read and write to one record per next
 hop and adds the key form. Released in 0.13.0: `StaticRoutes`, `StaticRoute` with `name`,
@@ -472,14 +496,19 @@ statable on 8 of 8. The distance: its form is cited on 8 of 8, so it is read and
 the drivers of 3 parse it today, and the drivers of the other 5 add the parse from the output
 their read already fetches (whether that output carries it is a device check). On 1 family the
 entry holds a second setting, a priority, which is a `GAPS.md` entry; on 1 a per-next-hop
-preference sits beside the per-route one. The interface next hop: cited on 6 of 8 (on 2 of them
-an interface alone only on a point-to-point interface, with an address on a broadcast one), so it
-is read and written there; on the other 2 the read refuses such an entry, as today, until a page
-shows the form. On the appliance and switch families the new
-identity and the key form are implemented in full; `distance` and the interface next hop on the
-same terms (cited on 1 appliance family for the distance; cited on 1 switch family for the
-interface next hop; carried by the driver's parse, or `unverified:`, on others), and the rest are
-listed for their archetype's pass.
+preference sits beside the per-route one: `distance` is the per-next-hop one, and a held
+per-route preference makes the read raise naming the entry (a `GAPS.md` entry). The released
+switch family that runs the same operating system keeps its released reading: the route is listed
+and the per-route preference is not reported, a `lossy:` line and a `GAPS.md` entry lifted in the
+switch pass. The interface
+next hop: cited on 6 of 8 (on 2 of them an interface alone only on a point-to-point interface, with
+an address on a broadcast one), so it is read and written there; on the other 2 the read refuses
+such an entry, as today, until a page shows the form. The `GAPS.md` entry of 2026-12-09 on several
+next hops and an interface next hop closes, narrowed on those 2 to that remainder (Release and
+migration). On the appliance and switch families the new identity and the key form are implemented
+in full; `distance` and the interface next hop on the same terms (cited on 1 appliance family for
+the distance; cited on 1 switch family for the interface next hop; carried by the driver's parse, or
+`unverified:`, on others), and the rest are listed for their archetype's pass.
 
 **Neutrality evidence**: how each family holds several next hops of one destination, and where
 the name, the distance, the probe and an interface next hop sit:
@@ -490,7 +519,7 @@ the name, the distance, the probe and an interface next hop sit:
 | Comware 7 | one line per next hop (`ip route-static … <nh>`) | `description` | `preference`, default 60 (02-Static routing commands) | `track <n>` on the line | an output interface, cited; alone only on a point-to-point interface, with a next hop on a broadcast one |
 | VRP | one line per next hop | `description` | `preference`, default 60 (CR Issue 15 §10.1.4) | `track nqa <admin> <test>` on the line | `interface-type interface-number [ nexthop-address ]`, cited; alone only on a point-to-point interface |
 | OneOS6 | one line per next hop, ties broken by configuration order (Data Book Ed. 17.1) | `name` | `[<distance>]`, cited, also as a trailing number in the entered examples | `track <obj-id>` on the line; the syntax line puts `name` after `track`, an example before it (a device check) | `<interface> [<gateway>]`, cited (print form `unverified:`; `vrf`, `permanent`, `name` and `track` cited as entered) |
-| Junos OS | one `static route <prefix>` with `next-hop [a b]` | `description` per route, not per next hop | `preference` per route and `qualified-next-hop <nh> preference` per next hop, default 5 (CLI Reference, `static (Routing Options)`, `qualified-next-hop (Static Routes)`, `preference (Routing Options)`) | a separate `rpm-tracking route <prefix> next-hop <nh>` object, per next hop | `next-hop <interface>`; refused on read today |
+| Junos OS | one `static route <prefix>` with `next-hop [a b]` | `description` per route, not per next hop | `preference` per route and `qualified-next-hop <nh> preference` per next hop, default 5 (CLI Reference, `static (Routing Options)`, `qualified-next-hop (Static Routes)`, `preference (Routing Options)`); `distance` is the `qualified-next-hop` one, a held per-route `preference` raises on read | a separate `rpm-tracking route <prefix> next-hop <nh>` object, per next hop | `next-hop <interface>`; refused on read today |
 | SR OS | `static-routes route <p>` with `next-hop <nh>` entries | `description` per next hop | `preference`, 1 to 255, default 5, "Priority of this static route over the routes from different sources" (MD-CLI Command Reference 24.10.R1); "The lower the preference value the more preferred the route is considered" (Classic CLI Command Reference Guide, Release 24.10.R1, Edition 01) | none on the route (refused) | `interface "<name>"` under the route, cited (same reference) |
 | FortiOS | one `router static` entry per gateway, keyed by a sequence number the device assigns | `comment` | `distance`, "Administrative distance", 1 to 255, default 10; a second setting, `priority`, "Administrative priority", default 1, a `GAPS.md` entry (FortiOS 7.2.0 CLI Reference, `config router static`) | none (refused) | `device`, cited; derived by the driver today and not reported |
 | RouterOS | one `/ip route` entry per `.id` the device assigns | `comment` | `distance`, default 1 for a static route (RouterOS Manual 7.26, IP Routing) | none (refused) | form not in the cited pages; whether one `gateway` value holds several next hops is a device check (the manual shows several next hops as several entries) |
@@ -503,7 +532,7 @@ the name, the distance, the probe and an interface next hop sit:
 | Aruba AOS-CX (switch) | `Static_Route` per prefix with `static_nexthops` | none | not among the cited fields | refused | refused on read |
 | Catalyst 9300 IOS-XE (switch) | one line per next hop | `name` | carried, not quoted | — | `ip route prefix mask {address \| interface}`, cited |
 | FortiSwitch (switch) | one entry per sequence number | `comment` | "kept at the unit's defaults", not cited | — | `device` = interface holding the next hop |
-| Junos OS on EX (switch) | as Junos OS | `description` per route | `preference`, `metric` carried; form not in the cited pages | — | refused on read |
+| Junos OS on EX (switch) | as Junos OS | `description` per route | `preference`, `metric` carried; form not in the cited pages; the per-route `preference` not reported, in a `lossy:` line (released read, no raise) | — | refused on read |
 | Meraki MS (switch) | one gateway field (`nextHopIp`) | `name` | none (preference flags have no field) | — | management next hop kept |
 | UniFi (switch) | refuses every member | — | — | — | — |
 
@@ -666,13 +695,23 @@ its own, so it is read as one, keyed by its own name, rather than as a field of 
 record. The meaning of `""` on a write is a correction of behaviour the released
 text never stated: the read already reports `""` for no address, and the write now agrees. It is
 recorded under *Breaking for driver authors* and *Consumer action*, effective at once, since a
-caller that wrote `""` to leave the address now removes it. A defaulted field cannot remove an
+caller that wrote `""` to leave the address now removes it. It is a stated departure from the
+rule on released defaults, the maintainer's decision of 2026-12-11, recorded beside P2 and P7 and
+in `docs/architecture/precise-types-design.md` by the `feat!:` PR. The reason: `""` already means
+"no address" on a read, so the write becomes its mirror; a loud form would need a new way to state
+a removal on fields already on their announced path to `None`. A defaulted field cannot remove an
 interface, and the `None` retype of the field keeps its own announced path, so no lower rung
 fits.
 
 **Placement**: promote (maintainer change) — `testprotocols.routed_interfaces`,
 `testprotocols.models.switch_routing` (`RoutedInterface`, and the new `InterfaceService`); a
 `DEPRECATIONS.md` row for the announced `None`; `GAPS.md` entries for the families that refuse.
+
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): `remove_interface`: a documented per-method unsupported case (7 of 8;
+2 of the 3 trigger families), with its `GAPS.md` entry on the family that refuses; the
+interface-service pair: a documented per-method unsupported case (1 of 8; no trigger family), with
+its `GAPS.md` entry on the other 7; the changed `set_interface` meaning: core, as its row is.
 
 **Affected**: `RoutedInterfaces`, composed by the managed router (8 families) and the managed switch
 (7). *Breaking for driver authors*: every driver adds `remove_interface`, or the stub
@@ -767,7 +806,7 @@ an interface in it.
 ### P4 — capability protocol `GatewayRedundancy`: `remove_group`; virtual addresses, priority, preemption
 
 **Item**: `P4`, capability protocol (`GatewayRedundancy`, released) and model
-(`RedundancyGroup`, released; three defaulted fields).
+(`RedundancyGroup`, released; three required keyword-only fields).
 
 **Need**: no member removes a redundancy group, so a group a test creates stays. The record
 holds one virtual address, and a group holding several reads back with its first: writing it
@@ -780,15 +819,17 @@ two.
 
 **Proposed design**:
 ```python
+from dataclasses import dataclass, field
+
 @dataclass
-class RedundancyGroup:            # released fields unchanged; three defaulted fields added
+class RedundancyGroup:            # released fields unchanged; three required keyword-only fields
     group_id: int
     virtual_ip: str
     role: RedundancyRole
     interface: str
-    secondary_virtual_ips: tuple[str, ...] = ()  # further virtual addresses; () = none
-    priority: int | None = None   # the configured number, family's scale; None = none configured
-    preempt: bool | None = None   # the configured preemption; None = none configured
+    secondary_virtual_ips: tuple[str, ...] = field(kw_only=True)  # further addresses; () = none
+    priority: int | None = field(kw_only=True)  # configured number, family's scale; None = none
+    preempt: bool | None = field(kw_only=True)  # configured preemption; None = none configured
 
 # GatewayRedundancy, new
 def remove_group(self, group_id: int, interface: str | None) -> None: ...
@@ -860,41 +901,60 @@ the maintainer decided on 2026-12-11 to keep the field in 0.14.0.
 
 **Mechanism**: extend
 A new member of a released protocol (rung 5), with the stub as its migration line, and three
-defaulted fields on a released record (rung 3): released drivers and readers compile unchanged.
-The member is the reason the item is above rung 3: no field removes a group.
+required keyword-only fields on a released record: a break in 0.14.0 with no period, a stated
+departure from the deprecation period of rung 5, the maintainer's decision of 2026-12-11, argued as
+P2 argues the `StaticRoute` break. Rung 3 (defaulted fields) was the earlier shape and is not taken:
+its "no cost" holds for drivers and readers, but not for a released caller of `set_group`, whose
+hand-built record would take away, through the defaults, further virtual addresses, a configured
+preemption and, where the family's default agrees with the role, a held priority, silently. A
+released call must not keep working with a changed meaning, and a default cannot carry "leave it as
+held" beside "none configured" with one meaning. So every released construction of `RedundancyGroup`
+fails at once: a construction that does not name the three fields raises `TypeError`. The cost:
+every construction of the record names the three fields (a *Breaking* row with its *Consumer
+action*); drivers build the record from their read, which fills the fields anyway. The departure is
+recorded beside P2 and P7 (Release and migration, *Recorded departures*) and in
+`docs/architecture/precise-types-design.md` by the `feat!:` PR. The member is the reason the item
+needs rung 5 at all: no field removes a group.
 
 **Placement**: promote (maintainer change) — `testprotocols.gateway_redundancy`,
 `testprotocols.models.switch_routing` (`RedundancyGroup`); the `GatewayRedundancy` class
 docstring's sentence on the first address replaced; `GAPS.md` entries for the families that
 refuse.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): `remove_group`: a documented per-method unsupported case (6 of 8; 1 of
+the 3 trigger families), with its `GAPS.md` entry on the 2 families that refuse; the three fields:
+core, as `RedundancyGroup`'s row is.
+
 **Affected**: `GatewayRedundancy`, composed by the managed router (8 families) and the managed
 switch (7). *Breaking for driver authors*: every driver adds `remove_group`, or the stub
 `raise NotSupportedError("redundancy group removal")`; a driver that dropped further virtual
 addresses or a held priority reports them. Released in 0.13.0: the protocol and `RedundancyGroup`
-with its four fields; the three fields and the member are new. `RedundancyGroupStatus` is unchanged;
-its docstring's "the priority and preemption in use are not read" now points to the record. Counts,
-from the reference corpus, router families: `remove_group` can be built on 6 of 8: on 2 by a form of
-the group's own, on 4 by a generic delete or remove rule the pages state (a device check each; on 1
-of them the request path derived from the vendor's published automation module for the same
-operating system). It is refused on 2: on one, the pages show a removal form for each setting of the
-group but no one-line removal of the group, lifted by a page showing one or by a device check that
-removing each held line removes the group; on the other a page showing the form lifts it.
-`priority`: the role is read from the number against a default of 100 on all 8, and a held number is
-kept while the role stays on all 8, so the number is read on 8 of 8. `preempt`: the default is
-documented on 6 of 8 and not stated on 2; its write and removal forms are cited on 3; no driver
-reads a configured value today; on 2 the driver's parse carries the line and reports it with
-`unverified:`, and the other 6 add the parse from the output their read fetches, with `unverified:`;
-whether that output carries it is a device check. Further virtual addresses: their form is cited on
-2 of 8, and 1 holds one virtual address per group, where `()` is exact; on 3 of the others the
-driver's parse sees them today (one carries the line, two report only the first) and reports them,
-with `unverified:` where the form is not cited; on the other 2 (one fails the read for such a group
-today, one leaves the group out) the driver adds the parse on the same terms, and a family whose
-output cannot carry them is brought to the maintainer. Switch families: `priority` sourced on 4 of
-7; 2 have no priority setting, where `None` is true; 1 refuses the capability. `preempt` read on 1
-of 7; `None` true on the same 2; not seen on 3, which add the parse on the same terms. Further
-virtual addresses: `()` exact on 2 of 7; on 3 the driver sees only the first or carries the line
-(reported with `unverified:` once parsed); on 1 not stated.
+with its four fields; the three fields and the member are new. *Consumer action*: every
+construction of `RedundancyGroup` names `secondary_virtual_ips`, `priority` and `preempt`;
+a test changes a group by reading it and writing it back with the changed field.
+`RedundancyGroupStatus` is unchanged; its docstring's "the priority and preemption in use are not
+read" now points to the record. Counts, from the reference corpus, router families: `remove_group`
+can be built on 6 of 8: on 2 by a form of the group's own, on 4 by a generic delete or remove rule
+the pages state (a device check each; on 1 of them the request path derived from the vendor's
+published automation module for the same operating system). It is refused on 2: on one, the pages
+show a removal form for each setting of the group but no one-line removal of the group, lifted by a
+page showing one or by a device check that removing each held line removes the group; on the other a
+page showing the form lifts it. `priority`: the role is read from the number against a default of
+100 on all 8, and a held number is kept while the role stays on all 8, so the number is read on 8 of
+8. `preempt`: the default is documented on 6 of 8 and not stated on 2; its write and removal forms
+are cited on 3; no driver reads a configured value today; on 2 the driver's parse carries the line
+and reports it with `unverified:`, and the other 6 add the parse from the output their read fetches,
+with `unverified:`; whether that output carries it is a device check. Further virtual addresses:
+their form is cited on 2 of 8, and 1 holds one virtual address per group, where `()` is exact; on 3
+of the others the driver's parse sees them today (one carries the line, two report only the first)
+and reports them, with `unverified:` where the form is not cited; on the other 2 (one fails the read
+for such a group today, one leaves the group out) the driver adds the parse on the same terms, and a
+family whose output cannot carry them is brought to the maintainer. Switch families: `priority`
+sourced on 4 of 7; 2 have no priority setting, where `None` is true; 1 refuses the capability.
+`preempt` read on 1 of 7; `None` true on the same 2; not seen on 3, which add the parse on the same
+terms. Further virtual addresses: `()` exact on 2 of 7; on 3 the driver sees only the first or
+carries the line (reported with `unverified:` once parsed); on 1 not stated.
 
 **Neutrality evidence**: router families:
 
@@ -919,14 +979,15 @@ state it.
 
 **Migration**: *Breaking for driver authors*: `remove_group` or its stub; report the three
 fields, parsed from the read's output (with `unverified:` where no page shows them). *Consumer
-action*: a released test is affected in two ways. A hand-built `RedundancyGroup` written over a
-held group now states the new fields too, and their defaults take things away: `()` removes
-further virtual addresses, `preempt=None` removes a configured preemption (or is refused where
-the family has no removal form), and `priority=None` removes a held number where the family's
-default agrees with the role. And a comparison of a read with a hand-built record fails once the
-read fills a new field. A test that changes a held group reads it with `get_group` and writes it
-back with the changed field (`dataclasses.replace`); a test compares the fields it cares about,
-not whole records; a test that needs a number or a preemption passes it.
+action*: a released construction of `RedundancyGroup` that does not name `secondary_virtual_ips`,
+`priority` and `preempt` raises `TypeError`, so no released call silently takes a held setting away.
+Every construction names the three. To keep what the group holds, a test passes the found values: it
+reads the group with `get_group` and writes it back with the changed field (`dataclasses.replace`).
+To remove, it passes `()` for the further virtual addresses, `None` for `preempt` (where the family
+shows the removal form, otherwise refused per value) and `None` for `priority` (no number of the
+caller's; where the family's default disagrees with the role, the driver writes the number the
+member states). A test that needs a number or a preemption passes it. A comparison of a read with a
+hand-built record compares the fields it cares about, not whole records.
 
 ### P5 — capability protocol `FirewallZones`: `remove_forwarding`, the `delete_zone` refusal, the zone firewall switch
 
@@ -990,6 +1051,30 @@ naming `set_zone_firewall_enabled` (P1, "No side effects"). Switching it off whi
 held is allowed: both are readable. The switch-off form is sent only where the family's cited
 pages show it.
 
+*The switch per address family.* On 1 router family the switch is two device settings, an activation
+of a named firewall profile for IPv4 and one for IPv6, and the capability's zone pairs are held
+inside a named profile (Neutrality evidence). The driver never picks either. There
+`get_zone_firewall_enabled` reads `True` where both address families activate the profile that holds
+the capability's zone pairs, and `False` where neither activates a profile; where the two differ in
+state or in profile, or activate a profile that does not hold the zone pairs, the read raises naming
+them ("Ambiguous object"). `set_zone_firewall_enabled(False)` removes both activations.
+`set_zone_firewall_enabled(True)` is accepted only where the profile is determined without a choice:
+where the device holds one profile and it holds the capability's zone pairs, the write activates
+that profile for both address families. Where the device holds no profile, or several, `True` is
+refused per value, naming the profiles or that none is held, and the family is a `GAPS.md` entry;
+the zone writes' prerequisite refusal then names the device-side step: a profile holding the zone
+pairs, activated for both address families outside the contract. The evidence supports this case and
+no other: the cited pages print the zone pairs inside a named profile and the activation naming that
+profile; no page shows the device choosing a profile, and the name the driver writes for its zone
+pairs today is its own, so no profile is invented here.
+
+On this one family the refusal of `set_zone_firewall_enabled(True)`, and the zone writes'
+prerequisite refusal while the switch is off, name a device-side step and not a member, as P1's
+rule otherwise requires ("naming the setting and the member that writes it"): no member of this
+contract creates the profile. A device holding no profile therefore cannot be brought to the
+enabled state through the contract. This is a stated gap against the Undo principle on that
+family, a `GAPS.md` entry lifted by a member that names the profile, not a silent exception.
+
 *`set_zone_defaults(masquerade=False)`*, one sentence: on a device whose `NatRules` owns
 outbound translation, `masquerade=False` removes a held masquerade rule of the zone and is one
 way through this member (`masquerade=True` stays refused there, one writer per device); the
@@ -1002,6 +1087,12 @@ field cannot remove a policy, and the switch is a setting of its own (P1).
 
 **Placement**: promote (maintainer change) — `testprotocols.firewall_zones`; `GAPS.md` entries.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): `remove_forwarding`: core (7 of 8, every family that composes the
+capability, every trigger family among them); the zone firewall pair: a documented per-method
+unsupported case (1 of 8; 1 of the 3 trigger families), with its `GAPS.md` entry on the other
+families that compose the capability.
+
 **Affected**: `FirewallZones`, composed by the managed router (8 families) and the CPE gateway (5).
 *Breaking for driver authors*: every driver adds the three members, or the stubs
 `raise NotSupportedError("zone pair removal")` and, for the switch, a read returning `None` and
@@ -1009,15 +1100,17 @@ field cannot remove a policy, and the switch is a setting of its own (P1).
 `set_forwarding`, `delete_zone`, `set_zone_defaults`; the three members are new. Counts, from the
 reference corpus: one router family refuses the capability whole; `remove_forwarding` is sent on the
 other 7, each with a cited form. The switch: 1 of 8 router families has one, and its switch-off form
-is cited; the other 6 that compose the capability read `None`. The `DROP` refusal applies to 1
-family, and its pages now show a bare pair between two different zones discarding, so there `DROP`
-is held as a pair and the refusal stays only within one zone, where two of its pages disagree (a
-device check), for the pair from the management zone to the device itself, which forwards with no
-policy, and for a pair with the `any` zone, which no page settles (refused until the device check);
-the one-object pair to 1; the `delete_zone` refusal is needed on 1 as the drivers stand. Masquerade:
-1 of 8 holds a masquerade rule. On the CPE gateway families `remove_forwarding` is implemented where
-their cited pages show the removal form, otherwise refused for now; their switch reads `None` unless
-their pages show one.
+is cited; the other 6 that compose the capability read `None`. On that family the switch is one
+activation per address family; `True` is accepted where the device holds one profile, the one
+holding the zone pairs, and refused per value otherwise (a `GAPS.md` entry). The `DROP` refusal
+applies to 1 family, and its pages now show a bare pair between two different zones discarding, so
+there `DROP` is held as a pair and the refusal stays only within one zone, where two of its pages
+disagree (a device check), for the pair from the management zone to the device itself, which
+forwards with no policy, and for a pair with the `any` zone, which no page settles (refused until
+the device check); the one-object pair to 1; the `delete_zone` refusal is needed on 1 as the drivers
+stand. Masquerade: 1 of 8 holds a masquerade rule. On the CPE gateway families `remove_forwarding`
+is implemented where their cited pages show the removal form, otherwise refused for now; their
+switch reads `None` unless their pages show one.
 
 **Neutrality evidence**: what a pair is, and its removal form: IOS-XE a `zone-pair security` with an
 inspect policy, `no zone-pair security` cited; Comware 7 a `zone-pair security` with `packet-filter`
@@ -1039,7 +1132,9 @@ context naming the zone; SR OS refuses the capability; FortiOS a `firewall polic
 `DELETE` cited, and the one family that holds a `srcnat` masquerade rule on a zone's list. The
 device-wide switch: OneOS6, `ip firewall <profile>` and `ipv6 firewall <profile>` at the top level,
 written by the zone writes and never removed, with `no ip firewall <profile>` and
-`no ipv6 firewall <profile>` cited (Data Book Ed. 17.1 §11.1.3.1.2); VRP's `firewall enable` is per
+`no ipv6 firewall <profile>` cited (Data Book Ed. 17.1 §11.1.3.1.2); the zone pairs printed inside
+`firewall <name>` by the running configuration (Data Book Ed. 17.1, p.297); the profile name the
+driver writes today is one of its own; VRP's `firewall enable` is per
 interzone and reported, not device-wide.
 
 **Migration**: *Breaking for driver authors*: the three members or their stubs; a family with
@@ -1076,7 +1171,11 @@ def set_dhcp_service_enabled(self, enabled: bool) -> None: ...
 *`DISABLED`*, stated: `set_interface_dhcp` with `DhcpMode.DISABLED` removes the interface's
 server and relay configuration, its reported reserved ranges included, and `DISABLED` is what
 the read reports for an interface that holds none. The pool's removal is refused per value while
-the pool holds a setting no read reports (P1), naming it.
+the pool holds a setting no read reports (P1), naming it. On a family that keeps a reported range
+as a global excluded range, `DISABLED` takes several steps: the interface's server or relay lines,
+the pool, then each global excluded range inside the pool's subnet; a step rejected raises naming
+it, the driver puts nothing back, and the state is the steps applied before it, or the as-found
+state where the family commits atomically ("Write outcome").
 
 *Reserved ranges.* A range the device holds that excludes addresses of the interface's pool is
 reported in `reserved_ranges`, wherever the family keeps it (in the pool, or as a global
@@ -1109,6 +1208,11 @@ setting as many writers as there are interfaces.
 **Placement**: promote (maintainer change) — `testprotocols.interface_dhcp`,
 `testprotocols.models.switch_routing` (`InterfaceDhcpConfig`, the sentences); `GAPS.md` entries.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the DHCP service pair: a documented per-method unsupported case (3 of
+8; 2 of the 3 trigger families), with its `GAPS.md` entry on the other 5; the changed sentences of
+`set_interface_dhcp`: core, as its row is.
+
 **Affected**: `InterfaceDhcp`, composed by the managed router (8 families), the managed switch
 (7) and the CPE gateway (5). *Breaking for driver authors*: every driver adds the two members,
 or a read returning `None` and the stub `raise NotSupportedError("DHCP service switch")`; a
@@ -1125,8 +1229,10 @@ on). On 1 of the 3 the switch-off deletes all DHCP configuration of the device, 
 gateway exclusion and report held ranges; the removal form of the global exclusion is cited on both
 families that add one. On the switch families the read returns `None` and the write refuses, except
 one family whose cited pages show a DHCP server switch per routing instance, which reads and writes
-the switch of the main instance (the one this capability's interfaces are in), and one that runs the
-operating system of one of these router families, which reads and writes it as that family does. The
+the switch of the main instance (the one this capability's interfaces are in); there a server or
+relay write for an interface in another routing instance is refused per value, naming the
+instance, since no member reads that instance's switch; and one that runs the operating system of
+one of these router families, which reads and writes it as that family does. The
 CPE gateway families read `None` unless their pages show a switch.
 
 **Neutrality evidence**: the switch, Comware 7 (`dhcp enable` and `undo dhcp enable`, CR 03-DHCP;
@@ -1213,7 +1319,9 @@ below), neither `set_bgp_config(None)` nor `set_ospf_config(None)` removes it, a
 stays for the other protocol. On a family whose interface-level OSPF settings stay on the
 interfaces after the process is removed (1 router family), `set_ospf_config(None)` also removes
 those its read reports, so that no OSPF setting the record reported is left behind (a device
-check).
+check). There the removal takes two steps, the process and then each interface's OSPF lines; a
+step rejected raises naming it, the driver puts nothing back, and the state is the steps applied
+before it ("Write outcome").
 
 *`enabled=False`* means one thing on every family: the process is held and switched off. Written
 on a device with no process, it creates the process switched off. A family that cannot hold a
@@ -1233,7 +1341,15 @@ stated in a `lossy:` line, since the device holds it outside the process.
 configured. A driver never reports the ID the device chose in it. The released field and its
 announced change of `""` to `None` stay on their path; the announced `None` now means "none
 configured" (the register row is amended). The `Ospf.set_ospf_config` sentence "a device that
-chooses a router ID reports it for an empty `router_id`" goes.
+chooses a router ID reports it for an empty `router_id`" goes. The configured router ID is the
+setting of the OSPF context: on a family whose OSPF instance falls back to a device-wide router ID
+(1 family reads that fallback into the field today), the field reports the instance's own setting
+only, and the device-wide one is read through `get_device_router_id`, so `set(get())` on an
+instance that holds none writes none. That family is a family of the managed router, whose drivers
+are new in 0.14.0: no released driver or consumer reads the value there, so the change is a row
+of *Breaking for driver authors* only, with no *Consumer action*. On the family that holds the
+router ID in neither protocol's context, the field reports the device-wide setting, the only one
+there is (the shared router ID below).
 
 *The running router IDs.* `get_ospf_router_id()` returns the router ID the OSPF process runs
 with, configured or chosen by the device; `None` where no OSPF process runs.
@@ -1275,8 +1391,9 @@ cited pages show such a device-wide setting, also where another member reports t
 and refused (`NotSupportedError`) where they show none, until a page shows one; the switch and
 appliance families refuse it this cycle, the rule applied to them in their own pass. It sits on
 `Bgp`, beside the configured BGP router ID: it exists to make BGP's fallback readable, and `Bgp` is
-composed wherever that question arises; OSPF falls back to the same setting on 4 families, and its
-released read already reports it where the OSPF instance holds none on 1 of them. No write is added:
+composed wherever that question arises; OSPF falls back to the same setting on 4 families, and
+`OspfConfig.router_id` reports the OSPF instance's own setting only, `""` where it holds none, on
+every family, so this member is where the fallback is read. No write is added:
 the table shows the one family where members of this contract write the device-wide setting;
 elsewhere no write of this contract sets it and none depends on it (BGP uses it only where its own
 is not configured), so P1's rule for a setting a write depends on does not reach it.
@@ -1305,50 +1422,58 @@ changelog row with the migration below. The narrowed meaning of `enabled=False` 
 `DEPRECATIONS.md` row; a dated delta in `docs/architecture/bgp-protocol-design.md`; `GAPS.md`
 entries.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the `None` forms of `get_bgp_config`, `set_bgp_config`,
+`get_ospf_config` and `set_ospf_config`, and `get_configured_bgp_router_id` and
+`set_configured_bgp_router_id`: core (8 of 8); `get_ospf_router_id` and `get_bgp_router_id`: core (5
+of 8 each, every trigger family among them), with a `GAPS.md` entry on each family that refuses;
+`get_device_router_id`: a documented per-method unsupported case (5 of 8; 1 of the 3 trigger
+families), with its `GAPS.md` entry on the 3 router families that refuse.
+
 **Affected**: `Bgp`, composed by the managed router (8), the managed switch (5) and the SD-WAN
 appliance (5); `Ospf`, composed by the managed router (8) and the managed switch (7). *Breaking for
 driver authors*: every driver returns `None` for no process and removes the process on `None`;
 refuses `enabled=False` where it cannot hold a switched-off process; reports only the configured
-OSPF router ID; adds the new members or their stubs (`raise NotSupportedError("running router ID")`,
+OSPF router ID, the OSPF context's own (on 1 family no longer the device-wide fallback); adds the
+new members or their stubs (`raise NotSupportedError("running router ID")`,
 `raise NotSupportedError("configured BGP router ID")`,
-`raise NotSupportedError("device router ID")`). *Consumer action*: a reader of
-`get_bgp_config()` or `get_ospf_config()` handles `None`. Released in 0.13.0: both protocols,
-`BgpConfig` and `OspfConfig` with `enabled`, `as_number`, `router_id`; the return types `BgpConfig`
-and `OspfConfig`. Counts, from the reference corpus, router families: the `None` read and the
-removal on 8 of 8. A switched-off process can be held for BGP on 5 of 8 and for OSPF on 5 of 8 (on 1
-for BGP and 1 for OSPF the off form is cited but no page shows how the read reports it, so the
-driver's parse carries `unverified:`, a device check; for BGP on 1 more the read is taken from a
-troubleshooting guide of the same operating system, a device check); the others refuse
-`enabled=False`: for BGP on 1 because the family's command reference has no such form (a documented
-unsupported case), on 1 because the off form is not in its cited pages, lifted by a page showing
-one, and on 1 because the device has no off state; for OSPF on 2 because the off form is not in
-their cited pages, and on 1 because the device has no off state. The running OSPF router ID is read
-on 5 of 8 (the 5 that reported the chosen ID in the record) and refused on 3. The running BGP router
-ID is read on 5 of 8, whose pages print it, and refused on 3, whose pages show no such output (on
-one of them only a single session's local ID; a page showing one lifts it). The configured BGP
-router ID is written on 8 of 8; its configured value is read from a cited page on 4 and from the
-printed configuration with `unverified:` on 4 (a device check each); on 1 no removal form is shown,
-so `None` over a held ID is refused per value there; on 1 the setting sits on the BGP instance
-object. On 4 the BGP context holds a router ID of its own beside a device-wide one that BGP falls
-back to and OSPF also uses, each shown on the family's own pages. `get_device_router_id` is
-implemented on 5 of 8: on those 4 (on 1 the OSPF read also reports the same setting where the OSPF
-instance holds none), and on the 1 whose one device-wide router ID both protocols' members already
-report; on the 3 of those 4 whose device-wide setting no other member reads, it reads it from the
-printed configuration, with `unverified:` where no page shows its print, a device check each. It is
-refused on 3 router families, whose cited pages show no device-wide setting, and on the 5 switch and
-the 5 appliance families that compose `Bgp`. The shared router ID, one device setting both
-protocols' members read and write: 1 of 8, cited. Shared families: the `None` read in full; the
-removal on `None` in the form the driver sends today, so that none loses its removal; the running-ID
-reads where sourced, otherwise refused for now; the configured BGP router ID on 2 switch families
-whose pages show it, refused on the other 3 switch and 5 appliance families (one appliance driver
-names the setting without a quoted page). This cycle's evidence does not grade what `enabled=False`
-does today on the 10 shared families that compose `Bgp` (5 switch, 5 appliance) or the 7 switch
-families that compose `Ospf`, nor whether their off form is sourced. By the maintainer's decision of
-2026-12-11 they are graded before the `feat!:` PR (what `enabled=False` does today on each, and
-whether an off form is sourced under the source rule; Release and migration): `enabled=False` is
-implemented where the grading establishes the off form, and refused per value where it does not,
-with the *Consumer action* row (remove with `None`); each removes the process on `None` in the form
-its driver sends today.
+`raise NotSupportedError("device router ID")`). *Consumer action*: a reader of `get_bgp_config()` or
+`get_ospf_config()` handles `None`. Released in 0.13.0: both protocols, `BgpConfig` and `OspfConfig`
+with `enabled`, `as_number`, `router_id`; the return types `BgpConfig` and `OspfConfig`. Counts,
+from the reference corpus, router families: the `None` read and the removal on 8 of 8. A
+switched-off process can be held for BGP on 5 of 8 and for OSPF on 5 of 8 (on 1 for BGP and 1 for
+OSPF the off form is cited but no page shows how the read reports it, so the driver's parse carries
+`unverified:`, a device check; for BGP on 1 more the read is taken from a troubleshooting guide of
+the same operating system, a device check); the others refuse `enabled=False`: for BGP on 1 because
+the family's command reference has no such form (a documented unsupported case), on 1 because the
+off form is not in its cited pages, lifted by a page showing one, and on 1 because the device has no
+off state; for OSPF on 2 because the off form is not in their cited pages, and on 1 because the
+device has no off state. The running OSPF router ID is read on 5 of 8 (the 5 that reported the
+chosen ID in the record) and refused on 3. The running BGP router ID is read on 5 of 8, whose pages
+print it, and refused on 3, whose pages show no such output (on one of them only a single session's
+local ID; a page showing one lifts it). The configured BGP router ID is written on 8 of 8; its
+configured value is read from a cited page on 4 and from the printed configuration with
+`unverified:` on 4 (a device check each); on 1 no removal form is shown, so `None` over a held ID is
+refused per value there; on 1 the setting sits on the BGP instance object. On 4 the BGP context
+holds a router ID of its own beside a device-wide one that BGP falls back to and OSPF also uses,
+each shown on the family's own pages. `get_device_router_id` is implemented on 5 of 8: on those 4,
+and on the 1 whose one device-wide router ID both protocols' members already report; on those 4 no
+other member reads the device-wide setting, and it reads it from the printed configuration (on 1 of
+them the driver parses it today; on 3 it adds the parse), with `unverified:` where no page shows its
+print, a device check each. It is refused on 3 router families, whose cited pages show no
+device-wide setting, and on the 5 switch and the 5 appliance families that compose `Bgp`. The shared
+router ID, one device setting both protocols' members read and write: 1 of 8, cited. Shared
+families: the `None` read in full; the removal on `None` in the form the driver sends today, so that
+none loses its removal; the running-ID reads where sourced, otherwise refused for now; the
+configured BGP router ID on 2 switch families whose pages show it, refused on the other 3 switch and
+5 appliance families (one appliance driver names the setting without a quoted page). This cycle's
+evidence does not grade what `enabled=False` does today on the 10 shared families that compose `Bgp`
+(5 switch, 5 appliance) or the 7 switch families that compose `Ospf`, nor whether their off form is
+sourced. By the maintainer's decision of 2026-12-11 they are graded before the `feat!:` PR (what
+`enabled=False` does today on each, and whether an off form is sourced under the source rule;
+Release and migration): `enabled=False` is implemented where the grading establishes the off form,
+and refused per value where it does not, with the *Consumer action* row (remove with `None`); each
+removes the process on `None` in the form its driver sends today.
 
 **Neutrality evidence**: router families:
 
@@ -1372,7 +1497,7 @@ The router IDs, per router family (P7's table of what each member reads and writ
 | VRP | the OSPF process's `router-id` | `router-id` in the BGP view | the `router id` of the route management module ("By default, no BGP router ID is configured, and the router ID configured for the route management module through the router id command is used", CR Issue 15 §10.8.162; "If no OSPF router ID is manually configured, the device selects the global router ID as the OSPF router ID", CR Issue 15, `ospf` command) | none in this contract |
 | OneOS6 | the OSPF process's `router-id` | `bgp router-id` under `router bgp` | refused: no device-wide setting on the cited pages | — |
 | Junos OS | `routing-options router-id` (no OSPF-context setting) | the same `routing-options router-id` (no BGP-context setting) | the same `routing-options router-id` | `set_ospf_config` and `set_configured_bgp_router_id`, each refused while the other protocol's process is held |
-| SR OS | the OSPF instance's `router-id`, else the `router "Base"` `router-id`, its released meaning; the write sets the instance's | the BGP context's `router-id` | the `router "Base"` `router-id`, which "is used by both OSPF and BGP" | none in this contract |
+| SR OS | the OSPF instance's own `router-id`, `""` where it holds none; the write sets the instance's | the BGP context's `router-id` | the `router "Base"` `router-id`, which "is used by both OSPF and BGP" | none in this contract |
 | FortiOS | `router-id` in `config router ospf` | `router-id` in `config router bgp` | refused: no device-wide setting on the cited pages (unset, BGP takes the highest active address) | — |
 | RouterOS | the OSPF instance's `router-id` (default `main`, a name for the `/routing/id` entry) | `router-id` on `/routing/bgp/instance` | the `main` entry of `/routing/id` | none in this contract |
 
@@ -1427,24 +1552,33 @@ folding two settings into one value.
 # OperatorLogin
 def get_login_order(self) -> list[LoginSource] | None: ...
 def set_login_order(self, order: list[LoginSource] | None) -> None: ...
-def get_command_authorization(self, *, level: int | None = None) -> list[LoginSource] | None: ...
+def get_command_authorization(self, *, level: int | None) -> list[LoginSource] | None: ...
 def set_command_authorization(
-    self, order: list[LoginSource] | None, *, level: int | None = None
+    self, order: list[LoginSource] | None, *, level: int | None
 ) -> None: ...
-def get_accounting(self, *, level: int | None = None) -> list[str]: ...
-def set_accounting(self, servers: list[str], *, level: int | None = None) -> None: ...
+def get_accounting(self, *, level: int | None) -> list[str]: ...
+def set_accounting(self, servers: list[str], *, level: int | None) -> None: ...
 def get_aaa_model_enabled(self) -> bool | None: ...      # new
 def set_aaa_model_enabled(self, enabled: bool) -> None: ...  # new
 def get_remote_login_auth(self) -> list[RemoteLoginLine] | None: ...  # new
-def set_remote_login_auth(self, lines: list[RemoteLoginLine]) -> None: ...  # new
+def set_remote_login_auth(self, modes: dict[str, RemoteLoginAuth]) -> None: ...  # new
 
 
 class RemoteLoginAuth(StrEnum):
-    """How a remote-login line authenticates."""
+    """How a remote-login line is to authenticate: the request enum."""
 
     LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
     PASSWORD = "password"        # by a password of the line's own
     NONE = "none"                # no authentication
+    AS_HELD = "as_held"          # keep the mode the line holds, whatever it is
+
+
+class RemoteLoginAuthKind(StrEnum):
+    """How a remote-login line authenticates, as read: the result enum."""
+
+    LOGIN_ORDER = "login_order"
+    PASSWORD = "password"
+    NONE = "none"
     UNKNOWN = "unknown"          # a mode word the driver does not recognise
 
 
@@ -1453,7 +1587,7 @@ class RemoteLoginLine:
     """One remote-login line's authentication mode, as OperatorLogin reads it."""
 
     line: str              # the device's own name of the line, line range or line class; the key
-    auth: RemoteLoginAuth
+    auth: RemoteLoginAuthKind
 ```
 
 | Thing managed | Read | Write | Way to take it away |
@@ -1462,12 +1596,14 @@ class RemoteLoginLine:
 | the command-authorization order, per level | `get_command_authorization(level=…)` | `set_command_authorization(…, level=…)` | `set_command_authorization(None, level=…)` |
 | the accounting servers, per level | `get_accounting(level=…)` | `set_accounting(…, level=…)` | `set_accounting([], level=…)` |
 | the device-wide AAA model | `get_aaa_model_enabled` (new) | `set_aaa_model_enabled` (new) | the found value written back |
-| the remote-login lines' modes | `get_remote_login_auth` (new) | `set_remote_login_auth` (new) | the found list written back |
+| the remote-login lines' modes | `get_remote_login_auth` (new) | `set_remote_login_auth` (new) | the found modes written back, keyed by line name |
 
 *Per level.* `level` is the privilege level the order applies to, a number on the family's own
-scale, keyword-only. `None` means every level, as today: on a write the order is written for
-every level the family authorises or accounts separately; on a read the order every such level
-holds is returned. Where the levels hold different orders, a read without `level` cannot state
+scale, a required keyword-only parameter with no default: the caller always states the scope.
+`None` means, explicitly, every level, and is the only value on a family without levels: on a
+write the order is written for every level the family authorises or accounts separately; on a read
+the order every such level holds is returned. Where the levels hold different orders, a read with
+`level=None` cannot state
 one and raises naming the levels ("Ambiguous object"); the caller reads per level. A family
 without levels refuses a non-`None` level per value, and a level outside the family's scale is
 refused per value. The sentences "the read reports that of the top privilege level" go.
@@ -1500,17 +1636,20 @@ each keyed by its name exactly as the device holds it, with the mode that object
 line with a view of its own is an entry of its own beside the range or class it sits in, and the
 mode it runs with is its own entry's (the device's precedence, which the driver's docstring
 states with its source). `None` means the family's remote logins always use the login order (it
-holds no mode per line). `set_remote_login_auth(lines)` replaces the modes as a list write: every
-line object the read reports is in the request, and a held object left out is refused per value,
-naming it, so an omission never carries a meaning; `[]` is therefore accepted only where the
-device holds no line object. Two entries of one name are malformed (`ValueError`); a name the
-device does not hold raises `KeyError` from the driver's own read, before any write: the write
-changes modes and creates no line object. A mode word the driver does not recognise reads
-`UNKNOWN`: reported, never raised and never mapped to another mode, as
-`UplinkTranslationState.UNKNOWN` is. It is a read value, on the precedent of `WanMode.UNKNOWN`: a
-write may carry it only for a line that reads `UNKNOWN`, where it leaves the mode as the device
-holds it, so `set(get())` sends nothing for that line; for any other line it is a caller error
-(`ValueError`). `PASSWORD`
+holds no mode per line). `set_remote_login_auth(modes)` replaces the modes as a whole-set write, a
+mapping keyed by the line object's name, so two entries of one name cannot arise: every line object
+the read reports is in the request, and a held object left out is refused per value, naming it, so
+an omission never carries a meaning; `{}` is therefore accepted only where the device holds no line
+object. A name the device does not hold raises `KeyError` from the driver's own read, before any
+write: the write changes modes and creates no line object. The read and the write take two enums
+(`docs/architecture/precise-types-design.md`, "The cannot-tell member", rule 2): the read tags each
+line with `RemoteLoginAuthKind`, whose `UNKNOWN` is a mode word the driver does not recognise,
+reported, never raised and never mapped to another mode, as `UplinkTranslationState.UNKNOWN` is; the
+write asks with `RemoteLoginAuth`, which has no cannot-tell member. Its `AS_HELD` is a choice of its
+own: keep the mode the line holds, whatever it is; the write sends nothing for that line. A line
+read as `UNKNOWN` is written back with `AS_HELD`. A read-back written back maps each
+`RemoteLoginAuthKind` member to the `RemoteLoginAuth` member of the same name and `UNKNOWN` to
+`AS_HELD`, so writing back the found modes, mapped in this way, sends nothing. `PASSWORD`
 switches a line to the password it holds; a line that holds none is refused per value, since the
 contract writes no line password. A mode is written only where the family's cited pages show its
 form, otherwise refused per value. A family whose cited pages do not show the setting refuses both
@@ -1540,12 +1679,19 @@ login order without those servers, then the server order, then the login order.
 `OperatorLogin` is new in 0.14.0: its *Added* changelog row is amended in place, with no
 deprecation, and no consumer of a released version has anything to do. The item is recorded as
 `extend` because it adds members and parameters to that unreleased protocol. A defaulted field
-cannot carry a level, a switch or a line's mode, so no lower rung fits. `RemoteLoginAuth` and
-`RemoteLoginLine` are new.
+cannot carry a level, a switch or a line's mode, so no lower rung fits. `RemoteLoginAuth`,
+`RemoteLoginAuthKind` and `RemoteLoginLine` are new. `level` loses its default: the protocol is
+unreleased, so making it required costs no consumer anything.
 
 **Placement**: promote (maintainer change) — `testprotocols.operator_login`, with
-`RemoteLoginAuth` and `RemoteLoginLine` in `testprotocols.models.router`; the unreleased row
+`RemoteLoginAuth`, `RemoteLoginAuthKind` and `RemoteLoginLine` in `testprotocols.models.router`;
+the unreleased row
 amended; `GAPS.md` entries.
+
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the amended order members: core, as their unreleased rows are; the AAA
+model pair (1 of 8; 1 of the 3 trigger families) and the remote-login pair (1 of 8; no trigger
+family): documented per-method unsupported cases, each with its `GAPS.md` entry on the other 7.
 
 **Affected**: `OperatorLogin`, composed by the managed router only (8 families). Counts, from the
 reference corpus: command authorization per level on 3 of 8 families, accounting per level on 2
@@ -1674,6 +1820,10 @@ not state it; recorded as a *Breaking* changelog row with its *Consumer action*.
 **Placement**: promote (maintainer change) — `testprotocols.site_to_site_vpn`
 (the module docstring, `get_vpn_config`, `set_vpn_config`), `testprotocols.models.sdwan_appliance`
 (`SiteToSiteVpnConfig`, one sentence reworded); each old → new text above.
+
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): no new member; `get_vpn_config` and `set_vpn_config` keep their core
+rows.
 
 **Affected**: `SiteToSiteVpn`, composed by the managed router (8 families) and the SD-WAN appliance
 (5). *Breaking for driver authors*: on the 3 families (2 shown, 1 more probable) whose hub-role
@@ -1871,13 +2021,24 @@ accepts `Secret` too, so a driver changes its signature (*Breaking for driver au
 `extend`). The server-order pair is two new members of a released protocol (rung 5), with the
 stub `raise NotSupportedError("AAA server order")` as the migration line. `SnmpCommunity` is new
 in 0.14.0: its *Added* row is amended in place, with no deprecation. A field holding the secret
-as plain text would leave its form unstated, so no lower rung fits.
+as plain text would leave its form unstated, so no lower rung fits. `SecretForm` is one enum for
+the read and the write although `UNREADABLE` is a member only a device reports: a recorded
+exception to the request/result rule (`docs/proposals/README.md`, question 12; the cannot-tell
+member's rule 2), the maintainer's decision of 2026-12-11, recorded in
+`docs/architecture/precise-types-design.md` by the `feat!:` PR. The reason: one `Secret` type lets
+a value that was read be written back unchanged, which the Undo principle rests on; two types would
+make every restore convert. The write rejects `UNREADABLE` with `ValueError`.
 
 **Placement**: promote (maintainer change) — `Secret` and `SecretForm` in
 `testprotocols.models.networking`, exported from `testprotocols.models`; `SnmpCommunity` in
 `testprotocols.models.router`; `AaaServerConfig` in `testprotocols.models.radius`;
 `testprotocols.snmp_agent`, `testprotocols.aaa_client`; `GAPS.md` entries for the families that
 read `UNREADABLE`.
+
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the `Secret` fields and the retyped `SnmpCommunity.name`: core, as
+their members' rows are; the server-order pair: a documented per-method unsupported case (1 of 8; no
+trigger family), with its `GAPS.md` entry on the other 7.
 
 **Affected**: `SnmpAgent`, composed by the managed router only (8 families); `AaaClient`, composed
 by the managed router (8) and the managed switch, through the released `RadiusClient` alias, on the
@@ -2033,6 +2194,11 @@ docstrings left unstated. No lower rung removes an image.
 
 **Placement**: promote (maintainer change) — `testprotocols.device_lifecycle`; `GAPS.md` entries.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): `remove_image`: a documented per-method unsupported case (6 of 8; 2 of
+the 3 trigger families), with its `GAPS.md` entry on the 2 bank families, whose devices have no form
+for it.
+
 **Affected**: `DeviceLifecycle`, composed by the managed router (8 families) and the CPE gateway
 (5), the two archetypes this cycle reaches. *Breaking for driver authors*: every driver adds
 `remove_image`, or the stub `raise NotSupportedError("image removal")`. Released in 0.13.0:
@@ -2106,7 +2272,10 @@ rule is held and no other direction's limit needs it, and after `set_shaping_rul
 limit is held. While one of them still needs it, it stays, and the driver's docstring states that.
 The unbind is sent where the family's cited pages show its form; elsewhere the write sends what it
 sends today, the binding stays, and the driver states that in a `lossy:` line; the family is a
-`GAPS.md` entry (Choices made by the author).
+`GAPS.md` entry (Choices made by the author). Where the unbind is sent, a limit of `0` takes two
+steps, the direction's rates and then the unbind (and the removal of the policy or filter, where
+the family holds it as an object of its own); a step rejected raises naming it, the driver puts
+nothing back, and the state is the steps applied before it ("Write outcome").
 
 **Mechanism**: extend
 A narrowing of released docstrings, effective at once, with no signature change (rung 5,
@@ -2116,6 +2285,10 @@ recorded its narrowings). The `NORMAL` sentence amends the unreleased changelog 
 
 **Placement**: promote (maintainer change) — `testprotocols.models.sdwan_appliance`
 (`ShapingRule`), `testprotocols.traffic_shaping` (`set_uplink_bandwidth`).
+
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): no new member; `set_uplink_bandwidth` and `ShapingRule` keep their
+core rows.
 
 **Affected**: `TrafficShaping`, composed by the managed router (8 families) and the SD-WAN appliance
 (5). *Breaking for driver authors*: a driver that left a held priority or the uplink's binding in
@@ -2236,6 +2409,14 @@ refused per value while a rule's uplink reads `enabled=False` in
 `get_one_to_one_uplink_states()`, naming it and `set_one_to_one_uplink_enabled`; a rule whose
 `uplink` is `None` or the deprecated `"any"` (both mean any uplink) needs every uplink the device
 holds enabled. Neither rule write sets the marks or the switch any more (P1, "No side effects").
+On the family with the marks the static translations depend on them too: the family's own
+static-translation task marks an inside and an outside interface (Neutrality evidence). So
+`set_one_to_one_rules`, `set_one_to_many_rules` and `set_port_forwarding_rules` are refused per
+value there, before any write, while a rule's uplink does not hold the `OUTSIDE` mark, or the routed
+interface whose subnet holds a rule's `lan_ip` does not hold the `INSIDE` mark, naming the
+interfaces and `set_nat_interface_marks`; a rule whose `uplink` is `None` or the deprecated `"any"`
+needs the `OUTSIDE` mark on every uplink the device holds. Which interfaces the device needs marked
+for a static translation is a device check.
 Removing a mark or switching an uplink off while rules that need it are held is allowed: both
 are readable, the rule stays listed, and its translation does not apply there.
 
@@ -2249,21 +2430,29 @@ rejected at any step raises naming the step; the driver puts nothing back.
 Four new members of a protocol released under its former name, `ApplianceNat` (rung 5), with
 the stubs as the migration line; `NatInterfaceRole`, `NatInterfaceMark` and
 `OneToOneUplinkState` are new. The refusal
-narrows the released `set_one_to_one_rules` and the unreleased `set_outbound_rules`, effective
-at once. No lower rung fits: a field of a rule record would give one device setting as many
-writers as there are rules.
+narrows the released `set_one_to_one_rules`, `set_one_to_many_rules` and
+`set_port_forwarding_rules` and the unreleased `set_outbound_rules`, effective at once. No lower
+rung fits: a field of a rule record would give one device setting as many writers as there are
+rules.
 
 **Placement**: promote (maintainer change) — `testprotocols.nat_rules` (the four members and the
 two refusals), `testprotocols.models.router` (`NatInterfaceRole`, `NatInterfaceMark`,
 `OneToOneUplinkState`); `GAPS.md`
 entries for the families that refuse.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): the marks pair (1 of 8; 1 of the 3 trigger families) and the
+1:1-uplink pair (1 of 8; no trigger family): documented per-method unsupported cases, each with its
+`GAPS.md` entry on the other 7; the narrowed rule writes: core, as their rows are.
+
 **Affected**: `NatRules`, composed by the managed router (8 families) and the SD-WAN appliance
 (5). *Breaking for driver authors*: every driver adds the four members or their stubs
 (`raise NotSupportedError("NAT interface marks")`, `raise NotSupportedError("1:1 NAT uplinks")`);
 a driver that set the marks or the switch stops and refuses while they are missing. *Consumer
 action*: on the family with the 1:1 switch, a test switches the uplinks on with
-`set_one_to_one_uplink_enabled` before its 1:1 rules. Released in 0.13.0: `ApplianceNat` with
+`set_one_to_one_uplink_enabled` before its 1:1 rules; on the family with the marks, a test sets
+them with `set_nat_interface_marks` before its outbound, 1:1, one-to-many and port-forwarding
+rules. Released in 0.13.0: `ApplianceNat` with
 `set_one_to_one_rules`; `set_outbound_rules` and the `NatRules` name are new in 0.14.0. Counts,
 from the reference corpus: the marks are written today on 1 of 8 router families and the 1:1
 switch on another 1 of 8; on each, the setting's form and its removal form are cited, and the
@@ -2276,9 +2465,12 @@ established whether they hold the setting (Device checks).
 lacking it, and `ip nat inside` on every addressed interface that holds neither mark; the driver
 reads the outside marks today only to resolve an uplink of `"any"`; no `no ip nat inside` or
 `no ip nat outside` is sent; `no ip nat { inside | outside }` is cited (IP Addressing Services
-Command Reference [4000 Series ISRs]). The 1:1 switch, Comware 7: `interface <i>` /
-`nat static enable` on each target interface, never undone (no `undo nat static enable` is sent);
-`undo nat static enable` is cited (NAT commands).
+Command Reference [4000 Series ISRs]). The static translations depend on the marks: the task
+"Configuring Static Translation of Inside Source Addresses" sets `ip nat inside source static` and
+then marks one interface `ip nat inside` (step 6) and another `ip nat outside` (step 10) (IP
+Addressing Configuration Guide, Cisco IOS XE 17.x, "Configuring NAT for IP Address Conservation").
+The 1:1 switch, Comware 7: `interface <i>` / `nat static enable` on each target interface, never
+undone (no `undo nat static enable` is sent); `undo nat static enable` is cited (NAT commands).
 
 **Migration**: *Breaking for driver authors*: the four members or their stubs; stop writing the
 marks and the switch from the rule writes. *Consumer action*: as above.
@@ -2361,6 +2553,11 @@ A field on the rule record cannot name a list, and the binding is a device objec
 **Placement**: promote (maintainer change) — `testprotocols.access_lists`; the unreleased rows
 amended; `GAPS.md` entries for the families that refuse.
 
+*Core threshold* (every trigger family and 5 of 8 router families; Release and migration, *Placement
+against the core threshold*): `get_bound_list` and `set_bound_list`: core (6 of 8, every trigger
+family among them); on the 2 rule-block families each is a documented per-method unsupported case,
+with its `GAPS.md` entry.
+
 **Affected**: `AccessLists`, composed by the managed router only (8 families); the deprecated
 `SwitchAcl` keeps its released behaviour. Counts, from the reference corpus: 6 of 8 router families
 hold a list object a binding names; 2 hold rule blocks of the binding's own and refuse both members
@@ -2418,6 +2615,10 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
 - A way for a read to say why it leaves objects out, after 0.14.0.
 - Several gateways on a DHCP pool, after 0.14.0.
 - Any `testoperations` operation over the new members (a restore helper, a wait for a switch).
+- `WanMode.UNKNOWN`, carried on a write, outside rule 2 of "The cannot-tell member"
+  (`docs/architecture/precise-types-design.md`): a released member this proposal does not touch.
+  It is recorded beside `StpMode` for a split into a request enum and a result enum (rung 5), a
+  `GAPS.md` addition of this cycle (Release and migration); P8 no longer cites it as a precedent.
 
 ## Release and migration
 
@@ -2434,8 +2635,9 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     `OspfConfig.router_id` the configured ID only. Migration: remove with `None`; read the
     running ID with `get_ospf_router_id()`.
   - P3: `""` on a `RoutedInterface` write removes the primary address (the released text was
-    silent; the drivers treated it as "not given"). Migration: pass the held address to change
-    only the state or the MTU.
+    silent; the drivers treated it as "not given"); a recorded departure. *Consumer action*: a
+    caller that passed `""` to leave the address alone now removes it; pass the held address to
+    change only the state or the MTU.
   - P9: hubs with a non-spoke role refused rather than dropped, on the router families that hold
     none under such a role; on the 3 that hold them (2 shown, 1 more probable), a hub-role read
     reports the held entries where it reported `[]`, the released sentences reworded, and a
@@ -2445,7 +2647,8 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     service or interface service switched on implicitly; no driver-added reserved range; `DROP`
     refused where it does not read back; the one-object pair; the `delete_zone` refusal; `NORMAL`
     and `0` taking away what they should; the side-effect refusals on
-    `RoutedInterfaces.set_interface` and `ApplianceNat`/`NatRules.set_one_to_one_rules`; on the
+    `RoutedInterfaces.set_interface` and `ApplianceNat`/`NatRules.set_one_to_one_rules`,
+    `set_one_to_many_rules` and `set_port_forwarding_rules`; on the
     family with interface services, `RoutedInterface.enabled` the interface's own state). Migration:
     as each item states. The same treatment reaches writes new in 0.14.0, amended in place with no
     consumer action: `NatRules.set_outbound_rules` (P14), the `OperatorLogin` writes (P8: the AAA
@@ -2454,12 +2657,13 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     source).
   - P10: `AaaClient.add_server` and `update_server` take `str | Secret` (implementers widen; a
     caller passing `str` is unchanged).
-  - P4 and P10: the defaulted fields change released writes and equality. A hand-built
-    `RedundancyGroup` written over a held group takes away, through its defaults, further virtual
-    addresses, a configured preemption and, where the family's default agrees with the role, a
-    held priority number; a read that fills `priority`, `preempt`, the further addresses or
-    `AaaServerConfig.secret` no longer equals a hand-built record. Migration: read the group and
-    write it back with the changed field; compare fields, not whole records.
+  - P4: `RedundancyGroup` gains three required keyword-only fields, `secondary_virtual_ips`,
+    `priority` and `preempt`; a construction that does not name them raises `TypeError`, a stated
+    departure (a hand-built record would otherwise take held settings away through defaults).
+    Migration: name the three fields in every construction; read the group and write it back
+    with the changed field.
+  - P10: the defaulted field `AaaServerConfig.secret` changes equality: a read that fills it no
+    longer equals a hand-built record. Migration: compare fields, not whole records.
 - *Breaking for driver authors*, new members with their stubs: `RoutedInterfaces.remove_interface`
   (P3); `GatewayRedundancy.remove_group` (P4); `FirewallZones.remove_forwarding`,
   `get_zone_firewall_enabled`, `set_zone_firewall_enabled` (P5);
@@ -2475,8 +2679,8 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
   `set_remote_login_auth` are amended into its *Added* row (P8).
 - *Added*: `Secret`, `SecretForm` (P10); `RedundancyGroup.secondary_virtual_ips`, `priority`,
   `preempt` (P4); `AaaServerConfig.secret` (P10); `InterfaceService` (P3); `NatInterfaceRole`,
-  `NatInterfaceMark`, `OneToOneUplinkState` (P14); `RemoteLoginAuth`, `RemoteLoginLine` (P8,
-  amended into the unreleased row).
+  `NatInterfaceMark`, `OneToOneUplinkState` (P14); `RemoteLoginAuth`, `RemoteLoginAuthKind`,
+  `RemoteLoginLine` (P8, amended into the unreleased row).
 - *Changed*: the docstrings of `StaticRoutes`, `RoutedInterfaces`, `RoutedInterface`, `NatRules`,
   `FlowExport`, `GatewayRedundancy`, `RedundancyGroupStatus`, `FirewallZones`, `InterfaceDhcp`,
   `InterfaceDhcpConfig`, `Bgp`, `Ospf`, `BgpConfig`, `OspfConfig`, `SiteToSiteVpn`,
@@ -2498,7 +2702,8 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
   `None`; read the running OSPF router ID with its member); P9 (read a hub-role device's held hubs
   on the 3 families that hold them; `hubs=[]` with a non-spoke role elsewhere);
   P3 (switch an interface's service on first, on the family with such services); P14 (switch the 1:1
-  uplinks on before the 1:1 rules, on the family with that switch); P4 (read a held group and
+  uplinks on before the 1:1 rules, on the family with that switch; set the marks before the NAT
+  rules, on the family with the marks); P4 (read a held group and
   write it back with the changed field, rather than a hand-built record; compare a read group
   field by field); P10 (compare a read `AaaServerConfig` field by field, as its `secret` is now
   filled).
@@ -2510,13 +2715,24 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
   paired reads report "a disabled BGP or OSPF process … the chosen router ID … hubs outside the
   spoke role" (P7, P9); the `ShapingRule.priority` row (P12); the `DeviceLifecycle` image members
   row (P11).
-- **Recorded departures**: the `StaticRoute` break (P2) and the `None` return of the two
-  configuration reads (P7), beside the departures of 2026-12-10 in
+- **Recorded departures**, each the maintainer's decision of 2026-12-11: the `StaticRoute` break
+  (P2); the `None` return of the two configuration reads (P7); the three required keyword-only
+  fields of `RedundancyGroup` (P4); `""` on a `RoutedInterface` write removing the held primary
+  address (P3). Recorded exception, the same date: `SecretForm` one enum for read and write (P10).
+  All are recorded by the `feat!:` PR beside the departures of 2026-12-10 in
   `docs/architecture/precise-types-design.md`.
 - **`GAPS.md` entries**, per member and family set, each lifted when the family's page arrives:
+  - Every documented per-method unsupported case of the placement table below, on each family
+    that refuses the member, stating that the member is below the core threshold; the entries
+    listed per item follow.
   - P2: the write of an interface next hop, 2 of 8 router families; the second distance-like
-    setting on 1 router family and 2 appliance families; the appliance and switch families whose
-    pages show neither.
+    setting on 1 router family and 2 appliance families; the per-route preference beside the
+    per-next-hop one, 1 router family (the read raises on it) and the switch family of the same
+    operating system (listed with the per-route preference not reported, a `lossy:` line; lifted in
+    the switch pass); the appliance and switch families whose pages show neither. The entry of
+    2026-12-09 ("`StaticRoute`: several next hops, and an interface as next hop") is closed by P2;
+    on the 2 router families that still refuse an interface next hop on read it is narrowed to that
+    remainder.
   - P3: `remove_interface`, 1 of 8 router families, and on 5 more the interface kinds beyond those
     P3 names as cited (among them the Ethernet sub-interface on 1); the
     switch families without a cited removal form; the interface-service pair, 7 of 8 router families
@@ -2524,7 +2740,9 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
   - P4: `remove_group`, 2 of 8 router families; the writes of the new fields where a family's
     cited pages do not show their form.
   - P5: `DROP` within one zone, from the management zone to the device and with the `any` zone, 1
-    router family; `remove_forwarding` on the CPE gateway families without a cited form.
+    router family; `set_zone_firewall_enabled(True)` where the device holds no firewall profile or
+    several, 1 router family, lifted by a member that names the profile; `remove_forwarding` on the
+    CPE gateway families without a cited form.
   - P6: `set_dhcp_service_enabled(False)` while DHCP configuration is held, 1 router family.
   - P7: `enabled=False`, 1 of 8 router families for BGP and 2 of 8 for OSPF (the family whose
     device has no off state, and the family whose BGP command reference has no off form, refuse by
@@ -2532,7 +2750,10 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     OSPF router ID, 3 of 8; the running BGP router ID, 3 of 8; the removal of a configured BGP
     router ID, 1 router family; `get_device_router_id` on 3 router families until a page shows
     a device-wide router ID setting, and on the 10 switch and appliance
-    families that compose `Bgp`; the configured BGP router ID on 8 switch and appliance families.
+    families that compose `Bgp`, with the trigger that a family composing `Ospf` without `Bgp`
+    whose pages show the setting OSPF falls back to brings the member's home back for review (it
+    sits on `Bgp`, which such a family does not compose); the configured BGP router ID on 8 switch
+    and appliance families.
   - P8: per-level orders on the families without levels are not gaps (the device has none); the
     AAA model's switch-off, 1 family; the remote-login pair, 7 of 8 until established; the
     other modes' forms, 1 family; a write of `None` for the login order on the 1 family where
@@ -2545,6 +2766,9 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     hub role are read, not written" on 2 router families, until a page shows the hub's own form for
     an entry for another hub.
   - P11: none on the router families (the 2 bank families refuse by design, not a gap).
+  - Beside the `StpMode` entry of 2026-12-07: `WanMode`, both the request and the result enum of
+    the released WAN members, its `UNKNOWN` carried on a write, recorded for a split into a
+    request enum and a result enum (rung 5), as the round-one review noted.
   - P12: the removal of the uplink binding, 1 router family, lifted by a page showing the
     interface's unbind of its output policy.
   - P13: both members on 2 rule-block families; `set_bound_list(…, None)` on each family whose
@@ -2566,7 +2790,44 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
 - **Reference corpus**, before the `feat!:` PR merges: every router driver implements or refuses
   each new and changed member with its cited source, and the switch, appliance and CPE gateway
   drivers do so for the shared members; each refusal "for now" is a `GAPS.md` entry; the device
-  checks below are recorded per family, not guessed.
+  checks below are recorded per family, not guessed. Those implementations have the plugin driver
+  shape and acknowledge every call: they check the device's immediate response, raise on a
+  rejection, require a published positive acknowledgement, and read no state back after a write
+  (`docs/archetypes/README.md`, "The reference corpus").
+- **Placement against the core threshold** (C1 of the round-one review). The managed router's core
+  threshold is every trigger family and 5 of the 8 router families (`docs/archetypes/README.md`,
+  "The evidence bar"). A member counts on a family where the family implements it on a setting the
+  device holds; a read that returns `None` because the family holds no such setting, and a refusal,
+  do not count. A member below the threshold is a documented per-method unsupported case, with its
+  `GAPS.md` entry on each family that refuses it; none becomes a tier. This PR adds only the
+  proposal file, so the manifest rows of `docs/architecture/managed-router-protocol-design.md` ("12.
+  Landing manifest") are updated by the `feat!:` PR with exactly these placements. Changed members
+  keep the placement of their rows (core). Each item's *Core threshold* paragraph states the same.
+
+| Member | Item | Router families | Trigger families | Placement |
+| --- | --- | --- | --- | --- |
+| `remove_static_route` (key form) | P2 | 8 of 8 | 3 of 3 | core |
+| `remove_interface` | P3 | 7 of 8 | 2 of 3 | documented per-method unsupported case |
+| `list_interface_services`, `set_interface_service_enabled` | P3 | 1 of 8 | 0 of 3 | documented per-method unsupported case |
+| `remove_group` | P4 | 6 of 8 | 1 of 3 | documented per-method unsupported case |
+| `remove_forwarding` | P5 | 7 of 8 (every family that composes `FirewallZones`) | 3 of 3 | core |
+| `get_zone_firewall_enabled`, `set_zone_firewall_enabled` | P5 | 1 of 8 | 1 of 3 | documented per-method unsupported case |
+| `get_dhcp_service_enabled`, `set_dhcp_service_enabled` | P6 | 3 of 8 | 2 of 3 | documented per-method unsupported case |
+| `get_bgp_router_id` | P7 | 5 of 8 | 3 of 3 | core |
+| `get_configured_bgp_router_id`, `set_configured_bgp_router_id` | P7 | 8 of 8 | 3 of 3 | core |
+| `get_device_router_id` | P7 | 5 of 8 | 1 of 3 | documented per-method unsupported case |
+| `get_ospf_router_id` | P7 | 5 of 8 | 3 of 3 | core |
+| `get_aaa_model_enabled`, `set_aaa_model_enabled` | P8 | 1 of 8 | 1 of 3 | documented per-method unsupported case |
+| `get_remote_login_auth`, `set_remote_login_auth` | P8 | 1 of 8 | 0 of 3 | documented per-method unsupported case |
+| `get_server_order`, `set_server_order` | P10 | 1 of 8 | 0 of 3 | documented per-method unsupported case |
+| `remove_image` | P11 | 6 of 8 | 2 of 3 | documented per-method unsupported case |
+| `get_nat_interface_marks`, `set_nat_interface_marks` | P14 | 1 of 8 | 1 of 3 | documented per-method unsupported case |
+| `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled` | P14 | 1 of 8 | 0 of 3 | documented per-method unsupported case |
+| `get_bound_list`, `set_bound_list` | P13 | 6 of 8 | 3 of 3 | core |
+
+Of the 27 new members, 7 are core and 20 are documented per-method unsupported cases; the key form
+of `remove_static_route` is a changed member, core as its row shows. The `None`
+forms of the four process reads and writes (P7) are core on 8 of 8, as their rows are.
 
 ## Reviewer questions
 
@@ -2578,19 +2839,20 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
    P1 brings the same writes under "Undo" and "No side effects"); the managed-router design's
    `OperatorLogin` "top privilege level" read (P8); the static-routes design's name as the handle
    (P2); the harmonisation proposal's P2 row for `OspfConfig.router_id` (P7: `None` now "none
-   configured"). The two departures from the deprecation period are the maintainer's decisions of
-   2026-12-11, recorded beside the departures of 2026-12-10. New evidence for each reopening is
-   the item's Need. Rule C1 is kept: nothing in `testprotocols` warns or checks; the name form of
-   `remove_static_route` warns in each driver, as `LinkAggregation.remove_group` does; `Secret`
-   holds no check (C5).
+   configured"). The four departures (P2, P7, P4, P3) and the `SecretForm` exception (P10) are the
+   maintainer's decisions of 2026-12-11, recorded beside the departures of 2026-12-10. New evidence
+   for each reopening is the item's Need. Rule C1 is kept: nothing in `testprotocols` warns or
+   checks; the name form of `remove_static_route` warns in each driver, as
+   `LinkAggregation.remove_group` does; `Secret` holds no check (C5).
 2. **Vendor and tool neutrality.** Each item grades the eight router families of the managed
    router's list, and P2 to P7, P9, P10, P12 and P14 grade the shared families of the switch,
    appliance and gateway lists where the evidence reaches them.
-3. **Placement ladder.** Rung 3 beside rung 5 in P4 (three fields) and P10 (`secret`). Rung 5 for
+3. **Placement ladder.** Rung 3 beside rung 5 in P10 (`secret`). Rung 5 for
    every item: `extend` (new members; narrowings of released docstrings, effective at once; P8 and
-   P13 amend unreleased protocols) and `deprecate` (P2's name form). Two stated departures (P2,
-   P7). No rung 6: every concern has an owning capability, including the switches P5, P6 and P8
-   add, which are prerequisites of that capability's own writes.
+   P13 amend unreleased protocols) and `deprecate` (P2's name form). Four stated departures (P2,
+   P7, P4's required fields, P3's `""`). No rung 6: every concern has an owning capability,
+   including the switches P5, P6 and P8 add, which are prerequisites of that capability's own
+   writes.
 4. **Correct home.** All in `testprotocols`: the meanings are contract meanings every consumer
    reads. No `testoperations` change.
 5. **Overlap with capability protocols.** `remove_interface` beside `set_interface` (the only
@@ -2645,8 +2907,10 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
    the setting (Settled by the maintainer). They rest on question 12, *One meaning*: where a driver
    would otherwise interpret (here, write a setting the read does not show), the item adds a member,
    "also when only one reviewed family shows the concept today", and the other families report a
-   fixed value or refuse. On those families each pair is a documented per-method unsupported case in
-   the sense of the evidence bar, with its `GAPS.md` entry, not a tier. They are proposed at 1 of 8
+   fixed value or refuse. Each pair, and `remove_interface`, `remove_group`, `remove_image`, the
+   DHCP service pair and `get_device_router_id`, is below the core threshold: a documented
+   per-method unsupported case with its `GAPS.md` entry, never a tier (Release and migration,
+   *Placement against the core threshold*: 7 core members, 20 below). They are proposed at 1 of 8
    because "No side effects" requires a setting a write depends on to have its own members, wherever
    the sweep found the dependency. The members a family's device has no form for (`remove_image` on
    the bank families) refuse by design.
@@ -2668,20 +2932,21 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
    order on four `OperatorLogin` families (P8), `NORMAL` as a level (P12), the service state
    shared by the interfaces of one service (P3).
 9. **Precise types.** No `Any` or `object`. Closed sets are enums (`SecretForm`,
-   `NatInterfaceRole`, `RemoteLoginAuth`). `str` for open values: names, addresses, a list name, a
-   router ID, a line name. `int` for a distance and a priority on the family's own scale (C4 does
-   not apply: the values are numbers). Absence is `X | None`, each `None` stated in its item; the
-   one `""` the items rely on (`RoutedInterface`) is released and keeps its announced path to
+   `NatInterfaceRole`, `RemoteLoginAuth` and `RemoteLoginAuthKind`, a request enum without a
+   cannot-tell member and a result enum with one). `str` for open values: names, addresses, a list
+   name, a router ID, a line name. `int` for a distance and a priority on the family's own scale (C4
+   does not apply: the values are numbers). Absence is `X | None`, each `None` stated in its item;
+   the one `""` the items rely on (`RoutedInterface`) is released and keeps its announced path to
    `None`, and `OspfConfig.router_id`'s `""` likewise. `Secret`, `InterfaceService`,
    `NatInterfaceMark`, `OneToOneUplinkState`, `RemoteLoginLine` and the amended `SnmpCommunity`
    are frozen dataclasses
    with no checks (C5).
 10. **Proportionality.** Fourteen items with one origin and one deadline. Twenty-seven new members
-    (eighteen of them the read and write of nine settings of their own), four defaulted fields
-    (P4's three and P10's `secret`), five new records and three new enums, none of them with an
-    `OTHER` member. Each setting of its own is a pair on the capability that owns it, never a
-    new capability. `Secret` is one record for every secret rather than a field per secret. No
-    transition code in `testprotocols`.
+    (eighteen of them the read and write of nine settings of their own), three required
+    keyword-only fields (P4) and one defaulted field (P10's `secret`), five new records and four new
+    enums, none of them with an `OTHER` member. Each setting of its own is a pair on the capability
+    that owns it, never a new capability. `Secret` is one record for every secret rather than a
+    field per secret. No transition code in `testprotocols`.
 11. **Method grain.** *Atomic*: `remove_static_route` and `add_static_route` on the list-holding
     families rewrite one route object with one next hop more or less, one commit where the family
     commits a candidate; `set_bound_list` replaces the slot's list in one bind where the family's
@@ -2704,7 +2969,7 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     the items introduce or change is stated once, in its item: P2 (the record's fields, the key
     form), P3 (`""` on a routed interface, the service read), P4 (`priority`, `preempt`, `()`), P5
     and P6 (the switches), P7 (no process, the router IDs), P8 (orders, `level`, the AAA model, the
-    lines, `[]` on the lines' write), P10 (`Secret.text`, the server order), P14 (the NAT reads),
+    lines, `{}` on the lines' write), P10 (`Secret.text`, the server order), P14 (the NAT reads),
     P13 (the bound list, `set_acl([])`). A family that cannot read a new setting refuses the
     member rather than read `None`. For the new fields of released reads (P2, P4), every family
     parses the value from the output its read already fetches, with `unverified:` where no page
@@ -2720,10 +2985,12 @@ Deferred, each to be recorded when this cycle closes; every "refused for now" be
     marks (P14) and the lines (P8) are keyed by the device's own names. *Omission*: the key form of
     `remove_static_route` takes both next-hop parts explicitly; the lines' write and the server
     order refuse a held object left out, so no omission carries a meaning. *Ask or tag*: `level` is
-    asked (P8); `SecretForm` is a tag of what the device gives (P10). *One device list*: the shared
-    router ID (P7, on one family, where `get_device_router_id` also reports it); the server order,
-    read by `AaaClient` and by `OperatorLogin` on one family, each write refusing what would change
-    the other's read (P8, P10).
+    asked, required with no default, `None` stating every level (P8); a remote-login line's mode
+    is asked with `RemoteLoginAuth` (`AS_HELD` the caller's choice to keep it) and tagged with
+    `RemoteLoginAuthKind` (P8); `SecretForm` is a tag of what the device gives (P10). *One device
+    list*: the shared router ID (P7, on one family, where `get_device_router_id` also reports it);
+    the server order, read by `AaaClient` and by `OperatorLogin` on one family, each write refusing
+    what would change the other's read (P8, P10).
 
 ## Open points for the maintainer
 
@@ -2767,6 +3034,19 @@ Decisions of 2026-12-11 on the six points this proposal put to the maintainer:
 - **What stays in for 0.14.0** (P2, P4, P7). `preempt`, the running BGP router ID read and the name
   `gateway` all stay.
 
+Decisions of 2026-12-11 on the round-one review (C3, C8):
+
+- **`RedundancyGroup`'s new fields fail loudly** (P4). `secondary_virtual_ips`, `priority` and
+  `preempt` are required keyword-only fields with no default, so a released hand-built record
+  raises `TypeError` rather than take held settings away; a departure beside P2 and P7.
+- **`""` on a `RoutedInterface` write removes the held primary address** (P3). A departure beside
+  P2 and P7: `""` already means "no address" on a read, and the write becomes its mirror.
+- **`SecretForm` stays one enum for read and write** (P10). An exception to the request/result
+  rule: one `Secret` type lets a read value be written back unchanged; the write rejects
+  `UNREADABLE` with `ValueError`.
+
+All three are recorded in `docs/architecture/precise-types-design.md` by the `feat!:` PR.
+
 The rules below are applied in every item.
 
 - **Which sources count.** Proof for the family's own operating system counts as a citation, also
@@ -2787,7 +3067,7 @@ The rules below are applied in every item.
   that composes the capability parses the value from the output its read already fetches; a
   family whose output cannot carry it is brought to the maintainer before the `feat!:` PR and is
   not reported as `None` or `()`, and no read newly raises (P2 the interface next hop, which stays
-  refused on read on 2 router families; P4's three fields).
+  refused on read on 2 router families; P4's three fields, required on construction).
 - **A setting a family may or may not hold refuses until established.** The pair refuses
   (`NotSupportedError`) on every family until its cited pages establish whether the family holds
   the setting; `None` is then read only where it does not (P3 interface service, P8 remote-login
@@ -2820,6 +3100,10 @@ Each is stated as design in its item; listed here so that a reviewer can weigh i
 
 - The refusal for an unmet prerequisite is a per-value `NotSupportedError`, as `AaaClient` refuses
   an entry that does not match the login accounting switch (P1, "No side effects", sentence 3).
+- On the one family whose zone firewall switch activates a named profile, the refusals name a
+  device-side step instead of a member, since no member creates the profile; a device holding no
+  profile cannot be brought to the enabled state through the contract, a stated gap against the
+  Undo principle with its `GAPS.md` entry (P5).
 - `SnmpCommunity.name` takes the tagged secret only; the released `AaaClient` parameters keep `str`
   as the clear form beside it (P10).
 - `get_bound_list` and `set_bound_list` refuse on the 2 rule-block families, so that `None` keeps
@@ -2937,6 +3221,364 @@ knowledge-base articles, troubleshooting guides, published schema or automation 
 13. **P13**: whether the named unbind form is on a cited page on 5 list families; the bound-list
     read and the shared-list case on the 2 list families whose binding behaviour was recorded at
     the empty-write level only.
-14. **P14**: on the 1 family with NAT marks, whether the marks' read is on a cited page; the same
+14. **P14**: on the 1 family with NAT marks, whether the marks' read is on a cited page, and which
+    interfaces the device needs marked for a static translation; the same
     for the 1:1 switch on its 1 family; whether the other 7 router families and the 5 appliance
     families hold NAT marks or a per-uplink 1:1 switch.
+
+## Round 2 — response to conditions
+
+Every item above is revised in place.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1–P14) | Each new member is placed against the core threshold (every trigger family and 5 of 8): of the 27 new members, 7 core (`remove_forwarding`, `get_bgp_router_id`, the configured BGP router ID pair, `get_ospf_router_id`, the bound-list pair) and 20 documented per-method unsupported cases with their `GAPS.md` entries (`remove_interface`, `remove_group`, `remove_image`, `get_device_router_id`, the DHCP service pair and the seven one-family pairs); none becomes a tier; the key form of `remove_static_route`, a changed member, is core too. The manifest rows of the managed-router design are updated by the `feat!:` PR with exactly these placements. The driver-shape and acknowledgement sentence is in "Reference corpus". | each item's *Core threshold* paragraph; "Release and migration", *Placement against the core threshold* and "Reference corpus"; question 7 |
+| C2 (P2) | On the family that holds a preference per route and one per next hop, `distance` is the per-next-hop one; a held per-route preference is an entry the read cannot state, so the read raises naming it, and the write never writes one; the per-route setting is a `GAPS.md` entry. The raise applies on the managed-router family only, where the member's driver is new in 0.14.0. The released switch family of the same operating system keeps its released reading (the route is listed, the per-route preference not reported), stated in a `lossy:` line with a `GAPS.md` entry lifted in the switch pass: no released read newly raises. | P2 Proposed design (`distance`, `list_static_routes`), Affected, Neutrality evidence; "Release and migration" |
+| C3 (P3, P4) | The maintainer's choices of 2026-12-11. P4 fails loudly: `secondary_virtual_ips`, `priority` and `preempt` are required keyword-only fields with no default, so a released hand-built record raises `TypeError`; argued as P2's break, a departure beside P2 and P7, with its *Breaking* row and *Consumer action* (every construction names the three fields); the rung-3 "no cost" is replaced by the real rung and cost. P3 is recorded as a departure beside P2 and P7: `""` already means "no address" on a read, so the write is its mirror; *Consumer action*: pass the held address to leave it. Both are recorded in `docs/architecture/precise-types-design.md` by the `feat!:` PR. | P3 Mechanism; P4 Item, Proposed design, Mechanism, Affected; Summary; "Release and migration"; Settled by the maintainer; questions 1, 3, 10 |
+| C4 (P5) | On the family whose switch is an activation per address family, the read raises under "Ambiguous object" where the two differ in state or profile, or activate a profile that does not hold the zone pairs; `False` removes both; `True` activates the profile for both address families only where the device holds one profile and it holds the capability's zone pairs, and is otherwise refused per value with a `GAPS.md` entry, the zone writes' refusal naming the device-side step. The evidence supports this case: the zone pairs are printed inside a named profile, and no page shows the device choosing one. No profile is invented. | P5 Proposed design (*The switch per address family*), Affected, Neutrality evidence; "Release and migration" |
+| C5 (P7) | `OspfConfig.router_id` reports the OSPF context's own setting only on every family, `""` where it holds none; the device-wide fallback is read through `get_device_router_id`. On the family where this changes the read value, the driver is new in 0.14.0 with the unreleased archetype: the row is *Breaking for driver authors* only, with no *Consumer action*. The router-ID table and the placement sentence are corrected. | P7 Proposed design, Affected, Neutrality evidence (the router-ID table) |
+| C6 (P8) | Two enums: the request enum `RemoteLoginAuth` (`LOGIN_ORDER`, `PASSWORD`, `NONE`, and `AS_HELD`, "keep the line's mode as held") and the result enum `RemoteLoginAuthKind` (the same three and `UNKNOWN`), on the precedent of `UrlMatch` / `UrlMatchKind`. The write changes from a list of `RemoteLoginLine` to `dict[str, RemoteLoginAuth]`, keyed by line name: the request and the read now carry different enums, so the read's record cannot be the write's input, and a mapping makes two entries of one name impossible, so the duplicate-name `ValueError` no longer arises. A read-back written back maps each result member to the request member of the same name and `UNKNOWN` to `AS_HELD`. The `WanMode.UNKNOWN` precedent is no longer cited. | P8 Proposed design, Mechanism, Placement; "Release and migration"; questions 9, 10, 12 |
+| C7 (P8) | `level` is a required keyword-only parameter with no default on the four members; `None` states every level and is the only value on a family without levels. | P8 Proposed design, Mechanism |
+| C8 (P10) | The maintainer's choice of 2026-12-11: `SecretForm` stays one enum for read and write, a recorded exception to the request/result rule. Reason: one `Secret` type lets a value that was read be written back unchanged, which the Undo principle rests on; two types would make every restore convert. The write rejects `UNREADABLE` with `ValueError`. Recorded in `docs/architecture/precise-types-design.md` by the `feat!:` PR. | P10 Mechanism; Summary; "Release and migration"; Settled by the maintainer |
+| C9 (P14) | On the family with the marks, `set_one_to_one_rules`, `set_one_to_many_rules` and `set_port_forwarding_rules` are refused per value while a mark they need is missing, naming `set_nat_interface_marks`; the family's static-translation task is cited, and which interfaces the device needs marked is a device check. The case is a row of P1's sweep table. | P14 Proposed design, Mechanism, Affected, Neutrality evidence; P1 table and Neutrality evidence; "Release and migration"; Device checks 14 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P2) | The `GAPS.md` entry of 2026-12-09 on several next hops and an interface next hop is closed by P2, narrowed on the 2 router families that still refuse an interface next hop on read. | P2 Affected; "Release and migration" |
+| N2 (P7) | The `GAPS.md` entry for `get_device_router_id` carries the trigger: a family composing `Ospf` without `Bgp` whose pages show the setting brings the member's home back for review. | "Release and migration" |
+| N3 (P6, P7, P12) | A sentence each names the steps and the outcome of a rejected step: `DISABLED` with a global excluded range, `set_ospf_config(None)` with interface-level lines, a limit of `0` with the unbind. | P6, P7 and P12 Proposed design |
+| N4 | `WanMode`, request and result enum of released members with `UNKNOWN` carried on a write, is recorded beside `StpMode` for a split (rung 5); the member is not redesigned here. | Out of scope; "Release and migration" |
+| N5 (P6) | On the switch family with a DHCP switch per routing instance, a server or relay write for an interface in another instance is refused per value, naming the instance. | P6 Affected |
+
+---
+
+## Review response (testprotocols review team, 2026-12-11)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Sound rules (no signature change). The corpus condition C1 binds the side-effect sweep's driver changes. |
+| P2 | accept with conditions | yes | One record per next hop with a complete key. The departure is argued and recorded. On Junos OS, `distance` is left for the driver to interpret: two preferences (C2). |
+| P3 | accept with conditions | yes | `remove_interface` and the service pair are sound. A released `""` write now removes an address silently, and this is not recorded as a departure (C3). |
+| P4 | accept with conditions | yes | `remove_group` and the three fields are sound. The defaults change what a released hand-built `set_group` takes away, with no recorded departure (C3). `remove_group` misses two trigger families (C1). |
+| P5 | accept with conditions | yes | `remove_forwarding` and the switch pair are sound. One `bool` stands for two per-address-family switches that name a profile on the one family that has the switch (C4). |
+| P6 | accept with conditions | yes | The DHCP switch pair and the reserved-range sentences are sound. C1 only. |
+| P7 | accept with conditions | yes | The `None` departure is argued. On SR OS, `OspfConfig.router_id` still reports the device-wide ID, so the item's own pinning defect remains there (C5). |
+| P8 | accept with conditions | yes | `RemoteLoginAuth.UNKNOWN` is a cannot-tell member on an enum the caller passes (C6). `level` is a scope choice with a default (C7). |
+| P9 | accept with conditions | yes | The hub-role scoping and the subnet-off refusal are stated per family. C1 only. |
+| P10 | accept with conditions | yes | The tagged secret is the right shape. `SecretForm` serves both request and result, and `UNREADABLE` is result-only (C8). |
+| P11 | accept with conditions | yes | `remove_image` is sound, and the bank families refuse by design. C1 only. |
+| P12 | accept with conditions | yes | Narrowings of released docstrings, sourced per family. C1 only. |
+| P14 | accept with conditions | yes | The marks pair and the 1:1 pair are sound. On the marks family the static-table writes depend on the marks too and are not refused (C9). |
+| P13 | accept with conditions | yes | The bound-list pair gives `set_acl([])` one meaning. C1 only. |
+
+### 0. Neutrality
+
+Passes. Every vendor, product and document name in the file sits inside a **Neutrality evidence** block:
+P1 284–303, P2 489–514, P3 705–744, P4 903–917, P5 1022–1042, P6 1132–1153, P7 1357–1383, P8 1564–1584,
+P9 1697–1721, P10 1912–1972, P11 2049–2065, P12 2132–2149, P14 2275–2279 and P13 2377–2386.
+The Summary, the items' design text, "Release and migration", "Reviewer questions", "Settled by the maintainer",
+"Choices made by the author" and "Device checks" name families only by count. The examples use documentation
+address ranges (192.0.2.0/24, 198.51.100.0/24). The use case is a neutral id. The diff adds exactly one file under
+`docs/proposals/`, which matches `KIND=proposal`.
+
+### 1. Recorded decisions
+
+The document names each decision it reopens, with the item's Need as the new evidence:
+
+- "Read and write reach" (the removal clause, narrowed for the removals this proposal adds).
+- The static-routes design's name-as-handle (P2).
+- The managed-router design's top-privilege-level read (P8).
+- The harmonisation proposal's `OspfConfig.router_id` row (P7).
+- The released `SiteToSiteVpnConfig.hubs` sentence (P9).
+
+The two departures from the deprecation period (P2 record, P7 return type) are argued as the 2026-12-10 departures
+in `docs/architecture/precise-types-design.md` were ("two forms could not coexist with one meaning"). They are to
+be recorded beside them. Nothing is reopened silently.
+
+Two further changes depart from the rule on released defaults in the same way and are not recorded: P3's `""` and
+P4's defaults (C3). P2 resolves the `GAPS.md` entry of 2026-12-09 ("`StaticRoute`: several next hops, and an
+interface as next hop"), but the item does not say that the entry closes (N1).
+
+### 2. Vendor and tool neutrality
+
+Every item uses the managed-router design's recorded list (`managed-router-protocol-design.md`, "Reviewed-family
+list", 8 families, 3 trigger families). The shared items grade the switch, appliance and gateway families from
+their own designs' lists, where the evidence reaches them. No list is borrowed, and none is improvised. The family
+tables are per family and cited. Where a citation rests on another release or platform of the same operating
+system, or on a generic delete rule, it is counted and carries a device check, as the maintainer's source rule
+requires.
+
+### 3. Placement ladder walked
+
+- **P1**: `extend`. The narrowings are effective at once, on the precedent of the unambiguous-members proposal (P7)
+  and of the managed-router design's M78 row.
+- **P2**: `deprecate` for the name form of `remove_static_route`, modelled on `LinkAggregation.remove_group`. The
+  warning is in the driver, so C1 is kept. The record break is a stated departure.
+- **P3, P5, P6, P11, P14**: `extend`. These are new members of released protocols, with stubs as the migration
+  line.
+- **P4, P10**: rung 3 beside rung 5. Rung 3 is "no cost: existing drivers compile unchanged". That holds for
+  drivers and readers. It does not hold for a released caller of `set_group`, whose hand-built record now takes
+  things away through the defaults (C3).
+- **P8, P13**: amend protocols that are new in 0.14.0.
+- **P7**: rung 5 widened inputs, plus the stated return-type departure.
+
+I searched for a cheaper rung:
+
+- Each switch that P5, P6 and P8 add is device-wide, so a field on a per-object record would give the setting
+  several writers. Rung 3 does not fit.
+- A white-box level (rung 4) would leave the side effect in the base write.
+- No rung 6 is proposed. Every concern has an owning capability.
+
+`testoperations` holds no caller of any member that is renamed or retyped. I searched its package for
+`get_bgp_config`, `get_ospf_config`, `list_static_routes`, `next_hop`, `get_communities`, `list_servers`,
+`RedundancyGroup(`, `get_login_order` and `get_command_authorization` and found no matches. So no fallback is owed.
+
+### 4. Correct home
+
+All items belong in `testprotocols`. They are contract meanings and members with no logic of their own. No
+forwarder enters, and no `testoperations` change is proposed. A restore helper is rightly left out of scope.
+
+### 5. Overlap with capability protocols
+
+No unseen overlap:
+
+- The DHCP service switch is not `DhcpServer` (the host-side server).
+- The zone firewall switch is neither `ManagementServices` nor `ConfigOwnership`.
+- The AAA server order belongs to `AaaClient`, and its one-device-list relation to `OperatorLogin` is stated in
+  both directions.
+- The router-ID members are placed with the shared setting handled under *One device list*.
+
+`get_device_router_id` sits on `Bgp`, although OSPF falls back to the same setting on four families (N2).
+
+### 6. Overlap with operations
+
+None. No operation in `testoperations` reads or writes static routes, redundancy groups, zone pairs, the DHCP
+switch, the router IDs, NAT marks, login lines, the server order or the bound list.
+
+### 7. One consumer, and why now
+
+**Substitute accepted:** the maintainer-originated need, with neutrality evidence across the 8 router families, and
+for the shared members across the shared families. The "why now" holds: the archetype is unreleased, and the
+released members it shares already carry breaking rows in 0.14.0.
+
+**Corpus impact** (reference corpus, commit b0eb27a). The managed-router matrix lists 8 families for every
+capability touched. `FirewallZones` is refused whole by one family, as P5 states. The core threshold of this
+archetype is every trigger family plus a majority of the eight. Several new members miss it as the evidence stands:
+
+- `GatewayRedundancy.remove_group`, 6 of 8. Both families that refuse are trigger families.
+- `RoutedInterfaces.remove_interface`, 7 of 8. The family that refuses is a trigger family.
+- `DeviceLifecycle.remove_image`, 6 of 8. One of the two bank families is a trigger family.
+- The seven pairs held by one family each.
+
+The proposal counts majorities but does not state any member's placement against the trigger families. For the
+one-family pairs it says "not a tier". The public rule (`docs/proposals/README.md`, question 7 and question 12 *One
+meaning*) has the count place such a member in the core, or else make it a tier or optional member. The archetypes
+README allows the second case to be "a documented per-method unsupported case". That is an acceptable outcome, but
+it has to be recorded as such. The members that meet the threshold are:
+
+- the `None` reads;
+- the key form of `remove_static_route`;
+- `remove_forwarding` (7 of the 7 that compose the capability);
+- `set_bound_list` (6 of 8).
+
+The "Reference corpus" bullet of "Release and migration" also leaves out the driver shape and acknowledgement
+requirement. Both points are C1.
+
+### 8. Every write verifiable
+
+Members judged, with their paired reads:
+
+| Write | Paired read |
+| --- | --- |
+| `remove_static_route` (key form), `add_static_route` | `list_static_routes` |
+| `remove_interface` | `list_interfaces` |
+| `set_interface_service_enabled` | `list_interface_services` |
+| `remove_group` | `list_groups` |
+| `set_group` with the new fields | `get_group` |
+| `remove_forwarding` | `list_forwarding` |
+| `set_zone_firewall_enabled` | `get_zone_firewall_enabled` |
+| `set_dhcp_service_enabled` | `get_dhcp_service_enabled` |
+| `set_bgp_config(None)`, `set_ospf_config(None)` | `get_bgp_config`, `get_ospf_config` → `None` |
+| `set_configured_bgp_router_id` | `get_configured_bgp_router_id` |
+| `set_aaa_model_enabled` | `get_aaa_model_enabled` |
+| `set_remote_login_auth` | `get_remote_login_auth` |
+| `set_server_order` | `get_server_order` |
+| `set_nat_interface_marks` | `get_nat_interface_marks` |
+| `set_one_to_one_uplink_enabled` | `get_one_to_one_uplink_states` |
+| `remove_image` | `list_images` |
+| `set_bound_list` | `get_bound_list`, `get_acl` |
+| `set_communities` with `Secret` | `get_communities` |
+| `add_server` / `update_server` with `Secret` | `get_server` |
+
+- No write is left without a read.
+- No member asks the driver to read back. The removal texts state what the paired read then shows, as
+  `LinkAggregation.remove_group` does.
+- The stated normalisations are: `priority=None` with a role that the default contradicts (P4); the one-object
+  pair (P5); the device default order (P8); `NORMAL` as a level (P12); the configuration saved on activation
+  (P11, a `lossy:` line).
+- The failure outcomes of the multi-step writes are stated where the item lists them. A few further multi-step
+  writes rely on the general "Write outcome" rule (N3).
+
+### 9. Precise types
+
+No `Any` or `object`. The new closed sets are enums (`SecretForm`, `NatInterfaceRole`, `RemoteLoginAuth`).
+`distance` and `priority` are `int` on the family's own scale, which is honest for a number. Absence is
+`X | None`, with each `None` stated. The new records are frozen dataclasses with no checks (C5 of the
+precise-types design). `StaticRoute` and `RedundancyGroup` stay mutable, as released.
+
+The two `""` sentinels the items rely on (`RoutedInterface.ip_address`/`subnet`, `OspfConfig.router_id`) are
+released fields already on their announced path to `None`. I list no imprecise member.
+
+### 10. Proportionality
+
+27 members, 5 records and 3 enums, each setting of its own as a pair on its owning capability. None of them has an
+`OTHER`, a raw-word companion, or runtime code in `testprotocols`:
+
+- C1: the name-form warning is in the driver.
+- C5: `Secret` holds no check.
+
+What a checker catches afterwards:
+
+- A driver missing a removal member or a switch pair.
+- A `StaticRoute` built positionally or reading `next_hop`.
+- A caller passing a plain `str` where `SnmpCommunity.name` takes a `Secret`.
+- A read of `get_bgp_config()` that ignores `None`.
+
+The cost is the stubs, two stated departures and the `GAPS.md` entries. This is proportionate: `yes` on every row.
+
+### 11. Method grain
+
+- **Atomic.**
+  - `add_static_route`/`remove_static_route` on the list-holding families rewrite one route object, in one commit
+    where the family has a candidate configuration.
+  - `set_bound_list` binds in one step where the family's bind replaces the list, and otherwise states the window
+    in a `lossy:` line.
+  - Moving a route is two calls, not a window inside one.
+  - No avoidable window found.
+- **Orthogonal.** This is the core of P1, and it is applied consistently:
+  - Each switch the sweep found (DHCP service, zone firewall, AAA model, interface service, NAT marks, 1:1
+    uplinks, remote-login lines, server order) gets one writer, and the dependent write stops writing it.
+  - The shared router ID (Junos OS) and the AAA server order (RouterOS) are each one device setting with two
+    readers, and each write refuses what would change the other's read.
+  - One dependent write is missed: on the marks family, the static NAT tables depend on the marks (C9).
+- **Covered.** On families that hold no such setting, each split member refuses or reads `None`, and the dependent
+  writes stay whole there.
+- **Orchestration.** No member waits, and none prescribes an order beyond refusing an unmet prerequisite.
+
+### 12. Unambiguous members
+
+Method (a)–(h) applied per added or changed member. Findings:
+
+- **P2 `distance` (one meaning).** Junos OS holds a per-route `preference` and a per-next-hop
+  `qualified-next-hop … preference` (the item's own table, line 493). Both are the administrative distance in that
+  family's documentation. The item's tie-break ("the one its documentation names the administrative distance") does
+  not pick one. Line 475 records the second setting without assigning it, and the `GAPS.md` list at line 518 names
+  only the FortiOS `priority`. A driver must interpret (C2).
+- **P5 `get_zone_firewall_enabled` (one meaning).** On the one family with the switch it is two settings,
+  `ip firewall <profile>` and `ipv6 firewall <profile>`, each naming a profile. The item says neither what the
+  `bool` reads when only one is set, nor which profile `set_zone_firewall_enabled(True)` activates (C4).
+- **P7 `OspfConfig.router_id` (values carry their meaning).** The item says this field "is the configured router ID
+  only, on every family: `""` where none is configured". Yet the router-ID table keeps SR OS reporting "the OSPF
+  instance's `router-id`, else the `router "Base"` `router-id`, its released meaning; the write sets the
+  instance's" (line 1375). Line 1279 says the same. On SR OS the value therefore means either the instance's own
+  setting or the device-wide fallback. `set(get())` on an instance holding none writes the Base ID into the
+  instance, which is the pinning the item's Need calls a defect (line 1172). `get_device_router_id` already reports
+  the Base ID there (C5).
+- **P8 `RemoteLoginAuth.UNKNOWN` (ask or tag).** `set_remote_login_auth` accepts it. Rule 2 of "The cannot-tell
+  member" (`precise-types-design.md`) says: "It is a member of result enums only. An enum a caller passes has no
+  cannot-tell member". The cited precedent, `WanMode.UNKNOWN`, is in the contract but is not a recorded exception.
+  The one recorded rule-2 breach, `StpMode`, is on `GAPS.md` for a split (C6; N4 for `WanMode`).
+- **P8 `level` (ask or tag).** `level: int | None = None` chooses between one level and every level. That is a
+  choice of scope with a default, like `CpuScope`, whose "whichever" member the caller must pass. The protocol is
+  unreleased, so making it required costs no consumer anything (C7).
+- **P10 `SecretForm` (ask or tag).** The enum tags the read and is also passed on the write through `Secret`.
+  `UNREADABLE` is "one only a device can report", and the write rejects it with `ValueError`.
+  `docs/proposals/README.md` (question 12, lines 366–368) requires two enums where request and result members
+  differ (C8).
+- **Identity.** Complete in every item:
+  - P2 `(vrf, destination_cidr, gateway, interface)`, with a duplicate device entry raising under "Ambiguous
+    object";
+  - P4 `(interface, group_id)`;
+  - the device's own names for services, lines, marks and uplinks.
+  No finding.
+- **Omission.** The key form of `remove_static_route` takes both next-hop parts explicitly. The lines' write and the
+  server order refuse a held object that is left out, and the marks' list replace removes only what its read
+  reports. No finding.
+- **Partial reads.** P2 keeps the raise for entries it cannot state. No read newly omits objects. No finding.
+- **One device list.** Stated for the shared router ID and the AAA server order. No further finding.
+
+### Conditions
+
+- C1 (P1–P14): State the placement of each new or changed member against the managed-router core threshold (every
+  trigger family and 5 of 8). A member below it is an optional member, or a documented per-method unsupported case,
+  with its `GAPS.md` entry, never core. This applies to `remove_group`, `remove_interface`, `remove_image`, the
+  seven one-family pairs, and any other member found below the threshold. Record the placement in the
+  `managed-router-protocol-design.md` manifest rows.
+
+  Before the `feat!:` PR merges, every router reference driver implements or refuses each member with its source.
+  So do the switch, appliance and gateway drivers for the shared members. Those implementations have the plugin
+  driver shape and acknowledge every call: they check the device's immediate response, raise on a rejection,
+  require a published positive acknowledgement, and read no state back after a write (`docs/archetypes/README.md`,
+  "The reference corpus"). Add that sentence to "Release and migration", "Reference corpus".
+- C2 (P2): For Junos OS, say which of the per-route `preference` and the per-next-hop `qualified-next-hop …
+  preference` is `distance`, and how a held value of the other reads and writes. One option is that the per-next-hop
+  value is `distance` and a per-route value is refused per value. Add the other setting to the `GAPS.md` list under
+  "Release and migration".
+- C3 (P3, P4): Two changes alter what a released write call does, with no period and no fail-loud form:
+  - P3: `""` on a `RoutedInterface` write now removes the held primary address.
+  - P4: a hand-built `RedundancyGroup` with the new defaults now removes a configured preemption and, where the
+    family's default agrees with the role, a held priority.
+
+  Each departs from the rule on released defaults in the same way as P2 and P7. Either record both as maintainer
+  departures beside P2 and P7 (in `precise-types-design.md` and under "Recorded departures"), with the reason. Or
+  give each a form that fails loudly, as P2 argues a released call must. In P4's Mechanism, replace "no cost"
+  rung 3 with the cost the item itself lists at line 922.
+- C4 (P5): On the family whose switch is `ip firewall <profile>` / `ipv6 firewall <profile>`, state:
+  - what `get_zone_firewall_enabled` reads when the two address families differ (for example, the read raises
+    under "Ambiguous object");
+  - which profile `set_zone_firewall_enabled(True)` activates.
+
+  Alternatively, give the switch a form that carries the address family and the profile. The driver must not pick
+  either.
+- C5 (P7): On SR OS, make `OspfConfig.router_id` report the OSPF instance's own `router-id` only, with `""` where the
+  instance holds none, as the item states for every family. The `router "Base"` `router-id` is then read through
+  `get_device_router_id`. Correct the router-ID table (line 1375) and the sentence at line 1279.
+- C6 (P8): Split `RemoteLoginAuth` into a result enum with `UNKNOWN` and a request enum without it. Rule 2 of "The
+  cannot-tell member" applies. With no request member for `UNKNOWN`, a line that reads `UNKNOWN` must be listed in a
+  way that says "keep as held". One option is a request member of its own that names that choice. The other is to
+  refuse the write while such a line is held, naming the line. Do not reuse the cannot-tell member.
+- C7 (P8): Make `level` a required keyword-only parameter with no default, on `get_command_authorization`,
+  `set_command_authorization`, `get_accounting` and `set_accounting`. `None` then means, explicitly, every level,
+  and is the only value on a family without levels.
+- C8 (P10): Give the write side a type whose form has no `UNREADABLE` member, for example a request enum
+  `{CLEAR, DEVICE_STORED}`, and keep `SecretForm` with `UNREADABLE` as the read tag. Alternatively, record the
+  shared enum as a maintainer exception in `precise-types-design.md`, with the reason.
+- C9 (P14): Some writes on the marks family produce static inside-source translations: `set_one_to_one_rules`,
+  `set_one_to_many_rules` and `set_port_forwarding_rules`. In the vendor's static-translation configuration task,
+  the steps that set those translations up mark the interfaces `ip nat inside` and `ip nat outside`: IP Addressing:
+  NAT Configuration Guide, "Configuring NAT for IP Address Conservation", static translation task, steps 6 and 10.
+  These writes therefore depend on the marks just as `set_outbound_rules` does. Apply P1 sentence 3 to them: refuse
+  per value while a mark they need is missing, naming `set_nat_interface_marks`. Otherwise, state why they do not
+  depend on the marks. Add the case to P1's sweep table.
+
+### Notes
+
+- N1 (P2): Say that the `GAPS.md` entry of 2026-12-09 ("`StaticRoute`: several next hops, and an interface as next
+  hop") is closed by P2. On the two families that still refuse an interface next hop on read, say that it is
+  narrowed to that remainder.
+- N2 (P7): `get_device_router_id` sits on `Bgp`, so a switch family that composes `Ospf` without `Bgp` can never read
+  the setting its OSPF falls back to. That is acceptable this cycle, since those families refuse it. Consider a
+  one-line trigger in the `GAPS.md` entry.
+- N3 (P6, P7, P12): Three multi-step writes rely on the general "Write outcome" rule rather than a sentence of
+  their own:
+  - `DISABLED` that also removes a global exclusion (P6);
+  - `set_ospf_config(None)` that also removes interface-level lines on one family (P7);
+  - a limit of `0` that also unbinds the policy (P12).
+
+  A sentence each, naming the steps, would help the driver author.
+- N4: `WanMode.UNKNOWN` carried on a write is in the released contract but outside rule 2 of "The cannot-tell
+  member". That is a released member this proposal does not touch. Record it beside `StpMode` for a split
+  (rung 5), or record the exception.
+- N5 (P6): On the switch family with a DHCP switch per routing instance, the members read and write only the main
+  instance's switch. A line saying that an interface in another instance is refused per value would keep the read
+  from looking complete.
