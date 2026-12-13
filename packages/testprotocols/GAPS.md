@@ -1297,8 +1297,10 @@ record (2026-10-24)", findings).
   destination_cidr, gateway, interface)` and the name is a label; `remove_static_route` takes
   that key, its name form deprecated (a stated departure from the deprecation period for the
   record, the maintainer's decision of 2026-12-11). Several next hops are statable on 8 of 8
-  router families and the interface next hop on 6 of 8; on the other 2 the entry stays open,
-  narrowed to that remainder (2026-12-09, below). Proposal:
+  router families and the interface next hop on 6 of 8; the entry stays open, narrowed to the
+  interface next hop on the other 2 and to the forms the record still cannot state (a discard or
+  blackhole entry, a next hop learned from DHCP, a next hop in another routing instance;
+  2026-12-09, below). Proposal:
   `docs/proposals/2026-12-11-reversible-writes.md`, P2.
 
 ---
@@ -2258,13 +2260,14 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 
 ---
 
-## 2026-12-09 — `StaticRoute`: an interface as next hop, on 2 router families [priority: low]
+## 2026-12-09 — `StaticRoute`: an interface next hop on 2 router families, and the forms still not statable [priority: low]
 
-**Signal:** narrowed 2026-12-13. The entry as first logged (several next hops, and a next hop that is not an address, which `StaticRoute.next_hop` could not state) is closed by `docs/proposals/2026-12-11-reversible-writes.md`, P2 (Implemented, 2026-12-13): `StaticRoute` is one record per next hop, with `gateway`, `interface` and `distance`. What is left is the interface next hop on the 2 of 8 router families whose cited pages do not show its form: there `StaticRoutes.list_static_routes` still raises naming an entry whose next hop is an interface ("Ambiguous object", `docs/archetypes/README.md`), and `add_static_route` refuses such an entry per value.
-**Trigger to act:** a page of the family's own operating system showing the interface next-hop form, or the proposal's device check 2.
+**Signal:** narrowed 2026-12-13. The entry as first logged (several next hops, and a next hop that is not an address, which `StaticRoute.next_hop` could not state) is closed by `docs/proposals/2026-12-11-reversible-writes.md`, P2 (Implemented, 2026-12-13): `StaticRoute` is one record per next hop, with `gateway`, `interface` and `distance`. What is left: (1) the interface next hop on the 2 of 8 router families whose cited pages do not show its form: there `StaticRoutes.list_static_routes` still raises naming an entry whose next hop is an interface ("Ambiguous object", `docs/archetypes/README.md`), and `add_static_route` refuses such an entry per value; (2) on every family, the forms the record still cannot state: a discard or blackhole entry, a next hop learned from DHCP, and a next hop in another routing instance. `list_static_routes` raises naming such an entry (the proposal's P2 and "Out of scope": they keep raising and stay on the gaps list).
+**Trigger to act:** for (1), a page of the family's own operating system showing the interface next-hop form, or the proposal's device check 2; for (2), a test on a device holding such an entry.
 **Out of scope right now because:** a new write is sent only on a cited form, and a read that cannot state an entry raises rather than report it wrongly (the proposal's "Evidence level").
 **Design notes (when picked up):**
-- No contract change: the driver reads and writes `interface` on that family once its form is cited, as on the 6 router families that read it today.
+- (1) needs no contract change: the driver reads and writes `interface` on that family once its form is cited, as on the 6 router families that read it today.
+- (2) needs a way for the record to state the entry (a discard next hop, a learned next hop, a next hop's own instance), by a change proposal on that test's evidence.
 - The appliance and switch families whose pages show neither the distance nor the interface next hop are recorded in the 2026-12-13 entry (this file), for their archetype's pass.
 **Cross-references:** `static_routes.py` (`list_static_routes`, `add_static_route`), `models/sdwan_appliance.py` (`StaticRoute`); `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-13 deltas); the 2026-12-13 reversible-writes entry (this file).
 

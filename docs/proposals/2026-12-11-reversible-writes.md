@@ -4082,8 +4082,8 @@ citation only; no source named; or an absence established over the family's full
 - The 3 refusals of `None` sit on 3 families, none in two sets: 2 because the never-configured
   state of an object that always exists is on no page (the read never returns `None`, a stated gap
   of the family), and 1 because no operation removes the section and the pages describe an omitted
-  part as following an inherited profile. 1 of the 3 families can neither switch the process off
-  nor remove it.
+  part as following an inherited profile. None of the 3 families can switch the process off or
+  remove it: each also refuses `enabled=False`.
 - A write that changes the AS of a held process is refused per value in 2 appliance `Bgp` cells,
   neither changing a count above: in 1 the page states that the AS is shared beyond the managed
   object and that changing it disrupts other devices and tunnels; in 1 the documentation prints a

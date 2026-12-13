@@ -583,7 +583,8 @@ their tags and PR history.
   change in this release with one record per next hop (their own rows). Migration: a driver
   updates in place, carries unreported values across or refuses per value, leaves unreported
   objects alone, and manages objects whoever created them.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7, `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
   narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
   applies, because the device printed a word the driver's mapping does not hold, or a word for

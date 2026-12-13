@@ -180,7 +180,9 @@ entry holds none, and the prefix-as-name rule goes. An entry is identified by `(
 destination_cidr, gateway, interface)`: on a family that holds one entry per next hop it is that
 entry's key, on a family whose route object holds a list of next hops it is the next hop's key
 within the route. The raises for two routes under one `(vrf, name)` and for several next hops go:
-every next hop the device holds is one record. `add_static_route` creates the entry or updates
+every next hop the device holds is one record; an entry the record cannot state (a discard or
+blackhole entry, a next hop learned from DHCP, a next hop in another routing instance) still
+raises, naming it (`GAPS.md`, 2026-12-09). `add_static_route` creates the entry or updates
 its `name`, `probe` and `distance` in place; changing a next hop is a removal and an add.
 `remove_static_route` gains the key form (`destination_cidr`, `gateway`, `interface`, `vrf`); the
 name form is deprecated (`DEPRECATIONS.md`), selects the entry whose label is *name*, and refuses
