@@ -22,6 +22,7 @@ TAILS: dict[tuple[str, str], str] = {
 
 MEMBERS: list[tuple[str, str, str]] = [
     ("access_lists", "AccessLists", "set_acl"),
+    ("access_lists", "AccessLists", "set_bound_list"),
     ("nat_rules", "NatRules", "set_one_to_one_rules"),
     ("nat_rules", "NatRules", "set_one_to_many_rules"),
     ("nat_rules", "NatRules", "set_port_forwarding_rules"),

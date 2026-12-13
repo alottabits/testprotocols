@@ -20,7 +20,9 @@ gives every object it creates, stated by the driver) are deleted, whoever
 created them; an object without the mark stays, whoever created it
 (``docs/archetypes/README.md``, "Read and write reach"). A binding left open
 to unmatched traffic reads back with a trailing allow-any rule, so a read of
-the written rules does not match them.
+the written rules does not match them. Which device list a binding holds is
+read by ``get_bound_list`` and written by ``set_bound_list``, the way to take
+away a list another hand bound.
 """
 
 from __future__ import annotations
@@ -58,13 +60,25 @@ class AccessLists(Protocol):
         the objects that carry the driver's name mark (a name the driver gives every
         object it creates, stated by the driver) are deleted, whoever created them; an
         object without the mark stays, whoever created it
-        (``docs/archetypes/README.md``, "Read and write reach").
+        (``docs/archetypes/README.md``, "Read and write reach"). Where the slot holds a list
+        without the mark (bound by another hand), ``get_acl`` reports that list's rules, so an
+        empty *rules* could not read back empty: it is refused per value
+        (``NotSupportedError``), naming the list and ``set_bound_list(binding, direction,
+        None)``, which takes such a binding away.
 
         A list another binding also names is not rewritten in place, since the write would
         change what that binding filters: the driver gives *binding* a list of its own where
         the family can, and otherwise refuses the write per value, naming the other bindings
         (``docs/archetypes/README.md``, "Per-value refusal"). The deprecated ``SwitchAcl``
-        keeps its released behaviour for its period.
+        keeps its released behaviour for its period. A binding found holding a shared list (its
+        name from ``get_bound_list``) is given a list of its own by this member; the caller
+        restores it with ``set_bound_list(binding, direction, found_name)``, which binds the
+        shared list again and deletes the driver's own copy.
+
+        An open binding, one that lets unmatched traffic through, reads back as its rules
+        followed by an allow-any rule. Writing that read back gives the same read and the
+        same traffic treatment, the open end written as an explicit allow-any rule (the
+        driver's closing deny-all then follows it and matches nothing).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits
@@ -81,5 +95,42 @@ class AccessLists(Protocol):
         active deny-all, or a device default that passes unmatched traffic —
         the rules are followed by an allow-any rule, so a read after a write
         does not match the rules written. A binding with no filter reads back empty.
+        """
+        ...
+
+    def get_bound_list(self, binding: AclBinding, direction: AclDirection) -> str | None:
+        """Return the device's own name of the list *binding* holds in *direction*.
+
+        The name is that of the list the binding holds, whoever bound it; ``None``
+        where the binding holds no list in that direction. Two bindings that return
+        one name share that list. A family with no list object a binding can name
+        (its filter is a block of rules or policies of the binding's own) refuses
+        this member and ``set_bound_list`` (``NotSupportedError``), so that ``None``
+        keeps one meaning: no list is bound to the slot.
+        """
+        ...
+
+    def set_bound_list(
+        self, binding: AclBinding, direction: AclDirection, list_name: str | None
+    ) -> None:
+        """Make *binding* hold the list *list_name* in *direction*.
+
+        *list_name* names an existing list the device holds (``KeyError`` where it
+        holds none of that name); it replaces the list the slot held. Where the slot
+        held the driver's own list (one carrying the driver's name mark) that no other
+        binding names, that list is deleted, as ``set_acl`` with an empty list deletes
+        it. A *list_name* of ``None`` unbinds the list the slot holds, whoever bound
+        it, and deletes it only where it carries the driver's mark and no other binding
+        names it; a list without the mark stays on the device. The member writes no
+        rule: what the binding then filters is what ``get_acl`` reports of the list.
+
+        A family with no list object refuses the member (``NotSupportedError``). A
+        family whose cited pages do not show the unbind form refuses ``None`` per
+        value. The member is refused per value while the slot holds a setting no read
+        reports, naming it (``docs/archetypes/README.md``, "Undo").
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found list bound to *binding* in *direction* where the family
+        commits atomically, otherwise the steps applied before the rejection.
         """
         ...

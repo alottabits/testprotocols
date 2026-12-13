@@ -5361,7 +5361,7 @@ OneOS6, when the held secret is not printed in a form the driver carries; and
 a protocol change on FortiOS where the documented plain-text read of the held
 secret is refused or gives no plain value. The changelog cites it beside
 M33; it is a per-family condition, accepted as M58–M61 were.
-Rows M96–M112 (2026-12-13) record the members the reversible-writes proposal
+Rows M96–M113 (2026-12-13) record the members the reversible-writes proposal
 (`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes, one row
 per row of its placement table, with exactly that table's placement; the
 rows of the members it changes keep their placement (see the paragraph
@@ -5480,6 +5480,7 @@ after the table).
 | M110 | protocol extension | `testprotocols:DeviceLifecycle.remove_image(image_id)` | extend | documented per-method unsupported case (6 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13; the 2 bank families refuse by design) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P11 |
 | M111 | protocol extension | `testprotocols:NatRules.get_nat_interface_marks`, `set_nat_interface_marks`, with `testprotocols.models:NatInterfaceRole` and `NatInterfaceMark`; the NAT rule writes refused per value while a mark they need is missing | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
 | M112 | protocol extension | `testprotocols:NatRules.get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, with `testprotocols.models:OneToOneUplinkState`; `set_one_to_one_rules` refused per value while a rule's uplink is not switched on | extend | documented per-method unsupported case (1 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
+| M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`; `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5510,6 +5511,11 @@ that returns `None` because the family holds no such setting, and a
 refusal, do not count. The rows of the members the proposal changes (M2,
 M4, M16, M19, M26, M33, M34, M36, M53, M62, M66, M70, M71, M78 and M88)
 name the item in their Outcome; their placement stays `core`.
+Row M113 (the bound list of an access-list binding, P13, detachable from the
+rest of the proposal) is core: 6 of 8 router families hold a list object a
+binding names, every trigger family among them; the 2 rule-block families
+refuse both members, each a documented per-method unsupported case with its
+`GAPS.md` entry.
 
 ## Review record
 
@@ -6482,6 +6488,30 @@ name the item in their Outcome; their placement stays `core`.
   NAT interface marks pair and the 1:1-uplink pair, each on 1 family, below
   the threshold; the rule writes no longer set them and are refused per
   value while a setting they need is missing.
+
+- **2026-12-13 — delta: the bound list of an access-list binding (P13).** The
+  reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`,
+  P13, accepted with conditions on 2026-12-11) adds two members to
+  `AccessLists`, which is unreleased, so its rows are amended in place; the
+  placement is row M113 of §12. Counts are of the eight router families and
+  the three trigger families, from the reference corpus. `get_bound_list`
+  returns the device's own name of the list a binding holds, whoever bound
+  it, `None` where it holds none; `set_bound_list` makes the binding hold an
+  existing list (`KeyError` where the device holds none of that name) or, with
+  `None`, unbinds whatever list the slot holds, deleting it only where it
+  carries the driver's mark and no other binding names it; it writes no rule.
+  Both are core at 6 of 8 (every trigger family among them); the 2 families
+  whose filter is a block of rules or policies of the binding's own refuse both
+  members, so that `None` keeps one meaning. `set_acl` with an empty list now
+  has one meaning on every family: it takes away what the capability manages,
+  and where the slot holds a list without the driver's mark it is refused per
+  value, naming the list and the unbind form, so the 2 families that unbind any
+  list at the slot stop doing so. A binding found holding a shared list is
+  restored with `set_bound_list(binding, direction, found_name)`. An open
+  binding reads as its rules followed by an allow-any rule, and writing that
+  read back gives the same read. The unbind form is cited on 1 of the 6 list
+  families; for the other 5 whether the form is on a cited page is a device
+  check, a family whose form is not cited refusing `None` per value.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

@@ -852,12 +852,45 @@ def test_p14_docstrings() -> None:
         assert 'never reads ``None`` for "not read"' in _doc(getattr(NatRules, name)), name
 
 
+# --- P13: AccessLists, the bound list of a binding ---
+
+
+def test_p13_members() -> None:
+    from testprotocols.access_lists import AccessLists
+
+    assert {"get_bound_list", "set_bound_list"} <= protocol_attrs(AccessLists)
+    assert str(inspect.signature(AccessLists.get_bound_list)) == (
+        "(self, binding: 'AclBinding', direction: 'AclDirection') -> 'str | None'"
+    )
+    assert str(inspect.signature(AccessLists.set_bound_list)) == (
+        "(self, binding: 'AclBinding', direction: 'AclDirection', list_name: 'str | None')"
+        " -> 'None'"
+    )
+
+
+def test_p13_docstrings() -> None:
+    from testprotocols.access_lists import AccessLists
+
+    get = _doc(AccessLists.get_bound_list)
+    assert "whoever bound it" in get
+    assert "Two bindings that return one name share that list" in get
+
+    put = _doc(AccessLists.set_bound_list)
+    assert "``KeyError`` where it holds none of that name" in put
+    assert "deletes it only where it carries the driver's mark and no other binding names it" in put
+    assert "The member writes no rule" in put
+
+    acl = _doc(AccessLists.set_acl)
+    assert "naming the list and ``set_bound_list(binding, direction, None)``" in acl
+    assert "followed by an allow-any rule" in acl
+
+
 # --- Records: the landing manifest places the new members (Release and migration) ---
 
 _DPMUC = "documented per-method unsupported case"
 
 # (capability, member, item, placement), one entry per member of the proposal's placement
-# table; P13's row is added with its own item.
+# table.
 _MANIFEST_PLACEMENTS: list[tuple[str, str, str, str]] = [
     ("StaticRoutes", "remove_static_route", "P2", "core"),
     ("RoutedInterfaces", "remove_interface", "P3", _DPMUC),
@@ -885,6 +918,8 @@ _MANIFEST_PLACEMENTS: list[tuple[str, str, str, str]] = [
     ("NatRules", "set_nat_interface_marks", "P14", _DPMUC),
     ("NatRules", "get_one_to_one_uplink_states", "P14", _DPMUC),
     ("NatRules", "set_one_to_one_uplink_enabled", "P14", _DPMUC),
+    ("AccessLists", "get_bound_list", "P13", "core"),
+    ("AccessLists", "set_bound_list", "P13", "core"),
 ]
 
 

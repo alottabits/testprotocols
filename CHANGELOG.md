@@ -1106,9 +1106,26 @@ their tags and PR history.
   bindings ("Per-value refusal"); the deprecated `SwitchAcl` keeps its released behaviour for its
   period (the docstring did not state a shared list). No released version carries the earlier
   shape, so a consumer of a released version has nothing to do.
-  Migration: write a list of the binding's own, or refuse. no proposal; design
-  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+  Two members are added to the protocol, `get_bound_list` and `set_bound_list`, and `set_acl`
+  with an empty list takes away only what the capability manages: where the slot holds a list
+  without the driver's name mark (bound by another hand) it is refused per value
+  (`NotSupportedError`), naming the list and `set_bound_list(binding, direction, None)`, which
+  takes such a binding away; a binding found holding a shared list is restored with
+  `set_bound_list(binding, direction, found_name)`. A binding open to unmatched traffic reads as
+  its rules followed by an allow-any rule, and writing that read back gives the same read.
+  Migration: write a list of the binding's own, or refuse; implement the two new members, or
+  stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block
+  of rules or policies of the binding's own, and refuse an empty `set_acl` per value where the
+  slot holds a list without the mark. Design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #122, #124.
   *Temporary row: the release PR removes it.*
+- **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
+  `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
+  place, and no released symbol changes. Both are new mandatory members. Migration: implement
+  them, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
+  is a block of rules or policies of the binding's own.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PR #124.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -1629,9 +1646,15 @@ their tags and PR history.
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
   the driver's own deny-all element, an empty list removes the filter (the objects carrying the
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
-  a binding open to unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl`
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
+  of a binding is read by `get_bound_list` (the device's own name of the list, whoever bound it;
+  `None` where it holds none) and written by `set_bound_list` (an existing list, `KeyError`
+  where the device holds none of that name; `None` unbinds whatever list the slot holds and
+  deletes it only where it carries the driver's mark and no other binding names it); a family
+  whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PRs #66, #115.
+  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6, M113;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #66, #115, #124.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
