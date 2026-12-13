@@ -1288,6 +1288,65 @@ their tags and PR history.
   included (on a family that keeps a reported range as a global excluded range, in the steps the
   docstring names). Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
+  `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
+  where the device holds no process, on every family, where the released reads returned
+  `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it. Effective at once
+  with no deprecation period (a stated departure, the maintainer's decision of 2026-12-11: the
+  opt-in selector's legacy form cannot tell "absent" from "switched off", so a caller that
+  writes its legacy read back keeps creating a switched-off process). Old shape:
+  `BgpConfig(False, 0)` for no process, `enabled=False` removing the process on most families;
+  new shape:
+  ```python
+  # Before (0.13.0)
+  cfg = device.bgp.get_bgp_config()
+  if not cfg.enabled:          # no process, or a switched-off one
+      ...
+  device.bgp.set_bgp_config(BgpConfig(enabled=False, as_number=0))  # "remove" on most families
+
+  # After (0.14.0)
+  cfg = device.bgp.get_bgp_config()
+  if cfg is None:              # no process
+      ...
+  elif not cfg.enabled:        # a process held and switched off
+      ...
+  device.bgp.set_bgp_config(None)   # removes the process
+  ```
+  Migration: a driver returns `None` for no process; see *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **protocol members and models** `testprotocols.bgp:Bgp.set_bgp_config`, `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.models:BgpConfig`, `OspfConfig.router_id` — the write parameters widen to
+  `BgpConfig | None` and `OspfConfig | None`, which every implementer takes: `None` removes the
+  process (on a device that holds none it sends nothing; refused per value while the process
+  holds a setting no read reports, naming it; a driver that removes the process on
+  `enabled=False` today sends that same form on `None`). `enabled=False` means one thing on
+  every family, effective at once (the released text did not state it): the process is held and
+  switched off, created switched off on a device with no process; a family that cannot hold a
+  switched-off process refuses it per value (`NotSupportedError`), naming the removal.
+  `OspfConfig.router_id` is the configured router ID only, the OSPF context's own, `""` where
+  none is configured: a driver no longer reports the ID the device chose in it, nor (on a family
+  whose OSPF instance falls back to a device-wide router ID) the device-wide one. Migration:
+  return `None` for no process, remove it on `None`, refuse `enabled=False` where no
+  switched-off process can be held, report the configured OSPF router ID only.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
+  `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
+  `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
+  `get_ospf_router_id() -> str | None` and `get_bgp_router_id() -> str | None` read the router
+  ID the process runs with, configured or chosen by the device (`None` where no such process
+  runs); `get_configured_bgp_router_id() -> str | None` and
+  `set_configured_bgp_router_id(router_id: str | None) -> None` read and write the router ID
+  configured for BGP (`None` none configured, and on a write the removal; a value refused per
+  value while no BGP process holds it, naming `set_bgp_config`; on a family whose BGP and OSPF
+  read one device setting, a write refused per value while the other protocol's process is
+  held, naming the other member); `get_device_router_id() -> str | None` reads the router ID
+  configured device-wide, outside any one protocol's context (`None` none configured). Migration:
+  implement them, or stub the running-ID reads as
+  `raise NotSupportedError("running router ID")`, the configured pair as
+  `raise NotSupportedError("configured BGP router ID")` and the device-wide read as
+  `raise NotSupportedError("device router ID")`. A released driver without them no longer
+  passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
 
 #### Added
 
@@ -2091,16 +2150,18 @@ their tags and PR history.
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
-  reports after the write where devices normalise it (the order of the listed items, a
-  disabled BGP or OSPF process, OSPF area IDs, areas and the chosen router ID, syslog roles, a
-  default MTU, hubs outside the spoke role, a reserved range's comment); a driver reads nothing
-  back. `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
+  reports after the write where devices normalise it (the order of the listed items, OSPF area
+  IDs and areas, syslog roles, a default MTU, hubs outside the spoke role, a reserved range's
+  comment); a driver reads nothing back. A removed BGP or OSPF process reads `None` and
+  `OspfConfig.router_id` carries the configured router ID only, so neither a disabled process
+  nor the chosen router ID is stated as a normalisation (reversible writes P7). `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
   `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the
   bounds lie inside the pool's subnet (*network* when given, otherwise the interface's), a
   bound outside it is `ValueError` before any write (with *network* given, before any I/O),
   `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
   2026-12-01). Text only; the signatures are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M92; PR #66.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; design
+  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
   "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
@@ -2665,13 +2726,13 @@ their tags and PR history.
   annotations and defaults do not change before it.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
-- **field** `testprotocols.models:OspfConfig.router_id` (`""`: the device chooses or publishes none) —
-  deprecated. Replacement: `str | None`, `None` the device chooses or publishes none
-  (announced); a device that chooses a router ID reports it on a read.
+- **field** `testprotocols.models:OspfConfig.router_id` (`""`: none configured) —
+  deprecated. Replacement: `str | None`, `None` none configured (announced).
   Earliest removal: the first release 6 months after the release that deprecates it; the
   annotations and defaults do not change before it.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2,
+  `docs/proposals/2026-12-11-reversible-writes.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PRs #112, #124.
 - **field** `testprotocols.models:EventLogEntry.hostname` (`""`: the log line carries no host) —
   deprecated. Replacement: `str | None`, `None` the log line carries no host (announced). The
   field reports the host the entry carries; a driver never substitutes the device's own name.
@@ -3178,6 +3239,13 @@ their tags and PR history.
   `set_dhcp_service_enabled(True)` before a server or relay write, which no longer does it; list
   the gateway as a reserved range where the pool should not lease it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
+  a reader handles `None` (no process held), which no longer reads as a disabled record; remove
+  a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
+  holds it switched off (or is refused where none can be held); read the running OSPF router
+  ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
+  only.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
 
 ### testoperations
 

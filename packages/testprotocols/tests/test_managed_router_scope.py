@@ -288,7 +288,12 @@ def test_p3_ospf_neighbours() -> None:
         ("uptime_seconds", "int | None", M),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert protocol_attrs(Ospf) == {"set_ospf_config", "get_ospf_config", "get_ospf_neighbors"}
+    assert protocol_attrs(Ospf) == {
+        "set_ospf_config",
+        "get_ospf_config",
+        "get_ospf_neighbors",
+        "get_ospf_router_id",  # reversible writes P7
+    }
     doc = _doc(Ospf.get_ospf_neighbors)
     assert "reports the state alone" in doc and "``None`` while it is not established" in doc
     assert "designated-router role" in doc

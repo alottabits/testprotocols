@@ -11,8 +11,9 @@ management planes, while the two *operational* reads are not — a product
 without a published BGP state read raises unsupported-capability on those
 methods rather than approximating.
 
-In scope: BGP process configuration (one record, idempotent), neighbor
-session status, learned-prefix read.
+In scope: BGP process configuration (one record, idempotent; ``None`` for no
+process), the router IDs (the one the process runs with, the one configured for
+BGP, the device-wide one), neighbor session status, learned-prefix read.
 
 Out of scope: RIB reads (see ``router``), static routes (see
 ``static_routes``), route maps / filters / per-neighbor policy (grow on
@@ -31,16 +32,34 @@ from testprotocols.models.wan_edge import RouteEntry
 class Bgp(Protocol):
     """Abstract contract for a WAN edge's BGP configuration and state."""
 
-    def set_bgp_config(self, config: BgpConfig) -> None:
-        """Write the BGP configuration *config* (idempotent).
+    def set_bgp_config(self, config: BgpConfig | None) -> None:
+        """Write the BGP configuration *config* (idempotent); ``None`` removes the process.
 
         The reported fields are written; an object in the record is created or updated in place,
         one absent is removed only if the read reports it; unreported parameters keep their
         values (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the configuration back (``get_bgp_config``) reports the neighbours and the
-        advertised networks in no particular order, and a device that removes a disabled BGP process
-        reports it as ``enabled=False``, AS 0 and no neighbours or networks.
+        advertised networks in no particular order.
+
+        ``set_bgp_config(None)`` removes the process; on a device that holds none it sends
+        nothing. The removal is refused per value while the process holds a setting no read
+        reports, naming it, a configured router ID that no member of the family reads included.
+        A driver that removes the process on ``enabled=False`` today sends that same form on
+        ``None``, so that no family loses its way to remove a process. Where the family holds the
+        configured BGP router ID in the BGP process, ``set_bgp_config(None)`` removes it with the
+        process, and ``get_configured_bgp_router_id()`` then reads ``None``; where the family
+        holds the router ID outside the process (the shared router ID, see
+        ``set_configured_bgp_router_id``), neither ``set_bgp_config(None)`` nor
+        ``set_ospf_config(None)`` removes it, and the shared ID stays for the other protocol.
+        Where the family holds the local AS number as a device-wide setting that BGP uses (and
+        ``as_number`` reports), removing BGP leaves it.
+
+        ``enabled=False`` means one thing on every family: the process is held and switched off.
+        Written on a device with no process, it creates the process switched off. A family that
+        cannot hold a switched-off process (its cited pages show no off form, or the device has
+        none) refuses ``enabled=False`` per value (``NotSupportedError``), naming
+        ``set_bgp_config(None)`` as the removal.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the
@@ -48,8 +67,75 @@ class Bgp(Protocol):
         """
         ...
 
-    def get_bgp_config(self) -> BgpConfig:
-        """Return the stored BGP configuration (the paired read of the write)."""
+    def get_bgp_config(self) -> BgpConfig | None:
+        """Return the stored BGP configuration (the paired read of the write).
+
+        ``None`` where the device holds no BGP process, on every family.
+        """
+        ...
+
+    def get_bgp_router_id(self) -> str | None:
+        """Return the router ID the BGP process runs with, configured or chosen by the device.
+
+        ``None`` where no BGP process runs. A read only; a family whose cited pages show no such
+        output refuses the member (``NotSupportedError``).
+        """
+        ...
+
+    def get_configured_bgp_router_id(self) -> str | None:
+        """Return the router ID configured for BGP; ``None`` where none is configured.
+
+        A family whose cited pages do not show the setting refuses the member
+        (``NotSupportedError``), as it refuses ``set_configured_bgp_router_id``. On a family where
+        the configured BGP router ID is a setting of the BGP process, a device with no BGP process
+        reads ``None`` (none can be configured). Where the family also holds a router ID in the BGP
+        context of its own, which BGP uses before a device-wide one that OSPF also falls back to,
+        the configured BGP router ID is that one; the device-wide one is read through
+        ``get_device_router_id``. On a family whose BGP and OSPF read one device setting,
+        ``OspfConfig.router_id`` and ``get_configured_bgp_router_id()`` both report it, and the
+        read reports the held ID with or without a BGP process.
+        """
+        ...
+
+    def set_configured_bgp_router_id(self, router_id: str | None) -> None:
+        """Write the router ID configured for BGP, *router_id*; ``None`` removes the configured one.
+
+        A family whose cited pages do not show the setting refuses the member
+        (``NotSupportedError``). An address that is not an IPv4 dotted quad is malformed
+        (``ValueError``), as for ``OspfConfig.router_id``.
+
+        On a family where the configured BGP router ID is a setting of the BGP process and no BGP
+        process is held, a write of ``None`` sends nothing and is accepted, so the found value
+        written back restores it, and a value is refused before it starts, naming
+        ``set_bgp_config`` (``docs/archetypes/README.md``, "No side effects"). On a family that
+        holds the router ID outside the process, the write is sent with no BGP process held, and
+        ``None`` removes it there too.
+
+        On a family whose BGP and OSPF read one device setting, a write that would change what
+        ``get_ospf_config`` reports is refused per value while the other protocol's process is
+        held, naming ``set_ospf_config``. With the other process absent, the write is sent, and
+        the driver's docstring states that the setting is shared. This holds on a family whose one
+        device-wide router ID both protocols read and neither holds one of its own.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found configured BGP router ID where the family commits atomically,
+        otherwise the steps applied before the rejection.
+        """
+        ...
+
+    def get_device_router_id(self) -> str | None:
+        """Return the router ID configured device-wide, outside any one protocol's context.
+
+        The ID as configured; ``None`` where none is configured. The ID BGP runs with is
+        ``get_bgp_router_id()``. The member is implemented on every family whose cited pages show
+        such a device-wide setting, also where another member reports the same setting, and
+        refused (``NotSupportedError``) where they show none, until a page shows one. OSPF falls
+        back to the same setting on some families, and ``OspfConfig.router_id`` reports the OSPF
+        instance's own setting only, ``""`` where it holds none, on every family, so this member is
+        where the fallback is read. On a family whose BGP and OSPF read one device-wide router ID,
+        ``set_ospf_config`` and ``set_configured_bgp_router_id`` write it; elsewhere no member of
+        this contract writes it.
+        """
         ...
 
     def get_bgp_neighbors(self) -> list[BgpPeerStatus]:

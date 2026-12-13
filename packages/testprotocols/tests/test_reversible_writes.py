@@ -453,3 +453,78 @@ def test_p6_docstrings() -> None:
     assert "``None`` where the family has no such switch" in _doc(
         InterfaceDhcp.get_dhcp_service_enabled
     )
+
+
+# --- P7: Bgp and Ospf: no process is None; enabled=False; the router IDs ---
+
+
+def test_p7_signatures() -> None:
+    from testprotocols.bgp import Bgp
+    from testprotocols.ospf import Ospf
+
+    def sig(owner: type, name: str) -> tuple[list[str], list[str], str]:
+        s = inspect.signature(getattr(owner, name))
+        params = [p for p in s.parameters if p != "self"]
+        return params, [str(s.parameters[p].annotation) for p in params], str(s.return_annotation)
+
+    assert sig(Bgp, "get_bgp_config") == ([], [], "BgpConfig | None")
+    assert sig(Bgp, "set_bgp_config") == (["config"], ["BgpConfig | None"], "None")
+    assert sig(Bgp, "get_bgp_router_id") == ([], [], "str | None")
+    assert sig(Bgp, "get_configured_bgp_router_id") == ([], [], "str | None")
+    assert sig(Bgp, "set_configured_bgp_router_id") == (["router_id"], ["str | None"], "None")
+    assert sig(Bgp, "get_device_router_id") == ([], [], "str | None")
+    assert sig(Ospf, "get_ospf_config") == ([], [], "OspfConfig | None")
+    assert sig(Ospf, "set_ospf_config") == (["config"], ["OspfConfig | None"], "None")
+    assert sig(Ospf, "get_ospf_router_id") == ([], [], "str | None")
+    new = {
+        "get_bgp_router_id",
+        "get_configured_bgp_router_id",
+        "set_configured_bgp_router_id",
+        "get_device_router_id",
+    }
+    assert new <= protocol_attrs(Bgp)
+    assert "get_ospf_router_id" in protocol_attrs(Ospf)
+
+
+def _whole(owner: type) -> str:
+    """The class docstring and every member's, read as one text."""
+    return " ".join(
+        [_doc(owner)] + [_doc(getattr(owner, name)) for name in sorted(protocol_attrs(owner))]
+    )
+
+
+def test_p7_docstrings() -> None:
+    from testprotocols.bgp import Bgp
+    from testprotocols.models.switch_routing import OspfConfig
+    from testprotocols.ospf import Ospf
+
+    for write in (Bgp.set_bgp_config, Ospf.set_ospf_config):
+        doc = _doc(write)
+        assert "on a device that holds none it sends nothing" in doc, write
+        assert "the process is held and switched off" in doc, write
+    assert "a device that removes a disabled" not in _whole(Bgp)
+    assert "``enabled=False``, AS 0 and no neighbours or networks" not in _whole(Bgp)
+    assert "a device that chooses a router ID reports it" not in _whole(Ospf)
+    assert "with no router ID, areas or interfaces" not in _whole(Ospf)
+    record = _doc(OspfConfig)
+    assert "the configured router ID only" in record
+    assert "``get_device_router_id``" in record
+    assert "a device that chooses a router ID reports it" not in record
+    assert "configured or chosen by the device; ``None`` where no OSPF process runs" in _doc(
+        Ospf.get_ospf_router_id
+    )
+    configured = _doc(Bgp.set_configured_bgp_router_id)
+    assert "naming ``set_bgp_config``" in configured
+    assert "refused per value while the other protocol's process is held" in configured
+    device = _doc(Bgp.get_device_router_id)
+    assert "outside any one protocol's context" in device
+    assert "No write is added" not in device
+
+
+def test_p7_register_row() -> None:
+    register = (_ROOT / "packages/testprotocols/DEPRECATIONS.md").read_text("utf-8")
+    rows = [line for line in register.splitlines() if line.startswith("| `")]
+    assert len(rows) == 143
+    (row,) = [r for r in rows if r.startswith("| `OspfConfig.router_id`")]
+    assert "`None` none configured (announced)" in row
+    assert "chooses or publishes" not in row

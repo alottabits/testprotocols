@@ -1681,6 +1681,11 @@ class BgpConfig:
     raise unsupported-capability when it is non-empty. On a plane with no form that
     switches BGP off, ``enabled=False`` is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
+
+    ``enabled=False`` is a process held and switched off, on every family; a device with no
+    BGP process reads ``None`` from ``Bgp.get_bgp_config``, and ``Bgp.set_bgp_config(None)``
+    removes it. The configured BGP router ID is not a field of the record: it is read and
+    written by ``Bgp.get_configured_bgp_router_id`` and ``Bgp.set_configured_bgp_router_id``.
     """
 
     enabled: bool

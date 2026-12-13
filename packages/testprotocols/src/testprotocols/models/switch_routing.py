@@ -201,10 +201,21 @@ class OspfConfig:
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
+    ``enabled=False`` is a process held and switched off; a device with no OSPF process reads
+    ``None`` from ``Ospf.get_ospf_config``, and ``Ospf.set_ospf_config(None)`` removes it.
+
+    *router_id* is the configured router ID only, on every family: ``""`` where none is
+    configured. A driver never reports the ID the device chose in it; the ID the process runs
+    with is read through ``Ospf.get_ospf_router_id``. The configured router ID is the setting
+    of the OSPF context: on a family whose OSPF instance falls back to a device-wide router ID,
+    the field reports the instance's own setting only, and the device-wide one is read through
+    ``get_device_router_id`` (``Bgp``), so ``set(get())`` on an instance that holds none writes
+    none. On a family that holds the router ID in neither protocol's context, the field reports
+    the device-wide setting, the only one there is.
+
     Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
-    with ``None`` meaning the device chooses or publishes none. Until then ``""`` means
-    that; a device that chooses a router ID reports it on a read. Removal not before the
-    first release 6 months after the release that deprecates it.
+    with ``None`` meaning none configured. Until then ``""`` means that. Removal not before
+    the first release 6 months after the release that deprecates it.
     """
 
     enabled: bool
