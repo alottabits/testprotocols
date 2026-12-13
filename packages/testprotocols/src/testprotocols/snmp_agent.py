@@ -33,11 +33,11 @@ class SnmpAgent(Protocol):
         position): the write would replace a held community it cannot write back, and the caller
         supplies the string. There is no add or remove member: this list write is the way to take
         a community away. On a family whose first community switches the SNMP agent on
-        (``ManagementServices`` reports it), the device imposes that, and the driver
-        states it. A family whose communities
-        carry no access level reports ``READ_ONLY`` and refuses ``READ_WRITE`` per value. An
-        access level, a source list or a number of communities the family cannot hold is refused
-        per value. The read reports the communities in no particular order.
+        (``ManagementServices`` reports it), the device imposes that, and the driver states it in a
+        ``lossy:`` line. A family whose communities carry no access level reports ``READ_ONLY`` and
+        refuses ``READ_WRITE`` per value. An access level, a source list or a number of communities
+        the family cannot hold is refused per value. The read reports the communities in no
+        particular order.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found community list where the family commits atomically, otherwise the

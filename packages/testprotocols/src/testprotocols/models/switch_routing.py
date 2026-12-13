@@ -70,11 +70,7 @@ class RedundancyRole(StrEnum):
 class RoutedInterface:
     """An L3 interface — SVI, routed port, or loopback.
 
-    ``ip_address`` is the interface IP (the SVI IP for an SVI); ``""`` with ``subnet=""``
-    means the interface holds no primary address, on a read and on a write alike
-    (``RoutedInterfaces.set_interface``). Announced: both fields become ``str | None``, ``None``
-    no primary address, on the deprecation path of the other empty-string fields; ``""`` means
-    none until then. ``subnet`` is the network
+    ``ip_address`` is the interface IP (the SVI IP for an SVI). ``subnet`` is the network
     that address lies in, as a prefix (``192.0.2.0/24``; ``192.0.2.1/32`` for a host
     address). A read reports it in the standard spelling in every family
     (``docs/archetypes/README.md``, "Reads back"); a write (``set_interface``) accepts any
@@ -82,9 +78,13 @@ class RoutedInterface:
     (``255.255.255.0``), a prefix with host bits set, and an ``ip_address`` that does not
     lie in ``subnet`` are caller errors in every family (``ValueError`` before any device
     I/O). A family or interface kind that holds only IPv4 here refuses an IPv6 ``subnet``
-    per value. Reuses the
-    appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record carries only the
-    L3 addressing identity, the administrative state and the MTU.
+    per value. Reuses the appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record
+    carries only the L3 addressing identity, the administrative state and the MTU.
+
+    ``""`` with ``subnet=""`` means the interface holds no primary address, on a read and on a
+    write alike (``RoutedInterfaces.set_interface``). Announced: both fields become
+    ``str | None``, ``None`` no primary address, on the deprecation path of the other
+    empty-string fields; ``""`` means none until then.
 
     ``enabled`` is the interface's administrative state. ``set_interface`` writes it
     where the interface carries its own administrative leaf (every router interface; an

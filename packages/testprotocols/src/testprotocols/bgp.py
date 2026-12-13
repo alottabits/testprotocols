@@ -42,17 +42,17 @@ class Bgp(Protocol):
         Reading the configuration back (``get_bgp_config``) reports the neighbours and the
         advertised networks in no particular order.
 
-        ``set_bgp_config(None)`` removes the process; on a device that holds none it sends
-        nothing. The removal is refused per value while the process holds a setting no read
-        reports, naming it, a configured router ID that no member of the family reads included.
-        A driver that removes the process on ``enabled=False`` today sends that same form on
+        ``set_bgp_config(None)`` removes the process; on a device that holds none it sends nothing.
+        The removal is refused per value while the process holds a setting no read reports, naming
+        it, a configured router ID that no member of the family reads included. A driver that
+        removed the process on ``enabled=False`` before this release sends that same form on
         ``None``, so that no family loses its way to remove a process. Where the family holds the
         configured BGP router ID in the BGP process, ``set_bgp_config(None)`` removes it with the
-        process, and ``get_configured_bgp_router_id()`` then reads ``None``; where the family
-        holds the router ID outside the process (the shared router ID, see
+        process, and ``get_configured_bgp_router_id()`` then reads ``None``; where the family holds
+        the router ID outside the process (the shared router ID, see
         ``set_configured_bgp_router_id``), neither ``set_bgp_config(None)`` nor
-        ``set_ospf_config(None)`` removes it, and the shared ID stays for the other protocol.
-        Where the family holds the local AS number as a device-wide setting that BGP uses (and
+        ``set_ospf_config(None)`` removes it, and the shared ID stays for the other protocol. Where
+        the family holds the local AS number as a device-wide setting that BGP uses (and
         ``as_number`` reports), removing BGP leaves it.
 
         ``enabled=False`` means one thing on every family: the process is held and switched off.

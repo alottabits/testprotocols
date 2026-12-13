@@ -284,10 +284,10 @@ their tags and PR history.
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
-  `set_outbound_rules` no longer sets the NAT interface marks and is refused per value, before
-  any write, while the rule's uplink does not hold the `OUTSIDE` mark or an addressed routed
-  interface other than an outside one does not hold the `INSIDE` mark, naming the interfaces and
-  `set_nat_interface_marks`.
+  `set_outbound_rules` no longer sets the NAT interface marks and, on a family with NAT
+  interface marks, is refused per value, before any write, while the rule's uplink does not
+  hold the `OUTSIDE` mark or an addressed routed interface other than an outside one does not
+  hold the `INSIDE` mark, naming the interfaces and `set_nat_interface_marks`.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
   all four; set the marks with `set_nat_interface_marks` before the rule.
@@ -1029,7 +1029,7 @@ their tags and PR history.
   maintainer decided for these two fields, `RoutedInterface.subnet` and `ShapingRule.priority`,
   since two forms could not coexist with one meaning, recorded outside the no-period exception
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
-  2026-12-10). no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
+  2026-12-10). design `docs/architecture/sdwan-appliance-protocol-design.md`
   (2026-12-09 delta), Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PRs #122, #124.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
@@ -1069,13 +1069,13 @@ their tags and PR history.
   or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance; a
   route with several next hops, or with an interface as its next hop, is stated as one record
   per next hop where the family's pages show the form. Migration: raise for two entries of one
-  key and for an entry the record cannot state, and report every other entry. no proposal;
+  key and for an entry the record cannot state, and report every other entry.
   design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
-  field). Migration: read and write an empty field so. no proposal;
+  field). Migration: read and write an empty field so.
   design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **model** `testprotocols.models:DhcpOption` — *code* is 1 to 254 (a DHCPv4 option code is one
@@ -1348,7 +1348,6 @@ their tags and PR history.
   if not cfg.enabled:          # no process, or a switched-off one
       ...
   device.bgp.set_bgp_config(BgpConfig(enabled=False, as_number=0))  # "remove" on most families
-
   # After (0.14.0)
   cfg = device.bgp.get_bgp_config()
   if cfg is None:              # no process
@@ -1363,11 +1362,12 @@ their tags and PR history.
   `testprotocols.models:BgpConfig`, `OspfConfig.router_id` — the write parameters widen to
   `BgpConfig | None` and `OspfConfig | None`, which every implementer takes: `None` removes the
   process (on a device that holds none it sends nothing; refused per value while the process
-  holds a setting no read reports, naming it; a driver that removes the process on
-  `enabled=False` today sends that same form on `None`). `enabled=False` means one thing on
-  every family, effective at once (the released text did not state it): the process is held and
-  switched off, created switched off on a device with no process; a family that cannot hold a
-  switched-off process refuses it per value (`NotSupportedError`), naming the removal.
+  holds a setting no read reports, naming it; a driver that removed the process on
+  `enabled=False` before this release sends that same form on `None`). `enabled=False` means
+  one thing on every family, effective at once (the released text did not state it): the
+  process is held and switched off, created switched off on a device with no process; a family
+  that cannot hold a switched-off process refuses it per value (`NotSupportedError`), naming
+  the removal.
   `OspfConfig.router_id` is the configured router ID only, the OSPF context's own, `""` where
   none is configured: a driver no longer reports the ID the device chose in it, nor (on a family
   whose OSPF instance falls back to a device-wide router ID) the device-wide one. Migration:
@@ -1381,10 +1381,10 @@ their tags and PR history.
   ID the process runs with, configured or chosen by the device (`None` where no such process
   runs); `get_configured_bgp_router_id() -> str | None` and
   `set_configured_bgp_router_id(router_id: str | None) -> None` read and write the router ID
-  configured for BGP (`None` none configured, and on a write the removal; a value refused per
-  value while no BGP process holds it, naming `set_bgp_config`; on a family whose BGP and OSPF
-  read one device setting, a write refused per value while the other protocol's process is
-  held, naming the other member); `get_device_router_id() -> str | None` reads the router ID
+  configured for BGP (`None` none configured, and on a write the removal; on a family where it
+  is a setting of the BGP process, a value refused per value while no BGP process holds it,
+  naming `set_bgp_config`; on a family whose BGP and OSPF read one device setting, a write
+  refused per value while the other protocol's process is held, naming the other member); `get_device_router_id() -> str | None` reads the router ID
   configured device-wide, outside any one protocol's context (`None` none configured). Migration:
   implement them, or stub the running-ID reads as
   `raise NotSupportedError("running router ID")`, the configured pair as
@@ -1421,7 +1421,6 @@ their tags and PR history.
   binding stays, stated in a `lossy:` line. Migration: remove a held priority on `NORMAL`, and
   the uplink's binding once neither the rules nor a limit need it. No signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PR #124.
-
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.remove_image` — new
   mandatory member: `remove_image(image_id: str) -> None` deletes the staged image *image_id*
   from the device's storage, after which it is absent from `list_images`; `KeyError` where no
@@ -1630,9 +1629,11 @@ their tags and PR history.
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
-  `SwitchPorts.set_port` is the lever.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22,
-  M67; PR #66.
+  `SwitchPorts.set_port` is the lever. On a family whose routed interfaces sit in a service
+  with an administrative state of its own, `enabled` is the interface's own state only; the
+  service's is `RoutedInterfaces.list_interface_services`.
+  design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P3; PRs #66, #124.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
@@ -1654,7 +1655,7 @@ their tags and PR history.
   deletes it only where it carries the driver's mark and no other binding names it); a family
   whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6, M113;
+  design `docs/architecture/managed-router-protocol-design.md` M6, M113;
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #66, #115, #124.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
@@ -1881,12 +1882,15 @@ their tags and PR history.
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
-  it back (`None` when none is configured). `interfaces` are those whose received (ingress)
+  it back (`None` when none is configured). `set_flow_export(None)` also takes away the
+  collector port and source address an earlier write set and returns the device-wide record
+  fields to the device's documented default. `interfaces` are those whose received (ingress)
   traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
   does not hold `KeyError` before any write; a protocol, sampling rate or interface subset the
   family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
   is not a member, and there is no flow-cache read.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13,
+  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #115, #124.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
@@ -2261,10 +2265,10 @@ their tags and PR history.
 - **docstrings** `testprotocols.aaa_client:AaaClient.add_server` and `update_server` — a family
   whose login accounting is one switch for every server refuses per value an entry without an
   accounting port while it is on, and an entry with one while it is off; the docstrings name
-  the remedy (`OperatorLogin.set_accounting([])` first, or the matching accounting port). Text only; the signatures
-  are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M60; PR #66.
+  the remedy (`OperatorLogin.set_accounting([], level=None)` first, or the matching accounting
+  port). Text only; the signatures are unchanged.
+  design `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M60; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #124.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route`,
   `remove_static_route` and `list_static_routes` — a family that keeps the overlay's default
   route (`SiteToSiteVpn`) in the static route table leaves it out of the list and reserves its
@@ -2294,8 +2298,8 @@ their tags and PR history.
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
   reports after the write where devices normalise it (the order of the listed items, OSPF area
-  IDs and areas, syslog roles, a default MTU, a reserved range's
-  comment); a driver reads nothing back. A removed BGP or OSPF process reads `None` and
+  IDs and areas, syslog roles, a default MTU, a reserved range's comment); a driver reads
+  nothing back. A removed BGP or OSPF process reads `None` and
   `OspfConfig.router_id` carries the configured router ID only, so neither a disabled process
   nor the chosen router ID is stated as a normalisation (reversible writes P7); a hub-role
   device's hubs are read where held and a write carrying hubs under a non-spoke role is
@@ -2670,11 +2674,6 @@ their tags and PR history.
   prerequisite. The rules bind every write member of the capabilities the managed router
   composes; the removal refusal binds only the removals the proposal adds or changes.
   Text only; no signature changes.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
-- **docstring** `testprotocols.flow_export:FlowExport.set_flow_export` — states that `None`
-  takes away the collector port and source address an earlier write set and returns the
-  device-wide record fields to the device's documented default. Text only; the signature is
-  unchanged.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated
@@ -3365,12 +3364,11 @@ their tags and PR history.
   access list the family cannot split, a held external port under a new name, and a host name
   where the family takes only an IP address. `list_static_routes` raises where the device holds
   two entries of one key; `StaticRoute.name` reads `None` for a held entry whose name field is
-  empty. no proposal; Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+  empty. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
   `preempt`) — name the three in every construction (`()` and `None` for a group that holds
-  none); change a
-  group by reading it and writing it back with the changed field (`set_group(replace(group,
-  priority=...))`); compare a read record field by field.
+  none); change a group by reading it and writing it back with the changed field
+  (`set_group(replace(group, priority=...))`); compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
   `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
@@ -3392,7 +3390,7 @@ their tags and PR history.
   ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
   only.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
-- **return types** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
+- **field and member** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
   device reads its held hubs on the families that hold them, where it read `[]`; a caller that
   writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
   family cannot hold are now refused per value rather than dropped.

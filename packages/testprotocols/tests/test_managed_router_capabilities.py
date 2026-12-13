@@ -488,7 +488,7 @@ def test_aaa_writes_state_the_login_accounting_switch() -> None:
     for write in (AaaClient.add_server, AaaClient.update_server):
         doc = _doc(write)
         assert "one switch of the login service" in doc
-        assert "``OperatorLogin.set_accounting([])``" in doc
+        assert "``OperatorLogin.set_accounting([], level=None)``" in doc
 
 
 def test_routed_interface_admin_state_follows_the_interface_nature() -> None:

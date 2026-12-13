@@ -60,8 +60,9 @@ class AaaClient(Protocol):
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
-        turns it off) or give the accounting port that matches it.
+        with one while it is off; set the switch first
+        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
+        that matches it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found registered servers where the family commits atomically, otherwise the
@@ -98,8 +99,9 @@ class AaaClient(Protocol):
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
-        turns it off) or give the accounting port that matches it.
+        with one while it is off; set the switch first
+        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
+        that matches it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server *name* where the family commits atomically, otherwise the steps
@@ -158,7 +160,9 @@ class AaaClient(Protocol):
         its servers in this order, ``set_server_order`` is refused per value while the held login
         order names servers whose order the write would change, naming
         ``OperatorLogin.set_login_order``, and ``OperatorLogin.set_login_order`` is refused while
-        the server order does not hold its servers in the order given.
+        the server order does not hold its servers in the order given. A test that changes both
+        first writes a login order without those servers, then the server order, then the login
+        order.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order where the family commits atomically, otherwise the

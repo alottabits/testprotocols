@@ -65,7 +65,7 @@ class NatInterfaceRole(StrEnum):
 
 @dataclass(frozen=True)
 class NatInterfaceMark:
-    """One interface's NAT mark, as ``NatRules.get_nat_interface_marks`` reads it."""
+    """One interface's NAT mark, as NatRules reads it."""
 
     interface: str  # the routed interface name, as RoutedInterfaces lists it; the key
     role: NatInterfaceRole
@@ -73,8 +73,7 @@ class NatInterfaceMark:
 
 @dataclass(frozen=True)
 class OneToOneUplinkState:
-    """Whether one uplink applies the 1:1 mappings, as ``NatRules.get_one_to_one_uplink_states``
-    reads it."""
+    """Whether one uplink applies the 1:1 mappings, as NatRules reads it."""
 
     uplink: str  # the uplink name (testprotocols.wan_uplinks); the key
     enabled: bool

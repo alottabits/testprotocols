@@ -4088,8 +4088,8 @@ citation only; no source named; or an absence established over the family's full
   neither changing a count above: in 1 the page states that the AS is shared beyond the managed
   object and that changing it disrupts other devices and tunnels; in 1 the documentation prints a
   remove-then-configure procedure for an AS change in another configuration workflow of the same
-  product, applied to the driver's object by the implementation's controller under the
-  maintainer's principle below, and a device check may relax it.
+  product, applied to the driver's object under the maintainer's principle below (ruling 11),
+  and a device check may relax it.
 - 13 differences between a driver and the current documentation stand, each fixed by the driver
   task that owns the family.
 
@@ -4099,49 +4099,49 @@ Given on the grading, they bind every `Bgp` and `Ospf` cell whose object cannot 
 deleted (an object that always exists, with only a read and a write), and the drivers that
 implement them.
 
-- **M1.** Where the disabling value of an always-present object is its documented default, its
+- **Ruling 1.** Where the disabling value of an always-present object is its documented default, its
   never-configured state is the `None` state: the read returns `None` exactly for it, and
   `set(None)` writes it.
-- **M2.** For an always-present object in general: (1) where the never-configured state is on a
+- **Ruling 2.** For an always-present object in general: (1) where the never-configured state is on a
   page, it is the `None` state, and parts of the write no page shows (emptying a table) are sent
   with a device check; (2) where it is on no page, there is no guess: `set(None)` is refused per
   value, the read never returns `None`, and the family's docstring states the gap, naming the
   page or device check that closes it.
-- **M3.** Where the only off state carries AS 0, a record with AS 0 and held neighbour or network
+- **Ruling 3.** Where the only off state carries AS 0, a record with AS 0 and held neighbour or network
   tables reads as a disabled record, never `None`; `enabled=False` is accepted with AS 0 (so a
   read value can be written back) and refused per value with any other AS.
-- **M4.** Where a family has two documented markers for a switched-off protocol (a disable
+- **Ruling 4.** Where a family has two documented markers for a switched-off protocol (a disable
   statement and a generic deactivation), the write uses the one its pages show for that protocol,
   and the read recognises both on every protocol; the configuration read keeps the lines that
   carry them.
-- **M5.** Where a routing object takes effect only through its association with a service
+- **Ruling 5.** Where a routing object takes effect only through its association with a service
   context, the read reports that association (a detached object is not reported as running);
   `enabled=False` stays refused until a page or device check shows what detaching does; `None`
   (the association removed, then the object) is offered only together with the reverse path, the
   object's creation and its association.
-- **M6.** An `enabled=False` write on an always-present object sends the held record fields with
+- **Ruling 6.** An `enabled=False` write on an always-present object sends the held record fields with
   the flag, so it does not depend on the interface keeping fields it is not sent; a device check
   confirms they are still held.
-- **M7.** Where the never-configured state is only an inference (no empty configuration printed,
-  table emptiness inferred from entry keys, a required field with no default), M2(2) applies, not
-  M2(1).
-- **M8.** The removal is refused per value while the process holds a setting no read reports,
+- **Ruling 7.** Where the never-configured state is only an inference (no empty configuration printed,
+  table emptiness inferred from entry keys, a required field with no default), ruling 2(2) applies, not
+  ruling 2(1).
+- **Ruling 8.** The removal is refused per value while the process holds a setting no read reports,
   naming it (P7): the read returns `None` only when the record's fields are empty and no field
   outside the record is held at a value other than its documented default; `set(None)` is refused
   per value naming such a field; a field whose default is on no page cannot be judged and is listed
   in the family's `lossy:` note; the BGP router ID is read and written by its own members and is
   not such a field. No record changes; timers and authentication stay candidates for a later cycle.
-- **M9.** A table of the object that the record does not carry blocks `None` whenever it holds any
+- **Ruling 9.** A table of the object that the record does not carry blocks `None` whenever it holds any
   entry: the read returns a record and `set(None)` is refused per value naming the table; "no
   entry" is checked directly, with no documented default needed; only scalar fields without a
   documented default stay `lossy:`. An interface placed in an area is a record field and blocks
   `None` too.
-- **M10.** A setting the documentation says is shared beyond the managed object (a value that holds
+- **Ruling 10.** A setting the documentation says is shared beyond the managed object (a value that holds
   for a whole organization) is never written by this capability: `set(None)` leaves it, the `None`
   read ignores it, a write whose value differs from the held one is refused per value naming the
   effect, a write whose value equals it is sent without it, and the driver's docstring states that
   the capability reads the setting and does not change it.
-- **M11.** A principle: the reference drivers were written from a reading of the documentation
+- **Ruling 11.** A principle: the reference drivers were written from a reading of the documentation
   then at hand; where the current documentation counters that reading, the driver is aligned with
   the current documentation, the difference recorded and what the page does not settle left as a
   device check.

@@ -91,6 +91,8 @@ class BgpPeerStatus:
 
 ## Protocol (`bgp.py`)
 
+*The shape of 0.13.0; from 0.14.0 no process is `None` and the router IDs have members of their own: the 2026-12-13 delta below.*
+
 ```python
 @runtime_checkable
 class Bgp(Protocol):

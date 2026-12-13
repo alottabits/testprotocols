@@ -224,11 +224,11 @@ class NatRules(Protocol):
         ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
-        never sets it. The write is refused per value (``NotSupportedError``), before any write,
-        while the rule's uplink does not hold the ``OUTSIDE`` mark, or an addressed routed
-        interface other than an outside one does not hold the ``INSIDE`` mark (the rule's inside is
-        every routed interface other than ``uplink``), naming the interfaces and
-        ``set_nat_interface_marks``.
+        never sets it. Where the family holds NAT marks, the write is refused per value
+        (``NotSupportedError``), before any write, while the rule's uplink does not hold the
+        ``OUTSIDE`` mark, or an addressed routed interface other than an outside one does not hold
+        the ``INSIDE`` mark (the rule's inside is every routed interface other than ``uplink``),
+        naming the interfaces and ``set_nat_interface_marks``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found outbound rule list where the family commits atomically, otherwise the

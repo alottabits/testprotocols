@@ -95,6 +95,8 @@ def test_p10_secret() -> None:
     assert "hunter2" not in repr(Secret(SecretForm.CLEAR, "hunter2"))
     assert "__post_init__" not in vars(Secret)
     assert Secret(SecretForm.UNREADABLE, "x").text == "x"
+    assert "no error holds it" in _doc(Secret)
+    assert "malformed on a write (``ValueError``)" in _doc(Secret)
 
 
 def test_p10_snmp_community_name_is_a_secret() -> None:
@@ -109,6 +111,7 @@ def test_p10_snmp_community_name_is_a_secret() -> None:
         assert "without their names" not in doc
         assert "``name=None`` on every family" not in doc
     assert "malformed (``ValueError``" in _doc(SnmpAgent.set_communities)
+    assert "in a ``lossy:`` line" in _doc(SnmpAgent.set_communities)
 
 
 def test_p10_aaa_server_config_secret() -> None:
@@ -136,6 +139,7 @@ def test_p10_aaa_client_members() -> None:
     assert "a held server left out is refused per value" in setter
     assert "a name given twice is malformed (``ValueError``)" in setter
     assert "``OperatorLogin.set_login_order``" in setter
+    assert "first writes a login order without those servers" in setter
     assert "``None`` where the family holds no such device-wide order" in _doc(
         AaaClient.get_server_order
     )
@@ -524,7 +528,12 @@ def test_p7_docstrings() -> None:
 def test_p7_register_row() -> None:
     register = (_ROOT / "packages/testprotocols/DEPRECATIONS.md").read_text("utf-8")
     rows = [line for line in register.splitlines() if line.startswith("| `")]
-    assert len(rows) == 143
+    for name in (
+        "| `RoutedInterface.ip_address` ",
+        "| `RoutedInterface.subnet` ",
+        "| `testprotocols.static_routes:StaticRoutes.remove_static_route(name)` ",
+    ):
+        assert len([r for r in rows if r.startswith(name)]) == 1, name
     (row,) = [r for r in rows if r.startswith("| `OspfConfig.router_id`")]
     assert "`None` none configured (announced)" in row
     assert "chooses or publishes" not in row
@@ -646,6 +655,7 @@ def test_p8_docstrings() -> None:
     login = _doc(O.set_login_order)
     assert "naming ``AaaClient.set_server_order``" in login
     assert "takes them away from that server" in login
+    assert "first writes a login order without those servers" in login
     assert "naming the lines and ``set_remote_login_auth``" in login
     assert "audit flags" in _doc(O.set_accounting)
     assert "documented default" in _doc(O.set_accounting)
@@ -689,7 +699,7 @@ def test_p9_sentences() -> None:
     )
     assert "reports no hubs for any role but" not in write
     assert "whatever hubs were written" not in write
-    assert "naming the entry" in write
+    assert "is refused per value, naming the entry, where a later held entry" in write
     assert "could not be undone" in write
 
     record = _doc(SiteToSiteVpnConfig)
@@ -847,6 +857,7 @@ def test_p14_docstrings() -> None:
         "set_port_forwarding_rules",
     ):
         assert "``set_nat_interface_marks``" in _doc(getattr(NatRules, name)), name
+        assert "never sets it" in _doc(getattr(NatRules, name)), name
     assert "``set_one_to_one_uplink_enabled``" in _doc(NatRules.set_one_to_one_rules)
     for name in ("get_nat_interface_marks", "get_one_to_one_uplink_states"):
         assert 'never reads ``None`` for "not read"' in _doc(getattr(NatRules, name)), name

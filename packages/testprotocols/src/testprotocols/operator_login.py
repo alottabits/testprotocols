@@ -83,8 +83,13 @@ class OperatorLogin(Protocol):
         On a family whose login order also needs a login flag on each server it names and a device
         switch for logins through those servers, which nothing but logins uses, the write sets them
         for the servers it names, and an order that leaves a server out takes them away from that
-        server. It no longer reorders the servers: it is refused per value while the server order
-        does not hold the order's servers in the order given, naming ``AaaClient.set_server_order``.
+        server.
+
+        Where the device tries its servers in one order that every service using them reads
+        (``AaaClient.get_server_order``), the write no longer reorders the servers: it is refused
+        per value while the server order does not hold the order's servers in the order given,
+        naming ``AaaClient.set_server_order``. A test that changes both first writes a login order
+        without those servers, then the server order, then the login order.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.
@@ -155,8 +160,8 @@ class OperatorLogin(Protocol):
         ``set_aaa_model_enabled``.
 
         On a family whose accounting slot holds three audit flags, switched on and left on, the
-        flags belong to the slot's accounting: ``set_accounting([])``, and a write that leaves the
-        slot's server out, return them to the documented default.
+        flags belong to the slot's accounting: ``set_accounting([], level=…)``, and a write that
+        leaves the slot's server out, return them to the documented default.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.
@@ -168,8 +173,10 @@ class OperatorLogin(Protocol):
         ...
 
     def get_aaa_model_enabled(self) -> bool | None:
-        """Return the device-wide AAA model switch: ``True``, ``False``, or ``None`` where the
-        family has no such switch; it never raises for want of one.
+        """Return the device-wide AAA model switch.
+
+        ``True``, ``False``, or ``None`` where the family has no such switch; it never raises for
+        want of one.
         """
         ...
 
