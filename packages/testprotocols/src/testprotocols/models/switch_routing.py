@@ -70,7 +70,11 @@ class RedundancyRole(StrEnum):
 class RoutedInterface:
     """An L3 interface — SVI, routed port, or loopback.
 
-    ``ip_address`` is the interface IP (the SVI IP for an SVI). ``subnet`` is the network
+    ``ip_address`` is the interface IP (the SVI IP for an SVI); ``""`` with ``subnet=""``
+    means the interface holds no primary address, on a read and on a write alike
+    (``RoutedInterfaces.set_interface``). Announced: both fields become ``str | None``, ``None``
+    no primary address, on the deprecation path of the other empty-string fields; ``""`` means
+    none until then. ``subnet`` is the network
     that address lies in, as a prefix (``192.0.2.0/24``; ``192.0.2.1/32`` for a host
     address). A read reports it in the standard spelling in every family
     (``docs/archetypes/README.md``, "Reads back"); a write (``set_interface``) accepts any
@@ -87,8 +91,11 @@ class RoutedInterface:
     SVI on a CLI-managed switch). Where the interface's administrative state is its
     port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch),
     ``set_interface`` refuses per value an ``enabled`` that differs from what the device
-    holds, and ``SwitchPorts.set_port`` is the lever. ``mtu`` is the configured IP MTU
-    in bytes, ``None`` when the device default applies. See SPLITS.md.
+    holds, and ``SwitchPorts.set_port`` is the lever. On a family whose routed interfaces
+    sit in a service with an administrative state of its own, ``enabled`` is the interface's
+    own state only, and the service's is ``RoutedInterfaces.list_interface_services``.
+    ``mtu`` is the configured IP MTU in bytes, ``None`` when the device default applies.
+    See SPLITS.md.
 
     ``secondary_addresses`` are the interface's further addresses, each
     ``"address/prefix-length"``; ``ip_address`` and ``subnet`` stay the primary. A write
@@ -106,6 +113,20 @@ class RoutedInterface:
     enabled: bool = True
     mtu: int | None = None
     secondary_addresses: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class InterfaceService:
+    """A service that holds routed interfaces, as RoutedInterfaces reads it.
+
+    ``name`` is the device's own key of the service. ``enabled`` is its administrative state,
+    which the interfaces it holds share. ``interfaces`` are the routed interfaces it holds, as
+    ``RoutedInterfaces.list_interfaces`` names them.
+    """
+
+    name: str
+    enabled: bool
+    interfaces: tuple[str, ...]
 
 
 @dataclass

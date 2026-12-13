@@ -120,6 +120,8 @@ The design records behind the current rows are in
 | `NatRule.src_cidr`, `dst_cidr`, `translated_src`, `translated_dst` (`""`: absent) | `str \| None`, `None` absent (announced) | field | 0.13.0 | 2027-04-15 |
 | `L3Rule.src_cidr`, `dst_cidr` (`"any"`), `UplinkStatus.ip`, `gateway`, `public_ip`, `primary_dns` and `NetworkAttachment.segment` (`""`) | `str \| None`, `None` unconstrained or not reported (announced) | field | 0.13.0 | 2027-04-15 |
 | `LinkStatus.ip_address` (`""`: no address) | `str \| None` (announced) | field | 0.13.0 | 2027-04-15 |
+| `RoutedInterface.ip_address` (`""`: no primary address) | `str \| None`, `None` no primary address (announced) | field | next release | next release + 6 months |
+| `RoutedInterface.subnet` (`""`: no primary address) | `str \| None`, `None` no primary address (announced) | field | next release | next release + 6 months |
 | `testprotocols.appliance_nat:ApplianceNat` | `NatRules` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.appliance_uplinks:ApplianceUplinks` | `WanUplinks` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.radius_client:RadiusClient` | `AaaClient` (the same class) | alias | next release | next release + 6 months |

@@ -1196,6 +1196,31 @@ their tags and PR history.
   passes `isinstance`, but a key-form call to it raises `TypeError`. Migration: implement the
   key form and the period behaviour of the name form, with its warning.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol members** `testprotocols.routed_interfaces:RoutedInterfaces.remove_interface`,
+  `list_interface_services`, `set_interface_service_enabled` — new mandatory members:
+  `remove_interface(name: str) -> None` removes the interface *name* (`KeyError` where none is
+  held; a physical port refused per value, naming it; refused per value while the interface
+  holds a setting no read reports or one another member's read reports, naming it);
+  `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
+  routed interfaces (`None` where the family holds its routed interfaces in no service with a
+  state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`
+  writes the state of a service and so of every interface it holds. Migration: implement them,
+  or stub `remove_interface` as `raise NotSupportedError("interface removal")` and the other two
+  as `raise NotSupportedError("interface service state")`. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a write
+  of `ip_address=""` and `subnet=""` together removes the held primary address (the released
+  text was silent and the drivers treated `""` as "not given"; a stated departure, the
+  maintainer's decision of 2026-12-11, effective at once); one of the two empty and the other
+  not is `ValueError`; a removal the family's cited pages do not show is refused per value
+  (`NotSupportedError`) while an address is held. The write no longer switches on the service
+  of an interface: on a family whose routed interfaces sit in a service with its own
+  administrative state, `enabled=True` is refused per value while that service is down, naming
+  the service and `set_interface_service_enabled`; and a sub-interface write is refused per
+  value while its physical interface is disabled, naming that record, on a family where it
+  would enable the physical interface. Migration: send `""` as removal, and refuse as stated.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 
 #### Added
 
@@ -1883,6 +1908,13 @@ their tags and PR history.
   tuple and states its failure outcome; the read refuses on a unit where it would leave an
   entry out. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **model** `testprotocols.models:InterfaceService` — `InterfaceService(name: str, enabled:
+  bool, interfaces: tuple[str, ...])`, frozen, no defaults, defined in
+  `testprotocols.models.switch_routing`: a service that holds routed interfaces, as
+  `RoutedInterfaces.list_interface_services` reads it; `name` is the device's own key of the
+  service, `enabled` its administrative state, `interfaces` the routed interfaces it holds as
+  `list_interfaces` names them. Migration: none.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 
 #### Changed
 
@@ -2372,6 +2404,16 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
+- **field** `testprotocols.models:RoutedInterface.ip_address` (`""`: no primary address) —
+  deprecated. Replacement: `str | None`, `None` no primary address (announced). Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
+- **field** `testprotocols.models:RoutedInterface.subnet` (`""`: no primary address) —
+  deprecated. Replacement: `str | None`, `None` no primary address (announced). Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
 - **class** `testprotocols.devices.cpe:CpeDevice` (registry key `linux_cpe`) — deprecated, kept
   intact and registered for the period. Replacement:
   `testprotocols.devices.cpe_gateway:CpeGatewayDevice`, registry key `cpe_gateway`. Earliest
@@ -2818,6 +2860,12 @@ their tags and PR history.
   warnings as errors migrates a name-form `remove_static_route` call before it upgrades, or
   filters this `DeprecationWarning` for the period.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a
+  caller that passed `""` to leave the address alone now removes it: pass the held address
+  (`set_interface(get_interface(name))` with the changed field) when writing only the state or
+  the MTU; on a family whose routed interfaces sit in a service with its own state, switch the
+  service on first with `set_interface_service_enabled`, as the interface write no longer does.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 - **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
   the secret, so it no longer equals a hand-built record; compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.

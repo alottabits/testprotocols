@@ -52,6 +52,8 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("gateway_redundancy", "GatewayRedundancy", "set_group"),
     ("link_aggregation", "LinkAggregation", "set_group"),
     ("routed_interfaces", "RoutedInterfaces", "set_interface"),
+    ("routed_interfaces", "RoutedInterfaces", "remove_interface"),
+    ("routed_interfaces", "RoutedInterfaces", "set_interface_service_enabled"),
     ("static_routes", "StaticRoutes", "add_static_route"),
     ("reachability_probe", "ReachabilityProbe", "set_probe"),
     ("flow_export", "FlowExport", "set_flow_export"),

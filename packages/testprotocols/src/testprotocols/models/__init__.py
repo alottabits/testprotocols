@@ -256,6 +256,7 @@ from testprotocols.models.switch import (
 from testprotocols.models.switch_routing import (
     InterfaceDhcpConfig,
     InterfaceMode,
+    InterfaceService,
     OspfConfig,
     OspfInterfaceSettings,
     OspfNeighborState,
@@ -418,6 +419,7 @@ __all__ = [
     # switch_routing
     "InterfaceDhcpConfig",
     "InterfaceMode",
+    "InterfaceService",
     "IntrusionConfig",
     "IntrusionMode",
     "IntrusionSensitivity",

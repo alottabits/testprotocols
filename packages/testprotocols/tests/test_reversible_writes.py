@@ -226,3 +226,68 @@ def test_p2_docstrings() -> None:
     assert "one record per next hop" in listing
     assert "several next hops" not in listing
     assert "share one ``(vrf, name)``" not in listing
+
+
+# --- P3: RoutedInterfaces: remove_interface, the empty address, the interface service state ---
+
+
+def test_p3_interface_service() -> None:
+    from testprotocols import models
+    from testprotocols.models.switch_routing import InterfaceService
+
+    assert models.InterfaceService is InterfaceService
+    assert _frozen(InterfaceService)
+    assert _fields(InterfaceService) == [
+        ("name", "str", M),
+        ("enabled", "bool", M),
+        ("interfaces", "tuple[str, ...]", M),
+    ]
+
+
+def test_p3_members() -> None:
+    from testprotocols.routed_interfaces import RoutedInterfaces
+
+    names = {"remove_interface", "list_interface_services", "set_interface_service_enabled"}
+    assert names <= protocol_attrs(RoutedInterfaces)
+    hints = inspect.signature(RoutedInterfaces.list_interface_services).return_annotation
+    assert str(hints) == "list[InterfaceService] | None"
+    assert str(inspect.signature(RoutedInterfaces.remove_interface).return_annotation) == "None"
+    assert list(inspect.signature(RoutedInterfaces.remove_interface).parameters) == ["self", "name"]
+    assert list(inspect.signature(RoutedInterfaces.set_interface_service_enabled).parameters) == [
+        "self",
+        "service",
+        "enabled",
+    ]
+
+    class Released:
+        def list_interfaces(self) -> None: ...
+        def get_interface(self) -> None: ...
+        def set_interface(self) -> None: ...
+
+    assert not isinstance(Released(), RoutedInterfaces)
+
+
+def test_p3_docstrings() -> None:
+    from testprotocols.models import RoutedInterface
+    from testprotocols.routed_interfaces import RoutedInterfaces
+
+    write = _doc(RoutedInterfaces.set_interface)
+    for phrase in (
+        "holds no primary address, and the driver removes a held one",
+        "One of the two empty and the other not is malformed (``ValueError``)",
+        "does not stop the client",
+        "a form that removes every address of the interface at once is not used",
+        "naming the service and ``set_interface_service_enabled``",
+    ):
+        assert phrase in write, phrase
+    remove = _doc(RoutedInterfaces.remove_interface)
+    for phrase in ("A physical port", "naming that member", "the driver puts nothing back"):
+        assert phrase in remove, phrase
+    services = _doc(RoutedInterfaces.list_interface_services)
+    for phrase in (
+        "``None`` means the family holds its routed interfaces in no service with a state of "
+        "its own",
+        'never reads ``None`` for "not read"',
+    ):
+        assert phrase in services, phrase
+    assert "the interface's own state only" in _doc(RoutedInterface)
