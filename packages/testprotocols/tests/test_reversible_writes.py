@@ -651,3 +651,103 @@ def test_p8_docstrings() -> None:
     assert "documented default" in _doc(O.set_accounting)
     assert "``None`` where the family has no such switch" in _doc(O.get_aaa_model_enabled)
     assert operator_login.OperatorLogin is O
+
+
+# --- P9 and P12: sentences only ---
+
+
+def test_p9_sentences() -> None:
+    from testprotocols import site_to_site_vpn
+    from testprotocols.models.sdwan_appliance import SiteToSiteVpnConfig
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    module = _doc(site_to_site_vpn)
+    assert (
+        "role and hubs are semantically coupled (a spoke's hubs on every family; under another"
+        " role, the entries for other hubs a device in that role holds, where the family holds"
+        " them)" in module
+    )
+    assert "(hubs are only meaningful for a spoke)" not in module
+    assert (
+        "the hubs a spoke connects to (and a hub's entries for other hubs, where the family"
+        " holds them)" in module
+    )
+    assert "the hubs a spoke connects to (including" not in module
+
+    write = _doc(SiteToSiteVpn.set_vpn_config)
+    assert (
+        "role, hubs (a spoke's in priority order; a hub's entries for other hubs where the"
+        " family holds them and its hub-role write form is cited)," in write
+    )
+    assert "hubs (spoke only, priority order)" not in write
+    assert (
+        "reports the hubs the device holds entries for, under any role. A write carrying hubs is"
+        " accepted under ``VpnRole.SPOKE``, and under ``VpnRole.HUB`` on a family whose hub-role"
+        " form for an entry for another hub is cited; otherwise it is refused per value"
+        " (``NotSupportedError``, naming the role). An empty hub list is accepted under every"
+        " role." in write
+    )
+    assert "reports no hubs for any role but" not in write
+    assert "whatever hubs were written" not in write
+    assert "naming the entry" in write
+    assert "could not be undone" in write
+
+    record = _doc(SiteToSiteVpnConfig)
+    assert (
+        "``hubs`` lists the hubs the device holds entries for, under any role; under"
+        " ``VpnRole.SPOKE`` it is ordered by priority." in record
+    )
+    assert "is only meaningful for ``VpnRole.SPOKE``" not in record
+
+
+def test_p12_sentences() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    rule = _doc(ShapingRule)
+    assert "removes it, so the rule reads back ``NORMAL``" in rule
+    assert "written as that level" in rule
+
+    limit = _doc(TrafficShaping.set_uplink_bandwidth)
+    assert "takes away what the limit write put on the uplink for that direction" in limit
+    assert "removed when neither holds anything that needs it" in limit
+    assert "the direction's rates and then the unbind" in limit
+
+    rules = _doc(TrafficShaping.set_shaping_rules)
+    assert "removed when neither holds anything that needs it" in rules
+    assert "``set_uplink_bandwidth``" in rules
+
+
+def test_p9_p12_signatures_unchanged() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule, SiteToSiteVpnConfig
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    # the signatures at main (90ad7bb), pinned as text
+    assert str(inspect.signature(SiteToSiteVpn.set_vpn_config)) == (
+        "(self, config: 'SiteToSiteVpnConfig') -> 'None'"
+    )
+    assert str(inspect.signature(SiteToSiteVpn.get_vpn_config)) == (
+        "(self) -> 'SiteToSiteVpnConfig'"
+    )
+    assert str(inspect.signature(TrafficShaping.set_uplink_bandwidth)) == (
+        "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int') -> 'None'"
+    )
+    assert str(inspect.signature(TrafficShaping.set_shaping_rules)) == (
+        "(self, rules: 'list[ShapingRule]') -> 'None'"
+    )
+    assert _fields(SiteToSiteVpnConfig) == [
+        ("role", "VpnRole", M),
+        ("hubs", "list[VpnHub]", M),
+        ("subnets", "list[VpnSubnet]", M),
+    ]
+    assert _fields(ShapingRule) == [
+        ("name", "str", M),
+        ("match_type", "L7MatchType | None", M),
+        ("value", "str | None", M),
+        ("bandwidth_limit_kbps", "int | None", None),
+        ("dscp_tag", "int | None", None),
+        ("priority", "ShapingPriority | None", None),
+        ("match", "TrafficMatch | None", None),
+        ("priority_level", "int | None", None),
+    ]

@@ -1004,7 +1004,11 @@ their tags and PR history.
   refused per value where `priority` is another level, where the value is outside the family's
   scale or where the family has no numbered scale; with `priority_level` `None`, `priority` is
   written (`NORMAL` to a rule or family that holds no priority sends nothing), refused per value
-  where the family documents no single value for that level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
+  where the family documents no single value for that level ("Nothing picked"). `NORMAL` written
+  to a rule that holds a priority, on a family where "no priority" is the device's default
+  scheduling, removes it, so the rule reads back `NORMAL`; where the rule with a limit holds
+  `NORMAL` as a level of its own, `NORMAL` is written as that level, and a family that documents
+  no value for it there refuses it per value. Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
   `None` where no neutral level is documented, read `NORMAL` for a rule that holds no priority and
   send no priority command for a write of `NORMAL` to it; see *Consumer action*. The change takes
   effect in this release without a deprecation period, a departure from the rule on released
@@ -1013,7 +1017,7 @@ their tags and PR history.
   since two forms could not coexist with one meaning, recorded outside the no-period exception
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
   2026-12-10). no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
-  (2026-12-09 delta); PR #122.
+  (2026-12-09 delta), Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PRs #122, #124.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
   this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
@@ -1358,6 +1362,35 @@ their tags and PR history.
   `raise NotSupportedError("device router ID")`. A released driver without them no longer
   passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
+  device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
+  a hub-role read reports the held entries on the families that hold them, where it reported
+  `[]`. Effective at once with no deprecation period: the released text gave `hubs` no meaning
+  outside the spoke role. Old shape: `hubs=[]` for every role but `VpnRole.SPOKE`; new shape:
+  the held entries, `[]` where the family holds none. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — hubs under
+  a non-spoke role are refused per value (`NotSupportedError`, naming the role) rather than
+  dropped, except under `VpnRole.HUB` on a family whose hub-role form for an entry for another
+  hub is cited; an empty hub list is accepted under every role; a write of `advertise=False` on
+  a family whose advertisement is an ordered prefix list is refused per value, naming the entry,
+  where a later held entry would decide the subnet's prefix, since the write that turns it back
+  on could not be undone. Migration: refuse the hubs under a non-spoke role where the family
+  holds none, name the entry in the `advertise=False` refusal. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **models and protocol members** `testprotocols.models:ShapingRule`,
+  `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`, `set_shaping_rules` — a
+  write of `ShapingPriority.NORMAL` to a rule that holds a priority removes it where "no
+  priority" is the device's default scheduling (else it is written as the family's `NORMAL`
+  level, or refused per value where the family documents none); a limit of `0` takes away what
+  the limit write put on the uplink for that direction, and the shaping policy or filter bound
+  to the uplink is removed when neither the rules nor a limit hold anything that needs it
+  (after a limit of `0` or after `set_shaping_rules([])`), in two steps where it is sent, the
+  direction's rates and then the unbind; where the family's pages show no unbind form the
+  binding stays, stated in a `lossy:` line. Migration: remove a held priority on `NORMAL`, and
+  the uplink's binding once neither the rules nor a limit need it. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PR #124.
 
 #### Added
 
@@ -2180,16 +2213,19 @@ their tags and PR history.
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
   reports after the write where devices normalise it (the order of the listed items, OSPF area
-  IDs and areas, syslog roles, a default MTU, hubs outside the spoke role, a reserved range's
+  IDs and areas, syslog roles, a default MTU, a reserved range's
   comment); a driver reads nothing back. A removed BGP or OSPF process reads `None` and
   `OspfConfig.router_id` carries the configured router ID only, so neither a disabled process
-  nor the chosen router ID is stated as a normalisation (reversible writes P7). `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
+  nor the chosen router ID is stated as a normalisation (reversible writes P7); a hub-role
+  device's hubs are read where held and a write carrying hubs under a non-spoke role is
+  accepted or refused per value, so hubs outside the spoke role are no normalisation either
+  (reversible writes P9). `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
   `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the
   bounds lie inside the pool's subnet (*network* when given, otherwise the interface's), a
   bound outside it is `ValueError` before any write (with *network* given, before any I/O),
   `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
   2026-12-01). Text only; the signatures are unchanged.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; design
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7, P9; design
   `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
@@ -3275,6 +3311,11 @@ their tags and PR history.
   ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
   only.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **return types** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
+  device reads its held hubs on the families that hold them, where it read `[]`; a caller that
+  writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
+  family cannot hold are now refused per value rather than dropped.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
 
 ### testoperations
 

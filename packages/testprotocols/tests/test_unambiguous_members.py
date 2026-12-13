@@ -815,7 +815,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "SiteToSiteVpnConfig",
         None,
         "read and replaced whole",
-        "is only meaningful for ``VpnRole.SPOKE``",
+        "lists the hubs the device holds entries for, under any role",
     ),
     (
         "testprotocols.models.sdwan_appliance",
@@ -836,7 +836,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "SiteToSiteVpn",
         "set_vpn_config",
         "replaces the previous state whole",
-        "reports no hubs for any role but ``VpnRole.SPOKE``, whatever hubs were written",
+        "reports the hubs the device holds entries for, under any role",
     ),
     ("testprotocols.bgp", None, None, "whole-replace", "neighbor session status"),
     (

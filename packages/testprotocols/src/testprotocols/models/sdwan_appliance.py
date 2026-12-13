@@ -545,6 +545,13 @@ class ShapingRule:
     is the neutral level the family documents for that value, or ``None`` where it documents none:
     a driver never reports a picked neutral level for a device value ("Nothing derived").
 
+    On a family where "no priority" is the device's default scheduling, a write of ``NORMAL``
+    (with *priority_level* ``None``) to a rule that holds a priority removes it, so the rule reads
+    back ``NORMAL``: the two are one device state there. On a family whose rule with a limit holds
+    ``NORMAL`` as a level of its own on its scale, ``NORMAL`` is written as that level, which the
+    driver's docstring states with its source; a family that documents no value for ``NORMAL``
+    where the rule has a limit refuses it per value ("Nothing picked").
+
     A rule the device holds with no priority reads ``ShapingPriority.NORMAL`` with
     *priority_level* ``None``: the device's default scheduling is ``NORMAL`` by definition, not a
     derived value. A write of ``NORMAL`` to such a family or rule sends no priority command. A
@@ -1147,11 +1154,11 @@ class SiteToSiteVpnConfig:
     ``SiteToSiteVpn.set_vpn_config`` writes the fields ``get_vpn_config`` reports
     (``docs/archetypes/README.md``, "Read and write reach").
 
-    ``hubs`` is only meaningful for ``VpnRole.SPOKE`` and is ordered by
-    priority. ``subnets`` lists the local subnets the family can advertise into the overlay,
-    each with whether it is advertised. The read reports every such subnet, advertised or not;
-    the write sets each flag and neither creates nor removes a subnet, an omitted reported
-    subnet and an unreported requested one being refused per value
+    ``hubs`` lists the hubs the device holds entries for, under any role; under
+    ``VpnRole.SPOKE`` it is ordered by priority. ``subnets`` lists the local subnets the family
+    can advertise into the overlay, each with whether it is advertised. The read reports every
+    such subnet, advertised or not; the write sets each flag and neither creates nor removes a
+    subnet, an omitted reported subnet and an unreported requested one being refused per value
     (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
     with ``Bgp.set_bgp_config``).
     """

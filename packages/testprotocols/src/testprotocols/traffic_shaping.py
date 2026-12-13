@@ -50,6 +50,19 @@ class TrafficShaping(Protocol):
         driver removes that direction's limit and never writes a zero rate. An *uplink* the
         device does not hold raises ``KeyError``, from the driver's own read before any write.
 
+        A ``0`` in a direction takes away what the limit write put on the uplink for that
+        direction. The policy or filter the driver binds to the uplink belongs to the shaping
+        rules and the limit together: it is removed when neither holds anything that needs it,
+        that is, after a limit of ``0`` while no shaping rule is held and no other direction's
+        limit needs it, and after ``set_shaping_rules([])`` while no limit is held. While one of
+        them still needs it, it stays, and the driver's docstring states that. The unbind is sent
+        where the family's cited pages show its form; elsewhere the write sends what it sends
+        today, the binding stays, and the driver states that in a ``lossy:`` line. Where the
+        unbind is sent, a limit of ``0`` takes two steps, the direction's rates and then the
+        unbind (and the removal of the policy or filter, where the family holds it as an object
+        of its own); a step rejected raises naming it, the driver puts nothing back, and the
+        state is the steps applied before it.
+
         The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
         the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
         also shapes to it; ``get_uplink_limits`` does not report a declaration the declared read
@@ -196,6 +209,11 @@ class TrafficShaping(Protocol):
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
         downlink limit, and a downlink limit beside a held rule limit.
+
+        The policy or filter the driver binds to the uplink belongs to the shaping rules and the
+        limit together (``set_uplink_bandwidth``): after ``set_shaping_rules([])`` it is removed
+        when neither holds anything that needs it, that is, while no limit is held, and while a
+        limit still needs it, it stays, as the driver's docstring states.
 
         Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
