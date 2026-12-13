@@ -51,6 +51,8 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("interface_dhcp", "InterfaceDhcp", "set_interface_dhcp"),
     ("gateway_redundancy", "GatewayRedundancy", "set_group"),
     ("gateway_redundancy", "GatewayRedundancy", "remove_group"),
+    ("firewall_zones", "FirewallZones", "remove_forwarding"),
+    ("firewall_zones", "FirewallZones", "set_zone_firewall_enabled"),
     ("link_aggregation", "LinkAggregation", "set_group"),
     ("routed_interfaces", "RoutedInterfaces", "set_interface"),
     ("routed_interfaces", "RoutedInterfaces", "remove_interface"),

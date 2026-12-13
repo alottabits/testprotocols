@@ -359,3 +359,57 @@ def test_p4_docstrings() -> None:
     remove = _doc(GatewayRedundancy.remove_group)
     assert "the full key" in remove
     assert "(authentication, timers, a tracked object, a name)" in remove
+
+
+# --- P5: FirewallZones: remove_forwarding, the zone firewall switch ---
+
+
+def test_p5_members() -> None:
+    from testprotocols.firewall_zones import FirewallZones
+
+    attrs = protocol_attrs(FirewallZones)
+    for name in ("remove_forwarding", "get_zone_firewall_enabled", "set_zone_firewall_enabled"):
+        assert name in attrs, name
+    sig = inspect.signature(FirewallZones.remove_forwarding)
+    assert list(sig.parameters) == ["self", "src_zone", "dst_zone"]
+    assert [str(sig.parameters[n].annotation) for n in ("src_zone", "dst_zone")] == ["str", "str"]
+    assert str(sig.return_annotation) == "None"
+    assert str(inspect.signature(FirewallZones.get_zone_firewall_enabled).return_annotation) == (
+        "bool | None"
+    )
+    sig = inspect.signature(FirewallZones.set_zone_firewall_enabled)
+    assert list(sig.parameters) == ["self", "enabled"]
+    assert str(sig.parameters["enabled"].annotation) == "bool"
+    assert str(sig.return_annotation) == "None"
+
+
+def test_p5_docstrings() -> None:
+    from testprotocols.firewall_zones import FirewallZones
+
+    remove = _doc(FirewallZones.remove_forwarding)
+    for phrase in (
+        "``KeyError``",
+        "the device's default for traffic between zones with no policy applies",
+        "naming the other direction",
+    ):
+        assert phrase in remove, phrase
+    forwarding = _doc(FirewallZones.set_forwarding)
+    assert "names ``remove_forwarding``" in forwarding
+    assert "also writes the other direction's action" in forwarding
+    assert (
+        "refused per value while a pair naming the zone holds a policy the read does not report"
+        in _doc(FirewallZones.delete_zone)
+    )
+    read = _doc(FirewallZones.get_zone_firewall_enabled)
+    for phrase in (
+        "it never raises for want of a switch",
+        "raises naming the profiles",
+        "only where exactly one held profile holds them",
+    ):
+        assert phrase in read, phrase
+    assert "a device-side step" in _doc(FirewallZones.set_zone_firewall_enabled)
+    for name in ("add_zone", "set_zone_defaults", "set_forwarding"):
+        assert "set_zone_firewall_enabled" in _doc(getattr(FirewallZones, name)), name
+    defaults = _doc(FirewallZones.set_zone_defaults)
+    assert "``masquerade=False``" in defaults
+    assert "``NatRules.set_outbound_rules``" in defaults

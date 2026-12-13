@@ -1240,6 +1240,34 @@ their tags and PR history.
   several addresses reads back with its first; the others are in `secondary_virtual_ips`, and a
   driver that dropped further virtual addresses or a held priority reports them.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.remove_forwarding`,
+  `get_zone_firewall_enabled`, `set_zone_firewall_enabled` — new mandatory members:
+  `remove_forwarding(src_zone: str, dst_zone: str) -> None` removes the policy a zone pair holds
+  (`KeyError` where either zone is unknown or the pair holds no policy; a pair absent from
+  `list_forwarding` holds none and the device's default for traffic between zones with no policy
+  applies; on a family that holds a pair as one object for both directions, refused per value
+  naming the other direction while it holds an action its absence does not give, and otherwise
+  both directions leave the read);
+  `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (`None`
+  where the family has none; it never raises for want of a switch; on a family whose switch is an
+  activation of a named profile per address family it raises naming the profiles where they
+  differ or more than one held profile holds the zone pairs);
+  `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
+  stub `remove_forwarding` as `raise NotSupportedError("zone pair removal")`, the read as
+  returning `None` and the write as `raise NotSupportedError("zone firewall switch")`. A released
+  driver without them no longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
+  `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
+  `set_forwarding` no longer switch the zone firewall on: on a family that has the switch, each
+  is refused per value while it is off, naming `set_zone_firewall_enabled`; a `DROP` that the
+  family holds as "no pair" is refused per value naming `remove_forwarding`; on a family that
+  holds a pair as one object for both directions, `set_forwarding` on a pair that holds no
+  policy also writes the other direction's action and `list_forwarding` lists both directions;
+  `delete_zone` is refused per value while a pair naming the zone holds a policy the read does
+  not report, naming the pair; `set_zone_defaults(masquerade=False)` removes a held masquerade
+  rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 
 #### Added
 
@@ -3117,6 +3145,13 @@ their tags and PR history.
   group by reading it and writing it back with the changed field (`set_group(replace(group,
   priority=...))`); compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
+  `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
+  firewall switch, read `get_zone_firewall_enabled` and switch it on with
+  `set_zone_firewall_enabled(True)` before the zone writes, which no longer do it; where
+  `set_forwarding` refuses `DROP` for a pair the family holds as "no pair", remove the pair with
+  `remove_forwarding`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 
 ### testoperations
 
