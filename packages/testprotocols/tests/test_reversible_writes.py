@@ -413,3 +413,43 @@ def test_p5_docstrings() -> None:
     defaults = _doc(FirewallZones.set_zone_defaults)
     assert "``masquerade=False``" in defaults
     assert "``NatRules.set_outbound_rules``" in defaults
+
+
+# --- P6: InterfaceDhcp: the DHCP service switch, reserved ranges and DISABLED ---
+
+
+def test_p6_members() -> None:
+    from testprotocols.interface_dhcp import InterfaceDhcp
+
+    attrs = protocol_attrs(InterfaceDhcp)
+    for name in ("get_dhcp_service_enabled", "set_dhcp_service_enabled"):
+        assert name in attrs, name
+    assert str(inspect.signature(InterfaceDhcp.get_dhcp_service_enabled).return_annotation) == (
+        "bool | None"
+    )
+    sig = inspect.signature(InterfaceDhcp.set_dhcp_service_enabled)
+    assert list(sig.parameters) == ["self", "enabled"]
+    assert str(sig.parameters["enabled"].annotation) == "bool"
+    assert str(sig.return_annotation) == "None"
+
+
+def test_p6_docstrings() -> None:
+    from testprotocols.interface_dhcp import InterfaceDhcp
+    from testprotocols.models.switch_routing import InterfaceDhcpConfig
+
+    write = _doc(InterfaceDhcp.set_interface_dhcp)
+    for phrase in (
+        "removes the interface's server and relay configuration, its reported reserved "
+        "ranges included",
+        "The driver adds no range of its own",
+        "naming ``set_dhcp_service_enabled``",
+        "then each global excluded range inside the pool's subnet",
+    ):
+        assert phrase in write, phrase
+    assert "wherever the family keeps it" in _doc(InterfaceDhcpConfig)
+    assert "refused per value while the device holds any, naming what is held" in _doc(
+        InterfaceDhcp.set_dhcp_service_enabled
+    )
+    assert "``None`` where the family has no such switch" in _doc(
+        InterfaceDhcp.get_dhcp_service_enabled
+    )

@@ -1268,6 +1268,26 @@ their tags and PR history.
   not report, naming the pair; `set_zone_defaults(masquerade=False)` removes a held masquerade
   rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
+  `set_dhcp_service_enabled` — new mandatory members:
+  `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (`None`
+  where the family has no such switch; it never raises for want of a switch);
+  `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
+  family has none; a write of `False` is refused per value while the device holds any DHCP
+  configuration where the switch-off form deletes it, naming what is held). Migration: implement
+  them, or stub the read as returning `None` and the write as
+  `raise NotSupportedError("DHCP service switch")`. A released driver without them no longer
+  passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
+  longer switches the device-wide DHCP service on: while it is off, a server or relay write is
+  refused per value, naming `set_dhcp_service_enabled`; the driver adds no range of its own (the
+  gateway excluded on pool creation goes) and reports every held range that excludes addresses
+  of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
+  to remove the interface's server and relay configuration, its reported reserved ranges
+  included (on a family that keeps a reported range as a global excluded range, in the steps the
+  docstring names). Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 
 #### Added
 
@@ -3152,6 +3172,12 @@ their tags and PR history.
   `set_forwarding` refuses `DROP` for a pair the family holds as "no pair", remove the pair with
   `remove_forwarding`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `get_dhcp_service_enabled`, `set_dhcp_service_enabled` — on a family that has a DHCP service
+  switch, read `get_dhcp_service_enabled` and switch it on with
+  `set_dhcp_service_enabled(True)` before a server or relay write, which no longer does it; list
+  the gateway as a reserved range where the pool should not lease it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 
 ### testoperations
 

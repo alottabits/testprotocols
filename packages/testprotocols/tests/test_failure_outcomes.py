@@ -49,6 +49,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("bgp", "Bgp", "set_bgp_config"),
     ("ospf", "Ospf", "set_ospf_config"),
     ("interface_dhcp", "InterfaceDhcp", "set_interface_dhcp"),
+    ("interface_dhcp", "InterfaceDhcp", "set_dhcp_service_enabled"),
     ("gateway_redundancy", "GatewayRedundancy", "set_group"),
     ("gateway_redundancy", "GatewayRedundancy", "remove_group"),
     ("firewall_zones", "FirewallZones", "remove_forwarding"),

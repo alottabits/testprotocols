@@ -134,7 +134,11 @@ class InterfaceDhcpConfig:
     """Per-interface DHCP server/relay config (reuses appliance DHCP sub-models).
 
     ``reserved_ranges`` are :class:`ReservedRange` records excluded from the
-    dynamic pool, each carrying its optional label. ``pool_start`` and
+    dynamic pool, each carrying its optional label. A range the device holds that excludes
+    addresses of the interface's pool is reported in ``reserved_ranges`` wherever the family
+    keeps it (in the pool, or as a global excluded range inside the pool's subnet); it is
+    written only when the caller lists it, and removed by a write that leaves it out or by
+    ``DhcpMode.DISABLED``. ``pool_start`` and
     ``pool_end`` are the first and last dynamic address; ``None`` means the
     whole pool subnet (*network* when given, otherwise the interface's)
     minus the reserved ranges. Both bounds lie inside that subnet: a bound
