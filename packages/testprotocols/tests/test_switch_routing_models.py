@@ -81,7 +81,13 @@ def test_switch_routing_records() -> None:
     oi = OspfInterfaceSettings(interface="vlan10", area="0.0.0.0")
     assert oi.passive is False
     g = RedundancyGroup(
-        group_id=1, virtual_ip="10.0.10.254", role=RedundancyRole.PRIMARY, interface="vlan10"
+        group_id=1,
+        virtual_ip="10.0.10.254",
+        role=RedundancyRole.PRIMARY,
+        interface="vlan10",
+        secondary_virtual_ips=(),
+        priority=None,
+        preempt=None,
     )
     assert g.virtual_ip == "10.0.10.254"
 

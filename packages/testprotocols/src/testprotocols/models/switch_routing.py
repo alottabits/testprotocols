@@ -269,12 +269,65 @@ class RedundancyGroup:
     ``None`` writes a group holding none where the family can hold one, and is refused per
     value elsewhere. Removal not before the first release 6 months after the release that
     deprecates it.
+
+    *secondary_virtual_ips* are the group's virtual addresses beyond *virtual_ip*, which stays
+    the primary one where the family names one; the read reports them in no particular order.
+    A write replaces the set. A family whose group holds one virtual address reads ``()`` and
+    refuses a non-empty set per value. ``()`` means the group holds no further address, never
+    "not read" (a family whose cited pages do not show the form: below).
+
+    *priority* is the group's configured priority number in the family's own scale, as the
+    driver's docstring states it with its source. On a read, ``None`` means no priority is
+    configured on the group, and the family's default applies. On a family that has no priority
+    setting, nothing is configured because nothing can be, so its ``None`` states the same
+    thing. On a write:
+
+    - a number is written as given. It agrees with *role* on the family's scale (above the
+      family's default for ``PRIMARY``, at or below it for ``SPARE``), or is refused per value
+      (``NotSupportedError``, naming the number and the role): the role is read from the number
+      on every family, so a disagreeing pair could not read back. A family with no priority
+      setting refuses a number per value;
+    - ``None`` asks for no number of the caller's. Where the family's default agrees with
+      *role*, the group then holds no number (a held one is removed), so a found group with
+      none reads back with none. Where it does not (``PRIMARY`` over a default that reads
+      ``SPARE``), the driver keeps a held number that agrees with the role and otherwise writes
+      the number it maps the role to, which its docstring states: the read then reports that
+      number, a normalisation the member states, and the released behaviour of a write that
+      gives only a role.
+
+    So ``set(get())`` is exact, and a test that needs a given number passes it.
+
+    *preempt* is whether the group is configured to preempt a lower-priority active member. On
+    a read, ``None`` means no preemption is configured on the group, and the family's default
+    applies, which the driver's docstring states with its source; on a family that has no
+    preemption setting, its ``None`` states the same thing. ``None`` means the same for
+    ``priority`` and ``preempt``. On a write, a value is written as given; ``None`` removes a
+    configured value, so that the family's default applies, where the cited pages show the
+    removal form (otherwise a ``None`` over a configured value is refused per value). A family
+    that cannot configure a value equal to its default (on such a family that value is only
+    ever the absence of the setting, as off is where no preempt line is held) refuses that
+    value per value, naming ``None`` as the way to ask for the default: a written value always
+    reads back as written. A family with no preemption setting refuses a value per value.
+
+    A family whose cited pages do not show a new field's form (a further virtual address, a
+    priority, a preemption setting): no released read newly raises for it, and it does not
+    report ``None`` or ``()`` for a value it does not read. Its driver parses the value from
+    the output its read already fetches and reports it, with an ``unverified:`` mark on the
+    driver's line where no cited page shows the field. Its write refuses a value per value
+    until the page shows the form.
+
+    The three fields after *interface* are required and keyword-only, with no default: a
+    construction that does not name them raises ``TypeError``. A test changes a group by reading
+    it and writing it back with the changed field.
     """
 
     group_id: int
     virtual_ip: str
     role: RedundancyRole
     interface: str
+    secondary_virtual_ips: tuple[str, ...] = field(kw_only=True)  # further addresses; () = none
+    priority: int | None = field(kw_only=True)  # configured number, family's scale; None = none
+    preempt: bool | None = field(kw_only=True)  # configured preemption; None = none configured
 
 
 class RedundancyState(StrEnum):
@@ -300,6 +353,9 @@ class RedundancyGroupStatus:
     configured side. *active_address* is the interface address of the member that is active
     now: this member's own when it is the active one, ``None`` where the family does not
     print it.
+
+    The priority and preemption in use are not read here: the configured ones are
+    ``RedundancyGroup.priority`` and ``RedundancyGroup.preempt``.
     """
 
     state: RedundancyState

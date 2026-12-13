@@ -291,3 +291,71 @@ def test_p3_docstrings() -> None:
     ):
         assert phrase in services, phrase
     assert "the interface's own state only" in _doc(RoutedInterface)
+
+
+# --- P4: GatewayRedundancy: remove_group; virtual addresses, priority, preemption ---
+
+
+def test_p4_record() -> None:
+    from testprotocols.models import RedundancyGroup, RedundancyRole
+
+    flds = dataclasses.fields(RedundancyGroup)
+    assert [f.name for f in flds] == [
+        "group_id",
+        "virtual_ip",
+        "role",
+        "interface",
+        "secondary_virtual_ips",
+        "priority",
+        "preempt",
+    ]
+    assert [str(f.type) for f in flds[4:]] == ["tuple[str, ...]", "int | None", "bool | None"]
+    for f in flds[4:]:
+        assert f.default is M and f.default_factory is M
+        assert f.kw_only
+    assert not any(f.kw_only for f in flds[:4])
+    with pytest.raises(TypeError):
+        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]
+    group = RedundancyGroup(
+        1,
+        "192.0.2.1",
+        RedundancyRole.PRIMARY,
+        "vlan10",
+        secondary_virtual_ips=(),
+        priority=None,
+        preempt=None,
+    )
+    assert group.secondary_virtual_ips == ()
+
+
+def test_p4_members() -> None:
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+
+    assert "remove_group" in protocol_attrs(GatewayRedundancy)
+    sig = inspect.signature(GatewayRedundancy.remove_group)
+    assert list(sig.parameters) == ["self", "group_id", "interface"]
+    assert str(sig.parameters["interface"].annotation) == "str | None"
+    assert sig.parameters["interface"].default is inspect.Parameter.empty
+    assert str(sig.return_annotation) == "None"
+
+
+def test_p4_docstrings() -> None:
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+    from testprotocols.models import RedundancyGroup, RedundancyGroupStatus
+
+    record = _doc(RedundancyGroup)
+    for phrase in (
+        '``()`` means the group holds no further address, never "not read"',
+        "refused per value (``NotSupportedError``, naming the number and the role)",
+        "a written value always reads back as written",
+        "``None`` means the same for ``priority`` and ``preempt``",
+    ):
+        assert phrase in record, phrase
+    cls = _doc(GatewayRedundancy)
+    assert "reads back with its first" not in cls
+    assert "``RedundancyGroup.priority``" in _doc(RedundancyGroupStatus)
+    assert "priority and preemption" in _doc(RedundancyGroupStatus)
+    assert "sets neither" not in _doc(GatewayRedundancy.get_group_status)
+    remove = _doc(GatewayRedundancy.remove_group)
+    assert "the full key" in remove
+    assert "(authentication, timers, a tracked object, a name)" in remove

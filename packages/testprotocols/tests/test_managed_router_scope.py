@@ -660,6 +660,7 @@ def test_p8_group_status() -> None:
         "list_groups",
         "get_group",
         "set_group",
+        "remove_group",
         "get_group_status",
     }
     sig = inspect.signature(GatewayRedundancy.get_group_status)

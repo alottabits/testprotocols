@@ -41,6 +41,7 @@ from testprotocols.models import (
     QosClassifier,
     QosRule,
     RedundancyGroup,
+    RedundancyRole,
     RoutedInterface,
     RuleAction,
     RuleProtocol,
@@ -236,6 +237,17 @@ def test_static_route_released_construction_fails_loudly() -> None:
         StaticRoute("r1", "198.51.100.0/24", "192.0.2.254")  # type: ignore[misc]  # released positional form
     with pytest.raises(TypeError):
         StaticRoute(name="r1", destination_cidr="198.51.100.0/24", next_hop="192.0.2.254")  # type: ignore[call-arg]  # released field name
+
+
+def test_redundancy_group_released_construction_fails_loudly() -> None:
+    # Reversible writes P4, a stated departure: the three fields are required and keyword-only,
+    # so the released four-value construction raises rather than take held settings away.
+    with pytest.raises(TypeError):
+        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]  # released form
+    with pytest.raises(TypeError):
+        RedundancyGroup(  # type: ignore[call-arg]  # released form
+            group_id=1, virtual_ip="192.0.2.1", role=RedundancyRole.SPARE, interface=""
+        )
 
 
 def test_telemetry_built_as_released_reports_no_boot_time() -> None:

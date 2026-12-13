@@ -1221,6 +1221,25 @@ their tags and PR history.
   value while its physical interface is disabled, naming that record, on a family where it
   would enable the physical interface. Migration: send `""` as removal, and refuse as stated.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
+  `preempt`) — three required keyword-only fields after the four released ones, with no default,
+  effective at once with no deprecation period (a stated departure, the maintainer's decision
+  of 2026-12-11: a hand-built record with defaults would take further virtual addresses, a
+  configured preemption and a held priority away, silently). A construction that does not name
+  them raises `TypeError`. Migration: a driver builds the record from its read and fills the
+  three fields (`()` and `None` only where it states that the family holds none); see
+  *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.remove_group` — new
+  mandatory member `remove_group(group_id: int, interface: str | None) -> None`: removes the
+  group `(interface, group_id)`, the full key (`interface` `None` for a group that holds none;
+  `KeyError` where none answers; refused per value while the group holds a setting the record
+  does not report, naming it). Migration: implement it, or stub it as
+  `raise NotSupportedError("redundancy group removal")`. A released driver without it no longer
+  passes `isinstance`. The `GatewayRedundancy` docstring no longer says that a group holding
+  several addresses reads back with its first; the others are in `secondary_virtual_ips`, and a
+  driver that dropped further virtual addresses or a held priority reports them.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
 
 #### Added
 
@@ -1915,6 +1934,15 @@ their tags and PR history.
   service, `enabled` its administrative state, `interfaces` the routed interfaces it holds as
   `list_interfaces` names them. Migration: none.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **fields** `testprotocols.models:RedundancyGroup.secondary_virtual_ips`, `priority`,
+  `preempt` — `secondary_virtual_ips: tuple[str, ...]` the group's virtual addresses beyond
+  `virtual_ip` (`()` means the group holds no further address, never "not read"); `priority:
+  int | None` the configured priority number in the family's own scale (`None` none configured,
+  the family's default applies; a number that disagrees with `role` is refused per value);
+  `preempt: bool | None` whether the group is configured to preempt (`None` none configured;
+  a written value always reads back as written). All three are required and keyword-only.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
 
 #### Changed
 
@@ -3083,6 +3111,12 @@ their tags and PR history.
   where the family takes only an IP address. `list_static_routes` raises where the device holds
   two entries of one key; `StaticRoute.name` reads `None` for a held entry whose name field is
   empty. no proposal; Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+- **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
+  `preempt`) — name the three in every construction (`()` and `None` for a group that holds
+  none); change a
+  group by reading it and writing it back with the changed field (`set_group(replace(group,
+  priority=...))`); compare a read record field by field.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
 
 ### testoperations
 
