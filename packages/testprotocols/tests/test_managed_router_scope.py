@@ -432,15 +432,21 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         ("mtu", "int | None", None),
         ("secondary_addresses", "tuple[str, ...]", ()),
     ]
-    assert _fields(StaticRoute) == [
-        ("name", "str", M),
-        ("destination_cidr", "str", M),
-        ("next_hop", "str", M),
-        ("vrf", "str | None", None),
-        ("probe", "str | None", None),
+    # reversible writes P2 made the record keyword-only, one entry per next hop
+    assert [(n, d) for n, _, d in _fields(StaticRoute)][3:] == [
+        ("vrf", None),
+        ("name", None),
+        ("probe", None),
+        ("distance", None),
     ]
-    assert StaticRoute("r1", "198.51.100.0/24", "192.0.2.1") == StaticRoute(
-        "r1", "198.51.100.0/24", "192.0.2.1", None, None
+    assert StaticRoute(
+        destination_cidr="198.51.100.0/24", gateway="192.0.2.1", interface=None
+    ) == StaticRoute(
+        destination_cidr="198.51.100.0/24",
+        gateway="192.0.2.1",
+        interface=None,
+        vrf=None,
+        probe=None,
     )
     iface = RoutedInterface("lo0", InterfaceMode.LOOPBACK, "192.0.2.1", "192.0.2.1/32")
     assert iface.secondary_addresses == ()
@@ -491,24 +497,25 @@ def test_p6_p7_p12_member_sentences() -> None:
         assert phrase in add, phrase
 
 
-def test_static_route_is_identified_by_name_within_its_instance() -> None:
+def test_static_route_is_identified_within_its_instance() -> None:
     from testprotocols.models.sdwan_appliance import StaticRoute
     from testprotocols.static_routes import StaticRoutes
 
-    # Maintainer decision 2026-12-05: a route is its name within its routing instance.
+    # Maintainer decision 2026-12-05: a route is identified within its routing instance; since
+    # reversible writes P2 by its key ``(vrf, destination_cidr, gateway, interface)``, the name
+    # a label.
     sig = inspect.signature(StaticRoutes.remove_static_route)
-    assert list(sig.parameters) == ["self", "name", "vrf"]
+    assert list(sig.parameters)[:3] == ["self", "name", "vrf"]
     assert sig.parameters["vrf"].default is None
     assert sig.parameters["vrf"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
     assert sig.parameters["vrf"].annotation == "str | None"
     assert sig.return_annotation == "None"
     add = _doc(StaticRoutes.add_static_route)
     for phrase in (
-        "Creates the route, or updates it in place if a route named ``route.name`` exists in"
-        " ``route.vrf`` (``None`` = the main table).",
-        "A route of the same name in another instance is a different route and is not touched.",
-        "On a family whose route name is the destination prefix, the name is the prefix within"
-        " the instance: the same prefix in two instances is two routes.",
+        "where the entry of ``route``'s key ``(vrf, destination_cidr, gateway, interface)`` is"
+        " held (``StaticRoute``, *Identity*; ``route.vrf`` ``None`` = the main table).",
+        "An entry of another key, in this instance or another, is not touched.",
+        "the same destination and next hop in two instances is two entries.",
     ):
         assert phrase in add, phrase
     for gone in (
@@ -521,20 +528,20 @@ def test_static_route_is_identified_by_name_within_its_instance() -> None:
         assert gone not in _doc(StaticRoute), gone
     remove = _doc(StaticRoutes.remove_static_route)
     for phrase in (
-        "Remove the route named *name* in the instance *vrf*",
+        "the entry whose ``name`` is *name* in *vrf*",
         "``vrf=None`` is the main table",
         "the family's own name or number for it is refused per value (``NotSupportedError``)",
         "A ``vrf`` the device does not hold raises ``KeyError``",
-        "Raises KeyError if no route with that name exists in that instance",
-        "Routes of that name in other instances are not touched.",
+        "Raises ``KeyError`` where no entry answers.",
+        "Entries in other instances are not touched.",
     ):
         assert phrase in remove, phrase
     listing = _doc(StaticRoutes.list_static_routes)
-    assert "the routes of every instance, each with its ``vrf``" in listing
-    assert "``(vrf, name)`` is unique in the list" in listing
+    assert "every entry the device holds, of every instance, each with its ``vrf``" in listing
+    assert "``(vrf, name)``" not in listing
     record = _doc(StaticRoute)
-    assert "``name`` is the per-entry CRUD handle within ``vrf``" in record
-    assert "``(vrf, name)`` identifies the route" in record
+    assert "An entry is identified by ``(vrf, destination_cidr, gateway, interface)``" in record
+    assert "``(vrf, name)`` identifies the route" not in record
 
 
 def test_vrf_main_table_is_none_only() -> None:

@@ -7,6 +7,7 @@ import inspect
 import re
 from pathlib import Path
 
+import pytest
 from _helpers import protocol_attrs
 
 M = dataclasses.MISSING
@@ -149,3 +150,79 @@ def test_p10_aaa_client_members() -> None:
         def test_server_reachable(self) -> None: ...
 
     assert not isinstance(Released(), AaaClient)
+
+
+# --- P2: StaticRoute is one record per next hop; the key form of remove_static_route ---
+
+
+def test_p2_record() -> None:
+    from testprotocols.models import StaticRoute
+
+    assert _fields(StaticRoute) == [
+        ("destination_cidr", "str", M),
+        ("gateway", "str | None", M),
+        ("interface", "str | None", M),
+        ("vrf", "str | None", None),
+        ("name", "str | None", None),
+        ("probe", "str | None", None),
+        ("distance", "int | None", None),
+    ]
+    assert all(f.kw_only for f in dataclasses.fields(StaticRoute))
+    built: dict[str, object] = {
+        "destination_cidr": "192.0.2.0/24",
+        "gateway": "198.51.100.1",
+        "interface": None,
+    }
+    route = StaticRoute(**built)  # type: ignore[arg-type]  # built from a dict on purpose
+    assert (route.vrf, route.name, route.probe, route.distance) == (None, None, None, None)
+    with pytest.raises(TypeError):
+        StaticRoute("office", "192.0.2.0/24", "198.51.100.1")  # type: ignore[misc]  # released positional form
+    with pytest.raises(TypeError):
+        StaticRoute(destination_cidr="192.0.2.0/24", next_hop="198.51.100.1")  # type: ignore[call-arg]  # released field name
+    with pytest.raises(TypeError):
+        StaticRoute(destination_cidr="192.0.2.0/24", gateway="198.51.100.1")  # type: ignore[call-arg]  # interface omitted
+    doc = _doc(StaticRoute)
+    for phrase in (
+        "one destination and one next hop",
+        "both ``None`` is malformed (``ValueError``)",
+        "a label, not a key",
+        "in the family's own scale",
+        "never scaled to a neutral range",
+    ):
+        assert phrase in doc, phrase
+    assert "takes the destination prefix as the name" not in doc
+
+
+def test_p2_remove_static_route_signature() -> None:
+    from testprotocols.static_routes import StaticRoutes
+
+    params = inspect.signature(StaticRoutes.remove_static_route).parameters
+    assert list(params) == ["self", "name", "vrf", "destination_cidr", "gateway", "interface"]
+    keyword_only = [p.name for p in params.values() if p.kind is inspect.Parameter.KEYWORD_ONLY]
+    assert keyword_only == ["destination_cidr", "gateway", "interface"]
+    defaults = [p.default for name, p in params.items() if name != "self"]
+    assert defaults[:3] == [None, None, None]
+    assert defaults[3] is Ellipsis and defaults[4] is Ellipsis
+
+
+def test_p2_docstrings() -> None:
+    from testprotocols.static_routes import StaticRoutes
+
+    remove = _doc(StaticRoutes.remove_static_route)
+    for phrase in (
+        "omitting either in the key form is a ``ValueError``",
+        "Exactly one of *name* and *destination_cidr*",
+        "refused per value (``NotSupportedError``, naming the entries, nothing removed) where two"
+        " or more answer",
+        "Deprecated: *name*; pass the key (*destination_cidr*, *gateway*, *interface* and *vrf*)."
+        " At removal *name* goes and the member takes the key alone, keyword-only. Removal not"
+        " before the first release 6 months after the release that deprecates it.",
+    ):
+        assert phrase in remove, phrase
+    add = _doc(StaticRoutes.add_static_route)
+    assert "Changing a next hop is a removal and an add" in add
+    assert "naming the siblings" in add
+    listing = _doc(StaticRoutes.list_static_routes)
+    assert "one record per next hop" in listing
+    assert "several next hops" not in listing
+    assert "share one ``(vrf, name)``" not in listing

@@ -1545,28 +1545,58 @@ class UplinkSelectionSettings:
 # --- Static routes ---
 
 
-@dataclass
+@dataclass(kw_only=True)
 class StaticRoute:
-    """A static route, one of the static routes the device holds.
+    """One static route entry: a destination and one next hop.
 
-    Every static route the record describes is listed and managed, whoever created it
-    (``docs/archetypes/README.md``, "Read and write reach").
+    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and
+    one next hop. Every static route the record describes is listed and managed, whoever
+    created it (``docs/archetypes/README.md``, "Read and write reach").
 
-    ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
-    ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
-    another route. The name is a free name where the family holds one (a name, description or
-    comment field). A family with no such field accepts only the destination prefix as the name
-    and refuses another name per value (``docs/archetypes/README.md``, "Per-value refusal"); a
-    name is never dropped. On such a family a second ``add_static_route`` for the same prefix
-    in the same instance updates that route in place (the member is keyed by name within the
-    instance).
-    Where the family holds such a field and a held route's field is empty, the read reports the
-    route's destination prefix as its name, and a write of that name leaves the field empty: the
-    prefix is never written into the field.
-    ``next_hop`` is a next-hop IP address; interface-bound next hops,
-    metrics/administrative distance, and per-route advertise flags grow on evidence. A held
-    route with several next hops, or with an interface as its next hop, cannot be stated by
-    this record (``StaticRoutes.list_static_routes``).
+    The next hop is an address (``gateway``), an interface (``interface``), or both, the address
+    then reached through that interface. At least one of the two is given: both ``None`` is
+    malformed (``ValueError``) in every family. ``gateway`` is an address of the destination's
+    address family (another family is a ``ValueError``). Both fields are required, with no
+    default: the caller states both parts of the next hop, ``None`` included. The record is
+    keyword-only. ``interface`` is reported wherever the entry holds one, also where the family
+    stores the interface the gateway lies behind. A family whose entry always names an exit
+    interface reads it on every entry and refuses ``interface=None`` per value: the entry could
+    not read back without one.
+
+    *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface)``
+    (``docs/proposals/README.md``, question 12, *Identity*), addresses and prefixes compared by
+    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry
+    per next hop it is that entry's key; on a family that holds one route object with a list of
+    next hops it is the next hop's key within the route. Every next hop the device holds is one
+    record. Where the device holds two entries of one key (a family whose own key is a number it
+    assigns), the read raises naming them ("Ambiguous object"), and a removal by the key removes
+    every one ("Where two or more held objects answer to the key itself"). Nothing else of the
+    entry is a key.
+
+    ``name`` is a label, not a key. ``None`` means the entry holds no name: the family's name,
+    description or comment field is empty, or the family has none. A family with no such field
+    reads ``None`` and refuses a non-``None`` name per value (``docs/archetypes/README.md``,
+    "Per-value refusal"). An empty field reads ``None``, and a write of ``None`` leaves the field
+    empty.
+
+    ``distance`` is the administrative distance configured on the entry, in the family's own
+    scale as its documentation states it (the driver's docstring names the scale and the
+    source). ``None`` means none is configured on the entry and the device default applies,
+    except on the released switch family that holds a preference per route and one per next
+    hop, where until its switch pass ``None`` is also read where only a per-route preference is
+    held, which then applies (its ``lossy:`` line and ``GAPS.md`` entry). It is never scaled to a
+    neutral range. A family whose entry holds no distance reads ``None`` and refuses a
+    non-``None`` one per value. Where a family holds two such settings (a distance and a
+    priority, or a cost and a preference flag), ``distance`` is the one its documentation names
+    the administrative distance; the other is a ``GAPS.md`` entry for that family. Where a family
+    holds a preference per route and one per next hop, both named so by its documentation,
+    ``distance`` is the per-next-hop one, the only one a record per next hop states: the driver
+    never picks between them. On the managed-router family of that kind, whose driver of the
+    member is new in 0.14.0, a held per-route preference is an entry the read cannot state, so
+    the read raises naming it (``StaticRoutes.list_static_routes``); the write never writes one.
+    The released switch family of the same operating system keeps its released reading: the
+    route is listed and the per-route preference is not reported, a loss its driver states in a
+    ``lossy:`` line.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name
@@ -1577,7 +1607,8 @@ class StaticRoute:
     A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
     value. A family that numbers its instances reports instance 0 as ``None``.
 
-    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds none.
+    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
+    hop follows; ``None`` binds none.
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
@@ -1588,11 +1619,13 @@ class StaticRoute:
     value.
     """
 
-    name: str
     destination_cidr: str
-    next_hop: str
-    vrf: str | None = None
-    probe: str | None = None
+    gateway: str | None  # the next-hop address; None = the entry names none
+    interface: str | None  # the exit interface; None = the entry names none
+    vrf: str | None = None  # the routing instance; None = the main table
+    name: str | None = None  # a label; None = the entry holds none
+    probe: str | None = None  # the ReachabilityProbe probe this next hop follows; None = none
+    distance: int | None = None  # the device's own scale; None = none configured
 
 
 # --- BGP ---

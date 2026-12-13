@@ -300,15 +300,17 @@ their tags and PR history.
   `NotSupportedError` for a non-default value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route(vrf)` — a
-  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified by
-  its name within its routing instance, and the member removes the route of that name in that
-  instance (`None` the main table; a `vrf` the device does not hold raises `KeyError`), leaving
-  routes of that name in other instances untouched. `add_static_route` updates in place only a
-  route of that name in `route.vrf`. A caller of the released form is unaffected and removes
-  from the main table. A released driver still passes `isinstance`, but a call passing `vrf`
-  to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
-  non-`None` value not implemented.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
+  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified
+  within its routing instance, and the member removes only in that instance (`None` the main
+  table; a `vrf` the device does not hold raises `KeyError`), leaving entries in other
+  instances untouched; `vrf` is part of the entry's key `(vrf, destination_cidr, gateway,
+  interface)` in the key form, and the name form it also serves is deprecated (the
+  `StaticRoutes.remove_static_route` and `StaticRoute` rows). `add_static_route` updates in
+  place only an entry of that key in `route.vrf`. A caller of the released form is unaffected
+  and removes from the main table. A released driver still passes `isinstance`, but a call
+  passing `vrf` to it raises `TypeError`. Migration: add the parameter, and raise
+  `NotSupportedError` for a non-`None` value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7, `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #124.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status(group_id, interface)` —
   new mandatory member: the observed state of one redundancy group as a
   `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
@@ -1041,24 +1043,24 @@ their tags and PR history.
   destination, or the reverse) is malformed too (`ValueError`). Migration: raise `ValueError`
   for both. no proposal; design `docs/architecture/static-routes-protocol-design.md`
   (2026-12-09 delta); PR #122.
-- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — where
-  the device holds two routes that would share one `(vrf, name)`, the read raises naming it
-  ("Ambiguous object"); adding or removing a route of another name is unaffected,
-  `add_static_route` of that name raises the same way, and `remove_static_route` of that name is
-  sent and removes every route held under it (the docstring stated `(vrf, name)` unique in the
-  list, and not what a device holding two reads). A route the device holds with several next
-  hops, or with a next hop that is not an address, is such a case in every family:
-  `StaticRoute.next_hop` states one address, so the read raises naming the route, and the route
-  can still be removed by its name (`StaticRoute` states it too); several next hops on the record
-  are `GAPS.md` 2026-12-09. Migration: raise for the shared name and for such a route, and remove
-  every route under the name. no proposal; design
-  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — the read
+  reports every entry the device holds, one record per next hop; where the device holds two
+  entries of one key `(vrf, destination_cidr, gateway, interface)` (a family whose own key is a
+  number it assigns), the read raises naming them ("Ambiguous object"), and a removal by the key
+  removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
+  device holding two reads). An entry the record cannot state still raises naming it: a discard
+  or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance; a
+  route with several next hops, or with an interface as its next hop, is stated as one record
+  per next hop where the family's pages show the form. Migration: raise for two entries of one
+  key and for an entry the record cannot state, and report every other entry. no proposal;
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
-  description or comment field and a held route's field is empty, the read reports the route's
-  destination prefix as its name, and a write of that name leaves the field empty: the prefix is
-  never written into the field (the docstring did not state the read of an empty field).
-  Migration: read and write an empty field so. no proposal;
-  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+  description or comment field and a held entry's field is empty, the read reports `None`, and
+  a write of `None` leaves the field empty (the docstring did not state the read of an empty
+  field). Migration: read and write an empty field so. no proposal;
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **model** `testprotocols.models:DhcpOption` — *code* is 1 to 254 (a DHCPv4 option code is one
   byte; 0 is padding and 255 ends the options): another code is a caller error (`ValueError`
   before any device I/O), and a code in the range that the family's server sets itself or cannot
@@ -1140,6 +1142,60 @@ their tags and PR history.
   twice is `ValueError`). Migration: implement both, or stub each as
   `raise NotSupportedError("AAA server order")`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+- **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
+  `gateway`, `interface`, `vrf`, `name`, `probe`, `distance`) — one record per next hop,
+  effective at once with no deprecation period (a stated departure, the maintainer's decision
+  of 2026-12-11: two identities for one route cannot coexist, and a re-add by name would
+  silently add a path). The record is keyword-only (`@dataclass(kw_only=True)`), its fields in order `destination_cidr`,
+  `gateway` and `interface` (both `str | None`, required: the next-hop address and the exit
+  interface, at least one given, both `None` malformed), then `vrf`, `name`, `probe` and
+  `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
+  configured), each defaulting to `None`. `next_hop` is renamed `gateway`, so a positional
+  construction and one naming `next_hop` raise `TypeError`. An entry is identified by
+  `(vrf, destination_cidr, gateway, interface)`; the name is a label, not a key (`None` the
+  entry holds none). Old shape: `StaticRoute(name, destination_cidr, next_hop)`, the name the
+  handle, one route per name; new shape:
+  ```python
+  # Before (0.13.0)
+  routes.add_static_route(StaticRoute("office", "192.0.2.0/24", "198.51.100.1"))
+  routes.add_static_route(StaticRoute("office", "192.0.2.0/24", "198.51.100.2"))  # moved the route
+  routes.remove_static_route("office")
+  for r in routes.list_static_routes():
+      print(r.name, r.next_hop)
+  # After (0.14.0)
+  office = StaticRoute(
+      destination_cidr="192.0.2.0/24", gateway="198.51.100.1", interface=None, name="office"
+  )
+  routes.add_static_route(office)
+  # moving the route is a removal and an add:
+  routes.remove_static_route(
+      destination_cidr="192.0.2.0/24", gateway="198.51.100.1", interface=None, vrf=None
+  )
+  routes.add_static_route(dataclasses.replace(office, gateway="198.51.100.2"))
+  for r in routes.list_static_routes():
+      print(r.name, r.gateway, r.interface, r.distance)
+  ```
+  Migration: a driver reads and writes one record per next hop, reports `interface` and
+  `distance` where its cited pages show them or its parse carries them (with `unverified:`),
+  implements the key form of `remove_static_route`, and keeps the name form for the period with
+  its `DeprecationWarning`; see *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
+  form: `remove_static_route(self, name: str | None = None, vrf: str | None = None, *,
+  destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
+  With `destination_cidr`, `gateway` and `interface` given (`None` meaning the entry names
+  none) and `vrf` given or `None`, it removes the entry of that key (`KeyError` where none
+  answers; every entry where two or more answer; on a family whose route object holds a list of
+  next hops, the last next hop removes the object; refused per value while the entry holds a
+  setting the record does not report). The default `...` keeps the name form callable; omitting
+  `gateway` or `interface` in the key form is a `ValueError`, and exactly one of `name` and
+  `destination_cidr` is given. The name form selects the entry labelled `name` in `vrf`,
+  refused per value (naming the entries, nothing removed) where two or more answer; the driver
+  warns (`DeprecationWarning`) when it is used. At removal the member is
+  `remove_static_route(*, destination_cidr, gateway, interface, vrf)`. A released driver still
+  passes `isinstance`, but a key-form call to it raises `TypeError`. Migration: implement the
+  key form and the period behaviour of the name form, with its warning.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
 
 #### Added
 
@@ -1448,20 +1504,22 @@ their tags and PR history.
   only where the family's documentation states that start. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P4; PR #115.
 - **fields** `testprotocols.models:RoutedInterface.secondary_addresses` (`tuple[str, ...] = ()`,
-  after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, after
-  `next_hop`) — the interface's further addresses, each `"address/prefix-length"`, written as
+  after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, keyword-only;
+  `vrf` after `interface`, `probe` after `name`) — the interface's further addresses, each
+  `"address/prefix-length"`, written as
   a set and read in no particular order, `ip_address` and `subnet` staying the primary; the
   routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
-  main table (a driver refuses the family's own name or number for it per value), the route
-  identified by its name within that instance and `list_static_routes` listing every
-  instance, `(vrf, name)` unique; and the name
-  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
+  main table (a driver refuses the family's own name or number for it per value), part of the
+  entry's key `(vrf, destination_cidr, gateway, interface)` and `list_static_routes` listing
+  every instance; and the name
+  of a `ReachabilityProbe` probe the route follows, per next hop, withdrawn while the probe's verdict is
   `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
   `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
   write. Migration: a driver that does not yet implement the field refuses a non-default value
   per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #122, #124.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
@@ -2097,17 +2155,17 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision
   (Design delta (2026-12-04) (f)), no proposal item id;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
-- **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
-  name, description or comment field); a family with no such field accepts only the destination
-  prefix as the name and refuses another name per value, never dropping it; on such a family
-  a second `add_static_route` for the same prefix updates that route in place (the member is
-  keyed by name) (released: such a product carries the name "in their description/comment
-  field or a driver-side mapping").
-  Migration: a driver on a family with no such field accepts the destination prefix as the
-  name and refuses another per value; a driver that dropped the name, or kept it in a mapping
-  of its own, does the same; see *Consumer action*. Text the proposal
+- **field** `testprotocols.models:StaticRoute.name` — a label, not a key, where the family
+  holds one (a name, description or comment field); a family with no such field reads `None` and
+  refuses a non-`None` name per value, never dropping it (released: such a product carries the
+  name "in their description/comment field or a driver-side mapping"; the rule that such a
+  family takes the destination prefix as the name went with one record per next hop).
+  Migration: a driver on a family with no such field reads `None` and refuses another name per
+  value; a driver that dropped the name, or kept it in a mapping of its own, does the same; see
+  *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #113, #124.
 - **field** `testprotocols.models:NtpServer.prefer` — a family that cannot mark a preferred
   server refuses `prefer=True` per value, never dropping it (released: no meaning stated).
   Migration: a driver that dropped `prefer=True` refuses it per value; see *Consumer
@@ -2306,6 +2364,14 @@ their tags and PR history.
 
 #### Deprecated
 
+- **parameter** `testprotocols.static_routes:StaticRoutes.remove_static_route(name)` —
+  deprecated, the name form. Replacement: the key form (`destination_cidr`, `gateway`,
+  `interface`, `vrf`); at removal the member takes the key alone, keyword-only
+  (`remove_static_route(*, destination_cidr, gateway, interface, vrf)`), so a positional call
+  fails loudly. During the period a driver warns (`DeprecationWarning`) when `name` is used.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
 - **class** `testprotocols.devices.cpe:CpeDevice` (registry key `linux_cpe`) — deprecated, kept
   intact and registered for the period. Replacement:
   `testprotocols.devices.cpe_gateway:CpeGatewayDevice`, registry key `cpe_gateway`. Earliest
@@ -2744,6 +2810,14 @@ their tags and PR history.
 
 #### Consumer action
 
+- **model and protocol member** `testprotocols.models:StaticRoute`,
+  `testprotocols.static_routes:StaticRoutes.remove_static_route` — build a `StaticRoute` by
+  keyword, naming `gateway` and `interface` (`None` included); read `gateway` where `next_hop`
+  was read; move a route by a removal and an add, not by re-adding its name; remove an entry by
+  its key (`destination_cidr`, `gateway`, `interface`, `vrf`). A consumer that runs with
+  warnings as errors migrates a name-form `remove_static_route` call before it upgrades, or
+  filters this `DeprecationWarning` for the period.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
 - **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
   the secret, so it no longer equals a hand-built record; compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
@@ -2778,10 +2852,11 @@ their tags and PR history.
   decision (Design delta (2026-12-04) (f)), no proposal item id;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
-  names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
-  family with no name field.
+  passes `name=None`, or handles `NotSupportedError` for a name on a family with no name field;
+  the name is a label, and an entry is removed by its key.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
-  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+  decision (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #113, #124.
 - **field** `testprotocols.models:NtpServer.prefer` — a caller that passes `prefer=True`
   handles `NotSupportedError` on a family that cannot mark a preferred server, where the flag
   was dropped before.
@@ -2958,8 +3033,8 @@ their tags and PR history.
   NAT rule with no forwards where it cannot read back, a VLAN something still names, a shared
   access list the family cannot split, a held external port under a new name, and a host name
   where the family takes only an IP address. `list_static_routes` raises where the device holds
-  two routes under one `(vrf, name)`; `StaticRoute.name` reads the destination prefix for a held
-  route whose name field is empty. no proposal; PR #122.
+  two entries of one key; `StaticRoute.name` reads `None` for a held entry whose name field is
+  empty. no proposal; Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 
 ### testoperations
 
