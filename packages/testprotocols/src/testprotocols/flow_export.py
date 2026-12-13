@@ -38,6 +38,10 @@ class FlowExport(Protocol):
         carries at least source and destination address and port, protocol, input interface,
         packets and bytes.
 
+        ``None`` takes away the collector port and source address an earlier write set. The
+        export's record fields are device-wide, and ``None`` returns them to the device's
+        documented default.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found export where the family commits atomically, otherwise the steps applied
         before the rejection.

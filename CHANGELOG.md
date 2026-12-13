@@ -2254,6 +2254,24 @@ their tags and PR history.
   mark, is refused per value, naming the rule. Migration: read and write URL rules through
   `ContentFiltering`; give each firewall rule a position the request determines.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules — `docs/archetypes/README.md`, "Driver-facing rules", gains
+  three rules, "Undo", "Secrets" and "No side effects" (the section now names fifteen), and
+  question 8 of `docs/proposals/README.md` gains the sentence that a write changes nothing its
+  paired read does not show. "Undo": each thing a capability manages has its own read, write and
+  way to take it away; `set(get())` restores every found state, and a leftover the write put
+  inside its own object is taken away with it. "Secrets": a read returns a secret in the form
+  the device gives it (`CLEAR`, `DEVICE_STORED` or `UNREADABLE`). "No side effects": a write
+  changes only what its own read reports, a setting it depends on is a thing of its own, and a
+  write whose prerequisite is not met is refused before it starts, never by setting the
+  prerequisite. The rules bind every write member of the capabilities the managed router
+  composes; the removal refusal binds only the removals the proposal adds or changes.
+  Text only; no signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
+- **docstring** `testprotocols.flow_export:FlowExport.set_flow_export` — states that `None`
+  takes away the collector port and source address an earlier write set and returns the
+  device-wide record fields to the device's documented default. Text only; the signature is
+  unchanged.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated
 

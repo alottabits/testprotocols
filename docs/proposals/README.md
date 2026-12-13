@@ -212,6 +212,9 @@ The review answers these questions, in this order, for every item:
    **lever**, and the item names the observation that confirms it (the boot
    wait, the uptime, the session or lease state). A write-only member with
    neither is `not met`: no driver could ever show that it worked.
+   A write changes nothing its paired read does not show; a setting it depends on has its own
+   read and write, and the write refuses while that prerequisite is not met
+   (`docs/archetypes/README.md`, "No side effects").
    The member promises its **acknowledgement**, not the device's resulting
    state: the call returns normally only when the family acknowledged the
    write, and raises a rejection error when the device refused it. Whether

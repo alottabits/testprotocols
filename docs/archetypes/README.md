@@ -273,14 +273,16 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Twelve named rules every driver of a capability follows, beside the properties
+Fifteen named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
 proposal's rules i to iv; "Read and write reach", "Unrecognised word" and
 "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
 of 2026-12-06 that "Unrecognised word" names); and "Reads back", "Matched by
 key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
-maintainer's decisions of 2026-12-07). Those five bind the members added or
+maintainer's decisions of 2026-12-07); and "Undo", "Secrets" and "No side
+effects" (the maintainer's decision of 2026-12-11, whose scope "Whom the
+rule binds" states). The five of 2026-12-07 bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
 (`docs/proposals/README.md`, question 12). The clauses the release adds on
@@ -475,6 +477,12 @@ Design delta (2026-12-03) (e) measured.
   a paired read, of the capabilities the four reference archetypes compose,
   were brought under the rule by P7 of the released-members proposal,
   `docs/proposals/2026-12-05-unambiguous-members.md`.
+  *Added 2026-12-11*: "Undo", "Secrets" and "No side effects" bind every write
+  member of every capability `ManagedRouterDevice` composes, released ones
+  included, and the refusal of a removal while the object holds settings its
+  record does not report binds only the removals P2 to P14 of
+  `docs/proposals/2026-12-11-reversible-writes.md` add or change, as P1 of that
+  proposal states (the maintainer's decision of 2026-12-11).
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
@@ -595,6 +603,54 @@ Design delta (2026-12-03) (e) measured.
   ("Nothing derived"). The span tag states what is known of what the
   figure covers, `UNSTATED` where the source does not say
   (`ProbeState.figures_span`).
+- **Undo.** Each thing a capability manages has its own read, its own write, and its own way to take
+  it away again: a removal member, or writing the found value back through the same write. What a
+  test creates, a member or a stated value removes. `set(get())` restores every found state,
+  "nothing held" included: where "nothing held" is a state of its own, the read returns `None` for
+  it and the write accepts `None` to return to it (`FlowExport.get_flow_export` /
+  `set_flow_export(None)`). Where a restore would lose something, in this order: fix the record so
+  that the read carries it; if that is not possible, refuse the write before it starts
+  (`NatRules.set_uplink_translation`); state the loss on the member only where the device itself
+  imposes it, or where nothing is hidden. A member's way to take its effect away takes away
+  everything the write put inside the write's own object to make it work: a policy the write bound
+  for the object, a value it set beside the one the record holds. Such a leftover is never a setting
+  of its own. A setting something else on the device can depend on is not inside the object: it is a
+  thing of its own ("No side effects").
+- **Secrets.** A read returns a secret in the form the device gives it, as a `Secret` tagged
+  with its `SecretForm`: `CLEAR` (the secret itself), `DEVICE_STORED` (the device's own stored
+  text, valid for writing back to the device it was read from), or `UNREADABLE` (the read gives
+  no form a write can take). A family reads `DEVICE_STORED` only where its documented command
+  syntax has an input form for stored text (a keyword or a type marker); a stored or masked form
+  with no documented input form reads `UNREADABLE`. A write accepts the clear or the
+  device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
+  (`ValueError`). The secret stays out of `repr` and out of every error ("Error text"). A write
+  that would replace a held secret the read gives as `UNREADABLE` without the caller supplying
+  it is refused per value ("Undo").
+- **No side effects.**
+  1. A write changes only what its own read reports. It changes no other setting of the device
+     as a side effect, whether device-wide or not.
+  2. A setting that a write depends on is a thing of its own. It has its own read, its own
+     write, and its own way to take it away again: a removal member, or writing the found value
+     back where the setting only has values and cannot be absent.
+  3. A write whose prerequisite is not met is refused before it starts, naming the setting and
+     the member that writes it. The driver never sets the prerequisite itself.
+
+  Whether a setting is a thing of its own is decided by one test: can anything else on the
+  device depend on it? A setting inside the write's own object that nothing else uses is a
+  leftover, taken away by the member's removal or restoring write ("Undo"). A shared or
+  device-wide setting (a service switch, a profile active for the whole device, a mark other
+  rules rely on, a list other services read) is a thing of its own. The refusal of sentence 3 is
+  a per-value refusal (`NotSupportedError`), as `AaaClient.add_server` refuses an entry that
+  does not match the login accounting switch. Where the family has no cited form for the
+  setting's own write, the dependent write is refused while the prerequisite is not met, and the
+  setting's member is a `GAPS.md` entry for that family. A write that would send nothing, because
+  the device already holds exactly what it states, is not refused for an unmet prerequisite: the
+  found value of a dependent written back while its prerequisite is off sends no write.
+
+  A removal this proposal adds or changes (a removal member, or a write of `None` that removes an
+  object) is refused per value while the object holds settings neither the capability's reads nor
+  another member's read report, naming them: the removal could not be undone. An object a test
+  created through the contract never holds such settings.
 
 ## What the archetype reviewer asks
 
@@ -743,7 +799,8 @@ verdicts of `docs/proposals/README.md`.
 11. **Unambiguous members in the corpus.** Design question 12 applied to
     the reference implementations, with the driver-facing rules
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
-    "Ambiguous object", "Nothing picked" and "Named statistic". A driver
+    "Ambiguous object", "Nothing picked" and "Named statistic" (with "Undo",
+    "Secrets" and "No side effects" for the writes). A driver
     that fills a field with a figure of another meaning, reports a real
     state for a word it does not recognise, defaults a choice the contract
     made the caller's, picks where the contract leaves nothing to pick, or
