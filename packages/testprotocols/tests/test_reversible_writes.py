@@ -528,3 +528,126 @@ def test_p7_register_row() -> None:
     (row,) = [r for r in rows if r.startswith("| `OspfConfig.router_id`")]
     assert "`None` none configured (announced)" in row
     assert "chooses or publishes" not in row
+
+
+# --- P8: OperatorLogin per level, nothing configured, the AAA model, the remote-login lines ---
+
+
+def test_p8_signatures() -> None:
+    import typing
+
+    from testprotocols.models.router import RemoteLoginAuth, RemoteLoginLine
+    from testprotocols.operator_login import OperatorLogin as O
+
+    assert protocol_attrs(O) == {
+        "get_login_order",
+        "set_login_order",
+        "get_command_authorization",
+        "set_command_authorization",
+        "get_accounting",
+        "set_accounting",
+        "get_aaa_model_enabled",
+        "set_aaa_model_enabled",
+        "get_remote_login_auth",
+        "set_remote_login_auth",
+    }
+    for name in (
+        "get_command_authorization",
+        "set_command_authorization",
+        "get_accounting",
+        "set_accounting",
+    ):
+        level = inspect.signature(getattr(O, name)).parameters["level"]
+        assert level.kind is inspect.Parameter.KEYWORD_ONLY, name
+        assert level.default is inspect.Parameter.empty, name
+        assert str(level.annotation) == "int | None", name
+    for name in ("get_login_order", "set_login_order"):
+        assert "level" not in inspect.signature(getattr(O, name)).parameters
+    returns = {
+        "get_login_order": "list[LoginSource] | None",
+        "get_command_authorization": "list[LoginSource] | None",
+        "get_accounting": "list[str]",
+        "get_aaa_model_enabled": "bool | None",
+        "get_remote_login_auth": "list[RemoteLoginLine] | None",
+    }
+    for name, annotation in returns.items():
+        assert str(inspect.signature(getattr(O, name)).return_annotation) == annotation, name
+    assert str(inspect.signature(O.set_login_order).parameters["order"].annotation) == (
+        "list[LoginSource] | None"
+    )
+    assert str(inspect.signature(O.set_command_authorization).parameters["order"].annotation) == (
+        "list[LoginSource] | None"
+    )
+    assert str(inspect.signature(O.set_accounting).parameters["servers"].annotation) == (
+        "list[str]"
+    )
+    assert str(inspect.signature(O.set_aaa_model_enabled).parameters["enabled"].annotation) == (
+        "bool"
+    )
+    assert str(inspect.signature(O.set_remote_login_auth).parameters["modes"].annotation) == (
+        "dict[str, RemoteLoginAuth]"
+    )
+    hints = typing.get_type_hints(O.set_remote_login_auth)
+    assert hints["modes"] == dict[str, RemoteLoginAuth]
+    assert typing.get_type_hints(O.get_remote_login_auth)["return"] == (
+        list[RemoteLoginLine] | None
+    )
+
+
+def test_p8_enums() -> None:
+    import testprotocols.models as models
+    from testprotocols.models import router
+    from testprotocols.models.router import RemoteLoginAuth, RemoteLoginAuthKind, RemoteLoginLine
+    from testprotocols.operator_login import OperatorLogin as O
+
+    assert [(m.name, m.value) for m in RemoteLoginAuth] == [
+        ("LOGIN_ORDER", "login_order"),
+        ("PASSWORD", "password"),
+        ("NONE", "none"),
+        ("AS_HELD", "as_held"),
+    ]
+    assert [(m.name, m.value) for m in RemoteLoginAuthKind] == [
+        ("LOGIN_ORDER", "login_order"),
+        ("PASSWORD", "password"),
+        ("NONE", "none"),
+        ("UNKNOWN", "unknown"),
+    ]
+    assert _frozen(RemoteLoginLine)
+    assert _fields(RemoteLoginLine) == [("line", "str", M), ("auth", "RemoteLoginAuthKind", M)]
+    for name in ("RemoteLoginAuth", "RemoteLoginAuthKind", "RemoteLoginLine"):
+        assert getattr(models, name) is getattr(router, name)
+        assert name in models.__all__
+    for member in protocol_attrs(O):
+        sig = inspect.signature(getattr(O, member))
+        for param in sig.parameters.values():
+            assert "RemoteLoginAuthKind" not in str(param.annotation), member
+        assert "RemoteLoginAuth]" not in str(sig.return_annotation), member
+        assert not str(sig.return_annotation).endswith("RemoteLoginAuth"), member
+
+
+def test_p8_docstrings() -> None:
+    from testprotocols import operator_login
+    from testprotocols.operator_login import OperatorLogin as O
+
+    assert "top privilege level" not in _flat(
+        "packages/testprotocols/src/testprotocols/operator_login.py"
+    )
+    for read in (O.get_command_authorization, O.get_accounting):
+        assert "raises naming the levels" in _doc(read)
+    assert "naming the levels" in _doc(O)
+    orders = (O.set_login_order, O.set_command_authorization)
+    for write in orders:
+        assert "``[]`` stays a ``ValueError``" in _doc(write)
+    for member in (*orders, O.set_accounting):
+        assert "naming ``set_aaa_model_enabled``" in _doc(member)
+    remote = _doc(O.set_remote_login_auth)
+    assert "a held object left out is refused per value" in remote
+    assert "sends nothing for that line" in remote
+    login = _doc(O.set_login_order)
+    assert "naming ``AaaClient.set_server_order``" in login
+    assert "takes them away from that server" in login
+    assert "naming the lines and ``set_remote_login_auth``" in login
+    assert "audit flags" in _doc(O.set_accounting)
+    assert "documented default" in _doc(O.set_accounting)
+    assert "``None`` where the family has no such switch" in _doc(O.get_aaa_model_enabled)
+    assert operator_login.OperatorLogin is O

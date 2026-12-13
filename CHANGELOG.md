@@ -1129,6 +1129,17 @@ their tags and PR history.
   a request is refused per value whatever *roles* say, and other *roles* on a held host and port
   edit that entry (released: no key stated). Migration: pair and refuse by that key. no
   proposal; design `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.operator_login:OperatorLogin.get_login_order`,
+  `get_command_authorization`, `get_accounting`, `set_command_authorization`, `set_accounting`,
+  `get_aaa_model_enabled`, `set_aaa_model_enabled`, `get_remote_login_auth`,
+  `set_remote_login_auth` — `OperatorLogin` is unreleased: its unreleased *Added* row is amended
+  in place, and no released symbol changes. The two order reads return `list[LoginSource] | None`
+  (`None` for "nothing configured"); the four per-level members take a required keyword-only
+  `level: int | None`; the four members `get_aaa_model_enabled`, `set_aaa_model_enabled`,
+  `get_remote_login_auth` and `set_remote_login_auth` are new mandatory members. Migration:
+  implement them, or stub each as `raise NotSupportedError("<what the family lacks>")`, the AAA
+  model read returning `None` where the family has no such switch.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P8; PR #124.
 - **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
   `str | Secret` (a plain `str` stays the clear secret); an `UNREADABLE` secret is malformed
   (`ValueError`), and a family with no input form for stored text refuses `DEVICE_STORED` per
@@ -1558,10 +1569,28 @@ their tags and PR history.
   order implies. The order applies to operators of every privilege level the family authorises
   separately; the member sets where commands are authorised, never which level, class or
   profile an operator holds. The accounting servers account the commands of every privilege
-  level the family accounts separately, and where the device holds different orders for
-  different levels, written by other means, each read reports that of the top privilege level.
-  Design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11; PRs #66, #115.
+  level the family accounts separately. The per-level members take a required keyword-only
+  `level` (`int | None`, no default; `None` states every level and is the only value on a family
+  without levels), and a read with `level=None` where the levels hold different orders raises
+  naming the levels, no longer reporting that of the top privilege level. `None` is the order of
+  "nothing configured" where that is a state of its own (`get_login_order` and
+  `get_command_authorization` return `list[LoginSource] | None`, and the order writes take
+  `None` to return to it; `[]` stays a `ValueError`). Four members are added:
+  `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch, `None`
+  where the family has none; the three order writes no longer switch it on and are refused per
+  value while it is off), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
+  remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
+  the lines and is refused per value while a line does not use the login order). The login
+  order's server flags and switch are written for the servers it names and taken away from a
+  server it leaves out, and `set_login_order` is refused per value while the server order
+  (`AaaClient.set_server_order`) does not hold its servers in the order given. Three types are
+  added in `testprotocols.models.router`, exported from `testprotocols.models`:
+  `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `NONE`, `AS_HELD`),
+  `RemoteLoginAuthKind`, the result enum (the same three and `UNKNOWN`), and `RemoteLoginLine`
+  (`line`, `auth`), frozen. Design
+  `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11,
+  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #115, #124.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the

@@ -391,3 +391,29 @@ class DslLineState:
     upstream_kbps: int | None
     snr_margin_down_db: float | None
     snr_margin_up_db: float | None
+
+
+class RemoteLoginAuth(StrEnum):
+    """How a remote-login line is to authenticate: the request enum."""
+
+    LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
+    PASSWORD = "password"  # by a password of the line's own
+    NONE = "none"  # no authentication
+    AS_HELD = "as_held"  # keep the mode the line holds, whatever it is
+
+
+class RemoteLoginAuthKind(StrEnum):
+    """How a remote-login line authenticates, as read: the result enum."""
+
+    LOGIN_ORDER = "login_order"
+    PASSWORD = "password"
+    NONE = "none"
+    UNKNOWN = "unknown"  # a mode word the driver does not recognise
+
+
+@dataclass(frozen=True)
+class RemoteLoginLine:
+    """One remote-login line's authentication mode, as OperatorLogin reads it."""
+
+    line: str  # the device's own name of the line, line range or line class; the key
+    auth: RemoteLoginAuthKind

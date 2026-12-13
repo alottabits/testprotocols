@@ -105,6 +105,10 @@ def test_operator_login_members() -> None:
         "set_command_authorization",
         "get_accounting",
         "set_accounting",
+        "get_aaa_model_enabled",
+        "set_aaa_model_enabled",
+        "get_remote_login_auth",
+        "set_remote_login_auth",
     }
 
 
@@ -460,7 +464,7 @@ def test_local_accounts_is_the_one_local_only_order() -> None:
     assert "``[LOCAL_ACCOUNTS]``" in _doc(OperatorLogin.get_command_authorization)
     for write in (OperatorLogin.set_login_order, OperatorLogin.set_command_authorization):
         doc = _doc(write)
-        assert "An empty *order* is invalid: ``ValueError`` before any device I/O" in doc
+        assert "``[]`` stays a ``ValueError`` before any device I/O" in doc
         assert "``[LOCAL_ACCOUNTS]``" in doc
 
 

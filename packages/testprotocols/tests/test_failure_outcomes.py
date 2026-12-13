@@ -43,6 +43,8 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("operator_login", "OperatorLogin", "set_login_order"),
     ("operator_login", "OperatorLogin", "set_command_authorization"),
     ("operator_login", "OperatorLogin", "set_accounting"),
+    ("operator_login", "OperatorLogin", "set_aaa_model_enabled"),
+    ("operator_login", "OperatorLogin", "set_remote_login_auth"),
     ("aaa_client", "AaaClient", "add_server"),
     ("aaa_client", "AaaClient", "update_server"),
     ("aaa_client", "AaaClient", "set_server_order"),

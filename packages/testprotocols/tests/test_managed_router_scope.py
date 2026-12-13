@@ -860,8 +860,10 @@ def test_p11_operator_login_sentences() -> None:
     assert "every privilege level the family accounts separately" in _doc(O.set_accounting)
     for read in (O.get_command_authorization, O.get_accounting):
         doc = _doc(read)
-        assert "the read reports that of the top privilege level" in doc
-        assert "written by other means" in doc
+        assert "the read reports that of the top privilege level" not in doc
+        assert "written by other means" not in doc
+        assert "raises naming the levels" in doc
+    assert "top privilege level" not in _doc(O)
     assert protocol_attrs(O) == {
         "get_login_order",
         "set_login_order",
@@ -869,6 +871,10 @@ def test_p11_operator_login_sentences() -> None:
         "set_command_authorization",
         "get_accounting",
         "set_accounting",
+        "get_aaa_model_enabled",
+        "set_aaa_model_enabled",
+        "get_remote_login_auth",
+        "set_remote_login_auth",
     }
 
 
