@@ -291,7 +291,10 @@ next_hop)` with `add_static_route` (idempotent by name) /
 stays on `Router.get_routing_table`). Composed on **both** WAN-edge
 archetypes; `Router` remains read-only per the 2026-06-12 split.
 Cross-vendor: all five reviewed families store static routes as individual
-objects, so the contract is per-entry CRUD, not list-replace.
+objects, so the contract is per-entry CRUD, not list-replace. (From 0.14.0
+the record is one entry per next hop, keyed by `(vrf, destination_cidr,
+gateway, interface)`, and the name form of `remove_static_route` is
+deprecated: `docs/architecture/static-routes-protocol-design.md`, 2026-12-13.)
 
 ### `bgp: Bgp` (added 2026-06-12)
 Whole-replace BGP configuration — `BgpConfig(enabled, as_number,
@@ -304,6 +307,9 @@ per-method: the configuration write and its paired read are universal,
 the operational reads are not — a product without a published BGP state
 read raises unsupported-capability there, and one without per-network
 advertise control does the same for a non-empty `advertised_networks`.
+(From 0.14.0 no process reads and writes `None`, `enabled=False` is a held,
+switched-off process, and the router IDs have members of their own:
+`docs/architecture/bgp-protocol-design.md`, 2026-12-13.)
 
 ## Cross-vendor neutrality
 

@@ -199,3 +199,64 @@ that fills `admin_stopped` fills the basis; from the reference corpus the operat
 on 1 family, the device configuration on 4 (on 2 of them the neighbour's shutdown setting in the
 configuration read is a device check, and `admin_stopped` and its basis read `None` there until
 it is recorded) and the controller configuration on 2, and the others read `None`.
+
+**2026-12-13 — no process is `None`; `enabled=False` held and switched off; the router IDs.**
+The reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`, P7; its
+`feat!:` PR) changes the models and the protocol above, which stand as first written.
+`get_bgp_config()` returns `BgpConfig | None`: `None` where the device holds no process, on
+every family that implements it; `set_bgp_config(None)` removes the process and sends nothing
+where none is held. That return is a stated departure, the maintainer's decision of 2026-12-11
+(`docs/architecture/precise-types-design.md`): the opt-in selector's legacy form could not tell
+"absent" from "switched off". `enabled=False` means one thing on every family: the process is
+held and switched off; a family that cannot hold a switched-off process refuses it per value,
+naming `set_bgp_config(None)` as the removal. The removal is refused per value while the
+process holds a setting no read reports, naming it. Four members are added: `get_bgp_router_id`
+(the router ID BGP runs with), `get_configured_bgp_router_id` and
+`set_configured_bgp_router_id` (the router ID configured for BGP, `None` none configured), and
+`get_device_router_id` (the router ID configured device-wide); a family whose cited pages do
+not show the setting or the output refuses the member. On the SD-WAN appliance and switch
+families that compose `Bgp`, `get_device_router_id` is refused this cycle, and the configured
+BGP router ID pair is refused on the 5 appliance families and on 3 of the 5 switch families
+(`GAPS.md`, 2026-12-13).
+
+The shared families were graded before the `feat!:` PR, as the proposal requires: what
+`enabled=False` does on each, whether an off form is on a page of the family's own operating
+system, and what `None` sends. The proposal's record ("Record — shared families graded for
+`enabled=False`", 2026-12-12) holds the result by family set. For `Bgp`:
+
+| Set | Families | Hold a switched-off process | Refuse `enabled=False` (of which accepted only with AS 0) | `None` by the form sent today | by a newly cited form | by the never-configured state | `None` refused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| switch | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 |
+| SD-WAN appliance | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 |
+
+On the switch set, 4 decisions agree with the driver's present form and 1 follows the
+documentation where the driver differs; on the appliance set, 2 agree, 2 follow the
+documentation where the driver differs, and 1 rests on an absence established over the
+family's full reference. Every held off state carries a device check (the page does not print
+how the read shows it, or does not say that the configuration is kept, or is of another release
+of the family's operating system). On 2 appliance families a write that changes the AS of a held
+process is refused per value: on 1 the AS is a setting shared beyond the managed object, on 1
+the documentation prints a remove-then-configure procedure for an AS change (a device check may
+relax it).
+
+Some families hold BGP as an object that always exists (a singleton with only a read and a
+write). For those, the maintainer ruled on 2026-12-12, and the rules bind every `Bgp` and `Ospf`
+family whose object cannot be created or deleted:
+
+- (a) where the never-configured state is on a page, it is the `None` state: the read returns
+  `None` exactly for it, and `set_bgp_config(None)` writes it;
+- (b) where it is on no page, `None` is refused per value, the read never returns `None`, and
+  the driver's docstring states the gap with the page or device check that closes it;
+- (c) the read returns `None` only when the record's fields are empty, no scalar outside the
+  record is held at a value other than its documented default, and no table outside the record
+  holds an entry; otherwise it returns a record, and `None` is refused per value naming the
+  field or table; scalars with no documented default are listed in the driver's `lossy:` note;
+- (d) a setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is read, never written, and a write that would change it is refused
+  per value naming the effect;
+- (e) where the off state cannot hold a field (the switch is that field itself), `enabled=False`
+  is accepted only with the field at its off value and refused per value otherwise, and a state
+  read that way is written back unchanged.
+
+`set(get())` over a held state equal to the request compares first and sends nothing, also on a
+family that refuses the value per value.

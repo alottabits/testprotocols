@@ -28,6 +28,8 @@ taxonomies, `mypy --strict` clean.
 
 ## Model (`models/sdwan_appliance.py`)
 
+*The shape of 0.13.0; from 0.14.0 one record per next hop, removed by its key: the 2026-12-13 delta below.*
+
 ```python
 @dataclass
 class StaticRoute:
@@ -57,6 +59,8 @@ Decisions recorded:
   families store static routes as individual objects.
 
 ## Protocol (`static_routes.py`)
+
+*The shape of 0.13.0; from 0.14.0 one record per next hop, removed by its key: the 2026-12-13 delta below.*
 
 ```python
 @runtime_checkable
@@ -163,3 +167,29 @@ of that name is sent and removes every route held under it, and routes of other 
 unaffected. A route the device holds with several next hops, or with a next hop that is not an
 address, is such a case in every family: `StaticRoute.next_hop` states one address, so the read
 raises naming the route, and the route can still be removed by its name (`GAPS.md`, 2026-12-09).
+
+**2026-12-13 — one record per next hop; the name a label.** The reversible-writes proposal
+(`docs/proposals/2026-12-11-reversible-writes.md`, P2; its `feat!:` PR) supersedes "the name is
+the handle" of the model and protocol above and the name rules of the 2026-12-04, 2026-12-05 and
+2026-12-09 deltas; the passages stand as written for the record of 0.13.0. A `StaticRoute` is one
+entry: one destination and one next hop, an address (`gateway`), an interface (`interface`) or
+both, at least one given. The record is keyword-only; `next_hop` is renamed `gateway`;
+`interface` and `distance` are added (`distance` the administrative distance configured on the
+entry, in the family's own scale, `None` none configured); `name` is a label, `None` where the
+entry holds none, and the prefix-as-name rule goes. An entry is identified by `(vrf,
+destination_cidr, gateway, interface)`: on a family that holds one entry per next hop it is that
+entry's key, on a family whose route object holds a list of next hops it is the next hop's key
+within the route. The raises for two routes under one `(vrf, name)` and for several next hops go:
+every next hop the device holds is one record. `add_static_route` creates the entry or updates
+its `name`, `probe` and `distance` in place; changing a next hop is a removal and an add.
+`remove_static_route` gains the key form (`destination_cidr`, `gateway`, `interface`, `vrf`); the
+name form is deprecated (`DEPRECATIONS.md`), selects the entry whose label is *name*, and refuses
+per value where two or more answer. The record breaks in 0.14.0 with no deprecation period, a
+stated departure, the maintainer's decision of 2026-12-11
+(`docs/architecture/precise-types-design.md`): two identities for one route cannot coexist, and a
+re-add by name would silently add a path. Counts, from the reference corpus: on the managed router
+several next hops are statable on 8 of 8 router families, the distance on 8 of 8 and the interface
+next hop on 6 of 8 (on the other 2 such an entry is still refused on read until a page shows its
+form, `GAPS.md`, 2026-12-09); on the SD-WAN appliance and switch families the new identity and the
+key form are implemented in full, `distance` and the interface next hop where cited or carried by
+the driver's parse, and the rest is listed for their archetype's pass (`GAPS.md`, 2026-12-13).

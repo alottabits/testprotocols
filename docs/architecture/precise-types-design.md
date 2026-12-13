@@ -133,6 +133,28 @@ not coexist with one meaning. The changes are recorded in the 2026-12-09 deltas 
 `managed-router-protocol-design.md`, and in their *Breaking for driver authors* rows of
 `CHANGELOG.md`.
 
+*Added 2026-12-11.* Four more released forms change in this release without a deprecation
+period, each a maintainer departure of 2026-12-11 from the rule on released defaults and the
+deprecation period, outside the no-period exception as the two above are (proposal
+`docs/proposals/2026-12-11-reversible-writes.md`, "Release and migration", *Recorded
+departures*; its `feat!:` PR):
+
+1. **`StaticRoute` breaks** (P2): the record is keyword-only, `next_hop` is renamed `gateway`,
+   `interface` and `distance` are added and the name becomes a label, because two identities for
+   one route cannot coexist and a re-add by name would silently add a path.
+2. **`get_bgp_config()` and `get_ospf_config()` return `None` for no process** (P7), with no
+   opt-in selector period, because the selector's legacy form cannot tell "absent" from "switched
+   off", so a caller writing its legacy read back would keep creating a switched-off process.
+3. **`RedundancyGroup` gains three required keyword-only fields** (P4), `secondary_virtual_ips`,
+   `priority` and `preempt`, because a released hand-built record would otherwise take held
+   settings away silently through defaults, so every released construction fails loudly with a
+   `TypeError` instead.
+4. **`""` on a `RoutedInterface` write removes the held primary address** (P3), because `""`
+   already means "no address" on a read, so the write becomes its mirror.
+
+Each has its *Breaking for driver authors* or *Consumer action* row in `CHANGELOG.md`, and the
+first is recorded in the static-routes design's delta of 2026-12-13.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of
@@ -306,6 +328,23 @@ leaves the read raising; a device level with no documented neutral level reads
 a closed remaining case, as `UplinkTranslationState.OTHER` is: the gateway states that the host
 is on a medium outside the list it can name, apart from `UNKNOWN` (a word the driver does not
 recognise) and from `LanHost.attachment` `None` (the gateway does not state the medium).
+
+*Added 2026-12-11* (proposal `docs/proposals/2026-12-11-reversible-writes.md`, P8 and P10; its
+`feat!:` PR). One exception to rule 2, by the maintainer's decision of 2026-12-11: `SecretForm`
+(`CLEAR`, `DEVICE_STORED`, `UNREADABLE`) is one enum for the read and the write, carried in the one
+record `Secret`, although `UNREADABLE` is a member only a device reports. The reason: one `Secret`
+type lets a value that was read be written back unchanged, which the "Undo" rule
+(`docs/archetypes/README.md`) rests on; two types would make every restore convert. The write
+rejects `UNREADABLE` with `ValueError`, before any write. A further instance of rule 2 as written:
+the remote-login modes of `OperatorLogin` are two enums, the request enum `RemoteLoginAuth`
+(`LOGIN_ORDER`, `PASSWORD`, `NONE`, and `AS_HELD`, an explicit choice to keep a line's mode as held,
+not a cannot-tell member) and the result enum `RemoteLoginAuthKind` (the same three and `UNKNOWN`,
+a mode word the driver does not recognise); a read written back maps each result member to the
+request member of the same name and `UNKNOWN` to `AS_HELD`, a transition for `testoperations`
+(rule C6). `WanMode` breaks rule 2 as `StpMode` does: it is the request and the result enum of
+`WanConnection`, and its `UNKNOWN` is carried on a write; it is recorded for a split into a request
+enum and a result enum (`GAPS.md`, 2026-12-13), and the proposal no longer cites it as a
+precedent.
 
 ## Deprecation shapes
 

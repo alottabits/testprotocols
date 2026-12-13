@@ -850,3 +850,64 @@ def test_p14_docstrings() -> None:
     assert "``set_one_to_one_uplink_enabled``" in _doc(NatRules.set_one_to_one_rules)
     for name in ("get_nat_interface_marks", "get_one_to_one_uplink_states"):
         assert 'never reads ``None`` for "not read"' in _doc(getattr(NatRules, name)), name
+
+
+# --- Records: the landing manifest places the new members (Release and migration) ---
+
+_DPMUC = "documented per-method unsupported case"
+
+# (capability, member, item, placement), one entry per member of the proposal's placement
+# table; P13's row is added with its own item.
+_MANIFEST_PLACEMENTS: list[tuple[str, str, str, str]] = [
+    ("StaticRoutes", "remove_static_route", "P2", "core"),
+    ("RoutedInterfaces", "remove_interface", "P3", _DPMUC),
+    ("RoutedInterfaces", "list_interface_services", "P3", _DPMUC),
+    ("RoutedInterfaces", "set_interface_service_enabled", "P3", _DPMUC),
+    ("GatewayRedundancy", "remove_group", "P4", _DPMUC),
+    ("FirewallZones", "remove_forwarding", "P5", "core"),
+    ("FirewallZones", "get_zone_firewall_enabled", "P5", _DPMUC),
+    ("FirewallZones", "set_zone_firewall_enabled", "P5", _DPMUC),
+    ("InterfaceDhcp", "get_dhcp_service_enabled", "P6", _DPMUC),
+    ("InterfaceDhcp", "set_dhcp_service_enabled", "P6", _DPMUC),
+    ("Bgp", "get_bgp_router_id", "P7", "core"),
+    ("Bgp", "get_configured_bgp_router_id", "P7", "core"),
+    ("Bgp", "set_configured_bgp_router_id", "P7", "core"),
+    ("Bgp", "get_device_router_id", "P7", _DPMUC),
+    ("Ospf", "get_ospf_router_id", "P7", "core"),
+    ("OperatorLogin", "get_aaa_model_enabled", "P8", _DPMUC),
+    ("OperatorLogin", "set_aaa_model_enabled", "P8", _DPMUC),
+    ("OperatorLogin", "get_remote_login_auth", "P8", _DPMUC),
+    ("OperatorLogin", "set_remote_login_auth", "P8", _DPMUC),
+    ("AaaClient", "get_server_order", "P10", _DPMUC),
+    ("AaaClient", "set_server_order", "P10", _DPMUC),
+    ("DeviceLifecycle", "remove_image", "P11", _DPMUC),
+    ("NatRules", "get_nat_interface_marks", "P14", _DPMUC),
+    ("NatRules", "set_nat_interface_marks", "P14", _DPMUC),
+    ("NatRules", "get_one_to_one_uplink_states", "P14", _DPMUC),
+    ("NatRules", "set_one_to_one_uplink_enabled", "P14", _DPMUC),
+]
+
+
+def _manifest_rows() -> list[list[str]]:
+    text = (_ROOT / "docs/architecture/managed-router-protocol-design.md").read_text()
+    start = text.index("## 12. Landing manifest")
+    section = text[start : text.index("\n## ", start + 4)]
+    rows: list[list[str]] = []
+    for line in section.splitlines():
+        if re.match(r"\| M\d+ \|", line):
+            rows.append([cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]])
+    return rows
+
+
+@pytest.mark.parametrize(("cls", "member", "item", "placement"), _MANIFEST_PLACEMENTS)
+def test_manifest_places_the_new_members(cls: str, member: str, item: str, placement: str) -> None:
+    # columns: Id, Kind, Symbol, Mechanism, Placement, Breaking, Outcome
+    rows = [
+        row
+        for row in _manifest_rows()
+        if f"testprotocols:{cls}." in row[2]
+        and re.search(rf"\b{member}\b", row[2])
+        and re.search(rf"proposal 2026-12-11 {item}\b", row[6])
+    ]
+    assert len(rows) == 1, (cls, member, [row[0] for row in rows])
+    assert rows[0][4].startswith(placement), (rows[0][0], rows[0][4])

@@ -3971,3 +3971,179 @@ No finding.
 - N1: the header still reads `Round | 2`. This revision answers the round-2 review, so this is round 3. Setting the field to 3 keeps the record exact.
 - N2: the PR body says "3 new enums, 4 defaulted fields". The document now has four enums (`:2955`, with `RemoteLoginAuthKind`), three required keyword-only fields and one defaulted field. The PR body is not the record, so this only misleads a reader of the PR page.
 - N3 (P8): the "Choices made by the author" bullet "The login-order read without a level raises naming the levels where they differ" (`:3122`) predates round-2 C7. `get_login_order` takes no level, and `level` now has no default. The raise belongs to `get_command_authorization(level=None)` and `get_accounting(level=None)` (`:1611`–`:1613`). Rewording the bullet would match the item.
+
+## Review response (testprotocols review team, 2026-12-11)
+
+Status refresh after the final round (round 3, the last the cap allows). This is not a further round. Scope: the answers to the round-3 conditions, the Outcome, and the item text revised to meet them. The round-3 notes are not conditions and are not re-checked.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Carried from round 3. C1 binds the `feat!:` PR. |
+| P2 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P3 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P4 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P5 | accept with conditions | yes | Round-3 C2 met: the read raises where more than one held profile holds the zone pairs, so a found `True` can be written back. C1 only. |
+| P6 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P7 | accept with conditions | yes | Carried from round 3. The grading of the shared families stays a precondition of the `feat!:` PR. C1 only. |
+| P8 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P9 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P10 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P11 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P12 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P14 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P13 | accept with conditions | yes | Carried from round 3. C1 only. |
+
+### Final-round conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 (P1–P14) | carried: it binds the `feat!:` PR, and the document says so | `pr-head/docs/proposals/2026-12-11-reversible-writes.md:2803`–`:2809`, `:2810`–`:2843`, `:3293`, Outcome `:3307`–`:3320` |
+| C2 (P5) | met | `:1063`–`:1065` (the read raises naming the profiles "whatever is activated", and reports `True` only where exactly one held profile holds the zone pairs); *Affected* `:1112`–`:1115`; "Choices made by the author" `:3116`–`:3122`; response table `:3294` |
+| C3 (P1–P14) | met | Outcome `:3300`–`:3320`: each of the 14 items is `accepted with conditions`, dated 2026-12-11, and the binding column keeps C1 for every row and adds round-3 C2 for P5. The header Status (`:8`) and the PR body agree. |
+
+### What changed since the final-round review
+
+- **Scope of the revision.** Lines before P5's *The switch per address family* paragraph keep the line numbers the round-3 review cited (for example `:1060` and `:382`). Every later reference moves by a uniform +4 or +5 lines (`:2727`→`:2731`, `:2816`→`:2820`, `:3122`→`:3127`). That shift is exactly the added P5 sentences and the reworded "Choices" bullet. So the revision touches only the text that the round-3 conditions and notes asked for.
+- **No new design.** P5's change narrows when `get_zone_firewall_enabled` reports a value on the one family with the profile switch. It adds a per-value raise ("Ambiguous object") that round-3 C2 asked for word for word. The revision adds no member, changes no signature, and adds no placement. The placement table (`:2820`–`:2843`) still has 27 new members: 7 core and 20 documented per-method unsupported cases. The `GAPS.md` bullet for P5 (`:2755`–`:2758`) already covered "more than one" held profile and needs no change.
+- **Outcome against the final-round table.** All 14 items, in the document's order (P14 before P13), carry the round-3 decision `accept with conditions`. None is upgraded.
+- **Neutrality.** The revised lines (`:1063`–`:1065`, `:1112`–`:1115`, `:3116`–`:3122`, `:3285`–`:3320`) name families by count only. Vendor names stay inside the Neutrality evidence blocks.
+- **Round-3 notes.** N1 (the header reads round 3, `:7`), N2 (the PR body counts four enums, three required keyword-only fields and one defaulted field) and N3 (the bullet now names `get_command_authorization(level=None)` and `get_accounting(level=None)`, `:3127`–`:3129`) are answered. Notes bind nothing.
+
+### Conditions
+
+- C1 [was C1] (P1–P14): carried. It can only be met by the `feat!:` PR, as the document states (`:2803`–`:2843`):
+  - update the "12. Landing manifest" rows of `docs/architecture/managed-router-protocol-design.md` with exactly the placements of the table at `:2820`;
+  - record every documented per-method unsupported case in `GAPS.md`, on each family that refuses it;
+  - before that PR merges, every router reference driver implements or refuses each new and changed member with its source, and the switch, appliance and CPE gateway drivers do the same for the shared members;
+  - those implementations have the plugin driver shape and acknowledge every call. They check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write (`docs/archetypes/README.md`, "The reference corpus");
+  - the departures and the `SecretForm` exception are recorded in `precise-types-design.md`, and the shared switch and appliance families are graded before that PR is reviewed (`:2795`–`:2802`), as the Outcome rows state.
+
+### Notes
+
+- N1 (P5): on the profile family, a device where more than one held profile holds the zone pairs now reads as "Ambiguous object". Even so, `set_zone_firewall_enabled(False)` is still accepted there (`:1066`), and `True` is then refused. The test was told, because the read raised before the write, so this does not break the rule that a reported value can be written back. It does leave a write whose prior state the contract cannot report. A later revision could refuse `False` per value where the read raises, naming the profiles (the second option of round-2 C2). This binds nothing.
+
+---
+
+## Record — shared families graded for `enabled=False` (2026-12-12)
+
+The precondition of the `feat!:` PR ("Release and migration", *Precondition of the `feat!:` PR*,
+the maintainer's decision of 2026-12-11): the 10 switch and appliance families that compose `Bgp`
+(5 switch, 5 appliance) and the 7 switch families that compose `Ospf` were graded on what
+`enabled=False` does today on each, whether an off form is on a page of the family's own
+operating system, and what the removal (`None`) sends and whether that form is on such a page.
+The drivers were read as claims and the decision follows the documentation where the two differ.
+Families are named here by count only. Recorded on 2026-12-12, after the maintainer's rulings of
+that date (below), and before the `feat!:` PR is reviewed; the dated deltas of
+`docs/architecture/bgp-protocol-design.md` and `docs/architecture/l3-switch-protocol-design.md`
+(2026-12-13) restate it per archetype.
+
+### Per-set summary
+
+| set | families | hold an off state | refuse `enabled=False` (of which accepted only with AS 0) | remove on `None` by today's form | by a newly cited form | by the never-configured state | refuse `None` | refuse the capability whole |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| switch `Bgp` | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 | 0 |
+| appliance `Bgp` | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 | 0 |
+| switch `Ospf` | 7 | 5 | 1 (0) | 1 | 3 | 1 | 1 | 1 |
+
+What each decision rests on, one value per cell: the family's page re-read and agreeing with the
+driver's present form; re-read and disagreeing, the decision following the page; the driver's
+citation only; no source named; or an absence established over the family's full reference.
+
+| set | re-read, agrees | re-read, disagrees | driver's citation only | no source named | absence established |
+| --- | --- | --- | --- | --- | --- |
+| switch `Bgp` (5) | 4 | 1 | 0 | 0 | 0 |
+| appliance `Bgp` (5) | 2 | 2 | 0 | 0 | 1 |
+| switch `Ospf` (7) | 4 | 1 | 0 | 0 | 2 |
+
+- 9 cells hold an off state: 3 on a mode-level shutdown statement of a command line (in 2 of
+  them the driver removes the process on `enabled=False` today, so the write changes), 2 on a
+  flag of the instance object of a REST interface, 2 on an enabled flag of an object that always
+  exists, and 2 on a protocol-level disable statement (where the read also recognises a generic
+  deactivation of the protocol). All 9 carry a device check: the page does not print how the read
+  shows the off state, or does not say that the configuration is kept, or is of another release
+  or platform of the family's operating system (5 of the 9).
+- 7 cells refuse `enabled=False`: 2 accept it only with AS 0, the documented disabling value, so
+  the device holds a switched-off process only without its AS (counted as refusals); 4 because
+  the family's reference shows no process switch, over full command chapters, a full schema or a
+  full field list (one of them on another release); 1 because the page names the field but not
+  its effect, and the driver's write may not apply.
+- Of the 6 removals by a newly cited form, 2 replace the form the driver sends on `enabled=False`
+  today (in 1 the page's form differs literally), 2 are forms the driver sends today only on a
+  protocol-version change, and 2 are forms the driver never sends, 1 of them offered only together
+  with a reverse path (the object's creation and its association) that is not built today. The 3
+  removals by today's form rest wholly on a re-read page.
+- The 4 removals by the never-configured state write an object that always exists back to that
+  state, by the maintainer's rulings; in all 4, emptying a list or table through the interface is
+  printed on no page (a device check). Each is refused per value, naming the field or table, while
+  a field outside the record is held at a value other than its documented default or a table
+  outside the record holds an entry; only scalars with no documented default are listed as lossy.
+  In 1 of the 4 the removal never writes a field the device shares beyond the managed object, and
+  the `None` read ignores that field.
+- The 3 refusals of `None` sit on 3 families, none in two sets: 2 because the never-configured
+  state of an object that always exists is on no page (the read never returns `None`, a stated gap
+  of the family), and 1 because no operation removes the section and the pages describe an omitted
+  part as following an inherited profile. 1 of the 3 families can neither switch the process off
+  nor remove it.
+- A write that changes the AS of a held process is refused per value in 2 appliance `Bgp` cells,
+  neither changing a count above: in 1 the page states that the AS is shared beyond the managed
+  object and that changing it disrupts other devices and tunnels; in 1 the documentation prints a
+  remove-then-configure procedure for an AS change in another configuration workflow of the same
+  product, applied to the driver's object by the implementation's controller under the
+  maintainer's principle below, and a device check may relax it.
+- 13 differences between a driver and the current documentation stand, each fixed by the driver
+  task that owns the family.
+
+### The maintainer's rulings of 2026-12-12, as rules
+
+Given on the grading, they bind every `Bgp` and `Ospf` cell whose object cannot be created or
+deleted (an object that always exists, with only a read and a write), and the drivers that
+implement them.
+
+- **M1.** Where the disabling value of an always-present object is its documented default, its
+  never-configured state is the `None` state: the read returns `None` exactly for it, and
+  `set(None)` writes it.
+- **M2.** For an always-present object in general: (1) where the never-configured state is on a
+  page, it is the `None` state, and parts of the write no page shows (emptying a table) are sent
+  with a device check; (2) where it is on no page, there is no guess: `set(None)` is refused per
+  value, the read never returns `None`, and the family's docstring states the gap, naming the
+  page or device check that closes it.
+- **M3.** Where the only off state carries AS 0, a record with AS 0 and held neighbour or network
+  tables reads as a disabled record, never `None`; `enabled=False` is accepted with AS 0 (so a
+  read value can be written back) and refused per value with any other AS.
+- **M4.** Where a family has two documented markers for a switched-off protocol (a disable
+  statement and a generic deactivation), the write uses the one its pages show for that protocol,
+  and the read recognises both on every protocol; the configuration read keeps the lines that
+  carry them.
+- **M5.** Where a routing object takes effect only through its association with a service
+  context, the read reports that association (a detached object is not reported as running);
+  `enabled=False` stays refused until a page or device check shows what detaching does; `None`
+  (the association removed, then the object) is offered only together with the reverse path, the
+  object's creation and its association.
+- **M6.** An `enabled=False` write on an always-present object sends the held record fields with
+  the flag, so it does not depend on the interface keeping fields it is not sent; a device check
+  confirms they are still held.
+- **M7.** Where the never-configured state is only an inference (no empty configuration printed,
+  table emptiness inferred from entry keys, a required field with no default), M2(2) applies, not
+  M2(1).
+- **M8.** The removal is refused per value while the process holds a setting no read reports,
+  naming it (P7): the read returns `None` only when the record's fields are empty and no field
+  outside the record is held at a value other than its documented default; `set(None)` is refused
+  per value naming such a field; a field whose default is on no page cannot be judged and is listed
+  in the family's `lossy:` note; the BGP router ID is read and written by its own members and is
+  not such a field. No record changes; timers and authentication stay candidates for a later cycle.
+- **M9.** A table of the object that the record does not carry blocks `None` whenever it holds any
+  entry: the read returns a record and `set(None)` is refused per value naming the table; "no
+  entry" is checked directly, with no documented default needed; only scalar fields without a
+  documented default stay `lossy:`. An interface placed in an area is a record field and blocks
+  `None` too.
+- **M10.** A setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is never written by this capability: `set(None)` leaves it, the `None`
+  read ignores it, a write whose value differs from the held one is refused per value naming the
+  effect, a write whose value equals it is sent without it, and the driver's docstring states that
+  the capability reads the setting and does not change it.
+- **M11.** A principle: the reference drivers were written from a reading of the documentation
+  then at hand; where the current documentation counters that reading, the driver is aligned with
+  the current documentation, the difference recorded and what the page does not settle left as a
+  device check.
+- With them, a rule accepted the same day: `set(get())` over a held state equal to the request
+  compares first and sends nothing, also on a family that refuses the value per value.

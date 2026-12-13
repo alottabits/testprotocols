@@ -105,7 +105,9 @@ crypto parameters (deferred), path steering (`sdwan_policy_manager`), and
 third-party/non-overlay tunnels (deferred).
 
 Whole-config replace was chosen over per-facet setters because role and hubs
-are semantically coupled (hubs are only meaningful for a spoke) and the
+are semantically coupled (a spoke's hubs on every family; under another role, the entries
+for other hubs a device in that role holds, where the family holds them: the 2026-12-13
+delta) and the
 management planes expose participation as one object; "toggle default route
 into overlay" = get → modify hub entry → set.
 
@@ -240,3 +242,24 @@ does not state is under "Ambiguous object" (`GAPS.md`, 2026-12-07). Where the ex
 of the steering list `SdwanPolicyManager.set_uplink_selection` writes, the two members tell them
 apart by a mark the driver writes and refuse a write whose position relative to the other's rules
 the request does not determine.
+
+**2026-12-13 — hubs under a non-spoke role; turning a subnet off.** The reversible-writes
+proposal (`docs/proposals/2026-12-11-reversible-writes.md`, P9, the maintainer's decision of
+2026-12-11 on hubs; its `feat!:` PR) supersedes the released sentence "`hubs` is only
+meaningful for `VpnRole.SPOKE`" of `SiteToSiteVpnConfig` and the protocol paragraph's "hubs are
+only meaningful for a spoke", which is corrected in place; the rest stands as written. `hubs` lists the hubs the device holds entries for,
+under any role; under `VpnRole.SPOKE` it is ordered by priority. On the managed router, a device
+in the hub role holds entries for other hubs on 2 of 8 router families (shown) and 1 more
+(probable, a device check): there `get_vpn_config` reports them under any role, and a write
+carrying hubs under `VpnRole.HUB` is accepted on the 1 family whose form for such an entry is a
+cited command with no role restriction, and refused per value on the other 2, naming the role
+("hub entries under the hub role are read, not written", `GAPS.md`, 2026-12-13). On the router
+families whose pages are silent (4 of 8) a write carrying hubs under a non-spoke role is refused
+per value before any write, where it was dropped without a word; under `VpnRole.DISABLED` it is
+refused on every family; an empty hub list is accepted under every role. On a family whose
+advertisement is a prefix list evaluated in order (2 of the 7 router families that publish the
+member), `advertise=False` is refused per value, naming the entry, where a later held entry would
+decide the subnet's prefix once its own admitting entry is removed: turning it back on would be
+refused, so the change could not be undone. The SD-WAN appliance families are unchanged in this
+cycle; their read and write of hubs under any role are the appliance pass's (`GAPS.md`,
+2026-12-13).
