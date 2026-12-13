@@ -786,3 +786,67 @@ def test_p11_docstrings() -> None:
     )
     for member in (DeviceLifecycle.activate_image, DeviceLifecycle.rollback_image):
         assert "also saves every pending configuration change" in _doc(member), member
+
+
+# --- P14: NatRules, the NAT interface marks and the 1:1 uplinks ---
+
+
+def test_p14_types() -> None:
+    from testprotocols.models import NatInterfaceMark, NatInterfaceRole, OneToOneUplinkState
+
+    assert [(m.name, m.value) for m in NatInterfaceRole] == [
+        ("INSIDE", "inside"),
+        ("OUTSIDE", "outside"),
+    ]
+    assert _fields(NatInterfaceMark) == [
+        ("interface", "str", M),
+        ("role", "NatInterfaceRole", M),
+    ]
+    assert _fields(OneToOneUplinkState) == [("uplink", "str", M), ("enabled", "bool", M)]
+    assert _frozen(NatInterfaceMark) and _frozen(OneToOneUplinkState)
+
+
+def test_p14_members() -> None:
+    from testprotocols.nat_rules import NatRules
+
+    names = {
+        "get_nat_interface_marks",
+        "set_nat_interface_marks",
+        "get_one_to_one_uplink_states",
+        "set_one_to_one_uplink_enabled",
+    }
+    assert names <= protocol_attrs(NatRules)
+    assert str(inspect.signature(NatRules.get_nat_interface_marks)) == (
+        "(self) -> 'list[NatInterfaceMark] | None'"
+    )
+    assert str(inspect.signature(NatRules.set_nat_interface_marks)) == (
+        "(self, marks: 'list[NatInterfaceMark]') -> 'None'"
+    )
+    assert str(inspect.signature(NatRules.get_one_to_one_uplink_states)) == (
+        "(self) -> 'list[OneToOneUplinkState] | None'"
+    )
+    assert str(inspect.signature(NatRules.set_one_to_one_uplink_enabled)) == (
+        "(self, uplink: 'str', enabled: 'bool') -> 'None'"
+    )
+
+
+def test_p14_docstrings() -> None:
+    from testprotocols.nat_rules import NatRules
+
+    marks = _doc(NatRules.set_nat_interface_marks)
+    assert "a held mark not listed is removed" in marks
+    assert "Two entries of one interface are malformed (``ValueError``)" in marks
+    assert "one entry for every uplink the device holds" in _doc(
+        NatRules.get_one_to_one_uplink_states
+    )
+    assert "no other uplink changes" in _doc(NatRules.set_one_to_one_uplink_enabled)
+    for name in (
+        "set_outbound_rules",
+        "set_one_to_one_rules",
+        "set_one_to_many_rules",
+        "set_port_forwarding_rules",
+    ):
+        assert "``set_nat_interface_marks``" in _doc(getattr(NatRules, name)), name
+    assert "``set_one_to_one_uplink_enabled``" in _doc(NatRules.set_one_to_one_rules)
+    for name in ("get_nat_interface_marks", "get_one_to_one_uplink_states"):
+        assert 'never reads ``None`` for "not read"' in _doc(getattr(NatRules, name)), name

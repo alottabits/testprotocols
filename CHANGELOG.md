@@ -284,10 +284,14 @@ their tags and PR history.
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
+  `set_outbound_rules` no longer sets the NAT interface marks and is refused per value, before
+  any write, while the rule's uplink does not hold the `OUTSIDE` mark or an addressed routed
+  interface other than an outside one does not hold the `INSIDE` mark, naming the interfaces and
+  `set_nat_interface_marks`.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
-  all four.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+  all four; set the marks with `set_nat_interface_marks` before the rule.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14; PRs #115, #124.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -1409,6 +1413,34 @@ their tags and PR history.
   `raise NotSupportedError("image removal")`. A released driver without it no longer passes
   `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.get_nat_interface_marks`,
+  `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled` —
+  new mandatory members: the NAT interface marks and the per-uplink 1:1 switch, each a setting of
+  its own. `get_nat_interface_marks() -> list[NatInterfaceMark] | None` returns every routed
+  interface that holds a mark (`[]` none, `None` a family whose NAT rules apply without marks);
+  `set_nat_interface_marks(marks)` replaces the held marks within the read's reach, a held mark
+  not listed removed, two entries of one interface `ValueError`, an interface the device does not
+  hold `KeyError` before any write. `get_one_to_one_uplink_states() -> list[OneToOneUplinkState] |
+  None` returns one entry for every uplink the device holds (`None` a family with no such
+  switch); `set_one_to_one_uplink_enabled(uplink, enabled)` switches one uplink and no other
+  changes. A family whose cited pages do not show the setting refuses both members of the pair;
+  neither read returns `None` for "not read". Migration: implement them, or stub the first pair as
+  `raise NotSupportedError("NAT interface marks")` and the second as
+  `raise NotSupportedError("1:1 NAT uplinks")`; a driver that set the marks or the 1:1 switch
+  from a rule write stops and refuses while they are missing. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
+  `set_one_to_many_rules`, `set_port_forwarding_rules` (released on `ApplianceNat`) — narrowed,
+  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on and is refused
+  per value, before any write, while a rule's uplink reads `enabled=False` in
+  `get_one_to_one_uplink_states`, naming the uplink and `set_one_to_one_uplink_enabled` (a rule
+  whose `uplink` is `None` or `"any"` needs every uplink the device holds enabled); on a family
+  with NAT interface marks, the three writes are refused per value, before any write, while a
+  rule's uplink does not hold the `OUTSIDE` mark or the routed interface whose subnet holds the
+  rule's `lan_ip` does not hold the `INSIDE` mark, naming the interfaces and
+  `set_nat_interface_marks`. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 #### Added
 
@@ -2130,6 +2162,12 @@ their tags and PR history.
   a written value always reads back as written). All three are required and keyword-only.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **model and enum** `testprotocols.models:NatInterfaceRole`, `NatInterfaceMark`,
+  `OneToOneUplinkState` — defined in `testprotocols.models.router`: `NatInterfaceRole` (`INSIDE`,
+  `OUTSIDE`); two frozen records, `NatInterfaceMark(interface, role)` keyed by the routed
+  interface name and `OneToOneUplinkState(uplink, enabled)` keyed by the uplink name, as
+  `NatRules` reads them.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 #### Changed
 
@@ -3334,6 +3372,12 @@ their tags and PR history.
   writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
   family cannot hold are now refused per value rather than dropped.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_uplink_enabled`,
+  `set_nat_interface_marks` — on a family with the per-uplink 1:1 switch, a test switches the
+  uplinks on with `set_one_to_one_uplink_enabled` before its 1:1 rules; on a family with NAT
+  interface marks, a test sets them with `set_nat_interface_marks` before its outbound, 1:1,
+  one-to-many and port-forwarding rules.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 ### testoperations
 

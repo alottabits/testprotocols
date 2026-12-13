@@ -66,6 +66,10 @@ def test_p1_p2_members_and_the_one_writer_sentence() -> None:
         "get_uplink_translation",
         "set_uplink_translation",
         "get_translations",
+        "get_nat_interface_marks",
+        "set_nat_interface_marks",
+        "get_one_to_one_uplink_states",
+        "set_one_to_one_uplink_enabled",
     }
     assert "refuses ``masquerade=True`` per value" in _doc(NatRules.set_outbound_rules)
     zone = _doc(FirewallZones.set_zone_defaults)

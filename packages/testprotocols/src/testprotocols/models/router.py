@@ -56,6 +56,30 @@ class UplinkTranslation:
     state: UplinkTranslationState | None  # None = the device does not publish it
 
 
+class NatInterfaceRole(StrEnum):
+    """Which side of the translation an interface is marked as."""
+
+    INSIDE = "inside"  # traffic arriving here is translated when it leaves by an outside one
+    OUTSIDE = "outside"  # traffic leaving here is translated
+
+
+@dataclass(frozen=True)
+class NatInterfaceMark:
+    """One interface's NAT mark, as ``NatRules.get_nat_interface_marks`` reads it."""
+
+    interface: str  # the routed interface name, as RoutedInterfaces lists it; the key
+    role: NatInterfaceRole
+
+
+@dataclass(frozen=True)
+class OneToOneUplinkState:
+    """Whether one uplink applies the 1:1 mappings, as ``NatRules.get_one_to_one_uplink_states``
+    reads it."""
+
+    uplink: str  # the uplink name (testprotocols.wan_uplinks); the key
+    enabled: bool
+
+
 @dataclass(frozen=True)
 class NatTranslation:
     """One active address translation the device holds, as ``NatRules.get_translations`` reads.

@@ -9,8 +9,8 @@ is a setting of each uplink, read per uplink and set one uplink at a time. A typ
 reports the translations the device holds.
 
 In scope: read/replace the 1:1, 1:Many, port-forwarding and outbound source-NAT rule lists,
-the per-uplink outbound translation setting, and the read of the translations the device
-holds.
+the per-uplink outbound translation setting, the NAT interface marks, the per-uplink 1:1 switch,
+and the read of the translations the device holds.
 
 Out of scope: low-level iptables NAT primitives (see ``nat``), firewall rules
 (see ``l3_firewall`` / ``l7_firewall``).
@@ -22,7 +22,13 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.router import NatTranslation, OutboundNatRule, UplinkTranslation
+from testprotocols.models.router import (
+    NatInterfaceMark,
+    NatTranslation,
+    OneToOneUplinkState,
+    OutboundNatRule,
+    UplinkTranslation,
+)
 from testprotocols.models.sdwan_appliance import (
     OneToManyNatRule,
     OneToOneNatRule,
@@ -37,7 +43,8 @@ class NatRules(Protocol):
     Four rule lists (1:1, 1:Many, port forwarding and outbound source NAT), each replaced
     within its read's reach (``docs/archetypes/README.md``, "Read and write reach");
     outbound source translation as a setting of each uplink, for a device that holds it that
-    way; and the read of the translations the device holds.
+    way; the NAT interface marks and the per-uplink 1:1 switch, each a setting of its own; and the
+    read of the translations the device holds.
     """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
@@ -64,6 +71,22 @@ class NatRules(Protocol):
         list cannot be written through this member until the device holds one entry per key. A
         request holding two entries of one key is refused per value (``NotSupportedError``, naming
         the key), before any write. This is not a caller error: a device can hold it.
+
+        A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
+        never sets it. Where the family holds NAT marks, the write is refused per value
+        (``NotSupportedError``), before any write, while the rule's uplink does not hold the
+        ``OUTSIDE`` mark, or the routed interface whose subnet holds a rule's ``lan_ip`` does not
+        hold the ``INSIDE`` mark, naming the interfaces and ``set_nat_interface_marks``; a rule
+        whose ``uplink`` is ``None`` or the deprecated ``"any"`` needs the ``OUTSIDE`` mark on every
+        uplink the device holds. Which interfaces the device needs marked for a static translation
+        is a device check.
+
+        The per-uplink 1:1 switch is a setting of its own, ``set_one_to_one_uplink_enabled``; this
+        member never sets it. The write is refused per value (``NotSupportedError``), before any
+        write, while a rule's uplink reads ``enabled=False`` in ``get_one_to_one_uplink_states``,
+        naming the uplink and ``set_one_to_one_uplink_enabled``; a rule whose ``uplink`` is
+        ``None`` or the deprecated ``"any"`` (both mean any uplink) needs every uplink the device
+        holds enabled.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found 1:1 NAT mapping list where the family commits atomically, otherwise the
@@ -101,6 +124,15 @@ class NatRules(Protocol):
         request holding two entries of one key is refused per value (``NotSupportedError``, naming
         the key), before any write. This is not a caller error: a device can hold it.
 
+        A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
+        never sets it. Where the family holds NAT marks, the write is refused per value
+        (``NotSupportedError``), before any write, while the rule's uplink does not hold the
+        ``OUTSIDE`` mark, or the routed interface whose subnet holds a rule's ``lan_ip`` does not
+        hold the ``INSIDE`` mark, naming the interfaces and ``set_nat_interface_marks``; a rule
+        whose ``uplink`` is ``None`` or the deprecated ``"any"`` needs the ``OUTSIDE`` mark on every
+        uplink the device holds. Which interfaces the device needs marked for a static translation
+        is a device check.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found 1:Many mapping list where the family commits atomically, otherwise the
         steps applied before the rejection.
@@ -135,6 +167,15 @@ class NatRules(Protocol):
         list cannot be written through this member until the device holds one entry per key. A
         request holding two entries of one key is refused per value (``NotSupportedError``, naming
         the key), before any write. This is not a caller error: a device can hold it.
+
+        A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
+        never sets it. Where the family holds NAT marks, the write is refused per value
+        (``NotSupportedError``), before any write, while the rule's uplink does not hold the
+        ``OUTSIDE`` mark, or the routed interface whose subnet holds a rule's ``lan_ip`` does not
+        hold the ``INSIDE`` mark, naming the interfaces and ``set_nat_interface_marks``; a rule
+        whose ``uplink`` is ``None`` or the deprecated ``"any"`` needs the ``OUTSIDE`` mark on every
+        uplink the device holds. Which interfaces the device needs marked for a static translation
+        is a device check.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found port-forwarding rule list where the family commits atomically,
@@ -181,6 +222,13 @@ class NatRules(Protocol):
         A device whose outbound source translation is a setting of each uplink refuses both members,
         this one and ``get_outbound_rules``, with ``NotSupportedError``, and carries
         ``get_uplink_translation`` / ``set_uplink_translation`` instead.
+
+        A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
+        never sets it. The write is refused per value (``NotSupportedError``), before any write,
+        while the rule's uplink does not hold the ``OUTSIDE`` mark, or an addressed routed
+        interface other than an outside one does not hold the ``INSIDE`` mark (the rule's inside is
+        every routed interface other than ``uplink``), naming the interfaces and
+        ``set_nat_interface_marks``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found outbound rule list where the family commits atomically, otherwise the
@@ -255,6 +303,78 @@ class NatRules(Protocol):
         outbound translation, by either pair (``set_outbound_rules`` or
         ``set_uplink_translation``), ``FirewallZones.set_zone_defaults`` refuses
         ``masquerade=True`` per value.
+        """
+        ...
+
+    def get_nat_interface_marks(self) -> list[NatInterfaceMark] | None:
+        """Return every routed interface that holds a NAT mark, one entry each.
+
+        In no particular order. The key is the routed interface name as ``RoutedInterfaces``
+        lists it (``NatInterfaceMark.interface``). ``[]`` means no interface holds a mark;
+        ``None`` means the family holds no such marks (its NAT rules apply without them). The
+        read never reads ``None`` for "not read": a family whose cited pages do not show the
+        setting refuses this member and ``set_nat_interface_marks`` (``NotSupportedError``) until
+        it is established whether it holds the setting.
+        """
+        ...
+
+    def set_nat_interface_marks(self, marks: list[NatInterfaceMark]) -> None:
+        """Replace the held NAT interface marks with *marks*, within the read's reach.
+
+        A listed interface gets its role, and a held mark not listed is removed, as the
+        capability's other list writes do. Two entries of one interface are malformed
+        (``ValueError``); an interface the device does not hold raises ``KeyError`` from the
+        driver's own read, before any write. The key is the routed interface name as
+        ``RoutedInterfaces`` lists it. An outbound rule's ``uplink`` is an uplink name
+        (``testprotocols.wan_uplinks``), a different key: on a family with marks, the driver
+        resolves the uplink to the routed interface traffic leaves through, as its rule write
+        already does, and every refusal names that routed interface.
+
+        A mark is removed only where the family's cited pages show that form; elsewhere such a
+        write is refused per value (``NotSupportedError``) before any write. Removing a mark while
+        rules that need it are held is allowed: the marks are readable, the rule stays listed, and
+        its translation does not apply there. A family whose cited pages do not show the setting
+        refuses both members of the pair (``NotSupportedError``).
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found NAT interface marks where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
+        ...
+
+    def get_one_to_one_uplink_states(self) -> list[OneToOneUplinkState] | None:
+        """Return whether each uplink applies the 1:1 mappings, per uplink.
+
+        The read returns one entry for every uplink the device holds, in no particular order, keyed
+        by the uplink name (``testprotocols.wan_uplinks``), the key ``OneToOneNatRule.uplink`` uses;
+        ``enabled`` says whether the device applies the 1:1 mappings there. ``[]`` means the device
+        holds no uplink. ``None`` means the family holds no such switch per uplink (a 1:1 mapping
+        applies by its rule alone). The read never reads ``None`` for "not read": a family whose
+        cited pages do not show the setting refuses this member and
+        ``set_one_to_one_uplink_enabled`` (``NotSupportedError``) until it is established whether it
+        holds the setting.
+        """
+        ...
+
+    def set_one_to_one_uplink_enabled(self, uplink: str, enabled: bool) -> None:
+        """Switch the 1:1 mappings on or off on *uplink*; no other uplink changes.
+
+        This pair follows the capability's own precedent, ``get_uplink_translation`` /
+        ``set_uplink_translation``: the switch is a state every uplink has, so it is set one uplink
+        at a time and nothing is ever switched off by being left out. *uplink* is the uplink name
+        (``testprotocols.wan_uplinks``). An uplink the device does not hold raises ``KeyError``
+        from the driver's own read, before any write; writing the state the uplink already reports
+        sends no write.
+
+        An uplink is switched off only where the family's cited pages show that form; elsewhere
+        ``enabled=False`` is refused per value (``NotSupportedError``) before any write. Switching
+        an uplink off while rules that need it are held is allowed: the switch is readable, the
+        rule stays listed, and its translation does not apply there. A family whose cited pages do
+        not show the setting refuses both members of the pair (``NotSupportedError``).
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found switch of *uplink* where the family commits atomically, otherwise the
+        steps applied before the rejection.
         """
         ...
 

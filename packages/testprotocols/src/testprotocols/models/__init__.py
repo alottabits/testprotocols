@@ -129,7 +129,10 @@ from testprotocols.models.router import (
     FlowExportConfig,
     FlowExportProtocol,
     ManagementServiceState,
+    NatInterfaceMark,
+    NatInterfaceRole,
     NatTranslation,
+    OneToOneUplinkState,
     OutboundNatRule,
     PortLinkConfig,
     ProbeConfig,
@@ -462,6 +465,8 @@ __all__ = [
     # voice
     "MwiStatus",
     "NatInboundAllow",
+    "NatInterfaceMark",
+    "NatInterfaceRole",
     "NatMode",
     "NatRule",
     # router
@@ -475,6 +480,7 @@ __all__ = [
     "OfflineMessage",
     "OneToManyNatRule",
     "OneToOneNatRule",
+    "OneToOneUplinkState",
     "OspfConfig",
     "OspfInterfaceSettings",
     "OspfNeighborState",
