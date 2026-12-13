@@ -88,8 +88,7 @@ class InterfaceDhcp(Protocol):
         """Return whether the family's device-wide DHCP service is on.
 
         ``True``, ``False``, or ``None`` where the family has no such switch; it never raises
-        for want of a switch. Where the family's switch has a third, "not configured" state beside
-        on and off, the read reports all three.
+        for want of a switch.
         """
         ...
 

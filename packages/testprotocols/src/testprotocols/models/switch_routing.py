@@ -138,17 +138,15 @@ class InterfaceDhcpConfig:
     addresses of the interface's pool is reported in ``reserved_ranges`` wherever the family
     keeps it (in the pool, or as a global excluded range inside the pool's subnet); it is
     written only when the caller lists it, and removed by a write that leaves it out or by
-    ``DhcpMode.DISABLED``. ``pool_start`` and
-    ``pool_end`` are the first and last dynamic address; ``None`` means the
-    whole pool subnet (*network* when given, otherwise the interface's)
-    minus the reserved ranges. Both bounds lie inside that subnet: a bound
-    outside it is invalid input, ``ValueError`` before any write (with
-    *network* given, before any I/O). Every reserved range must lie inside
-    the bounds: a configuration whose range lies wholly or partly outside
-    them is rejected by the driver before any write (with ``None`` bounds
-    nothing is outside). A family with no pool-bounds setting
-    raises ``NotSupportedError`` before any write when either bound is not
-    ``None``; it never ignores a bound.
+    ``DhcpMode.DISABLED``. ``pool_start`` and ``pool_end`` are the first and last dynamic
+    address; ``None`` means the whole pool subnet (*network* when given, otherwise the
+    interface's) minus the reserved ranges. Both bounds lie inside that subnet: a bound outside
+    it is invalid input, ``ValueError`` before any write (with *network* given, before any
+    I/O). Every reserved range must lie inside the bounds: a configuration whose range lies
+    wholly or partly outside them is rejected by the driver before any write (with ``None``
+    bounds nothing is outside). A family with no pool-bounds setting raises
+    ``NotSupportedError`` before any write when either bound is not ``None``; it never ignores
+    a bound.
 
     In server mode *network* (a CIDR) is the pool's subnet and *gateway* the default
     gateway the server hands out; they are ``None`` in the other modes. When both are given
