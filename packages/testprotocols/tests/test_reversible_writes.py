@@ -51,8 +51,11 @@ def test_p1_rules_are_in_the_readme() -> None:
         "The driver never sets the prerequisite itself",
         "can anything else on the device depend on it?",
         "is not refused for an unmet prerequisite",
+        "A removal the reversible-writes proposal "
+        "(`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes",
     ):
         assert sentence in section
+    assert "A removal this proposal" not in section
     # every place that lists the rule names after "Named statistic" names the three
     listings = list(re.finditer(r'"Named statistic"', readme))
     assert len(listings) >= 2
@@ -522,6 +525,8 @@ def test_p7_docstrings() -> None:
     assert "refused per value while the other protocol's process is held" in configured
     device = _doc(Bgp.get_device_router_id)
     assert "outside any one protocol's context" in device
+    assert "is stated on ``OspfConfig``" in device
+    assert "on every family, so this member" not in device
     assert "No write is added" not in device
 
 

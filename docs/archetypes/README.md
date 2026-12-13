@@ -647,10 +647,11 @@ Design delta (2026-12-03) (e) measured.
   the device already holds exactly what it states, is not refused for an unmet prerequisite: the
   found value of a dependent written back while its prerequisite is off sends no write.
 
-  A removal this proposal adds or changes (a removal member, or a write of `None` that removes an
-  object) is refused per value while the object holds settings neither the capability's reads nor
-  another member's read report, naming them: the removal could not be undone. An object a test
-  created through the contract never holds such settings.
+  A removal the reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`)
+  adds or changes (a removal member, or a write of `None` that removes an object) is refused per
+  value while the object holds settings neither the capability's reads nor another member's read
+  report, naming them: the removal could not be undone. An object a test created through the
+  contract never holds such settings.
 
 ## What the archetype reviewer asks
 

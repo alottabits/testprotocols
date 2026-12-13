@@ -2169,6 +2169,18 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ---
 
+## 2026-12-13 — `InterfaceDhcp`: a device-wide service switch with a third, "not configured" state [priority: low]
+
+**Signal:** `docs/proposals/2026-12-11-reversible-writes.md`, P6 (*The switch*). `InterfaceDhcp.get_dhcp_service_enabled` returns `True`, `False`, or `None` where the family has no such switch. The proposal names a switch with a third, "not configured" state beside on and off and leaves the meaning of `None` for it to the maintainer; no reviewed family shows one, so the contract states nothing for it (the maintainer's decision of 2026-12-13).
+**Trigger to act:** the first family whose device-wide DHCP service switch shows a "not configured" state on a cited page.
+**Out of scope right now because:** every reviewed family with the switch holds it as on or off; a meaning chosen without a family would be a guess.
+**Design notes (when picked up):**
+- `bool | None` cannot carry three states beside "no such switch": either the unconfigured state reads as the device's documented effective value, and a write-back of the found value then configures what was unconfigured (a stated loss), or the read becomes an enum with a member for it.
+- The write side: whether a caller can return the switch to "not configured", and by which value.
+**Cross-references:** `interface_dhcp.py` (`get_dhcp_service_enabled`, `set_dhcp_service_enabled`); the 2026-12-13 refusals entry (this file).
+
+---
+
 ## 2026-12-13 — `WanMode`: split into a request enum and a result enum [priority: low]
 
 **Signal:** `docs/proposals/2026-12-11-reversible-writes.md`, "Out of scope" and "Release and migration" (the round-one review, note N4). `WanMode` is both the enum a caller passes (`WanConnection.set_wan_connection`, through `WanConnectionConfig.mode`) and the enum a read returns (`get_wan_connection`, `list_wan_connections`), and its `UNKNOWN` is carried on a write: a write may carry it for a connection that reads `UNKNOWN`, where it leaves the addressing method as held. Rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md`) keeps a cannot-tell member out of a request enum: the request and the result are two enums. The proposal does not touch it and records it beside `StpMode` (the entry above), as a released member; it is not at the tag `v0.13.0`, so it is new in 0.14.0 with the CPE gateway archetype. The proposal no longer cites it as a precedent.

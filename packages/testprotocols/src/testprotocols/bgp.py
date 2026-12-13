@@ -131,8 +131,9 @@ class Bgp(Protocol):
         such a device-wide setting, also where another member reports the same setting, and
         refused (``NotSupportedError``) where they show none, until a page shows one. OSPF falls
         back to the same setting on some families, and ``OspfConfig.router_id`` reports the OSPF
-        instance's own setting only, ``""`` where it holds none, on every family, so this member is
-        where the fallback is read. On a family whose BGP and OSPF read one device-wide router ID,
+        instance's own setting only, ``""`` where it holds none (the exception for a family with
+        one device-wide router ID is stated on ``OspfConfig``), so this member is where the
+        fallback is read. On a family whose BGP and OSPF read one device-wide router ID,
         ``set_ospf_config`` and ``set_configured_bgp_router_id`` write it; elsewhere no member of
         this contract writes it.
         """
