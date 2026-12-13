@@ -96,6 +96,8 @@ from testprotocols.models.networking import (
     NmapPortState,
     NmapResult,
     PingResult,
+    Secret,
+    SecretForm,
     SnmpValueType,
 )
 from testprotocols.models.packets import RIPv2PacketData
@@ -526,6 +528,8 @@ __all__ = [
     "RuleCounters",
     "RuleProtocol",
     "SLAPolicy",
+    "Secret",
+    "SecretForm",
     "SecurityAction",
     "SecurityEvent",
     "ServiceStatus",

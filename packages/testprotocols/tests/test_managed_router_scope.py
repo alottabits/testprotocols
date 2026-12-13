@@ -1197,7 +1197,7 @@ def test_p17_snmp_agent() -> None:
     ]
     assert_str_value(SnmpAccess.READ_WRITE, "read_write")
     assert _frozen(home) and _fields(home) == [
-        ("name", "str | None", M),
+        ("name", "Secret", M),
         ("access", "SnmpAccess", M),
         ("allowed_sources", "tuple[str, ...]", ()),
     ]
@@ -1212,7 +1212,7 @@ def test_p17_snmp_agent() -> None:
     write = _doc(SnmpAgent.set_communities)
     for phrase in (
         "Replace the device's SNMP communities",
-        "``name`` is required on a write (``ValueError`` for ``None``)",
+        "``name`` is a ``Secret``, ``CLEAR`` or ``DEVICE_STORED`` on a write",
         "reports ``READ_ONLY`` and refuses ``READ_WRITE`` per value",
         "An access level, a source list or a number of communities the family cannot hold is "
         "refused per value",
@@ -1221,9 +1221,9 @@ def test_p17_snmp_agent() -> None:
         assert phrase in write, phrase
     read = _doc(SnmpAgent.get_communities)
     for phrase in (
-        "``name=None`` on every family",
+        "the community string as a ``Secret`` in the form the family gives it",
         "in no particular order",
-        "by using it (``SnmpClient``), not by reading it back",
+        "by using it (``SnmpClient``)",
     ):
         assert phrase in read, phrase
 

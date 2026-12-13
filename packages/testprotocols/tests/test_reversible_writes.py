@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 import re
 from pathlib import Path
+
+from _helpers import protocol_attrs
+
+M = dataclasses.MISSING
 
 _ROOT = Path(__file__).resolve().parents[3]
 
 
 def _doc(obj: object) -> str:
     return " ".join((inspect.getdoc(obj) or "").split())
+
+
+def _fields(cls: type) -> list[tuple[str, str, object]]:
+    return [(f.name, str(f.type), f.default) for f in dataclasses.fields(cls)]
+
+
+def _frozen(cls: type) -> bool:
+    return bool(cls.__dataclass_params__.frozen)  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
 
 
 def _flat(path: str) -> str:
@@ -61,3 +74,78 @@ def test_p1_flow_export_takes_its_leftovers_away() -> None:
     assert "``None`` takes away" in doc
     assert "the collector port and source address" in doc
     assert "returns them to the device's documented default" in doc
+
+
+# --- P10: the tagged secret; SnmpCommunity, AaaServerConfig, the AaaClient server order ---
+
+
+def test_p10_secret() -> None:
+    from testprotocols.models import Secret, SecretForm
+    from testprotocols.models import networking as home
+
+    assert Secret is home.Secret and SecretForm is home.SecretForm
+    assert {m.name: m.value for m in SecretForm} == {
+        "CLEAR": "clear",
+        "DEVICE_STORED": "device_stored",
+        "UNREADABLE": "unreadable",
+    }
+    assert _frozen(Secret)
+    assert _fields(Secret) == [("form", "SecretForm", M), ("text", "str | None", None)]
+    assert "hunter2" not in repr(Secret(SecretForm.CLEAR, "hunter2"))
+    assert "__post_init__" not in vars(Secret)
+    assert Secret(SecretForm.UNREADABLE, "x").text == "x"
+
+
+def test_p10_snmp_community_name_is_a_secret() -> None:
+    from testprotocols.models import Secret, SecretForm, SnmpAccess, SnmpCommunity
+    from testprotocols.snmp_agent import SnmpAgent
+
+    assert _fields(SnmpCommunity)[0][:2] == ("name", "Secret")
+    community = SnmpCommunity(Secret(SecretForm.CLEAR, "public-text"), SnmpAccess.READ_ONLY)
+    assert "public-text" not in repr(community)
+    for member in (SnmpAgent, SnmpAgent.set_communities, SnmpAgent.get_communities):
+        doc = _doc(member)
+        assert "without their names" not in doc
+        assert "``name=None`` on every family" not in doc
+    assert "malformed (``ValueError``" in _doc(SnmpAgent.set_communities)
+
+
+def test_p10_aaa_server_config_secret() -> None:
+    from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
+
+    assert RadiusServerConfig is AaaServerConfig
+    assert _fields(AaaServerConfig)[-1] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
+    last = dataclasses.fields(AaaServerConfig)[-1]
+    assert last.kw_only is True and last.repr is False
+    released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
+    assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
+    assert released.secret == Secret(SecretForm.UNREADABLE)
+    assert "intentionally absent" not in _doc(AaaServerConfig)
+
+
+def test_p10_aaa_client_members() -> None:
+    from testprotocols.aaa_client import AaaClient
+
+    add = inspect.signature(AaaClient.add_server).parameters["secret"]
+    upd = inspect.signature(AaaClient.update_server).parameters["secret"]
+    assert str(add.annotation) == "str | Secret"
+    assert str(upd.annotation) == "str | Secret | None" and upd.default is None
+    assert {"get_server_order", "set_server_order"} <= protocol_attrs(AaaClient)
+    setter = _doc(AaaClient.set_server_order)
+    assert "a held server left out is refused per value" in setter
+    assert "a name given twice is malformed (``ValueError``)" in setter
+    assert "``OperatorLogin.set_login_order``" in setter
+    assert "``None`` where the family holds no such device-wide order" in _doc(
+        AaaClient.get_server_order
+    )
+    assert "accounting destination" in _doc(AaaClient.remove_server)
+
+    class Released:
+        def add_server(self) -> None: ...
+        def update_server(self) -> None: ...
+        def remove_server(self) -> None: ...
+        def list_servers(self) -> None: ...
+        def get_server(self) -> None: ...
+        def test_server_reachable(self) -> None: ...
+
+    assert not isinstance(Released(), AaaClient)

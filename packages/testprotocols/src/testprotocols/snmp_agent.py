@@ -26,10 +26,18 @@ class SnmpAgent(Protocol):
     def set_communities(self, communities: list[SnmpCommunity]) -> None:
         """Replace the device's SNMP communities with *communities*.
 
-        ``name`` is required on a write (``ValueError`` for ``None``). A family whose communities
+        ``name`` is a ``Secret``, ``CLEAR`` or ``DEVICE_STORED`` on a write.
+        ``set_communities(get_communities())`` restores the found communities on a family that
+        reads them as ``CLEAR`` or ``DEVICE_STORED``. On a family that reads ``UNREADABLE``, a
+        request holding an ``UNREADABLE`` community is malformed (``ValueError``, naming its
+        position): the write would replace a held community it cannot write back, and the caller
+        supplies the string. There is no add or remove member: this list write is the way to take
+        a community away. On a family whose first community switches the SNMP agent on
+        (``ManagementServices`` reports it), the device imposes that, and the driver
+        states it. A family whose communities
         carry no access level reports ``READ_ONLY`` and refuses ``READ_WRITE`` per value. An
         access level, a source list or a number of communities the family cannot hold is refused
-        per value. The read reports the communities in no particular order, without their names.
+        per value. The read reports the communities in no particular order.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found community list where the family commits atomically, otherwise the
@@ -38,9 +46,11 @@ class SnmpAgent(Protocol):
         ...
 
     def get_communities(self) -> list[SnmpCommunity]:
-        """Return the ``access`` and ``allowed_sources`` of each community, in no particular order.
+        """Return each community, in no particular order.
 
-        The community string is a secret, and a read never returns it: ``name=None`` on every
-        family. A test verifies a community by using it (``SnmpClient``), not by reading it back.
+        ``name`` is the community string as a ``Secret`` in the form the family gives it
+        (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``); the community is still left out of
+        ``repr``. A test verifies a community by using it (``SnmpClient``) or, where the read
+        gives it as ``CLEAR`` or ``DEVICE_STORED``, by reading it back.
         """
         ...

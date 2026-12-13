@@ -45,6 +45,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("operator_login", "OperatorLogin", "set_accounting"),
     ("aaa_client", "AaaClient", "add_server"),
     ("aaa_client", "AaaClient", "update_server"),
+    ("aaa_client", "AaaClient", "set_server_order"),
     ("bgp", "Bgp", "set_bgp_config"),
     ("ospf", "Ospf", "set_ospf_config"),
     ("interface_dhcp", "InterfaceDhcp", "set_interface_dhcp"),

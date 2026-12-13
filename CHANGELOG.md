@@ -1127,9 +1127,31 @@ their tags and PR history.
   a request is refused per value whatever *roles* say, and other *roles* on a held host and port
   edit that entry (released: no key stated). Migration: pair and refuse by that key. no
   proposal; design `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+- **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
+  `str | Secret` (a plain `str` stays the clear secret); an `UNREADABLE` secret is malformed
+  (`ValueError`), and a family with no input form for stored text refuses `DEVICE_STORED` per
+  value (`NotSupportedError`). Migration: accept `Secret` too, and fill
+  `AaaServerConfig.secret` from the read in `list_servers` and `get_server`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+- **protocol members** `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order`
+  — new mandatory members: the order in which the device tries its servers for every service
+  that uses them (`None` where the family holds no such device-wide order; `set_server_order`
+  takes every held server once, refuses a held server left out per value, and a name given
+  twice is `ValueError`). Migration: implement both, or stub each as
+  `raise NotSupportedError("AAA server order")`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 
 #### Added
 
+- **model and enum** `testprotocols.models:Secret`, `SecretForm` — defined in
+  `testprotocols.models.networking`: a secret as a read gives it or a write takes it, a frozen
+  record (`form`, `text` left out of `repr`) with the form `CLEAR`, `DEVICE_STORED` or
+  `UNREADABLE`; one enum serves the read and the write.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+- **field** `testprotocols.models:AaaServerConfig.secret` — the server's shared secret as a
+  `Secret`, keyword-only, default `Secret(SecretForm.UNREADABLE)`, left out of `repr`; the
+  reads fill it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **device archetype** `testprotocols.devices.cpe_gateway:CpeGatewayDevice` — the CPE gateway
   (registered `cpe_gateway`): twenty-six capability members, eight of them new, over any
   gateway's management plane; supersedes `CpeDevice` (`linux_cpe`), which stays registered for
@@ -1558,17 +1580,21 @@ their tags and PR history.
   (`bool | None`), frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
 - **capability protocol** `testprotocols.snmp_agent:SnmpAgent` — the device's SNMP communities:
-  `set_communities` replaces the list (`name` required, `ValueError` for `None`; an access
-  level, a source list or a number of communities the family cannot hold refused per value; a
-  rejected step raises naming it, and the driver puts nothing back), `get_communities` reads the
-  access level and sources of each, in no particular order, with `name=None` on every family.
-  The source restriction lives on the community; version 3 users are not members.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+  `set_communities` replaces the list (`name` a `Secret`, `CLEAR` or `DEVICE_STORED` on a write;
+  a request holding an `UNREADABLE` community is malformed, `ValueError`; an access level, a
+  source list or a number of communities the family cannot hold refused per value; a rejected
+  step raises naming it, and the driver puts nothing back), `get_communities` reads each
+  community with its `name` as a `Secret` in the form the family gives it (`CLEAR`,
+  `DEVICE_STORED` or `UNREADABLE`), in no particular order, so that
+  `set_communities(get_communities())` restores the found communities on a family that reads
+  them as `CLEAR` or `DEVICE_STORED`. The source restriction lives on the community; version 3
+  users are not members.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
-  (`name`, `None` on every read and left out of `repr`; `access`; `allowed_sources`, CIDRs,
+  (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
   `()` = any source), frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -1802,6 +1828,11 @@ their tags and PR history.
 
 #### Changed
 
+- **field** `testprotocols.models:SnmpCommunity.name` — retyped from `str | None` to `Secret`,
+  in the unreleased row for `SnmpCommunity`: the read gives the community string in the form
+  the family holds it, no longer `None` on every family. Text and type only; no released
+  symbol changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.pool_start`, `pool_end`
   (`str | None = None`) — the first and last dynamic address; `None` keeps today's meaning, the
   whole interface subnet minus the reserved ranges, so no caller changes. Every reserved range
@@ -2713,6 +2744,9 @@ their tags and PR history.
 
 #### Consumer action
 
+- **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
+  the secret, so it no longer equals a hand-built record; compare a read record field by field.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **docstrings** `testprotocols.wifi_mesh:WifiMesh`, `testprotocols.wifi_onboarding:WifiOnboarding` —
   a caller that caught `NotImplementedError` on the members whose docstrings now state the
   documented unsupported case catches the test framework's `NotSupportedError` there, the
