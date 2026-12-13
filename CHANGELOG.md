@@ -86,7 +86,14 @@ their tags and PR history.
   family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256`
   per value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
   `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M26, M73; PR #66.
+  Their docstrings state the way back after `upgrade_firmware` (`activate_image` with the
+  previously running image, then `reset`; on a family with no previous image, staging the
+  previous version again; on a bank family, the other bank until the next staging) and after
+  `factory_reset` (`import_configuration` of an archive `export_configuration` returned before),
+  and that `activate_image` and `rollback_image` also save every pending configuration change on
+  a family that saves the running configuration when it sets the boot image, in a `lossy:` line.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; design
+  `docs/architecture/managed-router-protocol-design.md` M26, M73; PRs #66, #124.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
   new keyword `replace`: `True` makes the device's configuration the archive, `False` merges
   the archive into the held configuration. The member returns at the acknowledgement of its
@@ -1391,6 +1398,17 @@ their tags and PR history.
   binding stays, stated in a `lossy:` line. Migration: remove a held priority on `NORMAL`, and
   the uplink's binding once neither the rules nor a limit need it. No signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PR #124.
+
+- **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.remove_image` — new
+  mandatory member: `remove_image(image_id: str) -> None` deletes the staged image *image_id*
+  from the device's storage, after which it is absent from `list_images`; `KeyError` where no
+  image of that id is held; the image the device runs and the image set to boot next are refused
+  per value (`NotSupportedError`, naming the image) on every family, before any write; a family
+  that holds its images in banks refuses the member and states that staging replaces the other
+  bank's image. Migration: implement it, or stub it as
+  `raise NotSupportedError("image removal")`. A released driver without it no longer passes
+  `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; PR #124.
 
 #### Added
 

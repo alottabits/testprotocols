@@ -751,3 +751,38 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
     ]
+
+
+# --- P11: DeviceLifecycle.remove_image; the way back after an upgrade or a reset ---
+
+
+def test_p11_member() -> None:
+    from testprotocols.device_lifecycle import DeviceLifecycle
+
+    assert "remove_image" in protocol_attrs(DeviceLifecycle)
+    sig = inspect.signature(DeviceLifecycle.remove_image)
+    assert list(sig.parameters) == ["self", "image_id"]
+    assert sig.parameters["image_id"].annotation == "str"
+    assert sig.parameters["image_id"].default is inspect.Parameter.empty
+    assert sig.return_annotation == "None"
+
+
+def test_p11_docstrings() -> None:
+    from testprotocols.device_lifecycle import DeviceLifecycle
+
+    remove = _doc(DeviceLifecycle.remove_image)
+    assert (
+        "The image the device runs and the image set to boot next are refused per value" in remove
+    )
+    assert "before any write" in remove
+    assert "needs the caller's own copy of it" in remove
+    assert "``KeyError``" in remove
+    assert "``activate_image`` with the previously running image, then ``reset``" in _doc(
+        DeviceLifecycle.upgrade_firmware
+    )
+    assert (
+        "``import_configuration`` of an archive ``export_configuration`` returned before"
+        in _doc(DeviceLifecycle.factory_reset)
+    )
+    for member in (DeviceLifecycle.activate_image, DeviceLifecycle.rollback_image):
+        assert "also saves every pending configuration change" in _doc(member), member

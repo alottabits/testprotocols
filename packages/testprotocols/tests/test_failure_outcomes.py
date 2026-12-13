@@ -68,6 +68,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("snmp_agent", "SnmpAgent", "set_communities"),
     ("device_lifecycle", "DeviceLifecycle", "activate_image"),
     ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
+    ("device_lifecycle", "DeviceLifecycle", "remove_image"),
     ("sdwan_policy_manager", "SdwanPolicyManager", "apply_policy"),
     # main's own statements, kept in step
     ("l3_firewall", "L3Firewall", "set_outbound_rules"),

@@ -75,6 +75,7 @@ PROTOCOLS = [
             "stage_image",
             "activate_image",
             "rollback_image",
+            "remove_image",
             "list_images",
         },
     ),
