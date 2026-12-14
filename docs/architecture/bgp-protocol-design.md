@@ -232,13 +232,6 @@ system, and what `None` sends. The proposal's record ("Record — shared familie
 | switch | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 |
 | SD-WAN appliance | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 |
 
-As built (2026-12-14), one appliance cell differs from the grading: on the family whose BGP
-object takes effect only through its association with a service context, `enabled=False` is
-accepted, the association removed and the object kept (held and not running, as the read
-reports it), with a device check of what removing the association does on the device; so 2
-appliance families hold a switched-off process and 3 refuse `enabled=False` (1 of them accepting
-it only with AS 0).
-
 On the switch set, 4 decisions agree with the driver's present form and 1 follows the
 documentation where the driver differs; on the appliance set, 2 agree, 2 follow the
 documentation where the driver differs, and 1 rests on an absence established over the

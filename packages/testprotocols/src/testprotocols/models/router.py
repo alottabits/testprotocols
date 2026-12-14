@@ -417,7 +417,13 @@ class DslLineState:
 
 
 class RemoteLoginAuth(StrEnum):
-    """How a remote-login line is to authenticate: the request enum."""
+    """How a remote-login line is to authenticate: the request enum.
+
+    ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
+    accounts (``OperatorLogin.get_login_order``). ``LOCAL_ACCOUNTS``: the line itself checks the
+    device's local user table, whatever the login order holds. A family whose lines have no such
+    mode refuses the value per value.
+    """
 
     LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
     PASSWORD = "password"  # by a password of the line's own
@@ -427,7 +433,12 @@ class RemoteLoginAuth(StrEnum):
 
 
 class RemoteLoginAuthKind(StrEnum):
-    """How a remote-login line authenticates, as read: the result enum."""
+    """How a remote-login line authenticates, as read: the result enum.
+
+    ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
+    accounts. ``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever
+    the login order holds.
+    """
 
     LOGIN_ORDER = "login_order"
     PASSWORD = "password"

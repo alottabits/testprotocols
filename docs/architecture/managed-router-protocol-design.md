@@ -6484,7 +6484,8 @@ The other rows' counts are as built.
   `None` for nothing configured on 3 of 8; the AAA model pair on 1 family
   and the remote-login pair on 3 of 8 (2 of 3 trigger families), both below
   the threshold, and the order writes no longer switch either; a line that
-  checks the device's own local user table is the mode `LOCAL_ACCOUNTS`. P9: hubs under a non-spoke role
+  itself checks the device's local user table, whatever the login order
+  holds, is in the mode `LOCAL_ACCOUNTS`. P9: hubs under a non-spoke role
   are read on 3 families and written under the hub role on 1 of them; a
   write carrying them is refused per value on the other 6 of the 7
   families that publish the member; on the 2 families whose advertisement

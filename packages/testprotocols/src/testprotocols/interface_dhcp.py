@@ -49,10 +49,11 @@ class InterfaceDhcp(Protocol):
 
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
         reserved ranges included, and is what the read reports for an interface that holds none.
-        The pool's removal is refused per value while the pool holds a setting no read reports,
-        naming it. On a family that keeps a reported range as a global excluded range,
-        ``DISABLED`` takes several steps: the interface's server or relay lines, the pool, then
-        each global excluded range inside the pool's subnet; a step rejected raises naming it.
+        The pool's removal is refused per value, nothing sent, naming the pool and the setting,
+        while the pool holds a setting no read reports or state the read cannot state. On a family
+        that keeps a reported range as a global excluded range, ``DISABLED`` takes several steps:
+        the interface's server or relay lines, the pool, then each global excluded range inside
+        the pool's subnet; a step rejected raises naming it.
 
         A range the device holds that excludes addresses of the interface's pool is reported in
         ``reserved_ranges`` (``InterfaceDhcpConfig``). It is written only when the caller lists
@@ -88,7 +89,7 @@ class InterfaceDhcp(Protocol):
         """Return whether the family's device-wide DHCP service is on.
 
         ``True``, ``False``, or ``None`` where the family has no such switch. ``None`` only where
-        the family's sources establish that it has none; where they do not establish it, both
+        the family's cited pages establish that it has none; where they do not establish it, both
         members raise ``NotSupportedError``.
         """
         ...

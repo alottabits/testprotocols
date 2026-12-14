@@ -1297,13 +1297,15 @@ their tags and PR history.
   naming the other direction while it holds an action its absence does not give, and otherwise
   both directions leave the read);
   `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (`None`
-  only where the family's sources establish that it has none; where they do not establish it,
+  only where the family's cited pages establish that it has none; where they do not establish it,
   both members raise `NotSupportedError`; on a family whose switch is an
   activation of a named profile per address family it raises naming the profiles where they
   differ or more than one held profile holds the zone pairs);
   `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
   stub `remove_forwarding` as `raise NotSupportedError("zone pair removal")`, the read as
-  returning `None` and the write as `raise NotSupportedError("zone firewall switch")`. A released
+  returning `None` and the write as `raise NotSupportedError("zone firewall switch")` where the
+  family's cited pages establish that it has no switch, and both members as
+  `raise NotSupportedError("zone firewall switch")` where they do not. A released
   driver without them no longer passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
@@ -1320,13 +1322,15 @@ their tags and PR history.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (`None`
-  only where the family's sources establish that it has no such switch; where they do not
+  only where the family's cited pages establish that it has no such switch; where they do not
   establish it, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
   family has none; a write of `False` is refused per value while the device holds any DHCP
   configuration where the switch-off form deletes it, naming what is held). Migration: implement
   them, or stub the read as returning `None` and the write as
-  `raise NotSupportedError("DHCP service switch")`. A released driver without them no longer
+  `raise NotSupportedError("DHCP service switch")` where the family's cited pages establish that
+  it has no switch, and both members as `raise NotSupportedError("DHCP service switch")` where
+  they do not. A released driver without them no longer
   passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 - **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
@@ -1701,7 +1705,8 @@ their tags and PR history.
   (`AaaClient.set_server_order`) does not hold its servers in the order given. Three types are
   added in `testprotocols.models.router`, exported from `testprotocols.models`:
   `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`,
-  `AS_HELD`; `LOCAL_ACCOUNTS` a line that checks the device's own local user table),
+  `AS_HELD`; `LOCAL_ACCOUNTS` a line that itself checks the device's local user table, whatever
+  the login order holds, `LOGIN_ORDER` a line that follows the login order),
   `RemoteLoginAuthKind`, the result enum (the same four and `UNKNOWN`), and `RemoteLoginLine`
   (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
@@ -3396,7 +3401,8 @@ their tags and PR history.
   holds it switched off (or is refused where none can be held); read the running OSPF router
   ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
   only. On the shared families that cannot hold a switched-off process (`Bgp` on 2 of the 5
-  switch and 3 of the 5 SD-WAN appliance families that compose it, `Ospf` on 1 of the 7 switch
+  switch and 4 of the 5 SD-WAN appliance families that compose it, an acceptance only with AS 0
+  counted as a refusal; `Ospf` on 1 of the 7 switch
   families), `enabled=False` is refused per value: a caller that used it to take a process away
   passes `None`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.

@@ -4188,24 +4188,27 @@ direction, so every placement stands; the manifest rows carry the counts as buil
   device prints the secret itself. The AAA secret reads `DEVICE_STORED` on 4 of 8 router
   families, `CLEAR` on 2 and `UNREADABLE` on 2 (*Affected* counted 4, 3 and 1); the SNMP
   community `CLEAR` on 5, `DEVICE_STORED` on 2 and `UNREADABLE` on 1, as *Affected* states. On
-  the 9 `AaaClient` switch families the AAA secret reads `DEVICE_STORED` on 1 and `UNREADABLE`
-  on 8 (the 2 whose read was open both read `UNREADABLE`).
+  the switch families the set is every family that implements the AAA server read: 11 of the
+  14 switch reference families (*Affected* counted 9). On all 11 a key the device prints in a
+  stored form, or does not print, reads `UNREADABLE`, and none reads `DEVICE_STORED`; a key
+  held in clear reads `CLEAR` on 5 of them (on 2 under a cited source, on 3 `unverified:`). On
+  the same 11 the server order: none returns an order, 2 read `None` (no device-wide order),
+  and 9 refuse the pair until it is established whether they hold one.
 - **P13, the unbind.** The device check made before the `feat!:` PR found the unbind cited on
   the 5 list families it covered: on 3 a form that names the list, on 2 a form that names the
   slot only, which the driver sends; with the 1 cited before, `set_bound_list(…, None)` is
   sent on all 6 list families and refused on none.
-- **P3, P6 and P7 on the shared families.** Against the grading of 2026-12-12 (the record above): on 1
-  appliance family whose BGP object takes effect only through its association with a service
-  context, `enabled=False` is accepted, the association removed and the object kept (held, not
-  running, as the read reports it), with a device check of what removing the association does;
-  so `enabled=False` is refused on 2 of 5 switch `Bgp` families, 3 of 5 appliance `Bgp`
-  families and 1 of 7 switch `Ospf` families (a further switch family refuses `Ospf` whole).
-  The configured BGP router ID pair is implemented on the 5 switch `Bgp` families and 3 of the
+- **P3, P6 and P7 on the shared families.** `enabled=False` is refused as the grading of
+  2026-12-12 records (the record above): on 2 of 5 switch `Bgp` families, 4 of 5 appliance `Bgp`
+  families and 1 of 7 switch `Ospf` families, an acceptance only with AS 0 counted as a refusal
+  (a further switch family refuses `Ospf` whole); on the appliance family whose BGP object takes
+  effect only through its association with a service context it stays refused, by Ruling 5. The
+  configured BGP router ID pair is implemented on the 5 switch `Bgp` families and 3 of the
   5 appliance families (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
   switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
   the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
   pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads
-  `None` on 2 switch families, whose sources establish that they hold no such service.
+  `None` on 2 switch families, whose cited pages establish that they hold no such service.
 - **Device checks.** The three made before the `feat!:` PR have their outcomes: P8 (device
   check 8), "nothing configured" is not a login-order state of its own on that family, whose
   read reports the methods the device applies, so a write of `None` stays refused per value
@@ -4217,11 +4220,12 @@ direction, so every placement stands; the manifest rows carry the counts as buil
 
 ### The maintainer's decisions of 2026-12-14
 
-1. **`LOCAL_ACCOUNTS`** is a member of `RemoteLoginAuth` and `RemoteLoginAuthKind` (P8): a
-   remote-login line that checks the device's own local user table. A family whose pages show
-   no such mode refuses the value per value, as for every mode.
+1. **`LOCAL_ACCOUNTS`** is a member of `RemoteLoginAuth` and `RemoteLoginAuthKind` (P8), with
+   one meaning: the line itself checks the device's local user table, whatever the login order
+   holds; `LOGIN_ORDER` is the line following the device's login order, which may itself name
+   the local accounts. A family whose lines have no such mode refuses the value per value.
 2. **A switch read's `None`.** `get_zone_firewall_enabled` (P5) and `get_dhcp_service_enabled`
-   (P6) read `None` only where the family's sources establish that it has no such switch; where
+   (P6) read `None` only where the family's cited pages establish that it has no such switch; where
    they do not establish it, both members of the pair raise `NotSupportedError`. The sentence
    "it never raises for want of a switch" goes.
 3. **The bound list stays single-name** (P13): while a slot holds more than one list, the read

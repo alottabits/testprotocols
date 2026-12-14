@@ -109,7 +109,8 @@ class AccessLists(Protocol):
         keeps one meaning: no list is bound to the slot. Where the slot holds more than one list
         in *direction*, the read raises the no-acknowledgement error naming them
         (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` refuses the slot
-        per value (``NotSupportedError``), naming them.
+        per value (``NotSupportedError``), naming them, an exception to that rule's sentence on a
+        write that would keep or change the object.
         """
         ...
 

@@ -1015,21 +1015,21 @@ and `subnet` on a write removes the held primary address on every switch family 
 departure, the maintainer's decision of 2026-12-11); the interface-service pair
 (`list_interface_services`, `set_interface_service_enabled`) is refused on 5 of the 7 until it is
 established whether they hold their interfaces in services of their own; 2 read `None`, their
-sources establishing that they hold none. P4:
+cited pages establishing that they hold none. P4:
 `GatewayRedundancy.remove_group(group_id, interface)` is added, and `RedundancyGroup` gains
 `secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the
 maintainer's decision of 2026-12-11): `priority` is sourced on 4 of 7, `None` on the 2 that have
-no priority setting, and 1 refuses the capability; `preempt` is read on 1 of 7, `None` on the
-same 2, and added from the output the read fetches on 3, with `unverified:`; further virtual
-addresses are `()` exactly on 2 of 7, carried or seen only first on 3 (reported with
-`unverified:` once parsed), and not stated on 1. P6: `InterfaceDhcp.get_dhcp_service_enabled` and
+no priority setting, and 1 refuses the capability; `preempt` is read on 3 of 7, `None` on the
+same 2, and `None` on 1 whose page for the setting is not yet saved (`unverified:`, a write of a
+value refused per value); further virtual addresses are read on 4 of 7 (on 1 with
+`unverified:`) and `()` exactly on 2. P6: `InterfaceDhcp.get_dhcp_service_enabled` and
 `set_dhcp_service_enabled` are added; they are read and written on 3 switch families: one
 whose cited pages show a DHCP server switch per routing instance, which reads and writes the
 switch of the main instance and refuses per value a server or relay write for an interface in
 another instance, naming it, one that runs the operating system of a router family with the
 switch, which reads and writes it as that family does, and one more whose pages show the
-switch; 1 reads `None`, its sources establishing that it holds no such switch, and the others
-refuse both members, as an absence the sources do not establish refuses. P7: `get_ospf_config()`
+switch; 1 reads `None`, its cited pages establishing that it holds no such switch, and the others
+refuse both members, as an absence the cited pages do not establish refuses. P7: `get_ospf_config()`
 and `get_bgp_config()` return `None` where no process is held, `None` on the write removes the
 process, and `enabled=False` is a held, switched-off process, refused per value where none can
 be held; `OspfConfig.router_id` is the configured ID only; the running router IDs are read where

@@ -214,6 +214,9 @@ class TrafficShaping(Protocol):
         limit together (``set_uplink_bandwidth``): after ``set_shaping_rules([])`` it is removed
         when neither holds anything that needs it, that is, while no limit is held, and while a
         limit still needs it, it stays, as the driver's docstring states.
+        ``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the
+        setting, while what it would remove holds a setting no read reports or state the read
+        cannot state.
 
         Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,

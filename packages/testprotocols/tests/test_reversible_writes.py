@@ -412,7 +412,7 @@ def test_p5_docstrings() -> None:
     read = _doc(FirewallZones.get_zone_firewall_enabled)
     assert "never raises for want of a switch" not in read
     for phrase in (
-        "``None`` only where the family's sources establish that it has none",
+        "``None`` only where the family's cited pages establish that it has none",
         "both members raise ``NotSupportedError``",
         "raises naming the profiles",
         "only where exactly one held profile holds them",
@@ -457,6 +457,10 @@ def test_p6_docstrings() -> None:
         "then each global excluded range inside the pool's subnet",
     ):
         assert phrase in write, phrase
+    assert (
+        "The pool's removal is refused per value, nothing sent, naming the pool and the setting,"
+        " while the pool holds a setting no read reports or state the read cannot state" in write
+    )
     assert "wherever the family keeps it" in _doc(InterfaceDhcpConfig)
     assert "refused per value while the device holds any, naming what is held" in _doc(
         InterfaceDhcp.set_dhcp_service_enabled
@@ -465,7 +469,7 @@ def test_p6_docstrings() -> None:
     assert "``None`` where the family has no such switch" in dhcp_read
     assert "never raises for want of a switch" not in dhcp_read
     for phrase in (
-        "``None`` only where the family's sources establish that it has none",
+        "``None`` only where the family's cited pages establish that it has none",
         "both members raise ``NotSupportedError``",
     ):
         assert phrase in dhcp_read, phrase
@@ -637,6 +641,19 @@ def test_p8_enums() -> None:
         ("NONE", "none"),
         ("UNKNOWN", "unknown"),
     ]
+    for enum in (RemoteLoginAuth, RemoteLoginAuthKind):
+        doc = _doc(enum)
+        for phrase in (
+            "``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever"
+            " the login order holds",
+            "``LOGIN_ORDER``: the line follows the device's login order, which may itself name"
+            " the local accounts",
+        ):
+            assert phrase in doc, (enum.__name__, phrase)
+    assert "refuses the value per value" in _doc(RemoteLoginAuth)
+    import testprotocols.operator_login as operator_login
+
+    assert "``RemoteLoginAuth.LOCAL_ACCOUNTS``" in _doc(operator_login)
     assert _frozen(RemoteLoginLine)
     assert _fields(RemoteLoginLine) == [("line", "str", M), ("auth", "RemoteLoginAuthKind", M)]
     for name in ("RemoteLoginAuth", "RemoteLoginAuthKind", "RemoteLoginLine"):
@@ -742,6 +759,11 @@ def test_p12_sentences() -> None:
     rules = _doc(TrafficShaping.set_shaping_rules)
     assert "removed when neither holds anything that needs it" in rules
     assert "``set_uplink_bandwidth``" in rules
+    assert (
+        "``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the"
+        " setting, while what it would remove holds a setting no read reports or state the read"
+        " cannot state" in rules
+    )
 
 
 def test_p9_p12_signatures_unchanged() -> None:

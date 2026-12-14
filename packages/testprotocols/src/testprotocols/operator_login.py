@@ -4,7 +4,9 @@ Login order with a local fallback, command authorization and accounting, each
 expressed as an ordered list of server names registered on the device's
 ``AaaClient`` registry (the ``WifiBss`` reference-by-name pattern), with
 ``LOCAL_ACCOUNTS`` naming the device's own accounts; ``[LOCAL_ACCOUNTS]`` is the
-local-only order of both order members. The driver builds the
+local-only order of both order members (a login source; the mode of a remote-login line
+that checks the local user table itself is ``RemoteLoginAuth.LOCAL_ACCOUNTS``, another
+member). The driver builds the
 device's method list or server group from the names. The registry itself —
 which servers exist — is ``AaaClient``'s; this protocol never holds a server.
 """
