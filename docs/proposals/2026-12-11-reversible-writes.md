@@ -4225,9 +4225,11 @@ direction, so every placement stands; the manifest rows carry the counts as buil
    holds; `LOGIN_ORDER` is the line following the device's login order, which may itself name
    the local accounts. A family whose lines have no such mode refuses the value per value.
 2. **A switch read's `None`.** `get_zone_firewall_enabled` (P5) and `get_dhcp_service_enabled`
-   (P6) read `None` only where the family's cited pages establish that it has no such switch; where
-   they do not establish it, both members of the pair raise `NotSupportedError`. The sentence
-   "it never raises for want of a switch" goes.
+   (P6) have three cases: where the family holds the switch, the read returns its state; where
+   the family's cited pages establish that it has no such switch, the read returns `None` and the
+   write refuses; where the cited pages neither show the switch nor establish its absence, both
+   members of the pair raise `NotSupportedError`. The sentence "it never raises for want of a
+   switch" goes.
 3. **The bound list stays single-name** (P13): while a slot holds more than one list, the read
    raises naming them ("Ambiguous object") and `set_bound_list` refuses the slot per value. A
    list-valued pair is a later candidate, additive (`GAPS.md`, 2026-12-14).

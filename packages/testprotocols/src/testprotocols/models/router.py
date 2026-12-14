@@ -422,7 +422,8 @@ class RemoteLoginAuth(StrEnum):
     ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
     accounts (``OperatorLogin.get_login_order``). ``LOCAL_ACCOUNTS``: the line itself checks the
     device's local user table, whatever the login order holds. A family whose lines have no such
-    mode refuses the value per value.
+    mode refuses ``LOCAL_ACCOUNTS`` per value. ``LOCAL_ACCOUNTS`` here is not the login source
+    ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
     """
 
     LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
@@ -437,7 +438,8 @@ class RemoteLoginAuthKind(StrEnum):
 
     ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
     accounts. ``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever
-    the login order holds.
+    the login order holds. ``LOCAL_ACCOUNTS`` here is not the login source
+    ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
     """
 
     LOGIN_ORDER = "login_order"

@@ -52,7 +52,7 @@ class RoutedInterfaces(Protocol):
         configured address only: an address the interface leases as a DHCP client
         (``DhcpClient``) is not a configured primary address and reads ``""``; writing ``""``
         does not stop the client. A write that only changes the administrative state or the MTU
-        passes the held address, as ``set(get())`` does; ``""`` no longer means "leave the
+        passes the held address, as ``set(get())`` does; ``""`` never means "leave the
         address". The removal of a held address is sent where the family's cited pages show the
         form; elsewhere a write of ``""`` to an interface that holds an address is refused per
         value (``NotSupportedError``), and a write of ``""`` to a bare interface is accepted

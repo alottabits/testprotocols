@@ -46,6 +46,18 @@ class Ospf(Protocol):
         none) refuses ``enabled=False`` per value (``NotSupportedError``), naming
         ``set_ospf_config(None)`` as the removal.
 
+        On a family whose OSPF process is an object that always exists and whose never-configured
+        state is on no cited page, ``set_ospf_config(None)`` is refused per value
+        (``NotSupportedError``) and the read never returns ``None``; the family's driver states the
+        gap, naming the page or device check that closes it. On a family on which no operation
+        removes the process (its pages describe an omitted part as following an inherited
+        profile), ``set_ospf_config(None)`` is refused per value too. A setting the family's
+        documentation says is shared beyond the managed object is read and never written:
+        ``set_ospf_config(None)`` leaves it, a write whose value differs from the held one is
+        refused per value naming the effect, and a write whose value equals it is sent without it.
+        A write equal to the held state sends nothing, also where the family refuses its value per
+        value.
+
         ``router_id`` is the configured router ID of the OSPF context (``OspfConfig``); a write of
         ``""`` where the context holds none writes none. On a family whose BGP and OSPF read one
         device setting, a write that would change what ``Bgp.get_configured_bgp_router_id``
@@ -60,7 +72,12 @@ class Ospf(Protocol):
         ...
 
     def get_ospf_config(self) -> OspfConfig | None:
-        """Return the OSPF configuration; ``None`` where the device holds no OSPF process."""
+        """Return the OSPF configuration; ``None`` where the device holds no OSPF process.
+
+        On a family whose OSPF process is an object that always exists and whose never-configured
+        state is on no cited page, the read never returns ``None`` (``set_ospf_config`` states the
+        gap).
+        """
         ...
 
     def get_ospf_router_id(self) -> str | None:

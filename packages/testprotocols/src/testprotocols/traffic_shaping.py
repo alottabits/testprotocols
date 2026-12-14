@@ -38,7 +38,12 @@ from testprotocols.models.sdwan_appliance import (
 
 @runtime_checkable
 class TrafficShaping(Protocol):
-    """Abstract contract for an appliance's bandwidth / QoS shaping."""
+    """Abstract contract for an appliance's bandwidth / QoS shaping.
+
+    Where the device holds a rate limit with a burst size other than its documented default, the
+    read that reports it raises naming it: no record states a burst size (an optional burst field
+    is a later candidate, ``GAPS.md``, 2026-12-14).
+    """
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
         """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*: a limit the device

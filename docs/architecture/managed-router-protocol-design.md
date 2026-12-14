@@ -5529,6 +5529,7 @@ output), the remote-login pair 3 of 8 (2 of 3), the server-order pair 4 of 8
 protocol it holds) and the 1:1-uplink pair 2 of 8 (1 of 3). No member
 crosses the core threshold in either direction: every placement stands.
 The other rows' counts are as built.
+
 ## Review record
 
 - **2026-08-20 to 2026-09-07 — exploration before the track existed.** Five

@@ -392,6 +392,16 @@ def test_p5_members() -> None:
     assert str(sig.return_annotation) == "None"
 
 
+# The three cases of a device-wide switch read (the maintainer's decision 2 of 2026-12-14).
+_SWITCH_READ_CASES = (
+    "where the family holds the switch, the read returns its state",
+    "where the family's cited pages establish that it has no such switch, the read returns"
+    " ``None`` and the write refuses",
+    "where the cited pages neither show the switch nor establish its absence, both members"
+    " raise ``NotSupportedError``",
+)
+
+
 def test_p5_docstrings() -> None:
     from testprotocols.firewall_zones import FirewallZones
 
@@ -411,9 +421,9 @@ def test_p5_docstrings() -> None:
     )
     read = _doc(FirewallZones.get_zone_firewall_enabled)
     assert "never raises for want of a switch" not in read
+    assert "where they do not establish it" not in read
     for phrase in (
-        "``None`` only where the family's cited pages establish that it has none",
-        "both members raise ``NotSupportedError``",
+        *_SWITCH_READ_CASES,
         "raises naming the profiles",
         "only where exactly one held profile holds them",
     ):
@@ -468,11 +478,26 @@ def test_p6_docstrings() -> None:
     dhcp_read = _doc(InterfaceDhcp.get_dhcp_service_enabled)
     assert "``None`` where the family has no such switch" in dhcp_read
     assert "never raises for want of a switch" not in dhcp_read
-    for phrase in (
-        "``None`` only where the family's cited pages establish that it has none",
-        "both members raise ``NotSupportedError``",
-    ):
+    assert "where they do not establish it" not in dhcp_read
+    for phrase in _SWITCH_READ_CASES:
         assert phrase in dhcp_read, phrase
+
+
+def test_the_switch_reads_state_three_cases_in_the_records() -> None:
+    for path in (
+        "CHANGELOG.md",
+        "packages/testprotocols/GAPS.md",
+        "docs/proposals/2026-12-11-reversible-writes.md",
+    ):
+        text = _flat(path)
+        assert "where they do not establish it" not in text, path
+        assert "a family whose cited pages do not establish it refuses the member" not in text, path
+    for path, times in (("CHANGELOG.md", 2), ("docs/proposals/2026-12-11-reversible-writes.md", 1)):
+        text = _flat(path)
+        assert text.count("neither show the switch nor establish its absence") >= times, path
+    assert "neither show the setting nor establish its absence" in _flat(
+        "packages/testprotocols/GAPS.md"
+    )
 
 
 # --- P7: Bgp and Ospf: no process is None; enabled=False; the router IDs ---
@@ -522,6 +547,37 @@ def test_p7_docstrings() -> None:
         doc = _doc(write)
         assert "on a device that holds none it sends nothing" in doc, write
         assert "the process is held and switched off" in doc, write
+    for write, name, read in (
+        (Bgp.set_bgp_config, "set_bgp_config", Bgp.get_bgp_config),
+        (Ospf.set_ospf_config, "set_ospf_config", Ospf.get_ospf_config),
+    ):
+        doc = _doc(write)
+        assert (
+            "whose never-configured state is on no cited page, ``" + name + "(None)`` is refused"
+            " per value (``NotSupportedError``)" in doc
+        ), name
+        assert "the family's driver states the gap, naming the page or device check" in doc
+        assert "shared beyond the managed object is read and never written" in doc, name
+        assert "a write whose value differs from the held one is refused per value" in doc, name
+        assert "A write equal to the held state sends nothing" in doc, name
+        assert "the read never returns ``None``" in _doc(read), name
+    assert "on every family" not in _doc(Bgp.get_bgp_config)
+    bgp_write = _doc(Bgp.set_bgp_config)
+    assert (
+        "On a family whose only off state carries AS 0, ``enabled=False`` is accepted with AS 0"
+        in bgp_write
+    )
+    assert "refused per value with any other AS" in bgp_write
+    assert "no operation removes the process" in _doc(Ospf.set_ospf_config)
+    assert "a record with AS 0 that holds neighbours or networks reads switched off" in _doc(
+        Bgp.get_bgp_config
+    )
+    changelog = _flat("CHANGELOG.md")
+    assert "`None` where the device holds no process, on every family" not in changelog
+    assert "whose never-configured state is on no cited page, the read never returns" in changelog
+    assert "`enabled=False` is accepted only with AS 0 and refused per value with any other AS" in (
+        changelog
+    )
     assert "a device that removes a disabled" not in _whole(Bgp)
     assert "``enabled=False``, AS 0 and no neighbours or networks" not in _whole(Bgp)
     assert "a device that chooses a router ID reports it" not in _whole(Ospf)
@@ -650,7 +706,13 @@ def test_p8_enums() -> None:
             " the local accounts",
         ):
             assert phrase in doc, (enum.__name__, phrase)
-    assert "refuses the value per value" in _doc(RemoteLoginAuth)
+    assert "refuses the value per value" not in _doc(RemoteLoginAuth)
+    assert "have no such mode refuses ``LOCAL_ACCOUNTS`` per value" in _doc(RemoteLoginAuth)
+    for enum in (RemoteLoginAuth, RemoteLoginAuthKind):
+        assert (
+            "``LOCAL_ACCOUNTS`` here is not the login source ``operator_login.LOCAL_ACCOUNTS``"
+            in _doc(enum)
+        ), enum
     import testprotocols.operator_login as operator_login
 
     assert "``RemoteLoginAuth.LOCAL_ACCOUNTS``" in _doc(operator_login)
@@ -693,6 +755,8 @@ def test_p8_docstrings() -> None:
     assert "audit flags" in _doc(O.set_accounting)
     assert "documented default" in _doc(O.set_accounting)
     assert "``None`` where the family has no such switch" in _doc(O.get_aaa_model_enabled)
+    for member in (O.set_login_order, O.set_command_authorization, O.set_accounting):
+        assert "no longer" not in _doc(member), member
     assert operator_login.OperatorLogin is O
 
 
@@ -937,6 +1001,10 @@ def test_p13_docstrings() -> None:
     assert "``KeyError`` where it holds none of that name" in put
     assert "deletes it only where it carries the driver's mark and no other binding names it" in put
     assert "The member writes no rule" in put
+    assert (
+        "While the slot holds more than one list in *direction*, the member is refused per value"
+        " (``NotSupportedError``), naming them" in put
+    )
 
     acl = _doc(AccessLists.set_acl)
     assert "naming the list and ``set_bound_list(binding, direction, None)``" in acl
@@ -1004,3 +1072,29 @@ def test_manifest_places_the_new_members(cls: str, member: str, item: str, place
     ]
     assert len(rows) == 1, (cls, member, [row[0] for row in rows])
     assert rows[0][4].startswith(placement), (rows[0][0], rows[0][4])
+
+
+# --- Records and docstrings: wording that states the present rule ---
+
+
+def test_wording_states_the_present_rule() -> None:
+    from testprotocols.routed_interfaces import RoutedInterfaces
+    from testprotocols.static_routes import StaticRoutes
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    routes = _doc(StaticRoutes.list_static_routes)
+    assert "A driver that does not parse the value yet parses it" not in routes
+    assert "A driver whose parse does not yet carry the value adds it from the output" in routes
+    assert "no longer" not in _doc(RoutedInterfaces.set_interface)
+    shaping = _doc(TrafficShaping)
+    assert "with a burst size other than its documented default" in shaping
+    assert "the read that reports it raises naming it" in shaping
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "and a write that would change it is refused per value, since the record" not in gaps
+    assert "count the 7 switch reference families that compose the routing capabilities" in gaps
+    assert "`remove_static_route(self," not in _flat("CHANGELOG.md")
+    design = (_ROOT / "docs/architecture/managed-router-protocol-design.md").read_text()
+    assert "The other rows' counts are as built.\n## Review record" not in design
+    precise = _flat("docs/architecture/precise-types-design.md")
+    assert "(`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, and `AS_HELD`," in precise
+    assert "`RemoteLoginAuthKind` (the same four and `UNKNOWN`," in precise

@@ -59,7 +59,18 @@ class Bgp(Protocol):
         Written on a device with no process, it creates the process switched off. A family that
         cannot hold a switched-off process (its cited pages show no off form, or the device has
         none) refuses ``enabled=False`` per value (``NotSupportedError``), naming
-        ``set_bgp_config(None)`` as the removal.
+        ``set_bgp_config(None)`` as the removal. On a family whose only off state carries AS 0,
+        ``enabled=False`` is accepted with AS 0 (so a read value can be written back) and refused
+        per value with any other AS.
+
+        On a family whose BGP process is an object that always exists and whose never-configured
+        state is on no cited page, ``set_bgp_config(None)`` is refused per value
+        (``NotSupportedError``) and the read never returns ``None``; the family's driver states the
+        gap, naming the page or device check that closes it. A setting the family's documentation
+        says is shared beyond the managed object is read and never written: ``set_bgp_config(None)``
+        leaves it, a write whose value differs from the held one is refused per value naming the
+        effect, and a write whose value equals it is sent without it. A write equal to the held
+        state sends nothing, also where the family refuses its value per value.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the
@@ -70,7 +81,11 @@ class Bgp(Protocol):
     def get_bgp_config(self) -> BgpConfig | None:
         """Return the stored BGP configuration (the paired read of the write).
 
-        ``None`` where the device holds no BGP process, on every family.
+        ``None`` where the device holds no BGP process. On a family whose BGP process is an object
+        that always exists and whose never-configured state is on no cited page, the read never
+        returns ``None`` (``set_bgp_config`` states the gap). On a family whose only off state
+        carries AS 0, a record with AS 0 that holds neighbours or networks reads switched off,
+        never ``None``.
         """
         ...
 

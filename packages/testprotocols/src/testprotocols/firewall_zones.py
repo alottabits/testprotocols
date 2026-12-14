@@ -251,9 +251,10 @@ class FirewallZones(Protocol):
         """Return whether the family's zone firewall is active for the whole device.
 
         ``True``, ``False``, or ``None`` where the family has no such device-wide switch (the
-        zones apply as soon as they exist). ``None`` only where the family's cited pages establish
-        that it has none; where they do not establish it, both members raise
-        ``NotSupportedError``.
+        zones apply as soon as they exist). Three cases: where the family holds the switch, the
+        read returns its state; where the family's cited pages establish that it has no such
+        switch, the read returns ``None`` and the write refuses; where the cited pages neither
+        show the switch nor establish its absence, both members raise ``NotSupportedError``.
 
         On a family whose switch is an activation of a named profile per address family, with the
         zone pairs held inside a named profile, it reads ``True`` where both address families

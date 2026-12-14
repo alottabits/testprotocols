@@ -1228,7 +1228,7 @@ their tags and PR history.
   its `DeprecationWarning`; see *Consumer action*.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
-  form: `remove_static_route(self, name: str | None = None, vrf: str | None = None, *,
+  form: `remove_static_route(name: str | None = None, vrf: str | None = None, *,
   destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
   With `destination_cidr`, `gateway` and `interface` given (`None` meaning the entry names
   none) and `vrf` given or `None`, it removes the entry of that key (`KeyError` where none
@@ -1296,16 +1296,18 @@ their tags and PR history.
   applies; on a family that holds a pair as one object for both directions, refused per value
   naming the other direction while it holds an action its absence does not give, and otherwise
   both directions leave the read);
-  `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (`None`
-  only where the family's cited pages establish that it has none; where they do not establish it,
-  both members raise `NotSupportedError`; on a family whose switch is an
+  `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (its
+  state where the family holds the switch; `None`, the write refusing, where the family's cited
+  pages establish that it has no such switch; where the cited pages neither show the switch nor
+  establish its absence, both members raise `NotSupportedError`; on a family whose switch is an
   activation of a named profile per address family it raises naming the profiles where they
   differ or more than one held profile holds the zone pairs);
   `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
   stub `remove_forwarding` as `raise NotSupportedError("zone pair removal")`, the read as
   returning `None` and the write as `raise NotSupportedError("zone firewall switch")` where the
   family's cited pages establish that it has no switch, and both members as
-  `raise NotSupportedError("zone firewall switch")` where they do not. A released
+  `raise NotSupportedError("zone firewall switch")` where they neither show the switch nor
+  establish its absence. A released
   driver without them no longer passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
@@ -1321,16 +1323,17 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
-  `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (`None`
-  only where the family's cited pages establish that it has no such switch; where they do not
-  establish it, both members raise `NotSupportedError`);
+  `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
+  state where the family holds the switch; `None`, the write refusing, where the family's cited
+  pages establish that it has no such switch; where the cited pages neither show the switch nor
+  establish its absence, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
   family has none; a write of `False` is refused per value while the device holds any DHCP
   configuration where the switch-off form deletes it, naming what is held). Migration: implement
   them, or stub the read as returning `None` and the write as
   `raise NotSupportedError("DHCP service switch")` where the family's cited pages establish that
   it has no switch, and both members as `raise NotSupportedError("DHCP service switch")` where
-  they do not. A released driver without them no longer
+  they neither show the switch nor establish its absence. A released driver without them no longer
   passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 - **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
@@ -1344,7 +1347,10 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
-  where the device holds no process, on every family, where the released reads returned
+  where the device holds no process (on a family whose process is an object that always exists
+  and whose never-configured state is on no cited page, the read never returns `None`, a gap the
+  family's driver states; on a family whose only BGP off state carries AS 0, a record with AS 0
+  that holds neighbours or networks reads switched off), where the released reads returned
   `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it. Effective at once
   with no deprecation period (a stated departure, the maintainer's decision of 2026-12-11: the
   opt-in selector's legacy form cannot tell "absent" from "switched off", so a caller that
@@ -1371,12 +1377,18 @@ their tags and PR history.
   `testprotocols.models:BgpConfig`, `OspfConfig.router_id` — the write parameters widen to
   `BgpConfig | None` and `OspfConfig | None`, which every implementer takes: `None` removes the
   process (on a device that holds none it sends nothing; refused per value while the process
-  holds a setting no read reports, naming it; a driver that removed the process on
+  holds a setting no read reports, naming it; refused per value on a family whose process is an
+  object that always exists and whose never-configured state is on no cited page, and on a
+  family on which no operation removes the OSPF process; a driver that removed the process on
   `enabled=False` before this release sends that same form on `None`). `enabled=False` means
   one thing on every family, effective at once (the released text did not state it): the
   process is held and switched off, created switched off on a device with no process; a family
   that cannot hold a switched-off process refuses it per value (`NotSupportedError`), naming
-  the removal.
+  the removal; on a family whose only BGP off state carries AS 0, `enabled=False` is accepted
+  only with AS 0 and refused per value with any other AS. A setting the family's documentation
+  says is shared beyond the managed object is read and never written (a write whose value
+  differs from the held one is refused per value naming the effect); a write equal to the held
+  state sends nothing, also where the family refuses its value per value.
   `OspfConfig.router_id` is the configured router ID only, the OSPF context's own, `""` where
   none is configured: a driver no longer reports the ID the device chose in it, nor (on a family
   whose OSPF instance falls back to a device-wide router ID) the device-wide one. Migration:

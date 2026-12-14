@@ -131,7 +131,9 @@ class AccessLists(Protocol):
         A family with no list object refuses the member (``NotSupportedError``). A
         family whose cited pages do not show the unbind form refuses ``None`` per
         value. The member is refused per value while the slot holds a setting no read
-        reports, naming it (``docs/archetypes/README.md``, "No side effects").
+        reports, naming it (``docs/archetypes/README.md``, "No side effects"). While the slot
+        holds more than one list in *direction*, the member is refused per value
+        (``NotSupportedError``), naming them, as ``get_bound_list`` states.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found list bound to *binding* in *direction* where the family

@@ -142,7 +142,7 @@ class StaticRoutes(Protocol):
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the
         driver's line; a write of such a value is refused per value until the page shows its
-        form. A driver that does not parse the value yet parses it from the output its read
+        form. A driver whose parse does not yet carry the value adds it from the output its read
         already fetches and reports it the same way; the read never reports ``None`` for a value
         it did not read. An entry the read refuses today for an interface next hop is still
         refused until the page shows the form.
