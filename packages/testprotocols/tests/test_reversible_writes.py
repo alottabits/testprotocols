@@ -928,6 +928,10 @@ def test_p13_docstrings() -> None:
         " no-acknowledgement error naming them" in get
     )
     assert "``set_bound_list`` refuses the slot per value" in get
+    assert (
+        "an exception to that rule's sentence on a write that would keep or change the object"
+        in get
+    )
 
     put = _doc(AccessLists.set_bound_list)
     assert "``KeyError`` where it holds none of that name" in put
