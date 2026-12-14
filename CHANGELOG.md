@@ -1123,9 +1123,11 @@ their tags and PR history.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
   `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
-  place, and no released symbol changes. Both are new mandatory members. Migration: implement
-  them, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
-  is a block of rules or policies of the binding's own.
+  place, and no released symbol changes. Both are new mandatory members; where the slot holds
+  more than one list, the read raises naming them and `set_bound_list` refuses the slot per
+  value. Migration: implement them, or stub each as
+  `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
+  policies of the binding's own.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PR #124.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
@@ -1232,7 +1234,8 @@ their tags and PR history.
   none) and `vrf` given or `None`, it removes the entry of that key (`KeyError` where none
   answers; every entry where two or more answer; on a family whose route object holds a list of
   next hops, the last next hop removes the object; refused per value while the entry holds a
-  setting the record does not report). The default `...` keeps the name form callable; omitting
+  setting the record does not report, and, naming the entry, where `list_static_routes` would
+  raise over the entry that answers). The default `...` keeps the name form callable; omitting
   `gateway` or `interface` in the key form is a `ValueError`, and exactly one of `name` and
   `destination_cidr` is given. The name form selects the entry labelled `name` in `vrf`,
   refused per value (naming the entries, nothing removed) where two or more answer; the driver
@@ -1294,7 +1297,8 @@ their tags and PR history.
   naming the other direction while it holds an action its absence does not give, and otherwise
   both directions leave the read);
   `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (`None`
-  where the family has none; it never raises for want of a switch; on a family whose switch is an
+  only where the family's sources establish that it has none; where they do not establish it,
+  both members raise `NotSupportedError`; on a family whose switch is an
   activation of a named profile per address family it raises naming the profiles where they
   differ or more than one held profile holds the zone pairs);
   `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
@@ -1316,7 +1320,8 @@ their tags and PR history.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (`None`
-  where the family has no such switch; it never raises for want of a switch);
+  only where the family's sources establish that it has no such switch; where they do not
+  establish it, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
   family has none; a write of `False` is refused per value while the device holds any DHCP
   configuration where the switch-off form deletes it, naming what is held). Migration: implement
@@ -1650,7 +1655,8 @@ their tags and PR history.
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
   a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
   of a binding is read by `get_bound_list` (the device's own name of the list, whoever bound it;
-  `None` where it holds none) and written by `set_bound_list` (an existing list, `KeyError`
+  `None` where it holds none; it raises naming them where the slot holds more than one list) and
+  written by `set_bound_list` (an existing list, `KeyError`
   where the device holds none of that name; `None` unbinds whatever list the slot holds and
   deletes it only where it carries the driver's mark and no other binding names it); a family
   whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
@@ -1694,8 +1700,9 @@ their tags and PR history.
   server it leaves out, and `set_login_order` is refused per value while the server order
   (`AaaClient.set_server_order`) does not hold its servers in the order given. Three types are
   added in `testprotocols.models.router`, exported from `testprotocols.models`:
-  `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `NONE`, `AS_HELD`),
-  `RemoteLoginAuthKind`, the result enum (the same three and `UNKNOWN`), and `RemoteLoginLine`
+  `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`,
+  `AS_HELD`; `LOCAL_ACCOUNTS` a line that checks the device's own local user table),
+  `RemoteLoginAuthKind`, the result enum (the same four and `UNKNOWN`), and `RemoteLoginLine`
   (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11,
@@ -3388,7 +3395,10 @@ their tags and PR history.
   a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
   holds it switched off (or is refused where none can be held); read the running OSPF router
   ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
-  only.
+  only. On the shared families that cannot hold a switched-off process (`Bgp` on 2 of the 5
+  switch and 3 of the 5 SD-WAN appliance families that compose it, `Ospf` on 1 of the 7 switch
+  families), `enabled=False` is refused per value: a caller that used it to take a process away
+  passes `None`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
 - **field and member** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
   device reads its held hubs on the families that hold them, where it read `[]`; a caller that

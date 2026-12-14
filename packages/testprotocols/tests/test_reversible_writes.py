@@ -224,6 +224,8 @@ def test_p2_docstrings() -> None:
         "Deprecated: *name*; pass the key (*destination_cidr*, *gateway*, *interface* and *vrf*)."
         " At removal *name* goes and the member takes the key alone, keyword-only. Removal not"
         " before the first release 6 months after the release that deprecates it.",
+        "The key form is also refused per value (``NotSupportedError``), naming the entry, where"
+        " ``list_static_routes`` would raise over the entry that answers",
     ):
         assert phrase in remove, phrase
     add = _doc(StaticRoutes.add_static_route)
@@ -408,8 +410,10 @@ def test_p5_docstrings() -> None:
         in _doc(FirewallZones.delete_zone)
     )
     read = _doc(FirewallZones.get_zone_firewall_enabled)
+    assert "never raises for want of a switch" not in read
     for phrase in (
-        "it never raises for want of a switch",
+        "``None`` only where the family's sources establish that it has none",
+        "both members raise ``NotSupportedError``",
         "raises naming the profiles",
         "only where exactly one held profile holds them",
     ):
@@ -457,9 +461,14 @@ def test_p6_docstrings() -> None:
     assert "refused per value while the device holds any, naming what is held" in _doc(
         InterfaceDhcp.set_dhcp_service_enabled
     )
-    assert "``None`` where the family has no such switch" in _doc(
-        InterfaceDhcp.get_dhcp_service_enabled
-    )
+    dhcp_read = _doc(InterfaceDhcp.get_dhcp_service_enabled)
+    assert "``None`` where the family has no such switch" in dhcp_read
+    assert "never raises for want of a switch" not in dhcp_read
+    for phrase in (
+        "``None`` only where the family's sources establish that it has none",
+        "both members raise ``NotSupportedError``",
+    ):
+        assert phrase in dhcp_read, phrase
 
 
 # --- P7: Bgp and Ospf: no process is None; enabled=False; the router IDs ---
@@ -617,12 +626,14 @@ def test_p8_enums() -> None:
     assert [(m.name, m.value) for m in RemoteLoginAuth] == [
         ("LOGIN_ORDER", "login_order"),
         ("PASSWORD", "password"),
+        ("LOCAL_ACCOUNTS", "local_accounts"),
         ("NONE", "none"),
         ("AS_HELD", "as_held"),
     ]
     assert [(m.name, m.value) for m in RemoteLoginAuthKind] == [
         ("LOGIN_ORDER", "login_order"),
         ("PASSWORD", "password"),
+        ("LOCAL_ACCOUNTS", "local_accounts"),
         ("NONE", "none"),
         ("UNKNOWN", "unknown"),
     ]
@@ -890,6 +901,11 @@ def test_p13_docstrings() -> None:
     get = _doc(AccessLists.get_bound_list)
     assert "whoever bound it" in get
     assert "Two bindings that return one name share that list" in get
+    assert (
+        "Where the slot holds more than one list in *direction*, the read raises the"
+        " no-acknowledgement error naming them" in get
+    )
+    assert "``set_bound_list`` refuses the slot per value" in get
 
     put = _doc(AccessLists.set_bound_list)
     assert "``KeyError`` where it holds none of that name" in put

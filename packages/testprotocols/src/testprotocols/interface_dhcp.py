@@ -87,8 +87,9 @@ class InterfaceDhcp(Protocol):
     def get_dhcp_service_enabled(self) -> bool | None:
         """Return whether the family's device-wide DHCP service is on.
 
-        ``True``, ``False``, or ``None`` where the family has no such switch; it never raises
-        for want of a switch.
+        ``True``, ``False``, or ``None`` where the family has no such switch. ``None`` only where
+        the family's sources establish that it has none; where they do not establish it, both
+        members raise ``NotSupportedError``.
         """
         ...
 

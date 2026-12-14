@@ -421,6 +421,7 @@ class RemoteLoginAuth(StrEnum):
 
     LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
     PASSWORD = "password"  # by a password of the line's own
+    LOCAL_ACCOUNTS = "local_accounts"  # by the device's own local user table
     NONE = "none"  # no authentication
     AS_HELD = "as_held"  # keep the mode the line holds, whatever it is
 
@@ -430,6 +431,7 @@ class RemoteLoginAuthKind(StrEnum):
 
     LOGIN_ORDER = "login_order"
     PASSWORD = "password"
+    LOCAL_ACCOUNTS = "local_accounts"
     NONE = "none"
     UNKNOWN = "unknown"  # a mode word the driver does not recognise
 

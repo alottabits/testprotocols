@@ -217,8 +217,9 @@ process holds a setting no read reports, naming it. Four members are added: `get
 `set_configured_bgp_router_id` (the router ID configured for BGP, `None` none configured), and
 `get_device_router_id` (the router ID configured device-wide); a family whose cited pages do
 not show the setting or the output refuses the member. On the SD-WAN appliance and switch
-families that compose `Bgp`, `get_device_router_id` is refused this cycle, and the configured
-BGP router ID pair is refused on the 5 appliance families and on 3 of the 5 switch families
+families that compose `Bgp`, `get_device_router_id` is refused this cycle on all but 1 switch
+family, whose one router ID setting it reads, and the configured BGP router ID pair is refused
+on 2 of the 5 appliance families and implemented on the other 3 and on the 5 switch families
 (`GAPS.md`, 2026-12-13).
 
 The shared families were graded before the `feat!:` PR, as the proposal requires: what
@@ -230,6 +231,13 @@ system, and what `None` sends. The proposal's record ("Record — shared familie
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | switch | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 |
 | SD-WAN appliance | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 |
+
+As built (2026-12-14), one appliance cell differs from the grading: on the family whose BGP
+object takes effect only through its association with a service context, `enabled=False` is
+accepted, the association removed and the object kept (held and not running, as the read
+reports it), with a device check of what removing the association does on the device; so 2
+appliance families hold a switched-off process and 3 refuse `enabled=False` (1 of them accepting
+it only with AS 0).
 
 On the switch set, 4 decisions agree with the driver's present form and 1 follows the
 documentation where the driver differs; on the appliance set, 2 agree, 2 follow the

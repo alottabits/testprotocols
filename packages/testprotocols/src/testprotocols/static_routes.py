@@ -94,7 +94,10 @@ class StaticRoutes(Protocol):
         itself"). On a family whose route object holds a list of next hops, removing the last
         next hop removes the route object. The removal is refused per value
         (``NotSupportedError``) while the entry holds a setting the record does not report
-        (``docs/archetypes/README.md``, "No side effects"), naming it.
+        (``docs/archetypes/README.md``, "No side effects"), naming it. The key form is also refused
+        per value (``NotSupportedError``), naming the entry, where ``list_static_routes`` would
+        raise over the entry that answers (an entry the record cannot state), and nothing is
+        removed.
 
         Name form (deprecated): *name* given, *destination_cidr* ``None``, *gateway* and
         *interface* omitted (given with *name*, a ``ValueError``). It selects, on the pattern of

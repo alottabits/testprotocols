@@ -106,7 +106,10 @@ class AccessLists(Protocol):
         one name share that list. A family with no list object a binding can name
         (its filter is a block of rules or policies of the binding's own) refuses
         this member and ``set_bound_list`` (``NotSupportedError``), so that ``None``
-        keeps one meaning: no list is bound to the slot.
+        keeps one meaning: no list is bound to the slot. Where the slot holds more than one list
+        in *direction*, the read raises the no-acknowledgement error naming them
+        (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` refuses the slot
+        per value (``NotSupportedError``), naming them.
         """
         ...
 

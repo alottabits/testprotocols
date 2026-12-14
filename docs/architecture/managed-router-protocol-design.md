@@ -5465,21 +5465,21 @@ after the table).
 | M95 | per-family condition | `testprotocols:AaaClient.update_server` refuses per value, before any write, an update given without *secret* where the update rewrites the entry and the family cannot carry the held secret into it. Refused outright: a *protocol* change on VRP in both directions, on IOS-XE from a held TACACS+ entry and on Comware from a held RADIUS entry (VRP: its manual says a cipher-text password set for one feature cannot be used by another; IOS-XE: no printed form of a `tacacs server` key is documented; Comware: the new HWTACACS scheme needs an authorization key the held RADIUS scheme never carried); RouterOS refuses TACACS+ whole. Carried, and refused per value only where the held key cannot be read: IOS-XE from a held RADIUS entry and Comware from a held HWTACACS entry, in the form their configuration read prints (IOS-XE with its type word, `key 7`, `key 6` or `key 0`; Comware `cipher` or `simple`), refusing a held entry that prints no key or one in a form the driver does not read; Junos OS and SR OS, which rewrite the group whole on every update, refusing any update when the held secret is not printed in the form they carry (Junos OS `$9$`, so every update on a unit with a master password for configuration encryption, which prints `$8$`; SR OS `hash2`) or not at all; OneOS6, refusing a changed address, port or protocol when the held key prints none or in a form the driver does not read; FortiOS, which reads the held secret with the documented `?plain-text-password=1` query and writes it into the new entry, refusing a protocol change where that read is refused or gives no plain value. The driver never rewrites a server without its key; the docstring names the remedy (pass *secret* with the change) | reuse | core | no | accepted (maintainer), 2026-12-02; row added on the refreshed verification review's code note N1 (review record, 2026-12-02); FortiOS moved to the carrying families on the third review's archetype condition C1 |
 | M96 | method extension | `testprotocols:StaticRoutes.remove_static_route` key form (`destination_cidr`, `gateway`, `interface`, `vrf`), the name form deprecated (`DEPRECATIONS.md`); `testprotocols.models:StaticRoute` one record per next hop: keyword-only, `next_hop` renamed `gateway`, `interface` and `distance` added, the name a label; identity `(vrf, destination_cidr, gateway, interface)` | deprecate | core (8 of 8 router families; 3 of 3 trigger families) | yes (the record; a stated departure, the maintainer's decision of 2026-12-11) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P2 |
 | M97 | protocol extension | `testprotocols:RoutedInterfaces.remove_interface(name)`; a family refuses per value an interface kind its cited pages show no removal form for | extend | documented per-method unsupported case (7 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P3 |
-| M98 | protocol extension | `testprotocols:RoutedInterfaces.list_interface_services`, `set_interface_service_enabled`, with `testprotocols.models:InterfaceService`; `set_interface` refused per value while the interface's service is down | extend | documented per-method unsupported case (1 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P3 |
+| M98 | protocol extension | `testprotocols:RoutedInterfaces.list_interface_services`, `set_interface_service_enabled`, with `testprotocols.models:InterfaceService`; `set_interface` refused per value while the interface's service is down | extend | documented per-method unsupported case (2 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P3 |
 | M99 | protocol extension | `testprotocols:GatewayRedundancy.remove_group(group_id, interface)`; `testprotocols.models:RedundancyGroup` gains `secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the maintainer's decision of 2026-12-11; the fields are core, as the record is) | extend | documented per-method unsupported case (6 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P4 |
 | M100 | protocol extension | `testprotocols:FirewallZones.remove_forwarding(src_zone, dst_zone)`; `DROP` refused per value where it does not read back; the `delete_zone` refusal | extend | core (7 of 8 router families, every family that composes `FirewallZones`; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P5 |
-| M101 | protocol extension | `testprotocols:FirewallZones.get_zone_firewall_enabled`, `set_zone_firewall_enabled`; the zone writes refused per value while the zone firewall is off | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1, and C2 of the round-3 review), 2026-12-11; proposal 2026-12-11 P5 |
+| M101 | protocol extension | `testprotocols:FirewallZones.get_zone_firewall_enabled`, `set_zone_firewall_enabled`; the zone writes refused per value while the zone firewall is off | extend | documented per-method unsupported case (2 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1, and C2 of the round-3 review), 2026-12-11; proposal 2026-12-11 P5 |
 | M102 | protocol extension | `testprotocols:InterfaceDhcp.get_dhcp_service_enabled`, `set_dhcp_service_enabled`; the server and relay writes refused per value while the service is off; no driver-added reserved range | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P6 |
-| M103 | protocol extension | `testprotocols:Bgp.get_bgp_router_id`, the router ID BGP runs with | extend | core (5 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
+| M103 | protocol extension | `testprotocols:Bgp.get_bgp_router_id`, the router ID BGP runs with | extend | core (7 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
 | M104 | protocol extension | `testprotocols:Bgp.get_configured_bgp_router_id`, `set_configured_bgp_router_id`, the router ID configured for BGP, `None` none configured | extend | core (8 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
 | M105 | protocol extension | `testprotocols:Bgp.get_device_router_id`, the router ID configured device-wide; no write | extend | documented per-method unsupported case (5 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
-| M106 | protocol extension | `testprotocols:Ospf.get_ospf_router_id`, the router ID the OSPF process runs with | extend | core (5 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
+| M106 | protocol extension | `testprotocols:Ospf.get_ospf_router_id`, the router ID the OSPF process runs with | extend | core (8 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
 | M107 | contract change (unreleased) | `testprotocols:OperatorLogin.get_aaa_model_enabled`, `set_aaa_model_enabled`; the order writes refused per value while the AAA model is off | new capability | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8 |
-| M108 | contract change (unreleased) | `testprotocols:OperatorLogin.get_remote_login_auth`, `set_remote_login_auth`, with `testprotocols.models:RemoteLoginAuth` (request), `RemoteLoginAuthKind` (result) and `RemoteLoginLine`; the login-order write refused per value while a line does not authenticate by the login order | new capability | documented per-method unsupported case (1 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8 |
-| M109 | protocol extension | `testprotocols:AaaClient.get_server_order`, `set_server_order`, the device-wide server order every service using the servers reads; the login-order write refused per value while that order does not hold its servers in the order given | extend | documented per-method unsupported case (1 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P10 |
+| M108 | contract change (unreleased) | `testprotocols:OperatorLogin.get_remote_login_auth`, `set_remote_login_auth`, with `testprotocols.models:RemoteLoginAuth` (request), `RemoteLoginAuthKind` (result) and `RemoteLoginLine`; the login-order write refused per value while a line does not authenticate by the login order | new capability | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8 |
+| M109 | protocol extension | `testprotocols:AaaClient.get_server_order`, `set_server_order`, the device-wide server order every service using the servers reads; the login-order write refused per value while that order does not hold its servers in the order given | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P10 |
 | M110 | protocol extension | `testprotocols:DeviceLifecycle.remove_image(image_id)` | extend | documented per-method unsupported case (6 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13; the 2 bank families refuse by design) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P11 |
 | M111 | protocol extension | `testprotocols:NatRules.get_nat_interface_marks`, `set_nat_interface_marks`, with `testprotocols.models:NatInterfaceRole` and `NatInterfaceMark`; the NAT rule writes refused per value while a mark they need is missing | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
-| M112 | protocol extension | `testprotocols:NatRules.get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, with `testprotocols.models:OneToOneUplinkState`; `set_one_to_one_rules` refused per value while a rule's uplink is not switched on | extend | documented per-method unsupported case (1 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
+| M112 | protocol extension | `testprotocols:NatRules.get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, with `testprotocols.models:OneToOneUplinkState`; `set_one_to_one_rules` refused per value while a rule's uplink is not switched on | extend | documented per-method unsupported case (2 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
 | M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`; `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
@@ -5517,6 +5517,18 @@ binding names, every trigger family among them; the 2 rule-block families
 refuse both members, each a documented per-method unsupported case with its
 `GAPS.md` entry.
 
+**2026-12-14 — the counts as built.** The router reference drivers implement
+every new and changed member before the `feat!:` PR, and the counts of rows
+M98, M101, M103, M106, M108, M109 and M112 are those they implement, where
+the proposal's table counted fewer: the interface-service pair 2 of 8 (1 of
+3 trigger families), the zone firewall switch pair 2 of 8 (2 of 3), the
+running BGP router ID 7 of 8, the running OSPF router ID 8 of 8 (on 1 the
+running ID of an OSPFv3 process is refused per value until a page shows its
+output), the remote-login pair 3 of 8 (2 of 3), the server-order pair 4 of 8
+(1 of 3; on 3 one order per protocol, on 1 a single list for the one
+protocol it holds) and the 1:1-uplink pair 2 of 8 (1 of 3). No member
+crosses the core threshold in either direction: every placement stands.
+The other rows' counts are as built.
 ## Review record
 
 - **2026-08-20 to 2026-09-07 — exploration before the track existed.** Five
@@ -6446,30 +6458,33 @@ refuse both members, each a documented per-method unsupported case with its
   `(vrf, destination_cidr, gateway, interface)`, the name a label;
   `remove_static_route` gains the key form and its name form is deprecated;
   several next hops are statable on 8 of 8, the distance cited on 8 of 8, the
-  interface next hop on 6 of 8 (the read refuses such an entry on 2); core.
+  interface next hop on 6 of 8 (the read refuses such an entry on 2); core;
+  the key form is refused per value over an entry the read cannot state.
   P3: `remove_interface` on 7 of 8 (2 of 3 trigger families), below the
   threshold; `""` on a write removes the held primary address, sent on 8 of
-  8, a stated departure; the interface-service pair on the 1 family whose
-  interfaces sit in services of their own, below the threshold. P4:
+  8, a stated departure; the interface-service pair on the 2 families whose
+  interfaces sit in services of their own (1 of 3 trigger families), below
+  the threshold. P4:
   `remove_group` on 6 of 8 (1 of 3 trigger families), below the threshold;
   `RedundancyGroup` gains `secondary_virtual_ips`, `priority` and `preempt`,
   required keyword-only, a stated departure, the priority read on 8 of 8.
   P5: `remove_forwarding` on 7 of 8, every family that composes the
-  capability, core; the zone firewall switch pair on 1 family, below the
-  threshold; `DROP` refused where it does not read back, and the
+  capability, core; the zone firewall switch pair on 2 of 8 (2 of 3 trigger
+  families), below the threshold; `DROP` refused where it does not read back, and the
   `delete_zone` refusal, each on 1 family. P6: the DHCP service switch pair
   on 3 of 8 (2 of 3 trigger families), below the threshold; `DISABLED`
   removes the server and relay configuration on 8 of 8; no driver adds a
   reserved range of its own. P7: no process reads and writes `None` on 8 of
   8; `enabled=False` is a held, switched-off process, held for BGP on 5 of 8
   and for OSPF on 5 of 8 and refused per value elsewhere; the running router
-  IDs on 5 of 8 each, core; the configured BGP router ID pair on 8 of 8,
+  IDs core, BGP's on 7 of 8 and OSPF's on 8 of 8; the configured BGP router ID pair on 8 of 8,
   core; `get_device_router_id` on 5 of 8 (1 of 3 trigger families), below
   the threshold; `OspfConfig.router_id` reports the configured ID only.
   P8: orders per privilege level on the 3 families with levels,
   `None` for nothing configured on 3 of 8; the AAA model pair on 1 family
-  and the remote-login pair on 1 family, both below the threshold, and the
-  order writes no longer switch either. P9: hubs under a non-spoke role
+  and the remote-login pair on 3 of 8 (2 of 3 trigger families), both below
+  the threshold, and the order writes no longer switch either; a line that
+  checks the device's own local user table is the mode `LOCAL_ACCOUNTS`. P9: hubs under a non-spoke role
   are read on 3 families and written under the hub role on 1 of them; a
   write carrying them is refused per value on the other 6 of the 7
   families that publish the member; on the 2 families whose advertisement
@@ -6478,14 +6493,16 @@ refuse both members, each a documented per-method unsupported case with its
   on would be refused. P10: `Secret` and
   `SecretForm` (one enum for read and write, a recorded exception); the
   SNMP community is read tagged on 8 of 8 (`UNREADABLE` on 1), the AAA
-  secret on 8 of 8 (`UNREADABLE` on 1); the server-order pair on 1 family,
-  below the threshold. P11: `remove_image` on the 6 families that hold
+  secret on 8 of 8 (`UNREADABLE` on 2); the server-order pair on 4 of 8 (1
+  of 3 trigger families; on 3 one order per protocol, on 1 a single list),
+  below the threshold, its per-protocol form following in its own change
+  before 0.14.0. P11: `remove_image` on the 6 families that hold
   images as files (2 of 3 trigger families), below the threshold, the 2
   bank families refusing by design; the way back after an upgrade and after
   a factory reset is stated. P12: `NORMAL` removes a held priority on 6 of
   8, and a limit of `0` takes away the uplink binding the limit put on
   where its form is cited (6 of the 7 families that bind one). P14: the
-  NAT interface marks pair and the 1:1-uplink pair, each on 1 family, below
+  NAT interface marks pair on 1 family and the 1:1-uplink pair on 2, below
   the threshold; the rule writes no longer set them and are refused per
   value while a setting they need is missing.
 
@@ -6509,9 +6526,12 @@ refuse both members, each a documented per-method unsupported case with its
   list at the slot stop doing so. A binding found holding a shared list is
   restored with `set_bound_list(binding, direction, found_name)`. An open
   binding reads as its rules followed by an allow-any rule, and writing that
-  read back gives the same read. The unbind form is cited on 1 of the 6 list
-  families; for the other 5 whether the form is on a cited page is a device
-  check, a family whose form is not cited refusing `None` per value.
+  read back gives the same read. The unbind form is cited on all 6 list
+  families: on 1 before, and by the device check made before the `feat!:`
+  PR on 3 a form that names the list and on 2 a form that names the slot
+  only. While a slot
+  holds more than one list, the read raises naming them and the write
+  refuses the slot per value.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

@@ -4147,3 +4147,112 @@ implement them.
   device check.
 - With them, a rule accepted the same day: `set(get())` over a held state equal to the request
   compares first and sends nothing, also on a family that refuses the value per value.
+
+## Record — the reference corpus against the proposal (2026-12-14)
+
+Recorded before the `feat!:` PR is reviewed, under condition C1 ("before that PR merges, every
+router reference driver implements or refuses each new and changed member with its source"), and
+with the maintainer's decisions of 2026-12-14. The accepted items above stand as written; this
+record states where the drivers, as built, count differently from them and what the maintainer
+decided on what the drivers found. Families are named by count only.
+
+### Counts as built, against the placement table
+
+A member counts on a family where the family implements it on a setting the device holds
+("Release and migration", *Placement against the core threshold*). Members whose count differs
+from the table:
+
+| Member | Item | Table | As built | Placement |
+| --- | --- | --- | --- | --- |
+| `list_interface_services`, `set_interface_service_enabled` | P3 | 1 of 8; 0 of 3 | 2 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+| `get_zone_firewall_enabled`, `set_zone_firewall_enabled` | P5 | 1 of 8; 1 of 3 | 2 of 8; 2 of 3 | unchanged (documented per-method unsupported case) |
+| `get_bgp_router_id` | P7 | 5 of 8; 3 of 3 | 7 of 8; 3 of 3 | unchanged (core) |
+| `get_ospf_router_id` | P7 | 5 of 8; 3 of 3 | 8 of 8; 3 of 3 (on 1 the running ID of an OSPFv3 process refused per value until a page shows its output) | unchanged (core) |
+| `get_remote_login_auth`, `set_remote_login_auth` | P8 | 1 of 8; 0 of 3 | 3 of 8; 2 of 3 | unchanged (documented per-method unsupported case) |
+| `get_server_order`, `set_server_order` | P10 | 1 of 8; 0 of 3 | 4 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+| `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled` | P14 | 1 of 8; 0 of 3 | 2 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+
+Every other row of the table counts as built. No member crosses the core threshold in either
+direction, so every placement stands; the manifest rows carry the counts as built
+(`docs/architecture/managed-router-protocol-design.md`, §12, the paragraph of 2026-12-14).
+
+- **P10, the server order.** The order is held on 4 of 8 router families: on 3 one order per
+  protocol, on 1 a single list for the one protocol it holds; the found order is accepted and
+  any other refused per value where no reorder form is cited. By the maintainer's decision of
+  2026-12-14 the pair takes a per-protocol form before 0.14.0; that signature, its docstrings
+  and this item's amended text follow in a change of their own, and this record changes no
+  signature. The switch family that holds an order per profile keeps refusing the pair, a
+  `GAPS.md` entry, not settled.
+- **P10, the secrets.** One counting rule for both secrets: a family is counted by the form its
+  read gives for a secret the device prints in its stored form, and as `CLEAR` only where the
+  device prints the secret itself. The AAA secret reads `DEVICE_STORED` on 4 of 8 router
+  families, `CLEAR` on 2 and `UNREADABLE` on 2 (*Affected* counted 4, 3 and 1); the SNMP
+  community `CLEAR` on 5, `DEVICE_STORED` on 2 and `UNREADABLE` on 1, as *Affected* states. On
+  the 9 `AaaClient` switch families the AAA secret reads `DEVICE_STORED` on 1 and `UNREADABLE`
+  on 8 (the 2 whose read was open both read `UNREADABLE`).
+- **P13, the unbind.** The device check made before the `feat!:` PR found the unbind cited on
+  the 5 list families it covered: on 3 a form that names the list, on 2 a form that names the
+  slot only, which the driver sends; with the 1 cited before, `set_bound_list(…, None)` is
+  sent on all 6 list families and refused on none.
+- **P3, P6 and P7 on the shared families.** Against the grading of 2026-12-12 (the record above): on 1
+  appliance family whose BGP object takes effect only through its association with a service
+  context, `enabled=False` is accepted, the association removed and the object kept (held, not
+  running, as the read reports it), with a device check of what removing the association does;
+  so `enabled=False` is refused on 2 of 5 switch `Bgp` families, 3 of 5 appliance `Bgp`
+  families and 1 of 7 switch `Ospf` families (a further switch family refuses `Ospf` whole).
+  The configured BGP router ID pair is implemented on the 5 switch `Bgp` families and 3 of the
+  5 appliance families (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
+  switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
+  the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
+  pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads
+  `None` on 2 switch families, whose sources establish that they hold no such service.
+- **Device checks.** The three made before the `feat!:` PR have their outcomes: P8 (device
+  check 8), "nothing configured" is not a login-order state of its own on that family, whose
+  read reports the methods the device applies, so a write of `None` stays refused per value
+  there, by design; P10 (device check 10), both switch families read `UNREADABLE` (on 1 the
+  secret is write-only; on the other for a stored key, a key held in clear reading `CLEAR`);
+  P13 (device check 13), as above. Over all 14 checks, the reference drivers record 228 rows on
+  32 families: 74 answered yes, 28 answered no and 126 open, each open row with the behaviour
+  its driver states until the check is made.
+
+### The maintainer's decisions of 2026-12-14
+
+1. **`LOCAL_ACCOUNTS`** is a member of `RemoteLoginAuth` and `RemoteLoginAuthKind` (P8): a
+   remote-login line that checks the device's own local user table. A family whose pages show
+   no such mode refuses the value per value, as for every mode.
+2. **A switch read's `None`.** `get_zone_firewall_enabled` (P5) and `get_dhcp_service_enabled`
+   (P6) read `None` only where the family's sources establish that it has no such switch; where
+   they do not establish it, both members of the pair raise `NotSupportedError`. The sentence
+   "it never raises for want of a switch" goes.
+3. **The bound list stays single-name** (P13): while a slot holds more than one list, the read
+   raises naming them ("Ambiguous object") and `set_bound_list` refuses the slot per value. A
+   list-valued pair is a later candidate, additive (`GAPS.md`, 2026-12-14).
+4. **The removal rule binds `DhcpMode.DISABLED` and the empty shaping list.**
+   `set_interface_dhcp(…, DISABLED)` (P6) and `set_shaping_rules([])` (P12) are refused per
+   value, nothing sent, naming the object and the setting (never the held text), while what
+   they would remove holds a setting no read reports or state their read cannot state. The
+   removals P1 keeps ("Whom the rules bind") keep their stated behaviour this cycle.
+5. **`remove_static_route` by key over an entry the read cannot state** (P2): refused per value,
+   naming the entry, wherever `list_static_routes` would raise over the entry that answers. The
+   fix, after 0.14.0, makes discard and interface-only entries statable in the record, with the
+   work on why a read leaves objects out ("Out of scope").
+6. **The server order per protocol**, before 0.14.0 (P10, above); its signature follows in its
+   own change.
+7. **`StaticRoute.distance` reads `None` for "none configured"** (P2), also where the family
+   documents a default; a read of the effective distance would be a later member of its own,
+   not a second meaning of this field.
+8. **`AaaClient.remove_server` keeps its behaviour before this cycle**, as the list in P1 ("Whom
+   the rules bind") states; bringing the five kept removals under the rules is a candidate after
+   0.14.0 (`GAPS.md`, 2026-12-14).
+9. **A burst size.** A rate limit the device holds with a burst size other than its documented
+   default makes the read raise naming it, for 0.14.0; an optional burst field is added after
+   it, additive, with the work on why a read leaves objects out (`GAPS.md`, 2026-12-14).
+10. **A field whose form no saved page shows yet** keeps `None` or `()` on that family for
+    0.14.0, with the gap stated in the driver (its `unverified:` mark and `lossy:` line) and
+    closed per family when the page arrives. `RedundancyGroup.preempt` reads `None` for "none
+    configured" (P4), as its field states.
+11. **A YANG model dumped from a device** of the family's operating system confirms data-model
+    facts (keys, limits, cardinality, the states an object can hold, list ordering, defaults);
+    it does not confirm command forms, removal forms, prints or operational output. Where the
+    manual and the model disagree, a device check decides. This adds to the source rule
+    ("Settled by the maintainer").
