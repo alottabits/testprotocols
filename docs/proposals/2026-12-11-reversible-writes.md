@@ -4262,3 +4262,8 @@ direction, so every placement stands; the manifest rows carry the counts as buil
     it does not confirm command forms, removal forms, prints or operational output. Where the
     manual and the model disagree, a device check decides. This adds to the source rule
     ("Settled by the maintainer").
+
+*Note (2026-12-14), to the record of 2026-12-12 above:* of the 3 refusals of `None`, the 2 for
+want of a never-configured state on a page are those of 1 appliance `Bgp` family and the 1
+switch `Ospf` family; the refusal of `None` because no operation removes the section is that of 1
+appliance `Bgp` family.

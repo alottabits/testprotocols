@@ -498,6 +498,21 @@ def test_the_switch_reads_state_three_cases_in_the_records() -> None:
     assert "neither show the setting nor establish its absence" in _flat(
         "packages/testprotocols/GAPS.md"
     )
+    for path in ("CHANGELOG.md", "docs/proposals/2026-12-11-reversible-writes.md"):
+        text = _flat(path)
+        assert "the family holds the switch" in text, path
+        assert "pages establish that it has no such switch" in text, path
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "where the family holds the setting, the read returns it" in gaps
+    assert (
+        "where the family's cited pages establish that it holds no such setting, the read returns"
+        " `None` and the write refuses" in gaps
+    )
+    from testprotocols.interface_dhcp import InterfaceDhcp
+
+    assert "a fourth case beside the three ``get_dhcp_service_enabled`` states" in _doc(
+        InterfaceDhcp.set_dhcp_service_enabled
+    )
 
 
 # --- P7: Bgp and Ospf: no process is None; enabled=False; the router IDs ---
@@ -568,7 +583,26 @@ def test_p7_docstrings() -> None:
         in bgp_write
     )
     assert "refused per value with any other AS" in bgp_write
-    assert "no operation removes the process" in _doc(Ospf.set_ospf_config)
+    assert "no operation removes the process" not in _doc(Ospf.set_ospf_config)
+    assert "inherited profile" not in _doc(Ospf.set_ospf_config)
+    assert (
+        "On a family on which no operation removes the BGP process (its pages describe an omitted"
+        " part as following an inherited profile), ``set_bgp_config(None)`` is refused per value"
+        in bgp_write
+    )
+    assert "no operation removes the OSPF process" not in _flat("CHANGELOG.md")
+    assert "on which no operation removes the BGP process" in _flat("CHANGELOG.md")
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert (
+        "on 1 appliance `Bgp` family and the 1 switch `Ospf` family the never-configured state"
+        in gaps
+    )
+    assert "on 1 appliance `Bgp` family no operation removes the section" in gaps
+    proposal = _flat("docs/proposals/2026-12-11-reversible-writes.md")
+    assert (
+        "the refusal of `None` because no operation removes the section is that of 1 appliance"
+        " `Bgp` family" in proposal
+    )
     assert "a record with AS 0 that holds neighbours or networks reads switched off" in _doc(
         Bgp.get_bgp_config
     )

@@ -1379,7 +1379,7 @@ their tags and PR history.
   process (on a device that holds none it sends nothing; refused per value while the process
   holds a setting no read reports, naming it; refused per value on a family whose process is an
   object that always exists and whose never-configured state is on no cited page, and on a
-  family on which no operation removes the OSPF process; a driver that removed the process on
+  family on which no operation removes the BGP process; a driver that removed the process on
   `enabled=False` before this release sends that same form on `None`). `enabled=False` means
   one thing on every family, effective at once (the released text did not state it): the
   process is held and switched off, created switched off on a device with no process; a family

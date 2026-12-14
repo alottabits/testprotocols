@@ -100,14 +100,15 @@ class InterfaceDhcp(Protocol):
         """Write the device-wide DHCP service switch.
 
         Raises ``NotSupportedError`` where the family has no such switch, and, on a family whose
-        cited pages show no read of it, for both members. Switching it off while interfaces hold a
-        configuration is allowed: both are readable. The switch-off form is sent only where the
-        family's cited pages show it; until then a write of ``False`` is refused per value on
-        that family. On a family whose switch-off form also deletes the device's DHCP
-        configuration, a write of ``False`` is refused per value while the device holds any,
-        naming what is held; ``set_interface_dhcp`` with ``DhcpMode.DISABLED`` removes the
-        per-interface part. ``set_interface_dhcp`` does not switch the service on: while it is
-        off, a server or relay write is refused per value, naming this member.
+        cited pages show no read of it, for both members (a fourth case beside the three
+        ``get_dhcp_service_enabled`` states: the switch shown, its read not). Switching it off
+        while interfaces hold a configuration is allowed: both are readable. The switch-off form
+        is sent only where the family's cited pages show it; until then a write of ``False`` is
+        refused per value on that family. On a family whose switch-off form also deletes the
+        device's DHCP configuration, a write of ``False`` is refused per value while the device
+        holds any, naming what is held; ``set_interface_dhcp`` with ``DhcpMode.DISABLED`` removes
+        the per-interface part. ``set_interface_dhcp`` does not switch the service on: while it
+        is off, a server or relay write is refused per value, naming this member.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found switch where the family commits atomically, otherwise the
