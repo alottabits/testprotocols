@@ -57,6 +57,30 @@ def test_p1_rules_are_in_the_readme() -> None:
     ):
         assert sentence in section
     assert "A removal this proposal" not in section
+    readme_rules = (
+        'The exception is a removal whose member\'s docstring states a refusal under "Undo": there'
+        " that refusal governs, and nothing is sent while the object holds state no read reports"
+        " or state the read cannot state.",
+        "Such an object is then neither read nor removed through the contract; there is no way"
+        " out through the contract, and it is put right on the device by other means.",
+        "a write that has to read the object to keep or change it fails with the"
+        " no-acknowledgement error, since the read it needs fails, while a removal of it is"
+        " refused per value (`NotSupportedError`), since the driver could send it but could not"
+        " put the object back.",
+        'except where the removal\'s docstring states a refusal under "Undo"',
+    )
+    for sentence in readme_rules:
+        assert sentence in readme, sentence
+    from testprotocols.interface_dhcp import InterfaceDhcp
+    from testprotocols.static_routes import StaticRoutes
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    for member in (
+        InterfaceDhcp.set_interface_dhcp,
+        TrafficShaping.set_shaping_rules,
+        StaticRoutes.remove_static_route,
+    ):
+        assert "there is no way out through the contract" in _doc(member), member
     # every place that lists the rule names after "Named statistic" names the three
     listings = list(re.finditer(r'"Named statistic"', readme))
     assert len(listings) >= 2

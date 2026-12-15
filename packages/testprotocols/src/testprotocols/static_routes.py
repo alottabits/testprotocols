@@ -97,7 +97,8 @@ class StaticRoutes(Protocol):
         (``docs/archetypes/README.md``, "No side effects"), naming it. The key form is also refused
         per value (``NotSupportedError``), naming the entry, where ``list_static_routes`` would
         raise over the entry that answers (an entry the record cannot state), and nothing is
-        removed.
+        removed; there is no way out through the contract (``docs/archetypes/README.md``, "A
+        device can hold such text all the same").
 
         Name form (deprecated): *name* given, *destination_cidr* ``None``, *gateway* and
         *interface* omitted (given with *name*, a ``ValueError``). It selects, on the pattern of

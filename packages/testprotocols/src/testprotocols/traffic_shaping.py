@@ -221,7 +221,8 @@ class TrafficShaping(Protocol):
         limit still needs it, it stays, as the driver's docstring states.
         ``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the
         setting, while what it would remove holds a setting no read reports or state the read
-        cannot state.
+        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
+        device can hold such text all the same").
 
         Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,

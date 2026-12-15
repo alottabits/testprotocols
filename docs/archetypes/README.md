@@ -379,10 +379,19 @@ An object whose read fails this way, or as an "Ambiguous object", can still
 be removed: a write that only removes it and names it by its key (its
 `remove_…` or `delete_…` member, or the clear its member defines, such as an
 empty rule list for one binding) is sent, since it needs nothing the read
-could not state. What the driver may remove is unchanged ("Read and write
-reach"; an object referenced elsewhere is not removed). A whole-list write
-that would drop the object only by leaving it out is not such a removal
-and fails as above.
+could not state. The exception is a removal whose member's docstring states a
+refusal under "Undo": there that refusal governs, and nothing is sent while
+the object holds state no read reports or state the read cannot state. Such
+an object is then neither read nor removed through the contract; there is no
+way out through the contract, and it is put right on the device by other
+means. The two answers differ in class because they differ in cause: a write
+that has to read the object to keep or change it fails with the
+no-acknowledgement error, since the read it needs fails, while a removal of
+it is refused per value (`NotSupportedError`), since the driver could send it
+but could not put the object back. What the driver may remove is unchanged
+("Read and write reach"; an object referenced elsewhere is not removed). A
+whole-list write that would drop the object only by leaving it out is not
+such a removal and fails as above.
 
 Where two or more held objects answer to the key itself, the removal
 removes every one of them; nothing is picked, since the caller asked for
@@ -557,7 +566,8 @@ Design delta (2026-12-03) (e) measured.
   device holds something the record cannot state, which is neither a
   caller error nor a per-value refusal. The keyed read and the writes of
   every other object are unaffected, and the object can still be removed
-  by its key (above, "A device can hold such text all the same").
+  by its key, except where the removal's docstring states a refusal under
+  "Undo" (above, "A device can hold such text all the same").
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does

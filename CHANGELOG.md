@@ -2732,7 +2732,14 @@ their tags and PR history.
   where a member's docstring gives `None` for it: only a complete command reference, or command
   tree, of the family's own operating system that shows none; a procedure, one cited section or
   the listing of one hierarchy does not, and until one does the read and the write raise
-  `NotSupportedError`. Text only; no signature changes.
+  `NotSupportedError`. The removal by key of an object whose read fails ("A device can hold such
+  text all the same", "Ambiguous object") is still sent, except where the removal member's
+  docstring states a refusal under "Undo": then nothing is sent while the object holds state no
+  read reports or the read cannot state, the object is neither read nor removed through the
+  contract (there is no way out through the contract; it is put right on the device by other
+  means), and the refusal is per value (`NotSupportedError`), while a write that has to read the
+  object to keep or change it fails with the no-acknowledgement error. Text only; no signature
+  changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated
