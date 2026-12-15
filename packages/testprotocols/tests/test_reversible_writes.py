@@ -278,6 +278,8 @@ def test_p2_docstrings() -> None:
         " before the first release 6 months after the release that deprecates it.",
         "The key form is also refused per value (``NotSupportedError``), naming the entry, where"
         " ``list_static_routes`` would raise over the entry that answers",
+        "The name form too is refused per value (``NotSupportedError``), naming the entry, where"
+        " ``list_static_routes`` would raise over the entry that answers, and nothing is removed",
     ):
         assert phrase in remove, phrase
     add = _doc(StaticRoutes.add_static_route)

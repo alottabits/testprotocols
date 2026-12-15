@@ -1263,7 +1263,8 @@ their tags and PR history.
   raise over the entry that answers). The default `...` keeps the name form callable; omitting
   `gateway` or `interface` in the key form is a `ValueError`, and exactly one of `name` and
   `destination_cidr` is given. The name form selects the entry labelled `name` in `vrf`,
-  refused per value (naming the entries, nothing removed) where two or more answer; the driver
+  refused per value (naming the entries, nothing removed) where two or more answer, and, naming
+  the entry, where `list_static_routes` would raise over the entry that answers; the driver
   warns (`DeprecationWarning`) when it is used. At removal the member is
   `remove_static_route(*, destination_cidr, gateway, interface, vrf)`. A released driver still
   passes `isinstance`, but a key-form call to it raises `TypeError`. Migration: implement the
