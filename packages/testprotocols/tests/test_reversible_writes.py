@@ -170,9 +170,9 @@ def test_p10_aaa_client_members() -> None:
     for member in (AaaClient.get_server_order, AaaClient.set_server_order):
         assert "device-wide" not in _doc(member)
         assert "for every service that uses them" not in _doc(member)
-    for member in (O.get_login_order, O.set_login_order):
-        assert "every service using them" not in _doc(member)
-        assert "``AaaClient.get_server_order(protocol)``" in _doc(member)
+    for login_member in (O.get_login_order, O.set_login_order):
+        assert "every service using them" not in _doc(login_member)
+        assert "``AaaClient.get_server_order(protocol)``" in _doc(login_member)
     assert "accounting destination" in _doc(AaaClient.remove_server)
 
     class Released:
