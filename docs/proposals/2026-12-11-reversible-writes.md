@@ -4267,3 +4267,11 @@ direction, so every placement stands; the manifest rows carry the counts as buil
 want of a never-configured state on a page are those of 1 appliance `Bgp` family and the 1
 switch `Ospf` family; the refusal of `None` because no operation removes the section is that of 1
 appliance `Bgp` family.
+
+*Note (2026-12-15), to the record of 2026-12-14 above:* two counts there are corrected against the
+reference drivers as built. The AAA secret counts of the P10 bullet are per protocol: for a RADIUS
+key, `DEVICE_STORED` on 4 of 8 router families, `CLEAR` on 2 and `UNREADABLE` on 2; for a
+TACACS+ key, on the 7 router families that hold a TACACS+ client, `DEVICE_STORED` on 5, `CLEAR`
+on 1 and `UNREADABLE` on 1 (on 1 family a stored TACACS+ key reads `DEVICE_STORED` while its
+stored RADIUS key stays `UNREADABLE`). The device-check totals of the "Device checks" bullet are
+229 rows on 32 families: 74 answered yes, 28 answered no and 127 open.
