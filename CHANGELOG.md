@@ -1183,10 +1183,16 @@ their tags and PR history.
   `AaaServerConfig.secret` from the read in `list_servers` and `get_server`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **protocol members** `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order`
-  — new mandatory members: the order in which the device tries its servers for every service
-  that uses them (`None` where the family holds no such device-wide order; `set_server_order`
-  takes every held server once, refuses a held server left out per value, and a name given
-  twice is `ValueError`). Migration: implement both, or stub each as
+  — new mandatory members, `get_server_order(protocol)` and `set_server_order(protocol, names)`:
+  the order in which the device tries its held servers of one protocol, where the family holds
+  one order for it (`[]` where it holds such an order and no server of the protocol; `None`
+  where it holds servers of the protocol but no order of its own across them;
+  `NotSupportedError` where it has no client for the protocol or its cited pages do not show
+  whether an order exists, the message saying which; a family whose one list serves every
+  service and holds one protocol only answers that protocol and refuses the other).
+  `set_server_order` takes every held server of the protocol once, refuses per value a held
+  server of it left out and a name held under the other protocol, and a name given twice is
+  `ValueError`. Migration: implement both, or stub each as
   `raise NotSupportedError("AAA server order")`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
@@ -1713,9 +1719,9 @@ their tags and PR history.
   remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
   the lines and is refused per value while a line does not use the login order). The login
   order's server flags and switch are written for the servers it names and taken away from a
-  server it leaves out, and `set_login_order` is refused per value while the server order
-  (`AaaClient.set_server_order`) does not hold its servers in the order given. Three types are
-  added in `testprotocols.models.router`, exported from `testprotocols.models`:
+  server it leaves out, and `set_login_order` is refused per value while the server order of a
+  protocol (`AaaClient.set_server_order`) does not hold its servers in the order given. Three
+  types are added in `testprotocols.models.router`, exported from `testprotocols.models`:
   `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`,
   `AS_HELD`; `LOCAL_ACCOUNTS` a line that itself checks the device's local user table, whatever
   the login order holds, `LOGIN_ORDER` a line that follows the login order),

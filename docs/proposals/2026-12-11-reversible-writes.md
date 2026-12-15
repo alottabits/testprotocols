@@ -4275,3 +4275,26 @@ TACACS+ key, on the 7 router families that hold a TACACS+ client, `DEVICE_STORED
 on 1 and `UNREADABLE` on 1 (on 1 family a stored TACACS+ key reads `DEVICE_STORED` while its
 stored RADIUS key stays `UNREADABLE`). The device-check totals of the "Device checks" bullet are
 229 rows on 32 families: 74 answered yes, 28 answered no and 127 open.
+
+*Note (2026-12-15), to item P10 above:* by the maintainer's decision, the server-order pair is per
+protocol, before 0.14.0, as the record of 2026-12-14 announces: `get_server_order(protocol:
+AaaProtocol) -> list[str] | None` and `set_server_order(protocol: AaaProtocol, names: list[str]) ->
+None` on `AaaClient`, in place of the pair without *protocol* in *The server order* above (the pair
+is new in this cycle, so no deprecation path). One meaning per answer: a list where the family holds
+one order for this protocol, the names of its held servers of that protocol, as `list_servers`
+reports them, in the order the device tries them; `[]` where the family holds such an order and no
+server of this protocol is held; `None` where the family holds servers of this protocol but no order
+of its own across them (each service names its servers in an order of its own, as `OperatorLogin`
+does); `NotSupportedError` where the family cannot answer for this protocol, because it has no
+client for it or its cited pages do not show whether an order exists, the message saying which,
+never `None` or `[]` for either. A family whose one list serves every service and holds one protocol
+only answers that protocol with its list and refuses the other. A held list of one protocol that the
+record cannot state makes that protocol's read raise; the other protocol's read and write are
+unaffected. `set_server_order(protocol, names)` takes every held server of that protocol once: a
+held server of it left out is refused per value, a name given twice is `ValueError`, a name not held
+raises `KeyError`, and a name held under the other protocol, held but not in this order, is refused
+per value, naming it. The interplay with `OperatorLogin.get_login_order` and `set_login_order`
+stands, per protocol. The count of 1 of 8 for the order (*Affected*: "1 of 8 router families holds
+one device-wide order", and the tables above) is corrected: 4 of 8 router families hold an order, on
+3 one order per protocol and on 1 a single list of its one protocol, as the record of 2026-12-14
+counts.

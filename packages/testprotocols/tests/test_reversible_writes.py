@@ -132,20 +132,47 @@ def test_p10_aaa_server_config_secret() -> None:
 
 def test_p10_aaa_client_members() -> None:
     from testprotocols.aaa_client import AaaClient
+    from testprotocols.operator_login import OperatorLogin as O
 
     add = inspect.signature(AaaClient.add_server).parameters["secret"]
     upd = inspect.signature(AaaClient.update_server).parameters["secret"]
     assert str(add.annotation) == "str | Secret"
     assert str(upd.annotation) == "str | Secret | None" and upd.default is None
     assert {"get_server_order", "set_server_order"} <= protocol_attrs(AaaClient)
+    get_sig = inspect.signature(AaaClient.get_server_order)
+    set_sig = inspect.signature(AaaClient.set_server_order)
+    assert list(get_sig.parameters) == ["self", "protocol"]
+    assert str(get_sig.parameters["protocol"].annotation) == "AaaProtocol"
+    assert get_sig.parameters["protocol"].default is inspect.Parameter.empty
+    assert str(get_sig.return_annotation) == "list[str] | None"
+    assert list(set_sig.parameters) == ["self", "protocol", "names"]
+    assert str(set_sig.parameters["protocol"].annotation) == "AaaProtocol"
+    assert str(set_sig.parameters["names"].annotation) == "list[str]"
     setter = _doc(AaaClient.set_server_order)
-    assert "a held server left out is refused per value" in setter
+    assert "*names* holds every held server of *protocol* once" in setter
+    assert "a held server of it left out is refused per value" in setter
     assert "a name given twice is malformed (``ValueError``)" in setter
+    assert "a name the device does not hold raises ``KeyError``" in setter
+    assert "a name held as a server of the other protocol" in setter
     assert "``OperatorLogin.set_login_order``" in setter
     assert "first writes a login order without those servers" in setter
-    assert "``None`` where the family holds no such device-wide order" in _doc(
-        AaaClient.get_server_order
-    )
+    getter = _doc(AaaClient.get_server_order)
+    assert "the family holds one order for this protocol" in getter
+    assert "``[]`` where the family holds such an order and no server of this protocol" in getter
+    assert (
+        "``None`` where the family holds servers of this protocol but no order of its own"
+        " across them"
+    ) in getter
+    assert "it has no client for the protocol" in getter
+    assert "never reads ``None`` or ``[]`` for either" in getter
+    assert "answers that protocol with its list and refuses the other" in getter
+    assert "the other protocol's read and write are unaffected" in getter
+    for member in (AaaClient.get_server_order, AaaClient.set_server_order):
+        assert "device-wide" not in _doc(member)
+        assert "for every service that uses them" not in _doc(member)
+    for member in (O.get_login_order, O.set_login_order):
+        assert "every service using them" not in _doc(member)
+        assert "``AaaClient.get_server_order(protocol)``" in _doc(member)
     assert "accounting destination" in _doc(AaaClient.remove_server)
 
     class Released:
@@ -1106,6 +1133,30 @@ def test_manifest_places_the_new_members(cls: str, member: str, item: str, place
     ]
     assert len(rows) == 1, (cls, member, [row[0] for row in rows])
     assert rows[0][4].startswith(placement), (rows[0][0], rows[0][4])
+
+
+def test_p10_server_order_records_are_per_protocol() -> None:
+    changelog = _flat("CHANGELOG.md")
+    row = changelog[changelog.index("`testprotocols.aaa_client:AaaClient.get_server_order`") :]
+    row = row[: row.index(" - **")]
+    assert "the order in which the device tries its held servers of one protocol" in row
+    assert "`get_server_order(protocol)`" in row and "`set_server_order(protocol, names)`" in row
+    assert "device-wide" not in row and "for every service that uses them" not in row
+    m109 = next(r for r in _manifest_rows() if r[0] == "M109")
+    assert "the server order per protocol" in m109[2]
+    assert "device-wide" not in m109[2]
+    assert "4 of 8 router families" in m109[4]
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    design = _flat("docs/architecture/managed-router-protocol-design.md")
+    for text in (gaps, design):
+        assert "per-protocol form in its own change" not in text
+        assert "per-protocol form following in its own change" not in text
+    assert "no device-wide order" not in gaps
+    proposal = _flat("docs/proposals/2026-12-11-reversible-writes.md")
+    note = proposal[proposal.index("*Note (2026-12-15), to item P10 above:*") :]
+    assert "the maintainer's decision" in note
+    assert "`get_server_order(protocol: AaaProtocol) -> list[str] | None`" in note
+    assert "4 of 8 router families" in note
 
 
 # --- Records and docstrings: wording that states the present rule ---

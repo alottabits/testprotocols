@@ -133,40 +133,48 @@ class AaaClient(Protocol):
         """
         ...
 
-    def get_server_order(self) -> list[str] | None:
-        """Return the names of the held servers, as ``list_servers`` reports them, in the one
-        order in which the device tries them for every service that uses them.
+    def get_server_order(self, protocol: AaaProtocol) -> list[str] | None:
+        """Return the names of the held servers of *protocol*, as ``list_servers`` reports them,
+        in the order in which the device tries them, where the family holds one order for this
+        protocol.
 
-        ``[]`` where the family holds such an order and no server is held; ``None`` where the
-        family holds no such device-wide order (each service names its servers in an order of its
-        own, as ``OperatorLogin`` does). A family whose cited pages do not show the setting
-        refuses this member (``NotSupportedError``) until it is established whether the device
-        holds such an order; it never reads ``None`` for "not read". Where
-        ``OperatorLogin.get_login_order`` reports its servers in this order, the two read one
-        device list.
+        ``[]`` where the family holds such an order and no server of this protocol is held;
+        ``None`` where the family holds servers of this protocol but no order of its own across
+        them (each service names its servers in an order of its own, as ``OperatorLogin`` does).
+        A family that cannot answer for this protocol refuses the read (``NotSupportedError``):
+        it has no client for the protocol, or its cited pages do not show whether such an order
+        exists; the message says which. It never reads ``None`` or ``[]`` for either. A family
+        whose one list serves every service and holds one protocol only answers that protocol
+        with its list and refuses the other. A held list of one protocol that the record cannot
+        state makes that protocol's read raise, naming it; the other protocol's read and write
+        are unaffected. Where ``OperatorLogin.get_login_order`` reports its servers of this protocol
+        in this order, the two read one device list.
         """
         ...
 
-    def set_server_order(self, names: list[str]) -> None:
-        """Write the order in which the device tries its servers.
+    def set_server_order(self, protocol: AaaProtocol, names: list[str]) -> None:
+        """Write the order in which the device tries its held servers of *protocol*.
 
-        *names* holds every held server once: a held server left out is refused per value
-        (``NotSupportedError``, naming it), so an omission never carries a meaning; a name given
-        twice is malformed (``ValueError``); a name the device does not hold raises ``KeyError``
-        from the driver's own read, before any write. The way to take a change away is the found
-        order written back. A family whose cited pages do not show the setting refuses this
-        member (``NotSupportedError``); the write is sent where the cited pages show its form,
-        otherwise refused per value. On a family where ``OperatorLogin.get_login_order`` reports
-        its servers in this order, ``set_server_order`` is refused per value while the held login
-        order names servers whose order the write would change, naming
+        *names* holds every held server of *protocol* once: a held server of it left out is
+        refused per value (``NotSupportedError``, naming it), so an omission never carries a
+        meaning; a name given twice is malformed (``ValueError``); a name the device does not hold
+        raises ``KeyError`` from the driver's own read, before any write; a name held as a server
+        of the other protocol is held but is not in this order, and is refused per value
+        (``NotSupportedError``, naming it), before any write. The way to take a change away is the
+        found order written back. A family that cannot answer for this protocol refuses the write
+        (``NotSupportedError``), as ``get_server_order`` states, the message saying which reason;
+        the write is sent where the cited pages show its form, otherwise refused per value. On a
+        family where ``OperatorLogin.get_login_order`` reports its servers of this protocol in
+        this order, ``set_server_order`` is refused per value while the held login order names
+        servers of this protocol whose order the write would change, naming
         ``OperatorLogin.set_login_order``, and ``OperatorLogin.set_login_order`` is refused while
-        the server order does not hold its servers in the order given. A test that changes both
-        first writes a login order without those servers, then the server order, then the login
-        order.
+        the server order of this protocol does not hold its servers in the order given. A test
+        that changes both first writes a login order without those servers, then the server
+        order, then the login order.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
-        is then the as-found server order where the family commits atomically, otherwise the
-        steps applied before the rejection.
+        is then the as-found server order of *protocol* where the family commits atomically,
+        otherwise the steps applied before the rejection.
         """
         ...
 

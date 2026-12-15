@@ -58,9 +58,9 @@ class OperatorLogin(Protocol):
         authenticates logins by its own line or console configuration). A family on which the
         device applies a default order when none is configured reads that order, never ``None``.
         On a family with remote-login lines it reports the configured order whatever the lines
-        use. Where the device tries its servers in one order that every service using them reads
-        (``AaaClient.get_server_order``), it reports the login servers in that order, so the two
-        members read one device list.
+        use. Where the family holds one order for the servers of a protocol
+        (``AaaClient.get_server_order(protocol)`` returns a list), it reports the login servers
+        of that protocol in that order, so the two members read one device list for it.
         """
         ...
 
@@ -87,10 +87,11 @@ class OperatorLogin(Protocol):
         for the servers it names, and an order that leaves a server out takes them away from that
         server.
 
-        Where the device tries its servers in one order that every service using them reads
-        (``AaaClient.get_server_order``), the write does not reorder the servers: it is refused
-        per value while the server order does not hold the order's servers in the order given,
-        naming ``AaaClient.set_server_order``. A test that changes both first writes a login order
+        Where the family holds one order for the servers of a protocol
+        (``AaaClient.get_server_order(protocol)`` returns a list), the write does not reorder
+        them: it is refused per value while that protocol's server order does not hold the
+        order's servers of that protocol in the order given, naming
+        ``AaaClient.set_server_order``. A test that changes both first writes a login order
         without those servers, then the server order, then the login order.
 
         On a family that copies a server's registry entry into this configuration, a later
