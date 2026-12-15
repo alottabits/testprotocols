@@ -1413,7 +1413,7 @@ their tags and PR history.
   holds a setting no read reports, naming it; refused per value on a family whose process is an
   object that always exists and whose never-configured state is on no cited page, and on a
   family on which no operation removes the BGP process; a driver that removed the process on
-  `enabled=False` before this release sends that same form on `None`). `enabled=False` means
+  `enabled=False` in 0.13.0 and earlier sends that same form on `None`). `enabled=False` means
   one thing on every family, effective at once (the released text did not state it): the
   process is held and switched off, created switched off on a device with no process; a family
   that cannot hold a switched-off process refuses it per value (`NotSupportedError`), naming

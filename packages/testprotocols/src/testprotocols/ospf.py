@@ -30,7 +30,7 @@ class Ospf(Protocol):
         ``set_ospf_config(None)`` removes the process; on a device that holds none it sends nothing.
         The removal is refused per value while the process holds a setting no read reports, naming
         it, a configured router ID that no member of the family reads included. A driver that
-        removed the process on ``enabled=False`` before this release sends that same form on
+        removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
         ``None``, so that no family loses its way to remove a process. Where the family holds the
         router ID outside the process (the shared router ID, see ``router_id`` below),
         ``set_ospf_config(None)`` does not remove it, and the shared ID stays for the other

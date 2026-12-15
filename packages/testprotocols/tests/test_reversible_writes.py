@@ -597,6 +597,20 @@ def test_the_switch_reads_state_three_cases_in_the_records() -> None:
 # --- P7: Bgp and Ospf: no process is None; enabled=False; the router IDs ---
 
 
+def test_p7_the_released_removal_form_is_named_by_version() -> None:
+    from testprotocols.bgp import Bgp
+    from testprotocols.ospf import Ospf
+
+    for member in (Bgp.set_bgp_config, Ospf.set_ospf_config):
+        doc = _doc(member)
+        assert (
+            "A driver that removed the process on ``enabled=False`` in 0.13.0 and earlier sends"
+            " that same form on ``None``" in doc
+        ), member
+        assert "before this release" not in doc, member
+    assert "before this release" not in _flat("CHANGELOG.md")
+
+
 def test_p7_signatures() -> None:
     from testprotocols.bgp import Bgp
     from testprotocols.ospf import Ospf
