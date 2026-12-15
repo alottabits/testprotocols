@@ -50,7 +50,12 @@ class InterfaceDhcp(Protocol):
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
         reserved ranges included, and is what the read reports for an interface that holds none.
         The pool's removal is refused per value, nothing sent, naming the pool and the setting,
-        while the pool holds a setting no read reports or state the read cannot state. On a family
+        while the pool holds a setting no read reports or state the read cannot state. On a
+        family whose one DHCP server cannot be removed, the server's switch being the
+        device-wide switch (``get_dhcp_service_enabled``), ``DISABLED`` is refused per value,
+        nothing sent, naming ``set_dhcp_service_enabled(False)`` as the way to switch DHCP off;
+        the read reports the pool in server mode with its values whether that switch is on or
+        off. On a family
         that keeps a reported range as a global excluded range, ``DISABLED`` takes several steps:
         the interface's server or relay lines, the pool, then each global excluded range inside
         the pool's subnet; a step rejected raises naming it.
@@ -93,6 +98,11 @@ class InterfaceDhcp(Protocol):
         establish that it has no such switch, the read returns ``None`` and the write refuses;
         where the cited pages neither show the switch nor establish its absence, both members
         raise ``NotSupportedError``.
+
+        A switch per routing instance, per server or per pool is not this switch: it stays with
+        ``set_interface_dhcp``. The one exception: where the family's device holds exactly one
+        DHCP server by construction, not merely by its current configuration, that server's
+        switch is the device-wide DHCP service switch.
         """
         ...
 

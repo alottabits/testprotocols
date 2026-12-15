@@ -517,6 +517,15 @@ def test_p6_docstrings() -> None:
     assert "where they do not establish it" not in dhcp_read
     for phrase in _SWITCH_READ_CASES:
         assert phrase in dhcp_read, phrase
+    assert (
+        "where the family's device holds exactly one DHCP server by construction, not merely by its"
+        " current configuration, that server's switch is the device-wide DHCP service switch"
+        in dhcp_read
+    )
+    assert (
+        "``DISABLED`` is refused per value, nothing sent, naming ``set_dhcp_service_enabled(False)``"
+        in write
+    )
 
 
 def test_the_switch_reads_state_three_cases_in_the_records() -> None:
