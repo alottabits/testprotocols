@@ -4351,3 +4351,21 @@ tree, of the family's own operating system that shows no such switch establishes
 (`docs/archetypes/README.md`, "The reference corpus"), for this pair as for the zone-firewall and
 DHCP-service reads; a procedure, one cited section or the listing of one hierarchy does not. As
 built, the pair reads the switch on 1 of 8 router families, reads `None` on 3 and raises on 4.
+
+*Note (2026-12-15), to "Which sources count" (Settled by the maintainer) and to the counts of
+item P10:* by the maintainer's decisions, an entry of a command-reference book that the vendor
+shares between operating systems counts as a citation for the family's operating system where a
+document of that operating system names the book as its command reference for the feature, also
+through a list of command references the document points to; whatever operating systems the
+entry's own history names. Each such fact names its real source, says that the entry's history
+names no release of the family's operating system, and carries a device check. A shared-book entry
+that no document of the operating system points to does not count. This adds to the source rule.
+With it, 1 router family and the 2 switch families that run the same operating system read a
+stored RADIUS or TACACS+ key `DEVICE_STORED`, its input form documented by such an entry. The
+counts of the note of 2026-12-15 above (the AAA secret per protocol) and of the record of
+2026-12-14 change: for a RADIUS key, `DEVICE_STORED` on 5 of 8 router families, `CLEAR` on 2 and
+`UNREADABLE` on 1; for a TACACS+ key, on the 7 router families that hold a TACACS+ client,
+unchanged, `DEVICE_STORED` on 5, `CLEAR` on 1 and `UNREADABLE` on 1; on the 11 switch families
+that implement the `AaaClient` read, a key printed in a stored form reads `DEVICE_STORED` on 2 and
+`UNREADABLE` on 9 (the record said none reads `DEVICE_STORED`). The SNMP community counts are
+unchanged.

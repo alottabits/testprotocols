@@ -6495,7 +6495,7 @@ The other rows' counts are as built.
   on would be refused. P10: `Secret` and
   `SecretForm` (one enum for read and write, a recorded exception); the
   SNMP community is read tagged on 8 of 8 (`UNREADABLE` on 1), the AAA
-  secret on 8 of 8 (`UNREADABLE` on 2 for a RADIUS key, on 1 of the 7 that hold a TACACS+
+  secret on 8 of 8 (`UNREADABLE` on 1 for a RADIUS key, on 1 of the 7 that hold a TACACS+
   client for a TACACS+ key); the server-order pair, per protocol, on 4 of 8
   (1 of 3 trigger families; on 3 one order per protocol, on 1 a single list
   of its one protocol), below the threshold. P11: `remove_image` on the 6 families that hold
