@@ -1367,6 +1367,11 @@ def test_wording_states_the_present_rule() -> None:
         "Where no output the read fetches carries the value, the read raises the"
         " no-acknowledgement error naming the entry and the field" in routes
     )
+    assert (
+        "A route the device installs itself, with no configured entry behind it (a route a DHCP"
+        " client installs, say), is no static entry: it is not listed, and no write of this"
+        " capability touches it" in routes
+    )
     from testprotocols.models.switch_routing import RedundancyGroup
 
     assert (

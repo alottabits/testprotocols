@@ -1072,7 +1072,8 @@ their tags and PR history.
   route with several next hops, or with an interface as its next hop, is stated as one record
   per next hop where the family's pages show the form; a distance or interface next hop that no
   output the read fetches carries makes the read raise naming the entry and the field, never
-  `None` for a value not read; on a family whose entry holds a preference per route and one per
+  `None` for a value not read; a route the device installs itself, with no configured entry
+  behind it, is not listed; on a family whose entry holds a preference per route and one per
   next hop, a held per-route preference makes the read raise naming the route, and a write onto
   that route is refused per value. Migration: raise for two entries of one
   key and for an entry the record cannot state, and report every other entry.

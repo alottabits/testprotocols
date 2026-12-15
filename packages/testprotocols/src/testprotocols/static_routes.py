@@ -137,7 +137,9 @@ class StaticRoutes(Protocol):
         device holds two entries of one key (a family whose own key is a number it assigns), the
         read raises naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the
         record cannot state still raises naming it: a discard or blackhole entry, a next hop
-        learned from DHCP, a next hop in another routing instance. So does an entry holding a
+        learned from DHCP, a next hop in another routing instance. A route the device installs
+        itself, with no configured entry behind it (a route a DHCP client installs, say), is no
+        static entry: it is not listed, and no write of this capability touches it. So does an entry holding a
         setting off its documented default that the record cannot state (a route tag, say), the
         error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On a
         family whose entry holds a preference per route and one per next hop, a held per-route
