@@ -303,7 +303,9 @@ def test_p2_docstrings() -> None:
         in listing
     )
     gaps = _flat("packages/testprotocols/GAPS.md")
-    assert "## 2026-12-15 — `StaticRoute`: the settings an entry holds that the record cannot" in gaps
+    assert (
+        "## 2026-12-15 — `StaticRoute`: the settings an entry holds that the record cannot" in gaps
+    )
     assert "a white-box method on the static-routes capability" in gaps
 
 
@@ -557,8 +559,8 @@ def test_p6_docstrings() -> None:
         in dhcp_read
     )
     assert (
-        "``DISABLED`` is refused per value, nothing sent, naming ``set_dhcp_service_enabled(False)``"
-        in write
+        "``DISABLED`` is refused per value, nothing sent, naming"
+        " ``set_dhcp_service_enabled(False)``" in write
     )
 
 

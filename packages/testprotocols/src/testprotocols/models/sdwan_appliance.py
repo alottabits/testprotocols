@@ -1586,19 +1586,18 @@ class StaticRoute:
     "Per-value refusal"). An empty field reads ``None``, and a write of ``None`` leaves the field
     empty.
 
-    ``distance`` is the administrative distance configured on the entry, in the family's own
-    scale as its documentation states it (the driver's docstring names the scale and the
-    source). ``None`` means none is configured on the entry and the device default applies; it
-    has no other meaning. It is never scaled to a neutral range. A family whose entry holds no
-    distance reads ``None`` and refuses a non-``None`` one per value. Where a family holds two
-    such settings (a distance and a priority, or a cost and a preference flag), ``distance`` is
-    the one its documentation names the administrative distance; the other is a ``GAPS.md``
-    entry for that family. Where a family holds a preference per route and one per next hop,
-    both named so by its documentation, ``distance`` is the per-next-hop one, the only one a
-    record per next hop states: the driver never picks between them. On every family of that kind a held per-route preference is an
-    entry the read cannot state, so the read raises naming it
-    (``StaticRoutes.list_static_routes``) and a write onto that route is refused per value; the
-    write never writes one.
+    ``distance`` is the administrative distance configured on the entry, in the family's own scale
+    as its documentation states it (the driver's docstring names the scale and the source). ``None``
+    means none is configured on the entry and the device default applies; it has no other meaning.
+    It is never scaled to a neutral range. A family whose entry holds no distance reads ``None`` and
+    refuses a non-``None`` one per value. Where a family holds two such settings (a distance and a
+    priority, or a cost and a preference flag), ``distance`` is the one its documentation names the
+    administrative distance; the other is a ``GAPS.md`` entry for that family. Where a family holds
+    a preference per route and one per next hop, both named so by its documentation, ``distance`` is
+    the per-next-hop one, the only one a record per next hop states: the driver never picks between
+    them. On every family of that kind a held per-route preference is an entry the read cannot
+    state, so the read raises naming it (``StaticRoutes.list_static_routes``) and a write onto that
+    route is refused per value; the write never writes one.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name

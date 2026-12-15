@@ -132,29 +132,29 @@ class StaticRoutes(Protocol):
     def list_static_routes(self) -> list[StaticRoute]:
         """Return the configured static routes (config view, not the RIB).
 
-        Reports every entry the device holds, of every instance, each with its ``vrf``, one
-        record per next hop, in no particular order (``StaticRoute``, *Identity*). Where the
-        device holds two entries of one key (a family whose own key is a number it assigns), the
-        read raises naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the
-        record cannot state still raises naming it: a discard or blackhole entry, a next hop
-        learned from DHCP, a next hop in another routing instance. A route the device installs
-        itself, with no configured entry behind it (a route a DHCP client installs, say), is no
-        static entry: it is not listed, and no write of this capability touches it. So does an entry holding a
-        setting off its documented default that the record cannot state (a route tag, say), the
-        error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On a
-        family whose entry holds a preference per route and one per next hop, a held per-route
-        preference is such an entry (``StaticRoute.distance``), on a released switch family as
-        on the router family. No other released read newly raises for the new fields, save in
-        the one case the next paragraph states.
+        Reports every entry the device holds, of every instance, each with its ``vrf``, one record
+        per next hop, in no particular order (``StaticRoute``, *Identity*). Where the device holds
+        two entries of one key (a family whose own key is a number it assigns), the read raises
+        naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the record cannot
+        state still raises naming it: a discard or blackhole entry, a next hop learned from DHCP, a
+        next hop in another routing instance. So does an entry holding a setting off its documented
+        default that the record cannot state (a route tag, say), the error naming the entry and the
+        setting, never its value (``GAPS.md``, 2026-12-15). On a family whose entry holds a
+        preference per route and one per next hop, a held per-route preference is such an entry
+        (``StaticRoute.distance``), on a released switch family as on the router family. No other
+        released read newly raises for the new fields, save in the one case the next paragraph
+        states. A route the device installs itself, with no configured entry behind it (a route a
+        DHCP client installs, say), is no static entry: it is not listed, and no write of this
+        capability touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
-        driver's parse carries it, the read reports it, with an ``unverified:`` mark on the
-        driver's line; a write of such a value is refused per value until the page shows its
-        form. A driver whose parse does not yet carry the value adds it from the output its read
-        already fetches and reports it the same way; the read never reports ``None`` for a value
-        it did not read. Where no output the read fetches carries the value, the read raises the
-        no-acknowledgement error naming the entry and the field. An entry the read refuses today for an interface next hop is still
-        refused until the page shows the form.
+        driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's
+        line; a write of such a value is refused per value until the page shows its form. A driver
+        whose parse does not yet carry the value adds it from the output its read already fetches
+        and reports it the same way; the read never reports ``None`` for a value it did not read.
+        Where no output the read fetches carries the value, the read raises the no-acknowledgement
+        error naming the entry and the field. An entry the read refuses today for an interface next
+        hop is still refused until the page shows the form.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
         keeps it in this route table.
