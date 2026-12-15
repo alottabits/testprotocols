@@ -4371,7 +4371,7 @@ that implement the `AaaClient` read, a key printed in a stored form reads `DEVIC
 unchanged.
 
 *Note (2026-12-15), to item 10 of the maintainer's decisions of 2026-12-14 above:* by the
-maintainer's decision, the item is narrowed: a read never reports `None` or `()` for a value it did
+maintainer's decision, the item is replaced: a read never reports `None` or `()` for a value it did
 not read. A field whose form no saved page shows yet is parsed from the output the read already
 fetches and reported with an `unverified:` mark; where no such output carries it, the read raises
 naming the object and the field, the one case in which a released read newly raises for a new field
