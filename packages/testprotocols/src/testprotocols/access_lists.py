@@ -107,25 +107,32 @@ class AccessLists(Protocol):
 
         One call names exactly one slot of the device: *binding* (a ``ManagementBinding`` with
         its ``service``), *direction* and the address family *family*. *family* ``None`` means
-        that on this family the slot is not divided by address family (one filter covers both),
-        as ``ManagementBinding()`` that one filter covers every management service; neither
-        means "every slot". A call that names several slots (an axis left ``None`` where the
-        family divides its slots along it) or a part of one slot (an axis given where the
-        family does not divide along it) is refused per value (``NotSupportedError``), the
-        message saying how the family divides its slots, so a test learns the division from the
-        refusal; ``set_acl`` refuses a single-service binding on a shared slot by the same rule
-        (``docs/archetypes/README.md``, "Per-value refusal").
+        that on this family the slot is not divided by address family (one filter covers both);
+        neither means "every slot". ``ManagementBinding(service=X)`` names the slot that filters
+        service X; where several services share that slot, any one of them names it: the read
+        through either returns the same list, and the write through one changes the filter of
+        every service sharing the slot. ``ManagementBinding()`` names the slot only where one
+        filter covers every management service; where the family holds several management
+        slots it is refused per value (``NotSupportedError``), the message saying how the slots
+        are divided. *family* given where the slot is not divided by address family, or
+        ``None`` where it is, is refused per value (``NotSupportedError``), the message saying
+        how the family divides its slots, so a test learns the division from the refusal
+        (``docs/archetypes/README.md``, "Per-value refusal"). ``set_acl`` differs: it refuses a
+        single-service binding on a shared slot, since its rules select a service by protocol
+        and port, so filtering the other services would be a side effect of a rule the caller
+        did not write; this pair binds a whole existing list to a slot and writes no rule.
 
         The name is that of the list the slot holds, whoever bound it; ``None`` where the slot
         holds no list. Lists in different slots of one binding are separate answers, one call
-        each. Two slots that return one name share that list. A family with no list object a
-        binding can name (its filter is a block of rules or policies of the binding's own)
-        refuses this member and ``set_bound_list`` (``NotSupportedError``), so that ``None``
-        keeps one meaning: no list is bound to the slot. Where the slot holds more than one list
-        in *direction*, the read raises the no-acknowledgement error naming them
-        (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` refuses the slot
-        per value (``NotSupportedError``), naming them, an exception to that rule's sentence on a
-        write that would keep or change the object.
+        each. Two slots that return one name share that list, and two services may address
+        one slot. A family with no list object a binding can name (its filter is a block of
+        rules or policies of the binding's own) refuses this member and ``set_bound_list``
+        (``NotSupportedError``), so that ``None`` keeps one meaning: no list is bound to the
+        slot. Where the slot holds more than one list in *direction*, the read raises the
+        no-acknowledgement error naming them (``docs/archetypes/README.md``, "Ambiguous
+        object"); ``set_bound_list`` refuses the slot per value (``NotSupportedError``),
+        naming them, an exception to that rule's sentence on a write that would keep or change
+        the object.
         """
         ...
 
@@ -139,11 +146,13 @@ class AccessLists(Protocol):
         """Make one slot of *binding* hold the list *list_name* in *direction*.
 
         The slot is named by *binding*, *direction* and *family*, as ``get_bound_list`` states;
-        a call that names several slots or a part of one is refused per value the same way,
-        before any write. *list_name* names an existing list the device holds (``KeyError``
-        where it holds none of that name); it replaces the list the slot held, and every other
-        slot of the binding is untouched. After the write, ``get_bound_list`` of the same slot
-        returns *list_name*, or ``None`` for ``None``. The found name written back sends nothing.
+        a call that names a slot the family does not hold so is refused per value the same
+        way, before any write. Through a service of a shared management slot the write changes
+        the filter of every service sharing the slot. *list_name* names an existing list the
+        device holds (``KeyError`` where it holds none of that name); it replaces the list the
+        slot held, and every other slot of the binding is untouched. After the write,
+        ``get_bound_list`` of the same slot returns *list_name*, or ``None`` for ``None``. The
+        found name written back sends nothing.
 
         Where the slot held the driver's own list (one carrying the driver's name mark) that no
         binding names after the write, that list is deleted, as ``set_acl`` with an empty list

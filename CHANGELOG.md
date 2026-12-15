@@ -1128,9 +1128,16 @@ their tags and PR history.
   the slot: `get_bound_list(binding, direction, family)` and
   `set_bound_list(binding, direction, family, list_name)`, one call names exactly one slot of
   the device (the binding, a management binding with its `service`, the direction and the
-  address family). `family` `None` and `ManagementBinding()` each mean that on this family the
-  slot is not divided along that axis; a call that names several slots or a part of one is
-  refused per value, the message saying how the family divides its slots. The read returns the
+  address family). `family` `None` means that on this family the slot is not divided by address
+  family; `ManagementBinding(service=X)` names the slot that filters service X, and where
+  several services share that slot any one of them names it (the read through either returns the
+  same list, and the write through one changes the filter of every service sharing the slot);
+  `ManagementBinding()` names the slot only where one filter covers every management service,
+  and is refused per value where the family holds several management slots; a family given where
+  the slot is not divided by address family, or `None` where it is, is refused per value too,
+  the message saying how the family divides its slots. This differs from `set_acl`, which
+  refuses a single-service binding on a shared slot because its rules select a service by
+  protocol and port, while this pair binds a whole existing list and writes no rule. The read returns the
   name of the list that slot holds, whoever bound it, `None` where it holds none; the write
   makes that slot hold the list named, or none, leaves every other slot untouched, and sends
   nothing for the found name written back. Where the slot holds more than one list, the read

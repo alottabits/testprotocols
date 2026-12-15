@@ -19,8 +19,9 @@ class IpVersion(StrEnum):
 
 class IpFamily(IntEnum):
     """An IP version as the number the host-tool ``ip_version`` parameters carry (the
-    iperf options and, as text, the HTTP server option). Being an ``int``, a member
-    formats as ``4`` or ``6`` and compares equal to the number."""
+    iperf options and, as text, the HTTP server option); it also names the address
+    family of a slot in ``AccessLists.get_bound_list`` and ``set_bound_list``. Being an
+    ``int``, a member formats as ``4`` or ``6`` and compares equal to the number."""
 
     V4 = 4
     V6 = 6

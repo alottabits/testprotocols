@@ -139,9 +139,11 @@ class ManagementBinding:
     """Traffic to the device's own management services; ``service`` ``None`` = all of them.
 
     With ``service`` ``None`` each rule's ``protocol`` and ``dst_port`` select
-    the service it filters. A device that filters several services through one
-    shared slot (one filter for SSH and Telnet, say) refuses a single-service
-    binding rather than filter the other services as a side effect.
+    the service it filters. For ``set_acl``, a device that filters several services
+    through one shared slot (one filter for SSH and Telnet, say) refuses a
+    single-service binding rather than filter the other services as a side effect.
+    ``get_bound_list`` and ``set_bound_list`` take a single-service binding on a
+    shared slot: any one service of the slot names it.
     """
 
     service: ManagementService | None = None

@@ -6537,12 +6537,18 @@ The other rows' counts are as built.
   the caller names the slot: `get_bound_list(binding, direction, family)`
   and `set_bound_list(binding, direction, family, list_name)`, one call
   naming exactly one slot of the device (a management binding with its
-  `service`); `family` `None` and `ManagementBinding()` each mean that the
-  family's slot is not divided along that axis, and a call that names
-  several slots or a part of one is refused per value, saying how the
-  family divides its slots. Lists in different slots of one binding are
+  `service`); `family` `None` means that the family's slot is not divided by
+  address family, `ManagementBinding(service=X)` names the slot that filters
+  service X (where several services share it, any one of them names it, and
+  a write through one changes the filter of every service sharing the slot),
+  and `ManagementBinding()` names the slot only where one filter covers every
+  management service; a call whose division the family does not hold is
+  refused per value, saying how the family divides its slots. Lists in different slots of one binding are
   separate answers; a restore writes each found name back to its own slot,
-  since a restore by name could bind more slots than were found.
+  since a restore by name could bind more slots than were found. By the
+  maintainer's decision of 2026-12-15 (a further one) any one service of a
+  shared management slot names it for this pair, unlike `set_acl`, whose
+  rules select a service by protocol and port.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

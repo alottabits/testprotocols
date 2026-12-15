@@ -4323,3 +4323,20 @@ the list of its own slot. A test restores by reading each slot, changing it and 
 name back to its own slot. The bound list's single name, as the record of 2026-12-14 decides it,
 stands for several lists in one slot only: the read raises naming them and the write refuses the
 slot per value; a pair for several lists in one slot remains the later candidate.
+
+*Note (2026-12-15, a further note), to item P13 above:* by the maintainer's decision, any one
+service of a shared management slot names it for the bound-list pair, in place of the sentence of the
+note above that a single-service binding on a shared slot is refused "by the same rule" as in
+`set_acl`. Why: that sentence left a slot covering some management services but not all (terminal
+lines for SSH and Telnet, say, with other services in slots of their own) unnameable, since
+`ManagementBinding()` names several slots and a single service named part of one. Now
+`ManagementBinding(service=X)` names the slot that filters service X; where several services share
+that slot, the read through either returns the same list and the write through one changes the
+filter of every service sharing the slot, and two services may address one slot.
+`ManagementBinding()` names the slot only where one filter covers every management service; where
+the family holds several management slots it is refused per value, the message saying how the slots
+are divided. The address-family axis is unchanged. This differs from `set_acl`, which keeps its
+refusal of a single-service binding on a shared slot: its rules select a service by protocol and
+port, so filtering the other services would be a side effect of a rule the caller did not write,
+while this pair binds a whole existing list to a slot and writes no rule. `IpFamily` is described
+also as the address family of a slot here, its values unchanged.

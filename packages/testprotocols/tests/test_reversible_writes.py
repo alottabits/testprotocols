@@ -1054,20 +1054,35 @@ def test_p13_docstrings() -> None:
         " its ``service``), *direction* and the address family *family*." in get
     )
     assert "*family* ``None`` means that on this family the slot is not divided by address" in get
-    assert "``ManagementBinding()`` that one filter covers every management service" in get
-    assert 'neither means "every slot"' in get
+    assert "``ManagementBinding(service=X)`` names the slot that filters service X" in get
     assert (
-        "A call that names several slots (an axis left ``None`` where the family divides its"
-        " slots along it) or a part of one slot (an axis given where the family does not divide"
-        " along it) is refused per value (``NotSupportedError``), the message saying how the"
-        " family divides its slots" in get
+        "where several services share that slot, any one of them names it: the read through"
+        " either returns the same list, and the write through one changes the filter of every"
+        " service sharing the slot" in get
+    )
+    assert (
+        "``ManagementBinding()`` names the slot only where one filter covers every management"
+        " service; where the family holds several management slots it is refused per value"
+        " (``NotSupportedError``), the message saying how the slots are divided" in get
+    )
+    assert (
+        "*family* given where the slot is not divided by address family, or ``None`` where it"
+        " is, is refused per value (``NotSupportedError``), the message saying how the family"
+        " divides its slots" in get
     )
     assert "a test learns the division from the refusal" in get
-    assert "``set_acl`` refuses a single-service binding on a shared slot by the same rule" in get
+    assert (
+        "``set_acl`` differs: it refuses a single-service binding on a shared slot, since its"
+        " rules select a service by protocol and port, so filtering the other services would"
+        " be a side effect of a rule the caller did not write; this pair binds a whole"
+        " existing list to a slot and writes no rule" in get
+    )
+    assert "by the same rule" not in get
     assert "The name is that of the list the slot holds, whoever bound it" in get
     assert "``None`` where the slot holds no list" in get
     assert "Lists in different slots of one binding are separate answers" in get
     assert "Two slots that return one name share that list" in get
+    assert "two services may address one slot" in get
     assert "Two bindings that return one name" not in get
     assert (
         "Where the slot holds more than one list in *direction*, the read raises the"
@@ -1083,8 +1098,12 @@ def test_p13_docstrings() -> None:
     assert "Make one slot of *binding* hold the list *list_name* in *direction*." in put
     assert (
         "The slot is named by *binding*, *direction* and *family*, as ``get_bound_list`` states;"
-        " a call that names several slots or a part of one is refused per value the same way,"
-        " before any write." in put
+        " a call that names a slot the family does not hold so is refused per value the same"
+        " way, before any write." in put
+    )
+    assert (
+        "Through a service of a shared management slot the write changes the filter of every"
+        " service sharing the slot" in put
     )
     assert "``KeyError`` where it holds none of that name" in put
     assert "every other slot of the binding is untouched" in put
@@ -1148,6 +1167,20 @@ def test_p13_slot_records() -> None:
         " None) -> str | None`" in note
     )
     assert "a restore by name could bind more slots than were found" in note
+    assert "*Note (2026-12-15, a further note), to item P13 above:*" in proposal
+    note2 = proposal[proposal.index("*Note (2026-12-15, a further note), to item P13 above:*") :]
+    assert "any one service of a shared management slot names it" in note2
+    assert "the write through one changes the filter of every service sharing the slot" in note2
+    assert "writes no rule" in note2
+    assert "names a part of one slot" not in changelog and "names a part of one" not in changelog
+    assert "any one of them names it" in row
+    assert "any one of them names it" in design
+    assert "any one of them names it" in gaps
+    netw = _doc(importlib.import_module("testprotocols.models.networking").IpFamily)
+    assert "address family of a slot" in netw
+    mb = _doc(importlib.import_module("testprotocols.models.switch").ManagementBinding)
+    assert "For ``set_acl``, a device that filters several services" in mb
+    assert "``get_bound_list`` and ``set_bound_list``" in mb
 
 
 # --- Records: the landing manifest places the new members (Release and migration) ---
