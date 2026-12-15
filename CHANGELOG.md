@@ -1066,7 +1066,9 @@ their tags and PR history.
   number it assigns), the read raises naming them ("Ambiguous object"), and a removal by the key
   removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
   device holding two reads). An entry the record cannot state still raises naming it: a discard
-  or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance; a
+  or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
+  an entry holding a setting off its documented default that the record cannot state (a route
+  tag, say), the error naming the entry and the setting, a write of its key refused per value; a
   route with several next hops, or with an interface as its next hop, is stated as one record
   per next hop where the family's pages show the form. Migration: raise for two entries of one
   key and for an entry the record cannot state, and report every other entry.

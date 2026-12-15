@@ -263,6 +263,14 @@ def test_p2_docstrings() -> None:
     assert "one record per next hop" in listing
     assert "several next hops" not in listing
     assert "share one ``(vrf, name)``" not in listing
+    assert (
+        "So does an entry holding a setting off its documented default that the record cannot"
+        " state (a route tag, say), the error naming the entry and the setting, never its value"
+        in listing
+    )
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "## 2026-12-15 — `StaticRoute`: the settings an entry holds that the record cannot" in gaps
+    assert "a white-box method on the static-routes capability" in gaps
 
 
 # --- P3: RoutedInterfaces: remove_interface, the empty address, the interface service state ---

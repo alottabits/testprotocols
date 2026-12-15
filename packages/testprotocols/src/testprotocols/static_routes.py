@@ -134,10 +134,12 @@ class StaticRoutes(Protocol):
         device holds two entries of one key (a family whose own key is a number it assigns), the
         read raises naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the
         record cannot state still raises naming it: a discard or blackhole entry, a next hop
-        learned from DHCP, a next hop in another routing instance. On the managed-router family
-        whose entry holds a preference per route and one per next hop, a held per-route
-        preference is such an entry (``StaticRoute.distance``). No released read newly raises
-        for the new fields.
+        learned from DHCP, a next hop in another routing instance. So does an entry holding a
+        setting off its documented default that the record cannot state (a route tag, say), the
+        error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On the
+        managed-router family whose entry holds a preference per route and one per next hop, a
+        held per-route preference is such an entry (``StaticRoute.distance``). No released read
+        newly raises for the new fields.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the
