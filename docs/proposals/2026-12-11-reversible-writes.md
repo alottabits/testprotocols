@@ -4369,3 +4369,13 @@ unchanged, `DEVICE_STORED` on 5, `CLEAR` on 1 and `UNREADABLE` on 1; on the 11 s
 that implement the `AaaClient` read, a key printed in a stored form reads `DEVICE_STORED` on 2 and
 `UNREADABLE` on 9 (the record said none reads `DEVICE_STORED`). The SNMP community counts are
 unchanged.
+
+*Note (2026-12-15), to item 10 of the maintainer's decisions of 2026-12-14 above:* by the
+maintainer's decision, the item is narrowed: a read never reports `None` or `()` for a value it did
+not read. A field whose form no saved page shows yet is parsed from the output the read already
+fetches and reported with an `unverified:` mark; where no such output carries it, the read raises
+naming the object and the field, the one case in which a released read newly raises for a new field
+(`RedundancyGroup`, `StaticRoutes.list_static_routes`). The two cells the item kept at `None`, a
+switch family's static-route distance and a switch family's preemption, are closed from saved pages
+of the families' own operating systems: both are read. `RedundancyGroup.preempt` reads `None` for
+"none configured" only, as its field states.

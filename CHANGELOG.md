@@ -1070,7 +1070,9 @@ their tags and PR history.
   an entry holding a setting off its documented default that the record cannot state (a route
   tag, say), the error naming the entry and the setting, a write of its key refused per value; a
   route with several next hops, or with an interface as its next hop, is stated as one record
-  per next hop where the family's pages show the form. Migration: raise for two entries of one
+  per next hop where the family's pages show the form; a distance or interface next hop that no
+  output the read fetches carries makes the read raise naming the entry and the field, never
+  `None` for a value not read. Migration: raise for two entries of one
   key and for an entry the record cannot state, and report every other entry.
   design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
@@ -2244,7 +2246,10 @@ their tags and PR history.
   int | None` the configured priority number in the family's own scale (`None` none configured,
   the family's default applies; a number that disagrees with `role` is refused per value);
   `preempt: bool | None` whether the group is configured to preempt (`None` none configured;
-  a written value always reads back as written). All three are required and keyword-only.
+  a written value always reads back as written). All three are required and keyword-only. A
+  family whose cited pages do not show a field's form parses it from the output its read
+  already fetches (`unverified:`), and where no such output carries it the read raises naming
+  the group and the field, never `None` or `()` for a value not read.
   Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
 - **model and enum** `testprotocols.models:NatInterfaceRole`, `NatInterfaceMark`,

@@ -1019,9 +1019,9 @@ cited pages establishing that they hold none. P4:
 `GatewayRedundancy.remove_group(group_id, interface)` is added, and `RedundancyGroup` gains
 `secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the
 maintainer's decision of 2026-12-11): `priority` is sourced on 4 of 7, `None` on the 2 that have
-no priority setting, and 1 refuses the capability; `preempt` is read on 3 of 7, `None` on the
-same 2, and `None` on 1 whose page for the setting is not yet saved (`unverified:`, a write of a
-value refused per value); further virtual addresses are read on 4 of 7 (on 3 with
+no priority setting, and 1 refuses the capability; `preempt` is read on 4 of 7 (on 1 from a
+page saved after the first count) and `None` on the same 2, which have no preemption setting;
+no family reads `None` for a value it did not read; further virtual addresses are read on 4 of 7 (on 3 with
 `unverified:`) and `()` exactly on 2. P6: `InterfaceDhcp.get_dhcp_service_enabled` and
 `set_dhcp_service_enabled` are added; they are read and written on 3 switch families: one
 whose cited pages show a DHCP server switch per routing instance, which reads and writes the

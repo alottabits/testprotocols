@@ -1341,6 +1341,19 @@ def test_wording_states_the_present_rule() -> None:
     routes = _doc(StaticRoutes.list_static_routes)
     assert "A driver that does not parse the value yet parses it" not in routes
     assert "A driver whose parse does not yet carry the value adds it from the output" in routes
+    assert (
+        "Where no output the read fetches carries the value, the read raises the"
+        " no-acknowledgement error naming the entry and the field" in routes
+    )
+    from testprotocols.models.switch_routing import RedundancyGroup
+
+    assert (
+        "Where no output the read fetches carries the value, the read raises the"
+        " no-acknowledgement error naming the group and the field" in _doc(RedundancyGroup)
+    )
+    assert "whose page for the setting is not yet saved" not in _flat(
+        "docs/architecture/l3-switch-protocol-design.md"
+    )
     assert "no longer" not in _doc(RoutedInterfaces.set_interface)
     shaping = _doc(TrafficShaping)
     assert "with a burst size other than its documented default" in shaping

@@ -323,11 +323,13 @@ class RedundancyGroup:
     reads back as written. A family with no preemption setting refuses a value per value.
 
     A family whose cited pages do not show a new field's form (a further virtual address, a
-    priority, a preemption setting): no released read newly raises for it, and it does not
-    report ``None`` or ``()`` for a value it does not read. Its driver parses the value from
-    the output its read already fetches and reports it, with an ``unverified:`` mark on the
-    driver's line where no cited page shows the field. Its write refuses a value per value
-    until the page shows the form.
+    priority, a preemption setting): no released read newly raises for it, save in the one case
+    below, and it does not report ``None`` or ``()`` for a value it does not read. Its driver
+    parses the value from the output its read already fetches and reports it, with an
+    ``unverified:`` mark on the driver's line where no cited page shows the field. Where no
+    output the read fetches carries the value, the read raises the no-acknowledgement error
+    naming the group and the field. Its write refuses a value per value until the page shows
+    the form.
 
     The three fields after *interface* are required and keyword-only, with no default: a
     construction that does not name them raises ``TypeError``. A test changes a group by reading

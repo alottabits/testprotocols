@@ -142,14 +142,15 @@ class StaticRoutes(Protocol):
         error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On the
         managed-router family whose entry holds a preference per route and one per next hop, a
         held per-route preference is such an entry (``StaticRoute.distance``). No released read
-        newly raises for the new fields.
+        newly raises for the new fields, save in the one case the next paragraph states.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the
         driver's line; a write of such a value is refused per value until the page shows its
         form. A driver whose parse does not yet carry the value adds it from the output its read
         already fetches and reports it the same way; the read never reports ``None`` for a value
-        it did not read. An entry the read refuses today for an interface next hop is still
+        it did not read. Where no output the read fetches carries the value, the read raises the
+        no-acknowledgement error naming the entry and the field. An entry the read refuses today for an interface next hop is still
         refused until the page shows the form.
 
         The overlay's default route (``SiteToSiteVpn``) is not listed, also where the family
