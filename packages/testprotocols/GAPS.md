@@ -2382,3 +2382,14 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 - A product-specific method of the family's own, carrying the level with its own values, after 0.14.0; not a widening of the boolean pair.
 - Where the level holds an off value, whether that value and the boolean pair can both be held needs the family's definition.
 **Cross-references:** `firewall_zones.py` (`get_zone_firewall_enabled`, `set_zone_firewall_enabled`); the 2026-12-13 refusals entry, P5, and the 2026-12-13 archetype-passes entry, CPE gateway pass (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P5.
+
+---
+
+## 2026-12-15 — `AccessLists`: a file-transfer service on SSH filtered by a list of its own [priority: low]
+
+**Signal:** the maintainer's decision of 2026-12-15. On 1 of the 8 router families the file-transfer service that rides on SSH (`ManagementService` counts SCP and SFTP as SSH) is a service of its own, off by default, with a filter slot of its own beside the SSH slot. `ManagementBinding(service=ManagementService.SSH)` names the SSH slot alone: `AccessLists.get_bound_list`, `set_bound_list` and `set_acl` read and write that slot only, and never the file-transfer slot. A list bound there by another hand stays untouched, and no read reports it, so a test that filters SSH cannot see a further narrowing of file-transfer access. That the SSH list, applied when a connection opens, also covers the file-transfer sessions is the family's driver's `unverified:` claim, a device check.
+**Trigger to act:** a test that needs to filter or restore file-transfer access over SSH on such a family, or a second family with a separate file-transfer filter slot.
+**Out of scope right now because:** `ManagementService` has no file-transfer member beside SSH, and adding one is a modelling change with its own evidence; until then the slot is outside the contract's reach and no write of the contract changes it.
+**Design notes (when picked up):**
+- A file-transfer service of its own in `ManagementService` (a request and its read), after 0.14.0, with the work on what a read leaves out.
+**Cross-references:** `access_lists.py` (`get_bound_list`, `set_bound_list`, `set_acl`), `models/switch.py` (`ManagementService`, `ManagementBinding`); the 2026-12-13 refusals entry, P13 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P13.
