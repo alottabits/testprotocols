@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import importlib
 import inspect
 import re
 from pathlib import Path
@@ -1034,11 +1035,12 @@ def test_p13_members() -> None:
 
     assert {"get_bound_list", "set_bound_list"} <= protocol_attrs(AccessLists)
     assert str(inspect.signature(AccessLists.get_bound_list)) == (
-        "(self, binding: 'AclBinding', direction: 'AclDirection') -> 'str | None'"
+        "(self, binding: 'AclBinding', direction: 'AclDirection', family: 'IpFamily | None')"
+        " -> 'str | None'"
     )
     assert str(inspect.signature(AccessLists.set_bound_list)) == (
-        "(self, binding: 'AclBinding', direction: 'AclDirection', list_name: 'str | None')"
-        " -> 'None'"
+        "(self, binding: 'AclBinding', direction: 'AclDirection', family: 'IpFamily | None',"
+        " list_name: 'str | None') -> 'None'"
     )
 
 
@@ -1046,8 +1048,27 @@ def test_p13_docstrings() -> None:
     from testprotocols.access_lists import AccessLists
 
     get = _doc(AccessLists.get_bound_list)
-    assert "whoever bound it" in get
-    assert "Two bindings that return one name share that list" in get
+    # one call, one slot; each None means "not divided along this axis", never "all of them"
+    assert (
+        "One call names exactly one slot of the device: *binding* (a ``ManagementBinding`` with"
+        " its ``service``), *direction* and the address family *family*." in get
+    )
+    assert "*family* ``None`` means that on this family the slot is not divided by address" in get
+    assert "``ManagementBinding()`` that one filter covers every management service" in get
+    assert 'neither means "every slot"' in get
+    assert (
+        "A call that names several slots (an axis left ``None`` where the family divides its"
+        " slots along it) or a part of one slot (an axis given where the family does not divide"
+        " along it) is refused per value (``NotSupportedError``), the message saying how the"
+        " family divides its slots" in get
+    )
+    assert "a test learns the division from the refusal" in get
+    assert "``set_acl`` refuses a single-service binding on a shared slot by the same rule" in get
+    assert "The name is that of the list the slot holds, whoever bound it" in get
+    assert "``None`` where the slot holds no list" in get
+    assert "Lists in different slots of one binding are separate answers" in get
+    assert "Two slots that return one name share that list" in get
+    assert "Two bindings that return one name" not in get
     assert (
         "Where the slot holds more than one list in *direction*, the read raises the"
         " no-acknowledgement error naming them" in get
@@ -1059,17 +1080,74 @@ def test_p13_docstrings() -> None:
     )
 
     put = _doc(AccessLists.set_bound_list)
+    assert "Make one slot of *binding* hold the list *list_name* in *direction*." in put
+    assert (
+        "The slot is named by *binding*, *direction* and *family*, as ``get_bound_list`` states;"
+        " a call that names several slots or a part of one is refused per value the same way,"
+        " before any write." in put
+    )
     assert "``KeyError`` where it holds none of that name" in put
-    assert "deletes it only where it carries the driver's mark and no other binding names it" in put
+    assert "every other slot of the binding is untouched" in put
+    assert (
+        "After the write, ``get_bound_list`` of the same slot returns *list_name*, or ``None``"
+        " for ``None``." in put
+    )
+    assert "The found name written back sends nothing." in put
+    assert "a list without the mark is never deleted" in put
+    assert "deletes it only where it carries the driver's mark and no binding names it" in put
+    assert (
+        "Where the driver's own lists of a binding come in an address-family pair, as"
+        " ``set_acl`` writes them, each is the list of its own slot." in put
+    )
+    assert (
+        "A test restores what it changed by reading each slot before the change and writing each"
+        " found name back to its own slot." in put
+    )
     assert "The member writes no rule" in put
     assert (
         "While the slot holds more than one list in *direction*, the member is refused per value"
         " (``NotSupportedError``), naming them" in put
     )
+    assert "the as-found list of the slot where the family commits atomically" in put
 
     acl = _doc(AccessLists.set_acl)
-    assert "naming the list and ``set_bound_list(binding, direction, None)``" in acl
+    assert "naming the list and ``set_bound_list(binding, direction, family, None)``" in acl
+    assert "``set_bound_list(binding, direction, family, found_name)``" in acl
+    assert "set_bound_list(binding, direction, None)" not in acl
     assert "followed by an allow-any rule" in acl
+    module = _doc(importlib.import_module("testprotocols.access_lists"))
+    assert "Which device list each slot of a binding holds" in module
+
+
+def test_p13_slot_records() -> None:
+    changelog = _flat("CHANGELOG.md")
+    for old in (
+        "`set_bound_list(binding, direction, None)`",
+        "`set_bound_list(binding, direction, found_name)`",
+    ):
+        assert old not in changelog, old
+    assert "`set_bound_list(binding, direction, family, None)`" in changelog
+    row = changelog[changelog.index("`testprotocols.access_lists:AccessLists.get_bound_list`") :]
+    row = row[: row.index(" - **")]
+    assert "`get_bound_list(binding, direction, family)`" in row
+    assert "`set_bound_list(binding, direction, family, list_name)`" in row
+    assert "one call names exactly one slot" in row
+    m113 = next(r for r in _manifest_rows() if r[0] == "M113")
+    assert "the caller names the slot" in m113[2]
+    design = _flat("docs/architecture/managed-router-protocol-design.md")
+    assert "`set_bound_list(binding, direction, found_name)`" not in design
+    assert "`set_bound_list(binding, direction, family, found_name)`" in design
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "stay single-name" not in gaps and "single-name pair" not in gaps
+    assert "**The bound list, several lists in one slot.**" in gaps
+    proposal = _flat("docs/proposals/2026-12-11-reversible-writes.md")
+    note = proposal[proposal.index("*Note (2026-12-15), to item P13 above:*") :]
+    assert "the maintainer's decision" in note
+    assert (
+        "`get_bound_list(self, binding: AclBinding, direction: AclDirection, family: IpFamily |"
+        " None) -> str | None`" in note
+    )
+    assert "a restore by name could bind more slots than were found" in note
 
 
 # --- Records: the landing manifest places the new members (Release and migration) ---

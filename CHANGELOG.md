@@ -1110,10 +1110,11 @@ their tags and PR history.
   Two members are added to the protocol, `get_bound_list` and `set_bound_list`, and `set_acl`
   with an empty list takes away only what the capability manages: where the slot holds a list
   without the driver's name mark (bound by another hand) it is refused per value
-  (`NotSupportedError`), naming the list and `set_bound_list(binding, direction, None)`, which
-  takes such a binding away; a binding found holding a shared list is restored with
-  `set_bound_list(binding, direction, found_name)`. A binding open to unmatched traffic reads as
-  its rules followed by an allow-any rule, and writing that read back gives the same read.
+  (`NotSupportedError`), naming the list and `set_bound_list(binding, direction, family, None)`,
+  which takes such a binding away from its slot; a slot found holding a shared list is restored
+  with `set_bound_list(binding, direction, family, found_name)`. A binding open to unmatched
+  traffic reads as its rules followed by an allow-any rule, and writing that read back gives the
+  same read.
   Migration: write a list of the binding's own, or refuse; implement the two new members, or
   stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block
   of rules or policies of the binding's own, and refuse an empty `set_acl` per value where the
@@ -1123,9 +1124,18 @@ their tags and PR history.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
   `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
-  place, and no released symbol changes. Both are new mandatory members; where the slot holds
-  more than one list, the read raises naming them and `set_bound_list` refuses the slot per
-  value. Migration: implement them, or stub each as
+  place, and no released symbol changes. Both are new mandatory members, and the caller names
+  the slot: `get_bound_list(binding, direction, family)` and
+  `set_bound_list(binding, direction, family, list_name)`, one call names exactly one slot of
+  the device (the binding, a management binding with its `service`, the direction and the
+  address family). `family` `None` and `ManagementBinding()` each mean that on this family the
+  slot is not divided along that axis; a call that names several slots or a part of one is
+  refused per value, the message saying how the family divides its slots. The read returns the
+  name of the list that slot holds, whoever bound it, `None` where it holds none; the write
+  makes that slot hold the list named, or none, leaves every other slot untouched, and sends
+  nothing for the found name written back. Where the slot holds more than one list, the read
+  raises naming them and `set_bound_list` refuses the slot per value. Migration: implement
+  them, or stub each as
   `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
   policies of the binding's own.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PR #124.
@@ -1676,11 +1686,12 @@ their tags and PR history.
   the driver's own deny-all element, an empty list removes the filter (the objects carrying the
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
   a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
-  of a binding is read by `get_bound_list` (the device's own name of the list, whoever bound it;
-  `None` where it holds none; it raises naming them where the slot holds more than one list) and
-  written by `set_bound_list` (an existing list, `KeyError`
-  where the device holds none of that name; `None` unbinds whatever list the slot holds and
-  deletes it only where it carries the driver's mark and no other binding names it); a family
+  of one slot (the binding, the direction and the address family, named by the caller) is read
+  by `get_bound_list` (the device's own name of the list, whoever bound it; `None` where the
+  slot holds none; it raises naming them where the slot holds more than one list) and written by
+  `set_bound_list` (an existing list, `KeyError` where the device holds none of that name; `None`
+  unbinds whatever list the slot holds and deletes it only where it carries the driver's mark and
+  no binding names it; every other slot untouched); a family
   whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
   design `docs/architecture/managed-router-protocol-design.md` M6, M113;

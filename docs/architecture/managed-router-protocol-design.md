@@ -5480,7 +5480,7 @@ after the table).
 | M110 | protocol extension | `testprotocols:DeviceLifecycle.remove_image(image_id)` | extend | documented per-method unsupported case (6 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13; the 2 bank families refuse by design) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P11 |
 | M111 | protocol extension | `testprotocols:NatRules.get_nat_interface_marks`, `set_nat_interface_marks`, with `testprotocols.models:NatInterfaceRole` and `NatInterfaceMark`; the NAT rule writes refused per value while a mark they need is missing | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
 | M112 | protocol extension | `testprotocols:NatRules.get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, with `testprotocols.models:OneToOneUplinkState`; `set_one_to_one_rules` refused per value while a rule's uplink is not switched on | extend | documented per-method unsupported case (2 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
-| M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`; `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
+| M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`, the caller names the slot (binding, direction, address family); `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6525,15 +6525,24 @@ The other rows' counts are as built.
   has one meaning on every family: it takes away what the capability manages,
   and where the slot holds a list without the driver's mark it is refused per
   value, naming the list and the unbind form, so the 2 families that unbind any
-  list at the slot stop doing so. A binding found holding a shared list is
-  restored with `set_bound_list(binding, direction, found_name)`. An open
+  list at the slot stop doing so. A slot found holding a shared list is
+  restored with `set_bound_list(binding, direction, family, found_name)`. An open
   binding reads as its rules followed by an allow-any rule, and writing that
   read back gives the same read. The unbind form is cited on all 6 list
   families: on 1 before, and by the device check made before the `feat!:`
   PR on 3 a form that names the list and on 2 a form that names the slot
   only. While a slot
   holds more than one list, the read raises naming them and the write
-  refuses the slot per value.
+  refuses the slot per value. By the maintainer's decision of 2026-12-15
+  the caller names the slot: `get_bound_list(binding, direction, family)`
+  and `set_bound_list(binding, direction, family, list_name)`, one call
+  naming exactly one slot of the device (a management binding with its
+  `service`); `family` `None` and `ManagementBinding()` each mean that the
+  family's slot is not divided along that axis, and a call that names
+  several slots or a part of one is refused per value, saying how the
+  family divides its slots. Lists in different slots of one binding are
+  separate answers; a restore writes each found name back to its own slot,
+  since a restore by name could bind more slots than were found.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

@@ -4298,3 +4298,28 @@ stands, per protocol. The count of 1 of 8 for the order (*Affected*: "1 of 8 rou
 one device-wide order", and the tables above) is corrected: 4 of 8 router families hold an order, on
 3 one order per protocol and on 1 a single list of its one protocol, as the record of 2026-12-14
 counts.
+
+*Note (2026-12-15), to item P13 above:* by the maintainer's decision, the bound-list pair names its
+slot, before 0.14.0: `get_bound_list(self, binding: AclBinding, direction: AclDirection, family:
+IpFamily | None) -> str | None` and `set_bound_list(self, binding: AclBinding, direction:
+AclDirection, family: IpFamily | None, list_name: str | None) -> None` on `AccessLists`, in place of
+the pair without *family* in *Proposed design* above (the pair is new in this cycle, so no
+deprecation path). Why: on some families one binding covers several slots (an IPv4 and an IPv6
+filter slot; one slot per management service), so a name read back could not say at which slots it
+was found, and a restore by name could bind more slots than were found. One call names exactly one
+slot of the device: the binding (a management binding with its `service`), the direction and the
+address family. `family` `None` and `ManagementBinding()` each mean that on this family the slot is
+not divided along that axis (one filter covers both address families; one filter covers every
+management service); a call that names several slots, or a part of one, is refused per value, the
+message saying how the family divides its slots, before any write, so `None` never means "all of
+them", and `set_acl` refuses a single-service binding on a shared slot by the same rule. The read
+returns the name of the list that slot holds, whoever bound it, `None` where it holds none; lists in
+different slots of one binding are separate answers. The write makes that slot hold the list named,
+or none, and leaves every other slot of the binding untouched; after it the read of the same slot
+returns the name written, or `None`, and the found name written back sends nothing. The driver's own
+list that no binding names after the write is deleted, a list without the mark never; where the
+driver's own lists of a binding come in an address-family pair, as `set_acl` writes them, each is
+the list of its own slot. A test restores by reading each slot, changing it and writing each found
+name back to its own slot. The bound list's single name, as the record of 2026-12-14 decides it,
+stands for several lists in one slot only: the read raises naming them and the write refuses the
+slot per value; a pair for several lists in one slot remains the later candidate.
