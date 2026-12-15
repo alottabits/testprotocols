@@ -4340,3 +4340,14 @@ refusal of a single-service binding on a shared slot: its rules select a service
 port, so filtering the other services would be a side effect of a rule the caller did not write,
 while this pair binds a whole existing list to a slot and writes no rule. `IpFamily` is described
 also as the address family of a slot here, its values unchanged.
+
+*Note (2026-12-15), to item P8 above:* by the maintainer's decision, `get_aaa_model_enabled` takes
+the three cases the record of 2026-12-14 states for the switch reads (*A switch read's `None`*), in
+place of "it never raises for want of one" in *The AAA model*: where the family holds the switch,
+the read returns its state; where the family's cited pages establish that it has no such switch,
+the read returns `None` and the write refuses; where they neither show the switch nor establish
+its absence, both members raise `NotSupportedError`. Only a complete command reference, or command
+tree, of the family's own operating system that shows no such switch establishes the absence
+(`docs/archetypes/README.md`, "The reference corpus"), for this pair as for the zone-firewall and
+DHCP-service reads; a procedure, one cited section or the listing of one hierarchy does not. As
+built, the pair reads the switch on 1 of 8 router families, reads `None` on 3 and raises on 4.

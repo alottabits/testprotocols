@@ -178,18 +178,22 @@ class OperatorLogin(Protocol):
     def get_aaa_model_enabled(self) -> bool | None:
         """Return the device-wide AAA model switch.
 
-        ``True``, ``False``, or ``None`` where the family has no such switch; it never raises for
-        want of one.
+        ``True``, ``False``, or ``None`` where the family has no such switch. Three cases: where
+        the family holds the switch, the read returns its state; where the family's cited pages
+        establish that it has no such switch, the read returns ``None`` and the write refuses;
+        where the cited pages neither show the switch nor establish its absence, both members
+        raise ``NotSupportedError``.
         """
         ...
 
     def set_aaa_model_enabled(self, enabled: bool) -> None:
         """Write the device-wide AAA model switch.
 
-        Refused (``NotSupportedError``) where the family has none. Switching it off while orders
-        are held is allowed where the family's cited pages show the form and its effect; where
-        they show the form but document switching back as unsupported, or do not state what it
-        does to the held orders, a write of ``False`` is refused per value.
+        Refused (``NotSupportedError``) where the family has none, and where the cited pages
+        neither show the switch nor establish its absence (``get_aaa_model_enabled``). Switching
+        it off while orders are held is allowed where the family's cited pages show the form and
+        its effect; where they show the form but document switching back as unsupported, or do
+        not state what it does to the held orders, a write of ``False`` is refused per value.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found switch where the family commits atomically, otherwise the steps

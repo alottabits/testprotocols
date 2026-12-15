@@ -1731,8 +1731,10 @@ their tags and PR history.
   "nothing configured" where that is a state of its own (`get_login_order` and
   `get_command_authorization` return `list[LoginSource] | None`, and the order writes take
   `None` to return to it; `[]` stays a `ValueError`). Four members are added:
-  `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch, `None`
-  where the family has none; the three order writes no longer switch it on and are refused per
+  `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch: its
+  state where the family holds it; `None`, the write refusing, where the family's cited pages
+  establish that it has none; where they neither show the switch nor establish its absence,
+  both members raise `NotSupportedError`; the three order writes no longer switch it on and are refused per
   value while it is off), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
   remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
   the lines and is refused per value while a line does not use the login order). The login
@@ -2720,8 +2722,12 @@ their tags and PR history.
   changes only what its own read reports, a setting it depends on is a thing of its own, and a
   write whose prerequisite is not met is refused before it starts, never by setting the
   prerequisite. The rules bind every write member of the capabilities the managed router
-  composes; the removal refusal binds only the removals the proposal adds or changes.
-  Text only; no signature changes.
+  composes; the removal refusal binds only the removals the proposal adds or changes. The
+  section "The reference corpus" states what establishes that a family holds no such setting,
+  where a member's docstring gives `None` for it: only a complete command reference, or command
+  tree, of the family's own operating system that shows none; a procedure, one cited section or
+  the listing of one hierarchy does not, and until one does the read and the write raise
+  `NotSupportedError`. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated

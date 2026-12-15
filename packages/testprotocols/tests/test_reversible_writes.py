@@ -816,7 +816,24 @@ def test_p8_docstrings() -> None:
     assert "naming the lines and ``set_remote_login_auth``" in login
     assert "audit flags" in _doc(O.set_accounting)
     assert "documented default" in _doc(O.set_accounting)
-    assert "``None`` where the family has no such switch" in _doc(O.get_aaa_model_enabled)
+    model = _doc(O.get_aaa_model_enabled)
+    assert "``None`` where the family has no such switch" in model
+    assert "never raises for want of one" not in model
+    for phrase in _SWITCH_READ_CASES:
+        assert phrase in model, phrase
+    assert (
+        "where the cited pages neither show the switch nor establish its absence"
+        " (``get_aaa_model_enabled``)" in _doc(O.set_aaa_model_enabled)
+    )
+    readme = _flat("docs/archetypes/README.md")
+    assert (
+        "only a complete command reference, or command tree, of the family's own operating"
+        " system that shows no such setting establishes that absence" in readme
+    )
+    assert (
+        "A procedure, one cited section or the listing of one hierarchy does not establish an"
+        " absence" in readme
+    )
     for member in (O.set_login_order, O.set_command_authorization, O.set_accounting):
         assert "no longer" not in _doc(member), member
     assert operator_login.OperatorLogin is O
