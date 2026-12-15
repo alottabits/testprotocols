@@ -1007,8 +1007,10 @@ hop (keyword-only; `next_hop` renamed `gateway`; `interface` and `distance` adde
 name form deprecated (`docs/architecture/static-routes-protocol-design.md`, 2026-12-13); the new
 identity and the key form are implemented on every switch family, `distance` and the interface
 next hop where cited or carried by the driver's parse, and on the switch family that runs the
-operating system of a router family with a per-route preference, the route is listed and that
-preference is not reported (a `lossy:` line, lifted in the switch pass). P3:
+operating system of a router family with a per-route preference, a held per-route preference
+makes the read raise naming the route and a write onto that route is refused per value, as on
+the router family (the maintainer's decision of 2026-12-15; `distance` reads `None` only for
+none configured). P3:
 `RoutedInterfaces.remove_interface` is added; the switch families implement it where their
 cited pages show the removal form (4 of 7) and refuse it for now otherwise; `""` for both `ip_address`
 and `subnet` on a write removes the held primary address on every switch family (a stated

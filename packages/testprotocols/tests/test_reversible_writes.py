@@ -234,6 +234,14 @@ def test_p2_record() -> None:
     }
     route = StaticRoute(**built)  # type: ignore[arg-type]  # built from a dict on purpose
     assert (route.vrf, route.name, route.probe, route.distance) == (None, None, None, None)
+    record = _doc(StaticRoute)
+    assert (
+        "``None`` means none is configured on the entry and the device default applies; it has no"
+        " other meaning" in record
+    )
+    assert "keeps its released reading" not in record
+    assert "is also read where only a per-route preference is held" not in record
+    assert "On every family of that kind a held per-route preference is an entry the read" in record
     with pytest.raises(TypeError):
         StaticRoute("office", "192.0.2.0/24", "198.51.100.1")  # type: ignore[misc]  # released positional form
     with pytest.raises(TypeError):

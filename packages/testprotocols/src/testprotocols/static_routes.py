@@ -139,10 +139,11 @@ class StaticRoutes(Protocol):
         record cannot state still raises naming it: a discard or blackhole entry, a next hop
         learned from DHCP, a next hop in another routing instance. So does an entry holding a
         setting off its documented default that the record cannot state (a route tag, say), the
-        error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On the
-        managed-router family whose entry holds a preference per route and one per next hop, a
-        held per-route preference is such an entry (``StaticRoute.distance``). No released read
-        newly raises for the new fields, save in the one case the next paragraph states.
+        error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15). On a
+        family whose entry holds a preference per route and one per next hop, a held per-route
+        preference is such an entry (``StaticRoute.distance``), on a released switch family as
+        on the router family. No other released read newly raises for the new fields, save in
+        the one case the next paragraph states.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the

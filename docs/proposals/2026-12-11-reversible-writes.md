@@ -4379,3 +4379,14 @@ naming the object and the field, the one case in which a released read newly rai
 switch family's static-route distance and a switch family's preemption, are closed from saved pages
 of the families' own operating systems: both are read. `RedundancyGroup.preempt` reads `None` for
 "none configured" only, as its field states.
+
+*Note (2026-12-15), to item P2 above and to its condition C2:* by the maintainer's decision,
+`StaticRoute.distance` has one meaning on every family: `None` is "none configured on the entry,
+the device default applies", also where the family documents a default, as item 7 of the decisions
+of 2026-12-14 states. The second meaning the item allowed on the released switch family that holds
+a preference per route and one per next hop (`None` also read where only a per-route preference is
+held, until its switch pass) is dropped, and that family no longer keeps its released reading:
+there, as on the router family, a held per-route preference is an entry the read cannot state, so
+`list_static_routes` raises naming the route and a write onto that route is refused per value. So
+the clause of C2 "no released read newly raises" no longer holds for that one family. A family
+that cannot state its distance refuses, never reads `None` for it.
