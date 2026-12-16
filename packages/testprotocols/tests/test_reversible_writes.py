@@ -408,8 +408,9 @@ def test_p3_docstrings() -> None:
         "the driver puts nothing back",
         "a physical port is not removed through the contract, and its way back is the found record"
         " written back with ``set_interface``",
-        "a family that refuses its removal here names ``LinkAggregation.remove_group``, which"
-        " removes it",
+        "Where the family builds an aggregate interface through ``LinkAggregation``, its removal"
+        " is ``LinkAggregation.remove_group``'s: a family that refuses it here names that member."
+        " A family may also remove an aggregate interface here.",
     ):
         assert phrase in remove, phrase
     assert (
@@ -419,6 +420,7 @@ def test_p3_docstrings() -> None:
         in write
     )
     assert "no member of the contract changes a port's mode" not in write
+    assert "An aggregate interface is ``LinkAggregation``'s object" not in remove
     changelog = _flat("CHANGELOG.md")
     assert "on a family on which no member changes a port's mode" not in changelog
     assert (

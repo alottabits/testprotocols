@@ -88,9 +88,10 @@ class RoutedInterfaces(Protocol):
 
         A physical port, which the device cannot remove, is refused per value
         (``NotSupportedError``, naming it): a physical port is not removed through the contract, and
-        its way back is the found record written back with ``set_interface``. An aggregate interface
-        is ``LinkAggregation``'s object: a family that refuses its removal here names
-        ``LinkAggregation.remove_group``, which removes it. The removal is refused per value (the
+        its way back is the found record written back with ``set_interface``. Where the family
+        builds an aggregate interface through ``LinkAggregation``, its removal is
+        ``LinkAggregation.remove_group``'s: a family that refuses it here names that member. A
+        family may also remove an aggregate interface here. The removal is refused per value (the
         "No side effects" rule) while the interface holds a setting no read reports, naming it, or
         state the read cannot state; there is no way out through the contract
         (``docs/archetypes/README.md``, "A device can hold such text all the same"). It is refused
