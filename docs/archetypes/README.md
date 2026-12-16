@@ -415,7 +415,8 @@ library's own message. A per-value refusal names the value it refuses
 the field, and never quotes a whole line the device holds. No error holds a
 secret, whichever kind it is and even where it would otherwise name the
 value: a password, a key, a community string, a shared secret, or the
-userinfo part of a URL.
+userinfo part of a URL. The rule binds error text only: a read still returns
+a secret, in the form "Secrets" states.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
