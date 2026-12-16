@@ -67,14 +67,24 @@ def test_p1_rules_are_in_the_readme() -> None:
         " or state the read cannot state.",
         "Such an object is then neither read nor removed through the contract; there is no way"
         " out through the contract, and it is put right on the device by other means.",
-        "a write that has to read the object to keep or change it fails with the"
-        " no-acknowledgement error, since the read it needs fails, while a removal of it is"
-        " refused per value (`NotSupportedError`), since the driver could send it but could not"
-        " put the object back.",
+        "a write that has to read an object holding such malformed text to keep or change it"
+        " fails with the no-acknowledgement error, since the read it needs fails, while a removal"
+        " of it is refused per value (`NotSupportedError`), since the driver could send it but"
+        " could not put the object back.",
+        'The class of a write that would keep or change an "Ambiguous object" is the one its'
+        " member's docstring states.",
         'except where the removal\'s docstring states a refusal under "Undo"',
     )
     for sentence in readme_rules:
         assert sentence in readme, sentence
+    assert "a write that has to read the object to keep or change it" not in readme
+    changelog = _flat("CHANGELOG.md")
+    assert "a write that has to read the object to keep or change it" not in changelog
+    assert (
+        "a write that has to read an object holding such malformed text to keep or change it"
+        " fails with the no-acknowledgement error; the class of a write onto an"
+        ' "Ambiguous object" is the one its member\'s docstring states.' in changelog
+    )
     from testprotocols.access_lists import AccessLists
     from testprotocols.bgp import Bgp
     from testprotocols.firewall_zones import FirewallZones
@@ -1227,9 +1237,10 @@ def test_p13_docstrings() -> None:
     )
     assert "``set_bound_list`` refuses the slot per value" in get
     assert (
-        "an exception to that rule's sentence on a write that would keep or change the object"
-        in get
+        'naming them, as the class of a write onto an "Ambiguous object" is the one its'
+        " member's docstring states." in get
     )
+    assert "an exception to that rule's sentence" not in get
 
     put = _doc(AccessLists.set_bound_list)
     assert "Make one slot of *binding* hold the list *list_name* in *direction*." in put

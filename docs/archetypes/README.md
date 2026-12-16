@@ -387,10 +387,12 @@ the object holds state no read reports or state the read cannot state. Such
 an object is then neither read nor removed through the contract; there is no
 way out through the contract, and it is put right on the device by other
 means. The two answers differ in class because they differ in cause: a write
-that has to read the object to keep or change it fails with the
-no-acknowledgement error, since the read it needs fails, while a removal of
-it is refused per value (`NotSupportedError`), since the driver could send it
-but could not put the object back. What the driver may remove is unchanged
+that has to read an object holding such malformed text to keep or change it
+fails with the no-acknowledgement error, since the read it needs fails, while
+a removal of it is refused per value (`NotSupportedError`), since the driver
+could send it but could not put the object back. The class of a write that
+would keep or change an "Ambiguous object" is the one its member's docstring
+states. What the driver may remove is unchanged
 ("Read and write reach"; an object referenced elsewhere is not removed). A
 whole-list write that would drop the object only by leaving it out is not
 such a removal and fails as above.

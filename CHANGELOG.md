@@ -2753,9 +2753,10 @@ their tags and PR history.
   docstring states a refusal under "Undo": then nothing is sent while the object holds state no
   read reports or the read cannot state, the object is neither read nor removed through the
   contract (there is no way out through the contract; it is put right on the device by other
-  means), and the refusal is per value (`NotSupportedError`), while a write that has to read the
-  object to keep or change it fails with the no-acknowledgement error. Text only; no signature
-  changes.
+  means), and the refusal is per value (`NotSupportedError`), while a write that has to read an
+  object holding such malformed text to keep or change it fails with the no-acknowledgement
+  error; the class of a write onto an "Ambiguous object" is the one its member's docstring
+  states. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated
