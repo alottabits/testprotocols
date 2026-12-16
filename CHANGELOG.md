@@ -986,10 +986,10 @@ their tags and PR history.
   effective at once: a caller error names the field by its path in the request
   (`servers[0].host`), need not show the value and never passes on a library's own message; a
   per-value refusal names the value it refuses; a device-side error names the object by its key
-  and the field and never quotes a whole line the device holds. An error may show a value the
-  caller passed or the device returned, a secret among them; what a test run keeps of its
-  errors, its logs and its read results is the concern of the test execution (the section did
-  not state what an error names). Migration: word the errors so.
+  and the field and may quote the line the device holds or the reply the device gave. An error
+  may show a value the caller passed or the device returned, a secret among them; what a test
+  run keeps of its errors, its logs and its read results is the concern of the test execution
+  (the section did not state what an error names). Migration: word the errors so.
   no proposal; PR #122.
 - **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
   in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard

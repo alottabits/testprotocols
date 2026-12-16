@@ -68,6 +68,11 @@ def test_p1_rules_are_in_the_readme() -> None:
     assert "No error holds a secret" not in readme
     assert "The secret stays out of `repr`. A write" in section
     assert "out of every error" not in readme
+    assert (
+        "A device-side error names the object by its key and the field; it may quote the line"
+        " the device holds or the reply the device gave." in readme
+    )
+    assert "never quotes a whole line" not in readme
     readme_rules = (
         'The exception is a removal whose member\'s docstring states a refusal under "Undo": there'
         " that refusal governs, and nothing is sent while the object holds state no read reports"

@@ -416,11 +416,11 @@ commits atomically, otherwise the removals applied before that step.
 (`servers[0].host`); it need not show the value, and it never passes on a
 library's own message. A per-value refusal names the value it refuses
 ("Per-value refusal"). A device-side error names the object by its key and
-the field, and never quotes a whole line the device holds. An error may show
-a value the caller passed or the device returned, a secret among them: the
-contract does not ask a driver to keep secrets out of error text. What a test
-run keeps of its errors, its logs and its read results is the concern of the
-test execution.
+the field; it may quote the line the device holds or the reply the device
+gave. An error may show a value the caller passed or the device returned, a
+secret among them: the contract does not ask a driver to keep secrets out of
+error text. What a test run keeps of its errors, its logs and its read
+results is the concern of the test execution.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
