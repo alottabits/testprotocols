@@ -958,7 +958,8 @@ their tags and PR history.
   For an "Ambiguous object" that the record cannot state, the read that raises is its own keyed
   read and a list read that includes it, with the no-acknowledgement error naming the object, in
   every family. Either object can still be removed by a write that only removes it and names it
-  by its key (its `remove_…` or `delete_…` member, or the clear its member defines); what the
+  by its key (its `remove_…` or `delete_…` member, or the clear its member defines), except where
+  the removal member's docstring states a refusal under "Undo"; what the
   driver may remove is unchanged, and a whole-list write that would drop the object only by
   leaving it out fails as above. Where two or more held objects answer to the key itself, a
   removal by key removes every one of them, so one call can remove several device objects;
@@ -969,7 +970,8 @@ their tags and PR history.
   all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
   not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
   such an object's reads and writes, and send its keyed removal, removing every object held under
-  the key. no proposal; PR #122.
+  the key, except where the member's docstring refuses it. no proposal; the exception Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #122, #124.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
   of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
@@ -3405,7 +3407,9 @@ their tags and PR history.
   stated key. A read reports addresses, prefixes and MAC addresses in the standard spelling, so
   a test compares them by value, not as the text it wrote; the read of an object whose held text
   its own write would refuse raises the no-acknowledgement error, and the object can still be
-  removed by its key. no proposal; PR #122.
+  removed by its key, except where the removal's docstring states a refusal under "Undo". no
+  proposal; the exception Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #122,
+  #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — a caller passes the network as a
   prefix (`192.0.2.0/24`, or the network with a dotted mask, `192.0.2.0/255.255.255.0`), where a
   mask alone, a prefix with host bits set or an `ip_address` outside `subnet` raises
