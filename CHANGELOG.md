@@ -1280,8 +1280,11 @@ their tags and PR history.
 - **protocol members** `testprotocols.routed_interfaces:RoutedInterfaces.remove_interface`,
   `list_interface_services`, `set_interface_service_enabled` — new mandatory members:
   `remove_interface(name: str) -> None` removes the interface *name* (`KeyError` where none is
-  held; a physical port refused per value, naming it; refused per value while the interface
-  holds a setting no read reports or one another member's read reports, naming it);
+  held; a physical port refused per value, naming it, not removed through the contract; on a
+  family that refuses an aggregate interface here, the refusal names
+  `LinkAggregation.remove_group`; refused per value while the interface holds a setting no read
+  reports, or state the read cannot state, with no way out through the contract, or one another
+  member's read reports, naming it);
   `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
   routed interfaces (`None` where the family holds its routed interfaces in no service with a
   state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`
@@ -1300,7 +1303,9 @@ their tags and PR history.
   administrative state, `enabled=True` is refused per value while that service is down, naming
   the service and `set_interface_service_enabled`; and a sub-interface write is refused per
   value while its physical interface is disabled, naming that record, on a family where it
-  would enable the physical interface. Migration: send `""` as removal, and refuse as stated.
+  would enable the physical interface. A port held in layer-2 mode is no routed interface: on a
+  family on which no member changes a port's mode, a write naming it is refused per value.
+  Migration: send `""` as removal, and refuse as stated.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
   `preempt`) — three required keyword-only fields after the four released ones, with no default,

@@ -387,8 +387,21 @@ def test_p3_docstrings() -> None:
     ):
         assert phrase in write, phrase
     remove = _doc(RoutedInterfaces.remove_interface)
-    for phrase in ("A physical port", "naming that member", "the driver puts nothing back"):
+    for phrase in (
+        "A physical port",
+        "naming that member",
+        "the driver puts nothing back",
+        "a physical port is not removed through the contract, and its way back is the found record"
+        " written back with ``set_interface``",
+        "a family that refuses its removal here names ``LinkAggregation.remove_group``, which"
+        " removes it",
+    ):
         assert phrase in remove, phrase
+    assert (
+        "on a family on which no member of the contract changes a port's mode, a write naming such"
+        " a port is refused per value (``NotSupportedError``), naming the port, and nothing is sent"
+        in write
+    )
     services = _doc(RoutedInterfaces.list_interface_services)
     for phrase in (
         "``None`` means the family holds its routed interfaces in no service with a state of "
