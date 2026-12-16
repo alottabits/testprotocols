@@ -105,12 +105,13 @@ class StaticRoutes(Protocol):
         ``LinkAggregation.remove_group``, the entry whose ``name`` is *name* in *vrf*:
         ``KeyError`` where none answers, and refused per value (``NotSupportedError``, naming the
         entries, nothing removed) where two or more answer ("Nothing picked"), since a name is a
-        label. The name form too is refused per value (``NotSupportedError``), naming the entry,
-        where ``list_static_routes`` would raise over the entry that answers, and nothing is
-        removed. On a family with no name field no entry answers to a name. The driver warns
-        (``DeprecationWarning``, attributed to the caller's line) when the name form is used;
-        nothing in ``testprotocols`` warns. A consumer that runs with warnings as errors migrates
-        the call before it upgrades, or filters this ``DeprecationWarning`` for the period.
+        label: the key form removes each of them by its key. The name form too is refused per
+        value (``NotSupportedError``), naming the entry, where ``list_static_routes`` would raise
+        over the entry that answers, and nothing is removed. On a family with no name field no
+        entry answers to a name. The driver warns (``DeprecationWarning``, attributed to the
+        caller's line) when the name form is used; nothing in ``testprotocols`` warns. A consumer
+        that runs with warnings as errors migrates the call before it upgrades, or filters this
+        ``DeprecationWarning`` for the period.
         Exactly one of *name* and *destination_cidr* is given (``ValueError`` otherwise).
 
         In both forms ``vrf=None`` is the main table; the main table has no name in this
