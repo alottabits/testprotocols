@@ -1357,9 +1357,7 @@ their tags and PR history.
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
   state where the family holds the switch; `None`, the write refusing, where the family's cited
   pages establish that it has no such switch; where the cited pages neither show the switch nor
-  establish its absence, both members raise `NotSupportedError`; a switch per routing
-  instance, per server or per pool is not it, except the switch of the one DHCP server a device
-  holds by construction);
+  establish its absence, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
   family has none; a write of `False` is refused per value while the device holds any DHCP
   configuration where the switch-off form deletes it, naming what is held). Migration: implement
@@ -1376,8 +1374,7 @@ their tags and PR history.
   of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
   to remove the interface's server and relay configuration, its reported reserved ranges
   included (on a family that keeps a reported range as a global excluded range, in the steps the
-  docstring names); on a family whose one DHCP server cannot be removed, `DISABLED` is refused per
-  value, naming `set_dhcp_service_enabled(False)`. Migration: as *Consumer action* states.
+  docstring names). Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
