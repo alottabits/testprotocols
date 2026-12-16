@@ -670,8 +670,9 @@ Design delta (2026-12-03) (e) measured.
   A removal the reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`)
   adds or changes (a removal member, or a write of `None` that removes an object) is refused per
   value while the object holds settings neither the capability's reads nor another member's read
-  report, naming them: the removal could not be undone. An object a test created through the
-  contract never holds such settings.
+  report, naming them: the removal could not be undone (and, over an object whose read fails, "A
+  device can hold such text all the same"). An object a test created through the contract never
+  holds such settings.
 
 ## What the archetype reviewer asks
 
