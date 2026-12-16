@@ -1397,12 +1397,19 @@ def test_wording_states_the_present_rule() -> None:
         " client installs, say), is no static entry: it is not listed, and no write of this"
         " capability touches it" in routes
     )
+    assert (
+        "a held per-route preference is such an entry (``StaticRoute.distance``), on a released"
+        " switch family as on the router family. No other released read newly raises for the new"
+        " fields, save in the one case the next paragraph states." in routes
+    )
     from testprotocols.models.switch_routing import RedundancyGroup
 
+    group = _doc(RedundancyGroup)
     assert (
         "Where no output the read fetches carries the value, the read raises the"
-        " no-acknowledgement error naming the group and the field" in _doc(RedundancyGroup)
+        " no-acknowledgement error naming the group and the field" in group
     )
+    assert "no released read newly raises for it, save in the one case below" in group
     assert "whose page for the setting is not yet saved" not in _flat(
         "docs/architecture/l3-switch-protocol-design.md"
     )
