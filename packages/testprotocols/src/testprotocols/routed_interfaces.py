@@ -84,8 +84,11 @@ class RoutedInterfaces(Protocol):
         A physical port, which the device cannot remove, is refused per value
         (``NotSupportedError``, naming it): its way back is the found record written back with
         ``set_interface``. The removal is refused per value (the "No side effects" rule) while
-        the interface holds a setting no read reports, naming it, and while it holds one that
-        another member's read reports, naming that member: a test takes those away first.
+        the interface holds a setting no read reports, naming it, or state the read cannot
+        state; there is no way out through the contract (``docs/archetypes/README.md``, "A
+        device can hold such text all the same"). It is refused per value while the interface
+        holds a setting another member's read reports, naming that member: a test takes those
+        away first.
         Objects elsewhere that only name the interface (a static route through it) are left to
         the device: the device rejects the removal, which raises naming the step, or the object
         goes inactive and its read still reports it. A family whose cited pages show no removal

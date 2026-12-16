@@ -71,16 +71,35 @@ def test_p1_rules_are_in_the_readme() -> None:
     )
     for sentence in readme_rules:
         assert sentence in readme, sentence
+    from testprotocols.access_lists import AccessLists
+    from testprotocols.bgp import Bgp
+    from testprotocols.firewall_zones import FirewallZones
+    from testprotocols.gateway_redundancy import GatewayRedundancy
     from testprotocols.interface_dhcp import InterfaceDhcp
+    from testprotocols.ospf import Ospf
+    from testprotocols.routed_interfaces import RoutedInterfaces
     from testprotocols.static_routes import StaticRoutes
     from testprotocols.traffic_shaping import TrafficShaping
 
-    for member in (
-        InterfaceDhcp.set_interface_dhcp,
-        TrafficShaping.set_shaping_rules,
-        StaticRoutes.remove_static_route,
+    no_way = "there is no way out through the contract"
+    # the phrase follows the refusal it closes
+    for member, refusal in (
+        (InterfaceDhcp.set_interface_dhcp, "or state the read cannot state; "),
+        (TrafficShaping.set_shaping_rules, "or state the read cannot state; "),
+        (
+            StaticRoutes.remove_static_route,
+            "(an entry the record cannot state), and nothing is removed; ",
+        ),
+        (RoutedInterfaces.remove_interface, "naming it, or state the read cannot state; "),
+        (GatewayRedundancy.remove_group, "a name), naming it, or state the read cannot state; "),
+        (Bgp.set_bgp_config, "included, or state the read cannot state; "),
+        (Ospf.set_ospf_config, "included, or state the read cannot state; "),
+        (FirewallZones.delete_zone, "naming the pair, or state the read cannot state; "),
     ):
-        assert "there is no way out through the contract" in _doc(member), member
+        assert refusal + no_way in _doc(member), member
+    bound = _doc(AccessLists.set_bound_list)
+    assert '"No side effects"), or state the read cannot state.' in bound
+    assert "as ``get_bound_list`` states. In both cases " + no_way in bound
     # every place that lists the rule names after "Named statistic" names the three
     listings = list(re.finditer(r'"Named statistic"', readme))
     assert len(listings) >= 2

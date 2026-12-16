@@ -97,7 +97,9 @@ class FirewallZones(Protocol):
 
         It removes the zone with its memberships and the pairs that name it, which
         ``list_forwarding`` reports. It is refused per value while a pair naming the zone holds a
-        policy the read does not report, naming the pair.
+        policy the read does not report, naming the pair, or state the read cannot state; there
+        is no way out through the contract (``docs/archetypes/README.md``, "A device can hold
+        such text all the same").
 
         Raises KeyError if no zone with that name exists.
         """

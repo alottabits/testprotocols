@@ -98,8 +98,10 @@ class GatewayRedundancy(Protocol):
         read alike while ``RedundancyGroup.interface`` keeps its announced narrowing). Raises
         ``KeyError`` where none answers. Refused per value (the "No side effects" rule) while
         the group holds a setting the record does not report (authentication, timers, a
-        tracked object, a name), naming it. A family whose cited pages show no group-removal
-        form refuses the member (``NotSupportedError``).
+        tracked object, a name), naming it, or state the read cannot state; there is no way out
+        through the contract (``docs/archetypes/README.md``, "A device can hold such text all
+        the same"). A family whose cited pages show no group-removal form refuses the member
+        (``NotSupportedError``).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found group ``(interface, group_id)`` (absent if it was absent)

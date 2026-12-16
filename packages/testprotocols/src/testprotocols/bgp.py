@@ -44,7 +44,9 @@ class Bgp(Protocol):
 
         ``set_bgp_config(None)`` removes the process; on a device that holds none it sends nothing.
         The removal is refused per value while the process holds a setting no read reports, naming
-        it, a configured router ID that no member of the family reads included. A driver that
+        it, a configured router ID that no member of the family reads included, or state the read
+        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
+        device can hold such text all the same"). A driver that
         removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
         ``None``, so that no family loses its way to remove a process. Where the family holds the
         configured BGP router ID in the BGP process, ``set_bgp_config(None)`` removes it with the
