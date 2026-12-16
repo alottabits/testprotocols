@@ -58,7 +58,7 @@ def test_p1_rules_are_in_the_readme() -> None:
         assert sentence in section
     assert "A removal this proposal" not in section
     assert (
-        "The rule binds error text only: a read still returns a secret, in the form \"Secrets\""
+        'The rule binds error text only: a read still returns a secret, in the form "Secrets"'
         " states." in readme
     )
     readme_rules = (
