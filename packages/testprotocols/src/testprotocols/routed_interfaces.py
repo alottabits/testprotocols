@@ -66,9 +66,10 @@ class RoutedInterfaces(Protocol):
         interface's service is down, naming the service and ``set_interface_service_enabled``
         (the "No side effects" rule); the interface write does not switch the service on.
 
-        A port the device holds in layer-2 (switching) mode is no routed interface: on a family on
-        which no member of the contract changes a port's mode, a write naming such a port is
-        refused per value (``NotSupportedError``), naming the port, and nothing is sent.
+        A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
+        such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
+        sent. A routed port is asked for with ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a
+        routed / "no-switchport" physical port).
 
         On a family where a sub-interface's write would have to enable the physical interface it
         sits on, which enables the physical interface's other sub-interfaces too, the physical

@@ -403,9 +403,17 @@ def test_p3_docstrings() -> None:
     ):
         assert phrase in remove, phrase
     assert (
-        "on a family on which no member of the contract changes a port's mode, a write naming such"
-        " a port is refused per value (``NotSupportedError``), naming the port, and nothing is sent"
+        "A port the device holds in layer-2 (switching) mode is no routed interface. A write naming"
+        " such a port is refused per value (``NotSupportedError``), naming the port, and nothing is"
+        " sent. A routed port is asked for with ``SwitchPorts.set_port`` and ``PortMode.ROUTED``"
         in write
+    )
+    assert "no member of the contract changes a port's mode" not in write
+    changelog = _flat("CHANGELOG.md")
+    assert "on a family on which no member changes a port's mode" not in changelog
+    assert (
+        "a write naming it is refused per value, and nothing is sent; a routed port is asked for"
+        " with `SwitchPorts.set_port` and `PortMode.ROUTED`." in changelog
     )
     services = _doc(RoutedInterfaces.list_interface_services)
     for phrase in (
