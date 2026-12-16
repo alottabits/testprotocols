@@ -4413,3 +4413,12 @@ family.
 WAN interface (`wanInterface`) is read and written as the record's `interface`, a part of the key.
 An entry whose `subinterfaceId` and advertised scope sit at the defaults the family's sources give
 reads; either off its default makes the read raise naming the entry and the setting.
+
+*Note (2026-12-16), to items P1 and P10 above:* by the maintainer's decision, the rule that no
+error holds a secret is withdrawn before the release. The sentences that rest on "Error text"
+keeping a secret out of every error are superseded: in P1, "out of every error" in the
+"Secrets" rule and the bullet that "Error text" already keeps a secret out of every error; in
+P10, "no error holds it" of *`Secret`*. An error may show a value the caller passed or the
+device returned, a secret among them; what a test run keeps of its errors, its logs and its read
+results is the concern of the test execution. A secret stays out of `repr`. The rest of "Error
+text" stands.
