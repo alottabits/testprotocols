@@ -2357,19 +2357,47 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 
 ---
 
-## 2026-12-15 — `NatRules`: settings beside the NAT interface marks and the 1:1 uplinks that the pairs cannot state [priority: low]
+## 2026-12-15 — `NatRules`: a NAT zone binding the marks pair cannot state [priority: low]
 
-**Signal:** the maintainer's decision of 2026-12-15. Where a family holds a NAT-relevant per-interface or per-uplink setting that `NatRules.get_nat_interface_marks` / `set_nat_interface_marks` or `get_one_to_one_uplink_states` / `set_one_to_one_uplink_enabled` cannot state, the pair is refused (`NotSupportedError`), not `None`: a `None` would state that the family holds no such setting. One entry per setting, by count:
-- **A NAT zone binding.** An interface is bound to a NAT zone, an object of its own that NAT policy rules match on, in place of an inside or outside mark. On 1 of the 5 appliance families; the marks pair is refused there. A candidate for product-specific state, a white-box method after 0.14.0.
-- **A per-VLAN, per-uplink NAT exception.** A VLAN holds an override that switches NAT off for one uplink, which no VLAN read reports. On 1 appliance family; the marks pair is refused there.
-- **An uplink translation switch that may also govern the 1:1 mappings.** The per-uplink switch `get_uplink_translation` reads and writes may also stop the 1:1 mappings on that uplink; no page says whether it does. On 2 appliance families; the 1:1-uplink pair is refused there, and on 1 of them the marks pair too (its per-interface switch is NAT-relevant state the marks cannot state).
-- **A line sharing another interface's NAT settings.** An interface holds no NAT configuration of its own and is translated with the settings of another, named interface. On 1 of the 8 router families; the marks pair is refused there, on every device of the family, since it is not established that the family holds no inside or outside mark.
-**Trigger to act:** a test that needs one of these settings; for the uplink translation switch, a page of the family stating whether it also stops the 1:1 mappings (if it says it does not, the pair reads `None` there, an established absence).
-**Out of scope right now because:** none of the settings is an inside or outside mark or a per-uplink 1:1 switch, so neither pair can state it, and reporting the pair without it would hide state a NAT test depends on.
+**Signal:** the maintainer's decision of 2026-12-15. Where a family holds a NAT-relevant per-interface or per-uplink setting that `NatRules.get_nat_interface_marks` / `set_nat_interface_marks` or `get_one_to_one_uplink_states` / `set_one_to_one_uplink_enabled` cannot state, the pair is refused (`NotSupportedError`), not `None`: a `None` would state that the family holds no such setting. On 1 of the 5 appliance families an interface is bound to a NAT zone, an object of its own that NAT policy rules match on, in place of an inside or outside mark; the marks pair is refused there.
+**Trigger to act:** a test that needs to set or restore an interface's NAT zone.
+**Out of scope right now because:** the setting is neither an inside or outside mark nor a per-uplink 1:1 switch, so neither pair can state it, and reporting the pair without it would hide state a NAT test depends on.
 **Design notes (when picked up):**
-- The zone binding and the per-VLAN exception are product-specific: a white-box method of the family's own, not a wider mark record.
-- The shared-settings line names another interface: a record of its own (interface, source interface), should a second family hold it.
-**Cross-references:** `nat_rules.py` (`get_nat_interface_marks`, `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, `get_uplink_translation`); the 2026-12-13 refusals entry, P14 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P14.
+- A candidate for product-specific state: a white-box method of the family's own after 0.14.0, not a wider mark record.
+**Cross-references:** `nat_rules.py` (`get_nat_interface_marks`, `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, `get_uplink_translation`); the other 2026-12-15 `NatRules` entries and the 2026-12-13 refusals entry, P14 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P14.
+
+---
+
+## 2026-12-15 — `NatRules`: a per-VLAN, per-uplink NAT exception the marks pair cannot state [priority: low]
+
+**Signal:** the maintainer's decision of 2026-12-15 (the rule as in the zone-binding entry above: the pair is refused, not `None`). On 1 of the 5 appliance families a VLAN holds an override that switches NAT off for one uplink, which no VLAN read reports; the marks pair is refused there.
+**Trigger to act:** a test that needs to set or restore such an exception.
+**Out of scope right now because:** the setting is neither an inside or outside mark nor a per-uplink 1:1 switch, so neither pair can state it, and reporting the pair without it would hide state a NAT test depends on.
+**Design notes (when picked up):**
+- Product-specific: a white-box method of the family's own, not a wider mark record.
+**Cross-references:** `nat_rules.py` (`get_nat_interface_marks`, `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, `get_uplink_translation`); the other 2026-12-15 `NatRules` entries and the 2026-12-13 refusals entry, P14 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P14.
+
+---
+
+## 2026-12-15 — `NatRules`: an uplink translation switch that may also govern the 1:1 mappings [priority: low]
+
+**Signal:** the maintainer's decision of 2026-12-15 (the rule as in the zone-binding entry above). On 2 of the 5 appliance families the per-uplink switch `get_uplink_translation` reads and writes may also stop the 1:1 mappings on that uplink; no page says whether it does. The 1:1-uplink pair is refused there, and on 1 of them the marks pair too (its per-interface switch is NAT-relevant state the marks cannot state).
+**Trigger to act:** a page of the family stating whether the switch also stops the 1:1 mappings: if it says it does not, the 1:1-uplink pair reads `None` there, an established absence.
+**Out of scope right now because:** the setting is neither an inside or outside mark nor a per-uplink 1:1 switch, so neither pair can state it, and reporting the pair without it would hide state a NAT test depends on.
+**Design notes (when picked up):**
+- None beyond the page; the pair's shape stays.
+**Cross-references:** `nat_rules.py` (`get_nat_interface_marks`, `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, `get_uplink_translation`); the other 2026-12-15 `NatRules` entries and the 2026-12-13 refusals entry, P14 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P14.
+
+---
+
+## 2026-12-15 — `NatRules`: a line sharing another interface's NAT settings [priority: low]
+
+**Signal:** the maintainer's decision of 2026-12-15 (the rule as in the zone-binding entry above). On 1 of the 8 router families an interface can hold no NAT configuration of its own and be translated with the settings of another, named interface. The marks pair is refused there, on every device of the family, since it is not established that the family holds no inside or outside mark.
+**Trigger to act:** a test that needs such a line, or a second family that holds one.
+**Out of scope right now because:** the setting is neither an inside or outside mark nor a per-uplink 1:1 switch, so neither pair can state it, and reporting the pair without it would hide state a NAT test depends on.
+**Design notes (when picked up):**
+- The line names another interface: a record of its own (interface, source interface), should a second family hold it.
+**Cross-references:** `nat_rules.py` (`get_nat_interface_marks`, `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, `get_uplink_translation`); the other 2026-12-15 `NatRules` entries and the 2026-12-13 refusals entry, P14 (this file); `docs/proposals/2026-12-11-reversible-writes.md`, P14.
 
 ---
 
