@@ -70,7 +70,9 @@ class RoutedInterfaces(Protocol):
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
         sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with
         ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a routed / "no-switchport" physical
-        port).
+        port), where the family writes that mode. A family that cannot return a routed port to a
+        layer-2 mode through the contract refuses that mode per value, and on it a routed port
+        cannot be asked for through the contract.
 
         On a family where a sub-interface's write would have to enable the physical interface it
         sits on, which enables the physical interface's other sub-interfaces too, the physical

@@ -1311,7 +1311,10 @@ their tags and PR history.
   value while its physical interface is disabled, naming that record, on a family where it
   would enable the physical interface. A port held in layer-2 mode is no routed interface: a
   write naming it is refused per value, and nothing is sent; where the archetype composes
-  `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`.
+  `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`,
+  where the family writes that mode; a family that cannot return a routed port to a layer-2
+  mode through the contract refuses that mode per value, and `ACCESS` or `TRUNK` over a port the
+  device holds routed.
   Migration: send `""` as removal, and refuse as stated.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,

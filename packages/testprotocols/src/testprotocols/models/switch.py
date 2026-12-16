@@ -23,6 +23,10 @@ class PortMode(StrEnum):
     ``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them.
     ``ROUTED`` models a routed / "no-switchport" physical port and is only meaningful on
     an L3 switch; an L2-only driver raises unsupported-capability if asked to set it.
+    A layer-3 family that cannot return a routed port to a layer-2 mode through the
+    contract refuses ``ROUTED`` per value (``NotSupportedError``) over a port held in
+    layer-2 mode; a port the device already holds routed reads ``ROUTED``, and
+    ``ACCESS`` or ``TRUNK`` over it is refused per value.
     """
 
     ACCESS = "access"

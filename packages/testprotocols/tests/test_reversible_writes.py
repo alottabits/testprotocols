@@ -436,7 +436,19 @@ def test_p3_docstrings() -> None:
         "A port the device holds in layer-2 (switching) mode is no routed interface. A write naming"
         " such a port is refused per value (``NotSupportedError``), naming the port, and nothing is"
         " sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with"
-        " ``SwitchPorts.set_port`` and ``PortMode.ROUTED``" in write
+        " ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a routed / \"no-switchport\" physical"
+        " port), where the family writes that mode. A family that cannot return a routed port to"
+        " a layer-2 mode through the contract refuses that mode per value, and on it a routed port"
+        " cannot be asked for through the contract." in write
+    )
+    from testprotocols.models.switch import PortMode
+
+    port_mode = _doc(PortMode)
+    assert (
+        "A layer-3 family that cannot return a routed port to a layer-2 mode through the contract"
+        " refuses ``ROUTED`` per value (``NotSupportedError``) over a port held in layer-2 mode; a"
+        " port the device already holds routed reads ``ROUTED``, and ``ACCESS`` or ``TRUNK`` over"
+        " it is refused per value." in port_mode
     )
     assert "no member of the contract changes a port's mode" not in write
     assert "An aggregate interface is ``LinkAggregation``'s object" not in remove
@@ -450,7 +462,9 @@ def test_p3_docstrings() -> None:
     assert (
         "a write naming it is refused per value, and nothing is sent; where the archetype composes"
         " `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and"
-        " `PortMode.ROUTED`." in changelog
+        " `PortMode.ROUTED`, where the family writes that mode; a family that cannot return a"
+        " routed port to a layer-2 mode through the contract refuses that mode per value, and"
+        " `ACCESS` or `TRUNK` over a port the device holds routed." in changelog
     )
     services = _doc(RoutedInterfaces.list_interface_services)
     for phrase in (
