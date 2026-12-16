@@ -436,7 +436,7 @@ def test_p3_docstrings() -> None:
         "A port the device holds in layer-2 (switching) mode is no routed interface. A write naming"
         " such a port is refused per value (``NotSupportedError``), naming the port, and nothing is"
         " sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with"
-        " ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a routed / \"no-switchport\" physical"
+        ' ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a routed / "no-switchport" physical'
         " port), where the family writes that mode. A family that cannot return a routed port to"
         " a layer-2 mode through the contract refuses that mode per value, and on it a routed port"
         " cannot be asked for through the contract." in write
