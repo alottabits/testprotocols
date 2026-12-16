@@ -239,7 +239,9 @@ class FirewallZones(Protocol):
         naming the other direction, and otherwise both directions leave ``list_forwarding``. A
         family whose cited pages show no removal form refuses the member
         (``NotSupportedError``). Refused per value while the policy holds a setting the record
-        does not report, naming it.
+        does not report, naming it, or state the read cannot state (a pair switched off, say);
+        there is no way out through the contract (``docs/archetypes/README.md``, "A device can
+        hold such text all the same").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found forwarding action between the two zones where the family

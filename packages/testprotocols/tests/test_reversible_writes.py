@@ -95,6 +95,7 @@ def test_p1_rules_are_in_the_readme() -> None:
         (Bgp.set_bgp_config, "included, or state the read cannot state; "),
         (Ospf.set_ospf_config, "included, or state the read cannot state; "),
         (FirewallZones.delete_zone, "naming the pair, or state the read cannot state; "),
+        (FirewallZones.remove_forwarding, "(a pair switched off, say); "),
     ):
         assert refusal + no_way in _doc(member), member
     bound = _doc(AccessLists.set_bound_list)
