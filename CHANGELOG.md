@@ -961,7 +961,9 @@ their tags and PR history.
   by its key (its `remove_…` or `delete_…` member, or the clear its member defines), except where
   the removal member's docstring states a refusal under "Undo"; what the
   driver may remove is unchanged, and a whole-list write that would drop the object only by
-  leaving it out fails as above. Where two or more held objects answer to the key itself, a
+  leaving it out is not such a removal: over an object holding such malformed text it fails as
+  above, and over an "Ambiguous object" its class is the one its member's docstring states.
+  Where two or more held objects answer to the key itself, a
   removal by key removes every one of them, so one call can remove several device objects;
   nothing is picked, since the caller asked for the key to be gone. This applies to the key
   alone: a removal by a name that is not the key (a description, a label) that two held objects
@@ -969,8 +971,10 @@ their tags and PR history.
   selector two held objects answer to. A removal by key that removes some of the objects and not
   all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
   not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
-  such an object's reads and writes, and send its keyed removal, removing every object held under
-  the key, except where the member's docstring refuses it. no proposal (the exception: Proposal
+  such an object's reads, and on a write that would keep or change an object holding such
+  malformed text; give a write that would keep or change an "Ambiguous object" the class its
+  member's docstring states; and send its keyed removal, removing every object held under the
+  key, except where the member's docstring refuses it. no proposal (the exception: Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P1); PRs #122, #124.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list

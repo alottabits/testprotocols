@@ -395,7 +395,9 @@ would keep or change an "Ambiguous object" is the one its member's docstring
 states. What the driver may remove is unchanged
 ("Read and write reach"; an object referenced elsewhere is not removed). A
 whole-list write that would drop the object only by leaving it out is not
-such a removal and fails as above.
+such a removal: over an object holding such malformed text it fails as
+above, and over an "Ambiguous object" its class is the one its member's
+docstring states.
 
 Where two or more held objects answer to the key itself, the removal
 removes every one of them; nothing is picked, since the caller asked for

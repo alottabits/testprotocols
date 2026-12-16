@@ -78,7 +78,26 @@ def test_p1_rules_are_in_the_readme() -> None:
     for sentence in readme_rules:
         assert sentence in readme, sentence
     assert "a write that has to read the object to keep or change it" not in readme
+    whole_list = (
+        "A whole-list write that would drop the object only by leaving it out is not such a"
+        " removal: over an object holding such malformed text it fails as above, and over an"
+        ' "Ambiguous object" its class is the one its member\'s docstring states.'
+    )
+    assert whole_list in readme
+    assert "is not such a removal and fails as above" not in readme
     changelog = _flat("CHANGELOG.md")
+    assert "leaving it out fails as above" not in changelog
+    assert whole_list[0].lower() + whole_list[1:] in changelog
+    assert (
+        "Migration: raise the no-acknowledgement error on such an object's reads and writes"
+        not in (changelog)
+    )
+    assert (
+        "Migration: raise the no-acknowledgement error on such an object's reads, and on a write"
+        " that would keep or change an object holding such malformed text; give a write that would"
+        ' keep or change an "Ambiguous object" the class its member\'s docstring states;'
+        in changelog
+    )
     assert "a write that has to read the object to keep or change it" not in changelog
     assert (
         "a write that has to read an object holding such malformed text to keep or change it"
