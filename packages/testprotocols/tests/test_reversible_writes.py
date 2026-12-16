@@ -320,8 +320,9 @@ def test_p2_docstrings() -> None:
     assert "share one ``(vrf, name)``" not in listing
     assert (
         "So does an entry holding a setting off its documented default that the record cannot"
-        " state (a route tag, say), the error naming the entry and the setting, never its value"
-        in listing
+        " state (a route tag, or the entry switched off while kept in the configuration, say),"
+        " the error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15);"
+        " such an entry is never left out of the read." in listing
     )
     gaps = _flat("packages/testprotocols/GAPS.md")
     assert (
