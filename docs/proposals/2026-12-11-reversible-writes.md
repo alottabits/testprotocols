@@ -4422,3 +4422,11 @@ P10, "no error holds it" of *`Secret`*. An error may show a value the caller pas
 device returned, a secret among them; what a test run keeps of its errors, its logs and its read
 results is the concern of the test execution. A secret stays out of `repr`. The rest of "Error
 text" stands.
+
+*Note (2026-12-16), to item 4 of the maintainer's decisions of 2026-12-14 and to the note of the
+same date on items P1 and P10 above:* by the maintainer's decision, the clause of "Error text"
+that a device-side error never quotes a whole line the device holds is taken out before the
+release. A device-side error names the object by its key and the field; it may quote the line the
+device holds or the reply the device gave. In item 4, "(never the held text)" is superseded: the
+refusal names the object and the setting and may quote the held text. "The rest of "Error text"
+stands" reads without that clause.
