@@ -1286,11 +1286,11 @@ their tags and PR history.
 - **protocol members** `testprotocols.routed_interfaces:RoutedInterfaces.remove_interface`,
   `list_interface_services`, `set_interface_service_enabled` — new mandatory members:
   `remove_interface(name: str) -> None` removes the interface *name* (`KeyError` where none is
-  held; a physical port refused per value, naming it, not removed through the contract; on a
-  family that refuses an aggregate interface here, the refusal names
-  `LinkAggregation.remove_group`; refused per value while the interface holds a setting no read
-  reports, or state the read cannot state, with no way out through the contract, or one another
-  member's read reports, naming it);
+  held; a physical port refused per value, naming it, not removed through the contract; where
+  the family builds an aggregate interface through `LinkAggregation`, a refusal here names
+  `LinkAggregation.remove_group`, and a family may also remove it here; refused per value while
+  the interface holds a setting no read reports, or state the read cannot state, with no way out
+  through the contract, or one another member's read reports, naming it);
   `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
   routed interfaces (`None` where the family holds its routed interfaces in no service with a
   state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`

@@ -442,6 +442,11 @@ def test_p3_docstrings() -> None:
     assert "An aggregate interface is ``LinkAggregation``'s object" not in remove
     changelog = _flat("CHANGELOG.md")
     assert "on a family on which no member changes a port's mode" not in changelog
+    assert "family that refuses an aggregate interface here, the refusal names" not in changelog
+    assert (
+        "where the family builds an aggregate interface through `LinkAggregation`, a refusal here"
+        " names `LinkAggregation.remove_group`, and a family may also remove it here;" in changelog
+    )
     assert (
         "a write naming it is refused per value, and nothing is sent; where the archetype composes"
         " `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and"
