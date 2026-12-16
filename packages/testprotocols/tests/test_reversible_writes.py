@@ -894,9 +894,13 @@ def test_p8_docstrings() -> None:
     )
     readme = _flat("docs/archetypes/README.md")
     assert (
-        "only a complete command reference, or command tree, of the family's own operating"
-        " system that shows no such setting establishes that absence" in readme
+        "For the device-wide switch reads that state three cases"
+        " (`OperatorLogin.get_aaa_model_enabled`, `FirewallZones.get_zone_firewall_enabled`,"
+        " `InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference, command"
+        " tree, or complete reference of the feature's whole configuration tree, of the family's"
+        " own operating system, that shows no such switch establishes its absence" in readme
     )
+    assert "gives `None` to a family that holds no such setting" not in readme
     assert (
         "A procedure, one cited section or the listing of one hierarchy does not establish an"
         " absence" in readme

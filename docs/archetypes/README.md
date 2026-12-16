@@ -176,11 +176,13 @@ ratified family, written against the family's published documentation in the
 shape a real driver takes (a `VitroDevice` with the family's transports as
 routes and one implementation per capability). Every method carries out the
 family's published operation and cites its source; an unsupported cell raises
-`NotSupportedError` with the source of the absence. Where a member's docstring
-gives `None` to a family that holds no such setting (the three cases of
-`OperatorLogin.get_aaa_model_enabled`), only a complete command reference, or
-command tree, of the family's own operating system that shows no such setting
-establishes that absence: the read returns `None` citing it, the write
+`NotSupportedError` with the source of the absence. For the device-wide switch
+reads that state three cases (`OperatorLogin.get_aaa_model_enabled`,
+`FirewallZones.get_zone_firewall_enabled`,
+`InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference,
+command tree, or complete reference of the feature's whole configuration
+tree, of the family's own operating system, that shows no such switch
+establishes its absence: the read returns `None` citing it, the write
 refuses, and a device check confirms it later. A procedure, one cited section
 or the listing of one hierarchy does not establish an absence; until a
 complete reference or a device check does, the read and the write raise

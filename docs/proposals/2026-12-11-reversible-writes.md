@@ -4390,3 +4390,10 @@ there, as on the router family, a held per-route preference is an entry the read
 `list_static_routes` raises naming the route and a write onto that route is refused per value. So
 the clause of C2 "no released read newly raises" no longer holds for that one family. A family
 that cannot state its distance refuses, never reads `None` for it.
+
+*Note (2026-12-16), to the note of 2026-12-15 on item P8 above:* by the maintainer's decision, the
+complete reference of the feature's whole configuration tree of the family's own operating system
+also establishes the absence of such a switch, beside a complete command reference or command
+tree; the rule binds the three device-wide switch reads that state three cases
+(`get_aaa_model_enabled`, `get_zone_firewall_enabled`, `get_dhcp_service_enabled`), and no other
+`None` (`docs/archetypes/README.md`, "The reference corpus").

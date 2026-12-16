@@ -2737,9 +2737,11 @@ their tags and PR history.
   write whose prerequisite is not met is refused before it starts, never by setting the
   prerequisite. The rules bind every write member of the capabilities the managed router
   composes; the removal refusal binds only the removals the proposal adds or changes. The
-  section "The reference corpus" states what establishes that a family holds no such setting,
-  where a member's docstring gives `None` for it: only a complete command reference, or command
-  tree, of the family's own operating system that shows none; a procedure, one cited section or
+  section "The reference corpus" states what establishes that a family holds no such switch, for
+  the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
+  `get_zone_firewall_enabled`, `get_dhcp_service_enabled`): only a complete command reference,
+  command tree, or complete reference of the feature's whole configuration tree, of the family's
+  own operating system, that shows none; a procedure, one cited section or
   the listing of one hierarchy does not, and until one does the read and the write raise
   `NotSupportedError`. The removal by key of an object whose read fails ("A device can hold such
   text all the same", "Ambiguous object") is still sent, except where the removal member's
