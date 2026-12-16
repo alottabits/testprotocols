@@ -1588,8 +1588,9 @@ class StaticRoute:
 
     ``distance`` is the administrative distance configured on the entry, in the family's own scale
     as its documentation states it (the driver's docstring names the scale and the source). ``None``
-    means none is configured on the entry and the device default applies; it has no other meaning.
-    It is never scaled to a neutral range. A family whose entry holds no distance reads ``None`` and
+    means none is configured on the entry and the device default applies, or that the family's entry
+    holds no distance; it never means that the value was not read or cannot be stated. It is never
+    scaled to a neutral range. A family whose entry holds no distance reads ``None`` and
     refuses a non-``None`` one per value. Where a family holds two such settings (a distance and a
     priority, or a cost and a preference flag), ``distance`` is the one its documentation names the
     administrative distance; the other is a ``GAPS.md`` entry for that family. Where a family holds

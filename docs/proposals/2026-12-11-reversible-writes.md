@@ -4397,3 +4397,8 @@ also establishes the absence of such a switch, beside a complete command referen
 tree; the rule binds the three device-wide switch reads that state three cases
 (`get_aaa_model_enabled`, `get_zone_firewall_enabled`, `get_dhcp_service_enabled`), and no other
 `None` (`docs/archetypes/README.md`, "The reference corpus").
+
+*Note (2026-12-16), to the note of 2026-12-15 on item P2 and its condition C2 above:* its "one
+meaning on every family" excludes only the meaning it drops: `StaticRoute.distance` reads `None`
+where none is configured on the entry, and also where the family's entry holds no distance; it
+never reads `None` for a value not read or one that cannot be stated.

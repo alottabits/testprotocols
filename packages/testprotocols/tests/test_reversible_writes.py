@@ -255,9 +255,11 @@ def test_p2_record() -> None:
     assert (route.vrf, route.name, route.probe, route.distance) == (None, None, None, None)
     record = _doc(StaticRoute)
     assert (
-        "``None`` means none is configured on the entry and the device default applies; it has no"
-        " other meaning" in record
+        "``None`` means none is configured on the entry and the device default applies, or that"
+        " the family's entry holds no distance; it never means that the value was not read or"
+        " cannot be stated." in record
     )
+    assert "it has no other meaning" not in record
     assert "keeps its released reading" not in record
     assert "is also read where only a per-route preference is held" not in record
     assert "On every family of that kind a held per-route preference is an entry the read" in record
