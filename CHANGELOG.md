@@ -970,8 +970,8 @@ their tags and PR history.
   all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
   not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
   such an object's reads and writes, and send its keyed removal, removing every object held under
-  the key, except where the member's docstring refuses it. no proposal; the exception Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #122, #124.
+  the key, except where the member's docstring refuses it. no proposal (the exception: Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P1); PRs #122, #124.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
   of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
@@ -3416,8 +3416,8 @@ their tags and PR history.
   a test compares them by value, not as the text it wrote; the read of an object whose held text
   its own write would refuse raises the no-acknowledgement error, and the object can still be
   removed by its key, except where the removal's docstring states a refusal under "Undo". no
-  proposal; the exception Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #122,
-  #124.
+  proposal (the exception: Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1); PRs
+  #122, #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — a caller passes the network as a
   prefix (`192.0.2.0/24`, or the network with a dotted mask, `192.0.2.0/255.255.255.0`), where a
   mask alone, a prefix with host bits set or an `ip_address` outside `subnet` raises
