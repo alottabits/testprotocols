@@ -141,13 +141,14 @@ class StaticRoutes(Protocol):
         next hop in another routing instance. So does an entry holding a setting off its documented
         default that the record cannot state (a route tag, or the entry switched off while kept in
         the configuration, say), the error naming the entry and the setting, never its value
-        (``GAPS.md``, 2026-12-15); such an entry is never left out of the read. On a family whose
-        entry holds a preference per route and one per next hop, a held per-route preference is such
-        an entry (``StaticRoute.distance``), on a released switch family as on the router family. No
-        other released read newly raises for the new fields, save in the one case the next
-        paragraph states. A route the device installs itself, with no configured entry behind it (a
-        route a DHCP client installs, say), is no static entry: it is not listed, and no write of
-        this capability touches it.
+        (``GAPS.md``, 2026-12-15); such an entry is never left out of the read (the leaving out
+        "Read and write reach" allows for a meaning-changing parameter does not apply here). On a
+        family whose entry holds a preference per route and one per next hop, a held per-route
+        preference is such an entry (``StaticRoute.distance``), on a released switch family as on
+        the router family. No other released read newly raises for the new fields, save in the one
+        case the next paragraph states. A route the device installs itself, with no configured
+        entry behind it (a route a DHCP client installs, say), is no static entry: it is not listed,
+        and no write of this capability touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's
