@@ -1070,15 +1070,16 @@ their tags and PR history.
   device holding two reads). An entry the record cannot state still raises naming it: a discard
   or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
   an entry holding a setting off its documented default that the record cannot state (a route
-  tag, or the entry switched off, say; never left out of the read), the error naming the entry and the setting, a write of its key refused per value; a
-  route with several next hops, or with an interface as its next hop, is stated as one record
-  per next hop where the family's pages show the form; a distance or interface next hop that no
-  output the read fetches carries makes the read raise naming the entry and the field, never
-  `None` for a value not read; a route the device installs itself, with no configured entry
-  behind it, is not listed; on a family whose entry holds a preference per route and one per
-  next hop, a held per-route preference makes the read raise naming the route, and a write onto
-  that route is refused per value. Migration: raise for two entries of one
-  key and for an entry the record cannot state, and report every other entry.
+  tag, or the entry switched off, say; never left out of the read), the error naming the entry
+  and the setting, a write of its key refused per value; a route with several next hops, or
+  with an interface as its next hop, is stated as one record per next hop where the family's
+  pages show the form; a distance or interface next hop that no output the read fetches carries
+  makes the read raise naming the entry and the field, never `None` for a value not read; a
+  route the device installs itself, with no configured entry behind it, is not listed; on a
+  family whose entry holds a preference per route and one per next hop, a held per-route
+  preference makes the read raise naming the route, and a write onto that route is refused per
+  value. Migration: raise for two entries of one key and for an entry the record cannot state,
+  and report every other entry.
   design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
