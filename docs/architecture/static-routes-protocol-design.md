@@ -186,7 +186,8 @@ raises, naming it (`GAPS.md`, 2026-12-09). `add_static_route` creates the entry 
 its `name`, `probe` and `distance` in place; changing a next hop is a removal and an add.
 `remove_static_route` gains the key form (`destination_cidr`, `gateway`, `interface`, `vrf`); the
 name form is deprecated (`DEPRECATIONS.md`), selects the entry whose label is *name*, and refuses
-per value where two or more answer. The record breaks in 0.14.0 with no deprecation period, a
+per value where two or more answer and where `list_static_routes` would raise over the entry
+that answers (the maintainer's decision of 2026-12-15). The record breaks in 0.14.0 with no deprecation period, a
 stated departure, the maintainer's decision of 2026-12-11
 (`docs/architecture/precise-types-design.md`): two identities for one route cannot coexist, and a
 re-add by name would silently add a path. Counts, from the reference corpus: on the managed router
