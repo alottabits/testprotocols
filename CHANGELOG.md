@@ -1151,7 +1151,8 @@ their tags and PR history.
   name of the list that slot holds, whoever bound it, `None` where it holds none; the write
   makes that slot hold the list named, or none, leaves every other slot untouched, and sends
   nothing for the found name written back. Where the slot holds more than one list, the read
-  raises naming them and `set_bound_list` refuses the slot per value. Migration: implement
+  raises naming them and `set_bound_list` refuses the slot per value, with no way out through
+  the contract. Migration: implement
   them, or stub each as
   `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
   policies of the binding's own.
@@ -1322,7 +1323,8 @@ their tags and PR history.
   mandatory member `remove_group(group_id: int, interface: str | None) -> None`: removes the
   group `(interface, group_id)`, the full key (`interface` `None` for a group that holds none;
   `KeyError` where none answers; refused per value while the group holds a setting the record
-  does not report, naming it). Migration: implement it, or stub it as
+  does not report, naming it, or state the read cannot state, with no way out through the
+  contract). Migration: implement it, or stub it as
   `raise NotSupportedError("redundancy group removal")`. A released driver without it no longer
   passes `isinstance`. The `GatewayRedundancy` docstring no longer says that a group holding
   several addresses reads back with its first; the others are in `secondary_virtual_ips`, and a
@@ -1358,7 +1360,8 @@ their tags and PR history.
   holds a pair as one object for both directions, `set_forwarding` on a pair that holds no
   policy also writes the other direction's action and `list_forwarding` lists both directions;
   `delete_zone` is refused per value while a pair naming the zone holds a policy the read does
-  not report, naming the pair; `set_zone_defaults(masquerade=False)` removes a held masquerade
+  not report, naming the pair, or state the read cannot state, with no way out through the
+  contract; `set_zone_defaults(masquerade=False)` removes a held masquerade
   rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
@@ -1417,7 +1420,8 @@ their tags and PR history.
   `testprotocols.models:BgpConfig`, `OspfConfig.router_id` — the write parameters widen to
   `BgpConfig | None` and `OspfConfig | None`, which every implementer takes: `None` removes the
   process (on a device that holds none it sends nothing; refused per value while the process
-  holds a setting no read reports, naming it; refused per value on a family whose process is an
+  holds a setting no read reports, naming it, or state the read cannot state, with no way out
+  through the contract; refused per value on a family whose process is an
   object that always exists and whose never-configured state is on no cited page, and on a
   family on which no operation removes the BGP process; a driver that removed the process on
   `enabled=False` in 0.13.0 and earlier sends that same form on `None`). `enabled=False` means
