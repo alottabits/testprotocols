@@ -68,8 +68,9 @@ class RoutedInterfaces(Protocol):
 
         A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
-        sent. A routed port is asked for with ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a
-        routed / "no-switchport" physical port).
+        sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with
+        ``SwitchPorts.set_port`` and ``PortMode.ROUTED`` (a routed / "no-switchport" physical
+        port).
 
         On a family where a sub-interface's write would have to enable the physical interface it
         sits on, which enables the physical interface's other sub-interfaces too, the physical

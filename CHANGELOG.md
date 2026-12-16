@@ -1306,8 +1306,8 @@ their tags and PR history.
   the service and `set_interface_service_enabled`; and a sub-interface write is refused per
   value while its physical interface is disabled, naming that record, on a family where it
   would enable the physical interface. A port held in layer-2 mode is no routed interface: a
-  write naming it is refused per value, and nothing is sent; a routed port is asked for with
-  `SwitchPorts.set_port` and `PortMode.ROUTED`.
+  write naming it is refused per value, and nothing is sent; where the archetype composes
+  `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`.
   Migration: send `""` as removal, and refuse as stated.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
