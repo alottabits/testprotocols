@@ -416,11 +416,11 @@ commits atomically, otherwise the removals applied before that step.
 (`servers[0].host`); it need not show the value, and it never passes on a
 library's own message. A per-value refusal names the value it refuses
 ("Per-value refusal"). A device-side error names the object by its key and
-the field, and never quotes a whole line the device holds. No error holds a
-secret, whichever kind it is and even where it would otherwise name the
-value: a password, a key, a community string, a shared secret, or the
-userinfo part of a URL. The rule binds error text only: a read still returns
-a secret, in the form "Secrets" states.
+the field, and never quotes a whole line the device holds. An error may show
+a value the caller passed or the device returned, a secret among them: the
+contract does not ask a driver to keep secrets out of error text. What a test
+run keeps of its errors, its logs and its read results is the concern of the
+test execution.
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
@@ -648,9 +648,8 @@ Design delta (2026-12-03) (e) measured.
   syntax has an input form for stored text (a keyword or a type marker); a stored or masked form
   with no documented input form reads `UNREADABLE`. A write accepts the clear or the
   device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
-  (`ValueError`). The secret stays out of `repr` and out of every error ("Error text"). A write
-  that would replace a held secret the read gives as `UNREADABLE` without the caller supplying
-  it is refused per value ("Undo").
+  (`ValueError`). The secret stays out of `repr`. A write that would replace a held secret the
+  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo").
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not.

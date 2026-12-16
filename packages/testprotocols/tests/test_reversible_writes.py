@@ -58,9 +58,16 @@ def test_p1_rules_are_in_the_readme() -> None:
         assert sentence in section
     assert "A removal this proposal" not in section
     assert (
-        'The rule binds error text only: a read still returns a secret, in the form "Secrets"'
-        " states." in readme
+        "An error may show a value the caller passed or the device returned, a secret among"
+        " them: the contract does not ask a driver to keep secrets out of error text." in readme
     )
+    assert (
+        "What a test run keeps of its errors, its logs and its read results is the concern of"
+        " the test execution." in readme
+    )
+    assert "No error holds a secret" not in readme
+    assert "The secret stays out of `repr`. A write" in section
+    assert "out of every error" not in readme
     readme_rules = (
         'The exception is a removal whose member\'s docstring states a refusal under "Undo": there'
         " that refusal governs, and nothing is sent while the object holds state no read reports"
@@ -176,7 +183,8 @@ def test_p10_secret() -> None:
     assert "hunter2" not in repr(Secret(SecretForm.CLEAR, "hunter2"))
     assert "__post_init__" not in vars(Secret)
     assert Secret(SecretForm.UNREADABLE, "x").text == "x"
-    assert "no error holds it" in _doc(Secret)
+    assert "*text* is left out of ``repr``. A family" in _doc(Secret)
+    assert "no error holds it" not in _doc(Secret)
     assert "malformed on a write (``ValueError``)" in _doc(Secret)
 
 
