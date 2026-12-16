@@ -4402,3 +4402,8 @@ tree; the rule binds the three device-wide switch reads that state three cases
 meaning on every family" excludes only the meaning it drops: `StaticRoute.distance` reads `None`
 where none is configured on the entry, and also where the family's entry holds no distance; it
 never reads `None` for a value not read or one that cannot be stated.
+
+*Note (2026-12-16), to the note of 2026-12-15 on item 10 of the maintainer's decisions of 2026-12-14
+above:* "the one case in which a released read newly raises for a new field" reads "a case": the
+note of the same date on item P2 adds another, a held per-route preference on the released switch
+family.
