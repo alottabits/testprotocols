@@ -2764,8 +2764,8 @@ their tags and PR history.
   contract (there is no way out through the contract; it is put right on the device by other
   means), and the refusal is per value (`NotSupportedError`), while a write that has to read an
   object holding such malformed text to keep or change it fails with the no-acknowledgement
-  error; the class of a write onto an "Ambiguous object" is the one its member's docstring
-  states. Text only; no signature changes.
+  error; the class of a write that would keep or change an "Ambiguous object" is the one its
+  member's docstring states. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated

@@ -131,8 +131,7 @@ class AccessLists(Protocol):
         slot. Where the slot holds more than one list in *direction*, the read raises the
         no-acknowledgement error naming them (``docs/archetypes/README.md``, "Ambiguous
         object"); ``set_bound_list`` refuses the slot per value (``NotSupportedError``),
-        naming them, as the class of a write onto an "Ambiguous object" is the one its member's
-        docstring states.
+        naming them.
         """
         ...
 

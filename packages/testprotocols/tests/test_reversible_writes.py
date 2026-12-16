@@ -101,8 +101,8 @@ def test_p1_rules_are_in_the_readme() -> None:
     assert "a write that has to read the object to keep or change it" not in changelog
     assert (
         "a write that has to read an object holding such malformed text to keep or change it"
-        " fails with the no-acknowledgement error; the class of a write onto an"
-        ' "Ambiguous object" is the one its member\'s docstring states.' in changelog
+        " fails with the no-acknowledgement error; the class of a write that would keep or change"
+        ' an "Ambiguous object" is the one its member\'s docstring states.' in changelog
     )
     from testprotocols.access_lists import AccessLists
     from testprotocols.bgp import Bgp
@@ -1259,9 +1259,9 @@ def test_p13_docstrings() -> None:
     )
     assert "``set_bound_list`` refuses the slot per value" in get
     assert (
-        'naming them, as the class of a write onto an "Ambiguous object" is the one its'
-        " member's docstring states." in get
+        "``set_bound_list`` refuses the slot per value (``NotSupportedError``), naming them." in get
     )
+    assert "a write onto" not in get
     assert "an exception to that rule's sentence" not in get
 
     put = _doc(AccessLists.set_bound_list)
