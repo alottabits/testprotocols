@@ -1025,8 +1025,10 @@ no priority setting, and 1 refuses the capability; `preempt` is read on 4 of 7 (
 page saved after the first count) and `None` on the same 2, which have no preemption setting;
 no family reads `None` for a value it did not read; further virtual addresses are read on 4 of 7 (on 3 with
 `unverified:`) and `()` exactly on 2. `remove_group` is built on 3 of 7 (on 1 of them from
-2026-12-17, under the same-operating-system rule, by the device check on a router family of the
-same operating system, with an open device check of its own) and refused on 4 of 7: on 3 whose
+2026-12-17, by the device check on a router family of the same operating system, under the
+rule of the reversible-writes proposal's *Device checks*, which sends and checks "each form taken
+from the same operating system on another release or platform", with an open device check of its
+own) and refused on 4 of 7: on 3 whose
 cited pages show no group-removal form, and on the 1 that refuses the capability; by the maintainer's
 decision of 2026-12-17, `set_group` refuses to create a group on each family that refuses
 `remove_group` (`NotSupportedError`, nothing sent), and a write onto a group the device already

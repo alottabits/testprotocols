@@ -4461,31 +4461,43 @@ rows, and one of its answers moved from no to open (3 yes, 9 no, 14 open on 2026
 | 14 | 3 | 8 | 15 | 26 |
 | All | 83 | 27 | 147 | 257 |
 
-*Note (2026-12-17), to item P4 above:* by the maintainer's decision, on a family that refuses
-`remove_group`, `set_group` refuses to create a group (`NotSupportedError`, nothing sent); a write
-onto a group the device already holds stays allowed, since the found record written back restores
-it. The refusal lifts per family, with that of `remove_group`, by a cited page or a device check
-showing the removal form. The reasons: the contract's shape does not change, since what is open is
-what a family's sources show, not what the member means; and "Undo" (`docs/archetypes/README.md`)
-asks for the refusal of the write before it starts ahead of a stated loss. The `GAPS.md` entry of
-2026-12-13 had called the group a test could create and no member remove "a stated gap against
-'Undo'"; that gap is closed. A device check of the same date on 1 router family, whose pages show a
-removal for each setting of the group but none for the group, showed that removing each held setting
-of a group with its own removal form removes the group, and that one removal form naming the group
-removes it whole (observed with the interface administratively down). By the device check on 1
-router family and, under the same-operating-system rule, on 1 switch family (with an open device
-check of its own), both now implement `remove_group`. So `remove_group` is refused on 1 of 8 router
-families (2 before) and is built on 7 of 8: on 3 by a form of the group's own (on 1 of them by that
-device check), on 4 by a generic delete or remove rule. It meets 2 of the 3 trigger families (1
-before); the family that still refuses is a trigger family, so the member stays below the core
-threshold, a documented per-method unsupported case, and its placement stands. On the switch
-families `remove_group` is built on 3 of 7 (2 before) and refused on 4 of 7 (5 before): on 3 whose
-cited pages show no group-removal form, and on the 1 that refuses the capability, whose `set_group`
-is refused already. With the decision, no family can create a group that no member of the contract
-removes (before it, 2 router families and 4 switch families could). The counts of 6 of 8 and 1 of 3
-in P4's *Core threshold* and *Affected*, in the placement table and the list of `GAPS.md` entries
-("Release and migration"), in the answer to question 7 and in device check 4 read as above;
-`GAPS.md` (the 2026-12-13 refusals entry) and row M99 of
+*Addendum (2026-12-17), PR #127:* the device check of 2026-12-17 on 1 router family answered 3 open
+rows of check 4 (yes), and 1 open row was added to check 4 on 1 switch family (the note to item P4
+below), so check 4 reads 19 yes, 0 no, 10 open, 29 rows (16, 0, 12 and 28 at the merge), and all
+checks 86 yes, 27 no, 145 open, 258 rows.
+
+*Note (2026-12-17), to item P4 above:* by the maintainer's decision of 2026-12-17, taken in the
+maintainer's reply to the records review's note on P4 of the implementation PR (PR #124; note N3 of
+that review), on a family that refuses `remove_group`, `set_group` refuses to create a group
+(`NotSupportedError`, nothing sent); a write onto a group the device already holds stays allowed,
+since the found record written back restores it. The refusal lifts per family, with that of
+`remove_group`, by a cited page or a device check showing the removal form. The reasons: the
+contract's shape does not change, since what is open is what a family's sources show, not what the
+member means; and "Undo" (`docs/archetypes/README.md`) asks for the refusal of the write before it
+starts ahead of a stated loss. The `GAPS.md` entry of 2026-12-13 had called the group a test could
+create and no member remove "a stated gap against 'Undo'"; that gap is closed. A device check of the
+same date on 1 router family, whose pages show a removal for each setting of the group but none for
+the group, showed that removing each held setting of a group with its own removal form removes the
+group, and that one removal form naming the group removes it whole. The check was observed with the
+interface administratively down, and the one-line removal over a group of two settings only: the
+same removal over a group on a live interface, and the one-line removal over a group holding a
+preemption setting or a further virtual address (which the check took apart setting by setting
+only), were not observed and stay open within device check 4 on that family; the driver's
+`unverified:` lines state both limits. By the device check on 1 router family and, under the rule of
+the proposal's *Device checks* (which sends and checks "each form taken from the same operating
+system on another release or platform"), on 1 switch family that runs the same operating system
+(with an open device check of its own), both now implement `remove_group`. So `remove_group` is
+refused on 1 of 8 router families (2 before) and is built on 7 of 8: on 3 by a form of the group's
+own (on 1 of them by that device check), on 4 by a generic delete or remove rule. It meets 2 of the
+3 trigger families (1 before); the family that still refuses is a trigger family, so the member
+stays below the core threshold, a documented per-method unsupported case, and its placement stands.
+On the switch families `remove_group` is built on 3 of 7 (2 before) and refused on 4 of 7 (5
+before): on 3 whose cited pages show no group-removal form, and on the 1 that refuses the
+capability, whose `set_group` is refused already. With the decision, no family can create a group
+that no member of the contract removes (before it, 2 router families and 4 switch families could).
+The counts of 6 of 8 and 1 of 3 in P4's *Core threshold* and *Affected*, in the placement table and
+the list of `GAPS.md` entries ("Release and migration"), in the answer to question 7 and in device
+check 4 read as above; `GAPS.md` (the 2026-12-13 refusals entry) and row M99 of
 `docs/architecture/managed-router-protocol-design.md` carry them with a dated mark, and the switch
 counts are in the P4 part of the 2026-12-13 delta of
 `docs/architecture/l3-switch-protocol-design.md`.
