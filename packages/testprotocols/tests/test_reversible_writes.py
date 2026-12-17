@@ -1685,14 +1685,28 @@ def test_static_route_base_fields_records() -> None:
     assert "a write of such an entry's key is refused per value" in note
     checks = proposal[proposal.index("*Note (2026-12-17), to device checks 1 and 3 above:*") :]
     for phrase in (
-        "on 1 of the 2 router families each concerns, the same family for both",
+        "on 1 of the 2 router families it concerns and device check 3 on 1 of the 3",
+        "the same family for both",
         "the lower bound is `1`",
         "the upper bound was not observed and stays open there",
         "a removal form without the tag removes an entry that holds one",
-        "On the other family of each check the check stays open",
+        "an IPv4 route to the null interface in the global table",
+        "records that inference as unverified",
+        "On the other families of each check the check stays open",
         "with a device check of its own left open",
     ):
         assert phrase in checks, phrase
+    correction = proposal[
+        proposal.index(
+            "*Note (2026-12-17), to P1 Affected, its Neutrality evidence and device check 3 above:*"
+        ) :
+    ]
+    for phrase in (
+        "the family's manual does state the range, `1` to `4294967295`",
+        "The count is unchanged: 4 router families state the range, 2 state none",
+        "so on 3 router families, not 2",
+    ):
+        assert phrase in correction, phrase
 
 
 def test_p10_server_order_records_are_per_protocol() -> None:

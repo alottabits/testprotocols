@@ -230,7 +230,9 @@ uniform minimum for 0.14.0 and implement the fields in their own passes (`GAPS.m
 two answered on 1 router family on 2026-12-17 (the proposal's note of that date): there a tag
 of `0` is rejected as invalid input, so the lower bound is `1` (device check 1; the upper bound
 still open), and a removal form without the tag removes an entry that holds one (device check
-3); on the other family of each check, and on the routing-switch family of the same operating
+3, observed on one route kind and applied to the others by inference, marked unverified); on
+the other families of each check (device check 3 concerns 3 router families, not 2, by the
+proposal's note of the same date), and on the routing-switch family of the same operating
 system, which may cite the outcome with a check of its own, they stay open.
 Three readings are deliberate. On the 1 router family that holds defaults for its static routes
 above the route, a preference held there is reported as the `distance` of each next hop that

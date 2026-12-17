@@ -753,13 +753,28 @@ PR #126). It reads: "Until then the read raises over an entry that prints no sta
 such an entry's key is refused per value, and every write sends the state explicitly." No
 design changes.
 
+*Note (2026-12-17), to P1 Affected, its Neutrality evidence and device check 3 above:* a
+re-read of the reference corpus's sources corrects two statements; the accepted text stands as
+written. The range: on the 1 router family that P1 *Affected* counts "through its data model,
+its manual stating no range" (the row of the Neutrality evidence whose range cell reads "none in
+the manual"), the family's manual does state the range, `1` to `4294967295`; the data model
+agrees. The count is unchanged: 4 router families state the range, 2 state none, and device
+check 1 still concerns those 2. The removal form: the documented removal form carries the tag on
+1 more router family, so on 3 router families, not 2 (P1 *Affected*, "2 carry the tag in the
+removal form"; device check 3, "the 2 router families"). That family's driver already removes
+with the held line whole, so its behaviour does not change; device check 3 is open there.
+
 *Note (2026-12-17), to device checks 1 and 3 above:* a device check made on 2026-12-17 answers
-both on 1 of the 2 router families each concerns, the same family for both. Device check 1: the
-device rejects a tag of `0` as invalid input and accepts and prints an in-range tag as written,
-so on that family the lower bound is `1`, a held `0` cannot exist, and the interim raise over a
-held `0` has nothing to raise over; the upper bound was not observed and stays open there.
-Device check 3: a removal form without the tag removes an entry that holds one. On the other
-family of each check the check stays open, with the interim behaviour stated above. The 1
-routing-switch family of the same operating system may cite these outcomes under the
-same-operating-system rule, with a device check of its own left open for the pass after 0.14.0
-(device check 8). No design changes.
+device check 1 on 1 of the 2 router families it concerns and device check 3 on 1 of the 3 (the
+note above), the same family for both. Device check 1: the device rejects a tag of `0` as invalid
+input and accepts and prints an in-range tag as written, so on that family the lower bound is
+`1`, a held `0` cannot exist, and the interim raise over a held `0` has nothing to raise over;
+the upper bound was not observed and stays open there. Device check 3: a removal form without
+the tag removes an entry that holds one. Its limit: it was observed on one route kind, an IPv4
+route to the null interface in the global table; the reference driver applies it to the other
+route kinds it writes by inference from the family's command reference, whose removal form
+makes the tag optional, and records that inference as unverified. On the other families of each
+check the check stays open, with the interim behaviour stated above. The 1 routing-switch family
+of the same operating system may cite these outcomes under the same-operating-system rule, with
+a device check of its own left open for the pass after 0.14.0 (device check 8). No design
+changes.
