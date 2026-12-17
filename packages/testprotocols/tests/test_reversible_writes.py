@@ -574,6 +574,74 @@ def test_p4_docstrings() -> None:
     assert "(authentication, timers, a tracked object, a name)" in remove
 
 
+def test_p4_a_group_no_member_removes_is_not_created() -> None:
+    # The maintainer's decision of 2026-12-17: where a family refuses remove_group, set_group
+    # refuses to create a group, and a group the device holds stays writable.
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+
+    write = _doc(GatewayRedundancy.set_group)
+    for phrase in (
+        "A family that refuses the ``remove_group`` member refuses a write that would create a"
+        " group (``NotSupportedError``, naming the group; nothing is sent)",
+        "The create is refused where the next paragraph says.",
+        '"Undo" (``docs/archetypes/README.md``) refuses the write before it starts rather than'
+        " state the loss",
+        "A write onto a group the device already holds is not refused for this",
+    ):
+        assert phrase in write, phrase
+    remove = _doc(GatewayRedundancy.remove_group)
+    assert "its ``set_group`` refuses to create a group" in remove
+    assert "so that no group is created that no member removes" in remove
+    assert "both refusals lift together" in remove
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert 'a stated gap against "Undo", lifted with the refusal' not in gaps
+    assert "no family can create a group that no member of the contract removes" in gaps
+    proposal = _flat("docs/proposals/2026-12-11-reversible-writes.md")
+    note = proposal[proposal.index("*Note (2026-12-17), to item P4 above:*") :]
+    assert "the maintainer's decision" in note
+    assert "`remove_group` is refused on 1 of 8 router families" in note
+    same_os = '"each form taken from the same operating system on another release or platform"'
+    assert same_os.strip('"') in _flat_section(proposal, "## Device checks")
+    for text in (note, gaps):
+        assert same_os in text
+        assert "stay open within device check 4 on that family" in text
+        assert "administratively down" in text
+    assert "note N3 of that review" in note
+    assert "built on 3 of 7 (2 before) and refused on 4 of 7 (5 before)" in note
+    assert "and on 4 of the 7 switch families: on 3 whose cited pages show no" in gaps
+    assert "check 4 reads 19 yes, 0 no, 10 open, 29 rows" in proposal
+    assert "all checks 86 yes, 27 no, 145 open, 258 rows" in proposal
+    switch = _flat("docs/architecture/l3-switch-protocol-design.md")
+    assert "`remove_group` is built on 3 of 7" in switch and "refused on 4 of 7" in switch
+    assert same_os in switch
+    m99 = next(r for r in _manifest_rows() if r[0] == "M99")
+    assert m99[4].startswith(
+        "documented per-method unsupported case (7 of 8 router families; 2 of 3 trigger families"
+    )
+    assert "6 of 8 and 1 of 3 before" in m99[4]
+    assert "amended 2026-12-17" in m99[6]
+    design = _flat("docs/architecture/managed-router-protocol-design.md")
+    paragraph = design[design.index("**2026-12-17 — the group removal.**") :]
+    paragraph = paragraph[: paragraph.index("## Review record")]
+    assert "Row M99 counts 7 of 8 router families and 2 of 3 trigger families" in paragraph
+    assert "its placement stands" in paragraph
+    changelog = _flat("CHANGELOG.md")
+    breaking = changelog[: changelog.index("#### Added")]
+    row = breaking[
+        breaking.index(
+            "- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`"
+        ) :
+    ]
+    row = row[: row.index(" - **")]
+    assert "a write that would create a group is refused" in row
+    assert "P4; PR #127." in row
+
+
+def _flat_section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    return text[start : text.index(" ## ", start + len(heading))]
+
+
 # --- P5: FirewallZones: remove_forwarding, the zone firewall switch ---
 
 
@@ -1548,9 +1616,11 @@ def test_wording_states_the_present_rule() -> None:
 
 # --- The widened protocols: a driver without the new members no longer passes isinstance ---
 
-# Each protocol the changelog widens with new mandatory members (P3 to P8, P10, P11, P14), and
-# those members. OperatorLogin is unreleased: its four are new to its unreleased row.
+# Each protocol the changelog widens with new mandatory members (P3 to P8, P10, P11, P13, P14),
+# and those members. OperatorLogin and AccessLists are unreleased: their new members are new to
+# their unreleased rows.
 _WIDENED = {
+    "access_lists:AccessLists": ("get_bound_list", "set_bound_list"),
     "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
     "routed_interfaces:RoutedInterfaces": (
         "remove_interface",

@@ -5466,7 +5466,7 @@ after the table).
 | M96 | method extension | `testprotocols:StaticRoutes.remove_static_route` key form (`destination_cidr`, `gateway`, `interface`, `vrf`), the name form deprecated (`DEPRECATIONS.md`); `testprotocols.models:StaticRoute` one record per next hop: keyword-only, `next_hop` renamed `gateway`, `interface` and `distance` added, the name a label; identity `(vrf, destination_cidr, gateway, interface)` | deprecate | core (8 of 8 router families; 3 of 3 trigger families) | yes (the record; a stated departure, the maintainer's decision of 2026-12-11) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P2 |
 | M97 | protocol extension | `testprotocols:RoutedInterfaces.remove_interface(name)`; a family refuses per value an interface kind its cited pages show no removal form for | extend | documented per-method unsupported case (7 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P3 |
 | M98 | protocol extension | `testprotocols:RoutedInterfaces.list_interface_services`, `set_interface_service_enabled`, with `testprotocols.models:InterfaceService`; `set_interface` refused per value while the interface's service is down | extend | documented per-method unsupported case (2 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P3 |
-| M99 | protocol extension | `testprotocols:GatewayRedundancy.remove_group(group_id, interface)`; `testprotocols.models:RedundancyGroup` gains `secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the maintainer's decision of 2026-12-11; the fields are core, as the record is) | extend | documented per-method unsupported case (6 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P4 |
+| M99 | protocol extension | `testprotocols:GatewayRedundancy.remove_group(group_id, interface)`; `testprotocols.models:RedundancyGroup` gains `secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the maintainer's decision of 2026-12-11; the fields are core, as the record is) | extend | documented per-method unsupported case (7 of 8 router families; 2 of 3 trigger families, from the device check of 2026-12-17; 6 of 8 and 1 of 3 before; `GAPS.md` 2026-12-13) | yes | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P4; amended 2026-12-17 (the maintainer's decision: on a family that refuses `remove_group`, `set_group` refuses to create a group; placement unchanged) |
 | M100 | protocol extension | `testprotocols:FirewallZones.remove_forwarding(src_zone, dst_zone)`; `DROP` refused per value where it does not read back; the `delete_zone` refusal | extend | core (7 of 8 router families, every family that composes `FirewallZones`; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P5 |
 | M101 | protocol extension | `testprotocols:FirewallZones.get_zone_firewall_enabled`, `set_zone_firewall_enabled`; the zone writes refused per value while the zone firewall is off | extend | documented per-method unsupported case (2 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1, and C2 of the round-3 review), 2026-12-11; proposal 2026-12-11 P5 |
 | M102 | protocol extension | `testprotocols:InterfaceDhcp.get_dhcp_service_enabled`, `set_dhcp_service_enabled`; the server and relay writes refused per value while the service is off; no driver-added reserved range | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P6 |
@@ -5529,6 +5529,22 @@ output), the remote-login pair 3 of 8 (2 of 3), the server-order pair 4 of 8
 protocol it holds) and the 1:1-uplink pair 2 of 8 (1 of 3). No member
 crosses the core threshold in either direction: every placement stands.
 The other rows' counts are as built.
+
+**2026-12-17 — the group removal.** A device check on 1 router family,
+whose pages show a removal for each setting of a redundancy group but none
+for the group, showed that removing each held setting of a group with its
+own removal form removes the group, and that one removal form naming the
+group removes it whole (observed with the interface administratively down);
+that family implements `GatewayRedundancy.remove_group`. Row M99 counts 7
+of 8 router families and 2 of 3 trigger families (6 of 8 and 1 of 3
+before); the family that still refuses is a trigger family, so the member
+stays below the core threshold and its placement stands. By the
+maintainer's decision of the same date, on a family that refuses
+`remove_group`, `set_group` refuses to create a group (`NotSupportedError`,
+nothing sent), and a write onto a group the device already holds stays
+allowed; the refusal lifts per family with that of `remove_group`. No
+family can then create a group that no member removes (`GAPS.md`, the
+2026-12-13 refusals entry; the proposal's note of 2026-12-17 on P4).
 
 ## Review record
 
@@ -6466,7 +6482,8 @@ The other rows' counts are as built.
   8, a stated departure; the interface-service pair on the 2 families whose
   interfaces sit in services of their own (1 of 3 trigger families), below
   the threshold. P4:
-  `remove_group` on 6 of 8 (1 of 3 trigger families), below the threshold;
+  `remove_group` on 6 of 8 (1 of 3 trigger families; 7 of 8 and 2 of 3
+  from 2026-12-17, §12, the paragraph of that date), below the threshold;
   `RedundancyGroup` gains `secondary_virtual_ips`, `priority` and `preempt`,
   required keyword-only, a stated departure, the priority read on 8 of 8.
   P5: `remove_forwarding` on 7 of 8, every family that composes the

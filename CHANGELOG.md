@@ -1349,12 +1349,25 @@ their tags and PR history.
   group `(interface, group_id)`, the full key (`interface` `None` for a group that holds none;
   `KeyError` where none answers; refused per value while the group holds a setting the record
   does not report, naming it, or state the read cannot state, with no way out through the
-  contract). Migration: implement it, or stub it as
-  `raise NotSupportedError("redundancy group removal")`. A released driver without it no longer
-  passes `isinstance`. The `GatewayRedundancy` docstring no longer says that a group holding
-  several addresses reads back with its first; the others are in `secondary_virtual_ips`, and a
-  driver that dropped further virtual addresses or a held priority reports them.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+  contract; a family whose cited pages show no group-removal form refuses the member, and its
+  `set_group` then refuses to create a group, both lifting together with a cited page or a
+  device check showing the removal form). Migration: implement it, or stub it as
+  `raise NotSupportedError("redundancy group removal")` and refuse the creating `set_group`.
+  A released driver without it no longer passes `isinstance`. The `GatewayRedundancy` docstring
+  no longer says that a group holding several addresses reads back with its first; the others
+  are in `secondary_virtual_ips`, and a driver that dropped further virtual addresses or a held
+  priority reports them.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PRs #124, #127.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — on a
+  family that refuses `remove_group`, a write that would create a group is refused
+  (`NotSupportedError`, naming the group; nothing is sent), where it created the group; a write
+  onto a group the device already holds is not refused for this. "Undo"
+  (`docs/archetypes/README.md`) refuses the write before it starts rather than state the loss,
+  so no group is created that no member removes (the maintainer's decision of 2026-12-17);
+  effective at once, the signature unchanged. Migration: a driver whose `remove_group` refuses
+  checks, from its own read, whether the device holds the group `(group.interface,
+  group.group_id)` before any write, and refuses the write where it does not.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #127.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.remove_forwarding`,
   `get_zone_firewall_enabled`, `set_zone_firewall_enabled` — new mandatory members:
   `remove_forwarding(src_zone: str, dst_zone: str) -> None` removes the policy a zone pair holds
@@ -3490,6 +3503,12 @@ their tags and PR history.
   none); change a group by reading it and writing it back with the changed field
   (`set_group(replace(group, priority=...))`); compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — on a
+  family that refuses `remove_group`, a test does not create a group: `set_group` refuses a group
+  the device does not hold (`NotSupportedError`). Write onto a group the device holds, read with
+  `get_group` and written back with the changed field, or treat the refusal as the family's
+  unsupported case.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #127.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
   `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
   firewall switch, read `get_zone_firewall_enabled` and switch it on with
