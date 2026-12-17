@@ -990,7 +990,12 @@ their tags and PR history.
   may show a value the caller passed or the device returned, a secret among them; what a test
   run keeps of its errors, its logs and its read results is the concern of the test execution
   (the section did not state what an error names). Migration: word the errors so.
-  no proposal; PR #122.
+  no proposal; PR #122. As first written (PR #122) the rule also said that a device-side error
+  never quotes a whole line the device holds and that no error holds a secret (a password, a
+  key, a community string, a shared secret, the userinfo part of a URL); both clauses were
+  withdrawn before the release, the present wording, by
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the notes of 2026-12-16
+  to items P1 and P10, and to item 4 of the maintainer's decisions of 2026-12-14); PR #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
   in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
   spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts any
@@ -1160,7 +1165,11 @@ their tags and PR history.
   them, or stub each as
   `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
   policies of the binding's own.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13 (reshaped by the two notes of
+  2026-12-15 to item P13: the pair names its slot, and any one service of a shared management
+  slot names it); PR #124;
+  *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
+  `set_bound_list(binding, direction, list_name)`, the pair without *family*.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -1230,7 +1239,10 @@ their tags and PR history.
   server of it left out and a name held under the other protocol, and a name given twice is
   `ValueError`. Migration: implement both, or stub each as
   `raise NotSupportedError("AAA server order")`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10 (reshaped by the note of
+  2026-12-15 to item P10: the order is per protocol); PR #124;
+  *proposed as* `testprotocols.aaa_client:AaaClient.get_server_order()` /
+  `set_server_order(names)`.
 - **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
   `gateway`, `interface`, `vrf`, `name`, `probe`, `distance`) — one record per next hop,
   effective at once with no deprecation period (a stated departure, the maintainer's decision
