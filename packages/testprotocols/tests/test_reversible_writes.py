@@ -63,7 +63,13 @@ def test_p1_rules_are_in_the_readme() -> None:
     )
     assert (
         "What a test run keeps of its errors, its logs and its read results is the concern of"
-        " the test execution." in readme
+        " the test execution (the maintainer's decisions of 2026-12-16 on quoting a held line"
+        " and on secrets)." in readme
+    )
+    assert (
+        'An error may carry a secret the caller passed or the device returned ("Error text");'
+        " keeping it out of run logs that are shared is the concern of the test execution."
+        in section
     )
     assert "No error holds a secret" not in readme
     assert "The secret stays out of `repr`. A write" in section

@@ -421,7 +421,8 @@ the field; it may quote the line the device holds or the reply the device
 gave. An error may show a value the caller passed or the device returned, a
 secret among them: the contract does not ask a driver to keep secrets out of
 error text. What a test run keeps of its errors, its logs and its read
-results is the concern of the test execution.
+results is the concern of the test execution (the maintainer's decisions of
+2026-12-16 on quoting a held line and on secrets).
 
 **Recommended order.** This paragraph is not contract, and a driver is not
 graded on it. A check that depends only on the call's arguments is best made
@@ -650,7 +651,9 @@ Design delta (2026-12-03) (e) measured.
   with no documented input form reads `UNREADABLE`. A write accepts the clear or the
   device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
   (`ValueError`). The secret stays out of `repr`. A write that would replace a held secret the
-  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo").
+  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). An
+  error may carry a secret the caller passed or the device returned ("Error text"); keeping it
+  out of run logs that are shared is the concern of the test execution.
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not.
