@@ -5481,6 +5481,8 @@ after the table).
 | M111 | protocol extension | `testprotocols:NatRules.get_nat_interface_marks`, `set_nat_interface_marks`, with `testprotocols.models:NatInterfaceRole` and `NatInterfaceMark`; the NAT rule writes refused per value while a mark they need is missing | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
 | M112 | protocol extension | `testprotocols:NatRules.get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled`, with `testprotocols.models:OneToOneUplinkState`; `set_one_to_one_rules` refused per value while a rule's uplink is not switched on | extend | documented per-method unsupported case (2 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14 |
 | M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`, the caller names the slot (binding, direction, address family); `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
+| M114 | new field | `testprotocols.models:StaticRoute.tag` (`int \| None = None`), the numeric route tag, `1` to `4294967295`, `None` the entry carries none; not part of the key | defaulted field | core (6 of 8 router families; 3 of 3 trigger families) | no | accepted with conditions (C3), 2026-12-17; proposal 2026-12-17 P1 |
+| M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C3), 2026-12-17; proposal 2026-12-17 P2 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5545,6 +5547,18 @@ nothing sent), and a write onto a group the device already holds stays
 allowed; the refusal lifts per family with that of `remove_group`. No
 family can then create a group that no member removes (`GAPS.md`, the
 2026-12-13 refusals entry; the proposal's note of 2026-12-17 on P4).
+
+**2026-12-17 — rows placed by the static-route base fields proposal**
+(`docs/proposals/2026-12-17-static-route-base-fields.md`, "Release and
+migration"; condition C3 of its round-1 review). Rows M114 and M115 are the
+two defaulted fields of `StaticRoute` after `distance`. `tag` is core: the
+numeric route tag is held on 6 of 8 router families, every trigger family
+among them; the other 2 read `None` and refuse a tag per value. `enabled` is
+read on 8 of 8, `True` a fixed value on the 4 families whose entry has no
+switch; the value `False` is held on 4 of 8 router families and on no
+trigger family, and is a documented per-value unsupported case on the other
+4. A field of a core record cannot be a tier, and its default is a true
+statement on the families without the setting, so neither row becomes one.
 
 ## Review record
 
