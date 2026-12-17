@@ -701,7 +701,9 @@ def test_p4_a_group_no_member_removes_is_not_created() -> None:
     assert "Row M99 counts 7 of 8 router families and 2 of 3 trigger families" in paragraph
     assert "its placement stands" in paragraph
     changelog = _flat("CHANGELOG.md")
-    breaking = changelog[: changelog.index("#### Added")]
+    package = changelog.index("### testprotocols ", changelog.index("## [Unreleased]"))
+    start = changelog.index("#### Breaking for driver authors", package)
+    breaking = changelog[start : changelog.index(" #### ", start + 5)]
     row = breaking[
         breaking.index(
             "- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`"
