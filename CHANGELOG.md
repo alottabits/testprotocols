@@ -993,7 +993,7 @@ their tags and PR history.
   no proposal; PR #122. As first written (PR #122) the rule also said that a device-side error
   never quotes a whole line the device holds and that no error holds a secret (a password, a
   key, a community string, a shared secret, the userinfo part of a URL); both clauses were
-  withdrawn before the release, the present wording, by
+  withdrawn before the release, and the present wording given, by
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the notes of 2026-12-16
   to items P1 and P10, and to item 4 of the maintainer's decisions of 2026-12-14); PR #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
