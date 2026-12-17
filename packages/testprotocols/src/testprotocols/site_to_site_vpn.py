@@ -2,14 +2,16 @@
 
 Defines the abstract contract for an appliance's participation in the
 site-to-site VPN overlay: its role (hub / spoke / disabled), the hubs a
-spoke connects to (including whether the default route points into the
-overlay), the local subnets advertised into the overlay, and a read of peer
+spoke connects to (and a hub's entries for other hubs, where the family
+holds them), including whether the default route points into the
+overlay, the local subnets advertised into the overlay, and a read of peer
 reachability.
 
 The configuration is one ``SiteToSiteVpnConfig``, read and written as one record
 (``docs/archetypes/README.md``, "Read and write reach") —
-role and hubs are semantically coupled (hubs are only meaningful for a
-spoke), and a managed appliance exposes overlay participation as a single
+role and hubs are semantically coupled (a spoke's hubs on every family; under
+another role, the entries for other hubs a device in that role holds, where the
+family holds them), and a managed appliance exposes overlay participation as a single
 configuration surface. "Point the default route into the overlay" is a
 config edit: get, flip ``use_default_route`` on a hub entry, set.
 
@@ -76,7 +78,8 @@ class SiteToSiteVpn(Protocol):
     def set_vpn_config(self, config: SiteToSiteVpnConfig) -> None:
         """Write the appliance's overlay participation *config*.
 
-        The config is complete — role, hubs (spoke only, priority order),
+        The config is complete — role, hubs (a spoke's in priority order; a hub's entries for
+        other hubs where the family holds them and its hub-role write form is cited),
         and subnet advertisement. The reported fields are written; an object in the record
         is created or updated in place, one absent is removed only if the read reports it;
         unreported parameters keep their values (``docs/archetypes/README.md``, "Read and
@@ -129,8 +132,18 @@ class SiteToSiteVpn(Protocol):
         every flag change on a family that advertises from a prefix list and composes ``Bgp``.
         A family that advertises local subnets in neither form refuses the subnet part.
 
-        Reading the configuration back (``get_vpn_config``) reports no hubs for any role but
-        ``VpnRole.SPOKE``, whatever hubs were written.
+        Reading the configuration back (``get_vpn_config``) reports the hubs the device holds
+        entries for, under any role. A write carrying hubs is accepted under ``VpnRole.SPOKE``,
+        and under ``VpnRole.HUB`` on a family whose hub-role form for an entry for another hub is
+        cited; otherwise it is refused per value (``NotSupportedError``, naming the role). An
+        empty hub list is accepted under every role.
+
+        On a family whose advertisement is a prefix list evaluated in order, a write of
+        ``advertise=False`` is refused per value, naming the entry, where a later held entry
+        would decide the subnet's prefix once the subnet's own admitting entry is removed: the
+        write that turns it back on would add its entry after that one and be refused, so the
+        change could not be undone. This joins the refusals above for a flag that would not read
+        back.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found overlay participation where the family commits atomically, otherwise

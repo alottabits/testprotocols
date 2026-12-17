@@ -23,6 +23,10 @@ class PortMode(StrEnum):
     ``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them.
     ``ROUTED`` models a routed / "no-switchport" physical port and is only meaningful on
     an L3 switch; an L2-only driver raises unsupported-capability if asked to set it.
+    A layer-3 family that cannot return a routed port to a layer-2 mode through the
+    contract refuses ``ROUTED`` per value (``NotSupportedError``) over a port held in
+    layer-2 mode; a port the device already holds routed reads ``ROUTED``, and
+    ``ACCESS`` or ``TRUNK`` over it is refused per value.
     """
 
     ACCESS = "access"
@@ -139,9 +143,11 @@ class ManagementBinding:
     """Traffic to the device's own management services; ``service`` ``None`` = all of them.
 
     With ``service`` ``None`` each rule's ``protocol`` and ``dst_port`` select
-    the service it filters. A device that filters several services through one
-    shared slot (one filter for SSH and Telnet, say) refuses a single-service
-    binding rather than filter the other services as a side effect.
+    the service it filters. For ``set_acl``, a device that filters several services
+    through one shared slot (one filter for SSH and Telnet, say) refuses a
+    single-service binding rather than filter the other services as a side effect.
+    ``get_bound_list`` and ``set_bound_list`` take a single-service binding on a
+    shared slot: any one service of the slot names it.
     """
 
     service: ManagementService | None = None

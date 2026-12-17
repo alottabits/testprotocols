@@ -815,7 +815,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "SiteToSiteVpnConfig",
         None,
         "read and replaced whole",
-        "is only meaningful for ``VpnRole.SPOKE``",
+        "lists the hubs the device holds entries for, under any role",
     ),
     (
         "testprotocols.models.sdwan_appliance",
@@ -836,7 +836,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "SiteToSiteVpn",
         "set_vpn_config",
         "replaces the previous state whole",
-        "reports no hubs for any role but ``VpnRole.SPOKE``, whatever hubs were written",
+        "reports the hubs the device holds entries for, under any role",
     ),
     ("testprotocols.bgp", None, None, "whole-replace", "neighbor session status"),
     (
@@ -896,14 +896,14 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "StaticRoute",
         None,
         "A testbed-owned static route",
-        "is the per-entry CRUD handle within ``vrf``",
+        "``name`` is a label, not a key",
     ),
     (
         "testprotocols.models.sdwan_appliance",
         "StaticRoute",
         None,
         "testbed-owned",
-        "is the per-entry CRUD handle within ``vrf``",
+        "``name`` is a label, not a key",
     ),
     (
         "testprotocols.models.switch_routing",
@@ -2973,25 +2973,15 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "set_security",
             "required-argument rules and *passphrase* format as ``create_bss``",
         ),
+        # reversible writes P2: one record per next hop; the shared-name raise and the
+        # several-next-hops raise went, the read raises for two entries of one key
         (
             "testprotocols.static_routes",
             "StaticRoutes",
             "list_static_routes",
-            "Where the device holds two routes that would share one ``(vrf, name)``, the read"
-            ' raises naming it (``docs/archetypes/README.md``, "Ambiguous object").',
-        ),
-        (
-            "testprotocols.static_routes",
-            "StaticRoutes",
-            "list_static_routes",
-            "``remove_static_route`` of that name is sent and removes every route held under it.",
-        ),
-        (
-            "testprotocols.static_routes",
-            "StaticRoutes",
-            "list_static_routes",
-            "A route the device holds with several next hops, or with a next hop that is not an"
-            " address, is such a case in every family",
+            "Where the device holds two entries of one key (a family whose own key is a number it"
+            ' assigns), the read raises naming them (``docs/archetypes/README.md``, "Ambiguous'
+            ' object").',
         ),
         (
             "testprotocols.firewall",
@@ -3034,13 +3024,12 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "A next hop of another address family than the destination (an IPv6 next hop for an"
             " IPv4 destination, or the reverse) is malformed too (``ValueError``).",
         ),
+        # reversible writes P2: the prefix-as-name rule went; an empty field reads ``None``
         (
             "testprotocols.models",
             "StaticRoute",
             None,
-            "Where the family holds such a field and a held route's field is empty, the read"
-            " reports the route's destination prefix as its name, and a write of that name leaves"
-            " the field empty: the prefix is never written into the field.",
+            "An empty field reads ``None``, and a write of ``None`` leaves the field empty.",
         ),
         (
             "testprotocols.models",
@@ -3265,5 +3254,9 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         ' the groups), nothing removed ("Nothing picked"): a description is a selector, not a'
         " key." in _doc(LinkAggregation.remove_group)
     )
-    # control: the member that already said so still does
-    assert "is sent and removes every route held under it" in _doc(StaticRoutes.list_static_routes)
+    # control: the member that already said so still does (by the key since P2 of the
+    # reversible-writes proposal)
+    assert (
+        "Where two or more held entries answer to the key (a family whose own key is a number it"
+        " assigns), the call removes every one"
+    ) in _doc(StaticRoutes.remove_static_route)

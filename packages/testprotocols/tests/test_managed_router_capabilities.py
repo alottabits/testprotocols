@@ -44,6 +44,8 @@ class _MigratedLifecycle(_PreExtensionLifecycle):
 
     def rollback_image(self) -> None: ...
 
+    def remove_image(self, image_id: str) -> None: ...
+
     def upgrade_firmware(self, image: ImageSource) -> None: ...
 
     def export_configuration(self) -> bytes:
@@ -105,6 +107,10 @@ def test_operator_login_members() -> None:
         "set_command_authorization",
         "get_accounting",
         "set_accounting",
+        "get_aaa_model_enabled",
+        "set_aaa_model_enabled",
+        "get_remote_login_auth",
+        "set_remote_login_auth",
     }
 
 
@@ -460,7 +466,7 @@ def test_local_accounts_is_the_one_local_only_order() -> None:
     assert "``[LOCAL_ACCOUNTS]``" in _doc(OperatorLogin.get_command_authorization)
     for write in (OperatorLogin.set_login_order, OperatorLogin.set_command_authorization):
         doc = _doc(write)
-        assert "An empty *order* is invalid: ``ValueError`` before any device I/O" in doc
+        assert "``[]`` stays a ``ValueError`` before any device I/O" in doc
         assert "``[LOCAL_ACCOUNTS]``" in doc
 
 
@@ -482,7 +488,7 @@ def test_aaa_writes_state_the_login_accounting_switch() -> None:
     for write in (AaaClient.add_server, AaaClient.update_server):
         doc = _doc(write)
         assert "one switch of the login service" in doc
-        assert "``OperatorLogin.set_accounting([])``" in doc
+        assert "``OperatorLogin.set_accounting([], level=None)``" in doc
 
 
 def test_routed_interface_admin_state_follows_the_interface_nature() -> None:

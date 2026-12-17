@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from testprotocols.models.networking import Secret
 from testprotocols.models.sdwan_appliance import RuleProtocol
 from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 
@@ -53,6 +54,29 @@ class UplinkTranslation:
 
     uplink: str  # the WAN interface traffic leaves through; the key
     state: UplinkTranslationState | None  # None = the device does not publish it
+
+
+class NatInterfaceRole(StrEnum):
+    """Which side of the translation an interface is marked as."""
+
+    INSIDE = "inside"  # traffic arriving here is translated when it leaves by an outside one
+    OUTSIDE = "outside"  # traffic leaving here is translated
+
+
+@dataclass(frozen=True)
+class NatInterfaceMark:
+    """One interface's NAT mark, as NatRules reads it."""
+
+    interface: str  # the routed interface name, as RoutedInterfaces lists it; the key
+    role: NatInterfaceRole
+
+
+@dataclass(frozen=True)
+class OneToOneUplinkState:
+    """Whether one uplink applies the 1:1 mappings, as NatRules reads it."""
+
+    uplink: str  # the uplink name (testprotocols.wan_uplinks); the key
+    enabled: bool
 
 
 @dataclass(frozen=True)
@@ -304,13 +328,14 @@ class SnmpAccess(StrEnum):
 class SnmpCommunity:
     """One SNMP community, as ``SnmpAgent`` writes and reads it.
 
-    *name* is the community string, a secret: required on a write, ``None`` on every read, and
-    left out of ``repr``.
+    *name* is the community string as a ``Secret``: on a read in the form the family gives it
+    (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), on a write ``CLEAR`` or ``DEVICE_STORED``;
+    it is left out of ``repr``.
     *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
     source.
     """
 
-    name: str | None = field(repr=False)  # the community string; None on every read
+    name: Secret = field(repr=False)  # the community string, in the form the family gives it
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
 
@@ -389,3 +414,44 @@ class DslLineState:
     upstream_kbps: int | None
     snr_margin_down_db: float | None
     snr_margin_up_db: float | None
+
+
+class RemoteLoginAuth(StrEnum):
+    """How a remote-login line is to authenticate: the request enum.
+
+    ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
+    accounts (``OperatorLogin.get_login_order``). ``LOCAL_ACCOUNTS``: the line itself checks the
+    device's local user table, whatever the login order holds. A family whose lines have no such
+    mode refuses ``LOCAL_ACCOUNTS`` per value. ``LOCAL_ACCOUNTS`` here is not the login source
+    ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
+    """
+
+    LOGIN_ORDER = "login_order"  # by the login order (get_login_order)
+    PASSWORD = "password"  # by a password of the line's own
+    LOCAL_ACCOUNTS = "local_accounts"  # by the device's own local user table
+    NONE = "none"  # no authentication
+    AS_HELD = "as_held"  # keep the mode the line holds, whatever it is
+
+
+class RemoteLoginAuthKind(StrEnum):
+    """How a remote-login line authenticates, as read: the result enum.
+
+    ``LOGIN_ORDER``: the line follows the device's login order, which may itself name the local
+    accounts. ``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever
+    the login order holds. ``LOCAL_ACCOUNTS`` here is not the login source
+    ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
+    """
+
+    LOGIN_ORDER = "login_order"
+    PASSWORD = "password"
+    LOCAL_ACCOUNTS = "local_accounts"
+    NONE = "none"
+    UNKNOWN = "unknown"  # a mode word the driver does not recognise
+
+
+@dataclass(frozen=True)
+class RemoteLoginLine:
+    """One remote-login line's authentication mode, as OperatorLogin reads it."""
+
+    line: str  # the device's own name of the line, line range or line class; the key
+    auth: RemoteLoginAuthKind

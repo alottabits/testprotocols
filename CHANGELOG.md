@@ -86,7 +86,14 @@ their tags and PR history.
   family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256`
   per value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
   `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M26, M73; PR #66.
+  Their docstrings state the way back after `upgrade_firmware` (`activate_image` with the
+  previously running image, then `reset`; on a family with no previous image, staging the
+  previous version again; on a bank family, the other bank until the next staging) and after
+  `factory_reset` (`import_configuration` of an archive `export_configuration` returned before),
+  and that `activate_image` and `rollback_image` also save every pending configuration change on
+  a family that saves the running configuration when it sets the boot image, in a `lossy:` line.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; design
+  `docs/architecture/managed-router-protocol-design.md` M26, M73; PRs #66, #124.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
   new keyword `replace`: `True` makes the device's configuration the archive, `False` merges
   the archive into the held configuration. The member returns at the acknowledgement of its
@@ -277,10 +284,14 @@ their tags and PR history.
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
+  `set_outbound_rules` no longer sets the NAT interface marks and, on a family with NAT
+  interface marks, is refused per value, before any write, while the rule's uplink does not
+  hold the `OUTSIDE` mark or an addressed routed interface other than an outside one does not
+  hold the `INSIDE` mark, naming the interfaces and `set_nat_interface_marks`.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
-  all four.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1; PR #115.
+  all four; set the marks with `set_nat_interface_marks` before the rule.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14; PRs #115, #124.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -300,15 +311,17 @@ their tags and PR history.
   `NotSupportedError` for a non-default value not implemented.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P5; PR #115.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route(vrf)` — a
-  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified by
-  its name within its routing instance, and the member removes the route of that name in that
-  instance (`None` the main table; a `vrf` the device does not hold raises `KeyError`), leaving
-  routes of that name in other instances untouched. `add_static_route` updates in place only a
-  route of that name in `route.vrf`. A caller of the released form is unaffected and removes
-  from the main table. A released driver still passes `isinstance`, but a call passing `vrf`
-  to it raises `TypeError`. Migration: add the parameter, and raise `NotSupportedError` for a
-  non-`None` value not implemented.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7; PR #115.
+  defaulted parameter `vrf: str | None = None` after `name`: a static route is identified
+  within its routing instance, and the member removes only in that instance (`None` the main
+  table; a `vrf` the device does not hold raises `KeyError`), leaving entries in other
+  instances untouched; `vrf` is part of the entry's key `(vrf, destination_cidr, gateway,
+  interface)` in the key form, and the name form it also serves is deprecated (the
+  `StaticRoutes.remove_static_route` and `StaticRoute` rows). `add_static_route` updates in
+  place only an entry of that key in `route.vrf`. A caller of the released form is unaffected
+  and removes from the main table. A released driver still passes `isinstance`, but a call
+  passing `vrf` to it raises `TypeError`. Migration: add the parameter, and raise
+  `NotSupportedError` for a non-`None` value not implemented.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P7, `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #124.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group_status(group_id, interface)` —
   new mandatory member: the observed state of one redundancy group as a
   `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
@@ -566,10 +579,12 @@ their tags and PR history.
   reach", `docs/archetypes/README.md`), effective at once. Old shape: "testbed-managed static
   routes", "A testbed-owned static route" (ownership by creator); new shape: the routes the
   device holds, whoever created them. Breaking for a driver that lists or removes only its own
-  routes. The signatures and fields are unchanged. Migration: a driver updates in place,
-  carries unreported values across or refuses per value, leaves unreported objects alone, and
-  manages objects whoever created them.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+  routes. The signatures and fields are unchanged by this change; the record and the removal
+  change in this release with one record per next hop (their own rows). Migration: a driver
+  updates in place, carries unreported values across or refuses per value, leaves unreported
+  objects alone, and manages objects whoever created them.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
   narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
   applies, because the device printed a word the driver's mapping does not hold, or a word for
@@ -943,9 +958,12 @@ their tags and PR history.
   For an "Ambiguous object" that the record cannot state, the read that raises is its own keyed
   read and a list read that includes it, with the no-acknowledgement error naming the object, in
   every family. Either object can still be removed by a write that only removes it and names it
-  by its key (its `remove_…` or `delete_…` member, or the clear its member defines); what the
+  by its key (its `remove_…` or `delete_…` member, or the clear its member defines), except where
+  the removal member's docstring states a refusal under "Undo"; what the
   driver may remove is unchanged, and a whole-list write that would drop the object only by
-  leaving it out fails as above. Where two or more held objects answer to the key itself, a
+  leaving it out is not such a removal: over an object holding such malformed text it fails as
+  above, and over an "Ambiguous object" its class is the one its member's docstring states.
+  Where two or more held objects answer to the key itself, a
   removal by key removes every one of them, so one call can remove several device objects;
   nothing is picked, since the caller asked for the key to be gone. This applies to the key
   alone: a removal by a name that is not the key (a description, a label) that two held objects
@@ -953,8 +971,11 @@ their tags and PR history.
   selector two held objects answer to. A removal by key that removes some of the objects and not
   all raises naming the step ("Write outcome"), the driver putting nothing back (the section did
   not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
-  such an object's reads and writes, and send its keyed removal, removing every object held under
-  the key. no proposal; PR #122.
+  such an object's reads, and on a write that would keep or change an object holding such
+  malformed text; give a write that would keep or change an "Ambiguous object" the class its
+  member's docstring states; and send its keyed removal, removing every object held under the
+  key, except where the member's docstring refuses it. no proposal (the exception: Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P1); PRs #122, #124.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: a list whose entries have no stated key (a list
   of servers, of hosts, of plain values) is keyed by the entry itself, an address compared by
@@ -965,11 +986,16 @@ their tags and PR history.
   effective at once: a caller error names the field by its path in the request
   (`servers[0].host`), need not show the value and never passes on a library's own message; a
   per-value refusal names the value it refuses; a device-side error names the object by its key
-  and the field and never quotes a whole line the device holds. No error holds a secret (a
-  password, a key, a community string, a shared secret, the userinfo part of a URL), whichever
-  kind it is and even where it would otherwise name the value (the section did not state what
-  an error names or holds). Migration: word the errors so.
-  no proposal; PR #122.
+  and the field and may quote the line the device holds or the reply the device gave. An error
+  may show a value the caller passed or the device returned, a secret among them; what a test
+  run keeps of its errors, its logs and its read results is the concern of the test execution
+  (the section did not state what an error names). Migration: word the errors so.
+  no proposal; PR #122. As first written (PR #122) the rule also said that a device-side error
+  never quotes a whole line the device holds and that no error holds a secret (a password, a
+  key, a community string, a shared secret, the userinfo part of a URL); both clauses were
+  withdrawn before the release, the present wording, by
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the notes of 2026-12-16
+  to items P1 and P10, and to item 4 of the maintainer's decisions of 2026-12-14); PR #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
   in, as a prefix (`192.0.2.0/24`; `192.0.2.1/32` for a host address), read in the standard
   spelling in every family ("Reads back"); a write (`RoutedInterfaces.set_interface`) accepts any
@@ -1002,7 +1028,11 @@ their tags and PR history.
   refused per value where `priority` is another level, where the value is outside the family's
   scale or where the family has no numbered scale; with `priority_level` `None`, `priority` is
   written (`NORMAL` to a rule or family that holds no priority sends nothing), refused per value
-  where the family documents no single value for that level ("Nothing picked"). Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
+  where the family documents no single value for that level ("Nothing picked"). `NORMAL` written
+  to a rule that holds a priority, on a family where "no priority" is the device's default
+  scheduling, removes it, so the rule reads back `NORMAL`; where the rule with a limit holds
+  `NORMAL` as a level of its own, `NORMAL` is written as that level, and a family that documents
+  no value for it there refuses it per value. Migration: accept `priority` `None`, raise `ValueError` where both are `None`, read
   `None` where no neutral level is documented, read `NORMAL` for a rule that holds no priority and
   send no priority command for a write of `NORMAL` to it; see *Consumer action*. The change takes
   effect in this release without a deprecation period, a departure from the rule on released
@@ -1010,8 +1040,8 @@ their tags and PR history.
   maintainer decided for these two fields, `RoutedInterface.subnet` and `ShapingRule.priority`,
   since two forms could not coexist with one meaning, recorded outside the no-period exception
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
-  2026-12-10). no proposal; design `docs/architecture/sdwan-appliance-protocol-design.md`
-  (2026-12-09 delta); PR #122.
+  2026-12-10). design `docs/architecture/sdwan-appliance-protocol-design.md`
+  (2026-12-09 delta), Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PRs #122, #124.
 - **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
   release: the device does not state how the connection obtains its address, or states a word
   this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
@@ -1041,24 +1071,32 @@ their tags and PR history.
   destination, or the reverse) is malformed too (`ValueError`). Migration: raise `ValueError`
   for both. no proposal; design `docs/architecture/static-routes-protocol-design.md`
   (2026-12-09 delta); PR #122.
-- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — where
-  the device holds two routes that would share one `(vrf, name)`, the read raises naming it
-  ("Ambiguous object"); adding or removing a route of another name is unaffected,
-  `add_static_route` of that name raises the same way, and `remove_static_route` of that name is
-  sent and removes every route held under it (the docstring stated `(vrf, name)` unique in the
-  list, and not what a device holding two reads). A route the device holds with several next
-  hops, or with a next hop that is not an address, is such a case in every family:
-  `StaticRoute.next_hop` states one address, so the read raises naming the route, and the route
-  can still be removed by its name (`StaticRoute` states it too); several next hops on the record
-  are `GAPS.md` 2026-12-09. Migration: raise for the shared name and for such a route, and remove
-  every route under the name. no proposal; design
-  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — the read
+  reports every entry the device holds, one record per next hop; where the device holds two
+  entries of one key `(vrf, destination_cidr, gateway, interface)` (a family whose own key is a
+  number it assigns), the read raises naming them ("Ambiguous object"), and a removal by the key
+  removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
+  device holding two reads). An entry the record cannot state still raises naming it: a discard
+  or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
+  an entry holding a setting off its documented default that the record cannot state (a route
+  tag, or the entry switched off, say; never left out of the read), the error naming the entry
+  and the setting, a write of its key refused per value; a route with several next hops, or
+  with an interface as its next hop, is stated as one record per next hop where the family's
+  pages show the form; a distance or interface next hop that no output the read fetches carries
+  makes the read raise naming the entry and the field, never `None` for a value not read; a
+  route the device installs itself, with no configured entry behind it, is not listed; on a
+  family whose entry holds a preference per route and one per next hop, a held per-route
+  preference makes the read raise naming the route, and a write onto that route is refused per
+  value. Migration: raise for two entries of one key and for an entry the record cannot state,
+  and report every other entry.
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
-  description or comment field and a held route's field is empty, the read reports the route's
-  destination prefix as its name, and a write of that name leaves the field empty: the prefix is
-  never written into the field (the docstring did not state the read of an empty field).
-  Migration: read and write an empty field so. no proposal;
-  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta); PR #122.
+  description or comment field and a held entry's field is empty, the read reports `None`, and
+  a write of `None` leaves the field empty (the docstring did not state the read of an empty
+  field). Migration: read and write an empty field so.
+  design `docs/architecture/static-routes-protocol-design.md` (2026-12-09 delta);
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
 - **model** `testprotocols.models:DhcpOption` — *code* is 1 to 254 (a DHCPv4 option code is one
   byte; 0 is padding and 255 ends the options): another code is a caller error (`ValueError`
   before any device I/O), and a code in the range that the family's server sets itself or cannot
@@ -1088,9 +1126,52 @@ their tags and PR history.
   bindings ("Per-value refusal"); the deprecated `SwitchAcl` keeps its released behaviour for its
   period (the docstring did not state a shared list). No released version carries the earlier
   shape, so a consumer of a released version has nothing to do.
-  Migration: write a list of the binding's own, or refuse. no proposal; design
-  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); PR #122.
+  Two members are added to the protocol, `get_bound_list` and `set_bound_list`, and `set_acl`
+  with an empty list takes away only what the capability manages: where the slot holds a list
+  without the driver's name mark (bound by another hand) it is refused per value
+  (`NotSupportedError`), naming the list and `set_bound_list(binding, direction, family, None)`,
+  which takes such a binding away from its slot; a slot found holding a shared list is restored
+  with `set_bound_list(binding, direction, family, found_name)`. A binding open to unmatched
+  traffic reads as its rules followed by an allow-any rule, and writing that read back gives the
+  same read.
+  Migration: write a list of the binding's own, or refuse; implement the two new members, or
+  stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block
+  of rules or policies of the binding's own, and refuse an empty `set_acl` per value where the
+  slot holds a list without the mark. Design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #122, #124.
   *Temporary row: the release PR removes it.*
+- **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
+  `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
+  place, and no released symbol changes. Both are new mandatory members, and the caller names
+  the slot: `get_bound_list(binding, direction, family)` and
+  `set_bound_list(binding, direction, family, list_name)`, one call names exactly one slot of
+  the device (the binding, a management binding with its `service`, the direction and the
+  address family). `family` `None` means that on this family the slot is not divided by address
+  family; `ManagementBinding(service=X)` names the slot that filters service X, and where
+  several services share that slot any one of them names it (the read through either returns the
+  same list, and the write through one changes the filter of every service sharing the slot);
+  `ManagementBinding()` names the slot only where one filter covers every management service,
+  and is refused per value where the family holds several management slots; a family given where
+  the slot is not divided by address family, or `None` where it is, is refused per value too,
+  the message saying how the family divides its slots. This differs from `set_acl`, which
+  refuses a single-service binding on a shared slot because its rules select a service by
+  protocol and port, while this pair binds a whole existing list and writes no rule. The read returns the
+  name of the list that slot holds, whoever bound it, `None` where it holds none; the write
+  makes that slot hold the list named, or none, leaves every other slot untouched, and sends
+  nothing for the found name written back. Where the slot holds more than one list, the read
+  raises naming them and `set_bound_list` refuses the slot per value, with no way out through
+  the contract. On a family whose file-transfer service over SSH has a filter slot of its own,
+  the SSH binding names the SSH slot alone, and a list bound to the file-transfer slot is not
+  reported (`GAPS.md`, 2026-12-15). Migration: implement
+  them, or stub each as
+  `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
+  policies of the binding's own.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13 (reshaped by the two notes of
+  2026-12-15 to item P13: the pair names its slot, and any one service of a shared management
+  slot names it); PR #124;
+  *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
+  `set_bound_list(binding, direction, list_name)`, the pair without *family*.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -1106,10 +1187,14 @@ their tags and PR history.
   *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters
   (IEEE 802.11), and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits, the raw
   key; any other text is a caller error in every family (`ValueError` before any device I/O),
-  never sent, truncated or padded, and the error names the parameter and never holds the
-  passphrase. With any other mode *passphrase* is not used and not checked (released: the
-  format not stated). Migration: check the passphrase so before any I/O. no proposal; design
-  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+  never sent, truncated or padded, and the error names the parameter. With any other mode
+  *passphrase* is not used and not checked (released: the format not stated). Migration: check
+  the passphrase so before any I/O. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122. As first
+  written (PR #122) the error also never held the passphrase; that clause was withdrawn before
+  the release with the rule that no error holds a secret ("Error text"), by
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the note of 2026-12-16
+  to items P1 and P10); PR #124.
 - **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` —
   *address* is an IP address or a host name ("Reads back"), and malformed text is a
   `ValueError`; a family whose device form takes only an IP address refuses a host name per
@@ -1127,9 +1212,355 @@ their tags and PR history.
   a request is refused per value whatever *roles* say, and other *roles* on a held host and port
   edit that entry (released: no key stated). Migration: pair and refuse by that key. no
   proposal; design `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+- **protocol members** `testprotocols.operator_login:OperatorLogin.get_login_order`,
+  `get_command_authorization`, `get_accounting`, `set_command_authorization`, `set_accounting`,
+  `get_aaa_model_enabled`, `set_aaa_model_enabled`, `get_remote_login_auth`,
+  `set_remote_login_auth` — `OperatorLogin` is unreleased: its unreleased *Added* row is amended
+  in place, and no released symbol changes. The two order reads return `list[LoginSource] | None`
+  (`None` for "nothing configured"); the four per-level members take a required keyword-only
+  `level: int | None`; the four members `get_aaa_model_enabled`, `set_aaa_model_enabled`,
+  `get_remote_login_auth` and `set_remote_login_auth` are new mandatory members. Migration:
+  implement them, or stub each as `raise NotSupportedError("<what the family lacks>")`, the AAA
+  model read returning `None` where the family has no such switch.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P8; PR #124.
+- **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
+  `str | Secret` (a plain `str` stays the clear secret); an `UNREADABLE` secret is malformed
+  (`ValueError`), and a family with no input form for stored text refuses `DEVICE_STORED` per
+  value (`NotSupportedError`). Migration: accept `Secret` too, and fill
+  `AaaServerConfig.secret` from the read in `list_servers` and `get_server`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+- **protocol members** `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order`
+  — new mandatory members, `get_server_order(protocol)` and `set_server_order(protocol, names)`:
+  the order in which the device tries its held servers of one protocol, where the family holds
+  one order for it (`[]` where it holds such an order and no server of the protocol; `None`
+  where it holds servers of the protocol but no order of its own across them;
+  `NotSupportedError` where it has no client for the protocol or its cited pages do not show
+  whether an order exists, the message saying which; a family whose one list serves every
+  service and holds one protocol only answers that protocol and refuses the other).
+  `set_server_order` takes every held server of the protocol once, refuses per value a held
+  server of it left out and a name held under the other protocol, and a name given twice is
+  `ValueError`. Migration: implement both, or stub each as
+  `raise NotSupportedError("AAA server order")`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10 (reshaped by the note of
+  2026-12-15 to item P10: the order is per protocol); PR #124;
+  *proposed as* `testprotocols.aaa_client:AaaClient.get_server_order()` /
+  `set_server_order(names)`.
+- **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
+  `gateway`, `interface`, `vrf`, `name`, `probe`, `distance`) — one record per next hop,
+  effective at once with no deprecation period (a stated departure, the maintainer's decision
+  of 2026-12-11: two identities for one route cannot coexist, and a re-add by name would
+  silently add a path). The record is keyword-only (`@dataclass(kw_only=True)`), its fields in order `destination_cidr`,
+  `gateway` and `interface` (both `str | None`, required: the next-hop address and the exit
+  interface, at least one given, both `None` malformed), then `vrf`, `name`, `probe` and
+  `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
+  configured), each defaulting to `None`. `next_hop` is renamed `gateway`, so a positional
+  construction and one naming `next_hop` raise `TypeError`. An entry is identified by
+  `(vrf, destination_cidr, gateway, interface)`; the name is a label, not a key (`None` the
+  entry holds none). Old shape: `StaticRoute(name, destination_cidr, next_hop)`, the name the
+  handle, one route per name; new shape:
+  ```python
+  # Before (0.13.0)
+  routes.add_static_route(StaticRoute("office", "192.0.2.0/24", "198.51.100.1"))
+  routes.add_static_route(StaticRoute("office", "192.0.2.0/24", "198.51.100.2"))  # moved the route
+  routes.remove_static_route("office")
+  for r in routes.list_static_routes():
+      print(r.name, r.next_hop)
+  # After (0.14.0)
+  office = StaticRoute(
+      destination_cidr="192.0.2.0/24", gateway="198.51.100.1", interface=None, name="office"
+  )
+  routes.add_static_route(office)
+  # moving the route is a removal and an add:
+  routes.remove_static_route(
+      destination_cidr="192.0.2.0/24", gateway="198.51.100.1", interface=None, vrf=None
+  )
+  routes.add_static_route(dataclasses.replace(office, gateway="198.51.100.2"))
+  for r in routes.list_static_routes():
+      print(r.name, r.gateway, r.interface, r.distance)
+  ```
+  Migration: a driver reads and writes one record per next hop, reports `interface` and
+  `distance` where its cited pages show them or its parse carries them (with `unverified:`),
+  implements the key form of `remove_static_route`, and keeps the name form for the period with
+  its `DeprecationWarning`; see *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
+  form: `remove_static_route(name: str | None = None, vrf: str | None = None, *,
+  destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
+  With `destination_cidr`, `gateway` and `interface` given (`None` meaning the entry names
+  none) and `vrf` given or `None`, it removes the entry of that key (`KeyError` where none
+  answers; every entry where two or more answer; on a family whose route object holds a list of
+  next hops, the last next hop removes the object; refused per value while the entry holds a
+  setting the record does not report, and, naming the entry, where `list_static_routes` would
+  raise over the entry that answers). The default `...` keeps the name form callable; omitting
+  `gateway` or `interface` in the key form is a `ValueError`, and exactly one of `name` and
+  `destination_cidr` is given. The name form selects the entry labelled `name` in `vrf`,
+  refused per value (naming the entries, nothing removed) where two or more answer, and, naming
+  the entry, where `list_static_routes` would raise over the entry that answers; the driver
+  warns (`DeprecationWarning`) when it is used. At removal the member is
+  `remove_static_route(*, destination_cidr, gateway, interface, vrf)`. A released driver still
+  passes `isinstance`, but a key-form call to it raises `TypeError`. Migration: implement the
+  key form and the period behaviour of the name form, with its warning.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol members** `testprotocols.routed_interfaces:RoutedInterfaces.remove_interface`,
+  `list_interface_services`, `set_interface_service_enabled` — new mandatory members:
+  `remove_interface(name: str) -> None` removes the interface *name* (`KeyError` where none is
+  held; a physical port refused per value, naming it, not removed through the contract; where
+  the family builds an aggregate interface through `LinkAggregation`, a refusal here names
+  `LinkAggregation.remove_group`, and a family may also remove it here; refused per value while
+  the interface holds a setting no read reports, or state the read cannot state, with no way out
+  through the contract, or one another member's read reports, naming it);
+  `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
+  routed interfaces (`None` where the family holds its routed interfaces in no service with a
+  state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`
+  writes the state of a service and so of every interface it holds. Migration: implement them,
+  or stub `remove_interface` as `raise NotSupportedError("interface removal")` and the other two
+  as `raise NotSupportedError("interface service state")`. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a write
+  of `ip_address=""` and `subnet=""` together removes the held primary address (the released
+  text was silent and the drivers treated `""` as "not given"; a stated departure, the
+  maintainer's decision of 2026-12-11, effective at once); one of the two empty and the other
+  not is `ValueError`; a removal the family's cited pages do not show is refused per value
+  (`NotSupportedError`) while an address is held. The write no longer switches on the service
+  of an interface: on a family whose routed interfaces sit in a service with its own
+  administrative state, `enabled=True` is refused per value while that service is down, naming
+  the service and `set_interface_service_enabled`; and a sub-interface write is refused per
+  value while its physical interface is disabled, naming that record, on a family where it
+  would enable the physical interface. A port held in layer-2 mode is no routed interface: a
+  write naming it is refused per value, and nothing is sent; where the archetype composes
+  `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`,
+  where the family writes that mode; a family that cannot return a routed port to a layer-2
+  mode through the contract refuses that mode per value, and `ACCESS` or `TRUNK` over a port the
+  device holds routed.
+  Migration: send `""` as removal, and refuse as stated.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
+  `preempt`) — three required keyword-only fields after the four released ones, with no default,
+  effective at once with no deprecation period (a stated departure, the maintainer's decision
+  of 2026-12-11: a hand-built record with defaults would take further virtual addresses, a
+  configured preemption and a held priority away, silently). A construction that does not name
+  them raises `TypeError`. Migration: a driver builds the record from its read and fills the
+  three fields (`()` and `None` only where it states that the family holds none); see
+  *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.remove_group` — new
+  mandatory member `remove_group(group_id: int, interface: str | None) -> None`: removes the
+  group `(interface, group_id)`, the full key (`interface` `None` for a group that holds none;
+  `KeyError` where none answers; refused per value while the group holds a setting the record
+  does not report, naming it, or state the read cannot state, with no way out through the
+  contract). Migration: implement it, or stub it as
+  `raise NotSupportedError("redundancy group removal")`. A released driver without it no longer
+  passes `isinstance`. The `GatewayRedundancy` docstring no longer says that a group holding
+  several addresses reads back with its first; the others are in `secondary_virtual_ips`, and a
+  driver that dropped further virtual addresses or a held priority reports them.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.remove_forwarding`,
+  `get_zone_firewall_enabled`, `set_zone_firewall_enabled` — new mandatory members:
+  `remove_forwarding(src_zone: str, dst_zone: str) -> None` removes the policy a zone pair holds
+  (`KeyError` where either zone is unknown or the pair holds no policy; a pair absent from
+  `list_forwarding` holds none and the device's default for traffic between zones with no policy
+  applies; on a family that holds a pair as one object for both directions, refused per value
+  naming the other direction while it holds an action its absence does not give, and otherwise
+  both directions leave the read);
+  `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (its
+  state where the family holds the switch; `None`, the write refusing, where the family's cited
+  pages establish that it has no such switch; where the cited pages neither show the switch nor
+  establish its absence, both members raise `NotSupportedError`; on a family whose switch is an
+  activation of a named profile per address family it raises naming the profiles where they
+  differ or more than one held profile holds the zone pairs);
+  `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
+  stub `remove_forwarding` as `raise NotSupportedError("zone pair removal")`, the read as
+  returning `None` and the write as `raise NotSupportedError("zone firewall switch")` where the
+  family's cited pages establish that it has no switch, and both members as
+  `raise NotSupportedError("zone firewall switch")` where they neither show the switch nor
+  establish its absence. A released
+  driver without them no longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
+  `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
+  `set_forwarding` no longer switch the zone firewall on: on a family that has the switch, each
+  is refused per value while it is off, naming `set_zone_firewall_enabled`; a `DROP` that the
+  family holds as "no pair" is refused per value naming `remove_forwarding`; on a family that
+  holds a pair as one object for both directions, `set_forwarding` on a pair that holds no
+  policy also writes the other direction's action and `list_forwarding` lists both directions;
+  `delete_zone` is refused per value while a pair naming the zone holds a policy the read does
+  not report, naming the pair, or state the read cannot state, with no way out through the
+  contract; `set_zone_defaults(masquerade=False)` removes a held masquerade
+  rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
+  `set_dhcp_service_enabled` — new mandatory members:
+  `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
+  state where the family holds the switch; `None`, the write refusing, where the family's cited
+  pages establish that it has no such switch; where the cited pages neither show the switch nor
+  establish its absence, both members raise `NotSupportedError`);
+  `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
+  family has none; a write of `False` is refused per value while the device holds any DHCP
+  configuration where the switch-off form deletes it, naming what is held). Migration: implement
+  them, or stub the read as returning `None` and the write as
+  `raise NotSupportedError("DHCP service switch")` where the family's cited pages establish that
+  it has no switch, and both members as `raise NotSupportedError("DHCP service switch")` where
+  they neither show the switch nor establish its absence. A released driver without them no longer
+  passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
+  longer switches the device-wide DHCP service on: while it is off, a server or relay write is
+  refused per value, naming `set_dhcp_service_enabled`; the driver adds no range of its own (the
+  gateway excluded on pool creation goes) and reports every held range that excludes addresses
+  of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
+  to remove the interface's server and relay configuration, its reported reserved ranges
+  included (on a family that keeps a reported range as a global excluded range, in the steps the
+  docstring names). Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
+  `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
+  where the device holds no process (on a family whose process is an object that always exists
+  and whose never-configured state is on no cited page, the read never returns `None`, a gap the
+  family's driver states; on a family whose only BGP off state carries AS 0, a record with AS 0
+  that holds neighbours or networks reads switched off), where the released reads returned
+  `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it. Effective at once
+  with no deprecation period (a stated departure, the maintainer's decision of 2026-12-11: the
+  opt-in selector's legacy form cannot tell "absent" from "switched off", so a caller that
+  writes its legacy read back keeps creating a switched-off process). Old shape:
+  `BgpConfig(False, 0)` for no process, `enabled=False` removing the process on most families;
+  new shape:
+  ```python
+  # Before (0.13.0)
+  cfg = device.bgp.get_bgp_config()
+  if not cfg.enabled:          # no process, or a switched-off one
+      ...
+  device.bgp.set_bgp_config(BgpConfig(enabled=False, as_number=0))  # "remove" on most families
+  # After (0.14.0)
+  cfg = device.bgp.get_bgp_config()
+  if cfg is None:              # no process
+      ...
+  elif not cfg.enabled:        # a process held and switched off
+      ...
+  device.bgp.set_bgp_config(None)   # removes the process
+  ```
+  Migration: a driver returns `None` for no process; see *Consumer action*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **protocol members and models** `testprotocols.bgp:Bgp.set_bgp_config`, `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.models:BgpConfig`, `OspfConfig.router_id` — the write parameters widen to
+  `BgpConfig | None` and `OspfConfig | None`, which every implementer takes: `None` removes the
+  process (on a device that holds none it sends nothing; refused per value while the process
+  holds a setting no read reports, naming it, or state the read cannot state, with no way out
+  through the contract; refused per value on a family whose process is an
+  object that always exists and whose never-configured state is on no cited page, and on a
+  family on which no operation removes the BGP process; a driver that removed the process on
+  `enabled=False` in 0.13.0 and earlier sends that same form on `None`). `enabled=False` means
+  one thing on every family, effective at once (the released text did not state it): the
+  process is held and switched off, created switched off on a device with no process; a family
+  that cannot hold a switched-off process refuses it per value (`NotSupportedError`), naming
+  the removal; on a family whose only BGP off state carries AS 0, `enabled=False` is accepted
+  only with AS 0 and refused per value with any other AS. A setting the family's documentation
+  says is shared beyond the managed object is read and never written (a write whose value
+  differs from the held one is refused per value naming the effect); a write equal to the held
+  state sends nothing, also where the family refuses its value per value.
+  `OspfConfig.router_id` is the configured router ID only, the OSPF context's own, `""` where
+  none is configured: a driver no longer reports the ID the device chose in it, nor (on a family
+  whose OSPF instance falls back to a device-wide router ID) the device-wide one. Migration:
+  return `None` for no process, remove it on `None`, refuse `enabled=False` where no
+  switched-off process can be held, report the configured OSPF router ID only.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
+  `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
+  `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
+  `get_ospf_router_id() -> str | None` and `get_bgp_router_id() -> str | None` read the router
+  ID the process runs with, configured or chosen by the device (`None` where no such process
+  runs); `get_configured_bgp_router_id() -> str | None` and
+  `set_configured_bgp_router_id(router_id: str | None) -> None` read and write the router ID
+  configured for BGP (`None` none configured, and on a write the removal; on a family where it
+  is a setting of the BGP process, a value refused per value while no BGP process holds it,
+  naming `set_bgp_config`; on a family whose BGP and OSPF read one device setting, a write
+  refused per value while the other protocol's process is held, naming the other member); `get_device_router_id() -> str | None` reads the router ID
+  configured device-wide, outside any one protocol's context (`None` none configured). Migration:
+  implement them, or stub the running-ID reads as
+  `raise NotSupportedError("running router ID")`, the configured pair as
+  `raise NotSupportedError("configured BGP router ID")` and the device-wide read as
+  `raise NotSupportedError("device router ID")`. A released driver without them no longer
+  passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
+  device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
+  a hub-role read reports the held entries on the families that hold them, where it reported
+  `[]`. Effective at once with no deprecation period: the released text gave `hubs` no meaning
+  outside the spoke role. Old shape: `hubs=[]` for every role but `VpnRole.SPOKE`; new shape:
+  the held entries, `[]` where the family holds none. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — hubs under
+  a non-spoke role are refused per value (`NotSupportedError`, naming the role) rather than
+  dropped, except under `VpnRole.HUB` on a family whose hub-role form for an entry for another
+  hub is cited; an empty hub list is accepted under every role; a write of `advertise=False` on
+  a family whose advertisement is an ordered prefix list is refused per value, naming the entry,
+  where a later held entry would decide the subnet's prefix, since the write that turns it back
+  on could not be undone. Migration: refuse the hubs under a non-spoke role where the family
+  holds none, name the entry in the `advertise=False` refusal. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **models and protocol members** `testprotocols.models:ShapingRule`,
+  `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`, `set_shaping_rules` — a
+  write of `ShapingPriority.NORMAL` to a rule that holds a priority removes it where "no
+  priority" is the device's default scheduling (else it is written as the family's `NORMAL`
+  level, or refused per value where the family documents none); a limit of `0` takes away what
+  the limit write put on the uplink for that direction, and the shaping policy or filter bound
+  to the uplink is removed when neither the rules nor a limit hold anything that needs it
+  (after a limit of `0` or after `set_shaping_rules([])`), in two steps where it is sent, the
+  direction's rates and then the unbind; where the family's pages show no unbind form the
+  binding stays, stated in a `lossy:` line. Migration: remove a held priority on `NORMAL`, and
+  the uplink's binding once neither the rules nor a limit need it. No signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PR #124.
+- **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.remove_image` — new
+  mandatory member: `remove_image(image_id: str) -> None` deletes the staged image *image_id*
+  from the device's storage, after which it is absent from `list_images`; `KeyError` where no
+  image of that id is held; the image the device runs and the image set to boot next are refused
+  per value (`NotSupportedError`, naming the image) on every family, before any write; a family
+  that holds its images in banks refuses the member and states that staging replaces the other
+  bank's image. Migration: implement it, or stub it as
+  `raise NotSupportedError("image removal")`. A released driver without it no longer passes
+  `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.get_nat_interface_marks`,
+  `set_nat_interface_marks`, `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled` —
+  new mandatory members: the NAT interface marks and the per-uplink 1:1 switch, each a setting of
+  its own. `get_nat_interface_marks() -> list[NatInterfaceMark] | None` returns every routed
+  interface that holds a mark (`[]` none, `None` a family whose NAT rules apply without marks);
+  `set_nat_interface_marks(marks)` replaces the held marks within the read's reach, a held mark
+  not listed removed, two entries of one interface `ValueError`, an interface the device does not
+  hold `KeyError` before any write. `get_one_to_one_uplink_states() -> list[OneToOneUplinkState] |
+  None` returns one entry for every uplink the device holds (`None` a family with no such
+  switch); `set_one_to_one_uplink_enabled(uplink, enabled)` switches one uplink and no other
+  changes. A family whose cited pages do not show the setting refuses both members of the pair;
+  neither read returns `None` for "not read". Migration: implement them, or stub the first pair as
+  `raise NotSupportedError("NAT interface marks")` and the second as
+  `raise NotSupportedError("1:1 NAT uplinks")`; a driver that set the marks or the 1:1 switch
+  from a rule write stops and refuses while they are missing. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
+  `set_one_to_many_rules`, `set_port_forwarding_rules` (released on `ApplianceNat`) — narrowed,
+  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on and is refused
+  per value, before any write, while a rule's uplink reads `enabled=False` in
+  `get_one_to_one_uplink_states`, naming the uplink and `set_one_to_one_uplink_enabled` (a rule
+  whose `uplink` is `None` or `"any"` needs every uplink the device holds enabled); on a family
+  with NAT interface marks, the three writes are refused per value, before any write, while a
+  rule's uplink does not hold the `OUTSIDE` mark or the routed interface whose subnet holds the
+  rule's `lan_ip` does not hold the `INSIDE` mark, naming the interfaces and
+  `set_nat_interface_marks`. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 #### Added
 
+- **model and enum** `testprotocols.models:Secret`, `SecretForm` — defined in
+  `testprotocols.models.networking`: a secret as a read gives it or a write takes it, a frozen
+  record (`form`, `text` left out of `repr`) with the form `CLEAR`, `DEVICE_STORED` or
+  `UNREADABLE`; one enum serves the read and the write.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
+- **field** `testprotocols.models:AaaServerConfig.secret` — the server's shared secret as a
+  `Secret`, keyword-only, default `Secret(SecretForm.UNREADABLE)`, left out of `repr`; the
+  reads fill it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **device archetype** `testprotocols.devices.cpe_gateway:CpeGatewayDevice` — the CPE gateway
   (registered `cpe_gateway`): twenty-six capability members, eight of them new, over any
   gateway's management plane; supersedes `CpeDevice` (`linux_cpe`), which stays registered for
@@ -1288,9 +1719,11 @@ their tags and PR history.
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
-  `SwitchPorts.set_port` is the lever.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22,
-  M67; PR #66.
+  `SwitchPorts.set_port` is the lever. On a family whose routed interfaces sit in a service
+  with an administrative state of its own, `enabled` is the interface's own state only; the
+  service's is `RoutedInterfaces.list_interface_services`.
+  design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P3; PRs #66, #124.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
@@ -1305,9 +1738,17 @@ their tags and PR history.
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
   the driver's own deny-all element, an empty list removes the filter (the objects carrying the
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
-  a binding open to unmatched traffic reads back with a trailing allow-any rule. `SwitchAcl`
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
+  of one slot (the binding, the direction and the address family, named by the caller) is read
+  by `get_bound_list` (the device's own name of the list, whoever bound it; `None` where the
+  slot holds none; it raises naming them where the slot holds more than one list) and written by
+  `set_bound_list` (an existing list, `KeyError` where the device holds none of that name; `None`
+  unbinds whatever list the slot holds and deletes it only where it carries the driver's mark and
+  no binding names it; every other slot untouched); a family
+  whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M6; PRs #66, #115.
+  design `docs/architecture/managed-router-protocol-design.md` M6, M113;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #66, #115, #124.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -1329,10 +1770,32 @@ their tags and PR history.
   order implies. The order applies to operators of every privilege level the family authorises
   separately; the member sets where commands are authorised, never which level, class or
   profile an operator holds. The accounting servers account the commands of every privilege
-  level the family accounts separately, and where the device holds different orders for
-  different levels, written by other means, each read reports that of the top privilege level.
-  Design `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11; PRs #66, #115.
+  level the family accounts separately. The per-level members take a required keyword-only
+  `level` (`int | None`, no default; `None` states every level and is the only value on a family
+  without levels), and a read with `level=None` where the levels hold different orders raises
+  naming the levels, no longer reporting that of the top privilege level. `None` is the order of
+  "nothing configured" where that is a state of its own (`get_login_order` and
+  `get_command_authorization` return `list[LoginSource] | None`, and the order writes take
+  `None` to return to it; `[]` stays a `ValueError`). Four members are added:
+  `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch: its
+  state where the family holds it; `None`, the write refusing, where the family's cited pages
+  establish that it has none; where they neither show the switch nor establish its absence,
+  both members raise `NotSupportedError`; the three order writes no longer switch it on and are refused per
+  value while it is off), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
+  remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
+  the lines and is refused per value while a line does not use the login order). The login
+  order's server flags and switch are written for the servers it names and taken away from a
+  server it leaves out, and `set_login_order` is refused per value while the server order of a
+  protocol (`AaaClient.set_server_order`) does not hold its servers in the order given. Three
+  types are added in `testprotocols.models.router`, exported from `testprotocols.models`:
+  `RemoteLoginAuth`, the request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`,
+  `AS_HELD`; `LOCAL_ACCOUNTS` a line that itself checks the device's local user table, whatever
+  the login order holds, `LOGIN_ORDER` a line that follows the login order),
+  `RemoteLoginAuthKind`, the result enum (the same four and `UNKNOWN`), and `RemoteLoginLine`
+  (`line`, `auth`), frozen. Design
+  `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11,
+  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #115, #124.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -1426,20 +1889,22 @@ their tags and PR history.
   only where the family's documentation states that start. Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P4; PR #115.
 - **fields** `testprotocols.models:RoutedInterface.secondary_addresses` (`tuple[str, ...] = ()`,
-  after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, after
-  `next_hop`) — the interface's further addresses, each `"address/prefix-length"`, written as
+  after `mtu`), `testprotocols.models:StaticRoute.vrf` and `probe` (`str | None = None`, keyword-only;
+  `vrf` after `interface`, `probe` after `name`) — the interface's further addresses, each
+  `"address/prefix-length"`, written as
   a set and read in no particular order, `ip_address` and `subnet` staying the primary; the
   routing instance a static route is in, in the vocabulary of `RouteEntry.vrf`, `None` the
-  main table (a driver refuses the family's own name or number for it per value), the route
-  identified by its name within that instance and `list_static_routes` listing every
-  instance, `(vrf, name)` unique; and the name
-  of a `ReachabilityProbe` probe the route follows, withdrawn while the probe's verdict is
+  main table (a driver refuses the family's own name or number for it per value), part of the
+  entry's key `(vrf, destination_cidr, gateway, interface)` and `list_static_routes` listing
+  every instance; and the name
+  of a `ReachabilityProbe` probe the route follows, per next hop, withdrawn while the probe's verdict is
   `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
   `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
   write. Migration: a driver that does not yet implement the field refuses a non-default value
   per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #122, #124.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
@@ -1513,12 +1978,15 @@ their tags and PR history.
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
-  it back (`None` when none is configured). `interfaces` are those whose received (ingress)
+  it back (`None` when none is configured). `set_flow_export(None)` also takes away the
+  collector port and source address an earlier write set and returns the device-wide record
+  fields to the device's documented default. `interfaces` are those whose received (ingress)
   traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
   does not hold `KeyError` before any write; a protocol, sampling rate or interface subset the
   family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
   is not a member, and there is no flow-cache read.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13,
+  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #115, #124.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
@@ -1558,17 +2026,21 @@ their tags and PR history.
   (`bool | None`), frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16; PR #115.
 - **capability protocol** `testprotocols.snmp_agent:SnmpAgent` — the device's SNMP communities:
-  `set_communities` replaces the list (`name` required, `ValueError` for `None`; an access
-  level, a source list or a number of communities the family cannot hold refused per value; a
-  rejected step raises naming it, and the driver puts nothing back), `get_communities` reads the
-  access level and sources of each, in no particular order, with `name=None` on every family.
-  The source restriction lives on the community; version 3 users are not members.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+  `set_communities` replaces the list (`name` a `Secret`, `CLEAR` or `DEVICE_STORED` on a write;
+  a request holding an `UNREADABLE` community is malformed, `ValueError`; an access level, a
+  source list or a number of communities the family cannot hold refused per value; a rejected
+  step raises naming it, and the driver puts nothing back), `get_communities` reads each
+  community with its `name` as a `Secret` in the form the family gives it (`CLEAR`,
+  `DEVICE_STORED` or `UNREADABLE`), in no particular order, so that
+  `set_communities(get_communities())` restores the found communities on a family that reads
+  them as `CLEAR` or `DEVICE_STORED`. The source restriction lives on the community; version 3
+  users are not members.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
-  (`name`, `None` on every read and left out of `repr`; `access`; `allowed_sources`, CIDRs,
+  (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
   `()` = any source), frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -1799,9 +2271,39 @@ their tags and PR history.
   tuple and states its failure outcome; the read refuses on a unit where it would leave an
   entry out. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **model** `testprotocols.models:InterfaceService` — `InterfaceService(name: str, enabled:
+  bool, interfaces: tuple[str, ...])`, frozen, no defaults, defined in
+  `testprotocols.models.switch_routing`: a service that holds routed interfaces, as
+  `RoutedInterfaces.list_interface_services` reads it; `name` is the device's own key of the
+  service, `enabled` its administrative state, `interfaces` the routed interfaces it holds as
+  `list_interfaces` names them. Migration: none.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **fields** `testprotocols.models:RedundancyGroup.secondary_virtual_ips`, `priority`,
+  `preempt` — `secondary_virtual_ips: tuple[str, ...]` the group's virtual addresses beyond
+  `virtual_ip` (`()` means the group holds no further address, never "not read"); `priority:
+  int | None` the configured priority number in the family's own scale (`None` none configured,
+  the family's default applies; a number that disagrees with `role` is refused per value);
+  `preempt: bool | None` whether the group is configured to preempt (`None` none configured;
+  a written value always reads back as written). All three are required and keyword-only. A
+  family whose cited pages do not show a field's form parses it from the output its read
+  already fetches (`unverified:`), and where no such output carries it the read raises naming
+  the group and the field, never `None` or `()` for a value not read.
+  Migration: see *Breaking for driver authors*.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **model and enum** `testprotocols.models:NatInterfaceRole`, `NatInterfaceMark`,
+  `OneToOneUplinkState` — defined in `testprotocols.models.router`: `NatInterfaceRole` (`INSIDE`,
+  `OUTSIDE`); two frozen records, `NatInterfaceMark(interface, role)` keyed by the routed
+  interface name and `OneToOneUplinkState(uplink, enabled)` keyed by the uplink name, as
+  `NatRules` reads them.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 #### Changed
 
+- **field** `testprotocols.models:SnmpCommunity.name` — retyped from `str | None` to `Secret`,
+  in the unreleased row for `SnmpCommunity`: the read gives the community string in the form
+  the family holds it, no longer `None` on every family. Text and type only; no released
+  symbol changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.pool_start`, `pool_end`
   (`str | None = None`) — the first and last dynamic address; `None` keeps today's meaning, the
   whole interface subnet minus the reserved ranges, so no caller changes. Every reserved range
@@ -1862,10 +2364,10 @@ their tags and PR history.
 - **docstrings** `testprotocols.aaa_client:AaaClient.add_server` and `update_server` — a family
   whose login accounting is one switch for every server refuses per value an entry without an
   accounting port while it is on, and an entry with one while it is off; the docstrings name
-  the remedy (`OperatorLogin.set_accounting([])` first, or the matching accounting port). Text only; the signatures
-  are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M60; PR #66.
+  the remedy (`OperatorLogin.set_accounting([], level=None)` first, or the matching accounting
+  port). Text only; the signatures are unchanged.
+  design `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M60; Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #124.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route`,
   `remove_static_route` and `list_static_routes` — a family that keeps the overlay's default
   route (`SiteToSiteVpn`) in the static route table leaves it out of the list and reserves its
@@ -1894,16 +2396,21 @@ their tags and PR history.
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
-  reports after the write where devices normalise it (the order of the listed items, a
-  disabled BGP or OSPF process, OSPF area IDs, areas and the chosen router ID, syslog roles, a
-  default MTU, hubs outside the spoke role, a reserved range's comment); a driver reads nothing
-  back. `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
+  reports after the write where devices normalise it (the order of the listed items, OSPF area
+  IDs and areas, syslog roles, a default MTU, a reserved range's comment); a driver reads
+  nothing back. A removed BGP or OSPF process reads `None` and
+  `OspfConfig.router_id` carries the configured router ID only, so neither a disabled process
+  nor the chosen router ID is stated as a normalisation (reversible writes P7); a hub-role
+  device's hubs are read where held and a write carrying hubs under a non-spoke role is
+  accepted or refused per value, so hubs outside the spoke role are no normalisation either
+  (reversible writes P9). `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
   `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the
   bounds lie inside the pool's subnet (*network* when given, otherwise the interface's), a
   bound outside it is `ValueError` before any write (with *network* given, before any I/O),
   `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
   2026-12-01). Text only; the signatures are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M92; PR #66.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7, P9; design
+  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
   "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
@@ -2066,17 +2573,17 @@ their tags and PR history.
   proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision
   (Design delta (2026-12-04) (f)), no proposal item id;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
-- **field** `testprotocols.models:StaticRoute.name` — a free name where the family holds one (a
-  name, description or comment field); a family with no such field accepts only the destination
-  prefix as the name and refuses another name per value, never dropping it; on such a family
-  a second `add_static_route` for the same prefix updates that route in place (the member is
-  keyed by name) (released: such a product carries the name "in their description/comment
-  field or a driver-side mapping").
-  Migration: a driver on a family with no such field accepts the destination prefix as the
-  name and refuses another per value; a driver that dropped the name, or kept it in a mapping
-  of its own, does the same; see *Consumer action*. Text the proposal
+- **field** `testprotocols.models:StaticRoute.name` — a label, not a key, where the family
+  holds one (a name, description or comment field); a family with no such field reads `None` and
+  refuses a non-`None` name per value, never dropping it (released: such a product carries the
+  name "in their description/comment field or a driver-side mapping"; the rule that such a
+  family takes the destination prefix as the name went with one record per next hop).
+  Migration: a driver on a family with no such field reads `None` and refuses another name per
+  value; a driver that dropped the name, or kept it in a mapping of its own, does the same; see
+  *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
-  (2026-12-04) (f)), no proposal item id; PR #113.
+  (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #113, #124.
 - **field** `testprotocols.models:NtpServer.prefer` — a family that cannot mark a preferred
   server refuses `prefer=True` per value, never dropping it (released: no meaning stated).
   Migration: a driver that dropped `prefer=True` refuses it per value; see *Consumer
@@ -2254,9 +2761,54 @@ their tags and PR history.
   mark, is refused per value, naming the rule. Migration: read and write URL rules through
   `ContentFiltering`; give each firewall rule a position the request determines.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+- **behaviour** driver-facing rules — `docs/archetypes/README.md`, "Driver-facing rules", gains
+  three rules, "Undo", "Secrets" and "No side effects" (the section now names fifteen), and
+  question 8 of `docs/proposals/README.md` gains the sentence that a write changes nothing its
+  paired read does not show. "Undo": each thing a capability manages has its own read, write and
+  way to take it away; `set(get())` restores every found state, and a leftover the write put
+  inside its own object is taken away with it. "Secrets": a read returns a secret in the form
+  the device gives it (`CLEAR`, `DEVICE_STORED` or `UNREADABLE`). "No side effects": a write
+  changes only what its own read reports, a setting it depends on is a thing of its own, and a
+  write whose prerequisite is not met is refused before it starts, never by setting the
+  prerequisite. The rules bind every write member of the capabilities the managed router
+  composes; the removal refusal binds only the removals the proposal adds or changes. The
+  section "The reference corpus" states what establishes that a family holds no such switch, for
+  the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
+  `get_zone_firewall_enabled`, `get_dhcp_service_enabled`): only a complete command reference,
+  command tree, or complete reference of the feature's whole configuration tree, of the family's
+  own operating system, that shows none; a procedure, one cited section or
+  the listing of one hierarchy does not, and until one does the read and the write raise
+  `NotSupportedError`. The removal by key of an object whose read fails ("A device can hold such
+  text all the same", "Ambiguous object") is still sent, except where the removal member's
+  docstring states a refusal under "Undo": then nothing is sent while the object holds state no
+  read reports or the read cannot state, the object is neither read nor removed through the
+  contract (there is no way out through the contract; it is put right on the device by other
+  means), and the refusal is per value (`NotSupportedError`), while a write that has to read an
+  object holding such malformed text to keep or change it fails with the no-acknowledgement
+  error; the class of a write that would keep or change an "Ambiguous object" is the one its
+  member's docstring states. Text only; no signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
 
 #### Deprecated
 
+- **parameter** `testprotocols.static_routes:StaticRoutes.remove_static_route(name)` —
+  deprecated, the name form. Replacement: the key form (`destination_cidr`, `gateway`,
+  `interface`, `vrf`); at removal the member takes the key alone, keyword-only
+  (`remove_static_route(*, destination_cidr, gateway, interface, vrf)`), so a positional call
+  fails loudly. During the period a driver warns (`DeprecationWarning`) when `name` is used.
+  Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
+- **field** `testprotocols.models:RoutedInterface.ip_address` (`""`: no primary address) —
+  deprecated. Replacement: `str | None`, `None` no primary address (announced). Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
+- **field** `testprotocols.models:RoutedInterface.subnet` (`""`: no primary address) —
+  deprecated. Replacement: `str | None`, `None` no primary address (announced). Earliest
+  removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #124.
 - **class** `testprotocols.devices.cpe:CpeDevice` (registry key `linux_cpe`) — deprecated, kept
   intact and registered for the period. Replacement:
   `testprotocols.devices.cpe_gateway:CpeGatewayDevice`, registry key `cpe_gateway`. Earliest
@@ -2432,13 +2984,13 @@ their tags and PR history.
   annotations and defaults do not change before it.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
-- **field** `testprotocols.models:OspfConfig.router_id` (`""`: the device chooses or publishes none) —
-  deprecated. Replacement: `str | None`, `None` the device chooses or publishes none
-  (announced); a device that chooses a router ID reports it on a read.
+- **field** `testprotocols.models:OspfConfig.router_id` (`""`: none configured) —
+  deprecated. Replacement: `str | None`, `None` none configured (announced).
   Earliest removal: the first release 6 months after the release that deprecates it; the
   annotations and defaults do not change before it.
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #112.
+  Proposal `docs/proposals/2026-12-02-harmonisation.md` P2,
+  `docs/proposals/2026-12-11-reversible-writes.md` P7;
+  register `packages/testprotocols/DEPRECATIONS.md`; PRs #112, #124.
 - **field** `testprotocols.models:EventLogEntry.hostname` (`""`: the log line carries no host) —
   deprecated. Replacement: `str | None`, `None` the log line carries no host (announced). The
   field reports the host the entry carries; a driver never substitutes the device's own name.
@@ -2695,6 +3247,23 @@ their tags and PR history.
 
 #### Consumer action
 
+- **model and protocol member** `testprotocols.models:StaticRoute`,
+  `testprotocols.static_routes:StaticRoutes.remove_static_route` — build a `StaticRoute` by
+  keyword, naming `gateway` and `interface` (`None` included); read `gateway` where `next_hop`
+  was read; move a route by a removal and an add, not by re-adding its name; remove an entry by
+  its key (`destination_cidr`, `gateway`, `interface`, `vrf`). A consumer that runs with
+  warnings as errors migrates a name-form `remove_static_route` call before it upgrades, or
+  filters this `DeprecationWarning` for the period.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+- **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a
+  caller that passed `""` to leave the address alone now removes it: pass the held address
+  (`set_interface(get_interface(name))` with the changed field) when writing only the state or
+  the MTU; on a family whose routed interfaces sit in a service with its own state, switch the
+  service on first with `set_interface_service_enabled`, as the interface write no longer does.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+- **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
+  the secret, so it no longer equals a hand-built record; compare a read record field by field.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **docstrings** `testprotocols.wifi_mesh:WifiMesh`, `testprotocols.wifi_onboarding:WifiOnboarding` —
   a caller that caught `NotImplementedError` on the members whose docstrings now state the
   documented unsupported case catches the test framework's `NotSupportedError` there, the
@@ -2726,10 +3295,11 @@ their tags and PR history.
   decision (Design delta (2026-12-04) (f)), no proposal item id;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PRs #113, #122.
 - **field** `testprotocols.models:StaticRoute.name` — a caller that must hold across families
-  names a route by its destination prefix, or handles `NotSupportedError` for a free name on a
-  family with no name field.
+  passes `name=None`, or handles `NotSupportedError` for a name on a family with no name field;
+  the name is a label, and an entry is removed by its key.
   Text the proposal `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's
-  decision (Design delta (2026-12-04) (f)), no proposal item id; PR #113.
+  decision (Design delta (2026-12-04) (f)), no proposal item id;
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #113, #124.
 - **field** `testprotocols.models:NtpServer.prefer` — a caller that passes `prefer=True`
   handles `NotSupportedError` on a family that cannot mark a preferred server, where the flag
   was dropped before.
@@ -2874,7 +3444,9 @@ their tags and PR history.
   stated key. A read reports addresses, prefixes and MAC addresses in the standard spelling, so
   a test compares them by value, not as the text it wrote; the read of an object whose held text
   its own write would refuse raises the no-acknowledgement error, and the object can still be
-  removed by its key. no proposal; PR #122.
+  removed by its key, except where the removal's docstring states a refusal under "Undo". no
+  proposal (the exception: Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1); PRs
+  #122, #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — a caller passes the network as a
   prefix (`192.0.2.0/24`, or the network with a dotted mask, `192.0.2.0/255.255.255.0`), where a
   mask alone, a prefix with host bits set or an `ip_address` outside `subnet` raises
@@ -2906,8 +3478,48 @@ their tags and PR history.
   NAT rule with no forwards where it cannot read back, a VLAN something still names, a shared
   access list the family cannot split, a held external port under a new name, and a host name
   where the family takes only an IP address. `list_static_routes` raises where the device holds
-  two routes under one `(vrf, name)`; `StaticRoute.name` reads the destination prefix for a held
-  route whose name field is empty. no proposal; PR #122.
+  two entries of one key; `StaticRoute.name` reads `None` for a held entry whose name field is
+  empty. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+- **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
+  `preempt`) — name the three in every construction (`()` and `None` for a group that holds
+  none); change a group by reading it and writing it back with the changed field
+  (`set_group(replace(group, priority=...))`); compare a read record field by field.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #124.
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
+  `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
+  firewall switch, read `get_zone_firewall_enabled` and switch it on with
+  `set_zone_firewall_enabled(True)` before the zone writes, which no longer do it; where
+  `set_forwarding` refuses `DROP` for a pair the family holds as "no pair", remove the pair with
+  `remove_forwarding`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+- **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `get_dhcp_service_enabled`, `set_dhcp_service_enabled` — on a family that has a DHCP service
+  switch, read `get_dhcp_service_enabled` and switch it on with
+  `set_dhcp_service_enabled(True)` before a server or relay write, which no longer does it; list
+  the gateway as a reserved range where the pool should not lease it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
+  a reader handles `None` (no process held), which no longer reads as a disabled record; remove
+  a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
+  holds it switched off (or is refused where none can be held); read the running OSPF router
+  ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
+  only. On the shared families that cannot hold a switched-off process (`Bgp` on 2 of the 5
+  switch and 4 of the 5 SD-WAN appliance families that compose it, an acceptance only with AS 0
+  counted as a refusal; `Ospf` on 1 of the 7 switch
+  families), `enabled=False` is refused per value: a caller that used it to take a process away
+  passes `None`.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+- **field and member** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
+  device reads its held hubs on the families that hold them, where it read `[]`; a caller that
+  writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
+  family cannot hold are now refused per value rather than dropped.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; PR #124.
+- **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_uplink_enabled`,
+  `set_nat_interface_marks` — on a family with the per-uplink 1:1 switch, a test switches the
+  uplinks on with `set_one_to_one_uplink_enabled` before its 1:1 rules; on a family with NAT
+  interface marks, a test sets them with `set_nat_interface_marks` before its outbound, 1:1,
+  one-to-many and port-forwarding rules.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 
 ### testoperations
 

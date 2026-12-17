@@ -3,7 +3,7 @@
 Defines the abstract contract for controlling a managed device through its
 boot lifecycle — boot detection, factory reset, reboot and finalization — and
 through its software and configuration lifecycle: the firmware upgrade in one
-action, the staged image members (list, stage, activate, roll back) a family
+action, the staged image members (list, stage, remove, activate, roll back) a family
 with more than one image slot publishes, and the export and import of its
 configuration archive. Each lever promises the device's acknowledgement; its
 effect is confirmed by ``wait_for_boot`` and the reads named per member.
@@ -76,6 +76,10 @@ class DeviceLifecycle(Protocol):
         keeps any of the startup or running configuration; boot settings outside them (image
         locations, a boot options file) may stay. *method* is the channel the reset goes
         through, in the implementer's own words (``None``: its default channel).
+
+        The way back is ``import_configuration`` of an archive ``export_configuration`` returned
+        before; what that archive does not hold (keys, logs, other stored data, per family) is
+        not restored.
         """
         ...
 
@@ -103,6 +107,12 @@ class DeviceLifecycle(Protocol):
         the staged members it is ``stage_image``, ``activate_image`` and ``reset`` in that
         order, each step named the same way. A ``checksum_sha256`` on *image* is treated as
         ``stage_image`` treats it.
+
+        The way back, on a family that publishes the staged members, is ``activate_image`` with
+        the previously running image, then ``reset``. On a family that keeps no previous image,
+        it is staging the previous version again (an image the driver staged earlier stays
+        listed and can be activated again by its id). On a family that holds its images in
+        banks, the previous image is in the other bank until the next staging.
         """
         ...
 
@@ -133,10 +143,33 @@ class DeviceLifecycle(Protocol):
         """
         ...
 
+    def remove_image(self, image_id: str) -> None:
+        """Delete the staged image *image_id* from the device's storage; it is then absent from
+        ``list_images``.
+
+        Raises ``KeyError`` where no image of that id is held. The image the device runs and
+        the image set to boot next are refused per value (``NotSupportedError``, naming the
+        image), on every family and before any write: the contract never removes either,
+        whatever the device would allow. A family that holds its images in banks, where staging
+        replaces the image of the other bank, refuses the member (``NotSupportedError``); its
+        docstring states that staging replaces the other bank's image and that getting that
+        image back needs the caller's own copy of it. A family whose cited pages show no
+        removal form refuses the member.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found staged images where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
+        ...
+
     def activate_image(self, image_id: str) -> None:
         """Make the staged image *image_id* the one the device boots next.
 
         Takes effect at the next reset; ``KeyError`` if *image_id* is not staged.
+
+        On a family that saves the running configuration to the startup configuration when it
+        sets the boot image, the member also saves every pending configuration change; the
+        driver states it in a ``lossy:`` line.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found next-boot image where the family commits atomically, otherwise the
@@ -151,6 +184,10 @@ class DeviceLifecycle(Protocol):
         design composing ``DeviceLifecycle`` records for its families (§8 Driver-facing
         neutrality notes): it raises, re-selects the running image, or makes the other held
         image ``next_boot``.
+
+        On a family that saves the running configuration to the startup configuration when it
+        sets the boot image, the member also saves every pending configuration change; the
+        driver states it in a ``lossy:`` line.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found next-boot image where the family commits atomically, otherwise the

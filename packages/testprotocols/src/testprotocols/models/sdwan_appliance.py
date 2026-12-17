@@ -545,6 +545,13 @@ class ShapingRule:
     is the neutral level the family documents for that value, or ``None`` where it documents none:
     a driver never reports a picked neutral level for a device value ("Nothing derived").
 
+    On a family where "no priority" is the device's default scheduling, a write of ``NORMAL``
+    (with *priority_level* ``None``) to a rule that holds a priority removes it, so the rule reads
+    back ``NORMAL``: the two are one device state there. On a family whose rule with a limit holds
+    ``NORMAL`` as a level of its own on its scale, ``NORMAL`` is written as that level, which the
+    driver's docstring states with its source; a family that documents no value for ``NORMAL``
+    where the rule has a limit refuses it per value ("Nothing picked").
+
     A rule the device holds with no priority reads ``ShapingPriority.NORMAL`` with
     *priority_level* ``None``: the device's default scheduling is ``NORMAL`` by definition, not a
     derived value. A write of ``NORMAL`` to such a family or rule sends no priority command. A
@@ -1147,11 +1154,11 @@ class SiteToSiteVpnConfig:
     ``SiteToSiteVpn.set_vpn_config`` writes the fields ``get_vpn_config`` reports
     (``docs/archetypes/README.md``, "Read and write reach").
 
-    ``hubs`` is only meaningful for ``VpnRole.SPOKE`` and is ordered by
-    priority. ``subnets`` lists the local subnets the family can advertise into the overlay,
-    each with whether it is advertised. The read reports every such subnet, advertised or not;
-    the write sets each flag and neither creates nor removes a subnet, an omitted reported
-    subnet and an unreported requested one being refused per value
+    ``hubs`` lists the hubs the device holds entries for, under any role; under
+    ``VpnRole.SPOKE`` it is ordered by priority. ``subnets`` lists the local subnets the family
+    can advertise into the overlay, each with whether it is advertised. The read reports every
+    such subnet, advertised or not; the write sets each flag and neither creates nor removes a
+    subnet, an omitted reported subnet and an unreported requested one being refused per value
     (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
     with ``Bgp.set_bgp_config``).
     """
@@ -1545,28 +1552,53 @@ class UplinkSelectionSettings:
 # --- Static routes ---
 
 
-@dataclass
+@dataclass(kw_only=True)
 class StaticRoute:
-    """A static route, one of the static routes the device holds.
+    """One static route entry: a destination and one next hop.
 
-    Every static route the record describes is listed and managed, whoever created it
-    (``docs/archetypes/README.md``, "Read and write reach").
+    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and
+    one next hop. Every static route the record describes is listed and managed, whoever
+    created it (``docs/archetypes/README.md``, "Read and write reach").
 
-    ``name`` is the per-entry CRUD handle within ``vrf`` (``remove_static_route(name, vrf)``):
-    ``(vrf, name)`` identifies the route, and a route of the same name in another instance is
-    another route. The name is a free name where the family holds one (a name, description or
-    comment field). A family with no such field accepts only the destination prefix as the name
-    and refuses another name per value (``docs/archetypes/README.md``, "Per-value refusal"); a
-    name is never dropped. On such a family a second ``add_static_route`` for the same prefix
-    in the same instance updates that route in place (the member is keyed by name within the
-    instance).
-    Where the family holds such a field and a held route's field is empty, the read reports the
-    route's destination prefix as its name, and a write of that name leaves the field empty: the
-    prefix is never written into the field.
-    ``next_hop`` is a next-hop IP address; interface-bound next hops,
-    metrics/administrative distance, and per-route advertise flags grow on evidence. A held
-    route with several next hops, or with an interface as its next hop, cannot be stated by
-    this record (``StaticRoutes.list_static_routes``).
+    The next hop is an address (``gateway``), an interface (``interface``), or both, the address
+    then reached through that interface. At least one of the two is given: both ``None`` is
+    malformed (``ValueError``) in every family. ``gateway`` is an address of the destination's
+    address family (another family is a ``ValueError``). Both fields are required, with no
+    default: the caller states both parts of the next hop, ``None`` included. The record is
+    keyword-only. ``interface`` is reported wherever the entry holds one, also where the family
+    stores the interface the gateway lies behind. A family whose entry always names an exit
+    interface reads it on every entry and refuses ``interface=None`` per value: the entry could
+    not read back without one.
+
+    *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface)``
+    (``docs/proposals/README.md``, question 12, *Identity*), addresses and prefixes compared by
+    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry
+    per next hop it is that entry's key; on a family that holds one route object with a list of
+    next hops it is the next hop's key within the route. Every next hop the device holds is one
+    record. Where the device holds two entries of one key (a family whose own key is a number it
+    assigns), the read raises naming them ("Ambiguous object"), and a removal by the key removes
+    every one ("Where two or more held objects answer to the key itself"). Nothing else of the
+    entry is a key.
+
+    ``name`` is a label, not a key. ``None`` means the entry holds no name: the family's name,
+    description or comment field is empty, or the family has none. A family with no such field
+    reads ``None`` and refuses a non-``None`` name per value (``docs/archetypes/README.md``,
+    "Per-value refusal"). An empty field reads ``None``, and a write of ``None`` leaves the field
+    empty.
+
+    ``distance`` is the administrative distance configured on the entry, in the family's own scale
+    as its documentation states it (the driver's docstring names the scale and the source). ``None``
+    means none is configured on the entry and the device default applies, or that the family's entry
+    holds no distance; it never means that the value was not read or cannot be stated. It is never
+    scaled to a neutral range. A family whose entry holds no distance reads ``None`` and
+    refuses a non-``None`` one per value. Where a family holds two such settings (a distance and a
+    priority, or a cost and a preference flag), ``distance`` is the one its documentation names the
+    administrative distance; the other is a ``GAPS.md`` entry for that family. Where a family holds
+    a preference per route and one per next hop, both named so by its documentation, ``distance`` is
+    the per-next-hop one, the only one a record per next hop states: the driver never picks between
+    them. On every family of that kind a held per-route preference is an entry the read cannot
+    state, so the read raises naming it (``StaticRoutes.list_static_routes``) and a write onto that
+    route is refused per value; the write never writes one.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name
@@ -1577,7 +1609,8 @@ class StaticRoute:
     A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
     value. A family that numbers its instances reports instance 0 as ``None``.
 
-    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows; ``None`` binds none.
+    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
+    hop follows; ``None`` binds none.
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
@@ -1588,11 +1621,13 @@ class StaticRoute:
     value.
     """
 
-    name: str
     destination_cidr: str
-    next_hop: str
-    vrf: str | None = None
-    probe: str | None = None
+    gateway: str | None  # the next-hop address; None = the entry names none
+    interface: str | None  # the exit interface; None = the entry names none
+    vrf: str | None = None  # the routing instance; None = the main table
+    name: str | None = None  # a label; None = the entry holds none
+    probe: str | None = None  # the ReachabilityProbe probe this next hop follows; None = none
+    distance: int | None = None  # the device's own scale; None = none configured
 
 
 # --- BGP ---
@@ -1648,6 +1683,11 @@ class BgpConfig:
     raise unsupported-capability when it is non-empty. On a plane with no form that
     switches BGP off, ``enabled=False`` is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
+
+    ``enabled=False`` is a process held and switched off, on every family; a device with no
+    BGP process reads ``None`` from ``Bgp.get_bgp_config``, and ``Bgp.set_bgp_config(None)``
+    removes it. The configured BGP router ID is not a field of the record: it is read and
+    written by ``Bgp.get_configured_bgp_router_id`` and ``Bgp.set_configured_bgp_router_id``.
     """
 
     enabled: bool

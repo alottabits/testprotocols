@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from testprotocols.models.networking import Secret
 from testprotocols.models.radius import AaaProtocol, AaaServerConfig
 
 
@@ -27,12 +28,19 @@ class AaaClient(Protocol):
         self,
         name: str,
         address: str,
-        secret: str,
+        secret: str | Secret,
         port: int | None = None,
         acct_port: int | None = None,
         protocol: AaaProtocol = AaaProtocol.RADIUS,
     ) -> None:
         """Register an AAA server under *name*.
+
+        *secret* is a plain ``str``, the clear secret, or a ``Secret``: ``CLEAR`` is written as
+        the secret, ``DEVICE_STORED`` in the family's input form for stored text (a family with
+        none refuses it per value, ``NotSupportedError``), and ``UNREADABLE`` is malformed
+        (``ValueError``). A server removed by a test is put back with
+        ``add_server(..., secret=found.secret)`` where the read gave ``CLEAR`` or
+        ``DEVICE_STORED``; where it gave ``UNREADABLE``, the caller supplies the secret.
 
         *port* is the authentication port; ``None`` means *protocol*'s default
         (``AaaProtocol.default_port``), and reads return the resolved port.
@@ -52,8 +60,9 @@ class AaaClient(Protocol):
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
-        turns it off) or give the accounting port that matches it.
+        with one while it is off; set the switch first
+        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
+        that matches it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found registered servers where the family commits atomically, otherwise the
@@ -66,7 +75,7 @@ class AaaClient(Protocol):
         name: str,
         *,
         address: str | None = None,
-        secret: str | None = None,
+        secret: str | Secret | None = None,
         port: int | None = None,
         acct_port: int | None = None,
         protocol: AaaProtocol | None = None,
@@ -74,6 +83,7 @@ class AaaClient(Protocol):
         """Update one or more fields of an already-registered server.
 
         Only fields passed (non-None) are changed, except the ports on a protocol change.
+        *secret* is as in ``add_server``.
         Raises KeyError if *name* is not registered.
         *address* is as in ``add_server``.
 
@@ -89,8 +99,9 @@ class AaaClient(Protocol):
 
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first (``OperatorLogin.set_accounting([])``
-        turns it off) or give the accounting port that matches it.
+        with one while it is off; set the switch first
+        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
+        that matches it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server *name* where the family commits atomically, otherwise the steps
@@ -102,17 +113,68 @@ class AaaClient(Protocol):
         ...
 
     def remove_server(self, name: str) -> None:
-        """Unregister the server identified by *name*. Raises KeyError if absent."""
+        """Unregister the server identified by *name*. Raises KeyError if absent.
+
+        On a family where this also removes the accounting destination held at the server's
+        address, which ``OperatorLogin.get_accounting`` reports, the driver states it; the
+        removal is not changed by this contract.
+        """
         ...
 
     def list_servers(self) -> list[AaaServerConfig]:
-        """Return all registered servers (without secrets)."""
+        """Return all registered servers, each with its ``secret`` as the family gives it."""
         ...
 
     def get_server(self, name: str) -> AaaServerConfig:
-        """Return the registered server identified by *name* (without secret).
+        """Return the registered server identified by *name*, with its ``secret`` as the
+        family gives it.
 
         Raises KeyError if *name* is not registered.
+        """
+        ...
+
+    def get_server_order(self, protocol: AaaProtocol) -> list[str] | None:
+        """Return the names of the held servers of *protocol*, as ``list_servers`` reports them,
+        in the order in which the device tries them, where the family holds one order for this
+        protocol.
+
+        ``[]`` where the family holds such an order and no server of this protocol is held;
+        ``None`` where the family holds servers of this protocol but no order of its own across
+        them (each service names its servers in an order of its own, as ``OperatorLogin`` does).
+        A family that cannot answer for this protocol refuses the read (``NotSupportedError``):
+        it has no client for the protocol, or its cited pages do not show whether such an order
+        exists; the message says which. It never reads ``None`` or ``[]`` for either. A family
+        whose one list serves every service and holds one protocol only answers that protocol
+        with its list and refuses the other. A held list of one protocol that the record cannot
+        state makes that protocol's read raise, naming it; the other protocol's read and write
+        are unaffected. Where ``OperatorLogin.get_login_order`` reports its servers of this protocol
+        in this order, the two read one device list.
+        """
+        ...
+
+    def set_server_order(self, protocol: AaaProtocol, names: list[str]) -> None:
+        """Write the order in which the device tries its held servers of *protocol*.
+
+        *names* holds every held server of *protocol* once: a held server of it left out is
+        refused per value (``NotSupportedError``, naming it), so an omission never carries a
+        meaning; a name given twice is malformed (``ValueError``); a name the device does not hold
+        raises ``KeyError`` from the driver's own read, before any write; a name held as a server
+        of the other protocol is held but is not in this order, and is refused per value
+        (``NotSupportedError``, naming it), before any write. The way to take a change away is the
+        found order written back. A family that cannot answer for this protocol refuses the write
+        (``NotSupportedError``), as ``get_server_order`` states, the message saying which reason;
+        the write is sent where the cited pages show its form, otherwise refused per value. On a
+        family where ``OperatorLogin.get_login_order`` reports its servers of this protocol in
+        this order, ``set_server_order`` is refused per value while the held login order names
+        servers of this protocol whose order the write would change, naming
+        ``OperatorLogin.set_login_order``, and ``OperatorLogin.set_login_order`` is refused while
+        the server order of this protocol does not hold its servers in the order given. A test
+        that changes both first writes a login order without those servers, then the server
+        order, then the login order.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found server order of *protocol* where the family commits atomically,
+        otherwise the steps applied before the rejection.
         """
         ...
 

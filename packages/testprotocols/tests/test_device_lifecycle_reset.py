@@ -44,6 +44,8 @@ class _Lifecycle:
 
     def rollback_image(self) -> None: ...
 
+    def remove_image(self, image_id: str) -> None: ...
+
     def export_configuration(self) -> bytes:
         return b""
 

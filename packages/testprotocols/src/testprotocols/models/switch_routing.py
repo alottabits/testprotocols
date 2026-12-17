@@ -78,17 +78,24 @@ class RoutedInterface:
     (``255.255.255.0``), a prefix with host bits set, and an ``ip_address`` that does not
     lie in ``subnet`` are caller errors in every family (``ValueError`` before any device
     I/O). A family or interface kind that holds only IPv4 here refuses an IPv6 ``subnet``
-    per value. Reuses the
-    appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record carries only the
-    L3 addressing identity, the administrative state and the MTU.
+    per value. Reuses the appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record
+    carries only the L3 addressing identity, the administrative state and the MTU.
+
+    ``""`` with ``subnet=""`` means the interface holds no primary address, on a read and on a
+    write alike (``RoutedInterfaces.set_interface``). Announced: both fields become
+    ``str | None``, ``None`` no primary address, on the deprecation path of the other
+    empty-string fields; ``""`` means none until then.
 
     ``enabled`` is the interface's administrative state. ``set_interface`` writes it
     where the interface carries its own administrative leaf (every router interface; an
     SVI on a CLI-managed switch). Where the interface's administrative state is its
     port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch),
     ``set_interface`` refuses per value an ``enabled`` that differs from what the device
-    holds, and ``SwitchPorts.set_port`` is the lever. ``mtu`` is the configured IP MTU
-    in bytes, ``None`` when the device default applies. See SPLITS.md.
+    holds, and ``SwitchPorts.set_port`` is the lever. On a family whose routed interfaces
+    sit in a service with an administrative state of its own, ``enabled`` is the interface's
+    own state only, and the service's is ``RoutedInterfaces.list_interface_services``.
+    ``mtu`` is the configured IP MTU in bytes, ``None`` when the device default applies.
+    See SPLITS.md.
 
     ``secondary_addresses`` are the interface's further addresses, each
     ``"address/prefix-length"``; ``ip_address`` and ``subnet`` stay the primary. A write
@@ -108,22 +115,38 @@ class RoutedInterface:
     secondary_addresses: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class InterfaceService:
+    """A service that holds routed interfaces, as RoutedInterfaces reads it.
+
+    ``name`` is the device's own key of the service. ``enabled`` is its administrative state,
+    which the interfaces it holds share. ``interfaces`` are the routed interfaces it holds, as
+    ``RoutedInterfaces.list_interfaces`` names them.
+    """
+
+    name: str
+    enabled: bool
+    interfaces: tuple[str, ...]
+
+
 @dataclass
 class InterfaceDhcpConfig:
     """Per-interface DHCP server/relay config (reuses appliance DHCP sub-models).
 
     ``reserved_ranges`` are :class:`ReservedRange` records excluded from the
-    dynamic pool, each carrying its optional label. ``pool_start`` and
-    ``pool_end`` are the first and last dynamic address; ``None`` means the
-    whole pool subnet (*network* when given, otherwise the interface's)
-    minus the reserved ranges. Both bounds lie inside that subnet: a bound
-    outside it is invalid input, ``ValueError`` before any write (with
-    *network* given, before any I/O). Every reserved range must lie inside
-    the bounds: a configuration whose range lies wholly or partly outside
-    them is rejected by the driver before any write (with ``None`` bounds
-    nothing is outside). A family with no pool-bounds setting
-    raises ``NotSupportedError`` before any write when either bound is not
-    ``None``; it never ignores a bound.
+    dynamic pool, each carrying its optional label. A range the device holds that excludes
+    addresses of the interface's pool is reported in ``reserved_ranges`` wherever the family
+    keeps it (in the pool, or as a global excluded range inside the pool's subnet); it is
+    written only when the caller lists it, and removed by a write that leaves it out or by
+    ``DhcpMode.DISABLED``. ``pool_start`` and ``pool_end`` are the first and last dynamic
+    address; ``None`` means the whole pool subnet (*network* when given, otherwise the
+    interface's) minus the reserved ranges. Both bounds lie inside that subnet: a bound outside
+    it is invalid input, ``ValueError`` before any write (with *network* given, before any
+    I/O). Every reserved range must lie inside the bounds: a configuration whose range lies
+    wholly or partly outside them is rejected by the driver before any write (with ``None``
+    bounds nothing is outside). A family with no pool-bounds setting raises
+    ``NotSupportedError`` before any write when either bound is not ``None``; it never ignores
+    a bound.
 
     In server mode *network* (a CIDR) is the pool's subnet and *gateway* the default
     gateway the server hands out; they are ``None`` in the other modes. When both are given
@@ -176,10 +199,21 @@ class OspfConfig:
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
+    ``enabled=False`` is a process held and switched off; a device with no OSPF process reads
+    ``None`` from ``Ospf.get_ospf_config``, and ``Ospf.set_ospf_config(None)`` removes it.
+
+    *router_id* is the configured router ID only, on every family: ``""`` where none is
+    configured. A driver never reports the ID the device chose in it; the ID the process runs
+    with is read through ``Ospf.get_ospf_router_id``. The configured router ID is the setting
+    of the OSPF context: on a family whose OSPF instance falls back to a device-wide router ID,
+    the field reports the instance's own setting only, and the device-wide one is read through
+    ``get_device_router_id`` (``Bgp``), so ``set(get())`` on an instance that holds none writes
+    none. On a family that holds the router ID in neither protocol's context, the field reports
+    the device-wide setting, the only one there is.
+
     Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
-    with ``None`` meaning the device chooses or publishes none. Until then ``""`` means
-    that; a device that chooses a router ID reports it on a read. Removal not before the
-    first release 6 months after the release that deprecates it.
+    with ``None`` meaning none configured. Until then ``""`` means that. Removal not before
+    the first release 6 months after the release that deprecates it.
     """
 
     enabled: bool
@@ -248,12 +282,67 @@ class RedundancyGroup:
     ``None`` writes a group holding none where the family can hold one, and is refused per
     value elsewhere. Removal not before the first release 6 months after the release that
     deprecates it.
+
+    *secondary_virtual_ips* are the group's virtual addresses beyond *virtual_ip*, which stays
+    the primary one where the family names one; the read reports them in no particular order.
+    A write replaces the set. A family whose group holds one virtual address reads ``()`` and
+    refuses a non-empty set per value. ``()`` means the group holds no further address, never
+    "not read" (a family whose cited pages do not show the form: below).
+
+    *priority* is the group's configured priority number in the family's own scale, as the
+    driver's docstring states it with its source. On a read, ``None`` means no priority is
+    configured on the group, and the family's default applies. On a family that has no priority
+    setting, nothing is configured because nothing can be, so its ``None`` states the same
+    thing. On a write:
+
+    - a number is written as given. It agrees with *role* on the family's scale (above the
+      family's default for ``PRIMARY``, at or below it for ``SPARE``), or is refused per value
+      (``NotSupportedError``, naming the number and the role): the role is read from the number
+      on every family, so a disagreeing pair could not read back. A family with no priority
+      setting refuses a number per value;
+    - ``None`` asks for no number of the caller's. Where the family's default agrees with
+      *role*, the group then holds no number (a held one is removed), so a found group with
+      none reads back with none. Where it does not (``PRIMARY`` over a default that reads
+      ``SPARE``), the driver keeps a held number that agrees with the role and otherwise writes
+      the number it maps the role to, which its docstring states: the read then reports that
+      number, a normalisation the member states, and the released behaviour of a write that
+      gives only a role.
+
+    So ``set(get())`` is exact, and a test that needs a given number passes it.
+
+    *preempt* is whether the group is configured to preempt a lower-priority active member. On
+    a read, ``None`` means no preemption is configured on the group, and the family's default
+    applies, which the driver's docstring states with its source; on a family that has no
+    preemption setting, its ``None`` states the same thing. ``None`` means the same for
+    ``priority`` and ``preempt``. On a write, a value is written as given; ``None`` removes a
+    configured value, so that the family's default applies, where the cited pages show the
+    removal form (otherwise a ``None`` over a configured value is refused per value). A family
+    that cannot configure a value equal to its default (on such a family that value is only
+    ever the absence of the setting, as off is where no preempt line is held) refuses that
+    value per value, naming ``None`` as the way to ask for the default: a written value always
+    reads back as written. A family with no preemption setting refuses a value per value.
+
+    A family whose cited pages do not show a new field's form (a further virtual address, a
+    priority, a preemption setting): no released read newly raises for it, save in the one case
+    below, and it does not report ``None`` or ``()`` for a value it does not read. Its driver
+    parses the value from the output its read already fetches and reports it, with an
+    ``unverified:`` mark on the driver's line where no cited page shows the field. Where no
+    output the read fetches carries the value, the read raises the no-acknowledgement error
+    naming the group and the field. Its write refuses a value per value until the page shows
+    the form.
+
+    The three fields after *interface* are required and keyword-only, with no default: a
+    construction that does not name them raises ``TypeError``. A test changes a group by reading
+    it and writing it back with the changed field.
     """
 
     group_id: int
     virtual_ip: str
     role: RedundancyRole
     interface: str
+    secondary_virtual_ips: tuple[str, ...] = field(kw_only=True)  # further addresses; () = none
+    priority: int | None = field(kw_only=True)  # configured number, family's scale; None = none
+    preempt: bool | None = field(kw_only=True)  # configured preemption; None = none configured
 
 
 class RedundancyState(StrEnum):
@@ -279,6 +368,9 @@ class RedundancyGroupStatus:
     configured side. *active_address* is the interface address of the member that is active
     now: this member's own when it is the active one, ``None`` where the family does not
     print it.
+
+    The priority and preemption in use are not read here: the configured ones are
+    ``RedundancyGroup.priority`` and ``RedundancyGroup.preempt``.
     """
 
     state: RedundancyState

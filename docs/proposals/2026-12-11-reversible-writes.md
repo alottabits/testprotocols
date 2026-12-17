@@ -3971,3 +3971,463 @@ No finding.
 - N1: the header still reads `Round | 2`. This revision answers the round-2 review, so this is round 3. Setting the field to 3 keeps the record exact.
 - N2: the PR body says "3 new enums, 4 defaulted fields". The document now has four enums (`:2955`, with `RemoteLoginAuthKind`), three required keyword-only fields and one defaulted field. The PR body is not the record, so this only misleads a reader of the PR page.
 - N3 (P8): the "Choices made by the author" bullet "The login-order read without a level raises naming the levels where they differ" (`:3122`) predates round-2 C7. `get_login_order` takes no level, and `level` now has no default. The raise belongs to `get_command_authorization(level=None)` and `get_accounting(level=None)` (`:1611`–`:1613`). Rewording the bullet would match the item.
+
+## Review response (testprotocols review team, 2026-12-11)
+
+Status refresh after the final round (round 3, the last the cap allows). This is not a further round. Scope: the answers to the round-3 conditions, the Outcome, and the item text revised to meet them. The round-3 notes are not conditions and are not re-checked.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Carried from round 3. C1 binds the `feat!:` PR. |
+| P2 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P3 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P4 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P5 | accept with conditions | yes | Round-3 C2 met: the read raises where more than one held profile holds the zone pairs, so a found `True` can be written back. C1 only. |
+| P6 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P7 | accept with conditions | yes | Carried from round 3. The grading of the shared families stays a precondition of the `feat!:` PR. C1 only. |
+| P8 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P9 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P10 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P11 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P12 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P14 | accept with conditions | yes | Carried from round 3. C1 only. |
+| P13 | accept with conditions | yes | Carried from round 3. C1 only. |
+
+### Final-round conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 (P1–P14) | carried: it binds the `feat!:` PR, and the document says so | `pr-head/docs/proposals/2026-12-11-reversible-writes.md:2803`–`:2809`, `:2810`–`:2843`, `:3293`, Outcome `:3307`–`:3320` |
+| C2 (P5) | met | `:1063`–`:1065` (the read raises naming the profiles "whatever is activated", and reports `True` only where exactly one held profile holds the zone pairs); *Affected* `:1112`–`:1115`; "Choices made by the author" `:3116`–`:3122`; response table `:3294` |
+| C3 (P1–P14) | met | Outcome `:3300`–`:3320`: each of the 14 items is `accepted with conditions`, dated 2026-12-11, and the binding column keeps C1 for every row and adds round-3 C2 for P5. The header Status (`:8`) and the PR body agree. |
+
+### What changed since the final-round review
+
+- **Scope of the revision.** Lines before P5's *The switch per address family* paragraph keep the line numbers the round-3 review cited (for example `:1060` and `:382`). Every later reference moves by a uniform +4 or +5 lines (`:2727`→`:2731`, `:2816`→`:2820`, `:3122`→`:3127`). That shift is exactly the added P5 sentences and the reworded "Choices" bullet. So the revision touches only the text that the round-3 conditions and notes asked for.
+- **No new design.** P5's change narrows when `get_zone_firewall_enabled` reports a value on the one family with the profile switch. It adds a per-value raise ("Ambiguous object") that round-3 C2 asked for word for word. The revision adds no member, changes no signature, and adds no placement. The placement table (`:2820`–`:2843`) still has 27 new members: 7 core and 20 documented per-method unsupported cases. The `GAPS.md` bullet for P5 (`:2755`–`:2758`) already covered "more than one" held profile and needs no change.
+- **Outcome against the final-round table.** All 14 items, in the document's order (P14 before P13), carry the round-3 decision `accept with conditions`. None is upgraded.
+- **Neutrality.** The revised lines (`:1063`–`:1065`, `:1112`–`:1115`, `:3116`–`:3122`, `:3285`–`:3320`) name families by count only. Vendor names stay inside the Neutrality evidence blocks.
+- **Round-3 notes.** N1 (the header reads round 3, `:7`), N2 (the PR body counts four enums, three required keyword-only fields and one defaulted field) and N3 (the bullet now names `get_command_authorization(level=None)` and `get_accounting(level=None)`, `:3127`–`:3129`) are answered. Notes bind nothing.
+
+### Conditions
+
+- C1 [was C1] (P1–P14): carried. It can only be met by the `feat!:` PR, as the document states (`:2803`–`:2843`):
+  - update the "12. Landing manifest" rows of `docs/architecture/managed-router-protocol-design.md` with exactly the placements of the table at `:2820`;
+  - record every documented per-method unsupported case in `GAPS.md`, on each family that refuses it;
+  - before that PR merges, every router reference driver implements or refuses each new and changed member with its source, and the switch, appliance and CPE gateway drivers do the same for the shared members;
+  - those implementations have the plugin driver shape and acknowledge every call. They check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write (`docs/archetypes/README.md`, "The reference corpus");
+  - the departures and the `SecretForm` exception are recorded in `precise-types-design.md`, and the shared switch and appliance families are graded before that PR is reviewed (`:2795`–`:2802`), as the Outcome rows state.
+
+### Notes
+
+- N1 (P5): on the profile family, a device where more than one held profile holds the zone pairs now reads as "Ambiguous object". Even so, `set_zone_firewall_enabled(False)` is still accepted there (`:1066`), and `True` is then refused. The test was told, because the read raised before the write, so this does not break the rule that a reported value can be written back. It does leave a write whose prior state the contract cannot report. A later revision could refuse `False` per value where the read raises, naming the profiles (the second option of round-2 C2). This binds nothing.
+
+---
+
+## Record — shared families graded for `enabled=False` (2026-12-12)
+
+The precondition of the `feat!:` PR ("Release and migration", *Precondition of the `feat!:` PR*,
+the maintainer's decision of 2026-12-11): the 10 switch and appliance families that compose `Bgp`
+(5 switch, 5 appliance) and the 7 switch families that compose `Ospf` were graded on what
+`enabled=False` does today on each, whether an off form is on a page of the family's own
+operating system, and what the removal (`None`) sends and whether that form is on such a page.
+The drivers were read as claims and the decision follows the documentation where the two differ.
+Families are named here by count only. Recorded on 2026-12-12, after the maintainer's rulings of
+that date (below), and before the `feat!:` PR is reviewed; the dated deltas of
+`docs/architecture/bgp-protocol-design.md` and `docs/architecture/l3-switch-protocol-design.md`
+(2026-12-13) restate it per archetype.
+
+### Per-set summary
+
+| set | families | hold an off state | refuse `enabled=False` (of which accepted only with AS 0) | remove on `None` by today's form | by a newly cited form | by the never-configured state | refuse `None` | refuse the capability whole |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| switch `Bgp` | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 | 0 |
+| appliance `Bgp` | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 | 0 |
+| switch `Ospf` | 7 | 5 | 1 (0) | 1 | 3 | 1 | 1 | 1 |
+
+What each decision rests on, one value per cell: the family's page re-read and agreeing with the
+driver's present form; re-read and disagreeing, the decision following the page; the driver's
+citation only; no source named; or an absence established over the family's full reference.
+
+| set | re-read, agrees | re-read, disagrees | driver's citation only | no source named | absence established |
+| --- | --- | --- | --- | --- | --- |
+| switch `Bgp` (5) | 4 | 1 | 0 | 0 | 0 |
+| appliance `Bgp` (5) | 2 | 2 | 0 | 0 | 1 |
+| switch `Ospf` (7) | 4 | 1 | 0 | 0 | 2 |
+
+- 9 cells hold an off state: 3 on a mode-level shutdown statement of a command line (in 2 of
+  them the driver removes the process on `enabled=False` today, so the write changes), 2 on a
+  flag of the instance object of a REST interface, 2 on an enabled flag of an object that always
+  exists, and 2 on a protocol-level disable statement (where the read also recognises a generic
+  deactivation of the protocol). All 9 carry a device check: the page does not print how the read
+  shows the off state, or does not say that the configuration is kept, or is of another release
+  or platform of the family's operating system (5 of the 9).
+- 7 cells refuse `enabled=False`: 2 accept it only with AS 0, the documented disabling value, so
+  the device holds a switched-off process only without its AS (counted as refusals); 4 because
+  the family's reference shows no process switch, over full command chapters, a full schema or a
+  full field list (one of them on another release); 1 because the page names the field but not
+  its effect, and the driver's write may not apply.
+- Of the 6 removals by a newly cited form, 2 replace the form the driver sends on `enabled=False`
+  today (in 1 the page's form differs literally), 2 are forms the driver sends today only on a
+  protocol-version change, and 2 are forms the driver never sends, 1 of them offered only together
+  with a reverse path (the object's creation and its association) that is not built today. The 3
+  removals by today's form rest wholly on a re-read page.
+- The 4 removals by the never-configured state write an object that always exists back to that
+  state, by the maintainer's rulings; in all 4, emptying a list or table through the interface is
+  printed on no page (a device check). Each is refused per value, naming the field or table, while
+  a field outside the record is held at a value other than its documented default or a table
+  outside the record holds an entry; only scalars with no documented default are listed as lossy.
+  In 1 of the 4 the removal never writes a field the device shares beyond the managed object, and
+  the `None` read ignores that field.
+- The 3 refusals of `None` sit on 3 families, none in two sets: 2 because the never-configured
+  state of an object that always exists is on no page (the read never returns `None`, a stated gap
+  of the family), and 1 because no operation removes the section and the pages describe an omitted
+  part as following an inherited profile. None of the 3 families can switch the process off or
+  remove it: each also refuses `enabled=False`.
+- A write that changes the AS of a held process is refused per value in 2 appliance `Bgp` cells,
+  neither changing a count above: in 1 the page states that the AS is shared beyond the managed
+  object and that changing it disrupts other devices and tunnels; in 1 the documentation prints a
+  remove-then-configure procedure for an AS change in another configuration workflow of the same
+  product, applied to the driver's object under the maintainer's principle below (ruling 11),
+  and a device check may relax it.
+- 13 differences between a driver and the current documentation stand, each fixed by the driver
+  task that owns the family.
+
+### The maintainer's rulings of 2026-12-12, as rules
+
+Given on the grading, they bind every `Bgp` and `Ospf` cell whose object cannot be created or
+deleted (an object that always exists, with only a read and a write), and the drivers that
+implement them.
+
+- **Ruling 1.** Where the disabling value of an always-present object is its documented default, its
+  never-configured state is the `None` state: the read returns `None` exactly for it, and
+  `set(None)` writes it.
+- **Ruling 2.** For an always-present object in general: (1) where the never-configured state is on a
+  page, it is the `None` state, and parts of the write no page shows (emptying a table) are sent
+  with a device check; (2) where it is on no page, there is no guess: `set(None)` is refused per
+  value, the read never returns `None`, and the family's docstring states the gap, naming the
+  page or device check that closes it.
+- **Ruling 3.** Where the only off state carries AS 0, a record with AS 0 and held neighbour or network
+  tables reads as a disabled record, never `None`; `enabled=False` is accepted with AS 0 (so a
+  read value can be written back) and refused per value with any other AS.
+- **Ruling 4.** Where a family has two documented markers for a switched-off protocol (a disable
+  statement and a generic deactivation), the write uses the one its pages show for that protocol,
+  and the read recognises both on every protocol; the configuration read keeps the lines that
+  carry them.
+- **Ruling 5.** Where a routing object takes effect only through its association with a service
+  context, the read reports that association (a detached object is not reported as running);
+  `enabled=False` stays refused until a page or device check shows what detaching does; `None`
+  (the association removed, then the object) is offered only together with the reverse path, the
+  object's creation and its association.
+- **Ruling 6.** An `enabled=False` write on an always-present object sends the held record fields with
+  the flag, so it does not depend on the interface keeping fields it is not sent; a device check
+  confirms they are still held.
+- **Ruling 7.** Where the never-configured state is only an inference (no empty configuration printed,
+  table emptiness inferred from entry keys, a required field with no default), ruling 2(2) applies, not
+  ruling 2(1).
+- **Ruling 8.** The removal is refused per value while the process holds a setting no read reports,
+  naming it (P7): the read returns `None` only when the record's fields are empty and no field
+  outside the record is held at a value other than its documented default; `set(None)` is refused
+  per value naming such a field; a field whose default is on no page cannot be judged and is listed
+  in the family's `lossy:` note; the BGP router ID is read and written by its own members and is
+  not such a field. No record changes; timers and authentication stay candidates for a later cycle.
+- **Ruling 9.** A table of the object that the record does not carry blocks `None` whenever it holds any
+  entry: the read returns a record and `set(None)` is refused per value naming the table; "no
+  entry" is checked directly, with no documented default needed; only scalar fields without a
+  documented default stay `lossy:`. An interface placed in an area is a record field and blocks
+  `None` too.
+- **Ruling 10.** A setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is never written by this capability: `set(None)` leaves it, the `None`
+  read ignores it, a write whose value differs from the held one is refused per value naming the
+  effect, a write whose value equals it is sent without it, and the driver's docstring states that
+  the capability reads the setting and does not change it.
+- **Ruling 11.** A principle: the reference drivers were written from a reading of the documentation
+  then at hand; where the current documentation counters that reading, the driver is aligned with
+  the current documentation, the difference recorded and what the page does not settle left as a
+  device check.
+- With them, a rule accepted the same day: `set(get())` over a held state equal to the request
+  compares first and sends nothing, also on a family that refuses the value per value.
+
+## Record — the reference corpus against the proposal (2026-12-14)
+
+Recorded before the `feat!:` PR is reviewed, under condition C1 ("before that PR merges, every
+router reference driver implements or refuses each new and changed member with its source"), and
+with the maintainer's decisions of 2026-12-14. The accepted items above stand as written; this
+record states where the drivers, as built, count differently from them and what the maintainer
+decided on what the drivers found. Families are named by count only.
+
+### Counts as built, against the placement table
+
+A member counts on a family where the family implements it on a setting the device holds
+("Release and migration", *Placement against the core threshold*). Members whose count differs
+from the table:
+
+| Member | Item | Table | As built | Placement |
+| --- | --- | --- | --- | --- |
+| `list_interface_services`, `set_interface_service_enabled` | P3 | 1 of 8; 0 of 3 | 2 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+| `get_zone_firewall_enabled`, `set_zone_firewall_enabled` | P5 | 1 of 8; 1 of 3 | 2 of 8; 2 of 3 | unchanged (documented per-method unsupported case) |
+| `get_bgp_router_id` | P7 | 5 of 8; 3 of 3 | 7 of 8; 3 of 3 | unchanged (core) |
+| `get_ospf_router_id` | P7 | 5 of 8; 3 of 3 | 8 of 8; 3 of 3 (on 1 the running ID of an OSPFv3 process refused per value until a page shows its output) | unchanged (core) |
+| `get_remote_login_auth`, `set_remote_login_auth` | P8 | 1 of 8; 0 of 3 | 3 of 8; 2 of 3 | unchanged (documented per-method unsupported case) |
+| `get_server_order`, `set_server_order` | P10 | 1 of 8; 0 of 3 | 4 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+| `get_one_to_one_uplink_states`, `set_one_to_one_uplink_enabled` | P14 | 1 of 8; 0 of 3 | 2 of 8; 1 of 3 | unchanged (documented per-method unsupported case) |
+
+Every other row of the table counts as built. No member crosses the core threshold in either
+direction, so every placement stands; the manifest rows carry the counts as built
+(`docs/architecture/managed-router-protocol-design.md`, §12, the paragraph of 2026-12-14).
+
+- **P10, the server order.** The order is held on 4 of 8 router families: on 3 one order per
+  protocol, on 1 a single list for the one protocol it holds; the found order is accepted and
+  any other refused per value where no reorder form is cited. By the maintainer's decision of
+  2026-12-14 the pair takes a per-protocol form before 0.14.0; that signature, its docstrings
+  and this item's amended text follow in a change of their own, and this record changes no
+  signature. The switch family that holds an order per profile keeps refusing the pair, a
+  `GAPS.md` entry, not settled.
+- **P10, the secrets.** One counting rule for both secrets: a family is counted by the form its
+  read gives for a secret the device prints in its stored form, and as `CLEAR` only where the
+  device prints the secret itself. The AAA secret reads `DEVICE_STORED` on 4 of 8 router
+  families, `CLEAR` on 2 and `UNREADABLE` on 2 (*Affected* counted 4, 3 and 1); the SNMP
+  community `CLEAR` on 5, `DEVICE_STORED` on 2 and `UNREADABLE` on 1, as *Affected* states. On
+  the switch families the set is every family that implements the AAA server read: 11 of the
+  14 switch reference families (*Affected* counted 9). On all 11 a key the device prints in a
+  stored form, or does not print, reads `UNREADABLE`, and none reads `DEVICE_STORED`; a key
+  held in clear reads `CLEAR` on 5 of them (on 2 under a cited source, on 3 `unverified:`). On
+  the same 11 the server order: none returns an order, 2 read `None` (no device-wide order),
+  and 9 refuse the pair until it is established whether they hold one.
+- **P13, the unbind.** The device check made before the `feat!:` PR found the unbind cited on
+  the 5 list families it covered: on 3 a form that names the list, on 2 a form that names the
+  slot only, which the driver sends; with the 1 cited before, `set_bound_list(…, None)` is
+  sent on all 6 list families and refused on none.
+- **P3, P6 and P7 on the shared families.** `enabled=False` is refused as the grading of
+  2026-12-12 records (the record above): on 2 of 5 switch `Bgp` families, 4 of 5 appliance `Bgp`
+  families and 1 of 7 switch `Ospf` families, an acceptance only with AS 0 counted as a refusal
+  (a further switch family refuses `Ospf` whole); on the appliance family whose BGP object takes
+  effect only through its association with a service context it stays refused, by Ruling 5. The
+  configured BGP router ID pair is implemented on the 5 switch `Bgp` families and, on the
+  5 appliance families, the read on 4 of 5, the write on 3 of 5, the pair refused on 1
+  (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
+  switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
+  the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
+  pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads
+  `None` on 2 switch families, whose cited pages establish that they hold no such service.
+- **Device checks.** The three made before the `feat!:` PR have their outcomes: P8 (device
+  check 8), "nothing configured" is not a login-order state of its own on that family, whose
+  read reports the methods the device applies, so a write of `None` stays refused per value
+  there, by design; P10 (device check 10), both switch families read `UNREADABLE` (on 1 the
+  secret is write-only; on the other for a stored key, a key held in clear reading `CLEAR`);
+  P13 (device check 13), as above. Over all 14 checks, the reference drivers record 228 rows on
+  32 families: 74 answered yes, 28 answered no and 126 open, each open row with the behaviour
+  its driver states until the check is made.
+
+### The maintainer's decisions of 2026-12-14
+
+1. **`LOCAL_ACCOUNTS`** is a member of `RemoteLoginAuth` and `RemoteLoginAuthKind` (P8), with
+   one meaning: the line itself checks the device's local user table, whatever the login order
+   holds; `LOGIN_ORDER` is the line following the device's login order, which may itself name
+   the local accounts. A family whose lines have no such mode refuses the value per value.
+2. **A switch read's `None`.** `get_zone_firewall_enabled` (P5) and `get_dhcp_service_enabled`
+   (P6) have three cases: where the family holds the switch, the read returns its state; where
+   the family's cited pages establish that it has no such switch, the read returns `None` and the
+   write refuses; where the cited pages neither show the switch nor establish its absence, both
+   members of the pair raise `NotSupportedError`. The sentence "it never raises for want of a
+   switch" goes.
+3. **The bound list stays single-name** (P13): while a slot holds more than one list, the read
+   raises naming them ("Ambiguous object") and `set_bound_list` refuses the slot per value. A
+   list-valued pair is a later candidate, additive (`GAPS.md`, 2026-12-14).
+4. **The removal rule binds `DhcpMode.DISABLED` and the empty shaping list.**
+   `set_interface_dhcp(…, DISABLED)` (P6) and `set_shaping_rules([])` (P12) are refused per
+   value, nothing sent, naming the object and the setting (never the held text), while what
+   they would remove holds a setting no read reports or state their read cannot state. The
+   removals P1 keeps ("Whom the rules bind") keep their stated behaviour this cycle.
+5. **`remove_static_route` by key over an entry the read cannot state** (P2): refused per value,
+   naming the entry, wherever `list_static_routes` would raise over the entry that answers. The
+   fix, after 0.14.0, makes discard and interface-only entries statable in the record, with the
+   work on why a read leaves objects out ("Out of scope").
+6. **The server order per protocol**, before 0.14.0 (P10, above); its signature follows in its
+   own change.
+7. **`StaticRoute.distance` reads `None` for "none configured"** (P2), also where the family
+   documents a default; a read of the effective distance would be a later member of its own,
+   not a second meaning of this field.
+8. **`AaaClient.remove_server` keeps its behaviour before this cycle**, as the list in P1 ("Whom
+   the rules bind") states; bringing the five kept removals under the rules is a candidate after
+   0.14.0 (`GAPS.md`, 2026-12-14).
+9. **A burst size.** A rate limit the device holds with a burst size other than its documented
+   default makes the read raise naming it, for 0.14.0; an optional burst field is added after
+   it, additive, with the work on why a read leaves objects out (`GAPS.md`, 2026-12-14).
+10. **A field whose form no saved page shows yet** keeps `None` or `()` on that family for
+    0.14.0, with the gap stated in the driver (its `unverified:` mark and `lossy:` line) and
+    closed per family when the page arrives. `RedundancyGroup.preempt` reads `None` for "none
+    configured" (P4), as its field states.
+11. **A YANG model dumped from a device** of the family's operating system confirms data-model
+    facts (keys, limits, cardinality, the states an object can hold, list ordering, defaults);
+    it does not confirm command forms, removal forms, prints or operational output. Where the
+    manual and the model disagree, a device check decides. This adds to the source rule
+    ("Settled by the maintainer").
+
+*Note (2026-12-14), to the record of 2026-12-12 above:* of the 3 refusals of `None`, the 2 for
+want of a never-configured state on a page are those of 1 appliance `Bgp` family and the 1
+switch `Ospf` family; the refusal of `None` because no operation removes the section is that of 1
+appliance `Bgp` family.
+
+*Note (2026-12-15), to the record of 2026-12-14 above:* two counts there are corrected against the
+reference drivers as built. The AAA secret counts of the P10 bullet are per protocol: for a RADIUS
+key, `DEVICE_STORED` on 4 of 8 router families, `CLEAR` on 2 and `UNREADABLE` on 2; for a
+TACACS+ key, on the 7 router families that hold a TACACS+ client, `DEVICE_STORED` on 5, `CLEAR`
+on 1 and `UNREADABLE` on 1 (on 1 family a stored TACACS+ key reads `DEVICE_STORED` while its
+stored RADIUS key stays `UNREADABLE`). The device-check totals of the "Device checks" bullet are
+229 rows on 32 families: 74 answered yes, 28 answered no and 127 open.
+
+*Note (2026-12-15), to item P10 above:* by the maintainer's decision, the server-order pair is per
+protocol, before 0.14.0, as the record of 2026-12-14 announces: `get_server_order(protocol:
+AaaProtocol) -> list[str] | None` and `set_server_order(protocol: AaaProtocol, names: list[str]) ->
+None` on `AaaClient`, in place of the pair without *protocol* in *The server order* above (the pair
+is new in this cycle, so no deprecation path). One meaning per answer: a list where the family holds
+one order for this protocol, the names of its held servers of that protocol, as `list_servers`
+reports them, in the order the device tries them; `[]` where the family holds such an order and no
+server of this protocol is held; `None` where the family holds servers of this protocol but no order
+of its own across them (each service names its servers in an order of its own, as `OperatorLogin`
+does); `NotSupportedError` where the family cannot answer for this protocol, because it has no
+client for it or its cited pages do not show whether an order exists, the message saying which,
+never `None` or `[]` for either. A family whose one list serves every service and holds one protocol
+only answers that protocol with its list and refuses the other. A held list of one protocol that the
+record cannot state makes that protocol's read raise; the other protocol's read and write are
+unaffected. `set_server_order(protocol, names)` takes every held server of that protocol once: a
+held server of it left out is refused per value, a name given twice is `ValueError`, a name not held
+raises `KeyError`, and a name held under the other protocol, held but not in this order, is refused
+per value, naming it. The interplay with `OperatorLogin.get_login_order` and `set_login_order`
+stands, per protocol. The count of 1 of 8 for the order (*Affected*: "1 of 8 router families holds
+one device-wide order", and the tables above) is corrected: 4 of 8 router families hold an order, on
+3 one order per protocol and on 1 a single list of its one protocol, as the record of 2026-12-14
+counts.
+
+*Note (2026-12-15), to item P13 above:* by the maintainer's decision, the bound-list pair names its
+slot, before 0.14.0: `get_bound_list(self, binding: AclBinding, direction: AclDirection, family:
+IpFamily | None) -> str | None` and `set_bound_list(self, binding: AclBinding, direction:
+AclDirection, family: IpFamily | None, list_name: str | None) -> None` on `AccessLists`, in place of
+the pair without *family* in *Proposed design* above (the pair is new in this cycle, so no
+deprecation path). Why: on some families one binding covers several slots (an IPv4 and an IPv6
+filter slot; one slot per management service), so a name read back could not say at which slots it
+was found, and a restore by name could bind more slots than were found. One call names exactly one
+slot of the device: the binding (a management binding with its `service`), the direction and the
+address family. `family` `None` and `ManagementBinding()` each mean that on this family the slot is
+not divided along that axis (one filter covers both address families; one filter covers every
+management service); a call that names several slots, or a part of one, is refused per value, the
+message saying how the family divides its slots, before any write, so `None` never means "all of
+them", and `set_acl` refuses a single-service binding on a shared slot by the same rule. The read
+returns the name of the list that slot holds, whoever bound it, `None` where it holds none; lists in
+different slots of one binding are separate answers. The write makes that slot hold the list named,
+or none, and leaves every other slot of the binding untouched; after it the read of the same slot
+returns the name written, or `None`, and the found name written back sends nothing. The driver's own
+list that no binding names after the write is deleted, a list without the mark never; where the
+driver's own lists of a binding come in an address-family pair, as `set_acl` writes them, each is
+the list of its own slot. A test restores by reading each slot, changing it and writing each found
+name back to its own slot. The bound list's single name, as the record of 2026-12-14 decides it,
+stands for several lists in one slot only: the read raises naming them and the write refuses the
+slot per value; a pair for several lists in one slot remains the later candidate.
+
+*Note (2026-12-15, a further note), to item P13 above:* by the maintainer's decision, any one
+service of a shared management slot names it for the bound-list pair, in place of the sentence of the
+note above that a single-service binding on a shared slot is refused "by the same rule" as in
+`set_acl`. Why: that sentence left a slot covering some management services but not all (terminal
+lines for SSH and Telnet, say, with other services in slots of their own) unnameable, since
+`ManagementBinding()` names several slots and a single service named part of one. Now
+`ManagementBinding(service=X)` names the slot that filters service X; where several services share
+that slot, the read through either returns the same list and the write through one changes the
+filter of every service sharing the slot, and two services may address one slot.
+`ManagementBinding()` names the slot only where one filter covers every management service; where
+the family holds several management slots it is refused per value, the message saying how the slots
+are divided. The address-family axis is unchanged. This differs from `set_acl`, which keeps its
+refusal of a single-service binding on a shared slot: its rules select a service by protocol and
+port, so filtering the other services would be a side effect of a rule the caller did not write,
+while this pair binds a whole existing list to a slot and writes no rule. `IpFamily` is described
+also as the address family of a slot here, its values unchanged.
+
+*Note (2026-12-15), to item P8 above:* by the maintainer's decision, `get_aaa_model_enabled` takes
+the three cases the record of 2026-12-14 states for the switch reads (*A switch read's `None`*), in
+place of "it never raises for want of one" in *The AAA model*: where the family holds the switch,
+the read returns its state; where the family's cited pages establish that it has no such switch,
+the read returns `None` and the write refuses; where they neither show the switch nor establish
+its absence, both members raise `NotSupportedError`. Only a complete command reference, or command
+tree, of the family's own operating system that shows no such switch establishes the absence
+(`docs/archetypes/README.md`, "The reference corpus"), for this pair as for the zone-firewall and
+DHCP-service reads; a procedure, one cited section or the listing of one hierarchy does not. As
+built, the pair reads the switch on 1 of 8 router families, reads `None` on 3 and raises on 4.
+
+*Note (2026-12-15), to "Which sources count" (Settled by the maintainer) and to the counts of
+item P10:* by the maintainer's decisions, an entry of a command-reference book that the vendor
+shares between operating systems counts as a citation for the family's operating system where a
+document of that operating system names the book as its command reference for the feature, also
+through a list of command references the document points to; whatever operating systems the
+entry's own history names. Each such fact names its real source, says that the entry's history
+names no release of the family's operating system, and carries a device check. A shared-book entry
+that no document of the operating system points to does not count. This adds to the source rule.
+With it, 1 router family and the 2 switch families that run the same operating system read a
+stored RADIUS or TACACS+ key `DEVICE_STORED`, its input form documented by such an entry. The
+counts of the note of 2026-12-15 above (the AAA secret per protocol) and of the record of
+2026-12-14 change: for a RADIUS key, `DEVICE_STORED` on 5 of 8 router families, `CLEAR` on 2 and
+`UNREADABLE` on 1; for a TACACS+ key, on the 7 router families that hold a TACACS+ client,
+unchanged, `DEVICE_STORED` on 5, `CLEAR` on 1 and `UNREADABLE` on 1; on the 11 switch families
+that implement the `AaaClient` read, a key printed in a stored form reads `DEVICE_STORED` on 2 and
+`UNREADABLE` on 9 (the record said none reads `DEVICE_STORED`). The SNMP community counts are
+unchanged.
+
+*Note (2026-12-15), to item 10 of the maintainer's decisions of 2026-12-14 above:* by the
+maintainer's decision, the item is replaced: a read never reports `None` or `()` for a value it did
+not read. A field whose form no saved page shows yet is parsed from the output the read already
+fetches and reported with an `unverified:` mark; where no such output carries it, the read raises
+naming the object and the field, the one case in which a released read newly raises for a new field
+(`RedundancyGroup`, `StaticRoutes.list_static_routes`). The two cells the item kept at `None`, a
+switch family's static-route distance and a switch family's preemption, are closed from saved pages
+of the families' own operating systems: both are read. `RedundancyGroup.preempt` reads `None` for
+"none configured" only, as its field states.
+
+*Note (2026-12-15), to item P2 above and to its condition C2:* by the maintainer's decision,
+`StaticRoute.distance` has one meaning on every family: `None` is "none configured on the entry,
+the device default applies", also where the family documents a default, as item 7 of the decisions
+of 2026-12-14 states. The second meaning the item allowed on the released switch family that holds
+a preference per route and one per next hop (`None` also read where only a per-route preference is
+held, until its switch pass) is dropped, and that family no longer keeps its released reading:
+there, as on the router family, a held per-route preference is an entry the read cannot state, so
+`list_static_routes` raises naming the route and a write onto that route is refused per value. So
+the clause of C2 "no released read newly raises" no longer holds for that one family. A family
+that cannot state its distance refuses, never reads `None` for it.
+
+*Note (2026-12-16), to the note of 2026-12-15 on item P8 above:* by the maintainer's decision, the
+complete reference of the feature's whole configuration tree of the family's own operating system
+also establishes the absence of such a switch, beside a complete command reference or command
+tree; the rule binds the three device-wide switch reads that state three cases
+(`get_aaa_model_enabled`, `get_zone_firewall_enabled`, `get_dhcp_service_enabled`), and no other
+`None` (`docs/archetypes/README.md`, "The reference corpus").
+
+*Note (2026-12-16), to the note of 2026-12-15 on item P2 and its condition C2 above:* its "one
+meaning on every family" excludes only the meaning it drops: `StaticRoute.distance` reads `None`
+where none is configured on the entry, and also where the family's entry holds no distance; it
+never reads `None` for a value not read or one that cannot be stated.
+
+*Note (2026-12-16), to the note of 2026-12-15 on item 10 of the maintainer's decisions of 2026-12-14
+above:* "the one case in which a released read newly raises for a new field" reads "a case": the
+note of the same date on item P2 adds another, a held per-route preference on the released switch
+family.
+
+*Note (2026-12-16), to the neutrality table of item P2 above:* on the appliance family whose
+"Interface next hop" cell reads "`wanInterface`, `subinterfaceId`: left out today", the entry's
+WAN interface (`wanInterface`) is read and written as the record's `interface`, a part of the key.
+An entry whose `subinterfaceId` and advertised scope sit at the defaults the family's sources give
+reads; either off its default makes the read raise naming the entry and the setting.
+
+*Note (2026-12-16), to items P1 and P10 above:* by the maintainer's decision, the rule that no
+error holds a secret is withdrawn before the release. The sentences that rest on "Error text"
+keeping a secret out of every error are superseded: in P1, "out of every error" in the
+"Secrets" rule and the bullet that "Error text" already keeps a secret out of every error; in
+P10, "no error holds it" of *`Secret`*. An error may show a value the caller passed or the
+device returned, a secret among them; what a test run keeps of its errors, its logs and its read
+results is the concern of the test execution. A secret stays out of `repr`. The rest of "Error
+text" stands.
+
+*Note (2026-12-16), to item 4 of the maintainer's decisions of 2026-12-14 and to the note of the
+same date on items P1 and P10 above:* by the maintainer's decision, the clause of "Error text"
+that a device-side error never quotes a whole line the device holds is taken out before the
+release. A device-side error names the object by its key and the field; it may quote the line the
+device holds or the reply the device gave. In item 4, "(never the held text)" is superseded: the
+refusal names the object and the setting and may quote the held text. "The rest of "Error text"
+stands" reads without that clause.

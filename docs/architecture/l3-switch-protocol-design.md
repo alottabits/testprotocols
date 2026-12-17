@@ -260,7 +260,8 @@ on the unsupported facets, not a contract leak.
 
 ### `static_routes: StaticRoutes` — **6/6** (reuse-as-is)
 The existing `StaticRoute(name, destination_cidr, next_hop)` per-entry CRUD
-surface is vendor-neutral with no WAN coupling and directly satisfies the switch
+surface (from 0.14.0 one record per next hop, keyed by `(vrf, destination_cidr,
+gateway, interface)`: the 2026-12-13 delta) is vendor-neutral with no WAN coupling and directly satisfies the switch
 role. **Cross-vendor:** all six store static routes as individual objects;
 UniFi caps the GUI route count (◐) and FortiSwitch is standalone-only (◐).
 
@@ -347,7 +348,9 @@ This lets Meraki's whole-switch warm-spare map into the same concept as Aruba CX
 IPS-signature precedent: assert behaviour, not vendor protocol internals). The
 record is whole-config-replace per redundancy group:
 `RedundancyGroup(group_id, virtual_ip, role: RedundancyRole, interface)`, listed
-/ get / set on the bound routed interface. **Cross-vendor (5/6, counting ◐ as
+/ get / set on the bound routed interface (from 0.14.0 the record also holds
+`secondary_virtual_ips`, `priority` and `preempt`, required keyword-only, and
+`remove_group` removes a group: the 2026-12-13 delta). **Cross-vendor (5/6, counting ◐ as
 present, the same convention used for `RoutedInterfaces` / `StaticRoutes` /
 `InterfaceDhcp`):** Aruba CX / Juniper VRRP and Catalyst HSRP/VRRP/GLBP are full
 (3 ✓); Meraki warm-spare (◐) and FortiSwitch standalone-only (◐) map in (2 ◐);
@@ -992,3 +995,84 @@ maintainer departure outside the no-period exception
 (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
 2026-12-10). The inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of
 `NtpServer` and `SyslogServer`, change with the L2 document's delta of the same day.
+
+**2026-12-13 — reversible writes on the switch columns.** The reversible-writes proposal
+(`docs/proposals/2026-12-11-reversible-writes.md`, P2, P3, P4, P6 and P7; its `feat!:` PR)
+changes these shared members as they reach the switch families; the record above and its
+deltas stand as written, save the two capability paragraphs this delta corrects
+(`static_routes`, `gateway_redundancy`). Counts are of the 7 switch reference families that
+compose these capabilities, from the reference corpus. P2: `StaticRoute` is one record per next
+hop (keyword-only; `next_hop` renamed `gateway`; `interface` and `distance` added; identified by
+`(vrf, destination_cidr, gateway, interface)`), and `remove_static_route` takes that key, its
+name form deprecated (`docs/architecture/static-routes-protocol-design.md`, 2026-12-13); the new
+identity and the key form are implemented on every switch family, `distance` and the interface
+next hop where cited or carried by the driver's parse, and on the switch family that runs the
+operating system of a router family with a per-route preference, a held per-route preference
+makes the read raise naming the route and a write onto that route is refused per value, as on
+the router family (the maintainer's decision of 2026-12-15; `distance` reads `None` only for
+none configured). P3:
+`RoutedInterfaces.remove_interface` is added; the switch families implement it where their
+cited pages show the removal form (4 of 7) and refuse it for now otherwise; `""` for both `ip_address`
+and `subnet` on a write removes the held primary address on every switch family (a stated
+departure, the maintainer's decision of 2026-12-11); the interface-service pair
+(`list_interface_services`, `set_interface_service_enabled`) is refused on 5 of the 7 until it is
+established whether they hold their interfaces in services of their own; 2 read `None`, their
+cited pages establishing that they hold none. P4:
+`GatewayRedundancy.remove_group(group_id, interface)` is added, and `RedundancyGroup` gains
+`secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the
+maintainer's decision of 2026-12-11): `priority` is sourced on 4 of 7, `None` on the 2 that have
+no priority setting, and 1 refuses the capability; `preempt` is read on 4 of 7 (on 1 from a
+page saved after the first count) and `None` on the same 2, which have no preemption setting;
+no family reads `None` for a value it did not read; further virtual addresses are read on 4 of 7 (on 3 with
+`unverified:`) and `()` exactly on 2. P6: `InterfaceDhcp.get_dhcp_service_enabled` and
+`set_dhcp_service_enabled` are added; they are read and written on 3 switch families: one
+whose cited pages show a DHCP server switch per routing instance, which reads and writes the
+switch of the main instance and refuses per value a server or relay write for an interface in
+another instance, naming it, one that runs the operating system of a router family with the
+switch, which reads and writes it as that family does, and one more whose pages show the
+switch; 1 reads `None`, its cited pages establishing that it holds no such switch, and the others
+refuse both members, as an absence the cited pages do not establish refuses. P7: `get_ospf_config()`
+and `get_bgp_config()` return `None` where no process is held, `None` on the write removes the
+process, and `enabled=False` is a held, switched-off process, refused per value where none can
+be held; `OspfConfig.router_id` is the configured ID only; the running router IDs are read where
+sourced and refused for now otherwise (BGP's on 3 of the 5 switch families that compose `Bgp`,
+OSPF's on 3 of the 7 that compose `Ospf`); the configured BGP router ID pair is implemented on
+the 5 switch families that compose `Bgp`, whose pages show it; `get_device_router_id` is
+implemented on 1 switch family, whose one router ID setting it reads, and refused on the others
+this cycle (`GAPS.md`, 2026-12-13).
+
+The shared families were graded before the `feat!:` PR (the proposal's record, "Record — shared
+families graded for `enabled=False`", 2026-12-12). On the switch columns:
+
+| Capability | Families | Hold a switched-off process | Refuse `enabled=False` (of which accepted only with AS 0) | `None` by the form sent today | by a newly cited form | by the never-configured state | `None` refused | Capability refused whole |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Bgp` | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 | 0 |
+| `Ospf` | 7 | 5 | 1 (0) | 1 | 3 | 1 | 1 | 1 |
+
+For `Bgp`, 4 decisions agree with the driver's present form and 1 follows the documentation
+where the driver differs; for `Ospf`, 4 agree, 1 follows the documentation where the driver
+differs, and 2 rest on an absence established over the family's full reference. Every held
+off state carries a device check.
+1 switch family can neither switch OSPF off nor remove it, a stated gap: the never-configured
+state of its always-present object is on no page.
+
+The rules for an object that always exists, ruled by the maintainer on 2026-12-12, bind every
+`Bgp` and `Ospf` cell whose object cannot be created or deleted:
+
+- (a) where the never-configured state is on a page, it is the `None` state: the read returns
+  `None` exactly for it, and `set(None)` writes it;
+- (b) where it is on no page, `set(None)` is refused per value, the read never returns `None`,
+  and the driver's docstring states the gap with the page or device check that closes it;
+- (c) the read returns `None` only when the record's fields are empty, no scalar outside the
+  record is held at a value other than its documented default, and no table outside the record
+  holds an entry; otherwise it returns a record, and `set(None)` is refused per value naming the
+  field or table; scalars with no documented default are listed in the driver's `lossy:` note;
+- (d) a setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is read, never written, and a write that would change it is refused
+  per value naming the effect;
+- (e) where the off state cannot hold a field (the switch is that field itself), `enabled=False`
+  is accepted only with the field at its off value and refused per value otherwise, and a state
+  read that way is written back unchanged.
+
+`set(get())` over a held state equal to the request compares first and sends nothing, also on a
+family that refuses the value per value.

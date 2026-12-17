@@ -294,11 +294,14 @@ def test_uplink_selection_rule_defaults() -> None:
 
 
 def test_static_route_model() -> None:
-    route = StaticRoute(name="to-lan", destination_cidr="172.16.5.0/24", next_hop="10.0.100.2")
-    assert (route.name, route.destination_cidr, route.next_hop) == (
+    route = StaticRoute(
+        name="to-lan", destination_cidr="172.16.5.0/24", gateway="10.0.100.2", interface=None
+    )
+    assert (route.name, route.destination_cidr, route.gateway, route.interface) == (
         "to-lan",
         "172.16.5.0/24",
         "10.0.100.2",
+        None,
     )
 
 
@@ -398,8 +401,8 @@ def test_one_to_one_nat_rule_states_what_the_inbound_allowance_means() -> None:
 def test_static_route_states_the_name_of_a_family_with_no_name_field() -> None:
     doc = _doc(StaticRoute)
     assert (
-        "A family with no such field accepts only the destination prefix as the name and "
-        "refuses another name per value" in doc
+        "A family with no such field reads ``None`` and refuses a non-``None`` name per value"
+        in doc
     )
-    assert "a name is never dropped" in doc
+    assert "accepts only the destination prefix as the name" not in doc
     assert "driver-side mapping" not in doc

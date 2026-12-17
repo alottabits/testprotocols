@@ -38,7 +38,12 @@ from testprotocols.models.sdwan_appliance import (
 
 @runtime_checkable
 class TrafficShaping(Protocol):
-    """Abstract contract for an appliance's bandwidth / QoS shaping."""
+    """Abstract contract for an appliance's bandwidth / QoS shaping.
+
+    Where the device holds a rate limit with a burst size other than its documented default, the
+    read that reports it raises naming it: no record states a burst size (an optional burst field
+    is a later candidate, ``GAPS.md``, 2026-12-14).
+    """
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
         """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*: a limit the device
@@ -49,6 +54,19 @@ class TrafficShaping(Protocol):
         any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
         driver removes that direction's limit and never writes a zero rate. An *uplink* the
         device does not hold raises ``KeyError``, from the driver's own read before any write.
+
+        A ``0`` in a direction takes away what the limit write put on the uplink for that
+        direction. The policy or filter the driver binds to the uplink belongs to the shaping
+        rules and the limit together: it is removed when neither holds anything that needs it,
+        that is, after a limit of ``0`` while no shaping rule is held and no other direction's
+        limit needs it, and after ``set_shaping_rules([])`` while no limit is held. While one of
+        them still needs it, it stays, and the driver's docstring states that. The unbind is sent
+        where the family's cited pages show its form; elsewhere the write sends what it sends
+        today, the binding stays, and the driver states that in a ``lossy:`` line. Where the
+        unbind is sent, a limit of ``0`` takes two steps, the direction's rates and then the
+        unbind (and the removal of the policy or filter, where the family holds it as an object
+        of its own); a step rejected raises naming it, the driver puts nothing back, and the
+        state is the steps applied before it.
 
         The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
         the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
@@ -196,6 +214,15 @@ class TrafficShaping(Protocol):
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
         downlink limit, and a downlink limit beside a held rule limit.
+
+        The policy or filter the driver binds to the uplink belongs to the shaping rules and the
+        limit together (``set_uplink_bandwidth``): after ``set_shaping_rules([])`` it is removed
+        when neither holds anything that needs it, that is, while no limit is held, and while a
+        limit still needs it, it stays, as the driver's docstring states.
+        ``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the
+        setting, while what it would remove holds a setting no read reports or state the read
+        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
+        device can hold such text all the same").
 
         Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,

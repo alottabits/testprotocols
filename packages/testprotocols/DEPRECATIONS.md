@@ -120,6 +120,8 @@ The design records behind the current rows are in
 | `NatRule.src_cidr`, `dst_cidr`, `translated_src`, `translated_dst` (`""`: absent) | `str \| None`, `None` absent (announced) | field | 0.13.0 | 2027-04-15 |
 | `L3Rule.src_cidr`, `dst_cidr` (`"any"`), `UplinkStatus.ip`, `gateway`, `public_ip`, `primary_dns` and `NetworkAttachment.segment` (`""`) | `str \| None`, `None` unconstrained or not reported (announced) | field | 0.13.0 | 2027-04-15 |
 | `LinkStatus.ip_address` (`""`: no address) | `str \| None` (announced) | field | 0.13.0 | 2027-04-15 |
+| `RoutedInterface.ip_address` (`""`: no primary address) | `str \| None`, `None` no primary address (announced) | field | next release | next release + 6 months |
+| `RoutedInterface.subnet` (`""`: no primary address) | `str \| None`, `None` no primary address (announced) | field | next release | next release + 6 months |
 | `testprotocols.appliance_nat:ApplianceNat` | `NatRules` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.appliance_uplinks:ApplianceUplinks` | `WanUplinks` (the same class) | alias | next release | next release + 6 months |
 | `testprotocols.radius_client:RadiusClient` | `AaaClient` (the same class) | alias | next release | next release + 6 months |
@@ -153,7 +155,7 @@ The design records behind the current rows are in
 | `LinkHealthReport.loss_percent` (`0.0`: no sample), `route_installed` and `sla_compliant` (derived from the uplink's up state where the plane publishes no such flag or verdict) | `float \| None`, `bool \| None`; `None` no sample, or no flag or verdict published (announced) | field | next release | next release + 6 months |
 | `RedundancyGroup.virtual_ip` and `interface` (`""`: none) | `str \| None`; on a read `None` no virtual address or interface, or a pair whose standby member holds none; on a write (`GatewayRedundancy.set_group`) a group holding none where the family can hold one, refused per value elsewhere (announced) | field | next release | next release + 6 months |
 | `PortStatusEntry.rx_errors`, `tx_errors`, `rx_discards` and `tx_discards` (`0`: no counter of that kind) | `int \| None`, default `None`; `None` no counter of that kind (announced) | field | next release | next release + 6 months |
-| `OspfConfig.router_id` (`""`: the device chooses or publishes none) | `str \| None`, `None` the device chooses or publishes none (announced) | field | next release | next release + 6 months |
+| `OspfConfig.router_id` (`""`: none configured) | `str \| None`, `None` none configured (announced) | field | next release | next release + 6 months |
 | `EventLogEntry.hostname` (`""`: the log line carries no host) | `str \| None`, `None` the log line carries no host; never the device's own name (announced) | field | next release | next release + 6 months |
 | `UplinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP` with `carrying_traffic=False` | field | next release | next release + 6 months |
 | `LinkStatus.state`: `UplinkState.STANDBY` | `UplinkState.UP`; the role is read from `UplinkStatus.carrying_traffic` where the device composes `WanUplinks` | field | next release | next release + 6 months |
@@ -171,6 +173,7 @@ The design records behind the current rows are in
 | `testprotocols.wan_link_admin:WanLinkAdmin.bring_wan_down(label)`, `bring_wan_up(label)` | `uplink`; at removal `uplink` becomes required and `label` goes | parameter | next release | next release + 6 months |
 | `testprotocols.gateway_redundancy:GatewayRedundancy.get_group` without `interface` | `interface`, the group's interface or `None` for a group that holds none; at removal `interface` becomes required | parameter | next release | next release + 6 months |
 | `testprotocols.link_aggregation:LinkAggregation.remove_group(name)` | `group_id=`; at removal `name` goes and `group_id` is keyword-only (`remove_group(*, group_id)`), so the first position never changes its meaning | parameter | next release | next release + 6 months |
+| `testprotocols.static_routes:StaticRoutes.remove_static_route(name)` | the key form (`destination_cidr`, `gateway`, `interface`, `vrf`); at removal the member takes the key alone, keyword-only (`remove_static_route(*, destination_cidr, gateway, interface, vrf)`), so a positional call fails loudly | parameter | next release | next release + 6 months |
 | `testprotocols.models.switch:LinkAggregationGroup.name` as the group's selector | `group_id` selects; at removal `name` is the group's description only | field | next release | next release + 6 months |
 | `testprotocols.models.switch:LinkAggregationGroup.group_id` `None` on a write as "the group `name` selects" | a named `group_id`; at removal `None` only creates a group where the plane assigns identifiers | field | next release | next release + 6 months |
 | `testprotocols.sip_server:SipServer.remove_endpoint(endpoint)` as an address of record | `remove_registration`; at removal `endpoint` names a user only | parameter | next release | next release + 6 months |

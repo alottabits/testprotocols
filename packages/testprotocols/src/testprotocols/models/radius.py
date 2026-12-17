@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from testprotocols.models.networking import Secret, SecretForm
+
 
 class ServiceStatus(StrEnum):
     """The state of a daemon a test controls (``RadiusServer.get_status``)."""
@@ -30,9 +32,14 @@ class AaaProtocol(StrEnum):
 class AaaServerConfig:
     """Configuration of a registered AAA server, as seen from the client side.
 
-    *secret* is intentionally absent — most vendors do not expose it on read,
-    and tests should not depend on retrieving it. To verify, re-set it via
-    ``AaaClient.update_server``. Formerly ``RadiusServerConfig``.
+    *secret* is the server's shared secret as the family gives it: ``list_servers`` and
+    ``get_server`` return it, and every driver fills it from its read, ``UNREADABLE`` only where
+    the family's read gives no form a write can take. The default serves a record a caller builds
+    without a secret, which indeed holds no form a write can take; a driver never leaves it at
+    the default for a secret it did not read. A test that removed a server puts it back with
+    ``AaaClient.add_server(..., secret=found.secret)`` where the read gave ``CLEAR`` or
+    ``DEVICE_STORED``; where it gave ``UNREADABLE``, the caller supplies the secret. *secret* is
+    left out of ``repr`` and is keyword-only. Formerly ``RadiusServerConfig``.
 
     ``port`` is always the resolved authentication port: a server added with
     ``port=None`` reads back with its protocol's default. ``acct_port`` is the
@@ -47,6 +54,7 @@ class AaaServerConfig:
     port: int  # authentication port
     acct_port: int | None  # accounting port, or None if disabled
     protocol: AaaProtocol = AaaProtocol.RADIUS
+    secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
 
 
 RadiusServerConfig = AaaServerConfig

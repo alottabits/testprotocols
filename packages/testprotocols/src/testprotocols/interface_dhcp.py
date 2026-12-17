@@ -47,6 +47,28 @@ class InterfaceDhcp(Protocol):
         holding two entries of one key is refused per value (``NotSupportedError``, naming the key),
         before any write. This is not a caller error: a device can hold it.
 
+        ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
+        reserved ranges included, and is what the read reports for an interface that holds none.
+        The pool's removal is refused per value, nothing sent, naming the pool and the setting,
+        while the pool holds a setting no read reports or state the read cannot state; there is
+        no way out through the contract (``docs/archetypes/README.md``, "A device can hold such
+        text all the same"). On a family that keeps a reported range as a global excluded range,
+        ``DISABLED`` takes several steps: the interface's server or relay lines, the pool, then
+        each global excluded range inside the pool's subnet; a step rejected raises naming it.
+
+        A range the device holds that excludes addresses of the interface's pool is reported in
+        ``reserved_ranges`` (``InterfaceDhcpConfig``). It is written only when the caller lists
+        it, and removed by a write that leaves it out or by ``DISABLED``. The driver adds no range
+        of its own (the gateway excluded on pool creation goes): a family whose device leases the
+        gateway address unless it is excluded states that in a ``lossy:`` line, and a test lists
+        the range.
+
+        The driver does not switch the device-wide DHCP service on: a server or relay write while
+        ``get_dhcp_service_enabled`` reports it off is refused per value, naming
+        ``set_dhcp_service_enabled``. On a family with a DHCP switch per routing instance, a write
+        for an interface in a routing instance other than the one the switch members read is
+        refused per value, naming the instance.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found DHCP config of ``config.interface`` (absent if it was absent) where the
         family commits atomically, otherwise the steps applied before the rejection.
@@ -62,4 +84,35 @@ class InterfaceDhcp(Protocol):
     def get_dhcp_leases(self, interface: str | None = None) -> list[DhcpLease]:
         """Return current DHCP leases (best-effort; a product without a true
         lease table may approximate or raise unsupported-capability)."""
+        ...
+
+    def get_dhcp_service_enabled(self) -> bool | None:
+        """Return whether the family's device-wide DHCP service is on.
+
+        ``True``, ``False``, or ``None`` where the family has no such switch. Three cases: where
+        the family holds the switch, the read returns its state; where the family's cited pages
+        establish that it has no such switch, the read returns ``None`` and the write refuses;
+        where the cited pages neither show the switch nor establish its absence, both members
+        raise ``NotSupportedError``.
+        """
+        ...
+
+    def set_dhcp_service_enabled(self, enabled: bool) -> None:
+        """Write the device-wide DHCP service switch.
+
+        Raises ``NotSupportedError`` where the family has no such switch, and, on a family whose
+        cited pages show no read of it, for both members (a fourth case beside the three
+        ``get_dhcp_service_enabled`` states: the switch shown, its read not). Switching it off
+        while interfaces hold a configuration is allowed: both are readable. The switch-off form
+        is sent only where the family's cited pages show it; until then a write of ``False`` is
+        refused per value on that family. On a family whose switch-off form also deletes the
+        device's DHCP configuration, a write of ``False`` is refused per value while the device
+        holds any, naming what is held; ``set_interface_dhcp`` with ``DhcpMode.DISABLED`` removes
+        the per-interface part. ``set_interface_dhcp`` does not switch the service on: while it
+        is off, a server or relay write is refused per value, naming this member.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found switch where the family commits atomically, otherwise the
+        steps applied before the rejection.
+        """
         ...

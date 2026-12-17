@@ -10,11 +10,14 @@ from __future__ import annotations
 import dataclasses
 
 from testprotocols.models.cpe_gateway import PppoeCredentials
+from testprotocols.models.networking import Secret, SecretForm
 from testprotocols.models.router import SnmpAccess, SnmpCommunity
 from testprotocols.models.tr069 import AcsConfig
 
 SECRET = "s3cret-value"
 OTHER = "other-secret"
+CLEAR_SECRET = Secret(SecretForm.CLEAR, SECRET)
+CLEAR_OTHER = Secret(SecretForm.CLEAR, OTHER)
 
 
 def _field(cls: type, name: str) -> dataclasses.Field[object]:
@@ -66,13 +69,13 @@ def test_field_order_unchanged() -> None:
 
 
 def test_snmp_community_repr_equality_hash() -> None:
-    a = SnmpCommunity(SECRET, SnmpAccess.READ_ONLY)
-    b = SnmpCommunity(OTHER, SnmpAccess.READ_ONLY)
+    a = SnmpCommunity(CLEAR_SECRET, SnmpAccess.READ_ONLY)
+    b = SnmpCommunity(CLEAR_OTHER, SnmpAccess.READ_ONLY)
     assert SECRET not in repr(a) and "access=" in repr(a)
     assert a != b
-    assert a == SnmpCommunity(SECRET, SnmpAccess.READ_ONLY, ())
-    assert hash(a) == hash(SnmpCommunity(SECRET, SnmpAccess.READ_ONLY))
-    assert a.name == SECRET
+    assert a == SnmpCommunity(CLEAR_SECRET, SnmpAccess.READ_ONLY, ())
+    assert hash(a) == hash(SnmpCommunity(CLEAR_SECRET, SnmpAccess.READ_ONLY))
+    assert a.name == CLEAR_SECRET
 
 
 def test_pppoe_credentials_repr_equality_hash() -> None:

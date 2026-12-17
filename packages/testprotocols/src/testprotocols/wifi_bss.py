@@ -80,7 +80,7 @@ class WifiBss(Protocol):
         characters (IEEE 802.11); with ``WPA2_PSK`` alone it may instead be exactly 64
         hexadecimal digits, the raw key. Any other text is a caller error in every family
         (``ValueError`` before any device I/O): it is never sent, truncated or padded. The
-        error names the parameter and never holds the passphrase. With any other mode
+        error names the parameter. With any other mode
         *passphrase* is not used and not checked.
 
         Management-frame protection is required by some security modes (IEEE 802.11 and
