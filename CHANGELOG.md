@@ -1161,7 +1161,9 @@ their tags and PR history.
   makes that slot hold the list named, or none, leaves every other slot untouched, and sends
   nothing for the found name written back. Where the slot holds more than one list, the read
   raises naming them and `set_bound_list` refuses the slot per value, with no way out through
-  the contract. Migration: implement
+  the contract. On a family whose file-transfer service over SSH has a filter slot of its own,
+  the SSH binding names the SSH slot alone, and a list bound to the file-transfer slot is not
+  reported (`GAPS.md`, 2026-12-15). Migration: implement
   them, or stub each as
   `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules or
   policies of the binding's own.

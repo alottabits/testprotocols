@@ -132,6 +132,11 @@ class AccessLists(Protocol):
         no-acknowledgement error naming them (``docs/archetypes/README.md``, "Ambiguous
         object"); ``set_bound_list`` refuses the slot per value (``NotSupportedError``),
         naming them.
+
+        On a family whose file-transfer service over SSH (SCP, SFTP) has a filter slot of its
+        own beside the SSH slot, ``ManagementBinding(service=ManagementService.SSH)`` names the
+        SSH slot alone: a list bound to the file-transfer slot is not reported, and no write of
+        this capability changes it (``GAPS.md``, 2026-12-15).
         """
         ...
 

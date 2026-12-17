@@ -1256,6 +1256,12 @@ def test_p13_docstrings() -> None:
     from testprotocols.access_lists import AccessLists
 
     get = _doc(AccessLists.get_bound_list)
+    # the file-transfer slot beside SSH is out of reach, stated where the member is read
+    assert (
+        "``ManagementBinding(service=ManagementService.SSH)`` names the SSH slot alone: a list"
+        " bound to the file-transfer slot is not reported, and no write of this capability"
+        " changes it (``GAPS.md``, 2026-12-15)." in get
+    )
     # one call, one slot; each None means "not divided along this axis", never "all of them"
     assert (
         "One call names exactly one slot of the device: *binding* (a ``ManagementBinding`` with"
