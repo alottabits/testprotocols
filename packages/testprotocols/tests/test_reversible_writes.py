@@ -581,8 +581,9 @@ def test_p4_a_group_no_member_removes_is_not_created() -> None:
 
     write = _doc(GatewayRedundancy.set_group)
     for phrase in (
-        "A family that refuses ``remove_group`` refuses a write that would create a group"
-        " (``NotSupportedError``, naming the group; nothing is sent)",
+        "A family that refuses the ``remove_group`` member refuses a write that would create a"
+        " group (``NotSupportedError``, naming the group; nothing is sent)",
+        "The create is refused where the next paragraph says.",
         '"Undo" (``docs/archetypes/README.md``) refuses the write before it starts rather than'
         " state the loss",
         "A write onto a group the device already holds is not refused for this",
@@ -599,11 +600,46 @@ def test_p4_a_group_no_member_removes_is_not_created() -> None:
     note = proposal[proposal.index("*Note (2026-12-17), to item P4 above:*") :]
     assert "the maintainer's decision" in note
     assert "`remove_group` is refused on 1 of 8 router families" in note
-    assert "under the same-operating-system rule, on 1 switch family" in note
+    same_os = '"each form taken from the same operating system on another release or platform"'
+    assert same_os.strip('"') in _flat_section(proposal, "## Device checks")
+    for text in (note, gaps):
+        assert same_os in text
+        assert "stay open within device check 4 on that family" in text
+        assert "administratively down" in text
+    assert "note N3 of that review" in note
     assert "built on 3 of 7 (2 before) and refused on 4 of 7 (5 before)" in note
     assert "and on 4 of the 7 switch families: on 3 whose cited pages show no" in gaps
+    assert "check 4 reads 19 yes, 0 no, 10 open, 29 rows" in proposal
+    assert "all checks 86 yes, 27 no, 145 open, 258 rows" in proposal
     switch = _flat("docs/architecture/l3-switch-protocol-design.md")
     assert "`remove_group` is built on 3 of 7" in switch and "refused on 4 of 7" in switch
+    assert same_os in switch
+    m99 = next(r for r in _manifest_rows() if r[0] == "M99")
+    assert m99[4].startswith(
+        "documented per-method unsupported case (7 of 8 router families; 2 of 3 trigger families"
+    )
+    assert "6 of 8 and 1 of 3 before" in m99[4]
+    assert "amended 2026-12-17" in m99[6]
+    design = _flat("docs/architecture/managed-router-protocol-design.md")
+    paragraph = design[design.index("**2026-12-17 — the group removal.**") :]
+    paragraph = paragraph[: paragraph.index("## Review record")]
+    assert "Row M99 counts 7 of 8 router families and 2 of 3 trigger families" in paragraph
+    assert "its placement stands" in paragraph
+    changelog = _flat("CHANGELOG.md")
+    breaking = changelog[: changelog.index("#### Added")]
+    row = breaking[
+        breaking.index(
+            "- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`"
+        ) :
+    ]
+    row = row[: row.index(" - **")]
+    assert "a write that would create a group is refused" in row
+    assert "P4; PR #127." in row
+
+
+def _flat_section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    return text[start : text.index(" ## ", start + len(heading))]
 
 
 # --- P5: FirewallZones: remove_forwarding, the zone firewall switch ---

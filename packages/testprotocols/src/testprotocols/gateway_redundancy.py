@@ -65,13 +65,14 @@ class GatewayRedundancy(Protocol):
 
         Create the object, or update in place the parameters the record holds; every other
         parameter keeps its value; a family that can only recreate carries the other values
-        across or refuses (``docs/archetypes/README.md``, "Read and write reach").
+        across or refuses (``docs/archetypes/README.md``, "Read and write reach"). The create is
+        refused where the next paragraph says.
 
-        A family that refuses ``remove_group`` refuses a write that would create a group
-        (``NotSupportedError``, naming the group; nothing is sent): no member could take such a
-        group away, and "Undo" (``docs/archetypes/README.md``) refuses the write before it
-        starts rather than state the loss. A write onto a group the device already holds is not
-        refused for this: the found record written back restores it.
+        A family that refuses the ``remove_group`` member refuses a write that would create a
+        group (``NotSupportedError``, naming the group; nothing is sent): no member could take
+        such a group away, and "Undo" (``docs/archetypes/README.md``) refuses the write before
+        it starts rather than state the loss. A write onto a group the device already holds is
+        not refused for this: the found record written back restores it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found group ``(group.interface, group.group_id)`` (absent if it was
