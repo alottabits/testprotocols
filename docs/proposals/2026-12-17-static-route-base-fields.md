@@ -745,3 +745,21 @@ No finding.
 - N1 (P1, P2): Rule (b) says its rules restate ones "already in force" and that reporting the effective value of a parent setting is a later driver change. On the router family with a static `defaults` block, though, the reference corpus already reports a preference held in that block as the `distance` of each next hop that holds none of its own, which is the effective-value form. The proposal makes a `tag` held in the same block raise. Both are allowed by rule (b) as written. The dated delta in `static-routes-protocol-design.md` should say that on that family `distance` takes the parent's value while `tag` and `enabled` raise, so the difference is not read as an accident.
 - N2 (P1): The author's first choice reads a route-level tag held alone as every record's `tag`, while a held route-level preference always raises (`StaticRoute.distance`). I accept the choice. It reads only what applies, and the unclear case (a qualified next hop holding none under a route tag) raises until device check 2. The design delta should give the reason the two fields differ on those 2 families.
 - N3 (P2): Placing a defaulted field below the core threshold as "read on 8 of 8, `False` a per-value refusal" rather than as a tier is worth one sentence in the design delta. It is the first time the argument is made explicitly for a record field, and later proposals will cite it.
+
+*Note (2026-12-17), to device check 5 above:* its "until then" sentence also states the refusal
+that P2 *Affected* (*One new raise*) and the dated `GAPS.md` update state, so that the check is
+complete where a driver author reads it (note N1 of the review's status refresh of 2026-12-17,
+PR #126). It reads: "Until then the read raises over an entry that prints no state, a write of
+such an entry's key is refused per value, and every write sends the state explicitly." No
+design changes.
+
+*Note (2026-12-17), to device checks 1 and 3 above:* a device check made on 2026-12-17 answers
+both on 1 of the 2 router families each concerns, the same family for both. Device check 1: the
+device rejects a tag of `0` as invalid input and accepts and prints an in-range tag as written,
+so on that family the lower bound is `1`, a held `0` cannot exist, and the interim raise over a
+held `0` has nothing to raise over; the upper bound was not observed and stays open there.
+Device check 3: a removal form without the tag removes an entry that holds one. On the other
+family of each check the check stays open, with the interim behaviour stated above. The 1
+routing-switch family of the same operating system may cite these outcomes under the
+same-operating-system rule, with a device check of its own left open for the pass after 0.14.0
+(device check 8). No design changes.
