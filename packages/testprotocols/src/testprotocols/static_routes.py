@@ -156,10 +156,10 @@ class StaticRoutes(Protocol):
         tag or its state from a setting held above the route, the error naming that setting. On a
         family whose entry holds a preference per route and one per next hop, a held per-route
         preference is such an entry (``StaticRoute.distance``), on a released switch family as on
-        the router family. No other released read newly raises for the new fields, save in the one
-        case the next paragraph states. A route the device installs itself, with no configured
-        entry behind it (a route a DHCP client installs, say), is no static entry: it is not listed,
-        and no write of this capability touches it.
+        the router family. No other released read newly raises for ``distance`` or the interface
+        next hop, save in the one case the next paragraph states. A route the device installs
+        itself, with no configured entry behind it (a route a DHCP client installs, say), is no
+        static entry: it is not listed, and no write of this capability touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's

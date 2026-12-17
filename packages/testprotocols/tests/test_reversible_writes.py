@@ -1705,6 +1705,7 @@ def test_static_route_base_fields_records() -> None:
     proposal = _flat("docs/proposals/2026-12-17-static-route-base-fields.md")
     note = proposal[proposal.index("*Note (2026-12-17), to device check 5 above:*") :]
     assert "a write of such an entry's key is refused per value" in note
+    assert "note N1 of the status refresh comment of 2026-12-17 on PR #126" in note
     vpn = _flat("docs/architecture/site-to-site-vpn-protocol-design.md")
     assert "**2026-12-17 — a static route held switched off is not a local subnet.**" in vpn
     assert "by the maintainer's decision of 2026-12-17" in vpn.lower()
@@ -1785,9 +1786,11 @@ def test_wording_states_the_present_rule() -> None:
     )
     assert (
         "a held per-route preference is such an entry (``StaticRoute.distance``), on a released"
-        " switch family as on the router family. No other released read newly raises for the new"
-        " fields, save in the one case the next paragraph states." in routes
+        " switch family as on the router family. No other released read newly raises for"
+        " ``distance`` or the interface next hop, save in the one case the next paragraph states."
+        in routes
     )
+    assert "No other released read newly raises for the new fields" not in routes
     from testprotocols.models.switch_routing import RedundancyGroup
 
     group = _doc(RedundancyGroup)

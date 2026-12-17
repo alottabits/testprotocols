@@ -748,7 +748,7 @@ No finding.
 
 *Note (2026-12-17), to device check 5 above:* its "until then" sentence also states the refusal
 that P2 *Affected* (*One new raise*) and the dated `GAPS.md` update state, so that the check is
-complete where a driver author reads it (note N1 of the review's status refresh of 2026-12-17,
+complete where a driver author reads it (note N1 of the status refresh comment of 2026-12-17 on
 PR #126). It reads: "Until then the read raises over an entry that prints no state, a write of
 such an entry's key is refused per value, and every write sends the state explicitly." No
 design changes.
