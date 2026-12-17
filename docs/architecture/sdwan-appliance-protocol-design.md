@@ -307,8 +307,10 @@ per-method: the configuration write and its paired read are universal,
 the operational reads are not — a product without a published BGP state
 read raises unsupported-capability there, and one without per-network
 advertise control does the same for a non-empty `advertised_networks`.
-(From 0.14.0 no process reads and writes `None`, `enabled=False` is a held,
-switched-off process, and the router IDs have members of their own:
+(From 0.14.0 no process reads and writes `None` where the family can hold no
+process; on a family whose BGP object always exists the delta's rules (a)–(c)
+say when, and on 2 of the 5 families `None` is refused per value. `enabled=False`
+is a held, switched-off process, and the router IDs have members of their own:
 `docs/architecture/bgp-protocol-design.md`, 2026-12-13.)
 
 ## Cross-vendor neutrality
@@ -657,7 +659,11 @@ request), and so is a preferred uplink (one family dropped it with a stated loss
 writes in both directions keeps its stated loss. The appliance drivers elide URLs and
 free text in their error texts as the other sets' drivers do; the redaction of secret
 lines those sets apply is not carried over, since no appliance record field is
-secret-typed (the proposal's Design delta (2026-12-03) (e)). The date in the record's
+secret-typed (the proposal's Design delta (2026-12-03) (e)). (2026-12-16: the
+rule that no error holds a secret is withdrawn from the contract, so no such
+redaction is owed on any set: `docs/archetypes/README.md`, "Error text";
+`docs/proposals/2026-12-11-reversible-writes.md`, the note of 2026-12-16 to
+items P1 and P10.) The date in the record's
 "Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
 one (the deprecation register's wording).
 
