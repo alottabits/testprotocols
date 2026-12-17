@@ -599,6 +599,11 @@ def test_p4_a_group_no_member_removes_is_not_created() -> None:
     note = proposal[proposal.index("*Note (2026-12-17), to item P4 above:*") :]
     assert "the maintainer's decision" in note
     assert "`remove_group` is refused on 1 of 8 router families" in note
+    assert "under the same-operating-system rule, on 1 switch family" in note
+    assert "built on 3 of 7 (2 before) and refused on 4 of 7 (5 before)" in note
+    assert "and on 4 of the 7 switch families: on 3 whose cited pages show no" in gaps
+    switch = _flat("docs/architecture/l3-switch-protocol-design.md")
+    assert "`remove_group` is built on 3 of 7" in switch and "refused on 4 of 7" in switch
 
 
 # --- P5: FirewallZones: remove_forwarding, the zone firewall switch ---
