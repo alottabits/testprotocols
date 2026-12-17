@@ -140,9 +140,10 @@ class StaticRoutes(Protocol):
         state still raises naming it: a discard or blackhole entry, a next hop learned from DHCP, a
         next hop in another routing instance. So does an entry holding a setting off its documented
         default that the record cannot state (a route tag, or the entry switched off while kept in
-        the configuration, say), the error naming the entry and the setting, never its value
-        (``GAPS.md``, 2026-12-15); such an entry is never left out of the read (the leaving out
-        "Read and write reach" allows for a meaning-changing parameter does not apply here). On a
+        the configuration, say), the error naming the entry and the setting (``GAPS.md``,
+        2026-12-15; ``docs/archetypes/README.md``, "Error text"); such an entry is never left
+        out of the read (the leaving out "Read and write reach" allows for a meaning-changing
+        parameter does not apply here). On a
         family whose entry holds a preference per route and one per next hop, a held per-route
         preference is such an entry (``StaticRoute.distance``), on a released switch family as on
         the router family. No other released read newly raises for the new fields, save in the one

@@ -374,10 +374,12 @@ def test_p2_docstrings() -> None:
     assert (
         "So does an entry holding a setting off its documented default that the record cannot"
         " state (a route tag, or the entry switched off while kept in the configuration, say),"
-        " the error naming the entry and the setting, never its value (``GAPS.md``, 2026-12-15);"
+        " the error naming the entry and the setting (``GAPS.md``, 2026-12-15;"
+        ' ``docs/archetypes/README.md``, "Error text");'
         ' such an entry is never left out of the read (the leaving out "Read and write reach"'
         " allows for a meaning-changing parameter does not apply here)." in listing
     )
+    assert "never its value" not in listing
     gaps = _flat("packages/testprotocols/GAPS.md")
     assert (
         "## 2026-12-15 — `StaticRoute`: the settings an entry holds that the record cannot" in gaps
