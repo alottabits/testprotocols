@@ -4410,10 +4410,12 @@ note of the same date on item P2 adds another, a held per-route preference on th
 family.
 
 *Note (2026-12-16), to the neutrality table of item P2 above:* on the appliance family whose
-"Interface next hop" cell reads "`wanInterface`, `subinterfaceId`: left out today", the entry's
-WAN interface (`wanInterface`) is read and written as the record's `interface`, a part of the key.
-An entry whose `subinterfaceId` and advertised scope sit at the defaults the family's sources give
-reads; either off its default makes the read raise naming the entry and the setting.
+"Interface next hop" cell says that the entry's WAN interface and its sub-interface identifier
+are left out today, the entry's WAN interface is read and written as the record's `interface`, a
+part of the key. An entry whose sub-interface identifier and advertised scope sit at the defaults
+the family's sources give reads; either off its default makes the read raise naming the entry and
+the setting. (Reworded 2026-12-17 to name the two fields generically outside the neutrality
+table; no change of meaning.)
 
 *Note (2026-12-16), to items P1 and P10 above:* by the maintainer's decision, the rule that no
 error holds a secret is withdrawn before the release. The sentences that rest on "Error text"
