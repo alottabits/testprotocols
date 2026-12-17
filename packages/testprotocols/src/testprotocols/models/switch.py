@@ -20,7 +20,8 @@ from testprotocols.models.sdwan_appliance import RuleAction, RuleProtocol
 class PortMode(StrEnum):
     """Switchport framing mode.
 
-    ``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them.
+    ``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them,
+    save the per-value refusal below over a port held routed.
     ``ROUTED`` models a routed / "no-switchport" physical port and is only meaningful on
     an L3 switch; an L2-only driver raises unsupported-capability if asked to set it.
     A layer-3 family that cannot return a routed port to a layer-2 mode through the

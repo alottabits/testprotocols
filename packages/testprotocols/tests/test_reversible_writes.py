@@ -465,6 +465,10 @@ def test_p3_docstrings() -> None:
 
     port_mode = _doc(PortMode)
     assert (
+        "``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them,"
+        " save the per-value refusal below over a port held routed." in port_mode
+    )
+    assert (
         "A layer-3 family that cannot return a routed port to a layer-2 mode through the contract"
         " refuses ``ROUTED`` per value (``NotSupportedError``) over a port held in layer-2 mode; a"
         " port the device already holds routed reads ``ROUTED``, and ``ACCESS`` or ``TRUNK`` over"
