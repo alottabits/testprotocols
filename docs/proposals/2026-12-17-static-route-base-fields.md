@@ -4,8 +4,8 @@
 | --- | --- |
 | Date | 2026-12-17 |
 | Use case | `static-route-base-fields` — maintainer-originated: reading and restoring static routes on routers whose configuration carries route tags or switched-off entries, before 0.14.0 |
-| Round | 1 |
-| Status | `under review` |
+| Round | 2 |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -343,6 +343,15 @@ checks 5). The removal refusals those 4 drivers hold today for a switched-off en
 Consumers: none changes; on those 4 families a list read that raised over a switched-off entry
 now returns it.
 
+*One new raise.* On the 1 of the 4 whose reference prints no default for the state, the read
+raises, until device check 5 is made, over every entry that prints no state, and a write of such
+an entry's key is refused per value. That family's reference driver reports such an entry today.
+The raise is visible to a test: on that family the list read fails while the device holds an
+entry that prints no state. No released consumer meets it, since the family's driver of the
+member is new in 0.14.0, but a test written against `main` does. An entry the driver wrote prints
+its state, since every write sends it. Device check 5 lifts the raise, and so does a cited page
+of the family's documentation that states the default of this setting (Device checks 5).
+
 **Neutrality evidence**: "—" means the family has no switch for an entry.
 
 | Family | Form | Default | Level | Not mapped | Source |
@@ -386,9 +395,14 @@ which report nothing false.
 ## Release and migration
 
 - **Before 0.14.0**, in a `feat:` PR citing P1 and P2, after the reversible-writes change.
-- **Consumer impact.** None for an existing caller. A construction without the fields states "no
-  tag, enabled". On the router set, `list_static_routes` returns entries it raised over;
-  `add_static_route` and `remove_static_route` accept keys they refused.
+- **Consumer impact.** A construction without the fields states "no tag, enabled", and no call
+  an existing caller makes changes its meaning. On the router set, `list_static_routes` returns
+  entries it raised over; `add_static_route` and `remove_static_route` accept keys they refused.
+  There is one new raise: on the 1 router family whose reference prints no default for the
+  administrative state, `list_static_routes` raises over every entry that prints no state, and
+  a write of such a key is refused, until device check 5 is made or a cited page states the
+  default (P2, *Affected*). That family's driver of the member is new in 0.14.0, so no released
+  consumer meets it; a test written against `main` on that family does.
 - **Changelog rows due at implementation**, under `[Unreleased]`, `testprotocols`:
   - *Added*: **fields** `testprotocols.models:StaticRoute.tag` (`int | None = None`) and
     `enabled` (`bool = True`), keyword-only, after `distance`, with the meanings above.
@@ -397,7 +411,10 @@ which report nothing false.
     ignore it.
   - *Changed*: **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
     `list_static_routes`: the non-key fields; a held tag or a switched-off entry is reported
-    where the driver states it, and a setting held above the route raises.
+    where the driver states it, and a setting held above the route raises. The row states the
+    one new raise: on the 1 router family whose reference prints no default for the
+    administrative state, the read raises over an entry that prints no state, until the default
+    is established (device check 5).
   - No *Breaking for driver authors* row, no *Deprecated* row, no *Consumer action* row, no
     `DEPRECATIONS.md` row.
 - **Manifest** (`docs/architecture/managed-router-protocol-design.md`, "12. Landing manifest").
@@ -415,7 +432,12 @@ which report nothing false.
     this proposal; "a numeric route tag" and "an entry switched off" leave its router list, and
     stay in its switch and appliance lists with a pointer to the entry below. Its design note is
     met with one difference: the administrative state is `enabled: bool = True`, not an optional
-    field, since "enabled" is a true statement on a family without the setting.
+    field, since "enabled" is a true statement on a family without the setting. The update
+    also records the one new raise: on the 1 router family whose reference prints no default
+    for the administrative state, the list read raises over every entry that prints no state and
+    a write of its key is refused, until device check 5 of this proposal is made or a cited page
+    of the family's documentation states the default; then an entry at the default reads the
+    value the default gives.
   - A new entry:
 
     > **2026-12-17 — `StaticRoute.tag` and `enabled`: the switch and appliance families
@@ -426,7 +448,7 @@ which report nothing false.
     > write of a tag or of `enabled=False` is refused per value, and a held numeric tag (4
     > switch families) or switched-off entry (2 switch, 2 appliance families) makes
     > `list_static_routes` raise naming the entry and the setting, as before the fields existed.
-    > On the 4 router families that hold no numeric tag and the 4 that hold no switch for an
+    > On the 2 router families that hold no numeric tag and the 4 that hold no switch for an
     > entry, the refusal is a documented unsupported case and stays.
     > **Trigger to act:** the switch pass and the appliance pass after 0.14.0, or a test on a
     > switch or appliance that holds a tagged or switched-off route.
@@ -444,7 +466,24 @@ which report nothing false.
 
 - **Design document.** A dated delta in `docs/architecture/static-routes-protocol-design.md`,
   after the 2026-12-13 delta. No `SPLITS.md` or `LEVELS.md` entry: no member moves and no
-  extension is added.
+  extension is added. Beside the two fields and their rules, the delta says three things, one
+  sentence each (notes N1 to N3 of the round-1 review):
+  - On the 1 router family that holds defaults for its static routes above the route, a
+    preference held there is reported as the `distance` of each next hop that holds none of its
+    own, the effective-value form, while a tag held there, or a switched-off block, makes the
+    read raise: the difference is deliberate, the first being the reading that family's driver
+    already has and the second the conservative form of rule (b) until its effective value is
+    reported.
+  - On the 2 router families that hold a tag per route and per next hop, a route-level tag held
+    alone is read as each record's `tag`, while a held per-route preference always raises
+    (`StaticRoute.distance`): `distance` is defined as the setting configured on the entry, and
+    there the driver would have to choose between two rankings that both take part in route
+    selection; `tag` is defined as what applies to the next hop, and where one level alone holds
+    a tag there is nothing to choose, the unclear case raising until device check 2.
+  - A defaulted field whose non-default value falls below the core threshold is placed as "read
+    on every family, the value a documented per-value refusal where the family cannot hold it",
+    not as a tier, since a field of a core record cannot be a tier and the default is a true
+    statement on the families without the setting (`enabled`: read on 8 of 8, `False` on 4).
 - **Tests in this repository**, in the `feat:` PR:
   - `test_sdwan_appliance_models.py`: the field order of `StaticRoute` ends `distance`, `tag`,
     `enabled`; the defaults are `None` and `True`; a record built without them equals one built
@@ -526,6 +565,11 @@ by the reference driver; until it is made, the driver acts as stated.
 5. **P2**: on the 1 router family whose reference prints no default for the state, the default,
    and whether an entry at its default prints the setting. Until then the read raises over an
    entry that prints no state, and every write sends the state explicitly.
+   That raise is new on that family (P2, *Affected*). A cited page of the family's
+   documentation that states the default of this setting lifts it equally. A look for one on
+   2026-12-17 did not settle it: the vendor's command reference for its classic command line
+   gives a general default for its switch-off command, not specific enough to a static route's
+   next hop to rely on, and the page of its model-driven reference could not be read.
 6. **P2**: on the 1 router family whose entry may hold several next hops (device check 2 of the
    reversible-writes proposal), the effect of the switch on such an entry. Until then every
    record of the entry reads the entry's value, and a write that would make them differ is
@@ -587,3 +631,117 @@ Each is stated as design above; listed so that a reviewer can weigh it.
 - String labels on a route (1 appliance family).
 - The effective value of a setting held above the route (rule (b)).
 - The switch and appliance implementations (the `GAPS.md` entry above).
+
+## Round 2 — response to conditions
+
+The review of round 1 (2026-12-17) accepted both items with conditions C1 to C3 and notes N1 to
+N3. Each is answered in this revision, in place; the author took the first option of C2. The
+revision adds no design.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1, P2) | The `GAPS.md` entry text reads "the 2 router families that hold no numeric tag and the 4 that hold no switch for an entry", as P1 *Affected* counts them. | "Release and migration", `GAPS.md`, the new entry's *Signal* |
+| C2 (P2) | The first option: the new raise is stated. On the 1 router family whose reference prints no default for the state, the list read raises over every entry that prints no state, and a write of its key is refused, where that family's reference driver reports such an entry today. Device check 5 is the way out; a cited page of the family's documentation that states the default lifts it equally. "Consumer impact" no longer reads "none". | P2 *Affected* (*One new raise*); "Release and migration", *Consumer impact*, the *Changed* changelog row and the dated `GAPS.md` update; Device checks 5 |
+| C3 (P1, P2) | Acknowledged: it binds the `feat:` PR. Before that PR merges, the 8 managed-router reference drivers implement both fields under rules (a) to (c) with the device checks' interim behaviour, and every switch and appliance reference driver that implements `StaticRoutes` implements the uniform minimum, the 1 switch family's read of a default tag held above the route included, each in the plugin driver shape and acknowledging every call. Nothing further in this file. | "Reference-driver scope"; Outcome |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1, P2) | The design delta says that on the family with defaults above the route `distance` takes the parent's value while `tag` and `enabled` raise, and that the difference is deliberate. | "Release and migration", *Design document* |
+| N2 (P1) | The design delta gives the reason `tag` and `distance` differ on the 2 families with two levels. | "Release and migration", *Design document* |
+| N3 (P2) | The design delta states the placement of a defaulted field whose non-default value is below the core threshold. | "Release and migration", *Design document* |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-17, after the round-1 review. Both items are accepted with
+the conditions their rows bind on the `feat:` PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-17 | C3 (the reference drivers: 8 router families in full, the switch and appliance families at the uniform minimum, in the plugin driver shape, acknowledging every call); C1 (the `GAPS.md` entry with the corrected count); the manifest row; the design delta's sentences for N1 and N2; device checks 1 to 4 and 7 |
+| P2 | accepted with conditions | 2026-12-17 | C3 (as P1); C2 (the new raise stated in the *Changed* changelog row and the dated `GAPS.md` update); the manifest row; the design delta's sentences for N1 and N3; device checks 5 to 7 |
+
+---
+
+## Review response (testprotocols review team, 2026-12-17)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | A sound rung-3 field at the core threshold (6 of 8 router families, 3 of 3 trigger families). The `GAPS.md` text it drafts miscounts the families without a tag (C1). Corpus condition (C3). |
+| P2 | accept with conditions | yes | A sound rung-3 field in the contract's existing administrative-state form, read truthfully on 8 of 8. The interim raise on one router family is a new consumer-visible raise that the release text calls "none" (C2). Corpus condition (C3). |
+
+Reference corpus: `main` at commit 66acbf9595692078b8035bd0e8f8d25306b5e0d0. The diff is one added file under `docs/proposals/`, which matches `KIND=proposal`. The contract surface is unchanged, as a proposal's should be.
+
+### 0. Neutrality
+Met. Vendor and product names appear only in the two Neutrality evidence tables and the closing paragraph of each. The use case is a neutral id (`static-route-base-fields`, maintainer-originated). No organisation, site, host, address, person or ticket identifier appears.
+
+### 1. Recorded decisions
+Met for both items. The proposal carries out the trigger of the 2026-12-15 `GAPS.md` entry ("for the base fields, a proposal of its own before 0.14.0"). It follows the record per next hop, the key `(vrf, destination_cidr, gateway, interface)` and the sibling refusal from reversible writes P2, which are already on `main` (`StaticRoute`, `StaticRoutes.add_static_route`). It departs from the entry's design note in one place: that note asked for "each an optional field … `None` where the family holds no such setting", and P2 uses `enabled: bool = True` instead. The departure is stated and argued (`True` is a true statement where an entry has no switch), it matches the contract's form on `RoutedInterface`, `SwitchPort`, `NatRule`, `PortMapping` and `HostBlock`, and the `feat:` PR records it in a dated update of the entry. It reopens nothing ratified: a design note in a `GAPS.md` entry is not a decision of `docs/architecture/`.
+
+### 2. Vendor and tool neutrality
+The managed-router design records the reviewed list ("Reviewed-family list": 8 families, 3 trigger families), and the proposal uses it. It also grades the 6 switch families that implement `StaticRoutes` and the 5 appliance families from their own designs. I checked the counts against the reference corpus and they hold:
+- the tag: 6 of 8 router families (all 3 trigger families), 4 of 6 switch families, 0 of 5 appliance families (1 not established);
+- the switched-off state: 4 of 8 router families (no trigger family), 2 of 6 switch families, 2 of 5 appliance families.
+
+The per-level breakdown in P1 *Scope* (7 per next hop, 2 at both levels, 1 per route only) also matches.
+
+### 3. Placement ladder walked
+Met for both items: rung 3, a defaulted field. Rung 1 fails, because the record has no field, so a driver can only raise or report an incomplete entry, and the 2026-12-15 decision ended the second option. Rung 2 fails too: no member reports either fact. `RouteEntry` holds no tag, `RoutingRead` shows installation rather than configuration, and `StaticRoute.probe` is a device-decided withdrawal. Rung 4 is for product-specific settings, and the tag is held on 6 of 8. The record is keyword-only and the defaults state what every existing construction means, so no released caller or driver breaks. The driver obligation (refuse per value, keep raising) belongs in the migration line of the *Added* row, as `vrf` and `probe` did.
+
+### 4. Correct home
+`testprotocols`, as fields of a contract record. No logic enters, and no `testoperations` change is proposed or needed.
+
+### 5. Overlap with capability protocols
+None. No other capability writes static routes. `RoutedInterface.enabled` uses the same form for another object and does not overlap.
+
+### 6. Overlap with operations
+None. No `testoperations` operation covers static routes (index).
+
+### 7. One consumer, and why now
+- **Substitute accepted:** neutrality evidence across the reviewed lists (capability-protocol record field).
+- **Why now:** 0.14.0 is the first release of the record per next hop. Without the fields, the list read raises on any router holding a tagged or switched-off entry, so a test can neither read nor restore its static routes.
+- **Corpus impact, P1:** `managed_router`, 6 of 8 families and every trigger family, so core.
+- **Corpus impact, P2:** below the threshold for the value `False` (4 of 8, 0 of 3 trigger families). A defaulted field cannot be a tier, though. The field is read truthfully on 8 of 8, and `False` is a per-value refusal on the other 4, which is how the record already treats `vrf`, `probe` and `name` on families without them. I accept that placement.
+- **Shared families:** the uniform minimum (per-value refusal, the existing raise, and the one switch family's parent tag read) follows the precedent of reversible writes P2, whose switch and appliance work was also listed for each archetype's pass. A `GAPS.md` entry records it. It reports nothing false.
+
+### 8. Every write verifiable
+Met with conditions (C2). `add_static_route` writes both fields, and `list_static_routes` is the paired read and returns both. The normalisation is stated: a device `0` that means "no tag" reads `None`, and `0` is never written. The multi-step case (rule (c): the 4 single-line router families change a tag by removing the line and adding it again) states the failure outcome `add_static_route` already gives, plus a `lossy:` line with its source. That matches how those drivers already update a name or a distance. The state switch is one in-place change on every router family that holds it. `remove_static_route` gains no text; its existing refusal no longer catches a held tag or state that the record now reports.
+
+For device check 5, I could not verify the default of the per-next-hop `admin-state` on the family whose reference prints none: Nokia's published reference was unreachable from the runner (HTTP 404, then connection refused). The proposal's interim raise is the safe behaviour while the default is unknown. Its consumer impact is unstated, though (C2).
+
+### 9. Precise types
+Met. `tag: int | None`, with the range `1` to `4294967295` in the docstring. The tag is an open number, so an enum would be wrong. `enabled: bool`. No `Any`, `object`, free-form closed set or empty-string sentinel. An absent tag is `None`, with its meaning stated.
+
+### 10. Proportionality
+`yes` for both items: proportionate, with no enum, no member, and no check or runtime code in `testprotocols` (C1, C5; the range check is each driver's). The proposal considered a tri-state administrative state and rejected it, rightly: no reviewed family reports a third configured state, and the look-alikes (`permanent`, `no-install`, `active`/`passive`, RouterOS's `inactive` flag) are other settings that keep raising.
+
+### 11. Method grain
+- **Atomic:** neither item adds a member. The tag update on the 4 single-line families has a window, recorded in a `lossy:` line. Device check 4 asks whether re-entering the line replaces it in place; until then the existing remove-and-add practice stands, so no condition. The state switch has no window.
+- **Orthogonal:** no other member of the composing archetypes writes either setting.
+- **Covered:** see question 7.
+- **Orchestration:** none.
+
+No finding.
+
+### 12. Unambiguous members
+- **(a) Nothing values.** `tag=None` means the entry carries no tag: none is configured, or the family's entry has no tag field. That is the same single meaning `name` and `distance` already state, and "not read" is excluded. A family's `0` default maps to `None`, and a held `0` on a family with no stated range raises until device check 1. `enabled=True` means "not switched off by its own setting", including on families without the switch. `False` means only "held switched off". Operational down, a probe's withdrawal and the look-alike settings are named and excluded. No two-situation value.
+- **(b) Enums.** None.
+- **(c) Defaults.** Both defaults state the device's neutral case. Neither is a choice between quantities.
+- **(d) Identity.** The key is unchanged, and neither field joins it.
+- **(e) Forms.** Per-route versus per-next-hop holding is handled by rule (a): one value per record, the sibling refusal, and a raise where both levels are held. The difference is in where the setting is held, not what it means, so it needs no second member. Settings held above the route raise naming the parent (rule (b)).
+- **(f) Omission.** Not a list write.
+- **(g) Partial reads.** No entry is left out. What the record cannot state raises naming the entry and the setting, parents included.
+- **(h) One device list.** `StaticRoutes` is the only writer.
+
+No finding.
+
+### Conditions
+- C1 (P1, P2): Correct the new `GAPS.md` entry the `feat:` PR will write ("Release and migration", *Signal*). It says "the 4 router families that hold no numeric tag", but the tag is held on 6 of 8 router families, so 2 hold none (P1 *Affected* says 2). Keep "the 4 that hold no switch for an entry".
+- C2 (P2): Device check 5 makes the read raise over any entry on that router family that prints no state. Today that family's reference driver reports such an entry. The proposal still says the release has no consumer impact ("Consumer impact. None for an existing caller"; P2 *Affected*: a list read that raised "now returns it"). Choose one fix:
+  - State the new raise in P2 *Affected*, in "Release and migration" (*Consumer impact* and the *Changed* changelog row), and in the dated `GAPS.md` update, with device check 5 as the way out.
+  - Or make device check 5 before the `feat:` PR merges and drop the interim raise.
+- C3 (P1, P2): Before the `feat:` PR merges, every managed-router reference driver (8 of 8) implements both fields under rules (a)–(c), with the device checks' interim behaviour as stated. Every switch and appliance reference driver that implements `StaticRoutes` implements the uniform minimum, including the one switch family's read of a default tag held above the route. Each implementation has the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+### Notes
+- N1 (P1, P2): Rule (b) says its rules restate ones "already in force" and that reporting the effective value of a parent setting is a later driver change. On the router family with a static `defaults` block, though, the reference corpus already reports a preference held in that block as the `distance` of each next hop that holds none of its own, which is the effective-value form. The proposal makes a `tag` held in the same block raise. Both are allowed by rule (b) as written. The dated delta in `static-routes-protocol-design.md` should say that on that family `distance` takes the parent's value while `tag` and `enabled` raise, so the difference is not read as an accident.
+- N2 (P1): The author's first choice reads a route-level tag held alone as every record's `tag`, while a held route-level preference always raises (`StaticRoute.distance`). I accept the choice. It reads only what applies, and the unclear case (a qualified next hop holding none under a route tag) raises until device check 2. The design delta should give the reason the two fields differ on those 2 families.
+- N3 (P2): Placing a defaulted field below the core threshold as "read on 8 of 8, `False` a per-value refusal" rather than as a tier is worth one sentence in the design delta. It is the first time the argument is made explicitly for a record field, and later proposals will cite it.
