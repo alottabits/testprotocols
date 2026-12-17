@@ -4203,8 +4203,9 @@ direction, so every placement stands; the manifest rows carry the counts as buil
   families and 1 of 7 switch `Ospf` families, an acceptance only with AS 0 counted as a refusal
   (a further switch family refuses `Ospf` whole); on the appliance family whose BGP object takes
   effect only through its association with a service context it stays refused, by Ruling 5. The
-  configured BGP router ID pair is implemented on the 5 switch `Bgp` families and 3 of the
-  5 appliance families (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
+  configured BGP router ID pair is implemented on the 5 switch `Bgp` families and, on the
+  5 appliance families, the read on 4 of 5, the write on 3 of 5, the pair refused on 1
+  (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
   switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
   the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
   pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads

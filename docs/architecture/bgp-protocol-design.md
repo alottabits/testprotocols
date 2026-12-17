@@ -218,9 +218,10 @@ process holds a setting no read reports, naming it. Four members are added: `get
 `get_device_router_id` (the router ID configured device-wide); a family whose cited pages do
 not show the setting or the output refuses the member. On the SD-WAN appliance and switch
 families that compose `Bgp`, `get_device_router_id` is refused this cycle on all but 1 switch
-family, whose one router ID setting it reads, and the configured BGP router ID pair is refused
-on 2 of the 5 appliance families and implemented on the other 3 and on the 5 switch families
-(`GAPS.md`, 2026-12-13).
+family, whose one router ID setting it reads; the configured BGP router ID pair is implemented
+on the 5 switch families and, on the 5 appliance families, the read on 4 of 5, the write on 3
+of 5, the pair refused on 1 (on the fourth the read reports a cited field and the write refuses
+every change, the page showing the field but not its effect) (`GAPS.md`, 2026-12-13).
 
 The shared families were graded before the `feat!:` PR, as the proposal requires: what
 `enabled=False` does on each, whether an off form is on a page of the family's own operating
