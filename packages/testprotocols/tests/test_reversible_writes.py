@@ -1721,7 +1721,9 @@ def test_static_route_base_fields_records() -> None:
         "a removal form without the tag removes an entry that holds one",
         "an IPv4 route to the null interface in the global table: a discard route, which the"
         " record cannot state",
-        "the removal without the tag is inferred from the family's command reference",
+        "whether a removal without the tag removes an entry that holds one was not observed",
+        "keeps the interim of device check 3 on those kinds and sends the removal with the held"
+        " tag",
         "a device check of its own is open for those kinds",
         "On the other families of each check the check stays open",
         "with a device check of its own left open",

@@ -772,10 +772,11 @@ input and accepts and prints an in-range tag as written, so on that family the l
 the upper bound was not observed and stays open there. Device check 3: a removal form without
 the tag removes an entry that holds one, observed on one route kind only, an IPv4 route to the
 null interface in the global table: a discard route, which the record cannot state. On every
-route kind the driver writes, the removal without the tag is inferred from the family's command
-reference, whose removal form makes the tag optional, and is unverified; a device check of its
-own is open for those kinds.
-<!-- C1 of the review of PR #128: the interim for those kinds, after the maintainer's choice. -->
+route kind the driver writes, whether a removal without the tag removes an entry that holds
+one was not observed; a device check of its own is open for those kinds. Until it is made, by
+the maintainer's decision of 2026-12-17 on condition C1 of the review of PR #128, the driver
+keeps the interim of device check 3 on those kinds and sends the removal with the held tag
+(the family's command reference gives the tag as an option of the removal form).
 On the other families of each check the check stays open, with the interim behaviour stated
 above. The 1 routing-switch family
 of the same operating system may cite these outcomes under the same-operating-system rule, with
