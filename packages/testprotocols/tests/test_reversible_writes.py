@@ -1692,8 +1692,10 @@ def test_static_route_base_fields_records() -> None:
         "the lower bound is `1`",
         "the upper bound was not observed and stays open there",
         "a removal form without the tag removes an entry that holds one",
-        "an IPv4 route to the null interface in the global table",
-        "records that inference as unverified",
+        "an IPv4 route to the null interface in the global table: a discard route, which the"
+        " record cannot state",
+        "the removal without the tag is inferred from the family's command reference",
+        "a device check of its own is open for those kinds",
         "On the other families of each check the check stays open",
         "with a device check of its own left open",
     ):

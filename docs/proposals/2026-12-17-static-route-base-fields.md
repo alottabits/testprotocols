@@ -770,11 +770,14 @@ note above), the same family for both. Device check 1: the device rejects a tag 
 input and accepts and prints an in-range tag as written, so on that family the lower bound is
 `1`, a held `0` cannot exist, and the interim raise over a held `0` has nothing to raise over;
 the upper bound was not observed and stays open there. Device check 3: a removal form without
-the tag removes an entry that holds one. Its limit: it was observed on one route kind, an IPv4
-route to the null interface in the global table; the reference driver applies it to the other
-route kinds it writes by inference from the family's command reference, whose removal form
-makes the tag optional, and records that inference as unverified. On the other families of each
-check the check stays open, with the interim behaviour stated above. The 1 routing-switch family
+the tag removes an entry that holds one, observed on one route kind only, an IPv4 route to the
+null interface in the global table: a discard route, which the record cannot state. On every
+route kind the driver writes, the removal without the tag is inferred from the family's command
+reference, whose removal form makes the tag optional, and is unverified; a device check of its
+own is open for those kinds.
+<!-- C1 of the review of PR #128: the interim for those kinds, after the maintainer's choice. -->
+On the other families of each check the check stays open, with the interim behaviour stated
+above. The 1 routing-switch family
 of the same operating system may cite these outcomes under the same-operating-system rule, with
 a device check of its own left open for the pass after 0.14.0 (device check 8). No design
 changes.
