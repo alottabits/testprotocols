@@ -574,6 +574,33 @@ def test_p4_docstrings() -> None:
     assert "(authentication, timers, a tracked object, a name)" in remove
 
 
+def test_p4_a_group_no_member_removes_is_not_created() -> None:
+    # The maintainer's decision of 2026-12-17: where a family refuses remove_group, set_group
+    # refuses to create a group, and a group the device holds stays writable.
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+
+    write = _doc(GatewayRedundancy.set_group)
+    for phrase in (
+        "A family that refuses ``remove_group`` refuses a write that would create a group"
+        " (``NotSupportedError``, naming the group; nothing is sent)",
+        '"Undo" (``docs/archetypes/README.md``) refuses the write before it starts rather than'
+        " state the loss",
+        "A write onto a group the device already holds is not refused for this",
+    ):
+        assert phrase in write, phrase
+    remove = _doc(GatewayRedundancy.remove_group)
+    assert "its ``set_group`` refuses to create a group" in remove
+    assert "so that no group is created that no member removes" in remove
+    assert "both refusals lift together" in remove
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert 'a stated gap against "Undo", lifted with the refusal' not in gaps
+    assert "no family can create a group that no member of the contract removes" in gaps
+    proposal = _flat("docs/proposals/2026-12-11-reversible-writes.md")
+    note = proposal[proposal.index("*Note (2026-12-17), to item P4 above:*") :]
+    assert "the maintainer's decision" in note
+    assert "`remove_group` is refused on 1 of 8 router families" in note
+
+
 # --- P5: FirewallZones: remove_forwarding, the zone firewall switch ---
 
 
