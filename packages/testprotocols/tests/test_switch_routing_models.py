@@ -82,14 +82,14 @@ def test_switch_routing_records() -> None:
     assert oi.passive is False
     g = RedundancyGroup(
         group_id=1,
-        virtual_ip="10.0.10.254",
+        virtual_ip="192.0.2.254",
         role=RedundancyRole.PRIMARY,
         interface="vlan10",
         secondary_virtual_ips=(),
         priority=None,
         preempt=None,
     )
-    assert g.virtual_ip == "10.0.10.254"
+    assert g.virtual_ip == "192.0.2.254"
 
 
 def test_interface_dhcp_config_reserved_ranges_are_reserved_range_records() -> None:
