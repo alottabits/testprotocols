@@ -4206,8 +4206,9 @@ direction, so every placement stands; the manifest rows carry the counts as buil
   configured BGP router ID pair (*Affected* of P7 counted 2 switch and 0 appliance families)
   is implemented on the 5 switch `Bgp` families and, on the 5 appliance families, the read on
   4 of 5, the write on 3 of 5, the pair refused on 1, and `get_device_router_id` on 1
-  switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
-  the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
+  switch family, whose one router ID setting it reads (the parenthetical on *Affected* moved
+  2026-12-17 to follow the pair it corrects; no change of meaning). The running router IDs are
+  read on 3 of the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
   pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads
   `None` on 2 switch families, whose cited pages establish that they hold no such service.
 - **Device checks.** The three made before the `feat!:` PR have their outcomes: P8 (device
@@ -4436,8 +4437,8 @@ stands" reads without that clause.
 
 *Note (2026-12-17), to the "Device checks" bullet of the record of 2026-12-14 and to the note of
 2026-12-15 on it above:* at the merge of the implementation PR (PR #124), the reference drivers
-record 257 rows over the 14 device checks: 83 answered yes, 27 answered no and 147 open, each open
-row with the behaviour its driver states until the check is made. Against the totals of
+record 257 rows on 32 families over the 14 device checks: 83 answered yes, 27 answered no and 147
+open, each open row with the behaviour its driver states until the check is made. Against the totals of
 2026-12-15 (229 rows: 74 yes, 28 no, 127 open), one row moved out of "no": check 14 keeps its 26
 rows, and one of its answers moved from no to open (3 yes, 9 no, 14 open on 2026-12-15; 3, 8 and
 15 at the merge). Per check at the merge:
