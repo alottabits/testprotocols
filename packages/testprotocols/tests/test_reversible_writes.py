@@ -1548,9 +1548,11 @@ def test_wording_states_the_present_rule() -> None:
 
 # --- The widened protocols: a driver without the new members no longer passes isinstance ---
 
-# Each protocol the changelog widens with new mandatory members (P3 to P8, P10, P11, P14), and
-# those members. OperatorLogin is unreleased: its four are new to its unreleased row.
+# Each protocol the changelog widens with new mandatory members (P3 to P8, P10, P11, P13, P14),
+# and those members. OperatorLogin and AccessLists are unreleased: their new members are new to
+# their unreleased rows.
 _WIDENED = {
+    "access_lists:AccessLists": ("get_bound_list", "set_bound_list"),
     "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
     "routed_interfaces:RoutedInterfaces": (
         "remove_interface",
