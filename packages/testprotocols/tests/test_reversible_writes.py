@@ -73,6 +73,10 @@ def test_p1_rules_are_in_the_readme() -> None:
         " the device holds or the reply the device gave." in readme
     )
     assert "never quotes a whole line" not in readme
+    wifi_bss = importlib.import_module("testprotocols.wifi_bss")
+    create_bss = _doc(wifi_bss.WifiBss.create_bss)
+    assert "The error names the parameter. With any other mode" in create_bss
+    assert "never holds the passphrase" not in create_bss
     readme_rules = (
         'The exception is a removal whose member\'s docstring states a refusal under "Undo": there'
         " that refusal governs, and nothing is sent while the object holds state no read reports"

@@ -1176,10 +1176,14 @@ their tags and PR history.
   *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII characters
   (IEEE 802.11), and with `WPA2_PSK` alone may instead be exactly 64 hexadecimal digits, the raw
   key; any other text is a caller error in every family (`ValueError` before any device I/O),
-  never sent, truncated or padded, and the error names the parameter and never holds the
-  passphrase. With any other mode *passphrase* is not used and not checked (released: the
-  format not stated). Migration: check the passphrase so before any I/O. no proposal; design
-  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122.
+  never sent, truncated or padded, and the error names the parameter. With any other mode
+  *passphrase* is not used and not checked (released: the format not stated). Migration: check
+  the passphrase so before any I/O. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta); PR #122. As first
+  written (PR #122) the error also never held the passphrase; that clause was withdrawn before
+  the release with the rule that no error holds a secret ("Error text"), by
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the note of 2026-12-16
+  to items P1 and P10); PR #124.
 - **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` —
   *address* is an IP address or a host name ("Reads back"), and malformed text is a
   `ValueError`; a family whose device form takes only an IP address refuses a host name per
