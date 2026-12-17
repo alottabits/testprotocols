@@ -63,7 +63,13 @@ def test_p1_rules_are_in_the_readme() -> None:
     )
     assert (
         "What a test run keeps of its errors, its logs and its read results is the concern of"
-        " the test execution." in readme
+        " the test execution (the maintainer's decisions of 2026-12-16 on quoting a held line"
+        " and on secrets)." in readme
+    )
+    assert (
+        'An error may carry a secret the caller passed or the device returned ("Error text");'
+        " keeping it out of run logs that are shared is the concern of the test execution."
+        in section
     )
     assert "No error holds a secret" not in readme
     assert "The secret stays out of `repr`. A write" in section
@@ -465,6 +471,10 @@ def test_p3_docstrings() -> None:
 
     port_mode = _doc(PortMode)
     assert (
+        "``ACCESS`` and ``TRUNK`` are universal — all managed-switch drivers must support them,"
+        " save the per-value refusal below over a port held routed." in port_mode
+    )
+    assert (
         "A layer-3 family that cannot return a routed port to a layer-2 mode through the contract"
         " refuses ``ROUTED`` per value (``NotSupportedError``) over a port held in layer-2 mode; a"
         " port the device already holds routed reads ``ROUTED``, and ``ACCESS`` or ``TRUNK`` over"
@@ -518,7 +528,7 @@ def test_p4_record() -> None:
         assert f.kw_only
     assert not any(f.kw_only for f in flds[:4])
     with pytest.raises(TypeError):
-        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]
+        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]  # released form
     group = RedundancyGroup(
         1,
         "192.0.2.1",
@@ -1534,3 +1544,65 @@ def test_wording_states_the_present_rule() -> None:
     precise = _flat("docs/architecture/precise-types-design.md")
     assert "(`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, and `AS_HELD`," in precise
     assert "`RemoteLoginAuthKind` (the same four and `UNKNOWN`," in precise
+
+
+# --- The widened protocols: a driver without the new members no longer passes isinstance ---
+
+# Each protocol the changelog widens with new mandatory members (P3 to P8, P10, P11, P14), and
+# those members. OperatorLogin is unreleased: its four are new to its unreleased row.
+_WIDENED = {
+    "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
+    "routed_interfaces:RoutedInterfaces": (
+        "remove_interface",
+        "list_interface_services",
+        "set_interface_service_enabled",
+    ),
+    "gateway_redundancy:GatewayRedundancy": ("remove_group",),
+    "firewall_zones:FirewallZones": (
+        "remove_forwarding",
+        "get_zone_firewall_enabled",
+        "set_zone_firewall_enabled",
+    ),
+    "interface_dhcp:InterfaceDhcp": ("get_dhcp_service_enabled", "set_dhcp_service_enabled"),
+    "bgp:Bgp": (
+        "get_bgp_router_id",
+        "get_configured_bgp_router_id",
+        "set_configured_bgp_router_id",
+        "get_device_router_id",
+    ),
+    "ospf:Ospf": ("get_ospf_router_id",),
+    "device_lifecycle:DeviceLifecycle": ("remove_image",),
+    "nat_rules:NatRules": (
+        "get_nat_interface_marks",
+        "set_nat_interface_marks",
+        "get_one_to_one_uplink_states",
+        "set_one_to_one_uplink_enabled",
+    ),
+    "operator_login:OperatorLogin": (
+        "get_aaa_model_enabled",
+        "set_aaa_model_enabled",
+        "get_remote_login_auth",
+        "set_remote_login_auth",
+    ),
+}
+
+
+def _stub(*_args: object, **_kwargs: object) -> None:
+    return None
+
+
+@pytest.mark.parametrize(("path", "new"), list(_WIDENED.items()), ids=list(_WIDENED))
+def test_a_driver_without_the_new_members_is_not_an_instance(
+    path: str, new: tuple[str, ...]
+) -> None:
+    module, name = path.split(":")
+    protocol: type = getattr(importlib.import_module(f"testprotocols.{module}"), name)
+    members = protocol_attrs(protocol)
+    assert set(new) <= members
+    whole = type("Whole", (), dict.fromkeys(members, _stub))
+    assert isinstance(whole(), protocol)
+    before = type("Before", (), dict.fromkeys(members - set(new), _stub))
+    assert not isinstance(before(), protocol)
+    for member in new:
+        one_short = type("OneShort", (), dict.fromkeys(members - {member}, _stub))
+        assert not isinstance(one_short(), protocol), member

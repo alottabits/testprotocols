@@ -295,12 +295,12 @@ def test_uplink_selection_rule_defaults() -> None:
 
 def test_static_route_model() -> None:
     route = StaticRoute(
-        name="to-lan", destination_cidr="172.16.5.0/24", gateway="10.0.100.2", interface=None
+        name="to-lan", destination_cidr="203.0.113.0/24", gateway="192.0.2.2", interface=None
     )
     assert (route.name, route.destination_cidr, route.gateway, route.interface) == (
         "to-lan",
-        "172.16.5.0/24",
-        "10.0.100.2",
+        "203.0.113.0/24",
+        "192.0.2.2",
         None,
     )
 

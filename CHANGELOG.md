@@ -993,7 +993,7 @@ their tags and PR history.
   no proposal; PR #122. As first written (PR #122) the rule also said that a device-side error
   never quotes a whole line the device holds and that no error holds a secret (a password, a
   key, a community string, a shared secret, the userinfo part of a URL); both clauses were
-  withdrawn before the release, the present wording, by
+  withdrawn before the release, and the present wording given, by
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1 and P10 (the notes of 2026-12-16
   to items P1 and P10, and to item 4 of the maintainer's decisions of 2026-12-14); PR #124.
 - **field** `testprotocols.models:RoutedInterface.subnet` — the network the interface address lies
@@ -3183,6 +3183,11 @@ their tags and PR history.
 
 #### Fixed
 
+- **docstrings** `testprotocols.models:PortMode` — the sentence "``ACCESS`` and ``TRUNK`` are
+  universal" now ends "save the per-value refusal below over a port held routed", pointing to
+  the layer-3 family's per-value refusal of either mode over a port it holds routed. Text only,
+  no change to a signature, an annotation or a behaviour; no proposal (a note of the review of
+  PR #124); PR #125.
 - **docstrings** `testprotocols.l3_firewall:L3Firewall`, `testprotocols.switch_qos:SwitchQos` and `testprotocols.content_filtering:ContentFiltering` — the five
   list-replacing writes (`set_outbound_rules`, `set_inbound_rules`, `set_vpn_rules`, `set_rules`,
   `set_url_rules`) stated their failure outcome as "a write that fails at any step, rejected or

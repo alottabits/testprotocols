@@ -4203,9 +4203,9 @@ direction, so every placement stands; the manifest rows carry the counts as buil
   families and 1 of 7 switch `Ospf` families, an acceptance only with AS 0 counted as a refusal
   (a further switch family refuses `Ospf` whole); on the appliance family whose BGP object takes
   effect only through its association with a service context it stays refused, by Ruling 5. The
-  configured BGP router ID pair is implemented on the 5 switch `Bgp` families and, on the
-  5 appliance families, the read on 4 of 5, the write on 3 of 5, the pair refused on 1
-  (*Affected* of P7 counted 2 and 0), and `get_device_router_id` on 1
+  configured BGP router ID pair (*Affected* of P7 counted 2 switch and 0 appliance families)
+  is implemented on the 5 switch `Bgp` families and, on the 5 appliance families, the read on
+  4 of 5, the write on 3 of 5, the pair refused on 1, and `get_device_router_id` on 1
   switch family, whose one router ID setting it reads. The running router IDs are read on 3 of
   the 5 switch `Bgp` families and 3 of the 7 switch `Ospf` families. The DHCP service switch
   pair is read and written on 3 switch families (P6). The interface-service pair (P3) reads
@@ -4410,10 +4410,12 @@ note of the same date on item P2 adds another, a held per-route preference on th
 family.
 
 *Note (2026-12-16), to the neutrality table of item P2 above:* on the appliance family whose
-"Interface next hop" cell reads "`wanInterface`, `subinterfaceId`: left out today", the entry's
-WAN interface (`wanInterface`) is read and written as the record's `interface`, a part of the key.
-An entry whose `subinterfaceId` and advertised scope sit at the defaults the family's sources give
-reads; either off its default makes the read raise naming the entry and the setting.
+"Interface next hop" cell says that the entry's WAN interface and its sub-interface identifier
+are left out today, the entry's WAN interface is read and written as the record's `interface`, a
+part of the key. An entry whose sub-interface identifier and advertised scope sit at the defaults
+the family's sources give reads; either off its default makes the read raise naming the entry and
+the setting. (Reworded 2026-12-17 to name the two fields generically outside the neutrality
+table; no change of meaning.)
 
 *Note (2026-12-16), to items P1 and P10 above:* by the maintainer's decision, the rule that no
 error holds a secret is withdrawn before the release. The sentences that rest on "Error text"
@@ -4431,3 +4433,29 @@ release. A device-side error names the object by its key and the field; it may q
 device holds or the reply the device gave. In item 4, "(never the held text)" is superseded: the
 refusal names the object and the setting and may quote the held text. "The rest of "Error text"
 stands" reads without that clause.
+
+*Note (2026-12-17), to the "Device checks" bullet of the record of 2026-12-14 and to the note of
+2026-12-15 on it above:* at the merge of the implementation PR (PR #124), the reference drivers
+record 257 rows over the 14 device checks: 83 answered yes, 27 answered no and 147 open, each open
+row with the behaviour its driver states until the check is made. Against the totals of
+2026-12-15 (229 rows: 74 yes, 28 no, 127 open), one row moved out of "no": check 14 keeps its 26
+rows, and one of its answers moved from no to open (3 yes, 9 no, 14 open on 2026-12-15; 3, 8 and
+15 at the merge). Per check at the merge:
+
+| Check | Yes | No | Open | Rows |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 0 | 1 | 1 |
+| 2 | 8 | 0 | 14 | 22 |
+| 3 | 6 | 3 | 23 | 32 |
+| 4 | 16 | 0 | 12 | 28 |
+| 5 | 2 | 1 | 11 | 14 |
+| 6 | 6 | 0 | 5 | 11 |
+| 7 | 22 | 4 | 15 | 41 |
+| 8 | 6 | 3 | 8 | 17 |
+| 9 | 0 | 2 | 7 | 9 |
+| 10 | 10 | 4 | 21 | 35 |
+| 11 | 0 | 0 | 2 | 2 |
+| 12 | 0 | 0 | 8 | 8 |
+| 13 | 4 | 2 | 5 | 11 |
+| 14 | 3 | 8 | 15 | 26 |
+| All | 83 | 27 | 147 | 257 |
