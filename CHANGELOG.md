@@ -3183,6 +3183,11 @@ their tags and PR history.
 
 #### Fixed
 
+- **docstrings** `testprotocols.models:PortMode` — the sentence "``ACCESS`` and ``TRUNK`` are
+  universal" now ends "save the per-value refusal below over a port held routed", pointing to
+  the layer-3 family's per-value refusal of either mode over a port it holds routed. Text only,
+  no change to a signature, an annotation or a behaviour; no proposal (a note of the review of
+  PR #124); PR #125.
 - **docstrings** `testprotocols.l3_firewall:L3Firewall`, `testprotocols.switch_qos:SwitchQos` and `testprotocols.content_filtering:ContentFiltering` — the five
   list-replacing writes (`set_outbound_rules`, `set_inbound_rules`, `set_vpn_rules`, `set_rules`,
   `set_url_rules`) stated their failure outcome as "a write that fails at any step, rejected or
