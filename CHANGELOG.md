@@ -1357,7 +1357,7 @@ their tags and PR history.
   no longer says that a group holding several addresses reads back with its first; the others
   are in `secondary_virtual_ips`, and a driver that dropped further virtual addresses or a held
   priority reports them.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PRs #124, #NNN.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PRs #124, #127.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — on a
   family that refuses `remove_group`, a write that would create a group is refused
   (`NotSupportedError`, naming the group; nothing is sent), where it created the group; a write
@@ -1367,7 +1367,7 @@ their tags and PR history.
   effective at once, the signature unchanged. Migration: a driver whose `remove_group` refuses
   checks, from its own read, whether the device holds the group `(group.interface,
   group.group_id)` before any write, and refuses the write where it does not.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #NNN.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #127.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.remove_forwarding`,
   `get_zone_firewall_enabled`, `set_zone_firewall_enabled` — new mandatory members:
   `remove_forwarding(src_zone: str, dst_zone: str) -> None` removes the policy a zone pair holds
@@ -3508,7 +3508,7 @@ their tags and PR history.
   the device does not hold (`NotSupportedError`). Write onto a group the device holds, read with
   `get_group` and written back with the changed field, or treat the refusal as the family's
   unsupported case.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #NNN.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4; PR #127.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
   `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
   firewall switch, read `get_zone_firewall_enabled` and switch it on with
