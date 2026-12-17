@@ -518,7 +518,7 @@ def test_p4_record() -> None:
         assert f.kw_only
     assert not any(f.kw_only for f in flds[:4])
     with pytest.raises(TypeError):
-        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]
+        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]  # released form
     group = RedundancyGroup(
         1,
         "192.0.2.1",
