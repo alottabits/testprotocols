@@ -305,6 +305,41 @@ def test_static_route_model() -> None:
     )
 
 
+def test_static_route_base_fields() -> None:
+    # Proposal 2026-12-17 (static-route base fields), P1 and P2: two defaulted, keyword-only
+    # fields after ``distance``.
+    assert [f.name for f in fields(StaticRoute)][-3:] == ["distance", "tag", "enabled"]
+    by_name = {f.name: f for f in fields(StaticRoute)}
+    assert (by_name["tag"].type, by_name["tag"].default) == ("int | None", None)
+    assert (by_name["enabled"].type, by_name["enabled"].default) == ("bool", True)
+    assert by_name["tag"].kw_only and by_name["enabled"].kw_only
+    plain = StaticRoute(destination_cidr="203.0.113.0/24", gateway="192.0.2.2", interface=None)
+    assert (plain.tag, plain.enabled) == (None, True)
+    assert plain == StaticRoute(
+        destination_cidr="203.0.113.0/24",
+        gateway="192.0.2.2",
+        interface=None,
+        tag=None,
+        enabled=True,
+    )
+    held = StaticRoute(
+        destination_cidr="203.0.113.0/24",
+        gateway="192.0.2.2",
+        interface=None,
+        tag=100,
+        enabled=False,
+    )
+    assert (held.tag, held.enabled) == (100, False)
+    assert held != plain
+    # the range is each driver's check, not the record's: the record holds what it is given
+    assert (
+        StaticRoute(destination_cidr="203.0.113.0/24", gateway=None, interface="wan1", tag=0).tag
+        == 0
+    )
+    with pytest.raises(TypeError):
+        StaticRoute("203.0.113.0/24", "192.0.2.2", None, tag=100)  # type: ignore[misc]  # keyword-only record
+
+
 def test_bgp_session_state_is_the_rfc_fsm_vocabulary() -> None:
     assert issubclass(BgpSessionState, StrEnum)
     assert {s.value for s in BgpSessionState} == {

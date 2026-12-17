@@ -395,6 +395,80 @@ def test_p2_docstrings() -> None:
     assert "a white-box method on the static-routes capability" in gaps
 
 
+# --- Static-route base fields (proposal 2026-12-17, P1 and P2), beside the pins of P2 ---
+
+
+def test_static_route_base_fields_record_docstring() -> None:
+    from testprotocols.models import StaticRoute
+
+    doc = _doc(StaticRoute)
+    tag = doc[doc.index("``tag`` is the numeric route tag") : doc.index("``enabled`` is the")]
+    for phrase in (
+        "the value routing policy and redistribution match on, ``1`` to ``4294967295``",
+        "it never means that the tag was not read",
+        "A read never reports ``0``: a family whose form states ``0`` for no tag reads ``None``",
+        "``0`` or a value outside the range is malformed (``ValueError``) on every family",
+        "A write of ``None`` removes a held tag",
+        "A family whose entry holds no tag refuses any other value per value",
+        "It is not part of the key",
+        "a record holding both is one the read cannot state",
+        "A tag held above the route",
+        "a list of string labels are not this field",
+    ):
+        assert phrase in tag, phrase
+    enabled = doc[doc.index("``enabled`` is the entry's administrative state") :]
+    for phrase in (
+        "``False`` means the device holds the entry in its configuration switched off; ``True``"
+        " otherwise, also on a family whose entry has no such setting",
+        "It is not whether the route is installed (``RoutingRead``)",
+        "or which a probe withdrew, reads ``True``",
+        "A family that cannot switch an entry off refuses ``False`` per value",
+        "Where a family holds the state per route, every record of the route reads it",
+        "never ``enabled=False``",
+        "A block above the route switched off is no property of the entry",
+        "The range of ``tag`` is checked by each driver, not by the record",
+    ):
+        assert phrase in enabled, phrase
+    assert "__post_init__" not in vars(StaticRoute)
+
+
+def test_static_route_base_fields_member_docstrings() -> None:
+    from testprotocols.static_routes import StaticRoutes
+
+    add = _doc(StaticRoutes.add_static_route)
+    assert (
+        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``) in"
+        " place" in add
+    )
+    assert "(a name, a distance, a tag, the administrative state)" in add
+    assert "(a name, a distance), a write" not in add
+    assert (
+        "A ``tag`` of ``0`` or outside ``1`` to ``4294967295`` is malformed (``ValueError``) on"
+        " every family, before anything is sent." in add
+    )
+    assert (
+        "A ``tag`` other than ``None``, or ``enabled=False``, on a family whose entry cannot hold"
+        " it is refused per value (``NotSupportedError``) before anything is sent" in add
+    )
+    listing = _doc(StaticRoutes.list_static_routes)
+    assert "(a route tag, or the entry switched off" not in listing
+    assert (
+        "(a second ranking beside the distance, or a liveness check bound to the route, say)"
+        in listing
+    )
+    assert (
+        "A numeric route tag and the entry's administrative state are reported"
+        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state one of them raises"
+        " over an entry that holds it, as does every driver over an entry that takes its tag or"
+        " its state from a setting held above the route, the error naming that setting." in listing
+    )
+    remove = _doc(StaticRoutes.remove_static_route)
+    assert (
+        "The removal is refused per value (``NotSupportedError``) while the entry holds a setting"
+        " the record does not report" in remove
+    )
+
+
 # --- P3: RoutedInterfaces: remove_interface, the empty address, the interface service state ---
 
 
@@ -1538,6 +1612,87 @@ def test_manifest_places_the_new_members(cls: str, member: str, item: str, place
     ]
     assert len(rows) == 1, (cls, member, [row[0] for row in rows])
     assert rows[0][4].startswith(placement), (rows[0][0], rows[0][4])
+
+
+# (field, item, placement) of the static-route base fields proposal (2026-12-17).
+_SRF_PLACEMENTS: list[tuple[str, str, str]] = [
+    ("tag", "P1", "core (6 of 8 router families; 3 of 3 trigger families)"),
+    (
+        "enabled",
+        "P2",
+        "read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router"
+        " families; 0 of 3 trigger families)",
+    ),
+]
+
+
+@pytest.mark.parametrize(("field", "item", "placement"), _SRF_PLACEMENTS)
+def test_manifest_places_the_static_route_base_fields(
+    field: str, item: str, placement: str
+) -> None:
+    # columns: Id, Kind, Symbol, Mechanism, Placement, Breaking, Outcome
+    rows = [
+        row
+        for row in _manifest_rows()
+        if f"testprotocols.models:StaticRoute.{field}`" in row[2]
+        and re.search(rf"proposal 2026-12-17 {item}\b", row[6])
+    ]
+    assert len(rows) == 1, (field, [row[0] for row in rows])
+    row = rows[0]
+    assert (row[1], row[3], row[4], row[5]) == ("new field", "defaulted field", placement, "no")
+
+
+def test_static_route_base_fields_records() -> None:
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    entry = gaps[gaps.index("## 2026-12-15 — `StaticRoute`: the settings an entry holds") :]
+    entry = entry[: entry.index(" --- ")]
+    router = entry[entry.index("**Router families") : entry.index("- **Switch families")]
+    assert "a numeric route tag" not in router and "an entry switched off" not in router
+    update = entry[entry.index("**Update (2026-12-17, the static-route base fields proposal") :]
+    for phrase in (
+        "the administrative state is `enabled: bool = True`, not an optional field",
+        "One new raise: on the 1 router family whose reference prints no default for the"
+        " administrative state, the list read raises over every entry that prints no state and a"
+        " write of its key is refused per value, until device check 5",
+        "then an entry at the default reads the value the default gives",
+    ):
+        assert phrase in update, phrase
+    new = gaps[gaps.index("## 2026-12-17 — `StaticRoute.tag` and `enabled`") :]
+    assert (
+        "On the 2 router families that hold no numeric tag and the 4 that hold no switch for an"
+        " entry, the refusal is a documented unsupported case and stays." in new
+    )
+    design = _flat("docs/architecture/static-routes-protocol-design.md")
+    delta = design[design.index("**2026-12-17 — the route tag and the administrative state.**") :]
+    for phrase in (
+        "a preference held there is reported as the `distance` of each next hop that holds none"
+        " of its own, the effective-value form, while a tag held there, or a switched-off block,"
+        " makes the read raise",
+        "`distance` is defined as the setting configured on the entry",
+        "the unclear case raising until device check 2",
+        "not as a tier, since a field of a core record cannot be a tier",
+    ):
+        assert phrase in delta, phrase
+    changelog = _flat("CHANGELOG.md")
+    assert "**fields** `testprotocols.models:StaticRoute.tag` (`int | None = None`)" in changelog
+    assert (
+        "Migration: a driver that does not implement a field refuses a non-default value per"
+        " value (`NotSupportedError`) and keeps raising over an entry that holds the setting;"
+        " none may ignore it." in changelog
+    )
+    proposal = _flat("docs/proposals/2026-12-17-static-route-base-fields.md")
+    note = proposal[proposal.index("*Note (2026-12-17), to device check 5 above:*") :]
+    assert "a write of such an entry's key is refused per value" in note
+    checks = proposal[proposal.index("*Note (2026-12-17), to device checks 1 and 3 above:*") :]
+    for phrase in (
+        "on 1 of the 2 router families each concerns, the same family for both",
+        "the lower bound is `1`",
+        "the upper bound was not observed and stays open there",
+        "a removal form without the tag removes an entry that holds one",
+        "On the other family of each check the check stays open",
+        "with a device check of its own left open",
+    ):
+        assert phrase in checks, phrase
 
 
 def test_p10_server_order_records_are_per_protocol() -> None:
