@@ -96,7 +96,9 @@ class SiteToSiteVpn(Protocol):
         members' reads report on the unit that the family can advertise into the overlay (the
         driver's docstring states which, with its source); on a router that is every such
         prefix ``RoutedInterfaces`` and ``StaticRoutes`` report, never a subset the driver
-        picks, so the set is the same on every driver of the family. An omitted subnet is
+        picks, so the set is the same on every driver of the family. A static route the device
+        holds switched off (``StaticRoute.enabled`` is ``False``) is not such a prefix: the
+        device does not route it. An omitted subnet is
         refused per value (proposal question 12, "Omission"), and so is a requested subnet the
         read does not report (``NotSupportedError``, naming the subnet), before any write. To
         stop advertising a subnet, list it with ``advertise=False``. A requested subnet the read

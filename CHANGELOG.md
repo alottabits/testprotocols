@@ -2835,6 +2835,13 @@ their tags and PR history.
   per value, until the default is established (device check 5 of the proposal, or a cited page
   of the family's documentation that states the default). Text only; no signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #NNN.
+- **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
+  subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
+  `False`) is not a local subnet, because the device does not route it. Before `enabled`
+  existed such an entry made the static-route read raise, so no read could report it; a
+  driver that now reports the entry leaves it out of `subnets`. Text only; no signature
+  changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
+  `docs/proposals/2026-12-17-static-route-base-fields.md` P2; PR #NNN.
 
 #### Deprecated
 
