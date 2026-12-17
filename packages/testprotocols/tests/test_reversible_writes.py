@@ -78,8 +78,9 @@ def test_p1_rules_are_in_the_readme() -> None:
     assert "The error names the parameter. With any other mode" in create_bss
     assert "never holds the passphrase" not in create_bss
     readme_rules = (
-        'The exception is a removal whose member\'s docstring states a refusal under "Undo": there'
-        " that refusal governs, and nothing is sent while the object holds state no read reports"
+        'The exception is a removal whose member\'s docstring states a refusal under "Undo" (the'
+        " maintainer's decisions of 2026-12-14, item 5, and 2026-12-15): there that refusal"
+        " governs, and nothing is sent while the object holds state no read reports"
         " or state the read cannot state.",
         "Such an object is then neither read nor removed through the contract; there is no way"
         " out through the contract, and it is put right on the device by other means.",

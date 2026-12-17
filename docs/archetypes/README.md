@@ -382,8 +382,9 @@ be removed: a write that only removes it and names it by its key (its
 `remove_…` or `delete_…` member, or the clear its member defines, such as an
 empty rule list for one binding) is sent, since it needs nothing the read
 could not state. The exception is a removal whose member's docstring states a
-refusal under "Undo": there that refusal governs, and nothing is sent while
-the object holds state no read reports or state the read cannot state. Such
+refusal under "Undo" (the maintainer's decisions of 2026-12-14, item 5, and
+2026-12-15): there that refusal governs, and nothing is sent while the object
+holds state no read reports or state the read cannot state. Such
 an object is then neither read nor removed through the contract; there is no
 way out through the contract, and it is put right on the device by other
 means. The two answers differ in class because they differ in cause: a write
