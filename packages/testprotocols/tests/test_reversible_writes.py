@@ -1653,16 +1653,31 @@ def test_static_route_base_fields_records() -> None:
     update = entry[entry.index("**Update (2026-12-17, the static-route base fields proposal") :]
     for phrase in (
         "the administrative state is `enabled: bool = True`, not an optional field",
-        "One new raise: on the 1 router family whose reference prints no default for the"
+        "Two new raises. First, on the 1 router family whose reference prints no default for the"
         " administrative state, the list read raises over every entry that prints no state and a"
         " write of its key is refused per value, until device check 5",
         "then an entry at the default reads the value the default gives",
+        "Second, on 1 router family and 1 switch family, the list read raises over the routes of"
+        " a static block where an applied configuration group holds static-route statements",
+        "or device check 7 of that proposal on the router family",
+        "a second tag, a tag with a type qualifier and a backup tag (2 families); a tag or a"
+        " switch-off held above the route (1 family); and a switched-off statement of another"
+        " kind inside the route",
     ):
         assert phrase in update, phrase
+    assert "One new raise" not in update
+    groups = gaps[gaps.index("## 2026-12-17 — configuration groups not expanded") :]
+    assert "On 1 router family and 2 switch families" in groups
+    assert "**Trigger to act:** after 0.14.0" in groups
     new = gaps[gaps.index("## 2026-12-17 — `StaticRoute.tag` and `enabled`") :]
     assert (
         "On the 2 router families that hold no numeric tag and the 4 that hold no switch for an"
         " entry, the refusal is a documented unsupported case and stays." in new
+    )
+    assert (
+        "On 1 switch family the read also raises where it did not before: over the routes below a"
+        " default tag held above the route, and over the routes of a static block where an"
+        " applied configuration group holds static-route statements" in new
     )
     design = _flat("docs/architecture/static-routes-protocol-design.md")
     delta = design[design.index("**2026-12-17 — the route tag and the administrative state.**") :]
@@ -1678,6 +1693,11 @@ def test_static_route_base_fields_records() -> None:
     changelog = _flat("CHANGELOG.md")
     assert "**fields** `testprotocols.models:StaticRoute.tag` (`int | None = None`)" in changelog
     assert (
+        "Two new raises. First, on the 1 router family whose reference prints no default for the"
+        " administrative state" in changelog
+    )
+    assert "a write of an affected key or into that block is refused per value" in changelog
+    assert (
         "Migration: a driver that does not implement a field refuses a non-default value per"
         " value (`NotSupportedError`) and keeps raising over an entry that holds the setting;"
         " none may ignore it." in changelog
@@ -1685,6 +1705,12 @@ def test_static_route_base_fields_records() -> None:
     proposal = _flat("docs/proposals/2026-12-17-static-route-base-fields.md")
     note = proposal[proposal.index("*Note (2026-12-17), to device check 5 above:*") :]
     assert "a write of such an entry's key is refused per value" in note
+    vpn = _flat("docs/architecture/site-to-site-vpn-protocol-design.md")
+    assert "**2026-12-17 — a static route held switched off is not a local subnet.**" in vpn
+    assert "by the maintainer's decision of 2026-12-17" in vpn.lower()
+    rows = {r[0]: r for r in _manifest_rows()}
+    assert rows["M114"][6].startswith("accepted with conditions (C1, C3), 2026-12-17")
+    assert rows["M115"][6].startswith("accepted with conditions (C2, C3), 2026-12-17")
     checks = proposal[proposal.index("*Note (2026-12-17), to device checks 1 and 3 above:*") :]
     for phrase in (
         "on 1 of the 2 router families it concerns and device check 3 on 1 of the 3",

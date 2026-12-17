@@ -2829,11 +2829,18 @@ their tags and PR history.
   refused per value. A held tag or a switched-off entry is reported where the driver states it
   (`StaticRoute.tag`, `enabled`); a driver that does not yet state one raises over an entry that
   holds it, and every driver raises over an entry that takes its tag or its state from a
-  setting held above the route, naming that setting, a write of its key refused per value. One
-  new raise: on the 1 router family whose reference prints no default for the administrative
-  state, the read raises over an entry that prints no state, and a write of its key is refused
-  per value, until the default is established (device check 5 of the proposal, or a cited page
-  of the family's documentation that states the default). Text only; no signature changes.
+  setting held above the route, naming that setting, a write of its key refused per value. Two
+  new raises. First, on the 1 router family whose reference prints no default for the
+  administrative state, the read raises over an entry that prints no state, and a write of its
+  key is refused per value, until the default is established (device check 5 of the proposal,
+  or a cited page of the family's documentation that states the default). Second, on 1 router
+  family and 1 switch family, the read raises over the routes of a static block where an applied
+  configuration group holds static-route statements, or where the driver cannot tell what an
+  applied group holds (a group applied inside a group; an applied name that matches no held
+  group), and a write of an affected key or into that block is refused per value; before, such
+  routes were read without the group's statements. The way out is group expansion in the
+  reference drivers (after the release), or device check 7 on the router family. Text only; no
+  signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
@@ -2841,7 +2848,8 @@ their tags and PR history.
   existed such an entry made the static-route read raise, so no read could report it; a
   driver that now reports the entry leaves it out of `subnets`. Text only; no signature
   changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
-  `docs/proposals/2026-12-17-static-route-base-fields.md` P2; PR #128.
+  `docs/proposals/2026-12-17-static-route-base-fields.md` P2, recorded in the 2026-12-17 delta of
+  `docs/architecture/site-to-site-vpn-protocol-design.md`; PR #128.
 
 #### Deprecated
 
