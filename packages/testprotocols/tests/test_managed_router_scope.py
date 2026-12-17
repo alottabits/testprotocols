@@ -441,8 +441,9 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         ("mtu", "int | None", None),
         ("secondary_addresses", "tuple[str, ...]", ()),
     ]
-    # reversible writes P2 made the record keyword-only, one entry per next hop
-    assert [(n, d) for n, _, d in _fields(StaticRoute)][3:] == [
+    # reversible writes P2 made the record keyword-only, one entry per next hop; the
+    # static-route base fields (proposal 2026-12-17) follow ``distance``
+    assert [(n, d) for n, _, d in _fields(StaticRoute)][3:7] == [
         ("vrf", None),
         ("name", None),
         ("probe", None),

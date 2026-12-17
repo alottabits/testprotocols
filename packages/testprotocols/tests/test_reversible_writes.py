@@ -294,7 +294,8 @@ def test_p10_aaa_client_members() -> None:
 def test_p2_record() -> None:
     from testprotocols.models import StaticRoute
 
-    assert _fields(StaticRoute) == [
+    # the static-route base fields (proposal 2026-12-17) follow ``distance``
+    assert _fields(StaticRoute)[:7] == [
         ("destination_cidr", "str", M),
         ("gateway", "str | None", M),
         ("interface", "str | None", M),
@@ -380,8 +381,8 @@ def test_p2_docstrings() -> None:
     assert "share one ``(vrf, name)``" not in listing
     assert (
         "So does an entry holding a setting off its documented default that the record cannot"
-        " state (a route tag, or the entry switched off while kept in the configuration, say),"
-        " the error naming the entry and the setting (``GAPS.md``, 2026-12-15;"
+        " state (a second ranking beside the distance, or a liveness check bound to the route,"
+        " say), the error naming the entry and the setting (``GAPS.md``, 2026-12-15;"
         ' ``docs/archetypes/README.md``, "Error text");'
         ' such an entry is never left out of the read (the leaving out "Read and write reach"'
         " allows for a meaning-changing parameter does not apply here)." in listing
