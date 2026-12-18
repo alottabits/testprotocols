@@ -37,24 +37,28 @@ class StaticRoutes(Protocol):
     def add_static_route(self, route: StaticRoute) -> None:
         """Create the entry ``route`` states, or update its non-key fields in place.
 
-        Creates the entry, or updates its non-key fields (``name``, ``probe``, ``distance``) in
-        place where the entry of ``route``'s key ``(vrf, destination_cidr, gateway, interface)``
-        is held (``StaticRoute``, *Identity*; ``route.vrf`` ``None`` = the main table). Changing a
-        next hop is a removal and an add. An entry of another key, in this instance or another,
-        is not touched. Idempotent by key — repeating a call converges to the same state.
+        Creates the entry, or updates its non-key fields (``name``, ``probe``, ``distance``,
+        ``tag``, ``enabled``) in place where the entry of ``route``'s key ``(vrf,
+        destination_cidr, gateway, interface)`` is held (``StaticRoute``, *Identity*;
+        ``route.vrf`` ``None`` = the main table). Changing a next hop is a removal and an add. An
+        entry of another key, in this instance or another, is not touched. Idempotent by key —
+        repeating a call converges to the same state.
 
-        On a family that holds a field per route rather than per next hop (a name, a distance), a
-        write that would give one entry a value its sibling entries of the same route do not hold
-        is refused per value (``NotSupportedError``), naming the siblings: the write would change
-        what the read reports for them. On a family whose route object holds a list of next hops,
-        the write adds the next hop to the route object, creating the object where none is held.
+        On a family that holds a field per route rather than per next hop (a name, a distance, a
+        tag, the administrative state), a write that would give one entry a value its sibling
+        entries of the same route do not hold is refused per value (``NotSupportedError``), naming
+        the siblings: the write would change what the read reports for them. On a family whose
+        route object holds a list of next hops, the write adds the next hop to the route object,
+        creating the object where none is held.
 
         Reading the routes back (``list_static_routes``) reports them in no particular order.
         A destination with host bits set is malformed (``ValueError``): it is never written as
         the network it lies in (``docs/archetypes/README.md``, "Reads back").
         A next hop of another address family than the destination (an IPv6 next hop for an
         IPv4 destination, or the reverse) is malformed too (``ValueError``). An entry whose
-        ``gateway`` and ``interface`` are both ``None`` is malformed (``ValueError``).
+        ``gateway`` and ``interface`` are both ``None`` is malformed (``ValueError``). A ``tag`` of
+        ``0`` or outside ``1`` to ``4294967295`` is malformed (``ValueError``) on every family,
+        before anything is sent.
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
@@ -64,7 +68,10 @@ class StaticRoutes(Protocol):
         cannot write is refused per value (``NotSupportedError``). A ``vrf`` or ``probe`` that is
         well-formed but that the device does not hold raises ``KeyError``, from the driver's own
         read before any write; it is neither a ``ValueError`` nor a refusal, and the member
-        creates neither.
+        creates neither. A ``tag`` other than ``None``, or ``enabled=False``, on a family whose
+        entry cannot hold it is refused per value (``NotSupportedError``) before anything is sent;
+        so is a write of a key whose entry takes its tag or its state from a setting held above
+        the route, naming that setting.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found entry of ``route``'s key (absent if it was absent) where the family
@@ -139,17 +146,20 @@ class StaticRoutes(Protocol):
         naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the record cannot
         state still raises naming it: a discard or blackhole entry, a next hop learned from DHCP, a
         next hop in another routing instance. So does an entry holding a setting off its documented
-        default that the record cannot state (a route tag, or the entry switched off while kept in
-        the configuration, say), the error naming the entry and the setting (``GAPS.md``,
+        default that the record cannot state (a second ranking beside the distance, or a liveness
+        check bound to the route, say), the error naming the entry and the setting (``GAPS.md``,
         2026-12-15; ``docs/archetypes/README.md``, "Error text"); such an entry is never left
         out of the read (the leaving out "Read and write reach" allows for a meaning-changing
-        parameter does not apply here). On a
+        parameter does not apply here). A numeric route tag and the entry's administrative state
+        are reported (``StaticRoute.tag``, ``enabled``). A driver that does not yet state one of
+        them raises over an entry that holds it, as does every driver over an entry that takes its
+        tag or its state from a setting held above the route, the error naming that setting. On a
         family whose entry holds a preference per route and one per next hop, a held per-route
         preference is such an entry (``StaticRoute.distance``), on a released switch family as on
-        the router family. No other released read newly raises for the new fields, save in the one
-        case the next paragraph states. A route the device installs itself, with no configured
-        entry behind it (a route a DHCP client installs, say), is no static entry: it is not listed,
-        and no write of this capability touches it.
+        the router family. No other released read newly raises for ``distance`` or the interface
+        next hop, save in the one case the next paragraph states. A route the device installs
+        itself, with no configured entry behind it (a route a DHCP client installs, say), is no
+        static entry: it is not listed, and no write of this capability touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's

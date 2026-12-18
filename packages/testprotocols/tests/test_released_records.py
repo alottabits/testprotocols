@@ -233,6 +233,8 @@ def test_routed_interface_keeps_released_positions() -> None:
 def test_static_route_released_construction_fails_loudly() -> None:
     # Reversible writes P2, a stated departure: the record is keyword-only and ``next_hop`` is
     # ``gateway``, so every released way of building it raises rather than change its meaning.
+    # The static-route base fields (proposal 2026-12-17) add ``tag`` and ``enabled`` as
+    # keyword-only defaults after ``distance``; the released forms below still raise.
     with pytest.raises(TypeError):
         StaticRoute("r1", "198.51.100.0/24", "192.0.2.254")  # type: ignore[misc]  # released positional form
     with pytest.raises(TypeError):

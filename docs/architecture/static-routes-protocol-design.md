@@ -196,3 +196,59 @@ next hop on 6 of 8 (on the other 2 such an entry is still refused on read until 
 form, `GAPS.md`, 2026-12-09); on the SD-WAN appliance and switch families the new identity and the
 key form are implemented in full, `distance` and the interface next hop where cited or carried by
 the driver's parse, and the rest is listed for their archetype's pass (`GAPS.md`, 2026-12-13).
+
+**2026-12-17 — the route tag and the administrative state.** The static-route base fields
+proposal (`docs/proposals/2026-12-17-static-route-base-fields.md`, P1 and P2; its `feat:` PR)
+adds two defaulted fields after `distance`, keyword-only; the record of the 2026-12-13 delta
+stands as written beside them. `tag: int | None = None` is the numeric route tag configured for
+the next hop, the value routing policy and redistribution match on, `1` to `4294967295`, not
+part of the key: `None` means the entry carries none, never that the tag was not read; a read
+never reports `0` (a family whose form states `0` for no tag reads `None`); `0` or a value
+outside the range is malformed (`ValueError`) on every family, the check each driver's, not the
+record's; a write of `None` removes a held tag. `enabled: bool = True` is the entry's
+administrative state: `False` means the device holds the entry in its configuration switched
+off, `True` otherwise, also on a family whose entry has no such setting. It is not whether the
+route is installed (`RoutingRead`); an entry whose next hop or interface is down, or which a
+probe withdrew, reads `True`, and a setting that keeps the entry when its interface goes down,
+one that holds it back from the forwarding table, or a passive or active option is a setting of
+its own that keeps raising. The rules for both fields restate those in force for a record per
+next hop: (a) where a family holds the setting per route, every record of the route reads it, a
+write that would make the records of one route differ is refused per value naming the
+siblings, and a record where the family holds the setting at both levels raises; (b) a setting
+held above the route (a default tag, a parent block switched off) is no property of the entry:
+the read raises over the affected entries naming it, and a write of an affected key is refused
+per value; (c) where a family changes a field of a held entry only by removing the entry and
+adding it again, the driver carries the entry's other values across and states the window in
+its `lossy:` line, the failure outcome the one `add_static_route` states; (d) the other settings
+of the 2026-12-15 `GAPS.md` entry keep raising, and so does a tag that is not one number. A
+driver that does not implement a field refuses a non-default value per value
+(`NotSupportedError`) and keeps raising over an entry that holds the setting. Counts, from the
+reference corpus: the tag is held on 6 of 8 router families (all 3 trigger families), the
+switched-off state on 4 of 8 (no trigger family); the switch and appliance families take the
+uniform minimum for 0.14.0 and implement the fields in their own passes (`GAPS.md`,
+2026-12-17). The proposal's device checks stay open, each with its interim behaviour, except
+two answered on 1 router family on 2026-12-17 (the proposal's note of that date): there a tag
+of `0` is rejected as invalid input, so the lower bound is `1` (device check 1; the upper bound
+still open), and a removal form without the tag removes an entry that holds one (device check
+3, observed only on a discard route, which the record cannot state; on every route kind the
+driver writes it was not observed, a device check of its own is open for those kinds, and
+until it is made the driver keeps the interim and sends the removal with the held tag, by the
+maintainer's decision of 2026-12-17); on the other families of
+each check (device check 3 concerns 3 router families, not 2, by the proposal's note of the same
+date), and on the routing-switch family of the same operating system, which may cite the
+outcome with a check of its own, they stay open.
+Three readings are deliberate. On the 1 router family that holds defaults for its static routes
+above the route, a preference held there is reported as the `distance` of each next hop that
+holds none of its own, the effective-value form, while a tag held there, or a switched-off
+block, makes the read raise: the first is the reading that family's driver already has, the
+second the conservative form of rule (b) until its effective value is reported. On the 2 router
+families that hold a tag per route and per next hop, a route-level tag held alone is read as
+each record's `tag`, while a held per-route preference always raises (`StaticRoute.distance`):
+`distance` is defined as the setting configured on the entry, and there the driver would have
+to choose between two rankings that both take part in route selection; `tag` is defined as
+what applies to the next hop, and where one level alone holds a tag there is nothing to choose,
+the unclear case raising until device check 2. A defaulted field whose non-default value falls
+below the core threshold is placed as "read on every family, the value a documented per-value
+refusal where the family cannot hold it", not as a tier, since a field of a core record cannot
+be a tier and the default is a true statement on the families without the setting (`enabled`:
+read on 8 of 8, `False` on 4).

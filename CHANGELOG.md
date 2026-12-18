@@ -1078,9 +1078,10 @@ their tags and PR history.
   removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
   device holding two reads). An entry the record cannot state still raises naming it: a discard
   or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
-  an entry holding a setting off its documented default that the record cannot state (a route
-  tag, or the entry switched off, say; never left out of the read), the error naming the entry
-  and the setting, a write of its key refused per value; a route with several next hops, or
+  an entry holding a setting off its documented default that the record cannot state (a second
+  ranking beside the distance, or a liveness check bound to the route, say; never left out of
+  the read), the error naming the entry and the setting, a write of its key refused per value;
+  a route with several next hops, or
   with an interface as its next hop, is stated as one record per next hop where the family's
   pages show the form; a distance or interface next hop that no output the read fetches carries
   makes the read raise naming the entry and the field, never `None` for a value not read; a
@@ -2309,6 +2310,25 @@ their tags and PR history.
   interface name and `OneToOneUplinkState(uplink, enabled)` keyed by the uplink name, as
   `NatRules` reads them.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+- **fields** `testprotocols.models:StaticRoute.tag` (`int | None = None`) and `enabled`
+  (`bool = True`), keyword-only, after `distance` — the numeric route tag configured for the
+  next hop, the value routing policy and redistribution match on, `1` to `4294967295`, not part
+  of the key: `None` the entry carries none (none configured, or the family's entry holds no
+  tag), never "not read"; a read never reports `0` (a family whose form states `0` for no tag
+  reads `None`); `0` or a value outside the range is malformed (`ValueError`) on every family; a
+  write of `None` removes a held tag. And the entry's administrative state: `False` the device
+  holds the entry in its configuration switched off, `True` otherwise, also on a family whose
+  entry has no such setting; not whether the route is installed (`RoutingRead`), so an entry
+  whose next hop or interface is down, or which a probe withdrew, reads `True`, and a setting
+  that keeps the entry when its interface goes down, holds it back from the forwarding table or
+  makes it passive or active is no `enabled=False`. Where a family holds either per route, every
+  record of the route reads it and a write that would make the records differ is refused per
+  value, naming the siblings; where it holds a setting at two levels at once, the read raises
+  over the record; a tag or a switch-off held above the route makes the read raise naming it,
+  and a write of an affected key is refused per value. Migration: a driver that does not
+  implement a field refuses a non-default value per value (`NotSupportedError`) and keeps
+  raising over an entry that holds the setting; none may ignore it.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
 
 #### Changed
 
@@ -2801,6 +2821,35 @@ their tags and PR history.
   error; the class of a write that would keep or change an "Ambiguous object" is the one its
   member's docstring states. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
+- **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
+  `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`,
+  `probe`, `distance`, `tag` and `enabled`, and the refusal of a write that would make the
+  records of one route differ covers a tag and the administrative state; a `tag` of `0` or out
+  of range is a `ValueError`, and a tag or `enabled=False` the family's entry cannot hold is
+  refused per value. A held tag or a switched-off entry is reported where the driver states it
+  (`StaticRoute.tag`, `enabled`); a driver that does not yet state one raises over an entry that
+  holds it, and every driver raises over an entry that takes its tag or its state from a
+  setting held above the route, naming that setting, a write of its key refused per value. Two
+  new raises. First, on the 1 router family whose reference prints no default for the
+  administrative state, the read raises over an entry that prints no state, and a write of its
+  key is refused per value, until the default is established (device check 5 of the proposal,
+  or a cited page of the family's documentation that states the default). Second, on 1 router
+  family and 1 switch family, the read raises over the routes of a static block where an applied
+  configuration group holds static-route statements, or where the driver cannot tell what an
+  applied group holds (a group applied inside a group; an applied name that matches no held
+  group), and a write of an affected key or into that block is refused per value; before, such
+  routes were read without the group's statements. The way out is group expansion in the
+  reference drivers (after the release), or device check 7 on the router family. Text only; no
+  signature changes.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
+- **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
+  subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
+  `False`) is not a local subnet, because the device does not route it. Before `enabled`
+  existed such an entry made the static-route read raise, so no read could report it; a
+  driver that now reports the entry leaves it out of `subnets`. Text only; no signature
+  changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
+  `docs/proposals/2026-12-17-static-route-base-fields.md` P2, recorded in the 2026-12-17 delta of
+  `docs/architecture/site-to-site-vpn-protocol-design.md`; PR #128.
 
 #### Deprecated
 

@@ -263,3 +263,11 @@ decide the subnet's prefix once its own admitting entry is removed: turning it b
 refused, so the change could not be undone. The SD-WAN appliance families are unchanged in this
 cycle; their read and write of hubs under any role are the appliance pass's (`GAPS.md`,
 2026-12-13).
+
+**2026-12-17 — a static route held switched off is not a local subnet.** With
+`StaticRoute.enabled` (`docs/proposals/2026-12-17-static-route-base-fields.md`, P2; its `feat:`
+PR, PR #128), the static-route read reports an entry the device holds switched off, where it
+raised before. By the maintainer's decision of 2026-12-17, such an entry is not a local subnet
+of `SiteToSiteVpn.set_vpn_config`: the device does not route it. A driver that derives the
+local subnets on a router from the static routes leaves an entry with `enabled=False` out of
+`subnets`. The subnet set of the 2026-12-07 delta stands otherwise as written.

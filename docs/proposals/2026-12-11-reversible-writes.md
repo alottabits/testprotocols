@@ -4461,11 +4461,6 @@ rows, and one of its answers moved from no to open (3 yes, 9 no, 14 open on 2026
 | 14 | 3 | 8 | 15 | 26 |
 | All | 83 | 27 | 147 | 257 |
 
-*Addendum (2026-12-17), PR #127:* the device check of 2026-12-17 on 1 router family answered 3 open
-rows of check 4 (yes), and 1 open row was added to check 4 on 1 switch family (the note to item P4
-below), so check 4 reads 19 yes, 0 no, 10 open, 29 rows (16, 0, 12 and 28 at the merge), and all
-checks 86 yes, 27 no, 145 open, 258 rows.
-
 *Note (2026-12-17), to item P4 above:* by the maintainer's decision of 2026-12-17, taken in the
 maintainer's reply to the records review's note on P4 of the implementation PR (PR #124; note N3 of
 that review), on a family that refuses `remove_group`, `set_group` refuses to create a group
@@ -4501,3 +4496,9 @@ check 4 read as above; `GAPS.md` (the 2026-12-13 refusals entry) and row M99 of
 `docs/architecture/managed-router-protocol-design.md` carry them with a dated mark, and the switch
 counts are in the P4 part of the 2026-12-13 delta of
 `docs/architecture/l3-switch-protocol-design.md`.
+
+*Addendum (2026-12-17), PR #127, to the per-check tally of the note on the "Device checks" bullet
+above:* the device check of 2026-12-17 on 1 router family answered 3 open rows of check 4 (yes),
+and 1 open row was added to check 4 on 1 switch family (the note to item P4 above), so check 4
+reads 19 yes, 0 no, 10 open, 29 rows (16, 0, 12 and 28 at the merge), and all checks 86 yes, 27
+no, 145 open, 258 rows.
