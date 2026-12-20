@@ -24,6 +24,7 @@ results. No vendor SDK is imported here.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import override
@@ -109,12 +110,27 @@ def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
     lan.delete_vlan(vlan_id)
 
 
+def _takes_form(member: object) -> bool:
+    """Whether *member* accepts a ``form`` argument (a ``form`` parameter or ``**kwargs``)."""
+    try:
+        parameters = inspect.signature(member).parameters.values()  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return True  # no signature to read: try the current form
+    return any(p.name == "form" or p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
+
+
 def _read_config(vpn: SiteToSiteVpn) -> SiteToSiteVpnConfig | None:
     """Read *vpn*'s overlay participation in the current form, in the legacy form where the
     driver refuses ``"current"`` (the operations honour the period of ``VpnRole.DISABLED``).
 
+    A driver still on the released signature (no ``form`` parameter, no ``**kwargs``) is read
+    through the legacy form without trying ``"current"``; the member's signature decides, never
+    a ``TypeError`` raised inside a driver.
+
     ``None`` is a device with no overlay participation, which has no local subnet.
     """
+    if not _takes_form(vpn.get_vpn_config):
+        return vpn.get_vpn_config()  # type: ignore[deprecated]  # pyright: ignore[reportDeprecated]  # the legacy form, for a driver on the released signature
     try:
         return vpn.get_vpn_config(form="current")
     except Exception as error:

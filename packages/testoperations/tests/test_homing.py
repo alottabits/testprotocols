@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Iterable
+from typing import override
 from unittest.mock import MagicMock
 
 import pytest
@@ -746,6 +747,57 @@ def test_homing_reads_the_current_form_and_falls_back() -> None:
     verify = _Fake(_participation(), refuses_current=True)
     verify_home(_vlan(), MagicMock(), verify)  # type: ignore[arg-type]  # a structural fake
     assert verify.forms[:2] == ["current", "legacy"]
+
+
+class _NoForm:
+    """A driver still on the released signature: ``get_vpn_config()`` takes no ``form``."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.written: list[SiteToSiteVpnConfig | None] = []
+
+    def get_vpn_config(self) -> SiteToSiteVpnConfig | None:
+        self.calls += 1
+        return _participation()
+
+    def set_vpn_config(self, config: SiteToSiteVpnConfig | None) -> None:
+        self.written.append(config)
+
+
+class _Raises(_Fake):
+    def __init__(self, error: Exception) -> None:
+        super().__init__(_participation(), refuses_current=False)
+        self.error = error
+
+    @override
+    def get_vpn_config(self, form: str = "legacy") -> SiteToSiteVpnConfig | None:
+        self.forms.append(form)
+        if form == "current":
+            raise self.error
+        return self.config
+
+
+def test_homing_reads_a_driver_without_the_form_parameter_through_the_legacy_form() -> None:
+    fake = _NoForm()
+    set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.calls == 1
+    assert len(fake.written) == 1
+
+
+def test_homing_propagates_a_value_error_of_the_current_read() -> None:
+    fake = _Raises(ValueError("bad"))
+    with pytest.raises(ValueError, match="bad"):
+        set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.forms == ["current"]
+    assert fake.written == []
+
+
+def test_homing_propagates_a_type_error_raised_inside_the_driver() -> None:
+    fake = _Raises(TypeError("inside the driver"))
+    with pytest.raises(TypeError, match="inside the driver"):
+        set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.forms == ["current"]
+    assert fake.written == []
 
 
 def test_homing_passes_enabled_through() -> None:
