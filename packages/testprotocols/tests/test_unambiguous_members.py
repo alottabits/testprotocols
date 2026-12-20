@@ -279,7 +279,7 @@ def test_p3_transport() -> None:
     from testprotocols.models import UplinkState, UplinkStatus
 
     assert _fields(UplinkStatus)[8] == ("transport", "str | None", None)
-    assert len(_fields(UplinkStatus)) == 9
+    assert len(_fields(UplinkStatus)) == 10  # admin_enabled follows (P17)
     assert UplinkStatus("wan1", UplinkState.UP).transport is None
     assert "readable, never a key: two uplinks may share it" in _doc(UplinkStatus)
 

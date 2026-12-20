@@ -245,8 +245,9 @@ def test_sdwan_appliance_aggregates_expected_capabilities() -> None:
         assert scalar not in actual, f"device-level scalar {scalar} must be gone"
     # device_management is Linux-host-shaped (ps/memory/board-logs/file-content)
     # and intentionally NOT on the managed-appliance archetype — see GAPS.md.
-    # wan_admin (forced link-down) is likewise host-substrate-only: an
-    # API-managed appliance cannot admin-down its own uplink — see SPLITS.md.
+    # wan_admin stays off the appliance archetype for now (decision D4 of the own-state work):
+    # the uplink-switch write is promoted only once a saved page of a second appliance family
+    # shows it — see GAPS.md and SPLITS.md.
     for twin_ism in (
         "conntrack",
         "pcap",

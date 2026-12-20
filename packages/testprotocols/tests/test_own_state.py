@@ -1474,3 +1474,199 @@ def test_p15_sentences() -> None:
     assert "Refused (``NotSupportedError``) where the family has none" in _doc(
         OperatorLogin.set_aaa_model_enabled
     )
+
+
+# --- P16, P17: a port's and an uplink's own setting, apart from its link ---
+
+
+def test_p16_p17_fields() -> None:
+    from testprotocols.models import (
+        PoePortStatus,
+        PortStatusEntry,
+        UplinkStatus,
+        WanConnectionState,
+    )
+
+    for cls in (PortStatusEntry, PoePortStatus, UplinkStatus, WanConnectionState):
+        name, annotation, default = _fields(cls)[-1]
+        assert (name, annotation, default) == ("admin_enabled", "bool | None", None), cls
+        assert cls.__dataclass_fields__["admin_enabled"].kw_only, cls
+    assert _frozen(WanConnectionState)
+    assert not _frozen(PortStatusEntry)
+    assert PortStatusEntry("p1", link_state=None).admin_enabled is None  # type: ignore[arg-type]
+
+
+def test_p16_set_port_enabled() -> None:
+    from testprotocols.port_link import PortLink
+
+    member = PortLink.set_port_enabled
+    sig = inspect.signature(member)
+    assert list(sig.parameters) == ["self", "port", "enabled"]
+    assert sig.parameters["port"].annotation == "str"
+    assert sig.parameters["enabled"].annotation == "bool"
+    assert sig.return_annotation == "None"
+    text = _doc(member)
+    assert "naming the interface and ``RoutedInterfaces.set_interface``" in text
+    assert "Paired read: ``PortStatus.get_port_status(port).admin_enabled``." in text
+    assert "raises ``KeyError`` for a port ``PortStatus`` does not list" in text
+    assert (
+        "the configured speed, duplex and negotiation of a physical port, and its administrative"
+        " state" in _flat("packages/testprotocols/src/testprotocols/port_link.py")
+    )
+
+
+def test_p16_cpe_gateway_composes_port_link() -> None:
+    from testprotocols.devices.cpe_gateway import CpeGatewayDevice
+    from testprotocols.port_link import PortLink
+
+    assert CpeGatewayDevice.__annotations__["port_link"] in ("PortLink", PortLink)
+
+
+def test_p16_sentences() -> None:
+    from testprotocols.models import PoePortStatus, PoeStatus, PortStatusEntry, SwitchPort
+    from testprotocols.port_poe import PortPoe
+
+    entry = _doc(PortStatusEntry)
+    assert entry.startswith("Per-port state and counters, as the device reports them (read-only).")
+    assert "Observed per-port link state and counters (read-only)." not in entry
+    assert (
+        "*admin_enabled* is the port's administrative state: ``False`` when the port is switched"
+        " off by its own setting, ``True`` otherwise, also on a family whose port has no such"
+        " setting; ``None`` where the family publishes no read of the setting. *link_state* is"
+        " the port's link as the device finds it. On an archetype that composes ``SwitchPorts``"
+        " the setting is the one ``SwitchPort.enabled`` writes; on a family whose routed"
+        " interface on a physical port is the port itself, the one ``RoutedInterface.enabled``"
+        " writes." in entry
+    )
+    assert (
+        "``enabled`` is the port's administrative state: ``False`` when the port is switched off"
+        " by its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the"
+        " same setting." in _doc(SwitchPort)
+    )
+    assert (
+        "*admin_enabled* is the port's PoE switch, the setting ``PortPoe.set_enabled`` writes,"
+        " with the meanings of ``PortStatusEntry.admin_enabled``." in _doc(PoePortStatus)
+    )
+    assert "Paired read: ``get_status(port).admin_enabled``." in _doc(PortPoe.set_enabled)
+    assert (
+        "``OFF``: the port delivers no power and is neither searching nor at fault, its PoE"
+        " switched off included (``PoePortStatus.admin_enabled``)." in _doc(PoeStatus)
+    )
+
+
+def test_p16_deprecations() -> None:
+    import importlib
+
+    from testprotocols.models import LinkState, PoeStatus
+
+    assert (
+        "Deprecated: ``DISABLED`` (the port switched off, whatever its link); an updated driver"
+        " reports the link, ``DOWN`` where the family prints no link for a port switched off,"
+        " with ``admin_enabled=False``. A reader that tested ``link_state is DISABLED`` tests"
+        " ``admin_enabled is False``. Removal not before the first release 6 months after the"
+        " release that deprecates it." in _doc(LinkState)
+    )
+    assert _doc(LinkState).startswith("The port's link as the device finds it.")
+    assert "Observed per-port link state." not in _doc(LinkState)
+    assert (
+        "Deprecated: ``DISABLED`` (PoE switched off); an updated driver reports ``OFF`` with"
+        " ``admin_enabled=False``. Removal not before the first release 6 months after the"
+        " release that deprecates it." in _doc(PoeStatus)
+    )
+    # By name, so that the deprecated class is not a typed reference.
+    admin_state = importlib.import_module("testprotocols.models.switch").PortAdminState
+    # The marker is the standard one: its message is the docstring sentence below (checked by
+    # ``deprecation_parity.py``), and ``category=None`` so that nothing warns at run time.
+    assert "category=None, ) class PortAdminState(StrEnum):" in _flat(
+        "packages/testprotocols/src/testprotocols/models/switch.py"
+    )
+    assert (
+        "Deprecated, with no successor: an administrative state is a ``bool``"
+        " (``SwitchPort.enabled``, ``PortStatusEntry.admin_enabled``). Removal not before the"
+        " first release 6 months after the release that deprecates it." in _doc(admin_state)
+    )
+    assert (
+        "A switch port's administrative state is ``SwitchPort.enabled``; a host interface is"
+        " set ``up`` or ``down``, and the released words are those."
+        in _flat("packages/testprotocols/src/testprotocols/models/networking.py")
+    )
+    assert "Not :class:" not in _flat(
+        "packages/testprotocols/src/testprotocols/models/networking.py"
+    )
+    register = (_ROOT / "packages/testprotocols/DEPRECATIONS.md").read_text().splitlines()
+    for item, replacement_start in (
+        (
+            "`testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED`",
+            "`LinkState.DOWN`",
+        ),
+        ("`testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED`", "`PoeStatus.OFF`"),
+        ("`testprotocols.models:PortAdminState`", "none (no successor)"),
+    ):
+        rows = [line for line in register if item in line]
+        assert len(rows) == 1, item
+        assert replacement_start in rows[0], item
+        assert rows[0].endswith("| next release | next release + 6 months |"), item
+    changelog = _flat("CHANGELOG.md")
+    for subject in (
+        "`testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated.",
+        "`testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated.",
+        "`testprotocols.models:PortAdminState` — deprecated.",
+    ):
+        assert subject in changelog, subject
+
+
+def test_p17_sentences() -> None:
+    import importlib
+
+    from testprotocols.models import UplinkState, UplinkStatus, WanConnectionState
+    from testprotocols.wan_link_admin import WanLinkAdmin
+
+    assert (
+        "``DOWN`` and ``NOT_CONNECTED`` keep their meanings. No member names an uplink's own"
+        " setting; it is ``UplinkStatus.admin_enabled``." in _doc(UplinkState)
+    )
+    assert (
+        "*admin_enabled* is the uplink's administrative state: ``False`` when the uplink is"
+        " switched off by its own setting (``WanLinkAdmin.bring_wan_down``); ``True`` otherwise,"
+        " also on a family whose uplink has no such setting; ``None`` where the driver cannot"
+        " tell. *state* stays the uplink's usability: an uplink switched off reads the state the"
+        " family prints for it." in _doc(UplinkStatus)
+    )
+    assert (
+        "*admin_enabled* is the connection's administrative state, the setting"
+        " ``WanLinkAdmin.bring_wan_down`` writes, with the meanings of"
+        " ``UplinkStatus.admin_enabled``. *status* stays the session's state."
+        in _doc(WanConnectionState)
+    )
+    module = _doc(importlib.import_module("testprotocols.wan_link_admin"))
+    assert (
+        "An SD-WAN appliance composes it where its management plane holds a setting that"
+        " switches an uplink off (the uplink name, ``UplinkStatus.admin_enabled`` as the paired"
+        " read); link impairment stays the traffic controller's job" in module
+    )
+    assert "An API-managed appliance generally cannot" not in module
+    for member in (WanLinkAdmin.bring_wan_down, WanLinkAdmin.bring_wan_up):
+        text = _doc(member)
+        assert (
+            "The setting is read back by ``WanSession.get_wan_state(uplink).admin_enabled`` on"
+            " the gateway, ``WanUplinks.get_uplink(uplink).admin_enabled`` on the appliance, and"
+            " ``Router.get_wan_interface_status`` on the twin." in text
+        )
+        assert "The state is confirmed by" not in text
+    from testprotocols.devices.sdwan import SdwanApplianceDevice
+
+    appliance = _doc(SdwanApplianceDevice)
+    assert (
+        "``wan_admin`` switches an uplink's own setting off and on where the family holds one;"
+        " ``routing`` stays the read-only surface." in appliance
+    )
+    assert "cannot admin-down its own uplink" not in appliance
+
+
+def test_p17_appliance_does_not_compose_wan_admin_yet() -> None:
+    from _helpers import protocol_attrs
+    from testprotocols.devices.sdwan import SdwanApplianceDevice
+
+    # D4: the two fields are promoted; the appliance write waits for a page citation on a second
+    # appliance family (GAPS.md), so the archetype does not compose wan_admin in this release.
+    assert "wan_admin" not in protocol_attrs(SdwanApplianceDevice)

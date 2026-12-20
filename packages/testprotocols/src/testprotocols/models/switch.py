@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from testprotocols._compat import deprecated
 from testprotocols.models.l2_common import StpGuard
 from testprotocols.models.ports import PortRange
 from testprotocols.models.sdwan_appliance import RuleAction, RuleProtocol
@@ -35,19 +36,40 @@ class PortMode(StrEnum):
     ROUTED = "routed"  # routed / no-switchport port; L3Switch only
 
 
+@deprecated(
+    "Deprecated, with no successor: an administrative state is a ``bool`` "
+    "(``SwitchPort.enabled``, ``PortStatusEntry.admin_enabled``). Removal not before the "
+    "first release 6 months after the release that deprecates it.",
+    category=None,
+)
 class PortAdminState(StrEnum):
-    """Administrative enable/disable state of a port."""
+    """Administrative enable/disable state of a port.
+
+    Deprecated, with no successor: an administrative state is a ``bool``
+    (``SwitchPort.enabled``, ``PortStatusEntry.admin_enabled``). Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
 
     ENABLED = "enabled"
     DISABLED = "disabled"
 
 
 class LinkState(StrEnum):
-    """Observed per-port link state."""
+    """The port's link as the device finds it.
+
+    ``UP``: the link is up. ``DOWN``: it is not, a port switched off included
+    (``PortStatusEntry.admin_enabled``).
+
+    Deprecated: ``DISABLED`` (the port switched off, whatever its link); an updated driver
+    reports the link, ``DOWN`` where the family prints no link for a port switched off, with
+    ``admin_enabled=False``. A reader that tested ``link_state is DISABLED`` tests
+    ``admin_enabled is False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     UP = "up"
     DOWN = "down"
-    DISABLED = "disabled"
+    DISABLED = "disabled"  # deprecated: the link with admin_enabled=False
 
 
 class Duplex(StrEnum):
@@ -66,7 +88,15 @@ class AggregationMode(StrEnum):
 
 
 class PoeStatus(StrEnum):
-    """Observed Power-over-Ethernet delivery state for a port."""
+    """Observed Power-over-Ethernet delivery state for a port.
+
+    ``OFF``: the port delivers no power and is neither searching nor at fault, its PoE
+    switched off included (``PoePortStatus.admin_enabled``).
+
+    Deprecated: ``DISABLED`` (PoE switched off); an updated driver reports ``OFF`` with
+    ``admin_enabled=False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     DELIVERING = "delivering"
     DISABLED = "disabled"
@@ -226,6 +256,10 @@ class SwitchPort:
     A family that cannot isolate a port refuses ``isolated=True`` per value, and a family
     with no voice VLAN on a port refuses a ``voice_vlan`` the same way
     (``docs/archetypes/README.md``, "Per-value refusal").
+
+    ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
+    its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
+    setting.
     """
 
     name: str
@@ -302,12 +336,21 @@ class LinkAggregationGroup:
 
 @dataclass
 class PoePortStatus:
-    """Observed PoE state for a port."""
+    """Observed PoE state for a port.
+
+    *admin_enabled* is the port's PoE switch, the setting ``PortPoe.set_enabled`` writes, with
+    the meanings of ``PortStatusEntry.admin_enabled``.
+
+    Deprecated: ``PoeStatus.DISABLED`` in *status*; an updated driver reports ``OFF`` with
+    ``admin_enabled=False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     port: str
     status: PoeStatus
     draw_watts: float | None = None
     priority: PoePriority | None = None
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the port's PoE switch
 
 
 @dataclass
@@ -405,7 +448,18 @@ class LldpNeighbor:
 
 @dataclass
 class PortStatusEntry:
-    """Observed per-port link state and counters (read-only).
+    """Per-port state and counters, as the device reports them (read-only).
+
+    *admin_enabled* is the port's administrative state: ``False`` when the port is switched
+    off by its own setting, ``True`` otherwise, also on a family whose port has no such
+    setting; ``None`` where the family publishes no read of the setting. *link_state* is the
+    port's link as the device finds it. On an archetype that composes ``SwitchPorts`` the
+    setting is the one ``SwitchPort.enabled`` writes; on a family whose routed interface on a
+    physical port is the port itself, the one ``RoutedInterface.enabled`` writes.
+
+    Deprecated: ``LinkState.DISABLED`` in *link_state*; an updated driver reports the link
+    with ``admin_enabled=False``. Removal not before the first release 6 months after the
+    release that deprecates it.
 
     Deprecated: ``0`` as "no counter of that kind" in *rx_errors*, *tx_errors*,
     *rx_discards* and *tx_discards*; the fields become ``int | None`` with the default
@@ -422,6 +476,7 @@ class PortStatusEntry:
     tx_errors: int = 0
     rx_discards: int = 0
     tx_discards: int = 0
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the port's own setting
 
 
 @dataclass(frozen=True)

@@ -772,7 +772,8 @@ class UplinkState(StrEnum):
     The state says only whether the uplink is usable. ``UP``: it can forward, whether or not it
     carries traffic now. ``DEGRADED``: it forwards but is impaired, and nothing else.
     ``CONNECTING``: it is coming up and does not forward yet. ``DOWN`` and ``NOT_CONNECTED``
-    keep their meanings. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
+    keep their meanings. No member names an uplink's own setting; it is
+    ``UplinkStatus.admin_enabled``. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
     because the product says it cannot determine it, because it printed a word the driver
     does not map, or because the product's own indicators for this uplink disagree (two
     health checks that measure it report different states). A driver never picks one
@@ -852,6 +853,12 @@ class UplinkStatus:
     ``UNKNOWN`` with the usual basis where it reads none. The field defaults to ``UNSTATED``:
     a driver not yet updated leaves it, which is true of it.
 
+    *admin_enabled* is the uplink's administrative state: ``False`` when the uplink is
+    switched off by its own setting (``WanLinkAdmin.bring_wan_down``); ``True`` otherwise,
+    also on a family whose uplink has no such setting; ``None`` where the driver cannot tell.
+    *state* stays the uplink's usability: an uplink switched off reads the state the family
+    prints for it.
+
     ``ip``, ``gateway``, ``public_ip`` and ``primary_dns`` are ``""`` when the
     product does not report them.
 
@@ -876,6 +883,7 @@ class UplinkStatus:
     carrying_traffic: bool | None = None  # None = no role known
     state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
     transport: str | None = None  # the family's transport label or colour; None = it has none
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the uplink's own setting
 
 
 # --- Threat prevention (IDS / IPS + malware) ---

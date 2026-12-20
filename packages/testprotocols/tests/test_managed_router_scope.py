@@ -1114,7 +1114,7 @@ def test_p14_port_link() -> None:
         ("speed_mbps", "int | None", None),
         ("duplex", "Duplex | None", None),
     ]
-    assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link"}
+    assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link", "set_port_enabled"}
     doc = _doc(PortLinkConfig)
     for phrase in (
         "``Duplex.AUTO`` is not a value of this record",

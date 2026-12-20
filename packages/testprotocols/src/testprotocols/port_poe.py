@@ -12,7 +12,7 @@ class PortPoe(Protocol):
     """Abstract contract for per-port PoE."""
 
     def set_enabled(self, port: str, enabled: bool) -> None:
-        """Enable or disable PoE on *port*."""
+        """Enable or disable PoE on *port*. Paired read: ``get_status(port).admin_enabled``."""
         ...
 
     def set_priority(self, port: str, priority: PoePriority) -> None:

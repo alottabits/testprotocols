@@ -144,6 +144,10 @@ class WanConnectionState:
     publishes no lease time; *provisioning_mode* follows the addresses filled, ``None`` only
     while neither family of addresses is up; *uptime_s* is ``None`` where the family prints
     no session uptime.
+
+    *admin_enabled* is the connection's administrative state, the setting
+    ``WanLinkAdmin.bring_wan_down`` writes, with the meanings of
+    ``UplinkStatus.admin_enabled``. *status* stays the session's state.
     """
 
     status: WanStatus
@@ -155,6 +159,7 @@ class WanConnectionState:
     delegated_prefix: str | None
     provisioning_mode: ProvisioningMode | None
     uptime_s: int | None
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the connection's own setting
 
 
 # --- The DNS forwarder --------------------------------------------------------------------

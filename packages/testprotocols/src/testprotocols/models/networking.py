@@ -115,8 +115,8 @@ class HttpScheme(StrEnum):
 class LinkAdminState(StrEnum):
     """The administrative state a host interface is set to (``ip link set <if> up|down``).
 
-    Not :class:`~testprotocols.models.PortAdminState`: a switch port is ``enabled`` or
-    ``disabled``, a host interface is set ``up`` or ``down``, and the released words are those.
+    A switch port's administrative state is ``SwitchPort.enabled``; a host interface is set
+    ``up`` or ``down``, and the released words are those.
     """
 
     UP = "up"

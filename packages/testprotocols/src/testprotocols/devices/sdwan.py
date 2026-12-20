@@ -76,9 +76,8 @@ class SdwanApplianceDevice(BaseDeviceProtocol, Protocol):
     port-forwarding (``appliance_nat``), not the host iptables primitives.
     Site-to-site VPN overlay participation — role, hubs, advertised subnets,
     peer status — is the ``vpn`` surface; the overlay's firewall rules stay on
-    ``l3_firewall``. Forced link-down (``wan_admin``) is likewise absent: an
-    API-managed appliance cannot admin-down its own uplink, so ``routing`` here
-    is the read-only surface and link administration stays on the twin.
+    ``l3_firewall``. ``wan_admin`` switches an uplink's own setting off
+    and on where the family holds one; ``routing`` stays the read-only surface.
     """
 
     routing: Router

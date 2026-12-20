@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib
+
 import pytest
 from _helpers import assert_str_value
 
@@ -47,14 +49,15 @@ def test_switch_enums_values() -> None:
         LinkState,
         PoePriority,
         PoeStatus,
-        PortAdminState,
         PortMode,
         QosTrustMode,
         StormControlType,
     )
 
     assert_str_value(PortMode.TRUNK, "trunk")
-    assert_str_value(PortAdminState.ENABLED, "enabled")
+    # By name, so that the deprecated class is not a typed reference.
+    port_admin_state = importlib.import_module("testprotocols.models.switch").PortAdminState
+    assert_str_value(port_admin_state.ENABLED, "enabled")
     assert_str_value(LinkState.UP, "up")
     assert_str_value(Duplex.FULL, "full")
     assert_str_value(AggregationMode.LACP, "lacp")

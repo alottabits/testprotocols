@@ -39,6 +39,7 @@ from testprotocols.interface_dhcp import InterfaceDhcp
 from testprotocols.l2_bridge import L2Bridge
 from testprotocols.network_endpoint import NetworkEndpoint
 from testprotocols.ntp_config import NtpConfig
+from testprotocols.port_link import PortLink
 from testprotocols.port_status import PortStatus
 from testprotocols.syslog_config import SyslogConfig
 from testprotocols.tr069_client import Tr069Client
@@ -70,6 +71,8 @@ class CpeGatewayDevice(BaseDeviceProtocol, Protocol):
     dhcp_client: DhcpClient
     # reuse — link, speed, duplex of the WAN and LAN ports
     port_status: PortStatus
+    # reuse as extended — the port's configured link setting and its administrative state
+    port_link: PortLink
     # reuse as-is — pools, lease time, options, reservations, active leases
     interface_dhcp: InterfaceDhcp
     # NEW — upstreams, local host overrides, rebind protection

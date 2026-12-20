@@ -218,7 +218,7 @@ from testprotocols.models.sdwan_appliance import (
     VpnSubnet,
     WebAction,
 )
-from testprotocols.models.switch import (
+from testprotocols.models.switch import (  # type: ignore[deprecated]  # re-exported as released
     AccessPolicy,
     AccessPolicyType,
     AclBinding,
@@ -242,7 +242,7 @@ from testprotocols.models.switch import (
     PoePortStatus,
     PoePriority,
     PoeStatus,
-    PortAdminState,
+    PortAdminState,  # pyright: ignore[reportDeprecated]  # re-exported as released
     PortMode,
     PortScope,
     PortStatusEntry,

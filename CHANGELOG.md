@@ -1613,6 +1613,24 @@ their tags and PR history.
   the servers from `get_ntp_servers`. `NtpSyncStatus.DISABLED` was never released. Migration: a
   driver of `NtpConfig` reads `NOT_RUNNING` where it read `DISABLED`.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **protocol member** `testprotocols.port_link:PortLink.set_port_enabled` — a new mandatory
+  member of a protocol this release adds: switches the port named as `PortStatus` lists it off
+  (`False`) or on (`True`), and nothing else (`KeyError` for a port `PortStatus` does not
+  list); paired read `PortStatus.get_port_status(port).admin_enabled`. No released version
+  carries `PortLink`, so a consumer of a released version has nothing to do. Migration, for a
+  driver written against `main`: implement it, or stub it as
+  `raise NotSupportedError("port administrative state")` where the family's port has no such
+  setting or its read is not established; refuse, naming the interface and
+  `RoutedInterfaces.set_interface`, a port whose setting `RoutedInterfaces` reads and writes as
+  a listed routed interface's `enabled`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #130.
+- **protocol member** `testprotocols.devices.cpe_gateway:CpeGatewayDevice.port_link` — a new
+  capability of an archetype this release adds, composing `PortLink` (`set_port_link`,
+  `get_port_link`, `set_port_enabled`). No released version carries `CpeGatewayDevice`, so a
+  consumer of a released version has nothing to do. Migration, for a driver written against
+  `main`: compose `port_link`, each member implemented or stubbed as
+  `raise NotSupportedError` where the family's pages do not show the setting.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #130.
 
 #### Added
 
@@ -1626,9 +1644,11 @@ their tags and PR history.
   reads fill it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **device archetype** `testprotocols.devices.cpe_gateway:CpeGatewayDevice` — the CPE gateway
-  (registered `cpe_gateway`): twenty-six capability members, eight of them new, over any
-  gateway's management plane; supersedes `CpeDevice` (`linux_cpe`), which stays registered for
-  its deprecation period. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M1; PR #101.
+  (registered `cpe_gateway`): twenty-seven capability members, nine of them new, over any
+  gateway's management plane (`port_link` composes `PortLink`, for a port's administrative
+  state); supersedes `CpeDevice` (`linux_cpe`), which stays registered for
+  its deprecation period. Design `docs/architecture/cpe-gateway-protocol-design.md` M1;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PRs #101, #130.
 - **tier protocols** `testprotocols.devices.cpe_gateway:CpeGatewayMeshTier`,
   `CpeGatewayUspTier` — each a strict superset of `CpeGatewayDevice` adding one facet
   (`wifi_mesh: WifiMesh`, `usp_agent: UspAgent`); not registered, a test pins against them with
@@ -1703,6 +1723,10 @@ their tags and PR history.
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
   `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
+  `WanConnectionState.admin_enabled` (`bool | None = None`, keyword-only, last) is the
+  connection's administrative state, the setting `WanLinkAdmin.bring_wan_down` writes: `False`
+  switched off by its own setting, `True` otherwise, also on a family whose connection has no
+  such setting, `None` where the driver cannot tell; `status` stays the session's state.
   `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge,
   `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
   raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
@@ -1731,7 +1755,7 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11, P17;
   PRs #101, #112, #113, #115, #122, #130.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
@@ -2098,8 +2122,13 @@ their tags and PR history.
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
   negotiated result stays on `PortStatus`. A rejected step raises naming it, and the driver puts
-  nothing back.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+  nothing back. `set_port_enabled` switches a port off or on and nothing else, the paired
+  read being `PortStatus.get_port_status(port).admin_enabled`; it is refused per value where
+  the port has no such setting or the family publishes no read of it, and for a port whose
+  setting `RoutedInterfaces` reads and writes as a listed routed interface's `enabled`, so the
+  setting keeps one writer.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P16; PRs #115, #130.
 - **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
   `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
   is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
@@ -2533,6 +2562,21 @@ their tags and PR history.
   (`NotSupportedError`) before anything is sent, and reads an entry held off with
   `enabled=False` instead of leaving it out or reading it in use.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **fields** `testprotocols.models.switch:PortStatusEntry.admin_enabled`,
+  `PoePortStatus.admin_enabled`, `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
+  `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` —
+  `admin_enabled: bool | None = None`, keyword-only, last: the port's, the port's PoE switch's,
+  the uplink's or the connection's own administrative state: `False` when it is switched off
+  by its own setting, `True` otherwise, also on a family that has no such setting, `None` where
+  the family publishes no read of the setting or the driver cannot tell; `None` never counts
+  as on or off. `PortStatusEntry.link_state`, `PoePortStatus.status`, `UplinkStatus.state` and
+  `WanConnectionState.status` stay what the device finds: a port, a PoE port, an uplink or a
+  connection switched off reads what the family prints for it, with `admin_enabled=False`
+  beside it. The keys are unchanged. A released construction of the three released records stays
+  valid. Migration: a driver fills the field from the setting its family holds
+  (`SwitchPort.enabled`, `RoutedInterface.enabled`, `PortPoe.set_enabled`,
+  `WanLinkAdmin.bring_wan_down` write it) and reads `None` where its sources do not establish one.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16, P17; PR #130.
 
 #### Changed
 
@@ -2633,6 +2677,15 @@ their tags and PR history.
   `NotImplementedError`; `force_inform` says what it provokes and names no vendor command or
   daemon. Text only, no change to a signature. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M28, M33, M22, M24;
   PR #101.
+- **docstrings** `testprotocols.wan_link_admin:WanLinkAdmin`,
+  `testprotocols.devices.sdwan:SdwanApplianceDevice`, `testprotocols.models:UplinkState` — an
+  SD-WAN appliance composes `WanLinkAdmin` where its management plane holds a setting that
+  switches an uplink off, and `bring_wan_down` and `bring_wan_up` name the setting's paired
+  read (`WanUplinks.get_uplink(uplink).admin_enabled` on the appliance); the appliance
+  archetype's own composition waits on a second family's page citation. No member names an
+  uplink's own setting: it is `UplinkStatus.admin_enabled`. Text only, no change to a
+  signature.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
 - **attributes** `testprotocols.devices.sdwan:SdwanApplianceDevice.appliance_nat` and `uplinks`,
   `testprotocols.devices.switch:L2Switch.radius` — now annotated `NatRules`, `WanUplinks` and
   `AaaClient`, the same classes as the released `ApplianceNat`, `ApplianceUplinks` and
@@ -3561,6 +3614,28 @@ their tags and PR history.
   that deprecates it.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
+- **field** `testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated. Replacement:
+  `LinkState.DOWN`, or the printed link where the family prints both, with
+  `PortStatusEntry.admin_enabled` `False`; a test of `link_state is LinkState.DISABLED` tests
+  `admin_enabled is False`. During the period a driver may still report `DISABLED` with its
+  released reading (switched off, whatever the carrier), and fills `admin_enabled=False` beside
+  it. Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
+- **field** `testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated. Replacement:
+  `PoeStatus.OFF` with `PoePortStatus.admin_enabled` `False`; a test of
+  `status is PoeStatus.DISABLED` tests `admin_enabled is False`. During the period a driver may
+  still report `DISABLED` with its released reading (PoE switched off). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
+- **class** `testprotocols.models:PortAdminState` — deprecated. Replacement: none (no
+  successor): an administrative state is a `bool` (`SwitchPort.enabled`,
+  `PortStatusEntry.admin_enabled`). A type checker reports every use (`category=None`; nothing
+  warns at run time). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
 
 #### Fixed
 
@@ -3953,6 +4028,19 @@ their tags and PR history.
   off": `NOT_RUNNING` says only that synchronisation does not run. `NtpSyncStatus.DISABLED` was
   never released and is removed.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **fields and enum members** `testprotocols.models.switch:PortStatusEntry.admin_enabled`,
+  `PoePortStatus.admin_enabled`, `LinkState.DISABLED`, `PoeStatus.DISABLED` — test
+  `admin_enabled is False` where `link_state is LinkState.DISABLED` or
+  `status is PoeStatus.DISABLED` was tested; with an updated driver a port switched off reads
+  `DOWN` (or its printed link) and a port whose PoE is switched off `OFF`, so only the field
+  says it. A test that rebuilds a record passes `admin_enabled` through
+  (`dataclasses.replace`).
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #130.
+- **fields** `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
+  `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` — a test that read `DOWN`
+  or `DISCONNECTED` after switching an uplink or a connection off reads
+  `admin_enabled is False` beside it; the state keeps the value each driver reports today.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
 
 ### testoperations
 

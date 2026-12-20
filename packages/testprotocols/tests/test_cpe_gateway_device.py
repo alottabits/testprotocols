@@ -19,6 +19,7 @@ CORE = frozenset(
         "wan_admin",
         "dhcp_client",
         "port_status",
+        "port_link",
         "interface_dhcp",
         "dns_forwarder",
         "l2_bridge",
