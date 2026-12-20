@@ -36,6 +36,9 @@ class WifiMesh(Protocol):
 
         When disabled, the device retains its role configuration but stops
         forwarding mesh frames and stops responding to mesh control messages.
+
+        A family with no such switch refuses ``False`` per value. Paired read:
+        ``get_mesh_status().enabled``.
         """
         ...
 

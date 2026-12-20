@@ -115,6 +115,11 @@ class WifiBssConfig:
     *band*, *security_mode* and *mfp* are :class:`WifiBand`, :class:`WifiSecurityMode`
     and :class:`MfpMode`; a plain string naming a member is stored as given.
 
+    ``enabled`` is the BSS's administrative state, the switch ``WifiBss.set_enabled`` writes.
+    On a family whose BSS holds a second switch of its own, for the point that serves the
+    network name, ``access_point_enabled`` reads it; ``True`` on a family without one. Neither
+    field states the radio's switch (``WifiRadio.get_enabled``).
+
     Deprecated: the plain ``str`` form of *band*, *security_mode* and *mfp*; each field
     narrows to its enum. Removal not before the first release 6 months after the release
     that deprecates it.
@@ -133,6 +138,7 @@ class WifiBssConfig:
     max_clients: int | None
     dtim_period: int
     captive_portal: WifiCaptiveConfig
+    access_point_enabled: bool = field(default=True, kw_only=True)  # the serving point's own switch
 
 
 @dataclass
@@ -253,13 +259,19 @@ class WifiMeshLink:
 
 @dataclass
 class WifiMeshStatus:
-    """A mesh participant's local status snapshot. *role* is a :class:`MeshRole`."""
+    """A mesh participant's local status snapshot. *role* is a :class:`MeshRole`.
+
+    ``enabled`` is the participation switch ``WifiMesh.set_enabled`` writes; ``True`` on a
+    family with no such switch. ``meshed`` is whether the device is part of a mesh now, as the
+    device reports it; ``None`` where the family does not.
+    """
 
     role: MeshRole | str
     enabled: bool
     parent_mac: str | None  # MAC of this agent's parent; None for the controller / root
     hop_count: int  # 0 for the controller; N for an agent N hops away
     backhaul_link: WifiMeshLink | None  # None when no uplink (root) or mesh disabled
+    meshed: bool | None = field(default=None, kw_only=True)  # operational: meshed now
 
 
 @dataclass

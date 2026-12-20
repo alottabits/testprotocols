@@ -45,9 +45,12 @@ class AcsConfig:
     authenticates and ``None`` on every read: no family returns a stored secret, and the
     written value is confirmed by ``Tr069Client.is_tr069_connected`` after the next inform.
     Both passwords are left out of ``repr``.
+
+    ``enabled`` is the ACS client's switch; ``None`` on a read where the family publishes no
+    read of it. On a write ``None`` keeps the switch as held.
     """
 
-    enabled: bool
+    enabled: bool | None
     url: str
     username: str | None
     password: str | None = field(repr=False)

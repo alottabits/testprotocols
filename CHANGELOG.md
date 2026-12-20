@@ -1631,6 +1631,17 @@ their tags and PR history.
   `main`: compose `port_link`, each member implemented or stubbed as
   `raise NotSupportedError` where the family's pages do not show the setting.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #130.
+- **protocol members** `testprotocols.first_hop_security:FirstHopSecurity.get_dhcp_snooping`,
+  `get_dai` — new mandatory members on a released capability: `get_dhcp_snooping(scope, vlan=None)`
+  and `get_dai(scope, vlan=None)` return `True` when the setting `set_dhcp_snooping` or `set_dai`
+  writes is switched on at that scope and VLAN, `False` otherwise; per VLAN the read is that
+  VLAN's own setting, a global setting that is off playing no part in it; `PER_VLAN` with
+  `vlan=None` is a caller error (`ValueError`), raised before any per-value refusal. The two
+  writes name them as their paired reads. Migration: implement both, or stub them as
+  `raise NotSupportedError("DHCP snooping read")` and
+  `raise NotSupportedError("Dynamic ARP Inspection read")` where the family's plane publishes no
+  read of the setting.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 
 #### Added
 
@@ -1687,7 +1698,10 @@ their tags and PR history.
   block out of its rule list. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M11; PR #101.
 - **capability protocol** `testprotocols.auto_port_mapping:AutoPortMapping` — the protocols by
   which LAN hosts request their own mappings, enabled per protocol, and their one table
-  (`set_enabled`, `get_enabled`, `list_mappings`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M12; PR #101.
+  (`set_enabled`, `get_enabled`, `list_mappings`); `get_enabled` reads the protocol's own
+  switch only, a device switch above every protocol being another object and no part of the
+  read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M12;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #130.
 - **capability protocol** `testprotocols.admin_credential:AdminCredential` — the local
   administrator credential (`set_password`, a lever confirmed by a new session the test opens;
   `list_accounts`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M13; PR #101.
@@ -1786,7 +1800,10 @@ their tags and PR history.
   Design `docs/architecture/cpe-gateway-protocol-design.md` M23;
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #101, #113, #115, #130.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
-  passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
+  passwords required on a write, `None` on every read and left out of `repr`; `enabled` is the
+  ACS client's switch, `bool | None`: `None` on a read where the family publishes no read of
+  it, and on a write `None` keeps the switch as held and sends nothing for it. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #115, #130.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
   `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
@@ -2577,6 +2594,17 @@ their tags and PR history.
   (`SwitchPort.enabled`, `RoutedInterface.enabled`, `PortPoe.set_enabled`,
   `WanLinkAdmin.bring_wan_down` write it) and reads `None` where its sources do not establish one.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16, P17; PR #130.
+- **fields** `testprotocols.models.wifi:WifiBssConfig.access_point_enabled`,
+  `WifiMeshStatus.meshed` — `access_point_enabled: bool = field(default=True, kw_only=True)` is
+  the switch of the access point that serves the network name, where a BSS holds a second switch
+  of its own (`False` when it is switched off; `True` otherwise, also on a family with one switch
+  per BSS); `enabled` stays the switch `WifiBss.set_enabled` writes, and no member writes the
+  second switch. `meshed: bool | None = field(default=None, kw_only=True)` is whether the device
+  is part of a mesh now, as the device reports it, `None` where the family does not. Both are
+  last and keyword-only; the keys are unchanged. A released construction of the two released
+  records stays valid. Migration: a driver fills `access_point_enabled` from the second switch
+  where its family holds one, and `meshed` from the report of the mesh it is part of.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 
 #### Changed
 
@@ -3206,6 +3234,13 @@ their tags and PR history.
   configured. Migration: a driver reports each entry with its state, and a caller reads `enabled`
   before it takes an entry for one that is in use.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **protocol member and field** `testprotocols.wifi_mesh:WifiMesh.set_enabled`,
+  `testprotocols.models.wifi:WifiMeshStatus.enabled` — released result: `enabled` is the
+  participation switch `set_enabled` writes, `True` on a family with no such switch, where
+  `set_enabled(False)` is refused per value (`NotSupportedError`); a driver that filled it with
+  whether the device is meshed now fills `meshed` with that and `enabled` with the switch. The
+  docstrings name the paired read, `get_mesh_status().enabled`. Types unchanged.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 
 #### Deprecated
 
@@ -4041,6 +4076,17 @@ their tags and PR history.
   or `DISCONNECTED` after switching an uplink or a connection off reads
   `admin_enabled is False` beside it; the state keeps the value each driver reports today.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
+- **field** `testprotocols.models.wifi:WifiMeshStatus.meshed` — read `meshed` for "meshed now";
+  `enabled` states the participation switch, and on a family with no such switch it is `True`
+  whether or not the device is meshed. A test that rebuilds the record passes `meshed` through
+  (`dataclasses.replace`).
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
+- **field** `testprotocols.models.tr069:AcsConfig.enabled` — widened from `bool` to
+  `bool | None`; `AcsConfig` was never released, so a consumer of a released version has nothing
+  to do. A reader of a driver written against `main` treats `None` as "the family publishes no
+  read of the switch", neither on nor off; a writer passes the value read back unchanged, and
+  `None` keeps the switch as held.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 
 ### testoperations
 

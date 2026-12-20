@@ -33,8 +33,9 @@ class AutoPortMapping(Protocol):
         ...
 
     def get_enabled(self, protocol: AutoMappingProtocol) -> bool:
-        """Return whether *protocol* is enabled; raises ``NotSupportedError`` for a protocol
-        the family publishes no toggle for."""
+        """Return whether *protocol*'s own switch is on; raises ``NotSupportedError`` for a
+        protocol the family publishes no toggle for. A device switch above every protocol is
+        not part of the read."""
         ...
 
     def list_mappings(self) -> list[AutoPortMappingEntry]:

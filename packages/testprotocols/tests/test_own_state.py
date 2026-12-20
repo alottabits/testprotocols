@@ -1670,3 +1670,88 @@ def test_p17_appliance_does_not_compose_wan_admin_yet() -> None:
     # D4: the two fields are promoted; the appliance write waits for a page citation on a second
     # appliance family (GAPS.md), so the archetype does not compose wan_admin in this release.
     assert "wan_admin" not in protocol_attrs(SdwanApplianceDevice)
+
+
+# --- P18: Wi-Fi and CPE gateway switches ---
+
+
+def test_p18_fields() -> None:
+    from testprotocols.models.tr069 import AcsConfig
+    from testprotocols.models.wifi import WifiBssConfig, WifiMeshStatus
+
+    bss = {name: (ann, default) for name, ann, default in _fields(WifiBssConfig)}
+    assert list(bss)[-1] == "access_point_enabled"
+    assert bss["access_point_enabled"] == ("bool", True)
+    field = {f.name: f for f in dataclasses.fields(WifiBssConfig)}["access_point_enabled"]
+    assert field.kw_only is True
+    mesh = {name: (ann, default) for name, ann, default in _fields(WifiMeshStatus)}
+    assert list(mesh)[-1] == "meshed"
+    assert mesh["meshed"] == ("bool | None", None)
+    field = {f.name: f for f in dataclasses.fields(WifiMeshStatus)}["meshed"]
+    assert field.kw_only is True
+    assert mesh["enabled"] == ("bool", M)
+    acs = {name: (ann, default) for name, ann, default in _fields(AcsConfig)}
+    assert acs["enabled"] == ("bool | None", M)
+    assert _frozen(AcsConfig)
+
+
+def test_p18_fhs_reads() -> None:
+    from _helpers import protocol_attrs
+    from testprotocols.first_hop_security import FirstHopSecurity
+
+    assert {"get_dhcp_snooping", "get_dai"} <= protocol_attrs(FirstHopSecurity)
+    for name in ("get_dhcp_snooping", "get_dai"):
+        sig = inspect.signature(getattr(FirstHopSecurity, name))
+        assert list(sig.parameters) == ["self", "scope", "vlan"]
+        assert str(sig.parameters["scope"].annotation) == "FhsScope"
+        assert str(sig.parameters["vlan"].annotation) == "int | None"
+        assert sig.parameters["vlan"].default is None
+        assert str(sig.return_annotation) == "bool"
+
+    class Released:
+        def set_dhcp_snooping(self) -> None: ...
+        def set_dhcp_snooping_trust(self) -> None: ...
+        def get_dhcp_bindings(self) -> None: ...
+        def set_dai(self) -> None: ...
+        def set_arp_trust(self) -> None: ...
+
+    assert not isinstance(Released(), FirstHopSecurity)
+    assert "Paired read: ``get_dhcp_snooping``" in _doc(FirstHopSecurity.set_dhcp_snooping)
+    assert "Paired read: ``get_dai``" in _doc(FirstHopSecurity.set_dai)
+
+
+def test_p18_sentences() -> None:
+    from testprotocols.auto_port_mapping import AutoPortMapping
+    from testprotocols.first_hop_security import FirstHopSecurity
+    from testprotocols.models.tr069 import AcsConfig
+    from testprotocols.models.wifi import WifiBssConfig, WifiMeshStatus
+    from testprotocols.wifi_mesh import WifiMesh
+
+    assert (
+        "``enabled`` is the BSS's administrative state, the switch ``WifiBss.set_enabled``"
+        " writes. On a family whose BSS holds a second switch of its own, for the point that"
+        " serves the network name, ``access_point_enabled`` reads it; ``True`` on a family"
+        " without one. Neither field states the radio's switch (``WifiRadio.get_enabled``)."
+        in _doc(WifiBssConfig)
+    )
+    assert (
+        "``enabled`` is the participation switch ``WifiMesh.set_enabled`` writes; ``True`` on a"
+        " family with no such switch. ``meshed`` is whether the device is part of a mesh now, as"
+        " the device reports it; ``None`` where the family does not." in _doc(WifiMeshStatus)
+    )
+    mesh = _doc(WifiMesh.set_enabled)
+    assert "A family with no such switch refuses ``False`` per value." in mesh
+    assert "Paired read: ``get_mesh_status().enabled``." in mesh
+    assert (
+        "``enabled`` is the ACS client's switch; ``None`` on a read where the family publishes"
+        " no read of it. On a write ``None`` keeps the switch as held." in _doc(AcsConfig)
+    )
+    read = _doc(AutoPortMapping.get_enabled)
+    assert "Return whether *protocol*'s own switch is on;" in read
+    assert "A device switch above every protocol is not part of the read." in read
+    assert "Return whether *protocol* is enabled;" not in read
+    for name, write in (("get_dhcp_snooping", "set_dhcp_snooping"), ("get_dai", "set_dai")):
+        text = _doc(getattr(FirstHopSecurity, name))
+        assert "paired read of ``" + write + "``" in text
+        assert "``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error." in text
+        assert "A family that publishes no read raises ``NotSupportedError``." in text
