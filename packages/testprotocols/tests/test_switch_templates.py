@@ -75,7 +75,13 @@ PROTOCOLS = [
     (
         "NtpConfig",
         "testprotocols.ntp_config",
-        {"set_ntp_servers", "get_ntp_servers", "get_sync_state"},
+        {
+            "set_ntp_servers",
+            "get_ntp_servers",
+            "get_sync_state",
+            "get_ntp_enabled",
+            "set_ntp_enabled",
+        },
     ),
     (
         "RoutedInterfaces",

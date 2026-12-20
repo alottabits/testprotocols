@@ -1292,3 +1292,185 @@ def test_p13_sentences() -> None:
     assert "or ``[]``: the rules are bound to no port, whether or not rules are held." in ports
     assert "when no rules are held" not in ports
     assert "always sends a call the member accepts" in ports
+
+
+# --- P15: management servers held switched off; the NTP client's own switch ---
+
+
+def test_p15_fields() -> None:
+    from testprotocols.models import AaaServerConfig, NtpServer, SnmpCommunity, SyslogServer
+
+    for cls in (SyslogServer, NtpServer, AaaServerConfig, SnmpCommunity):
+        name, annotation, default = _fields(cls)[-1]
+        assert (name, annotation, default) == ("enabled", "bool", True), cls
+        assert cls.__dataclass_fields__["enabled"].kw_only, cls
+    assert [name for name, _, _ in _fields(AaaServerConfig)] == [
+        "name",
+        "address",
+        "port",
+        "acct_port",
+        "protocol",
+        "secret",
+        "enabled",
+    ]
+    assert _frozen(SnmpCommunity)
+    assert not _frozen(SyslogServer)
+    assert SyslogServer("192.0.2.1").enabled is True
+    assert NtpServer("192.0.2.1").enabled is True
+
+
+def test_p15_aaa_client_parameters() -> None:
+    from testprotocols.aaa_client import AaaClient
+
+    add = inspect.signature(AaaClient.add_server).parameters
+    assert list(add) == [
+        "self",
+        "name",
+        "address",
+        "secret",
+        "port",
+        "acct_port",
+        "protocol",
+        "enabled",
+    ]
+    assert add["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert add["enabled"].default is True
+    assert str(add["enabled"].annotation) == "bool"
+    update = inspect.signature(AaaClient.update_server).parameters
+    assert list(update)[-1] == "enabled"
+    assert update["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert update["enabled"].default is None
+    assert str(update["enabled"].annotation) == "bool | None"
+
+
+def test_p15_ntp_members() -> None:
+    from _helpers import protocol_attrs
+    from testprotocols.ntp_config import NtpConfig
+
+    assert protocol_attrs(NtpConfig) == {
+        "set_ntp_servers",
+        "get_ntp_servers",
+        "get_sync_state",
+        "get_ntp_enabled",
+        "set_ntp_enabled",
+    }
+    assert str(inspect.signature(NtpConfig.get_ntp_enabled).return_annotation) == "bool | None"
+    set_sig = inspect.signature(NtpConfig.set_ntp_enabled)
+    assert str(set_sig.parameters["enabled"].annotation) == "bool"
+    assert str(set_sig.return_annotation) == "None"
+
+    class Released:
+        def set_ntp_servers(self) -> None: ...
+        def get_ntp_servers(self) -> None: ...
+        def get_sync_state(self) -> None: ...
+
+    assert not isinstance(Released(), NtpConfig)
+
+
+def test_p15_sync_status_values() -> None:
+    from testprotocols.models.switch import NtpSyncStatus
+
+    assert NtpSyncStatus.NOT_RUNNING.value == "not_running"
+    assert [m.name for m in NtpSyncStatus] == [
+        "SYNCHRONISED",
+        "UNSYNCHRONISED",
+        "NOT_RUNNING",
+        "UNKNOWN",
+    ]
+    assert not hasattr(NtpSyncStatus, "DISABLED")
+    assert "disabled" not in [m.value for m in NtpSyncStatus]
+
+
+def test_p15_sentences() -> None:
+    from testprotocols.aaa_client import AaaClient
+    from testprotocols.models import AaaServerConfig, NtpServer, SnmpCommunity, SyslogServer
+    from testprotocols.models.switch import NtpSyncStatus
+    from testprotocols.ntp_config import NtpConfig
+    from testprotocols.operator_login import OperatorLogin
+    from testprotocols.syslog_config import SyslogConfig
+
+    assert (
+        "``enabled`` is the destination's administrative state. ``False`` means the device holds"
+        " the destination in its configuration switched off; ``True`` otherwise, also on a family"
+        " whose destination has no such switch. A family that cannot switch a destination off"
+        " refuses ``False`` per value. A destination slot switched off that holds a host is a"
+        " destination with ``enabled=False``; a slot that holds no host is none."
+        in _doc(SyslogServer)
+    )
+    get = _doc(SyslogConfig.get_syslog_servers)
+    assert (
+        "Every destination the device holds is reported, one switched off with ``enabled=False``."
+        " An empty *roles* list means every message of the roles the family can map, never none:"
+        " a destination the device holds that no rule of the family selects any message for"
+        " cannot be stated by the record and is not reported." in get
+    )
+    assert "receives no messages is not reported" not in get
+    put = _doc(SyslogConfig.set_syslog_servers)
+    assert (
+        "a held destination that no rule of the family selects any message for is left alone."
+        in put
+    )
+    assert "receives no messages" not in put
+    assert (
+        "``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled``"
+        " states it for a destination. The NTP client's own switch is"
+        " ``NtpConfig.get_ntp_enabled``." in _doc(NtpServer)
+    )
+    servers = _doc(NtpConfig.get_ntp_servers)
+    assert servers.startswith(
+        "Return every NTP server the device holds, one switched off with ``enabled=False``."
+    )
+    assert "Return the configured NTP servers" not in servers
+    assert (
+        "Return whether the device's NTP client is switched on. ``True``, ``False``, or ``None``"
+        " where the family has no such switch. Three cases: where the family holds the switch,"
+        " the read returns its state; where the family's cited pages establish that it has no"
+        " such switch, the read returns ``None`` and the write refuses; where the cited pages"
+        " neither show the switch nor establish its absence, both members raise"
+        " ``NotSupportedError``." in _doc(NtpConfig.get_ntp_enabled)
+    )
+    write = _doc(NtpConfig.set_ntp_enabled)
+    assert (
+        "Write the switch of the device's NTP client; the member writes the switch only. Raises"
+        " ``NotSupportedError`` where the family has no such switch, and where the cited pages"
+        " neither show the switch nor establish its absence (``get_ntp_enabled``). A write"
+        " rejected at any step raises naming the step; the driver puts nothing back. The state is"
+        " then the as-found switch where the family commits atomically, otherwise the steps"
+        " applied before the rejection." in write
+    )
+    status = _doc(NtpSyncStatus)
+    assert (
+        "``NOT_RUNNING``: synchronisation does not run on the device: its NTP client is switched"
+        " off, or it holds no server. Which of the two is read from"
+        ' ``NtpConfig.get_ntp_enabled`` and ``get_ntp_servers``. It never means "running, but'
+        ' following none yet" (``UNSYNCHRONISED``).' in status
+    )
+    assert "``DISABLED``" not in status
+    assert (
+        "``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``"
+        " states it for a destination; ``acct_port`` is its accounting part only."
+        in _doc(AaaServerConfig)
+    )
+    assert (
+        "*enabled* ``False`` registers the server switched off; a family that cannot switch a"
+        " server off refuses it per value." in _doc(AaaClient.add_server)
+    )
+    assert "*enabled* switches the server on or off; ``None`` changes nothing." in _doc(
+        AaaClient.update_server
+    )
+    assert (
+        "``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states"
+        " it for a destination." in _doc(SnmpCommunity)
+    )
+    # the three OperatorLogin sentences are gone; the two refusals of D5 stay
+    login = _doc(OperatorLogin.set_login_order)
+    assert "The write does not switch the AAA model on" not in login
+    assert "while the switch is off, naming ``set_aaa_model_enabled``" not in login
+    for member in (OperatorLogin.set_command_authorization, OperatorLogin.set_accounting):
+        text = _doc(member)
+        assert "does not switch it on" not in text
+        assert "naming ``set_aaa_model_enabled``" not in text
+    assert "naming the lines and ``set_remote_login_auth``" in login
+    assert "Refused (``NotSupportedError``) where the family has none" in _doc(
+        OperatorLogin.set_aaa_model_enabled
+    )

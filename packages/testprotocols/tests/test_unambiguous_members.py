@@ -717,7 +717,7 @@ _LIST = (
     "replaces and removes only what its read reports; an unreported entry is left alone, and a"
     " write that would have to remove it is refused per value"
 )
-_HELD = "a held destination that receives no messages is left alone"
+_HELD = "a held destination that no rule of the family selects any message for is left alone"
 
 # P7's table, rows 1 to 5, in the item's order: (module, class, write member, fragments).
 REACH: list[tuple[str, str, str, tuple[str, ...]]] = [

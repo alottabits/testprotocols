@@ -50,6 +50,7 @@ def test_field_order_unchanged() -> None:
         "name",
         "access",
         "allowed_sources",
+        "enabled",
     ]
     assert [f.name for f in dataclasses.fields(PppoeCredentials)] == [
         "username",

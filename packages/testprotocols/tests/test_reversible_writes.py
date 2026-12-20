@@ -222,8 +222,8 @@ def test_p10_aaa_server_config_secret() -> None:
     from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
 
     assert RadiusServerConfig is AaaServerConfig
-    assert _fields(AaaServerConfig)[-1] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
-    last = dataclasses.fields(AaaServerConfig)[-1]
+    assert _fields(AaaServerConfig)[-2] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
+    last = dataclasses.fields(AaaServerConfig)[-2]
     assert last.kw_only is True and last.repr is False
     released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
@@ -1144,8 +1144,6 @@ def test_p8_docstrings() -> None:
     orders = (O.set_login_order, O.set_command_authorization)
     for write in orders:
         assert "``[]`` stays a ``ValueError``" in _doc(write)
-    for member in (*orders, O.set_accounting):
-        assert "naming ``set_aaa_model_enabled``" in _doc(member)
     remote = _doc(O.set_remote_login_auth)
     assert "a held object left out is refused per value" in remote
     assert "sends nothing for that line" in remote

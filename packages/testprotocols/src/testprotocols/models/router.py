@@ -354,11 +354,15 @@ class SnmpCommunity:
     it is left out of ``repr``.
     *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
     source.
+
+    ``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states it
+    for a destination.
     """
 
     name: Secret = field(repr=False)  # the community string, in the form the family gives it
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
+    enabled: bool = field(default=True, kw_only=True)  # the community's own state
 
 
 class CellularTechnology(StrEnum):

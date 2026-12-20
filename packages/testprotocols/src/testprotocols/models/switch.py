@@ -519,10 +519,14 @@ class NtpServer:
 
     A server is identified by *host* (an address by value, a name without regard to case;
     ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is refused
-    per value, whatever *prefer* says; another *prefer* on a held host edits that entry."""
+    per value, whatever *prefer* says; another *prefer* on a held host edits that entry.
+
+    ``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled`` states
+    it for a destination. The NTP client's own switch is ``NtpConfig.get_ntp_enabled``."""
 
     host: str
     prefer: bool = False
+    enabled: bool = field(default=True, kw_only=True)  # the server entry's own state
 
 
 class NtpSyncStatus(StrEnum):
@@ -531,15 +535,17 @@ class NtpSyncStatus(StrEnum):
     ``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it where the
     family publishes which). ``UNSYNCHRONISED``: NTP is on and at least one server is
     configured, and the clock follows none (none reachable yet, none selected, or the device
-    says it runs on its local clock). ``DISABLED``: NTP is off, or no server is configured. It
-    never means "configured but none reachable yet". ``UNKNOWN``: the device printed a status
+    says it runs on its local clock). ``NOT_RUNNING``: synchronisation does not run on the
+    device: its NTP client is switched off, or it holds no server. Which of the two is read from
+    ``NtpConfig.get_ntp_enabled`` and ``get_ntp_servers``. It never means "running, but following
+    none yet" (``UNSYNCHRONISED``). ``UNKNOWN``: the device printed a status
     word the driver does not recognise; it is reported, never raised and never mapped to
     another member.
     """
 
     SYNCHRONISED = "synchronised"  # the clock follows a server
     UNSYNCHRONISED = "unsynchronised"  # on and configured, following none
-    DISABLED = "disabled"  # off, or no server configured
+    NOT_RUNNING = "not_running"  # synchronisation does not run: client off, or no server held
     UNKNOWN = "unknown"  # a status word the driver does not recognise
 
 

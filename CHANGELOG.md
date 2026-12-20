@@ -573,13 +573,15 @@ their tags and PR history.
   this release added (PR #113) that the write "also removes a held destination that receives
   no messages (the one `get_syslog_servers` does not report)"; new shape: the write replaces
   and removes only what its read reports; an unreported entry is left alone, and a write that
-  would have to remove it is refused per value: a held destination that receives no messages
-  is left alone. The added sentence is withdrawn; the member is released, the sentence is not.
+  would have to remove it is refused per value: a held destination that no rule of the family
+  selects any message for is left alone. The added sentence is withdrawn; the member is
+  released, the sentence is not.
   The signature is unchanged. Migration: a driver updates in place, carries unreported values
   across or refuses per value, leaves unreported objects alone, and manages objects whoever
   created them; it states in a `lossy:` line which unreported parameters it treats as neutral;
   a driver that removed such a destination leaves it alone.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #122, #130.
 - **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
   `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
   route the record describes is listed and managed, whoever created it ("Read and write
@@ -1589,6 +1591,28 @@ their tags and PR history.
   a driver of `ReachabilityProbe` reads `NO_RESULT` where it read `PENDING`, and never derives
   the verdict from `ProbeConfig.enabled`.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P9; PR #130.
+- **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — each takes
+  `enabled`: `add_server(..., *, enabled: bool = True)` registers the server switched off with
+  `enabled=False`, `update_server(name, ..., enabled: bool | None = None)` switches it, `None`
+  changing nothing. A structural protocol is met only by an implementer that accepts the new
+  keyword. Migration: accept `enabled` on both members; refuse `False` per value
+  (`NotSupportedError`) before anything is sent where the family has no switch on a server.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **protocol members** `testprotocols.ntp_config:NtpConfig.get_ntp_enabled`, `set_ntp_enabled` —
+  new mandatory members: the switch of the device's NTP client, `bool | None` (`None` where the
+  family's cited pages establish that it has none, the write refusing), written by itself: a
+  server write no longer switches the client and is no longer refused while it is off.
+  Migration: implement them, or stub both as `raise NotSupportedError("NTP client switch")`
+  where the cited pages neither show the switch nor establish its absence; a driver that
+  switched the client on with a server write stops doing so. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
+- **enum member** `testprotocols.models.switch:NtpSyncStatus.DISABLED` — renamed
+  `NtpSyncStatus.NOT_RUNNING` (value `"not_running"`): synchronisation does not run, the client
+  is switched off or no server is held; the switch is read from `NtpConfig.get_ntp_enabled` and
+  the servers from `get_ntp_servers`. `NtpSyncStatus.DISABLED` was never released. Migration: a
+  driver of `NtpConfig` reads `NOT_RUNNING` where it read `DISABLED`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
 
 #### Added
 
@@ -1732,10 +1756,11 @@ their tags and PR history.
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
   per status: `SYNCHRONISED` the clock follows a server (`server` names it, `None` where the
   family does not publish which; `None` under every other status); `UNSYNCHRONISED` NTP on with a server
-  configured, following none; `DISABLED` NTP off or no server configured, never "configured
-  but none reachable yet"; `UNKNOWN` a status word the driver does not recognise (maintainer
-  decision 2026-12-05).
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113, #115.
+  configured, following none; `NOT_RUNNING` synchronisation does not run: NTP off or no server
+  held, never "running, but following none yet"; `UNKNOWN` a status word the driver does not
+  recognise (maintainer decision 2026-12-05).
+  Design `docs/architecture/cpe-gateway-protocol-design.md` M23;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #101, #113, #115, #130.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
@@ -1833,8 +1858,8 @@ their tags and PR history.
   `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch: its
   state where the family holds it; `None`, the write refusing, where the family's cited pages
   establish that it has none; where they neither show the switch nor establish its absence,
-  both members raise `NotSupportedError`; the three order writes no longer switch it on and are refused per
-  value while it is off), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
+  both members raise `NotSupportedError`; the three order writes neither switch it on nor are
+  refused over it: the switch is a setting of its own), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
   remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
   the lines and is refused per value while a line does not use the login order). The login
   order's server flags and switch are written for the servers it names and taken away from a
@@ -1848,7 +1873,8 @@ their tags and PR history.
   (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11,
-  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #115, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P8,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #66, #115, #124, #130.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -2114,8 +2140,9 @@ their tags and PR history.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
   (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
-  `()` = any source), frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
+  `()` = any source; `enabled`, keyword-only, default `True`: the community's own
+  administrative state), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10, `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #130.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -2492,6 +2519,20 @@ their tags and PR history.
   `form="legacy"`, the default during the period, keeps the 0.13.0 reading of `role`.
   Migration: see *Breaking for driver authors* and *Deprecated*.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **fields** `testprotocols.models:SyslogServer.enabled`, `testprotocols.models.switch:NtpServer.enabled`,
+  `testprotocols.models:AaaServerConfig.enabled`, `SnmpCommunity.enabled` — `enabled: bool = True`,
+  keyword-only, last: the entry's own administrative state as configured (`False` the device
+  holds the destination, the NTP server, the registered AAA server or the SNMP community in its
+  configuration switched off, `True` otherwise, also on a family whose entries have no such
+  switch). It is not part of a key (*host* and *port*; *host*; *name*; *name*), and a switched-off
+  entry is written, replaced and removed by its key like any other. `set_syslog_servers`,
+  `set_ntp_servers`, `AaaClient.add_server` and `update_server`, and `set_communities` write it;
+  `get_syslog_servers`, `get_ntp_servers`, `list_servers`, `get_server` and `get_communities`
+  report it. A released construction of the three released records stays valid. Migration: a
+  driver whose family has no such switch reads `True` and refuses `False` per value
+  (`NotSupportedError`) before anything is sent, and reads an entry held off with
+  `enabled=False` instead of leaving it out or reading it in use.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
 
 #### Changed
 
@@ -2820,18 +2861,21 @@ their tags and PR history.
   role it cannot map; a family with no selection per destination accepts any roles, sends each
   destination what the device sends, and on a read reports the roles whose messages it sends,
   at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
-  not report a destination the device holds that receives no messages, and
-  `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
-  `docs/archetypes/README.md`) (released: no meaning stated). Migration: a driver that wrote no
-  destination, or a destination that receives nothing, for an empty list sends it every
-  message of the roles it can map, and states the loss where those do not cover every message;
-  a driver whose replace removed a held destination that receives no messages leaves it alone;
+  not report a destination the device holds that no rule of the family selects any message for,
+  and `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
+  `docs/archetypes/README.md`) (released: no meaning stated); a destination switched off is
+  reported, with `enabled=False` (`SyslogServer.enabled`). Migration: a driver that wrote no
+  destination, or a destination that no rule selects any message for, for an empty list sends
+  it every message of the roles it can map, and states the loss where those do not cover every
+  message; a driver whose replace removed a held destination that no rule selects any message
+  for leaves it alone;
   a driver that selects per role and ignored a role it cannot map refuses it per value; a
   driver that cannot select per destination and read back an empty list reports the roles it
   sends; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #122.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7, the destination switched off
+  reported by `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #113, #122, #130.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
@@ -3102,6 +3146,13 @@ their tags and PR history.
   overlay participation is switched off is `SiteToSiteVpnConfig.enabled`, never a `state`. Text
   only; no member is added to `VpnPeerState`.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **protocol members** `testprotocols.ntp_config:NtpConfig.get_ntp_servers`,
+  `testprotocols.aaa_client:AaaClient.list_servers` — released reads: each reports every server
+  the device holds, one switched off with `enabled=False`, where a driver may have left it out
+  (an NTP server) or read it in use (an AAA server). The meaning is kept: a switched-off server is
+  configured. Migration: a driver reports each entry with its state, and a caller reads `enabled`
+  before it takes an entry for one that is in use.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
 
 #### Deprecated
 
@@ -3892,6 +3943,16 @@ their tags and PR history.
   `default_route_enabled` beside it. A call with no argument or `form="legacy"` is reported by
   the type checker until the default flips.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **fields and enum member** `testprotocols.models:SyslogServer.enabled`, `NtpServer.enabled`,
+  `AaaServerConfig.enabled`, `SnmpCommunity.enabled`, `testprotocols.models.switch:NtpSyncStatus.NOT_RUNNING`
+  — read `enabled` where a list of destinations, NTP servers, AAA servers or communities was
+  counted or iterated; a test that rebuilds a record passes `enabled` through
+  (`dataclasses.replace`), since a record built without it states "on". Read the NTP client's
+  switch with `NtpConfig.get_ntp_enabled` and write it with `set_ntp_enabled` where a test
+  switched the client by writing a server list or read `NtpSyncStatus.DISABLED` for "switched
+  off": `NOT_RUNNING` says only that synchronisation does not run. `NtpSyncStatus.DISABLED` was
+  never released and is removed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #130.
 
 ### testoperations
 

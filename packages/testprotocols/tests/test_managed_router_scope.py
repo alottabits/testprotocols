@@ -1230,6 +1230,7 @@ def test_p17_snmp_agent() -> None:
         ("name", "Secret", M),
         ("access", "SnmpAccess", M),
         ("allowed_sources", "tuple[str, ...]", ()),
+        ("enabled", "bool", True),
     ]
     assert protocol_attrs(SnmpAgent) == {"set_communities", "get_communities"}
     cls = _doc(SnmpAgent)

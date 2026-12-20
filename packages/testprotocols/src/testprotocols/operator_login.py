@@ -76,11 +76,9 @@ class OperatorLogin(Protocol):
         same. Where it is not yet established that "nothing configured" is a state of its own on
         the family, ``None`` is refused per value.
 
-        The write does not switch the AAA model on: on a family with the switch it is refused
-        per value while the switch is off, naming ``set_aaa_model_enabled``. On a family with
-        remote-login lines, an order is refused per value while a line does not authenticate by
-        the login order, naming the lines and ``set_remote_login_auth``; the write does not
-        switch the lines.
+        On a family with remote-login lines, an order is refused per value while a line does not
+        authenticate by the login order, naming the lines and ``set_remote_login_auth``; the write
+        does not switch the lines.
 
         On a family whose login order also needs a login flag on each server it names and a device
         switch for logins through those servers, which nothing but logins uses, the write sets them
@@ -132,9 +130,7 @@ class OperatorLogin(Protocol):
         which reads the same. Where it is not yet established that "nothing configured" is a state
         of its own on the family, ``None`` is refused per value. A family on which command
         authorization follows the login order accepts only the order the held login order implies
-        and refuses another per value. On a family with the AAA model switch the write does not
-        switch it on: it is refused per value while the switch is off, naming
-        ``set_aaa_model_enabled``.
+        and refuses another per value.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.
@@ -158,9 +154,7 @@ class OperatorLogin(Protocol):
 
         The servers account the commands of every privilege level the family accounts
         separately; ``level=None`` writes every such level. ``[]`` means "no accounting" and is
-        the way to take the servers away; it stays valid. On a family with the AAA model switch the
-        write does not switch it on: it is refused per value while the switch is off, naming
-        ``set_aaa_model_enabled``.
+        the way to take the servers away; it stays valid.
 
         On a family whose accounting slot holds three audit flags, switched on and left on, the
         flags belong to the slot's accounting: ``set_accounting([], level=…)``, and a write that

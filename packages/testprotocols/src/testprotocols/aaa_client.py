@@ -32,6 +32,8 @@ class AaaClient(Protocol):
         port: int | None = None,
         acct_port: int | None = None,
         protocol: AaaProtocol = AaaProtocol.RADIUS,
+        *,
+        enabled: bool = True,
     ) -> None:
         """Register an AAA server under *name*.
 
@@ -58,6 +60,9 @@ class AaaClient(Protocol):
         back"); malformed text is a ``ValueError``. A family whose device form takes only an
         IP address refuses a host name per value (``NotSupportedError``) before any write.
 
+        *enabled* ``False`` registers the server switched off; a family that cannot switch a
+        server off refuses it per value.
+
         A family whose login accounting is one switch of the login service for every server
         refuses per value an entry without an accounting port while it is on, and an entry
         with one while it is off; set the switch first
@@ -79,13 +84,15 @@ class AaaClient(Protocol):
         port: int | None = None,
         acct_port: int | None = None,
         protocol: AaaProtocol | None = None,
+        enabled: bool | None = None,
     ) -> None:
         """Update one or more fields of an already-registered server.
 
         Only fields passed (non-None) are changed, except the ports on a protocol change.
         *secret* is as in ``add_server``.
         Raises KeyError if *name* is not registered.
-        *address* is as in ``add_server``.
+        *address* is as in ``add_server``. *enabled* switches the server on or off; ``None``
+        changes nothing.
 
         A *protocol* equal to the held one is no change. A *protocol* change without *port*
         sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.

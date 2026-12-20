@@ -28,8 +28,8 @@ class SyslogConfig(Protocol):
 
         The write replaces and removes only what its read reports; an unreported entry is left
         alone, and a write that would have to remove it is refused per value
-        (``docs/archetypes/README.md``, "Read and write reach"): a held destination that
-        receives no messages is left alone.
+        (``docs/archetypes/README.md``, "Read and write reach"): a held destination that no rule
+        of the family selects any message for is left alone.
 
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination
@@ -49,8 +49,9 @@ class SyslogConfig(Protocol):
     def get_syslog_servers(self) -> list[SyslogServer]:
         """Return the configured syslog destinations.
 
-        A destination the device holds that receives no messages is not reported: an empty
-        *roles* list on a :class:`~testprotocols.models.SyslogServer` means every message of
-        the roles the family can map, never none.
+        Every destination the device holds is reported, one switched off with ``enabled=False``.
+        An empty *roles* list means every message of the roles the family can map, never none: a
+        destination the device holds that no rule of the family selects any message for cannot be
+        stated by the record and is not reported.
         """
         ...
