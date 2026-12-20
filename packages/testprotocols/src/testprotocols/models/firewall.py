@@ -102,6 +102,12 @@ class FirewallRule:
 
     *application* / *application_category* are L7 classifiers used by
     SD-WAN policy; they are ignored by simple packet-filter drivers.
+
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the rule
+    in its chain switched off: it keeps its place in the evaluation order and matches nothing.
+    ``True`` otherwise, also on a family whose rules have no such switch. ``add_rule`` writes it;
+    a family whose rules have no switch refuses ``False`` per value. It is not part of the rule's
+    key, its name in the chain.
     """
 
     name: str
@@ -114,6 +120,7 @@ class FirewallRule:
     application_category: str | None = None
     log: bool = True
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)
 
 
 @dataclass
@@ -291,6 +298,13 @@ class Zone:
     Deprecated: the plain ``str`` form of *default_input*, *default_forward* and
     *default_output*; each field narrows to :class:`DefaultAction`. Removal not before the
     first release 6 months after the release that deprecates it.
+
+    ``enabled`` is the zone's own administrative state. ``False`` means the device holds the zone
+    switched off, with its members and defaults; ``True`` otherwise, also on a family whose zones
+    have no such switch. ``list_zones`` and ``get_zone`` report it. No member of ``FirewallZones``
+    writes it: ``add_zone`` creates a zone that is on, and every other write keeps the zone's
+    state. It is not the device-wide zone firewall switch
+    (``FirewallZones.get_zone_firewall_enabled``).
     """
 
     name: str
@@ -301,6 +315,7 @@ class Zone:
     default_output: DefaultAction | str = "accept"
     masquerade: bool = False
     mss_clamping: bool = False
+    enabled: bool = field(default=True, kw_only=True)
 
 
 @dataclass
@@ -317,8 +332,15 @@ class ZonePolicy:
     Deprecated: the plain ``str`` form of *action*; the field narrows to
     :class:`DefaultAction`. Removal not before the first release 6 months after the release
     that deprecates it.
+
+    ``enabled`` is the pair's own administrative state. ``False`` means the device holds the
+    pair's policy switched off; ``True`` otherwise, also on a family whose pairs have no such
+    switch. ``list_forwarding`` reports it. No member of ``FirewallZones`` writes it:
+    ``set_forwarding`` creates a pair that is on and keeps the state of a held pair. On a family
+    that holds one switch for both directions of a pair, both directions read the same value.
     """
 
     src_zone: str
     dst_zone: str
     action: DefaultAction | str
+    enabled: bool = field(default=True, kw_only=True)

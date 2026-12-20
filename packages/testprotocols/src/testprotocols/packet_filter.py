@@ -46,7 +46,7 @@ class PacketFilter(Protocol):
         ``FORWARD``); every other *chain* parameter here is the same, except
         ``get_rule_counter_values``, which takes the bare enum. An unknown string raises
         ``ValueError``. *position* is 1-based: ``1`` inserts at the top, ``None`` appends at
-        the end.
+        the end. *position* counts every rule ``list_rules`` reports, a rule that is off included.
 
         Deprecated: the plain ``str`` form of *chain*, on this and every other *chain*
         parameter here; each narrows to :class:`~testprotocols.models.Chain`. Removal not
@@ -68,6 +68,9 @@ class PacketFilter(Protocol):
 
     def list_rules(self, chain: Chain | str) -> list[FirewallRule]:
         """Return all rules currently installed in *chain*, in evaluation order.
+
+        Each rule is returned with its own state (``FirewallRule.enabled``); a rule held switched
+        off is returned in its place.
 
         Raises ValueError if *chain* is unknown.
         """

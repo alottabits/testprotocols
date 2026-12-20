@@ -1397,8 +1397,9 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
-  `set_forwarding` no longer switch the zone firewall on: on a family that has the switch, each
-  is refused per value while it is off, naming `set_zone_firewall_enabled`; a `DROP` that the
+  `set_forwarding` no longer switch the zone firewall on, and none is refused over it: the
+  device-wide switch is written by `set_zone_firewall_enabled` alone, and no other member of
+  the capability reads it or depends on it; a `DROP` that the
   family holds as "no pair" is refused per value naming `remove_forwarding`; on a family that
   holds a pair as one object for both directions, `set_forwarding` on a pair that holds no
   policy also writes the other direction's action and `list_forwarding` lists both directions;
@@ -1406,7 +1407,8 @@ their tags and PR history.
   not report, naming the pair, or state the read cannot state, with no way out through the
   contract; `set_zone_defaults(masquerade=False)` removes a held masquerade
   rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P11; PRs #124, #130.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
@@ -1679,6 +1681,9 @@ their tags and PR history.
   `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
   raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
   "not reported".
+  `HostBlock.enabled` is the block's own administrative state (`False` the device holds the
+  block switched off, `True` otherwise); `block_host` writes it, and a family whose blocks have
+  no such switch reads `True` and refuses `False` per value (`NotSupportedError`).
   `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
@@ -1700,7 +1705,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
-  PRs #101, #112, #113, #115, #122.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11;
+  PRs #101, #112, #113, #115, #122, #130.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -2431,6 +2437,29 @@ their tags and PR history.
   `False` per value (`NotSupportedError`) before anything is sent; the driver's own closing
   element is always written on.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P10; PR #130.
+- **fields** `testprotocols.models.sdwan_appliance:L3Rule.enabled`,
+  `testprotocols.models.firewall:FirewallRule.enabled`, `Zone.enabled`, `ZonePolicy.enabled` —
+  `enabled: bool = True`, keyword-only, after `traffic_logging`, `dst_ports`, `mss_clamping`
+  and `action` in turn: the object's own administrative state as configured (`False` the device
+  holds the rule, zone or pair switched off, with everything it holds: a rule keeps its place
+  in the evaluation order and matches nothing; `True` otherwise, also on a family whose objects
+  have no such switch). It is not whether the object takes effect, and not part of its key (a
+  rule's name in its chain, a zone's name, a pair's source and destination zones) or of a
+  rule's place in the order. `L3Firewall.set_outbound_rules`, `set_inbound_rules` and
+  `set_vpn_rules` write each rule's state as given, at its place, and a rule that is off is
+  reported, so a request that leaves it out removes it; `PacketFilter.add_rule` writes the
+  state as given, so a rule can be created switched off. No member writes the state of a zone or
+  of a pair: `add_zone` creates a zone that is on, `set_forwarding` creates a pair that is on,
+  and every other write of `FirewallZones` keeps the state of a held zone or pair; the
+  deprecated `create_zone` refuses a `Zone` with `enabled=False` per value. `L7Rule` has no
+  field (1 of 5 appliance families holds a switch on it); `PortMapping.enabled` and
+  `HostBlock.enabled` exist. A released construction stays valid. Migration: a driver whose
+  family has no such switch reads `True` and refuses `False` per value (`NotSupportedError`)
+  before anything is sent, and reads each object held off with `enabled=False` instead of
+  leaving it out, reading it in use or raising; a pair a family holds as several device rules
+  reads `enabled=False` only where all are off, `True` only where all are on, and raises naming
+  them where they differ.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
   where the device holds no overlay participation and never `VpnRole.DISABLED`;
@@ -2440,6 +2469,17 @@ their tags and PR history.
 
 #### Changed
 
+- **protocol members** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`,
+  `get_inbound_rules`, `get_vpn_rules`, `testprotocols.packet_filter:PacketFilter.list_rules`,
+  `get_rule`, `testprotocols.firewall_zones:FirewallZones.list_zones`, `list_forwarding` —
+  released results: each record carries its own state (`L3Rule.enabled`,
+  `FirewallRule.enabled`, `Zone.enabled`, `ZonePolicy.enabled`), and an object the device holds
+  switched off is returned in its place, with `enabled=False`, where a driver may have left it
+  out, read it in use or raised over it; `PacketFilter.add_rule` counts a rule that is off in
+  its `position`, as it counted it on every family that holds one. No sentence of the other
+  members changes. Migration: a driver reports each object with its state, and a caller reads
+  `enabled` before it takes a rule, a zone or a pair for one that applies.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 - **protocol member** `testprotocols.switch_acl:SwitchAcl.get_acl` — released result: the list
   it returns carries each rule's own state in `SwitchAclRule.enabled`, and a rule the device
   holds switched off is returned in its place, with `enabled=False`, where a driver may have
@@ -3769,10 +3809,13 @@ their tags and PR history.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
   `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
   firewall switch, read `get_zone_firewall_enabled` and switch it on with
-  `set_zone_firewall_enabled(True)` before the zone writes, which no longer do it; where
+  `set_zone_firewall_enabled(True)` before the zone writes, which neither do it nor are
+  refused while it is off (a test that relied on the refusal switches the zone firewall on
+  itself); where
   `set_forwarding` refuses `DROP` for a pair the family holds as "no pair", remove the pair with
   `remove_forwarding`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P11; PRs #124, #130.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
   `get_dhcp_service_enabled`, `set_dhcp_service_enabled` — on a family that has a DHCP service
   switch, switch it on with `set_dhcp_service_enabled(True)` before a server or relay write,
@@ -3874,6 +3917,11 @@ their tags and PR history.
 
 #### Changed
 
+- **operation** `testoperations.segmentation:find_matching_deny` — a rule whose `enabled` is
+  `False` is not a match: it is held and matches nothing. The signature and the result on every
+  family stay as they are, as the rules it now skips were left out of the read before.
+  Migration: none.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 - **operation** `testoperations.device_management:wait_for_reboot_completion` — its parameter
   accepts any `testprotocols.device_health:DeviceHealth`, so a host's `DeviceManagement` and a
   gateway's `health` alike; the parameter name and the behaviour are unchanged. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M38;

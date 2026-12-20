@@ -129,6 +129,13 @@ class L3Rule:
     whose rules differ is refused per value, naming the rules (``docs/archetypes/README.md``, "Reads
     back").
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the rule
+    in its list switched off: it keeps its place and matches nothing. ``True`` otherwise, also on
+    a family whose rules have no such switch. A read reports every rule in its place with its
+    state; a write of a list writes each rule's state as given, and a family whose rules have no
+    switch refuses ``False`` per value. The state is not part of the rule's place in the order.
+    It is not whether the rule takes effect.
+
     Deprecated: *syslog_enabled*; use *traffic_logging*, read through
     ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
     *traffic_logging* defaults to ``TrafficLogging.OFF``, the typed form of the released default
@@ -152,6 +159,7 @@ class L3Rule:
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 class L7MatchType(StrEnum):

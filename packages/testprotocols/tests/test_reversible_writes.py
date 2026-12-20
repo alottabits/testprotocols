@@ -150,7 +150,7 @@ def test_p1_rules_are_in_the_readme() -> None:
         (Bgp.set_bgp_config, "included, or state the read cannot state; "),
         (Ospf.set_ospf_config, "included, or state the read cannot state; "),
         (FirewallZones.delete_zone, "naming the pair, or state the read cannot state; "),
-        (FirewallZones.remove_forwarding, "(a pair switched off, say); "),
+        (FirewallZones.remove_forwarding, "or state the read cannot state; "),
     ):
         assert refusal + no_way in _doc(member), member
     bound = _doc(AccessLists.set_bound_list)
@@ -775,9 +775,9 @@ def test_p5_docstrings() -> None:
         "only where exactly one held profile holds them",
     ):
         assert phrase in read, phrase
-    assert "a device-side step" in _doc(FirewallZones.set_zone_firewall_enabled)
+    # P11 of the own-state proposal ended the refusal over the zone firewall switch.
     for name in ("add_zone", "set_zone_defaults", "set_forwarding"):
-        assert "set_zone_firewall_enabled" in _doc(getattr(FirewallZones, name)), name
+        assert "set_zone_firewall_enabled" not in _doc(getattr(FirewallZones, name)), name
     defaults = _doc(FirewallZones.set_zone_defaults)
     assert "``masquerade=False``" in defaults
     assert "``NatRules.set_outbound_rules``" in defaults

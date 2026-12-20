@@ -2431,6 +2431,7 @@ def test_addendum_p11_records() -> None:
         ("src_ports", "tuple[PortRange, ...] | None", None, True),
         ("dst_ports", "tuple[PortRange, ...] | None", None, True),
         ("traffic_logging", "TrafficLogging | None", None, True),
+        ("enabled", "bool", True, True),
     ]
     rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False

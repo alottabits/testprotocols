@@ -1021,3 +1021,135 @@ def test_p10_switch_acl_text_unchanged() -> None:
         " commits atomically, otherwise the steps applied before the rejection."
     )
     assert _doc(switch_acl.get_acl) == "Return the ordered ACL for *binding* / *direction*."
+
+
+# --- P11: the firewalls ---
+
+
+def test_p11_fields() -> None:
+    from testprotocols.models import FirewallRule, L3Rule, Zone, ZonePolicy
+    from testprotocols.models.cpe_gateway import HostBlock
+    from testprotocols.models.firewall import PortMapping
+    from testprotocols.models.sdwan_appliance import L7Rule
+
+    for record, after in (
+        (L3Rule, "traffic_logging"),
+        (FirewallRule, "dst_ports"),
+        (Zone, "mss_clamping"),
+        (ZonePolicy, "action"),
+    ):
+        names = [name for name, _, _ in _fields(record)]
+        assert names[names.index(after) + 1 :] == ["enabled"], record
+        enabled = record.__dataclass_fields__["enabled"]
+        assert enabled.kw_only, record
+        assert enabled.default is True, record
+        assert str(enabled.type) == "bool", record
+    # The records the proposal leaves as they are.
+    assert "enabled" not in [name for name, _, _ in _fields(L7Rule)]
+    assert [name for name, _, _ in _fields(PortMapping)][-1] == "enabled"
+    assert [name for name, _, _ in _fields(HostBlock)] == ["mac", "schedule", "enabled"]
+    assert not HostBlock.__dataclass_fields__["enabled"].kw_only
+    # A released construction still constructs, on.
+    assert Zone("lan").enabled is True
+    assert ZonePolicy("lan", "wan", "drop").enabled is True
+
+
+def test_p11_sentences() -> None:
+    import importlib
+
+    from testprotocols.firewall_zones import FirewallZones
+    from testprotocols.models import FirewallRule, L3Rule, Zone, ZonePolicy
+    from testprotocols.models.cpe_gateway import HostBlock
+    from testprotocols.packet_filter import PacketFilter
+
+    # By name, so that the deprecated member is not a typed reference.
+    create_zone = _doc(
+        importlib.import_module("testprotocols.firewall_zones").FirewallZones.create_zone
+    )
+    assert (
+        "A ``zone`` with ``enabled=False`` is refused per value (``NotSupportedError``): no member"
+        " writes a zone's state." in create_zone
+    )
+    gone = (
+        "On a family that has a device-wide zone firewall switch, it is refused per value while"
+        " the switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on."
+    )
+    for member in (
+        FirewallZones.add_zone,
+        FirewallZones.set_zone_defaults,
+        FirewallZones.set_forwarding,
+    ):
+        assert gone not in _doc(member), member
+        assert "while the switch is off" not in _doc(member), member
+    switch = _doc(FirewallZones.set_zone_firewall_enabled)
+    assert (
+        "It writes the switch alone; no other member of this capability reads it or depends on it"
+        ' (``docs/archetypes/README.md``, "Own state").' in switch
+    )
+    assert "both are readable" not in switch
+    assert "do not switch it on" not in switch
+    assert "prerequisite refusal" not in switch
+    assert "a device-side step" not in switch
+    assert "No member creates the profile, and the driver never picks one." in switch
+    assert "(a pair switched off, say)" not in _doc(FirewallZones.remove_forwarding)
+    assert "or state the read cannot state;" in _doc(FirewallZones.remove_forwarding)
+    assert "a rule that is off included" in _doc(PacketFilter.add_rule)
+    assert (
+        "*position* counts every rule ``list_rules`` reports, a rule that is off included."
+        in _doc(PacketFilter.add_rule)
+    )
+    listed = _doc(PacketFilter.list_rules)
+    assert (
+        "Return all rules currently installed in *chain*, in evaluation order. Each rule is"
+        " returned with its own state (``FirewallRule.enabled``); a rule held switched off is"
+        " returned in its place." in listed
+    )
+    assert _doc(L3Rule).count("``enabled`` is the rule's own administrative state.") == 1
+    assert (
+        "``enabled`` is the rule's own administrative state. ``False`` means the device holds"
+        " the rule in its list switched off: it keeps its place and matches nothing. ``True``"
+        " otherwise, also on a family whose rules have no such switch. A read reports every rule"
+        " in its place with its state; a write of a list writes each rule's state as given, and a"
+        " family whose rules have no switch refuses ``False`` per value. The state is not part"
+        " of the rule's place in the order. It is not whether the rule takes effect."
+        in _doc(L3Rule)
+    )
+    assert _doc(L3Rule).index("``enabled`` is the rule's own") > _doc(L3Rule).index(
+        "A family whose logging is set per list"
+    )
+    firewall_rule = _doc(FirewallRule)
+    assert firewall_rule.endswith(
+        "``enabled`` is the rule's own administrative state. ``False`` means the device holds"
+        " the rule in its chain switched off: it keeps its place in the evaluation order and"
+        " matches nothing. ``True`` otherwise, also on a family whose rules have no such switch."
+        " ``add_rule`` writes it; a family whose rules have no switch refuses ``False`` per"
+        " value. It is not part of the rule's key, its name in the chain."
+    )
+    assert _doc(Zone).endswith(
+        "``enabled`` is the zone's own administrative state. ``False`` means the device holds"
+        " the zone switched off, with its members and defaults; ``True`` otherwise, also on a"
+        " family whose zones have no such switch. ``list_zones`` and ``get_zone`` report it. No"
+        " member of ``FirewallZones`` writes it: ``add_zone`` creates a zone that is on, and"
+        " every other write keeps the zone's state. It is not the device-wide zone firewall"
+        " switch (``FirewallZones.get_zone_firewall_enabled``)."
+    )
+    assert _doc(ZonePolicy).endswith(
+        "``enabled`` is the pair's own administrative state. ``False`` means the device holds"
+        " the pair's policy switched off; ``True`` otherwise, also on a family whose pairs have"
+        " no such switch. ``list_forwarding`` reports it. No member of ``FirewallZones`` writes"
+        " it: ``set_forwarding`` creates a pair that is on and keeps the state of a held pair."
+        " On a family that holds one switch for both directions of a pair, both directions read"
+        " the same value."
+    )
+    assert (
+        "``enabled`` is the block's own administrative state: ``False`` means the device holds"
+        " the block switched off; ``True`` otherwise. ``block_host`` writes it; a family whose"
+        " blocks have no such switch reads ``True`` and refuses ``False`` per value."
+        in _doc(HostBlock)
+    )
+    leftovers = [
+        str(path)
+        for path in (_ROOT / "packages/testprotocols/src/testprotocols").rglob("*.py")
+        if "the zone writes' prerequisite refusal" in " ".join(path.read_text().split())
+    ]
+    assert leftovers == []

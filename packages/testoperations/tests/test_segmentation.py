@@ -545,3 +545,25 @@ def test_decoy_host_bearing_entry_is_normalized_and_still_checked() -> None:
 def test_decoy_collisions_deduplicated_in_input_order() -> None:
     derivation = derive_decoy_target(["198.51.100.0/24", "198.51.100.0/24", "198.51.0.0/16"])
     assert derivation.collisions == ("198.51.100.0/24", "198.51.0.0/16")
+
+
+def test_find_matching_deny_skips_a_rule_that_is_off() -> None:
+    def deny(enabled: bool) -> list[L3Rule]:
+        return [
+            L3Rule(
+                action=RuleAction.DENY,
+                protocol=RuleProtocol.ICMP,
+                src_cidr="10.1.40.50/32",
+                dst_cidr="10.1.41.50/32",
+                enabled=enabled,
+            )
+        ]
+
+    kwargs = {
+        "protocol": RuleProtocol.ICMP,
+        "src_cidr": "10.1.40.50/32",
+        "dst_cidr": "10.1.41.50/32",
+        "action": RuleAction.DENY,
+    }
+    assert find_matching_deny(deny(False), **kwargs) is None  # type: ignore[arg-type]
+    assert find_matching_deny(deny(True), **kwargs) is not None  # type: ignore[arg-type]

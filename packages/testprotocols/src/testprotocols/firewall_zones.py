@@ -55,9 +55,6 @@ class FirewallZones(Protocol):
         duplicate *name*. A family whose zones cannot hold a default-action value refuses it per
         value, before any change.
 
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
-
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found zones where the family commits atomically, otherwise the steps applied
         before the rejection.
@@ -79,6 +76,9 @@ class FirewallZones(Protocol):
         actions, ``add_zone_interface`` for each interface, ``add_zone_network`` for each
         network, then ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets
         them.
+
+        A ``zone`` with ``enabled=False`` is refused per value (``NotSupportedError``): no member
+        writes a zone's state.
 
         Reading the zone back (``get_zone``) reports its interfaces in no particular order.
 
@@ -179,9 +179,6 @@ class FirewallZones(Protocol):
         device ``masquerade=False`` removes a held masquerade rule of the zone and is one way
         through this member; the traffic effect is restored with ``NatRules.set_outbound_rules``.
 
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
-
         Deprecated: the plain ``str`` form of *input_action*, *forward_action* and
         *output_action*; the parameter narrows to :class:`~testprotocols.models.DefaultAction`.
         Removal not before the first release 6 months after the release that deprecates it.
@@ -210,9 +207,6 @@ class FirewallZones(Protocol):
         where no policy is held), so that the other direction's traffic is unchanged;
         ``list_forwarding`` then lists both directions.
 
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
-
         Deprecated: the plain ``str`` form of *action*; the parameter narrows to
         :class:`~testprotocols.models.DefaultAction`. Removal not before the first release 6
         months after the release that deprecates it.
@@ -239,7 +233,7 @@ class FirewallZones(Protocol):
         naming the other direction, and otherwise both directions leave ``list_forwarding``. A
         family whose cited pages show no removal form refuses the member
         (``NotSupportedError``). Refused per value while the policy holds a setting the record
-        does not report, naming it, or state the read cannot state (a pair switched off, say);
+        does not report, naming it, or state the read cannot state;
         there is no way out through the contract (``docs/archetypes/README.md``, "A device can
         hold such text all the same").
 
@@ -274,11 +268,10 @@ class FirewallZones(Protocol):
     def set_zone_firewall_enabled(self, enabled: bool) -> None:
         """Write the device-wide zone firewall switch.
 
-        Raises ``NotSupportedError`` where the family has no such switch. Switching it off while
-        zones are held is allowed: both are readable. The switch-off form is sent only where the
-        family's cited pages show it. ``add_zone``, ``set_zone_defaults`` and ``set_forwarding``
-        do not switch it on: on a family that has the switch, each is refused per value while it
-        is off, naming this member.
+        Raises ``NotSupportedError`` where the family has no such switch. The switch-off form is
+        sent only where the family's cited pages show it. It writes the switch alone; no other
+        member of this capability reads it or depends on it (``docs/archetypes/README.md``, "Own
+        state").
 
         On a family whose switch is an activation of a named profile per address family,
         ``False`` removes both activations. ``True`` is accepted wherever exactly one held
@@ -286,9 +279,7 @@ class FirewallZones(Protocol):
         profile is then determined without a choice, the state ``get_zone_firewall_enabled``
         requires for ``True``, and the write activates that profile for both address families.
         Where no held profile, or more than one, holds the zone pairs, ``True`` is refused per
-        value, naming them or that none holds them; the zone writes' prerequisite refusal then
-        names a device-side step, not this member: a profile holding the zone pairs, activated
-        for both address families outside the contract. No member creates the profile, and the
+        value, naming them or that none holds them. No member creates the profile, and the
         driver never picks one.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The

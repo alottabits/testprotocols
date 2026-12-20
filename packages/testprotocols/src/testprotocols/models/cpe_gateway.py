@@ -312,7 +312,11 @@ class WeeklySchedule:
 @dataclass(frozen=True)
 class HostBlock:
     """A per-host block of traffic through the gateway. *mac* is the canonical lowercase
-    colon-separated form; *schedule* is ``None`` for a block that applies at all times."""
+    colon-separated form; *schedule* is ``None`` for a block that applies at all times.
+
+    ``enabled`` is the block's own administrative state: ``False`` means the device holds the
+    block switched off; ``True`` otherwise. ``block_host`` writes it; a family whose blocks have
+    no such switch reads ``True`` and refuses ``False`` per value."""
 
     mac: str
     schedule: WeeklySchedule | None = None
