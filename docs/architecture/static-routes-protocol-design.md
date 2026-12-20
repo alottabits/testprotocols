@@ -275,10 +275,10 @@ removal refusal on 1), 1 reads `True` and refuses `False` per value until a page
 and the other 2 appliance and the other 4 routing-switch families hold no form, read `True` and
 refuse `False` per value. The tag keeps its interim. The raises of the delta of 2026-12-17
 that report nothing false stay: over an entry that prints no state, on the 1 router family whose
-reference states no default, until the default is established; over the routes of a static block
-under applied configuration groups; and, of the appliance families that report and write the
-field, on the 1 whose interface states no default for it, over a response without it, until the
-default is established. `add_static_route` and `list_static_routes` name the first two in their
+reference states no default, until the default is established, and over the routes of a static block
+under applied configuration groups. One more is stated here: of the appliance families that
+report and write the field, on the 1 whose interface states no default for it, over a response
+without it, until the default is established. `add_static_route` and `list_static_routes` name the first two in their
 docstrings. Device check 7 of the earlier proposal is superseded for `enabled` and stands for the
 tag only. A route held
 switched off is a local subnet of `SiteToSiteVpn` (the delta of 2026-12-20 in that design).

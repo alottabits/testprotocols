@@ -5584,7 +5584,7 @@ page-cited, 2 driver-cited), core; and M117, the NTP client's switch pair
 trigger families whose cited pages neither show the switch nor establish its absence, a documented
 per-method unsupported case (`GAPS.md`, 2026-12-20; a device check settles it). The `INIT`
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
-`NO_RESULT`, not `PENDING` (the delta of 2026-12-05 above says `PENDING`, which stands there as
+`NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
 `admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Counts rest on the
 reference corpus; the proposal's device checks stay open, each with the behaviour it states until
