@@ -1747,10 +1747,24 @@ class BgpSessionState(StrEnum):
 @dataclass
 class BgpNeighbor:
     """A configured BGP neighbor (minimal — timers/auth/multihop grow on
-    evidence)."""
+    evidence).
+
+    ``enabled`` is the neighbour's own session switch as configured: ``False`` means the
+    device holds the neighbour with its session stopped by its own setting; ``True``
+    otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is
+    whether the device holds the neighbour activated for the IPv4 unicast address family:
+    ``False`` means it holds it not activated, by its own statement or because the family
+    does not activate a neighbour that holds none; ``True`` otherwise. The two are
+    independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and a
+    stop or activation held on a peer group or on the process is not the neighbour's. A
+    family without a switch refuses its ``False`` per value. Neither is part of what
+    identifies the neighbour.
+    """
 
     peer_ip: str
     remote_as: int
+    enabled: bool = True  # the neighbour's own session switch; False = held stopped
+    ipv4_unicast: bool = True  # activated for IPv4 unicast; False = held not activated
 
 
 @dataclass
@@ -1801,17 +1815,6 @@ class UptimeStart(StrEnum):
     UNSTATED = "unstated"
 
 
-class AdminStopBasis(StrEnum):
-    """Where ``BgpPeerStatus.admin_stopped`` comes from.
-
-    A setting a controller holds may not yet be on the device.
-    """
-
-    OPERATIONAL = "operational"  # the device's operational report for the session
-    DEVICE_CONFIGURATION = "device_configuration"  # the neighbour's shutdown setting on the device
-    CONTROLLER_CONFIGURATION = "controller_configuration"  # the shutdown setting a controller holds
-
-
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
@@ -1833,18 +1836,12 @@ class BgpPeerStatus:
 
     ``admin_stopped`` is ``True`` where the family reports the session stopped by
     configuration (the neighbour shut down), ``False`` where it reports that it is not, and
-    ``None`` where the family does not publish it. The driver fills it from what the family
-    publishes for the session (a state word, a flag, the neighbour's shutdown setting) and
-    never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A test that
-    needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is True``.
-
-    ``admin_stopped_basis`` says where the value comes from; it is set exactly when
-    ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with
-    ``uptime_seconds``. A configuration basis states the setting, not that the device has
-    applied it: a test that needs the session stopped on the device requires ``state is IDLE``
-    beside it. A configured shutdown value under which the family documents that the session
-    stays up (a soft graceful shutdown) is not an administrative stop: it reads
-    ``admin_stopped`` ``False``, on the configuration basis.
+    ``None`` where the family does not publish it. The driver fills it from the device's
+    operational report for the session (a state word or a flag), never from a configured
+    setting and never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A
+    test that needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is
+    True``. The neighbour's own administrative setting is ``BgpNeighbor.enabled``; neither is
+    read from the other.
     """
 
     peer_ip: str
@@ -1854,4 +1851,3 @@ class BgpPeerStatus:
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
     admin_stopped: bool | None = None  # None = the family does not publish it
-    admin_stopped_basis: AdminStopBasis | None = None  # set exactly when admin_stopped is

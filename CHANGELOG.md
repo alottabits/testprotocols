@@ -592,16 +592,16 @@ their tags and PR history.
   cannot tell. A word the family prints that names no FSM state maps to the FSM state the
   family documents the session to be in: an administratively stopped session is `IDLE`
   (RFC 4271 has no administrative state), and the new `BgpPeerStatus.admin_stopped` says whether
-  the family reports the stop, filled from what the family publishes for the session and never
-  from the FSM state. No member is added or removed: the enum holds the states, not their
+  the family reports the stop, filled from the device's operational report for the session and
+  never from a configured setting or the FSM state. No member is added or removed: the enum holds the states, not their
   causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and the administrative
   stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
   state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
   unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
-  `admin_stopped` where its family publishes it, with `admin_stopped_basis` naming where the
-  value comes from (addendum P13).
+  `admin_stopped` where its family's operational report for the session publishes it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #130.
 - **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
   prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
   `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
@@ -2161,25 +2161,18 @@ their tags and PR history.
   or refuses the read. Migration: none for a released constructor; see *Breaking for driver
   authors* and *Consumer action*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
-- **fields and enum** `testprotocols.models:BgpPeerStatus.admin_stopped`,
-  `BgpPeerStatus.admin_stopped_basis`, `AdminStopBasis` — `admin_stopped: bool | None = None`,
-  after `uptime_start`: `True` where the family reports the session stopped by configuration
+- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `admin_stopped: bool | None = None`,
+  after `uptime_start`: `True` where the family reports the session stopped by administration
   (the neighbour shut down), `False` where it reports that it is not, `None` where the family
-  does not publish it. Filled from what the family publishes for the session (a state word, a
-  flag, the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
-  `state is IDLE` and `admin_stopped is True`. `admin_stopped_basis: AdminStopBasis | None =
-  None`, after `admin_stopped`, says where the value comes from: `AdminStopBasis(StrEnum)`
-  `OPERATIONAL` (the device's operational report for the session), `DEVICE_CONFIGURATION` (the
-  neighbour's shutdown setting on the device), `CONTROLLER_CONFIGURATION` (the shutdown setting
-  a controller holds); it is set exactly when `admin_stopped` is set and `None` together with
-  it, as `uptime_start` is with `uptime_seconds`. A configuration basis states the setting, not
-  that the device has applied it: a test that needs the session stopped on the device requires
-  `state is IDLE` beside it. A configured shutdown value under which the family documents that
-  the session stays up (a soft graceful shutdown) is not an administrative stop: it reads
-  `admin_stopped` `False`, on the configuration basis. Migration: see *Breaking for driver
-  authors*; none for consumers.
+  does not publish it. Filled from the device's operational report for the session (a state
+  word or a flag), never from a configured setting and never from the FSM state; the neighbour's
+  own administrative setting is `BgpNeighbor.enabled`, and neither is read from the other.
+  "Shut, not failing" is `state is IDLE` and `admin_stopped is True`. The field
+  `admin_stopped_basis` and the enum `AdminStopBasis` of earlier drafts of this release are not
+  shipped. Migration: none.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #130.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
@@ -2351,6 +2344,21 @@ their tags and PR history.
   value; a request with `use_default_route=False` and `default_route_enabled=False` is
   `ValueError`. A released positional construction stays valid. Migration: none.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **fields** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
+  `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
+  `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`, positional,
+  last on `BgpNeighbor`: the neighbour's own session switch (`False` the device holds the
+  neighbour with its session stopped by its own setting) and whether it is activated for IPv4
+  unicast (`False` held not activated); the two are independent, and neither is the session's
+  state nor part of what identifies the neighbour. `enabled: bool = True`, positional, last on
+  `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
+  its settings), independent of `passive`. `disabled_areas: list[str] = []`, last on
+  `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
+  setting; an area held switched off stays in `areas`, an ID not in `areas` is `ValueError`
+  before anything is sent, and a family whose areas have no such setting refuses a non-empty
+  list per value. A released positional construction stays valid. Migration: a driver whose
+  family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #130.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -2370,6 +2378,19 @@ their tags and PR history.
 
 #### Changed
 
+- **protocol members** `testprotocols.bgp:Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
+  `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config` — `get_bgp_config` lists
+  every neighbour the process holds, whatever its own state, with `BgpNeighbor.enabled` and
+  `ipv4_unicast`; `get_bgp_neighbors` lists every configured neighbour, whatever its own state or
+  the process's; `get_ospf_config` reports every interface statement and every area the process
+  holds, whatever its own state, an area held switched off in `areas` and in `disabled_areas`;
+  `set_ospf_config` reports an area for every area an interface names, whatever the interface
+  statement's own state. A driver that left such a neighbour, statement or area out, raised over
+  it, or read it as on, states it. A write sends the fields: `False` switches a held neighbour
+  or statement off, or creates it switched off; a hand-built neighbour or interface statement
+  states "on", so a released hand-built write switches a held-off one on. Text and fields; the
+  signatures are unchanged. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #130.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.list_vlans`,
   `testprotocols.interface_dhcp:InterfaceDhcp.get_interface_dhcp` — `list_vlans` reports a VLAN
   held switched off, with `VlanConfig.enabled` `False`, and leaves none out for its state;
@@ -3414,6 +3435,15 @@ their tags and PR history.
 
 #### Consumer action
 
+- **fields and enum** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
+  `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
+  `OspfConfig.disabled_areas`, `testprotocols.models:BgpPeerStatus.admin_stopped_basis`,
+  `testprotocols.models:AdminStopBasis` — read the configuration, then write it back with
+  `dataclasses.replace` so the fields pass through, since a neighbour or interface statement
+  built without them states "on" and a write switches a held-off one on; read
+  `BgpNeighbor.enabled` where `BgpPeerStatus.admin_stopped_basis` was read. The field and the
+  enum were never released and are removed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #130.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled`,
   `testprotocols.models.sdwan_appliance:VlanConfig.dhcp_enabled` — read `enabled`
   (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface

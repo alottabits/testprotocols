@@ -192,12 +192,20 @@ class InterfaceDhcpConfig:
 
 @dataclass
 class OspfInterfaceSettings:
-    """Per-interface OSPF participation."""
+    """Per-interface OSPF participation.
+
+    ``enabled`` is the interface statement's own switch as configured: ``False`` means the
+    device holds the statement switched off by its own setting; ``True`` otherwise, also on a
+    family whose statement has no such setting. It is not whether adjacencies form
+    (``Ospf.get_ospf_neighbors``), and it is independent of ``passive``. A family without the
+    switch refuses ``False`` per value. It is not part of what identifies the statement.
+    """
 
     interface: str
     area: str
     cost: int | None = None
     passive: bool = False
+    enabled: bool = True  # the interface statement's own switch; False = held switched off
 
 
 @dataclass
@@ -222,6 +230,13 @@ class OspfConfig:
     none. On a family that holds the router ID in neither protocol's context, the field reports
     the device-wide setting, the only one there is.
 
+    *disabled_areas* lists the areas in *areas* that the device holds switched off by the
+    area's own setting, in no particular order; ``[]`` means none, also on a family whose
+    areas have no such setting. An area held switched off stays in *areas*. On a write, an ID
+    not in *areas* is a caller error (``ValueError``); a family whose areas have no such
+    setting, or that derives its areas from its interfaces, refuses a non-empty list per
+    value.
+
     Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
     with ``None`` meaning none configured. Until then ``""`` means that. Removal not before
     the first release 6 months after the release that deprecates it.
@@ -232,6 +247,7 @@ class OspfConfig:
     version: OspfVersion = OspfVersion.V2
     areas: list[str] = field(default_factory=list[str])
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
+    disabled_areas: list[str] = field(default_factory=list[str])  # areas held switched off
 
 
 class OspfNeighborState(StrEnum):

@@ -25,7 +25,7 @@ class Ospf(Protocol):
         Reading the configuration back (``get_ospf_config``) reports areas and interfaces in no
         particular order; a device that renders area IDs dotted reports ``0`` as ``0.0.0.0``; and a
         device that derives areas from its interfaces reports an area for every area an interface
-        names.
+        names, whatever the interface statement's own state.
 
         ``set_ospf_config(None)`` removes the process; on a device that holds none it sends nothing.
         The removal is refused per value while the process holds a setting no read reports, naming
@@ -73,6 +73,9 @@ class Ospf(Protocol):
 
     def get_ospf_config(self) -> OspfConfig | None:
         """Return the OSPF configuration; ``None`` where the device holds no OSPF process.
+
+        Every interface statement and every area the process holds is reported, whatever its own
+        state.
 
         On a family whose OSPF process is an object that always exists and whose never-configured
         state is on no cited page, the read never returns ``None`` (``set_ospf_config`` states the

@@ -86,11 +86,12 @@ class Bgp(Protocol):
     def get_bgp_config(self) -> BgpConfig | None:
         """Return the stored BGP configuration (the paired read of the write).
 
-        ``None`` where the device holds no BGP process. On a family whose BGP process is an object
-        that always exists and whose never-configured state is on no cited page, the read never
-        returns ``None`` (``set_bgp_config`` states the gap). On a family whose only off state
-        carries AS 0, a record with AS 0 that holds neighbours or networks reads switched off,
-        never ``None``.
+        ``None`` where the device holds no BGP process. Every neighbour the process holds is
+        listed, whatever its own state (``BgpNeighbor.enabled``, ``ipv4_unicast``). On a family
+        whose BGP process is an object that always exists and whose never-configured state is on
+        no cited page, the read never returns ``None`` (``set_bgp_config`` states the gap). On a
+        family whose only off state carries AS 0, a record with AS 0 that holds neighbours or
+        networks reads switched off, never ``None``.
         """
         ...
 
@@ -161,6 +162,8 @@ class Bgp(Protocol):
 
     def get_bgp_neighbors(self) -> list[BgpPeerStatus]:
         """Return the operational status of every configured neighbor.
+
+        Every configured neighbour is listed, whatever its own state or the process's.
 
         Operational read — products without a published BGP state read
         raise unsupported-capability rather than approximating.

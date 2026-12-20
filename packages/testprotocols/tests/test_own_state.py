@@ -597,3 +597,129 @@ def test_p14_sentences() -> None:
         0
     ]
     assert " ".join(first_paragraph.split()).endswith("It reads the switch only.")
+
+
+# --- P6, P7: a BGP neighbour's two switches; an OSPF interface's and area's own state ---
+
+
+def test_p6_p7_fields() -> None:
+    from testprotocols.models.sdwan_appliance import BgpNeighbor
+    from testprotocols.models.switch_routing import OspfConfig, OspfInterfaceSettings
+
+    assert _fields(BgpNeighbor) == [
+        ("peer_ip", "str", M),
+        ("remote_as", "int", M),
+        ("enabled", "bool", True),
+        ("ipv4_unicast", "bool", True),
+    ]
+    assert _fields(OspfInterfaceSettings) == [
+        ("interface", "str", M),
+        ("area", "str", M),
+        ("cost", "int | None", None),
+        ("passive", "bool", False),
+        ("enabled", "bool", True),
+    ]
+    config = _fields(OspfConfig)
+    assert [name for name, _, _ in config] == [
+        "enabled",
+        "router_id",
+        "version",
+        "areas",
+        "interfaces",
+        "disabled_areas",
+    ]
+    assert config[-1][1] == "list[str]"
+    for cls in (BgpNeighbor, OspfInterfaceSettings, OspfConfig):
+        assert all(not f.kw_only for f in dataclasses.fields(cls)), cls
+    assert OspfConfig(True, "1.1.1.1").disabled_areas == []
+    neighbour = BgpNeighbor("10.0.0.1", 65001)
+    assert neighbour.enabled is True and neighbour.ipv4_unicast is True
+
+
+def test_p6_admin_stop_basis_is_gone() -> None:
+    import testprotocols.models as models
+    from testprotocols.models.sdwan_appliance import BgpPeerStatus
+
+    assert not hasattr(models, "AdminStopBasis")
+    assert "admin_stopped_basis" not in {f.name for f in dataclasses.fields(BgpPeerStatus)}
+    assert "AdminStopBasis" not in models.__all__
+
+
+def test_p6_sentences() -> None:
+    from testprotocols.bgp import Bgp
+    from testprotocols.models.sdwan_appliance import BgpNeighbor, BgpPeerStatus
+
+    neighbour = _doc(BgpNeighbor)
+    assert neighbour.startswith(
+        "A configured BGP neighbor (minimal — timers/auth/multihop grow on evidence)."
+    )
+    assert (
+        "``enabled`` is the neighbour's own session switch as configured: ``False`` means the"
+        " device holds the neighbour with its session stopped by its own setting; ``True``"
+        " otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is"
+        " whether the device holds the neighbour activated for the IPv4 unicast address family:"
+        " ``False`` means it holds it not activated, by its own statement or because the family"
+        " does not activate a neighbour that holds none; ``True`` otherwise. The two are"
+        " independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and"
+        " a stop or activation held on a peer group or on the process is not the neighbour's. A"
+        " family without a switch refuses its ``False`` per value. Neither is part of what"
+        " identifies the neighbour." in neighbour
+    )
+    assert (
+        "Every neighbour the process holds is listed, whatever its own state"
+        " (``BgpNeighbor.enabled``, ``ipv4_unicast``)." in _doc(Bgp.get_bgp_config)
+    )
+    assert "Every configured neighbour is listed, whatever its own state or the process's." in _doc(
+        Bgp.get_bgp_neighbors
+    )
+    status = _doc(BgpPeerStatus)
+    assert (
+        "The driver fills it from the device's operational report for the session (a state word"
+        " or a flag), never from a configured setting and never from the FSM state" in status
+    )
+    assert (
+        "The neighbour's own administrative setting is ``BgpNeighbor.enabled``; neither is read"
+        " from the other." in status
+    )
+    assert "never from the FSM state" in status
+    assert "never from a configured setting and never from the FSM state" in status
+    assert "the neighbour's shutdown setting" not in status
+    assert "admin_stopped_basis" not in status
+    assert "on the configuration basis" not in status
+
+
+def test_p7_sentences() -> None:
+    from testprotocols.models.switch_routing import OspfConfig, OspfInterfaceSettings
+    from testprotocols.ospf import Ospf
+
+    record = _doc(OspfInterfaceSettings)
+    assert record.startswith("Per-interface OSPF participation.")
+    assert (
+        "``enabled`` is the interface statement's own switch as configured: ``False`` means the"
+        " device holds the statement switched off by its own setting; ``True`` otherwise, also"
+        " on a family whose statement has no such setting. It is not whether adjacencies form"
+        " (``Ospf.get_ospf_neighbors``), and it is independent of ``passive``. A family without"
+        " the switch refuses ``False`` per value. It is not part of what identifies the"
+        " statement." in record
+    )
+    config = _doc(OspfConfig)
+    assert (
+        "*disabled_areas* lists the areas in *areas* that the device holds switched off by the"
+        " area's own setting, in no particular order; ``[]`` means none, also on a family whose"
+        " areas have no such setting. An area held switched off stays in *areas*. On a write, an"
+        " ID not in *areas* is a caller error (``ValueError``); a family whose areas have no"
+        " such setting, or that derives its areas from its interfaces, refuses a non-empty list"
+        " per value." in config
+    )
+    assert "An area held switched off stays in *areas*." in config
+    assert (
+        "Every interface statement and every area the process holds is reported, whatever its"
+        " own state." in _doc(Ospf.get_ospf_config)
+    )
+    write = _doc(Ospf.set_ospf_config)
+    assert (
+        "a device that derives areas from its interfaces reports an area for every area an"
+        " interface names, whatever the interface statement's own state" in write
+    )
+    assert "whatever the interface statement's own state" in write
+    assert "an area for every area an interface names." not in write
