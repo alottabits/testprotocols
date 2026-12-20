@@ -1084,3 +1084,32 @@ The rules for an object that always exists, ruled by the maintainer on 2026-12-1
 
 `set(get())` over a held state equal to the request compares first and sends nothing, also on a
 family that refuses the value per value.
+
+**2026-12-20 — the own state of an interface, an OSPF interface and area, and a redundancy
+group; the DHCP server held off.** The own-state proposal
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P3, P7, P8, P14; its `feat!:` PR, PR #130)
+changes these shared members as they reach the switch families; the record above and its deltas
+stand as written, save the sentences that made one member answer for another object, which are
+removed. Counts are of the 7 routing-switch reference families that compose these capabilities.
+P3: `RoutedInterface.enabled` and `InterfaceService.enabled` state the object's own setting, and
+`set_interface` and `set_interface_service_enabled` are sent whatever the state of the service or
+of the physical interface under them; 4 families read and write the setting (on 1 the write stops
+switching the interface on unasked, on 1 the read stops raising over a unit kept but not applied),
+1 refuses `False` per value (no such setting; the write was accepted and not sent), 2 are
+unchanged (1 reads and writes it, 1 refuses the capability). P7: `OspfInterfaceSettings.enabled`
+is read and written on 4 of the 6 families that implement `Ospf` (the 4 listed a held-off
+statement as on; 1 also stops raising over a statement its operating system keeps without
+applying) and read as `True` with `False` refused per value on 2; `OspfConfig.disabled_areas` is
+read and written on 1 and read as `[]` with a non-empty list refused per value on 5. P8:
+`RedundancyGroup.enabled` is read and written on 4 of the 6 families that implement
+`GatewayRedundancy` (1 that left a held-off group out lists it, 2 that raised list it, 1 that read
+it as running reports it) and read as `True` with `False` refused per value on 2 (1 has no form, 1
+until its form is established); `RedundancyState.INIT` is operational only and is never filled
+from the configured switch. P14: `InterfaceDhcpConfig.enabled` states a server or relay held
+switched off, with its mode (1 family reports what it read as `DISABLED`, 1 reads the off form it
+missed, 1 keeps `DISABLED` and refuses `False` until it is established that settings are kept, 1
+reads `True` and refuses `False`, 3 unchanged), and 3 families drop the pre-check of the
+device-wide DHCP switch, so a server write is sent whatever `get_dhcp_service_enabled` reports.
+The routing-instance sentence of `set_interface_dhcp` stays, since it refuses for want of a member
+that reads that instance's switch, not for its state. Bgp and the static routes of these families
+are in the delta of 2026-12-20 of their own designs.

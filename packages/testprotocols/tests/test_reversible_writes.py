@@ -1785,9 +1785,9 @@ def test_wording_states_the_present_rule() -> None:
     )
     assert (
         "a held per-route preference is such an entry (``StaticRoute.distance``), on a released"
-        " switch family as on the router family. No other released read newly raises for"
-        " ``distance`` or the interface next hop, save in the one case the next paragraph states."
-        in routes
+        " switch family as on the router family. Apart from the two cases just stated, no other"
+        " released read newly raises for ``distance`` or the interface next hop, save in the one"
+        " case the next paragraph states." in routes
     )
     assert "No other released read newly raises for the new fields" not in routes
     from testprotocols.models.switch_routing import RedundancyGroup

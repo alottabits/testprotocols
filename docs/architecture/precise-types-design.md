@@ -155,6 +155,47 @@ departures*; its `feat!:` PR):
 Each has its *Breaking for driver authors* or *Consumer action* row in `CHANGELOG.md`, and the
 first is recorded in the static-routes design's delta of 2026-12-13.
 
+*Added 2026-12-20* (proposal `docs/proposals/2026-12-18-own-state-per-object.md`, P1, P4, P6,
+P16 to P18; its `feat!:` PR, PR #130). Three records of the rules above.
+
+1. **A departure from the rule on released defaults, for the new state fields (rule (d), D1).** A
+   field that states an object's own administrative state, added to a released record (some two
+   dozen), defaults to the on value, keyword-only except on the records laid out positionally
+   (`BgpNeighbor`, `OspfInterfaceSettings`, `OspfConfig`, `ProbeConfig`, `FlowExportConfig`), so
+   that every released construction keeps compiling. A released, hand-built write that names an
+   object the device holds switched off therefore states "on" for it from this release: the rule
+   of 2026-12-11 (item 3 above) would have the field required. The argument is the one P6's
+   Mechanism gives: nothing is taken away. A stopped neighbour keeps its configuration, the read
+   shows the state, and the found record written back restores it; the caller who builds a
+   write by hand states the on value, which is what it meant. The alternatives cost more: a
+   required field breaks every released construction of some two dozen records, and "widen then
+   narrow", where "not stated" means "as held" for the period, gives a missing value a meaning of
+   its own (`docs/proposals/README.md`, question 12, "Omission"). The 2026-12-11 decision on
+   `RedundancyGroup` stands: its three fields have no on value to default to. *Consumer action*:
+   build a write from the read (`dataclasses.replace`), or state the field. The departure is
+   the maintainer's, recorded in the proposal's "Open points for the maintainer", point 1.
+2. **`admin_enabled: bool | None` and `AcsConfig.enabled: bool | None` as instances of "cannot
+   tell".** `None` on these fields means the driver cannot say whether the object's own setting is
+   on: the family publishes no state for it, or its form is not yet established. It is never a
+   guess and never the same as "off". `UplinkStatus.admin_enabled`,
+   `WanConnectionState.admin_enabled`, `PortStatusEntry.admin_enabled`,
+   `PoePortStatus.admin_enabled` and `AcsConfig.enabled` are the instances, as the
+   cannot-tell member of a result enum is (`UNKNOWN` above). The field `enabled: bool = True` of a
+   configuration record is not: it states the setting, and `True` is a true fact on a family
+   without the setting. The two spellings follow the rule that an enum holds one kind of
+   state: `admin_enabled` sits beside `state`, never inside it.
+3. **A new check, "Kinds of state"** (`docs/proposals/README.md`, question 12): no field and no
+   enum holds both a setting the caller writes and a finding of the device. A value that says
+   someone switched the object off sits in the object's configuration record; a status enum has
+   no such value. It is applied to every status enum the four archetypes reach, and the values
+   that fail it are deprecated for the period or edited in place if unreleased:
+   `VpnRole.DISABLED`, `LinkState.DISABLED`, `PoeStatus.DISABLED` and `PortAdminState` (each a
+   register row), `RedundancyState.INIT` (now operational only), `ProbeVerdict.PENDING` (renamed `NO_RESULT`),
+   `NtpSyncStatus.DISABLED` (renamed `NOT_RUNNING`) and `DhcpMode.DISABLED` (no longer the read of
+   a server held switched off). A closed enum that a driver fills from what the device says may
+   still carry the cannot-tell member above; "Kinds of state" is what keeps the two
+   kinds apart, and the cannot-tell member does not stand for a setting.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of

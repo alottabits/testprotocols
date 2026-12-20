@@ -264,3 +264,27 @@ family whose object cannot be created or deleted:
 
 `set(get())` over a held state equal to the request compares first and sends nothing, also on a
 family that refuses the value per value.
+
+**2026-12-20 — the neighbour's own state.** The own-state proposal
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P6; its `feat!:` PR, PR #130) adds two
+fields to the released `BgpNeighbor`, positional and last as the record is laid out, both defaulting
+to the on value: `enabled`, the neighbour's own administrative stop (`False`: the neighbour is
+held in the configuration and shut down), and `ipv4_unicast`, whether it is activated for the IPv4
+unicast address family (`False`: held not activated, by its own statement or because the family
+activates no neighbour that holds none); the two are independent settings, neither is the
+session's state (`get_bgp_neighbors`), and neither is part of what identifies the neighbour.
+`get_bgp_config` lists every neighbour the process holds, whatever its own state, where some
+families left a stopped neighbour out or listed it as on. `enabled` is read and written on all 8
+router families (6 that listed a stopped neighbour as on now report it, 2 that left it out now list
+it), all 5 switch families that implement `Bgp` (4 that listed it as on report it, 1 that raised
+lists it) and 3 of the 5 appliance families (2 report it, 1 that left it out lists it and stops
+resending it on every write); the other 2 appliance families read `True` and refuse `False` per
+value (1 has no form, 1 until its form is established). `ipv4_unicast` is held on 5 of the 8
+router families, which read and write it; the others read `True` and refuse `False`. A stop or
+activation held on a peer group, a template or the process is another object's setting and plays
+no part. `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
+filled from the configured setting, which is `BgpNeighbor.enabled`; the field `admin_stopped_basis`
+and the enum `AdminStopBasis` of the delta of 2026-12-07 are not shipped, since the two kinds of
+state no longer share a field and the basis has nothing left to name. A neighbour held stopped keeps its
+configuration, and the found record written back restores it; a hand-built record without the
+fields states the on value (rule (d) of the proposal).

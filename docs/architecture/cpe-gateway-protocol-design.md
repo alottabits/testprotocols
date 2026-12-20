@@ -3251,3 +3251,28 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   or padded. The 8-to-63-character passphrase is the one the
   passphrase-to-PSK mapping of IEEE Std 802.11 takes. No manifest Outcome
   or placement changes.
+- **2026-12-20 — delta: the own state of an access rule, a zone and pair, a DHCP server, a
+  port and a WAN connection; the Wi-Fi and protocol switches (P11, P14, P16, P17, P18).**
+  The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR,
+  PR #130); the record above and the deltas stand as written. Counts are of the 5 reference
+  families. P11: `FirewallRule.enabled`: 4 families read the state instead of reading a
+  switched-off rule as in use, and `add_rule` writes it (2 of them stop writing every rule on),
+  1 holds no packet-filter rule of this kind and reads `True`; `Zone.enabled` and
+  `ZonePolicy.enabled` are read and not written (over the 13 families of the two archetypes that
+  implement `FirewallZones`, a zone held off reads `False` on 2 instead of in use, and a pair held
+  off is reported on 5 instead of raising on 3, being left out on 1 or being read in use on 1);
+  `HostBlock.enabled` needs no driver change.
+  P14: all 5 families read a held-off server or relay as `SERVER` or `RELAY` with
+  `enabled=False`, not `DISABLED`; the `DISABLED` write removes, `enabled=False` switches off.
+  P16: `PortStatusEntry.admin_enabled` is filled on 5, and the archetype composes `port_link`
+  (`PortLink`): `set_port_enabled` on 4, a documented unsupported case on the 1 whose stored
+  switch form is not established, `set_port_link` and `get_port_link` as each family's pages
+  show them. P17: `WanConnectionState.admin_enabled` is filled on 3 families from the flag they
+  write, `None` on 1 (a runtime-only lever), `True` on 1 (no setting). P18: `WifiBss.access_point_enabled` is read on 2 families;
+  `WifiMeshStatus.enabled` reads `True` and `set_enabled(False)` is refused on 2 (they read the
+  meshed state, raised and refused before), `meshed` (operational) filled on 3, the read implemented
+  on 1 that raised; `AcsConfig.enabled` is `None` on 1 (cannot tell); `get_enabled` reads the
+  protocol's own switch on 2. A test that took `WifiMeshStatus.enabled`
+  for "meshed" reads `meshed`. P15's syslog and NTP members reach the 5 families in the same way
+  (syslog destinations left out reported on 2; the NTP client's switch pair implemented on 4 of
+  the 4 that implement `NtpConfig`). No manifest Outcome or placement changes.

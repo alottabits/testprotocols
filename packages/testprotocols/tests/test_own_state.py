@@ -631,7 +631,7 @@ def test_p6_p7_fields() -> None:
     assert config[-1][1] == "list[str]"
     for cls in (BgpNeighbor, OspfInterfaceSettings, OspfConfig):
         assert all(not f.kw_only for f in dataclasses.fields(cls)), cls
-    assert OspfConfig(True, "1.1.1.1").disabled_areas == []
+    assert OspfConfig(True, "192.0.2.1").disabled_areas == []
     neighbour = BgpNeighbor("10.0.0.1", 65001)
     assert neighbour.enabled is True and neighbour.ipv4_unicast is True
 

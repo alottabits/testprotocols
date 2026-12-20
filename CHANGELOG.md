@@ -602,12 +602,12 @@ their tags and PR history.
   family documents the session to be in: an administratively stopped session is `IDLE`
   (RFC 4271 has no administrative state), and the new `BgpPeerStatus.admin_stopped` says whether
   the family reports the stop, filled from the device's operational report for the session and
-  never from a configured setting or the FSM state. No member is added or removed: the enum holds the states, not their
-  causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and the administrative
-  stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
-  state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
-  unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
-  `admin_stopped` where its family's operational report for the session publishes it.
+  never from a configured setting or the FSM state. No member is added or removed: the enum holds
+  the states, not their causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and
+  the administrative stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its
+  documented FSM state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The
+  released fields are unchanged. Migration: a driver maps an administrative word to `IDLE` and
+  fills `admin_stopped` where its family's operational report for the session publishes it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #130.
@@ -2285,7 +2285,7 @@ their tags and PR history.
   authors* and *Consumer action*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `admin_stopped: bool | None = None`,
-  after `uptime_start`: `True` where the family reports the session stopped by administration
+  after `uptime_start`: `True` where the family reports the session stopped by configuration
   (the neighbour shut down), `False` where it reports that it is not, `None` where the family
   does not publish it. Filled from the device's operational report for the session (a state
   word or a flag), never from a configured setting and never from the FSM state; the neighbour's
@@ -3166,23 +3166,23 @@ their tags and PR history.
   changes only what its own read reports, a setting it depends on is a thing of its own, and a
   write is sent whatever the state of a setting it depends on, the driver never setting that
   setting itself (amended by the own-state proposal: the earlier refusal of a write whose
-  prerequisite is not met is gone). The rules bind every write member of the capabilities the managed router
-  composes; the removal refusal binds only the removals the proposal adds or changes. The
-  section "The reference corpus" states what establishes that a family holds no such switch, for
-  the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
+  prerequisite is not met is gone). The rules bind every write member of the capabilities the
+  managed router composes; the removal refusal binds only the removals the proposal adds or
+  changes. The section "The reference corpus" states what establishes that a family holds no such
+  switch, for the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
   `get_zone_firewall_enabled`, `get_dhcp_service_enabled`): only a complete command reference,
   command tree, or complete reference of the feature's whole configuration tree, of the family's
-  own operating system, that shows none; a procedure, one cited section or
-  the listing of one hierarchy does not, and until one does the read and the write raise
-  `NotSupportedError`. The removal by key of an object whose read fails ("A device can hold such
-  text all the same", "Ambiguous object") is still sent, except where the removal member's
-  docstring states a refusal under "Undo": then nothing is sent while the object holds state no
-  read reports or the read cannot state, the object is neither read nor removed through the
-  contract (there is no way out through the contract; it is put right on the device by other
-  means), and the refusal is per value (`NotSupportedError`), while a write that has to read an
-  object holding such malformed text to keep or change it fails with the no-acknowledgement
-  error; the class of a write that would keep or change an "Ambiguous object" is the one its
-  member's docstring states. Text only; no signature changes.
+  own operating system, that shows none; a procedure, one cited section or the listing of one
+  hierarchy does not, and until one does the read and the write raise `NotSupportedError`. The
+  removal by key of an object whose read fails ("A device can hold such text all the same",
+  "Ambiguous object") is still sent, except where the removal member's docstring states a refusal
+  under "Undo": then nothing is sent while the object holds state no read reports or the read
+  cannot state, the object is neither read nor removed through the contract (there is no way out
+  through the contract; it is put right on the device by other means), and the refusal is per
+  value (`NotSupportedError`), while a write that has to read an object holding such malformed
+  text to keep or change it fails with the no-acknowledgement error; the class of a write that
+  would keep or change an "Ambiguous object" is the one its member's docstring states. Text only;
+  no signature changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1, `docs/proposals/2026-12-18-own-state-per-object.md` P1; PRs #124, #130.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`,
@@ -3193,17 +3193,18 @@ their tags and PR history.
   (`StaticRoute.tag`, `enabled`); a driver that does not yet state the tag raises over an entry
   that holds one, and every driver raises over an entry that takes its tag from a setting held
   above the route, naming that setting, a write of its key refused per value; the state is the
-  entry's own, and no block above the route plays a part in it. Two new raises. First, on the 1 router family whose reference prints no default for the
-  administrative state, the read raises over an entry that prints no state, and a write of its
-  key is refused per value, until the default is established (device check 5 of the proposal,
-  or a cited page of the family's documentation that states the default). Second, on 1 router
-  family and 1 switch family, the read raises over the routes of a static block where an applied
-  configuration group holds static-route statements, or where the driver cannot tell what an
-  applied group holds (a group applied inside a group; an applied name that matches no held
-  group), and a write of an affected key or into that block is refused per value; before, such
-  routes were read without the group's statements. The way out is group expansion in the
-  reference drivers (after the release), or device check 7 on the router family. Both raises
-  are stated in both docstrings. Text only; no signature changes.
+  entry's own, and no block above the route plays a part in it. Two new raises. First, on the 1
+  router family whose reference prints no default for the administrative state, the read raises
+  over an entry that prints no state, and a write of its key is refused per value, until the
+  default is established (device check 5 of the proposal, or a cited page of the family's
+  documentation that states the default). Second, on 1 router family and 1 switch family, the read
+  raises over the routes of a static block where an applied configuration group holds static-route
+  statements, or where the driver cannot tell what an applied group holds (a group applied inside
+  a group; an applied name that matches no held group), and a write of an affected key or into
+  that block is refused per value; before, such routes were read without the group's statements.
+  The way out is group expansion in the reference drivers (after the release), or device check 7
+  on the router family. Both raises are stated in both docstrings. Text only; no signature
+  changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #130.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a source's own state plays no part, so a static route or an interface

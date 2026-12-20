@@ -271,3 +271,33 @@ raised before. By the maintainer's decision of 2026-12-17, such an entry is not 
 of `SiteToSiteVpn.set_vpn_config`: the device does not route it. A driver that derives the
 local subnets on a router from the static routes leaves an entry with `enabled=False` out of
 `subnets`. The subnet set of the 2026-12-07 delta stands otherwise as written.
+
+**2026-12-20 — the overlay's own state; no participation is `None`; every source's prefix is a
+local subnet.** The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P4; its
+`feat!:` PR, PR #130) adds two defaulted, keyword-only fields to released records: `enabled: bool
+= True` on `SiteToSiteVpnConfig`, placed after `role`, the participation's own administrative
+state, and `default_route_enabled: bool = True` on `VpnHub`, the state of the entry that points
+the spoke's default route into the overlay. Both read `True` on a family without the setting, which
+refuses `False` per value; `use_default_route=False` with `default_route_enabled=False` is
+`ValueError`. Of the 13 families (8 router, 5 appliance; 1 router family refuses the role model),
+`enabled` is read and written on 6 router and 1 appliance families, and read as `True` with `False`
+refused on 1 router and 3 appliance families, and on 1 more appliance family until its form is
+established. `get_vpn_config` gains the opt-in selector `form` of the placement ladder: the legacy
+form, the default for the period, keeps the 0.13.0 reading of `role`, `DISABLED` for a device with
+no participation and for one switched off; the current form returns `None` for no participation
+(`set_vpn_config(None)` removes it, refused per value on a family whose device always holds a role)
+and never returns `DISABLED`, reporting the held role and hubs of a participation switched off (4
+router and 1 appliance family hid them). `VpnRole.DISABLED` is deprecated, with the register row;
+the default moves to `"current"` at the end of the period. The administrative fact is not a peer
+state: `VpnPeerStatus.state` reports the operational finding only. This reverses the delta of
+2026-12-17, by the maintainer's decision of 2026-12-18 that a derived read keeps a source that is
+switched off: a static route held switched off is a source of the local subnets like any other, so
+`subnets` lists its prefix (1 router family dropped it) and a request that names it is not refused;
+an advertisement object held switched off reads `advertise=True`, the setting being held (1 router
+family; open point 6 of the proposal), and a default-route entry held switched off reads
+`use_default_route=True` with `default_route_enabled=False` (2 router and 1 appliance family
+read `False`, the value for no entry). The drivers drop the role-write refusals that protected
+statements no read reported (2 router families) and the removal of held hub entries on a round trip
+of a switched-off participation (1). The owner of the tunnel's administrative state is as the
+delta of 2026-10-18 in `SPLITS.md` has it, now with a field to write it; `RoutedInterfaces` carries
+the matching sentence.

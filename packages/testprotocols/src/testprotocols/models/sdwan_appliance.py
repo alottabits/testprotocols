@@ -650,6 +650,13 @@ class PortForwardRule:
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
+    Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
+    ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
+    field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
+    request the field is the parent's value or left at its default ``"any"``, which reads "the
+    parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
+    no family holds a forward on another uplink than its parent's.
+
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
     entry switched off: it translates nothing, and is kept with its values. ``True`` otherwise,
     also on a family whose entries have no such switch. It is not part of the key: an entry held
@@ -657,13 +664,6 @@ class PortForwardRule:
     whose entries have no switch refuses ``False`` per value. A forward of
     ``OneToManyNatRule.port_forwards`` states its own. It is not whether the device translates by
     the entry (``NatRules.get_translations``).
-
-    Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
-    ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
-    field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
-    request the field is the parent's value or left at its default ``"any"``, which reads "the
-    parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
-    no family holds a forward on another uplink than its parent's.
 
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields

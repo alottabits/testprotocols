@@ -354,6 +354,18 @@ read-only; `WanLinkAdmin` (`wan_link_admin.py`) carries `bring_wan_down` /
   its existing `bring_wan_down`/`bring_wan_up` implementations before
   upgrading (pre-1.0 coordinated migration; methods themselves are unchanged).
 
+**Update (2026-12-20, the own-state proposal, P17):** the entry is reopened for the appliance
+archetype. The uplink's own setting is now readable on the appliance (`UplinkStatus.admin_enabled`
+and `WanConnectionState.admin_enabled` are promoted), so the question is whether the write,
+`WanLinkAdmin`, belongs there too. The count: an uplink switch is held on 3 of the 5 reviewed
+appliance families (1 page-cited, 2 driver-cited), established absent on 1 and not established on
+1. The state D4 of the plan leaves: `SdwanApplianceDevice` does not compose `wan_admin` yet; the
+members are staged in a family's own plugin, and a second appliance family whose saved
+documentation shows the switch triggers the composition. The move of 2026-06-12 stands, and the
+`SdwanApplianceDevice` and `wan_link_admin` docstrings say so: "The archetype itself does not
+compose the member yet: it is staged in a family's own plugin until a second family's
+documentation shows the switch." `GAPS.md`, 2026-12-20, carries the trigger.
+
 ---
 
 ## 2026-06-14 — `Router` RIB read shared into a switch-scoped `RoutingRead` (implemented)

@@ -1004,7 +1004,7 @@ def test_probe_verdict_says_what_it_means() -> None:
         ) in doc
 
 
-def test_probe_figures_span_and_pending_never_unreachable() -> None:
+def test_probe_figures_span_and_no_result_never_unreachable() -> None:
     from testprotocols.models import ProbeSpan as exported
     from testprotocols.models.router import ProbeSpan, ProbeState, ProbeVerdict
     from testprotocols.reachability_probe import ReachabilityProbe as P
