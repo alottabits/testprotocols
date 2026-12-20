@@ -476,6 +476,13 @@ class QosRule:
     held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
     and two rules may share it.
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule in its place with
+    its state; a write writes each rule's state as given, and a family whose rules have no switch
+    refuses ``False`` per value. The state is not part of the key, nor of the position. It is not
+    whether the rule shapes traffic on a port.
+
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
     """
@@ -485,6 +492,7 @@ class QosRule:
     dscp: int | None = None
     cos: int | None = None
     classifier: QosClassifier | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 @dataclass

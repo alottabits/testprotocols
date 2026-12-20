@@ -66,11 +66,12 @@ class SwitchQos(Protocol):
 
         The switch holds one rule list and one port set; the write replaces the list and the
         scope together. *ports* ``PortScope.ALL`` is every port of this switch; a list of
-        ports means the rules take effect on the ports named and on no other. An empty port
-        list with a non-empty rule list is a ``ValueError``, and a port the switch does not
-        have a ``KeyError``, both before any write. ``set_rules([], ...)`` is accepted with any
-        scope, ``[]`` included: with no rules there is nothing to take effect. The scope of an
-        empty rule list is not held: ``get_rule_ports`` then reads ``[]`` whatever scope was
+        ports means the rules take effect on the ports named and on no other. A port the switch
+        does not have is a ``KeyError``, before any write. An empty port list with a non-empty
+        rule list holds the rules bound to no port; a family that cannot hold rules so refuses it
+        per value (``NotSupportedError``), before any write. ``set_rules([], ...)`` is accepted
+        with any scope, ``[]`` included: with no rules there is nothing to take effect. The scope
+        of an empty rule list is not held: ``get_rule_ports`` then reads ``[]`` whatever scope was
         passed, the one stated exception to "Reads back". Paired reads
         ``get_rules`` and ``get_rule_ports``.
 
@@ -119,15 +120,19 @@ class SwitchQos(Protocol):
         ...
 
     def get_rules(self) -> list[QosRule]:
-        """Return the QoS classification rules."""
+        """Return the QoS classification rules.
+
+        Each rule is returned with its own state (``QosRule.enabled``); a rule held switched off is
+        returned in its place.
+        """
         ...
 
     def get_rule_ports(self) -> PortScope | list[str]:
         """Return the scope the classification rules take effect on, as ``set_rules`` sets it.
 
         ``PortScope.ALL`` (every port of this switch), or the ports in the family's order
-        (compared as a set), or ``[]`` when no rules are held: the rules take effect on no
-        port. Every value it returns has one meaning, and
+        (compared as a set), or ``[]``: the rules are bound to no port, whether or not rules are
+        held. Every value it returns has one meaning, and
         ``set_rules(get_rules(), get_rule_ports())`` always sends a call the member accepts.
         """
         ...

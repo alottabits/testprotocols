@@ -1285,6 +1285,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("priority", "ShapingPriority | None", None),
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
+        ("enabled", "bool", True),  # own state per object, P13
     ]
 
 

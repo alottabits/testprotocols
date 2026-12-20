@@ -284,14 +284,12 @@ their tags and PR history.
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
-  `set_outbound_rules` no longer sets the NAT interface marks and, on a family with NAT
-  interface marks, is refused per value, before any write, while the rule's uplink does not
-  hold the `OUTSIDE` mark or an addressed routed interface other than an outside one does not
-  hold the `INSIDE` mark, naming the interfaces and `set_nat_interface_marks`.
+  `set_outbound_rules` never sets the NAT interface marks, and is not refused over them: a mark
+  is a setting of its own (`set_nat_interface_marks`), and the device's reply decides.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
-  all four; set the marks with `set_nat_interface_marks` before the rule.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14; PRs #115, #124.
+  all four; set the marks with `set_nat_interface_marks` where the translation is to apply.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14, `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #115, #124, #130.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -447,12 +445,14 @@ their tags and PR history.
   `get_rule_ports` — the rules' scope is a request parameter, with its paired read.
   `set_rules(rules, ports: PortScope | list[str] | None = None)` replaces the rule list and the
   scope together: `PortScope.ALL` is every port of this switch, a port list the ports named and
-  no other; an empty port list with a non-empty rule list is a `ValueError`, a port the switch
-  does not have a `KeyError`, both before any write; `set_rules([], ...)` is accepted with any
-  scope, which is not held: `get_rule_ports` then reads `[]` whatever scope was passed, the one
-  stated exception to "Reads back". `get_rule_ports() -> PortScope | list[str]` returns the
-  scope, `[]` when no rules are held, and `set_rules(get_rules(), get_rule_ports())` always
-  sends a call the member accepts.
+  no other; a port the switch does not have is a `KeyError`, before any write; an empty port
+  list with a non-empty rule list holds the rules bound to no port, and a family that cannot
+  hold rules so refuses it per value (`NotSupportedError`), before any write; `set_rules([], ...)`
+  is accepted with any scope, which is not held: `get_rule_ports` then reads `[]` whatever scope
+  was passed, the one stated exception to "Reads back". `get_rule_ports() -> PortScope |
+  list[str]` returns the scope, `[]` when the rules are bound to no port, whether or not rules
+  are held, and `set_rules(get_rules(), get_rule_ports())` always sends a call the member
+  accepts.
   Old shape: the rules applied where the family's convention put them (switch-wide, on every
   switch of a shared network object, on the ports trusting DSCP, or nowhere until a binding
   named them), and `get_rules` read them back on all four; new shape: the caller names the scope
@@ -468,8 +468,10 @@ their tags and PR history.
   the scope. Migration: every switch driver adds the parameter, with the period's handling of a
   call without it, and the read; the stub refuses a port list per value and raises
   `NotSupportedError` from `get_rule_ports`. A driver whose rules mark nothing until a binding
-  names them binds the rules or refuses the member.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+  names them binds the rules or refuses the member; a family that can hold rules bound to no
+  port accepts the empty port list with rules, and the other refuses it per value.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P13; PRs #122, #130.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_trust_mode` — sets the port's
   trust mode only, effective at once: the rules' attachment does not follow it. Old shape: where
   a driver tied the rules to the trust mode, the trust write also attached or detached the rules
@@ -1562,15 +1564,15 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
   `set_one_to_many_rules`, `set_port_forwarding_rules` (released on `ApplianceNat`) — narrowed,
-  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on and is refused
-  per value, before any write, while a rule's uplink reads `enabled=False` in
-  `get_one_to_one_uplink_states`, naming the uplink and `set_one_to_one_uplink_enabled` (a rule
-  whose `uplink` is `None` or `"any"` needs every uplink the device holds enabled); on a family
-  with NAT interface marks, the three writes are refused per value, before any write, while a
-  rule's uplink does not hold the `OUTSIDE` mark or the routed interface whose subnet holds the
-  rule's `lan_ip` does not hold the `INSIDE` mark, naming the interfaces and
-  `set_nat_interface_marks`. Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on, and the
+  three writes no longer set a NAT mark; none is refused over the per-uplink 1:1 switch
+  (`get_one_to_one_uplink_states`) or over a NAT mark (`get_nat_interface_marks`): each is a
+  setting of its own, written by `set_one_to_one_uplink_enabled` and `set_nat_interface_marks`
+  alone, and the device's reply to the rule decides. `set_one_to_one_uplink_enabled(uplink,
+  False)` and the removal of a mark are allowed whatever rules are held, and change no rule.
+  Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #124, #130.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
   `set_vpn_config` — `get_vpn_config` takes the opt-in selector *form* (`Literal["legacy",
   "current"] = "legacy"`) and returns `SiteToSiteVpnConfig | None`, declared by two overloads,
@@ -2460,6 +2462,30 @@ their tags and PR history.
   reads `enabled=False` only where all are off, `True` only where all are on, and raises naming
   them where they differ.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
+- **fields** `testprotocols.models.sdwan_appliance:PortForwardRule.enabled`, `OneToOneNatRule.enabled`,
+  `ShapingRule.enabled`, `testprotocols.models.router:OutboundNatRule.enabled`,
+  `testprotocols.models.switch:QosRule.enabled` — `enabled: bool = True`, keyword-only, after
+  `local_ports`, `allowed_inbound`, `priority_level`, `translated_address` and `classifier` in
+  turn: the entry's or the rule's own administrative state as configured (`False` the device
+  holds the NAT entry, or the shaping or QoS rule, switched off, with every value it holds: a
+  NAT entry translates nothing, a rule keeps its place in the list and matches nothing; `True`
+  otherwise, also on a family whose entries or rules have no such switch). It is not whether the
+  device translates by the entry (`NatRules.get_translations`) or shapes by the rule, and not
+  part of the key or of a rule's place. An entry held off occupies its key: a request of that
+  key writes the state the request gives, so `enabled=True` switches it on in place. The list
+  writes of `NatRules`, `TrafficShaping.set_shaping_rules` and `SwitchQos.set_rules` write each
+  entry's or rule's state as given, and a request that leaves out an entry or a rule held off
+  removes it, as for any reported one. `OneToManyNatRule` has no field: each forward of
+  `port_forwards` is a `PortForwardRule` and states its own. `SwitchQos.set_rules` with an empty
+  port list and a non-empty rule list holds the rules bound to no port on a family that can,
+  and `get_rule_ports` reads `[]` for them. A released construction of the three released
+  records stays valid. Migration: a driver whose family has no such switch reads `True` and
+  refuses `False` per value (`NotSupportedError`) before anything is sent, and reads each entry
+  or rule held off with `enabled=False` instead of leaving it out or reading it in use; a
+  family that cannot hold rules bound to no port refuses the empty port list with rules per
+  value; a rule a family realises as two device objects reads `enabled=False` only where both
+  are off, `True` only where both are on, and raises naming them where they differ.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P12, P13; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
   where the device holds no overlay participation and never `VpnRole.DISABLED`;
@@ -2469,6 +2495,18 @@ their tags and PR history.
 
 #### Changed
 
+- **protocol members** `testprotocols.nat_rules:NatRules.get_one_to_one_rules`,
+  `get_one_to_many_rules`, `get_port_forwarding_rules` (released on `ApplianceNat`),
+  `testprotocols.traffic_shaping:TrafficShaping.get_shaping_rules`,
+  `testprotocols.switch_qos:SwitchQos.get_rules` — released results: each record carries its own
+  state (`PortForwardRule.enabled`, `OneToOneNatRule.enabled`, `ShapingRule.enabled`,
+  `QosRule.enabled`), and an entry or a rule the device holds switched off is returned in its
+  place, with `enabled=False`, where a driver may have left it out or read it in use; a list
+  write that leaves such an entry out removes it, where it was left alone, and a request of its
+  key writes it, where it was refused. No sentence of the other members changes. Migration: a
+  driver reports each entry and rule with its state, and a caller reads `enabled` before it
+  takes an entry or a rule for one that applies.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P12, P13; PR #130.
 - **protocol members** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`,
   `get_inbound_rules`, `get_vpn_rules`, `testprotocols.packet_filter:PacketFilter.list_rules`,
   `get_rule`, `testprotocols.firewall_zones:FirewallZones.list_zones`, `list_forwarding` —
@@ -3842,8 +3880,10 @@ their tags and PR history.
   `set_nat_interface_marks` — on a family with the per-uplink 1:1 switch, a test switches the
   uplinks on with `set_one_to_one_uplink_enabled` before its 1:1 rules; on a family with NAT
   interface marks, a test sets them with `set_nat_interface_marks` before its outbound, 1:1,
-  one-to-many and port-forwarding rules.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+  one-to-many and port-forwarding rules, which no longer refuse while they are missing: a test
+  that relied on the refusal checks the switch or the marks itself.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #124, #130.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
   `set_vpn_config` — a test that reads `role is VpnRole.DISABLED` opts into `form="current"`
   and reads `None` (no participation) or `enabled` (switched off); a test that rebuilds the

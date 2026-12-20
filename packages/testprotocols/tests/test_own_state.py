@@ -1153,3 +1153,142 @@ def test_p11_sentences() -> None:
         if "the zone writes' prerequisite refusal" in " ".join(path.read_text().split())
     ]
     assert leftovers == []
+
+
+# --- P12 and P13: NAT entries, shaping rules and QoS rules ---
+
+
+def test_p12_p13_fields() -> None:
+    from testprotocols.models import OneToManyNatRule, OneToOneNatRule, PortForwardRule
+    from testprotocols.models.router import OutboundNatRule
+    from testprotocols.models.sdwan_appliance import ShapingRule
+    from testprotocols.models.switch import QosRule
+
+    for record, after in (
+        (PortForwardRule, "local_ports"),
+        (OneToOneNatRule, "allowed_inbound"),
+        (OutboundNatRule, "translated_address"),
+        (ShapingRule, "priority_level"),
+        (QosRule, "classifier"),
+    ):
+        names = [name for name, _, _ in _fields(record)]
+        assert names[names.index(after) + 1 :] == ["enabled"], record
+        enabled = record.__dataclass_fields__["enabled"]
+        assert enabled.kw_only, record
+        assert enabled.default is True, record
+        assert str(enabled.type) == "bool", record
+    assert [name for name, _, _ in _fields(OneToManyNatRule)] == [
+        "public_ip",
+        "uplink",
+        "port_forwards",
+    ]
+    assert _frozen(OutboundNatRule)
+    assert OutboundNatRule("wan1").enabled is True
+    assert ShapingRule("r", None, None).enabled is True
+    assert QosRule("q", "").enabled is True
+
+
+def test_p12_sentences() -> None:
+    from testprotocols.models import OneToManyNatRule, OneToOneNatRule, PortForwardRule
+    from testprotocols.models.router import OutboundNatRule
+    from testprotocols.nat_rules import NatRules
+
+    paragraph = (
+        "``enabled`` is the entry's own administrative state. ``False`` means the device holds"
+        " the entry switched off: it translates nothing, and is kept with its values. ``True``"
+        " otherwise, also on a family whose entries have no such switch. It is not part of the"
+        " key: an entry held off occupies its key, and a request of that key writes the state"
+        " the request gives. A family whose entries have no switch refuses ``False`` per value."
+    )
+    forwards = " A forward of ``OneToManyNatRule.port_forwards`` states its own."
+    tail = " It is not whether the device translates by the entry (``NatRules.get_translations``)."
+    assert paragraph + forwards + tail in _doc(PortForwardRule)
+    for record in (OneToOneNatRule, OutboundNatRule):
+        assert paragraph + tail in _doc(record), record
+        assert "``OneToManyNatRule.port_forwards``" not in _doc(record).split("``enabled`` is")[1]
+    assert (
+        "The mapping has no state of its own in this record: each forward states its own"
+        " (``PortForwardRule.enabled``)." in _doc(OneToManyNatRule)
+    )
+    assert (
+        "Each list reports every entry the device holds, with its own state (``enabled``); an"
+        " entry held off is never left out. The state is not part of an entry's key."
+        in _doc(NatRules)
+    )
+    gone = "while the rule's uplink does not hold the ``OUTSIDE`` mark"
+    for name in (
+        "set_one_to_one_rules",
+        "set_one_to_many_rules",
+        "set_port_forwarding_rules",
+        "set_outbound_rules",
+    ):
+        doc = _doc(getattr(NatRules, name))
+        assert gone not in doc, name
+        assert "Where the family holds NAT marks" not in doc, name
+        assert (
+            "A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this"
+            " member never sets it." in doc
+        ), name
+        if name != "set_outbound_rules":
+            assert (
+                "Which interfaces the device needs marked for a static translation is a device"
+                " check." in doc
+            ), name
+    one_to_one = _doc(NatRules.set_one_to_one_rules)
+    assert "while a rule's uplink reads ``enabled=False``" not in one_to_one
+    assert "get_one_to_one_uplink_states``, naming the uplink" not in one_to_one
+    assert (
+        "The per-uplink 1:1 switch is a setting of its own, ``set_one_to_one_uplink_enabled``;"
+        " this member never sets it." in one_to_one
+    )
+    uplink = _doc(NatRules.set_one_to_one_uplink_enabled)
+    assert "Switching an uplink off is allowed whatever rules are held; it changes no rule." in (
+        uplink
+    )
+    assert "while rules that need it are held" not in uplink
+    marks = _doc(NatRules.set_nat_interface_marks)
+    assert "Removing a mark is allowed whatever rules are held; it changes no rule." in marks
+    assert "while rules that need it are held" not in marks
+
+
+def test_p13_sentences() -> None:
+    from testprotocols.models.sdwan_appliance import ShapingRule
+    from testprotocols.models.switch import QosRule
+    from testprotocols.switch_qos import SwitchQos
+    from testprotocols.traffic_shaping import TrafficShaping
+
+    def paragraph(where: str) -> str:
+        return (
+            "``enabled`` is the rule's own administrative state. ``False`` means the device"
+            " holds the rule in its list switched off: it keeps its place and matches nothing."
+            " ``True`` otherwise, also on a family whose rules have no such switch. A read"
+            " reports every rule in its place with its state; a write writes each rule's state"
+            " as given, and a family whose rules have no switch refuses ``False`` per value."
+            " The state is not part of the key, nor of the position. It is not whether the rule"
+            f" shapes traffic on {where}."
+        )
+
+    assert paragraph("an uplink") in _doc(ShapingRule)
+    assert paragraph("a port") in _doc(QosRule)
+    assert (
+        "Return the shaping rules in evaluation order. Each rule is returned with its own state"
+        " (``ShapingRule.enabled``); a rule held switched off is returned in its place."
+        in _doc(TrafficShaping.get_shaping_rules)
+    )
+    assert (
+        "Return the QoS classification rules. Each rule is returned with its own state"
+        " (``QosRule.enabled``); a rule held switched off is returned in its place."
+        in _doc(SwitchQos.get_rules)
+    )
+    rules = _doc(SwitchQos.set_rules)
+    assert (
+        "A port the switch does not have is a ``KeyError``, before any write. An empty port list"
+        " with a non-empty rule list holds the rules bound to no port; a family that cannot"
+        " hold rules so refuses it per value (``NotSupportedError``), before any write." in rules
+    )
+    assert "is a ``ValueError``, and a port" not in rules
+    assert "``ValueError``" not in rules
+    ports = _doc(SwitchQos.get_rule_ports)
+    assert "or ``[]``: the rules are bound to no port, whether or not rules are held." in ports
+    assert "when no rules are held" not in ports
+    assert "always sends a call the member accepts" in ports

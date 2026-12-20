@@ -245,7 +245,11 @@ class TrafficShaping(Protocol):
         ...
 
     def get_shaping_rules(self) -> list[ShapingRule]:
-        """Return the shaping rules in evaluation order."""
+        """Return the shaping rules in evaluation order.
+
+        Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched
+        off is returned in its place.
+        """
         ...
 
     def get_class_counters(self, uplink: str) -> list[ClassCounters]:

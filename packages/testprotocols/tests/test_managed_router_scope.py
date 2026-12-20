@@ -32,6 +32,7 @@ def test_p1_outbound_nat_rule() -> None:
         ("uplink", "str", M),
         ("source_cidrs", "tuple[str, ...]", ()),
         ("translated_address", "str | None", None),
+        ("enabled", "bool", True),  # own state per object, P12
     ]
 
 

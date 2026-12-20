@@ -19,11 +19,19 @@ class OutboundNatRule:
     *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
     inside source. *translated_address* is the one address the sources share (a pool of one),
     ``None`` meaning the uplink's own address.
+
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off: it translates nothing, and is kept with its values. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. It is not whether the device
+    translates by the entry (``NatRules.get_translations``).
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key
     source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
     translated_address: str | None = None  # None = the uplink's own address; else one address
+    enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
 
 
 class UplinkTranslationState(StrEnum):

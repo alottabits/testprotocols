@@ -586,6 +586,13 @@ class ShapingRule:
     ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
     it.
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule in its place with
+    its state; a write writes each rule's state as given, and a family whose rules have no switch
+    refuses ``False`` per value. The state is not part of the key, nor of the position. It is not
+    whether the rule shapes traffic on an uplink.
+
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
     """
@@ -598,6 +605,7 @@ class ShapingRule:
     priority: ShapingPriority | None = None
     match: TrafficMatch | None = field(default=None, kw_only=True)
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -642,6 +650,14 @@ class PortForwardRule:
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off: it translates nothing, and is kept with its values. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. A forward of
+    ``OneToManyNatRule.port_forwards`` states its own. It is not whether the device translates by
+    the entry (``NatRules.get_translations``).
+
     Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
     ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
     field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
@@ -671,6 +687,7 @@ class PortForwardRule:
     allowed_remote_cidrs: list[str] = field(default_factory=lambda: ["any"])
     public_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     local_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
 
 
 @dataclass
@@ -693,6 +710,13 @@ class OneToOneNatRule:
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off: it translates nothing, and is kept with its values. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. It is not whether the device
+    translates by the entry (``NatRules.get_translations``).
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -704,6 +728,7 @@ class OneToOneNatRule:
     lan_ip: str
     uplink: str = "any"
     allowed_inbound: list[NatInboundAllow] = field(default_factory=list[NatInboundAllow])
+    enabled: bool = field(default=True, kw_only=True)
 
 
 @dataclass
@@ -719,6 +744,9 @@ class OneToManyNatRule:
     question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
     is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
     own *uplink* takes no part in it (``PortForwardRule``).
+
+    The mapping has no state of its own in this record: each forward states its own
+    (``PortForwardRule.enabled``).
 
     A rule with no forwards is written where the family holds the rule as an object of its
     own. Where the rule exists on the device only through its forwards, a rule with none

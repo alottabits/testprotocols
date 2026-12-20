@@ -439,8 +439,8 @@ def test_p5_docstrings() -> None:
     for fragment in (
         "replaces the list and the scope together",
         "on the ports named and on no other",
-        "An empty port list with a non-empty rule list is a ``ValueError``",
-        "a port the switch does not have a ``KeyError``, both before any write",
+        "A port the switch does not have is a ``KeyError``, before any write",
+        "An empty port list with a non-empty rule list holds the rules bound to no port",
         "``set_rules([], ...)`` is accepted with any scope",
         "acts as ``PortScope.ALL``",
         '"Shared-object scope"',
@@ -460,7 +460,7 @@ def test_p5_docstrings() -> None:
     )
     assert failure in rules
     ports = _doc(SwitchQos.get_rule_ports)
-    assert "``[]`` when no rules are held" in ports
+    assert "``[]``: the rules are bound to no port, whether or not rules are held" in ports
     assert "always sends a call the member accepts" in ports
     trust = _doc(SwitchQos.set_trust_mode)
     assert "changes only the trust mode of the port; the rules' attachment does not follow it" in (
@@ -2436,7 +2436,7 @@ def test_addendum_p11_records() -> None:
     rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
-    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-1] == (
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-2] == (  # own state, P13
         "priority_level",
         "int | None",
         None,
