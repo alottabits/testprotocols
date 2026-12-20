@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Fifteen named rules", section)
+    assert re.match(r"## Driver-facing rules Seventeen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -49,9 +49,8 @@ def test_p1_rules_are_in_the_readme() -> None:
     for sentence in (
         "What a test creates, a member or a stated value removes",
         "valid for writing back to the device it was read from",
-        "The driver never sets the prerequisite itself",
+        "The driver never sets that setting itself",
         "can anything else on the device depend on it?",
-        "is not refused for an unmet prerequisite",
         "A removal the reversible-writes proposal "
         "(`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes",
     ):

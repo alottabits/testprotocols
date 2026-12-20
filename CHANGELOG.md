@@ -2332,6 +2332,28 @@ their tags and PR history.
 
 #### Changed
 
+- **behaviour** driver-facing rules, "Own state" and "Kinds of state" — `docs/archetypes/README.md`,
+  "Driver-facing rules" (now seventeen rules), gains two rules and amends four. "Own state": every
+  object a capability manages has its own state, read and written through its own member; a read
+  reports an object whatever its own state; a member concerns only its own object and never looks
+  at, depends on or changes another, whatever that object's state; a family that cannot hold a
+  state reads the value every object has there and refuses a write of another per value
+  (`NotSupportedError`) before anything is sent; a statement a family keeps without applying
+  reads as its own state off. "Kinds of state": an administrative state is a setting someone
+  configured and a member writes it, an operational state is what the device finds and no member
+  writes it, and a field and an enum hold one kind. "No side effects" sentence 3 now reads: a write
+  is sent whatever the state of a setting it depends on, the driver never sets that setting itself,
+  and where the device refuses the write the call raises a rejection error; sentence 1 gains that it
+  binds what the driver sends, and the refusal sentences of the paragraph are removed. "Read and
+  write reach", "Ambiguous object" and "Undo" gain one sentence each, so that an object's own
+  state is never an unreported parameter or the ambiguous part where its record has a field for
+  it, and the loss "Undo" means is one inside the member's own object. Question 8 of
+  `docs/proposals/README.md` now says the write is sent whatever the dependent setting's state;
+  question 12 drops "disabled" from the reasons a read may leave objects out, adds that an object
+  is not left out for its own state where at least two reviewed families document the form, and
+  gains the check "Kinds of state" (the question now applies eight checks). Text only; no
+  signature changes.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P1; PR #130.
 - **field** `testprotocols.models:SnmpCommunity.name` — retyped from `str | None` to `Secret`,
   in the unreleased row for `SnmpCommunity`: the read gives the community string in the form
   the family holds it, no longer `None` on every family. Text and type only; no released
@@ -2802,8 +2824,9 @@ their tags and PR history.
   inside its own object is taken away with it. "Secrets": a read returns a secret in the form
   the device gives it (`CLEAR`, `DEVICE_STORED` or `UNREADABLE`). "No side effects": a write
   changes only what its own read reports, a setting it depends on is a thing of its own, and a
-  write whose prerequisite is not met is refused before it starts, never by setting the
-  prerequisite. The rules bind every write member of the capabilities the managed router
+  write is sent whatever the state of a setting it depends on, the driver never setting that
+  setting itself (amended by the own-state proposal: the earlier refusal of a write whose
+  prerequisite is not met is gone). The rules bind every write member of the capabilities the managed router
   composes; the removal refusal binds only the removals the proposal adds or changes. The
   section "The reference corpus" states what establishes that a family holds no such switch, for
   the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
@@ -2820,7 +2843,7 @@ their tags and PR history.
   object holding such malformed text to keep or change it fails with the no-acknowledgement
   error; the class of a write that would keep or change an "Ambiguous object" is the one its
   member's docstring states. Text only; no signature changes.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1, `docs/proposals/2026-12-18-own-state-per-object.md` P1; PRs #124, #130.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`,
   `probe`, `distance`, `tag` and `enabled`, and the refusal of a write that would make the
