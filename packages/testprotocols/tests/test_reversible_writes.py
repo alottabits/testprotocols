@@ -415,7 +415,7 @@ def test_static_route_base_fields_record_docstring() -> None:
         "a list of string labels are not this field",
     ):
         assert phrase in tag, phrase
-    enabled = doc[doc.index("``enabled`` is the entry's administrative state") :]
+    enabled = doc[doc.index("``enabled`` is the entry's own administrative state") :]
     for phrase in (
         "``False`` means the device holds the entry in its configuration switched off; ``True``"
         " otherwise, also on a family whose entry has no such setting",
@@ -424,7 +424,6 @@ def test_static_route_base_fields_record_docstring() -> None:
         "A family that cannot switch an entry off refuses ``False`` per value",
         "Where a family holds the state per route, every record of the route reads it",
         "never ``enabled=False``",
-        "A block above the route switched off is no property of the entry",
         "The range of ``tag`` is checked by each driver, not by the record",
     ):
         assert phrase in enabled, phrase
@@ -456,10 +455,10 @@ def test_static_route_base_fields_member_docstrings() -> None:
         in listing
     )
     assert (
-        "A numeric route tag and the entry's administrative state are reported"
-        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state one of them raises"
-        " over an entry that holds it, as does every driver over an entry that takes its tag or"
-        " its state from a setting held above the route, the error naming that setting." in listing
+        "A numeric route tag and the entry's own administrative state are reported"
+        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over"
+        " an entry that holds one, as does every driver over an entry that takes its tag from a"
+        " setting held above the route, the error naming that setting." in listing
     )
     remove = _doc(StaticRoutes.remove_static_route)
     assert (
@@ -517,7 +516,6 @@ def test_p3_docstrings() -> None:
         "One of the two empty and the other not is malformed (``ValueError``)",
         "does not stop the client",
         "a form that removes every address of the interface at once is not used",
-        "naming the service and ``set_interface_service_enabled``",
     ):
         assert phrase in write, phrase
     remove = _doc(RoutedInterfaces.remove_interface)
@@ -577,7 +575,7 @@ def test_p3_docstrings() -> None:
         'never reads ``None`` for "not read"',
     ):
         assert phrase in services, phrase
-    assert "the interface's own state only" in _doc(RoutedInterface)
+    assert "the interface's own state only" not in _doc(RoutedInterface)
 
 
 # --- P4: GatewayRedundancy: remove_group; virtual addresses, priority, preemption ---

@@ -499,8 +499,8 @@ def test_routed_interface_admin_state_follows_the_interface_nature() -> None:
     assert "views of" not in model
     assert "``SwitchPorts.set_port`` is the lever" in model
     write = _doc(RoutedInterfaces.set_interface)
-    assert "the overlay's tunnel" in write
-    assert "``SiteToSiteVpn``" in write
+    assert "switched off on its tunnel interface" in write
+    assert "``SiteToSiteVpn.set_vpn_config``" in write
 
 
 def test_vpn_config_owns_the_overlay_tunnel_admin_state() -> None:

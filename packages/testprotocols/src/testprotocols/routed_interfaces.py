@@ -31,10 +31,11 @@ class RoutedInterfaces(Protocol):
         parameter keeps its value; a family that can only recreate carries the other values
         across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
-        ``enabled`` follows the interface's nature (``RoutedInterface``). The administrative
-        state of the overlay's tunnel is ``SiteToSiteVpn``'s (``set_vpn_config``): a family
-        whose tunnel carries one administrative leaf for both refuses per value an
-        ``enabled`` that differs from the overlay's state on that interface.
+        ``enabled`` follows the interface's nature (``RoutedInterface``). On a family whose
+        overlay is switched off on its tunnel interface, that setting is the overlay's own
+        (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it as its ``enabled``, and a
+        write of an ``enabled`` that differs from what the device holds is refused per value,
+        naming ``SiteToSiteVpn.set_vpn_config``.
 
         Reading the interface back (``get_interface``): a device that does not print its default
         MTU reports it as ``None``, also when the write named it.
@@ -61,11 +62,6 @@ class RoutedInterfaces(Protocol):
         addresses to be deleted before the primary, a write of ``""`` with secondary addresses
         still given is refused per value, naming them.
 
-        On a family whose routed interfaces sit in a service with an administrative state of
-        its own (``list_interface_services``), ``enabled=True`` is refused per value while the
-        interface's service is down, naming the service and ``set_interface_service_enabled``
-        (the "No side effects" rule); the interface write does not switch the service on.
-
         A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
         sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with
@@ -73,12 +69,6 @@ class RoutedInterfaces(Protocol):
         port), where the family writes that mode. A family that cannot return a routed port to a
         layer-2 mode through the contract refuses that mode per value, and on it a routed port
         cannot be asked for through the contract.
-
-        On a family where a sub-interface's write would have to enable the physical interface it
-        sits on, which enables the physical interface's other sub-interfaces too, the physical
-        interface's state is written by ``set_interface`` on the physical interface's own
-        record; the sub-interface write is refused per value while the physical interface is
-        disabled, naming that record.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found routed interface ``interface.name`` (absent if it was absent) where the
@@ -144,11 +134,10 @@ class RoutedInterfaces(Protocol):
         ...
 
     def set_interface_service_enabled(self, service: str, enabled: bool) -> None:
-        """Write the administrative state of the service *service*, and so of its interfaces.
+        """Write the own administrative state of the service *service*.
 
         Writing the state it reports sends no write; a service the device does not hold raises
-        ``KeyError``. Switching a service off while its interfaces are enabled is allowed: both
-        are readable. The write is sent where the cited pages show its form, otherwise refused
+        ``KeyError``. The write is sent where the cited pages show its form, otherwise refused
         per value (``NotSupportedError``).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state

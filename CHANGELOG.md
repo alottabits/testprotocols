@@ -1313,29 +1313,26 @@ their tags and PR history.
   `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
   routed interfaces (`None` where the family holds its routed interfaces in no service with a
   state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`
-  writes the state of a service and so of every interface it holds. Migration: implement them,
+  writes the own state of a service. Migration: implement them,
   or stub `remove_interface` as `raise NotSupportedError("interface removal")` and the other two
   as `raise NotSupportedError("interface service state")`. A released driver without them no
   longer passes `isinstance`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #130.
 - **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a write
   of `ip_address=""` and `subnet=""` together removes the held primary address (the released
   text was silent and the drivers treated `""` as "not given"; a stated departure, the
   maintainer's decision of 2026-12-11, effective at once); one of the two empty and the other
   not is `ValueError`; a removal the family's cited pages do not show is refused per value
-  (`NotSupportedError`) while an address is held. The write no longer switches on the service
-  of an interface: on a family whose routed interfaces sit in a service with its own
-  administrative state, `enabled=True` is refused per value while that service is down, naming
-  the service and `set_interface_service_enabled`; and a sub-interface write is refused per
-  value while its physical interface is disabled, naming that record, on a family where it
-  would enable the physical interface. A port held in layer-2 mode is no routed interface: a
+  (`NotSupportedError`) while an address is held. The write sends the interface's own setting
+  and nothing else: it does not switch a service on, and it is not refused while the service or
+  the physical interface the interface sits on is switched off. A port held in layer-2 mode is no routed interface: a
   write naming it is refused per value, and nothing is sent; where the archetype composes
   `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`,
   where the family writes that mode; a family that cannot return a routed port to a layer-2
   mode through the contract refuses that mode per value, and `ACCESS` or `TRUNK` over a port the
   device holds routed.
   Migration: send `""` as removal, and refuse as stated.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #130.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
   `preempt`) — three required keyword-only fields after the four released ones, with no default,
   effective at once with no deprecation period (a stated departure, the maintainer's decision
@@ -1733,11 +1730,13 @@ their tags and PR history.
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
-  `SwitchPorts.set_port` is the lever. On a family whose routed interfaces sit in a service
-  with an administrative state of its own, `enabled` is the interface's own state only; the
-  service's is `RoutedInterfaces.list_interface_services`.
+  `SwitchPorts.set_port` is the lever. `enabled` is the interface's own administrative state, as
+  configured: `False` the device holds the interface switched off by a setting of the interface
+  itself, `True` otherwise; a sub-interface or logical unit reads its own setting, never the
+  physical interface's, and it is not whether the interface is up. The service's state is
+  `RoutedInterfaces.list_interface_services`' and says nothing about the interface's record.
   design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P3; PRs #66, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #66, #124, #130.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
@@ -2289,9 +2288,10 @@ their tags and PR history.
   bool, interfaces: tuple[str, ...])`, frozen, no defaults, defined in
   `testprotocols.models.switch_routing`: a service that holds routed interfaces, as
   `RoutedInterfaces.list_interface_services` reads it; `name` is the device's own key of the
-  service, `enabled` its administrative state, `interfaces` the routed interfaces it holds as
+  service, `enabled` the service's own administrative state (it says nothing about its
+  interfaces' records), `interfaces` the routed interfaces it holds as
   `list_interfaces` names them. Migration: none.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #130.
 - **fields** `testprotocols.models:RedundancyGroup.secondary_virtual_ips`, `priority`,
   `preempt` — `secondary_virtual_ips: tuple[str, ...]` the group's virtual addresses beyond
   `virtual_ip` (`()` means the group holds no further address, never "not read"); `priority:
@@ -2323,12 +2323,14 @@ their tags and PR history.
   that keeps the entry when its interface goes down, holds it back from the forwarding table or
   makes it passive or active is no `enabled=False`. Where a family holds either per route, every
   record of the route reads it and a write that would make the records differ is refused per
-  value, naming the siblings; where it holds a setting at two levels at once, the read raises
-  over the record; a tag or a switch-off held above the route makes the read raise naming it,
-  and a write of an affected key is refused per value. Migration: a driver that does not
+  value, naming the siblings; where it holds the state at two levels at once (the route and a next
+  hop's own statement), the record reads `False` where either is switched off; a tag held above
+  the route makes the read raise naming it, and a write of an affected key is refused per value,
+  while a block above the route switched off plays no part in the entry's own state.
+  `enabled` is the entry's own administrative state. Migration: a driver that does not
   implement a field refuses a non-default value per value (`NotSupportedError`) and keeps
   raising over an entry that holds the setting; none may ignore it.
-  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #130.
 
 #### Changed
 
@@ -2404,12 +2406,13 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M61; PR #66.
 - **docstrings** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` and
-  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the administrative state of
-  the overlay's tunnel is `set_vpn_config`'s; a family whose tunnel carries one
-  administrative leaf for both refuses per value an `enabled` that differs from the
-  overlay's state on that interface. Text only; the signatures are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M58, M68; PR #66.
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — on a family whose overlay is
+  switched off on its tunnel interface, that setting is the overlay's own
+  (`SiteToSiteVpnConfig.enabled`): the tunnel's record reports it as its `enabled`, and a write
+  of an `enabled` that differs from what the device holds is refused per value, naming
+  `SiteToSiteVpn.set_vpn_config`. Text only; the signatures are unchanged.
+  design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M58, M68; Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #66, #130.
 - **docstrings** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` and
   `set_uplink_bandwidth` — a family that marks a packet once for both a rule's limit and an
   uplink's downlink limit refuses per value a rule limit beside a held downlink limit, and the
@@ -2850,10 +2853,10 @@ their tags and PR history.
   records of one route differ covers a tag and the administrative state; a `tag` of `0` or out
   of range is a `ValueError`, and a tag or `enabled=False` the family's entry cannot hold is
   refused per value. A held tag or a switched-off entry is reported where the driver states it
-  (`StaticRoute.tag`, `enabled`); a driver that does not yet state one raises over an entry that
-  holds it, and every driver raises over an entry that takes its tag or its state from a
-  setting held above the route, naming that setting, a write of its key refused per value. Two
-  new raises. First, on the 1 router family whose reference prints no default for the
+  (`StaticRoute.tag`, `enabled`); a driver that does not yet state the tag raises over an entry
+  that holds one, and every driver raises over an entry that takes its tag from a setting held
+  above the route, naming that setting, a write of its key refused per value; the state is the
+  entry's own, and no block above the route plays a part in it. Two new raises. First, on the 1 router family whose reference prints no default for the
   administrative state, the read raises over an entry that prints no state, and a write of its
   key is refused per value, until the default is established (device check 5 of the proposal,
   or a cited page of the family's documentation that states the default). Second, on 1 router
@@ -2862,9 +2865,9 @@ their tags and PR history.
   applied group holds (a group applied inside a group; an applied name that matches no held
   group), and a write of an affected key or into that block is refused per value; before, such
   routes were read without the group's statements. The way out is group expansion in the
-  reference drivers (after the release), or device check 7 on the router family. Text only; no
-  signature changes.
-  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
+  reference drivers (after the release), or device check 7 on the router family. Both raises
+  are stated in both docstrings. Text only; no signature changes.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #130.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
   `False`) is not a local subnet, because the device does not route it. Before `enabled`
@@ -3348,9 +3351,11 @@ their tags and PR history.
 - **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a
   caller that passed `""` to leave the address alone now removes it: pass the held address
   (`set_interface(get_interface(name))` with the changed field) when writing only the state or
-  the MTU; on a family whose routed interfaces sit in a service with its own state, switch the
-  service on first with `set_interface_service_enabled`, as the interface write no longer does.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  the MTU; a test that relied on the refusal of `enabled=True` while the interface's service is
+  down, or of a sub-interface write while its physical interface is disabled, switches the
+  service (`set_interface_service_enabled`) or the physical interface itself: the interface
+  write neither refuses over them nor switches them on.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #130.
 - **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
   the secret, so it no longer equals a hand-built record; compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.

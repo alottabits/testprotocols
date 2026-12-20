@@ -86,14 +86,16 @@ class RoutedInterface:
     ``str | None``, ``None`` no primary address, on the deprecation path of the other
     empty-string fields; ``""`` means none until then.
 
-    ``enabled`` is the interface's administrative state. ``set_interface`` writes it
+    ``enabled`` is the interface's own administrative state. ``False`` means the device holds
+    the interface switched off by a setting of the interface itself; ``True`` otherwise, also
+    where the interface has no such setting. A sub-interface or logical unit reads its own
+    setting, never the physical interface's. It is not whether the interface is up.
+    ``set_interface`` writes it
     where the interface carries its own administrative leaf (every router interface; an
     SVI on a CLI-managed switch). Where the interface's administrative state is its
     port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch),
     ``set_interface`` refuses per value an ``enabled`` that differs from what the device
-    holds, and ``SwitchPorts.set_port`` is the lever. On a family whose routed interfaces
-    sit in a service with an administrative state of its own, ``enabled`` is the interface's
-    own state only, and the service's is ``RoutedInterfaces.list_interface_services``.
+    holds, and ``SwitchPorts.set_port`` is the lever.
     ``mtu`` is the configured IP MTU in bytes, ``None`` when the device default applies.
     See SPLITS.md.
 
@@ -110,7 +112,7 @@ class RoutedInterface:
     ip_address: str
     subnet: str
     vlan_id: int | None = None
-    enabled: bool = True
+    enabled: bool = True  # the interface's own administrative state; False = held switched off
     mtu: int | None = None
     secondary_addresses: tuple[str, ...] = ()
 
@@ -119,13 +121,13 @@ class RoutedInterface:
 class InterfaceService:
     """A service that holds routed interfaces, as RoutedInterfaces reads it.
 
-    ``name`` is the device's own key of the service. ``enabled`` is its administrative state,
-    which the interfaces it holds share. ``interfaces`` are the routed interfaces it holds, as
+    ``name`` is the device's own key of the service. ``enabled`` is the service's own
+    administrative state. ``interfaces`` are the routed interfaces it holds, as
     ``RoutedInterfaces.list_interfaces`` names them.
     """
 
     name: str
-    enabled: bool
+    enabled: bool  # the service's own administrative state
     interfaces: tuple[str, ...]
 
 

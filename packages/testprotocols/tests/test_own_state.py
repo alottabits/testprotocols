@@ -2,10 +2,25 @@
 
 from __future__ import annotations
 
+import dataclasses
+import inspect
 import re
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
+M = dataclasses.MISSING
+
+
+def _fields(cls: type) -> list[tuple[str, str, object]]:
+    return [(f.name, str(f.type), f.default) for f in dataclasses.fields(cls)]
+
+
+def _frozen(cls: type) -> bool:
+    return bool(cls.__dataclass_params__.frozen)  # type: ignore[attr-defined]  # CPython dataclass bookkeeping, not in typeshed
+
+
+def _doc(obj: object) -> str:
+    return " ".join((inspect.getdoc(obj) or "").split())
 
 
 def _flat(path: str) -> str:
@@ -133,3 +148,129 @@ def test_p1_questions_8_and_12() -> None:
         " object's configuration record; a status enum has no such value."
     )
     assert "a status enum has no such value" in check
+
+
+# --- P2 and P3: a route's and an interface's own state ---
+
+
+def test_p2_p3_layouts_unchanged() -> None:
+    from testprotocols.models import InterfaceService, RoutedInterface, StaticRoute
+    from testprotocols.routed_interfaces import RoutedInterfaces
+    from testprotocols.static_routes import StaticRoutes
+
+    assert _fields(StaticRoute) == [
+        ("destination_cidr", "str", M),
+        ("gateway", "str | None", M),
+        ("interface", "str | None", M),
+        ("vrf", "str | None", None),
+        ("name", "str | None", None),
+        ("probe", "str | None", None),
+        ("distance", "int | None", None),
+        ("tag", "int | None", None),
+        ("enabled", "bool", True),
+    ]
+    assert _fields(RoutedInterface) == [
+        ("name", "str", M),
+        ("mode", "InterfaceMode", M),
+        ("ip_address", "str", M),
+        ("subnet", "str", M),
+        ("vlan_id", "int | None", None),
+        ("enabled", "bool", True),
+        ("mtu", "int | None", None),
+        ("secondary_addresses", "tuple[str, ...]", ()),
+    ]
+    assert _fields(InterfaceService) == [
+        ("name", "str", M),
+        ("enabled", "bool", M),
+        ("interfaces", "tuple[str, ...]", M),
+    ]
+    assert _frozen(InterfaceService)
+    assert not _frozen(RoutedInterface)
+    assert list(inspect.signature(StaticRoutes.add_static_route).parameters) == ["self", "route"]
+    assert list(inspect.signature(StaticRoutes.list_static_routes).parameters) == ["self"]
+    assert list(inspect.signature(RoutedInterfaces.set_interface).parameters) == [
+        "self",
+        "interface",
+    ]
+    assert list(inspect.signature(RoutedInterfaces.set_interface_service_enabled).parameters) == [
+        "self",
+        "service",
+        "enabled",
+    ]
+
+
+def test_p2_sentences() -> None:
+    from testprotocols.models import StaticRoute
+    from testprotocols.static_routes import StaticRoutes
+
+    record = _doc(StaticRoute)
+    assert "``enabled`` is the entry's own administrative state." in record
+    assert "``enabled`` is the entry's administrative state" not in record
+    assert (
+        "Where a family can switch off both the route and a next hop's own statement, a record"
+        " reads ``False`` where either is switched off." in record
+    )
+    assert "is one the read cannot state" not in record[record.index("``enabled`` is") :]
+    assert "A block above the route switched off" not in record
+    add = _doc(StaticRoutes.add_static_route)
+    assert (
+        "so is a write of a key whose entry takes its tag from a setting held above the route,"
+        " naming that setting" in add
+    )
+    assert "its tag or its state" not in add
+    listing = _doc(StaticRoutes.list_static_routes)
+    assert (
+        "A numeric route tag and the entry's own administrative state are reported"
+        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over"
+        " an entry that holds one, as does every driver over an entry that takes its tag from a"
+        " setting held above the route, the error naming that setting." in listing
+    )
+    assert "its tag or its state" not in listing
+    # D14: the two raises the static-route cycle added, named in both docstrings.
+    for doc in (add, listing):
+        assert (
+            "a family whose reference prints no default for the entry's state raises over an entry"
+            " that prints no state until the default is established" in doc
+        )
+        assert (
+            "a family whose configuration groups can hold static-route statements raises over the"
+            " routes of a static block where an applied group holds them, or where the driver"
+            " cannot tell what an applied group holds" in doc
+        )
+
+
+def test_p3_sentences() -> None:
+    from testprotocols.models import InterfaceService, RoutedInterface
+    from testprotocols.routed_interfaces import RoutedInterfaces
+
+    record = _doc(RoutedInterface)
+    assert (
+        "``enabled`` is the interface's own administrative state. ``False`` means the device"
+        " holds the interface switched off by a setting of the interface itself; ``True``"
+        " otherwise, also where the interface has no such setting. A sub-interface or logical"
+        " unit reads its own setting, never the physical interface's. It is not whether the"
+        " interface is up." in record
+    )
+    assert "``enabled`` is the interface's administrative state" not in record
+    assert "the interface's own state only" not in record
+    assert "list_interface_services" not in record
+    service = _doc(InterfaceService)
+    assert "``enabled`` is the service's own administrative state." in service
+    assert "which the interfaces it holds share" not in service
+    write = _doc(RoutedInterfaces.set_interface)
+    assert "while the interface's service is down" not in write
+    assert "the interface write does not switch the service on" not in write
+    assert "while the physical interface is disabled" not in write
+    assert "sits on, which enables the physical interface's other" not in write
+    assert (
+        "On a family whose overlay is switched off on its tunnel interface, that setting is the"
+        " overlay's own (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it as its"
+        " ``enabled``, and a write of an ``enabled`` that differs from what the device holds is"
+        " refused per value, naming ``SiteToSiteVpn.set_vpn_config``." in write
+    )
+    assert "one administrative leaf for both" not in write
+    enable = _doc(RoutedInterfaces.set_interface_service_enabled)
+    assert "Write the own administrative state of the service *service*." in enable
+    assert "and so of its interfaces" not in enable
+    assert "both are readable" not in enable
+    assert "Switching a service off while its interfaces are enabled" not in enable

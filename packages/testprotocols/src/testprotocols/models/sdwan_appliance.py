@@ -1634,18 +1634,16 @@ class StaticRoute:
     qualifier and a list of string labels are not this field: an entry holding one is an entry the
     read cannot state.
 
-    ``enabled`` is the entry's administrative state. ``False`` means the device holds the entry in
-    its configuration switched off; ``True`` otherwise, also on a family whose entry has no such
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the entry
+    in its configuration switched off; ``True`` otherwise, also on a family whose entry has no such
     setting. It is not whether the route is installed (``RoutingRead``): an entry whose next hop or
     interface is down, or which a probe withdrew, reads ``True``. A family that cannot switch an
     entry off refuses ``False`` per value. Where a family holds the state per route, every record
     of the route reads it. A setting that keeps the entry when its interface goes down, one that
     holds the entry back from the forwarding table, and a passive or active option are settings of
-    their own, never ``enabled=False``: an entry holding one is an entry the read cannot state. A
-    block above the route switched off is no property of the entry: the read raises over the
-    entries below it, naming the block, and a write of such an entry's key is refused per value.
-    Where a family can switch off both the route and a next hop's own statement, a record whose
-    route and own statement are both switched off is one the read cannot state.
+    their own, never ``enabled=False``: an entry holding one is an entry the read cannot state.
+    Where a family can switch off both the route and a next hop's own statement, a record reads
+    ``False`` where either is switched off.
 
     Where a family changes ``tag`` or ``enabled`` of a held entry only by removing the entry and
     adding it again, the driver carries the entry's other values across and states the window in
@@ -1662,7 +1660,7 @@ class StaticRoute:
     probe: str | None = None  # the ReachabilityProbe probe this next hop follows; None = none
     distance: int | None = None  # the device's own scale; None = none configured
     tag: int | None = None  # the numeric route tag, 1 to 4294967295; None = the entry carries none
-    enabled: bool = True  # the administrative state; False = held switched off
+    enabled: bool = True  # the entry's own administrative state; False = held switched off
 
 
 # --- BGP ---
