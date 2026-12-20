@@ -1665,7 +1665,7 @@ class StaticRoute:
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
+    verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
     no verdict (``None``), whether the route is installed is the family's; each driver records it
     in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
     route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per

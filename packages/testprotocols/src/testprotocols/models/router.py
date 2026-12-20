@@ -141,7 +141,7 @@ class ClassCounters:
 
 @dataclass(frozen=True)
 class ProbeConfig:
-    """A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it.
+    """A probe the device holds, as ``ReachabilityProbe`` writes and reads it.
 
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
     source address the device holds, in address form only. *interval_s* is the time between
@@ -158,6 +158,10 @@ class ProbeConfig:
     in this contract: a driver refuses the family's own name or number for it per value
     (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
     the main table as ``None``, never by a name.
+    *enabled* is the caller's choice: ``True`` holds the probe set to run from the write on, with
+    no end of its own; ``False`` holds it set not to run. Whether the device is running it, and
+    what it found, are read through ``ReachabilityProbe.get_probe_state``. It is not part of the
+    key.
     """
 
     name: str  # the key
@@ -166,6 +170,7 @@ class ProbeConfig:
     interval_s: int = 60
     timeout_ms: int | None = None
     vrf: str | None = None  # the routing instance; None = the main table
+    enabled: bool = True  # the caller's choice: set to run; False = held, set not to run
 
 
 class ProbeVerdict(StrEnum):
@@ -173,13 +178,15 @@ class ProbeVerdict(StrEnum):
 
     ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``NOT_REACHED``: the
     family reports the target as not reached and its word covers both "the probe ran and found it
-    unreachable" and "the probe has produced no result yet"; the driver cannot tell which.
-    ``PENDING``: the probe is held and has produced no result yet.
+    unreachable" and "no result"; the driver cannot tell which.
+    ``NO_RESULT``: the device reports no current result for the probe, whether it has not
+    produced its first one or does not run (``ProbeConfig.enabled``).
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
-    probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
+    device reports no current result for the probe, whether it has not produced its first one or
+    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
     two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
     publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
 
@@ -189,8 +196,8 @@ class ProbeVerdict(StrEnum):
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
-    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result yet
-    PENDING = "pending"  # the probe is held and has produced no result yet
+    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result
+    NO_RESULT = "no_result"  # the device reports no current result for the probe
     UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
@@ -213,17 +220,18 @@ class ProbeSpan(StrEnum):
 class ProbeState:
     """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
 
-    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while the
-    probe has produced no result yet, where the family's read shows that; see
+    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.NO_RESULT`` while the
+    device reports no result, where the family's read shows that; see
     ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of its
     own for this probe; the driver never derives one (not from loss, a threshold or any other
     field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
     test that needs a verdict fails at once instead of waiting.
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
-    probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
+    device reports no current result for the probe, whether it has not produced its first one or
+    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
     two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
     publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
 
@@ -265,6 +273,10 @@ class FlowExportConfig:
     (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
     the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
     is a caller error (``ValueError``).
+    *enabled* is the export's own switch as configured, that of the record's collector:
+    ``False`` means the device holds the export to it switched off by its own setting; ``True``
+    otherwise, also on a family whose export has no such setting. A device-wide flow service is
+    not the export's.
     """
 
     collector_address: str
@@ -273,6 +285,7 @@ class FlowExportConfig:
     interfaces: tuple[str, ...]  # interfaces whose received traffic is exported
     source: str | None = None  # the source address of export packets
     sampling_rate: int | None = None  # one packet in N; 1 = every packet
+    enabled: bool = True  # the export's own switch; False = held switched off
 
 
 @dataclass(frozen=True)

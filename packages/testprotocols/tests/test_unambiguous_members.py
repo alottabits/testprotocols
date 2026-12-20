@@ -1156,7 +1156,7 @@ def _result_only_enums() -> list[tuple[type[StrEnum], list[tuple[str, str]]]]:
                 ("REACHABLE", "reachable"),
                 ("UNREACHABLE", "unreachable"),
                 ("NOT_REACHED", "not_reached"),
-                ("PENDING", "pending"),
+                ("NO_RESULT", "no_result"),
             ],
         ),
         (
@@ -1239,10 +1239,13 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
     assert "a word the driver does not recognise" in _doc(HostAttachment)  # positive control
     assert "an unrecognised technology word reads ``UNKNOWN``" in _doc(CellularState)
     verdict = _doc(ProbeVerdict)
-    assert "``PENDING``: the probe is held and has produced no result yet" in verdict
-    assert '"the probe has produced no result yet"; the driver cannot tell which' in verdict
     assert (
-        "``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes no"
+        "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
+        " produced its first one or does not run (``ProbeConfig.enabled``)"
+    ) in verdict
+    assert '"no result"; the driver cannot tell which' in verdict
+    assert (
+        "``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes no"
         " verdict (``None``)"
     ) in _doc(StaticRoute)
 

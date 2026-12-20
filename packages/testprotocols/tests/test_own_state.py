@@ -778,3 +778,141 @@ def test_p8_sentences() -> None:
     assert "A group held switched off is listed, with ``enabled=False``." in _doc(
         GatewayRedundancy.list_groups
     )
+
+
+# --- P9: ReachabilityProbe and FlowExport ---
+
+
+def test_p9_fields() -> None:
+    from testprotocols.models.router import FlowExportConfig, ProbeConfig
+
+    probe = _fields(ProbeConfig)
+    assert [name for name, _, _ in probe] == [
+        "name",
+        "target",
+        "source",
+        "interval_s",
+        "timeout_ms",
+        "vrf",
+        "enabled",
+    ]
+    assert probe[-1][1] == "bool"
+    assert probe[-1][2] is True
+    assert _frozen(ProbeConfig)
+    export = _fields(FlowExportConfig)
+    assert [name for name, _, _ in export] == [
+        "collector_address",
+        "collector_port",
+        "protocol",
+        "interfaces",
+        "source",
+        "sampling_rate",
+        "enabled",
+    ]
+    assert export[-1][1] == "bool"
+    assert export[-1][2] is True
+    assert _frozen(FlowExportConfig)
+    assert ProbeConfig("p", "192.0.2.1").enabled is True
+    assert not ProbeConfig.__dataclass_fields__["enabled"].kw_only
+    assert not FlowExportConfig.__dataclass_fields__["enabled"].kw_only
+
+
+def test_p9_verdict_values() -> None:
+    from testprotocols.models.router import ProbeVerdict
+
+    assert [(m.name, m.value) for m in ProbeVerdict] == [
+        ("REACHABLE", "reachable"),
+        ("UNREACHABLE", "unreachable"),
+        ("NOT_REACHED", "not_reached"),
+        ("NO_RESULT", "no_result"),
+        ("UNKNOWN", "unknown"),
+    ]
+    assert not hasattr(ProbeVerdict, "PENDING")
+
+
+def test_p9_sentences() -> None:
+    import testprotocols.reachability_probe as probe_module
+    from testprotocols.flow_export import FlowExport
+    from testprotocols.models.router import (
+        FlowExportConfig,
+        ProbeConfig,
+        ProbeState,
+        ProbeVerdict,
+    )
+    from testprotocols.models.sdwan_appliance import StaticRoute
+    from testprotocols.reachability_probe import ReachabilityProbe
+
+    module = _doc(probe_module)
+    assert (
+        "Reachability probe template — a probe the device holds, set to run or not, and its"
+        " verdict." in module
+    )
+    assert (
+        "In scope: an ICMP-echo probe the device configures and holds until it is removed, set"
+        " to run or held not running" in module
+    )
+    assert "keeps running" not in module
+    set_probe = _doc(ReachabilityProbe.set_probe)
+    assert (
+        "The member creates or replaces the probe ``probe.name`` and sets it to run, or holds it"
+        " not running, as ``probe.enabled`` says, until it is removed. A family that cannot hold"
+        " a probe not running refuses ``enabled=False`` per value. The write is not refused"
+        " while a static route follows the probe." in set_probe
+    )
+    assert "leaves it running" not in set_probe
+    assert "A probe held not running is listed, with ``enabled=False``." in _doc(
+        ReachabilityProbe.list_probes
+    )
+    config = _doc(ProbeConfig)
+    assert "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." in config
+    assert "keeps running" not in config
+    assert (
+        "*enabled* is the caller's choice: ``True`` holds the probe set to run from the write on,"
+        " with no end of its own; ``False`` holds it set not to run. Whether the device is"
+        " running it, and what it found, are read through"
+        " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
+    )
+    texts = (
+        _doc(ProbeVerdict),
+        _doc(ProbeState),
+        _doc(ReachabilityProbe.get_probe_state),
+        _doc(StaticRoute),
+    )
+    for text in texts:
+        assert "PENDING" not in text
+        assert "has produced no result yet" not in text
+    verdict, state, get_state, route = texts
+    no_result = (
+        "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
+        " produced its first one or does not run (``ProbeConfig.enabled``)"
+    )
+    assert no_result in verdict
+    assert "``ProbeVerdict.NO_RESULT`` while the device reports no result" in state
+    assert "``ProbeVerdict.NO_RESULT`` while the device reports no result" in get_state
+    for text in (verdict, state, get_state):
+        assert "``NO_RESULT`` where that value shows none" in text
+        assert "``UNREACHABLE`` means the probe ran and found the target unreachable;" in text
+    assert 'and "no result"' in verdict
+    assert "``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``" in route
+    export = _doc(FlowExport.get_flow_export)
+    assert (
+        "An export held switched off is configured: it reads as its record with"
+        " ``enabled=False``, never ``None``." in export
+    )
+    assert (
+        "``enabled=False`` writes the export held switched off; a family whose export has no"
+        " such switch refuses it per value." in _doc(FlowExport.set_flow_export)
+    )
+    assert (
+        "*enabled* is the export's own switch as configured, that of the record's collector:"
+        " ``False`` means the device holds the export to it switched off by its own setting;"
+        " ``True`` otherwise, also on a family whose export has no such setting. A device-wide"
+        " flow service is not the export's." in _doc(FlowExportConfig)
+    )
+    source_root = _ROOT / "packages/testprotocols/src"
+    leftovers = [
+        str(path)
+        for path in source_root.rglob("*.py")
+        if "``PENDING``" in path.read_text() or "ProbeVerdict.PENDING" in path.read_text()
+    ]
+    assert leftovers == []

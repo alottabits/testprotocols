@@ -1577,6 +1577,12 @@ their tags and PR history.
   reports), or `raise NotSupportedError("no overlay participation")`. A released driver keeps
   working through the legacy form.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **enum member** `testprotocols.models:ProbeVerdict.PENDING` — renamed `ProbeVerdict.NO_RESULT`
+  (value `"no_result"`): the device reports no current result for the probe, whether it has not
+  produced its first one or does not run. `ProbeVerdict.PENDING` was never released. Migration:
+  a driver of `ReachabilityProbe` reads `NO_RESULT` where it read `PENDING`, and never derives
+  the verdict from `ProbeConfig.enabled`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P9; PR #130.
 
 #### Added
 
@@ -1928,13 +1934,14 @@ their tags and PR history.
   entry's key `(vrf, destination_cidr, gateway, interface)` and `list_static_routes` listing
   every instance; and the name
   of a `ReachabilityProbe` probe the route follows, per next hop, withdrawn while the probe's verdict is
-  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `NO_RESULT`, `UNKNOWN` or `None` (a
   `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
   write. Migration: a driver that does not yet implement the field refuses a non-default value
   per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #122, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #122, #124, #130.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
@@ -1984,18 +1991,26 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
-  device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
-  running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
+  device holds, set to run or not, and its verdict: `set_probe` creates or replaces a probe and
+  sets it to run, or holds it not running, as `probe.enabled` says, until removed (a family that
+  cannot hold a probe not running refuses `enabled=False` per value; the write is not refused
+  while a static route follows the probe), `get_probe` / `list_probes` read it back (ICMP-echo
+  probes only; a probe held not running is listed, with `enabled=False`),
   `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #130.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
-  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
+  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
+  True`, last, the caller's choice: `True` holds the probe set to run from the write on, `False`
+  holds it set not to run, and not part of the key) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
-  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
-  while the probe has produced no result yet, `UNKNOWN` a word the driver does not recognise
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `NO_RESULT`
+  where the device reports no current result for the probe, whether it has not produced its first
+  one or does not run (`ProbeVerdict.PENDING` was never released and is renamed; a driver never derives the
+  verdict from `enabled`), `UNKNOWN` a word the driver does not recognise
   and nothing else — or `None` where the family publishes no verdict of its own, never
   derived; `rtt_ms`;
   `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
@@ -2007,11 +2022,15 @@ their tags and PR history.
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122;
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #122, #130;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
-  it back (`None` when none is configured). `set_flow_export(None)` also takes away the
+  it back (`None` when none is configured; an export held switched off is configured and reads
+  as its record with `enabled=False`, never `None`). `enabled=False` writes the export held
+  switched off, and a family whose export has no such switch refuses it per value.
+  `set_flow_export(None)` also takes away the
   collector port and source address an earlier write set and returns the device-wide record
   fields to the device's documented default. `interfaces` are those whose received (ingress)
   traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
@@ -2019,13 +2038,19 @@ their tags and PR history.
   family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
   is not a member, and there is no flow-cache read.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13,
-  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #115, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P1; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #124, #130.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`), frozen. An empty `interfaces` is a caller error (`ValueError`),
-  not every interface (removal is `set_flow_export(None)`), as is a `collector_port` of 0.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+  `source`, `sampling_rate`; `enabled: bool = True`, last, the export's own switch as
+  configured, that of the record's collector: `False` the device holds the export to it switched
+  off by its own setting, `True` otherwise, also on a family whose export has no such setting; a
+  device-wide flow service is not the export's), frozen. An empty `interfaces` is a caller error
+  (`ValueError`), not every interface (removal is `set_flow_export(None)`), as is a
+  `collector_port` of 0.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #130.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
