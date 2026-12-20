@@ -326,10 +326,15 @@ their tags and PR history.
   new mandatory member: the observed state of one redundancy group as a
   `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
   required (`interface` `None` for a group that holds no interface; `KeyError` if absent): this
-  member's `RedundancyState` and the interface address of the member active now. Migration:
-  implement it, or the stub `raise NotSupportedError("redundancy group status")`.
+  member's `RedundancyState` and the interface address of the member active now. A group held
+  switched off is not absent: its state is read, `INIT` where the device reports it neither
+  active nor standby or lists no such running group; `KeyError` only for a group the device does
+  not hold. No member forces a failover; a test uses the writes of the contract, and which of
+  them makes a family's device fail over is that family's behaviour. Migration: implement it, or
+  the stub `raise NotSupportedError("redundancy group status")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PRs #115, #122, #130.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
@@ -1934,9 +1939,12 @@ their tags and PR history.
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
   word, or the device says it cannot tell), and one group's observed `state` and
-  `active_address`, frozen.
+  `active_address`, frozen. `INIT` is operational only: the device reports this member neither
+  active nor standby, and says nothing of why; it is filled from the device's status report
+  only, never from a setting (the group's own state is `RedundancyGroup.enabled`).
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P8; PRs #115, #122, #130.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
@@ -2369,6 +2377,15 @@ their tags and PR history.
   `enabled=True`, and `DISABLED` with `enabled=False` is `ValueError` before any I/O. A released
   positional construction stays valid. Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #130.
+- **field** `testprotocols.models.switch_routing:RedundancyGroup.enabled` — `enabled: bool = True`,
+  keyword-only, last: the group's own switch as configured (`False` the device holds the group
+  switched off by its own setting, `True` otherwise, also on a family whose group has no such
+  setting); it is not the group's state in the redundancy protocol and not part of the key
+  `(interface, group_id)`. `set_group` writes it; a family without the switch refuses `False`
+  per value. `list_groups` lists a group held switched off, with `enabled=False`. A released
+  construction stays valid. Migration: a driver whose family has no switch reads `True` and
+  refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
   where the device holds no overlay participation and never `VpnRole.DISABLED`;

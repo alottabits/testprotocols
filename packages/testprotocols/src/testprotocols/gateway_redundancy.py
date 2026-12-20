@@ -27,7 +27,10 @@ class GatewayRedundancy(Protocol):
     """
 
     def list_groups(self) -> list[RedundancyGroup]:
-        """Return every redundancy group."""
+        """Return every redundancy group.
+
+        A group held switched off is listed, with ``enabled=False``.
+        """
         ...
 
     def get_group(self, group_id: int, interface: str | None = ...) -> RedundancyGroup:
@@ -89,12 +92,13 @@ class GatewayRedundancy(Protocol):
         for a group that holds no interface. Raises ``KeyError`` if the group is absent.
         *active_address* is the interface address of the member that is active now: this
         member's own when it is the active one, and ``None`` where the family does not print
-        it.
+        it. A group held switched off is not absent: its state is read, ``INIT`` where the
+        device reports it neither active nor standby or lists no such running group.
 
         The priority and preemption in use are not read: the configured ones are
         ``RedundancyGroup.priority`` and ``RedundancyGroup.preempt``. No member forces a
-        failover: a test forces one with the existing writes, ``set_group`` with the roles
-        changed, or the group's interface set administratively down.
+        failover; a test uses the writes of the contract, and which of them makes a family's
+        device fail over is that family's behaviour.
         """
         ...
 

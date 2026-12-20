@@ -723,3 +723,58 @@ def test_p7_sentences() -> None:
     )
     assert "whatever the interface statement's own state" in write
     assert "an area for every area an interface names." not in write
+
+
+def test_p8_field() -> None:
+    from testprotocols.models.switch_routing import RedundancyGroup
+
+    fields = _fields(RedundancyGroup)
+    assert [name for name, _, _ in fields][-1] == "enabled"
+    assert fields[-1][1] == "bool"
+    assert fields[-1][2] is True
+    assert [default for _, _, default in fields[:7]] == [M] * 7
+    assert RedundancyGroup.__dataclass_fields__["enabled"].kw_only is True
+    for name in ("secondary_virtual_ips", "priority", "preempt"):
+        assert RedundancyGroup.__dataclass_fields__[name].kw_only is True
+
+
+def test_p8_sentences() -> None:
+    from testprotocols.gateway_redundancy import GatewayRedundancy
+    from testprotocols.models.switch_routing import RedundancyGroup, RedundancyState
+
+    record = _doc(RedundancyGroup)
+    assert (
+        "*enabled* is the group's own switch as configured: ``False`` means the device holds the"
+        " group switched off by its own setting; ``True`` otherwise, also on a family whose group"
+        " has no such setting. It is not the group's state in the redundancy protocol"
+        " (``GatewayRedundancy.get_group_status``). A family without the switch refuses"
+        " ``False`` per value. It is not part of the key." in record
+    )
+    assert record.index("*enabled* is the group's own switch") < record.index(
+        "The three fields after *interface*"
+    )
+    assert "The three fields after *interface* are required and keyword-only" in record
+    state = _doc(RedundancyState)
+    assert (
+        "``INIT``: the device reports this member neither active nor standby, starting or not"
+        " taking part, and says nothing of why. It is filled from the device's status report"
+        " only, never from a setting; the group's own administrative state is"
+        " ``RedundancyGroup.enabled``." in state
+    )
+    source = " ".join(inspect.getsource(RedundancyState).split())
+    assert 'INIT = "init" # neither active nor standby, as the device reports it' in source
+    assert "any state before active or standby" not in source
+    status = _doc(GatewayRedundancy.get_group_status)
+    assert (
+        "A group held switched off is not absent: its state is read, ``INIT`` where the device"
+        " reports it neither active nor standby or lists no such running group." in status
+    )
+    assert (
+        "No member forces a failover; a test uses the writes of the contract, and which of them"
+        " makes a family's device fail over is that family's behaviour." in status
+    )
+    assert "or the group's interface set administratively down" not in status
+    assert "``set_group`` with the roles changed" not in status
+    assert "A group held switched off is listed, with ``enabled=False``." in _doc(
+        GatewayRedundancy.list_groups
+    )

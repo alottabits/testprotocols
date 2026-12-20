@@ -593,9 +593,10 @@ def test_p4_record() -> None:
         "secondary_virtual_ips",
         "priority",
         "preempt",
+        "enabled",  # own state per object, P8
     ]
-    assert [str(f.type) for f in flds[4:]] == ["tuple[str, ...]", "int | None", "bool | None"]
-    for f in flds[4:]:
+    assert [str(f.type) for f in flds[4:7]] == ["tuple[str, ...]", "int | None", "bool | None"]
+    for f in flds[4:7]:
         assert f.default is M and f.default_factory is M
         assert f.kw_only
     assert not any(f.kw_only for f in flds[:4])

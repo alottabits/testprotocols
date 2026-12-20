@@ -349,6 +349,12 @@ class RedundancyGroup:
     value per value, naming ``None`` as the way to ask for the default: a written value always
     reads back as written. A family with no preemption setting refuses a value per value.
 
+    *enabled* is the group's own switch as configured: ``False`` means the device holds the group
+    switched off by its own setting; ``True`` otherwise, also on a family whose group has no such
+    setting. It is not the group's state in the redundancy protocol
+    (``GatewayRedundancy.get_group_status``). A family without the switch refuses ``False`` per
+    value. It is not part of the key.
+
     A family whose cited pages do not show a new field's form (a further virtual address, a
     priority, a preemption setting): no released read newly raises for it, save in the one case
     below, and it does not report ``None`` or ``()`` for a value it does not read. Its driver
@@ -370,6 +376,7 @@ class RedundancyGroup:
     secondary_virtual_ips: tuple[str, ...] = field(kw_only=True)  # further addresses; () = none
     priority: int | None = field(kw_only=True)  # configured number, family's scale; None = none
     preempt: bool | None = field(kw_only=True)  # configured preemption; None = none configured
+    enabled: bool = field(default=True, kw_only=True)  # the group's own switch; False = held off
 
 
 class RedundancyState(StrEnum):
@@ -379,11 +386,15 @@ class RedundancyState(StrEnum):
     ``UNKNOWN``: the driver cannot tell which state applies: the device printed a word the
     driver's mapping does not hold, or says it cannot tell (``docs/archetypes/README.md``,
     "Unrecognised word").
+
+    ``INIT``: the device reports this member neither active nor standby, starting or not taking
+    part, and says nothing of why. It is filled from the device's status report only, never from
+    a setting; the group's own administrative state is ``RedundancyGroup.enabled``.
     """
 
     ACTIVE = "active"  # this member answers for the virtual address
     STANDBY = "standby"  # it backs the active member up
-    INIT = "init"  # any state before active or standby (starting, interface down)
+    INIT = "init"  # neither active nor standby, as the device reports it
     UNKNOWN = "unknown"
 
 

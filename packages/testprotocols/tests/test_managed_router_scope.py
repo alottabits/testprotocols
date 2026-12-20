@@ -685,8 +685,7 @@ def test_p8_group_status() -> None:
         "``None`` where the family does not print it",
         "The priority and preemption in use are not read",
         "No member forces a failover",
-        "``set_group`` with the roles changed",
-        "the group's interface set administratively down",
+        "which of them makes a family's device fail over is that family's behaviour",
     ):
         assert phrase in doc, phrase
     status_doc = _doc(RedundancyGroupStatus)
