@@ -162,6 +162,14 @@ class InterfaceDhcpConfig:
     ``DhcpMode.RELAY`` with an empty list is a caller error, ``ValueError`` before any
     write (``docs/archetypes/README.md``, "Caller error").
 
+    ``enabled`` is the administrative state of the server or relay *mode* names. ``False``
+    means the device holds it in its configuration switched off, with the settings the record
+    reports; ``True`` otherwise, also on a family whose server or relay has no such switch.
+    ``DhcpMode.DISABLED`` means the interface holds no server or relay, and reads
+    ``enabled=True``; ``DISABLED`` with ``enabled=False`` is invalid input, ``ValueError``
+    before any I/O. A family that cannot switch a server or relay off refuses ``False`` per
+    value.
+
     Deprecated: a server-mode config without *network* and *gateway*, the pool derived from
     the interface's address; the two fields become required in server mode. Removal not
     before the first release 6 months after the release that deprecates it.
@@ -179,6 +187,7 @@ class InterfaceDhcpConfig:
     pool_end: str | None = None
     network: str | None = None
     gateway: str | None = None
+    enabled: bool = field(default=True, kw_only=True)  # the server's or relay's own state
 
 
 @dataclass

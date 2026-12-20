@@ -809,7 +809,6 @@ def test_p6_docstrings() -> None:
         "removes the interface's server and relay configuration, its reported reserved "
         "ranges included",
         "The driver adds no range of its own",
-        "naming ``set_dhcp_service_enabled``",
         "then each global excluded range inside the pool's subnet",
     ):
         assert phrase in write, phrase
@@ -818,9 +817,10 @@ def test_p6_docstrings() -> None:
         " while the pool holds a setting no read reports or state the read cannot state" in write
     )
     assert "wherever the family keeps it" in _doc(InterfaceDhcpConfig)
-    assert "refused per value while the device holds any, naming what is held" in _doc(
+    assert "refused per value while the device holds any, naming what is held" not in _doc(
         InterfaceDhcp.set_dhcp_service_enabled
     )
+    assert "naming ``set_dhcp_service_enabled``" not in write
     dhcp_read = _doc(InterfaceDhcp.get_dhcp_service_enabled)
     assert "``None`` where the family has no such switch" in dhcp_read
     assert "never raises for want of a switch" not in dhcp_read

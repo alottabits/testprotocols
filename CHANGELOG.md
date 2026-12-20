@@ -1407,23 +1407,25 @@ their tags and PR history.
   pages establish that it has no such switch; where the cited pages neither show the switch nor
   establish its absence, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
-  family has none; a write of `False` is refused per value while the device holds any DHCP
-  configuration where the switch-off form deletes it, naming what is held). Migration: implement
+  family has none; the member writes the switch only, and `get_dhcp_service_enabled` reads the
+  switch only). Migration: implement
   them, or stub the read as returning `None` and the write as
   `raise NotSupportedError("DHCP service switch")` where the family's cited pages establish that
   it has no switch, and both members as `raise NotSupportedError("DHCP service switch")` where
   they neither show the switch nor establish its absence. A released driver without them no longer
   passes `isinstance`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
-- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
-  longer switches the device-wide DHCP service on: while it is off, a server or relay write is
-  refused per value, naming `set_dhcp_service_enabled`; the driver adds no range of its own (the
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #130.
+- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — the write
+  sends the server's or relay's own setting and nothing else: it does not switch the device-wide
+  DHCP service on, and is not refused while that service is off; a server or relay held switched
+  off reads with its mode, its settings and `enabled=False`, and `enabled` on a write switches it
+  off or on and keeps its settings; the driver adds no range of its own (the
   gateway excluded on pool creation goes) and reports every held range that excludes addresses
   of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
   to remove the interface's server and relay configuration, its reported reserved ranges
   included (on a family that keeps a reported range as a global excluded range, in the steps the
   docstring names). Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #130.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
   where the device holds no process (on a family whose process is an object that always exists
@@ -2349,6 +2351,16 @@ their tags and PR history.
   value; a request with `use_default_route=False` and `default_route_enabled=False` is
   `ValueError`. A released positional construction stays valid. Migration: none.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
+  `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
+  keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
+  on `InterfaceDhcpConfig`: the VLAN's own administrative state (`False` the device holds the
+  VLAN switched off by a setting of the VLAN itself); and the administrative state of the DHCP
+  server or relay the mode names (`False` the device holds it switched off, with the settings
+  the record reports). `DhcpMode.DISABLED` keeps one meaning (no server or relay held), reads
+  `enabled=True`, and `DISABLED` with `enabled=False` is `ValueError` before any I/O. A released
+  positional construction stays valid. Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
   where the device holds no overlay participation and never `VpnRole.DISABLED`;
@@ -2358,6 +2370,14 @@ their tags and PR history.
 
 #### Changed
 
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.list_vlans`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.get_interface_dhcp` — `list_vlans` reports a VLAN
+  held switched off, with `VlanConfig.enabled` `False`, and leaves none out for its state;
+  `get_interface_dhcp` reports a server or relay held switched off with its mode, its settings
+  and `enabled=False`, and `DhcpMode.DISABLED` only for an interface that holds none. A driver
+  that read such an object as `DISABLED` or as on, or left it out, states it. Text only; the
+  signatures are unchanged. Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #130.
 - **behaviour** driver-facing rules, "Own state" and "Kinds of state" — `docs/archetypes/README.md`,
   "Driver-facing rules" (now seventeen rules), gains two rules and amends four. "Own state": every
   object a capability manages has its own state, read and written through its own member; a read
@@ -3394,6 +3414,13 @@ their tags and PR history.
 
 #### Consumer action
 
+- **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled`,
+  `testprotocols.models.sdwan_appliance:VlanConfig.dhcp_enabled` — read `enabled`
+  (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface
+  that holds no server or relay, `enabled=False` one held switched off; a test that rebuilds the
+  record passes `enabled` through (`dataclasses.replace`), since a record built without it
+  states "on".
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P14; PR #130.
 - **model and protocol member** `testprotocols.models:StaticRoute`,
   `testprotocols.static_routes:StaticRoutes.remove_static_route` — build a `StaticRoute` by
   keyword, naming `gateway` and `interface` (`None` included); read `gateway` where `next_hop`
@@ -3649,10 +3676,10 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
   `get_dhcp_service_enabled`, `set_dhcp_service_enabled` — on a family that has a DHCP service
-  switch, read `get_dhcp_service_enabled` and switch it on with
-  `set_dhcp_service_enabled(True)` before a server or relay write, which no longer does it; list
-  the gateway as a reserved range where the pool should not lease it.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+  switch, switch it on with `set_dhcp_service_enabled(True)` before a server or relay write,
+  which neither does it nor refuses over it; list the gateway as a reserved range where the pool
+  should not lease it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #130.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   a reader handles `None` (no process held), which no longer reads as a disabled record; remove
   a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now

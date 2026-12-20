@@ -483,3 +483,117 @@ def test_p4_role_disabled_is_in_the_register() -> None:
         and "| parameter | next release | next release + 6 months |" in line
         for line in register.splitlines()
     )
+
+
+# --- P5, P14: a VLAN's own state; a DHCP server or relay held switched off ---
+
+
+def test_p5_p14_fields() -> None:
+    from testprotocols.models.sdwan_appliance import DhcpMode, VlanConfig
+    from testprotocols.models.switch_routing import InterfaceDhcpConfig
+
+    assert _fields(VlanConfig)[-3:] == [
+        ("interface", "str | None", None),
+        ("enabled", "bool", True),
+        ("dhcp_enabled", "bool", True),
+    ]
+    assert _fields(InterfaceDhcpConfig)[-1] == ("enabled", "bool", True)
+    for cls, names in (
+        (VlanConfig, ("enabled", "dhcp_enabled")),
+        (InterfaceDhcpConfig, ("enabled",)),
+    ):
+        by_name = {f.name: f for f in dataclasses.fields(cls)}
+        for name in names:
+            assert by_name[name].kw_only is True, (cls, name)
+    released = VlanConfig(10, "lan", "10.0.0.0/24", "10.0.0.1", DhcpMode.SERVER)
+    assert released.enabled is True and released.dhcp_enabled is True
+    positional = InterfaceDhcpConfig("Vlan10", DhcpMode.SERVER)
+    assert positional.enabled is True
+
+
+def test_p5_sentences() -> None:
+    from testprotocols.appliance_vlans import ApplianceVlans
+    from testprotocols.models.sdwan_appliance import VlanConfig
+
+    vlan = _doc(VlanConfig)
+    assert (
+        "``enabled`` is the VLAN's own administrative state. ``False`` means the device holds the"
+        " VLAN in its configuration switched off by a setting of the VLAN itself; ``True``"
+        " otherwise, also on a family with no such setting. It is not whether the segment is up."
+        " A family without the setting refuses ``False`` per value." in vlan
+    )
+    assert vlan.index("``interface`` is the parent interface") < vlan.index(
+        "``enabled`` is the VLAN's own"
+    )
+    assert (
+        "A VLAN held switched off is reported, with ``VlanConfig.enabled`` ``False``; no VLAN is"
+        " left out for its state." in _doc(ApplianceVlans.list_vlans)
+    )
+
+
+def test_p14_sentences() -> None:
+    from testprotocols.interface_dhcp import InterfaceDhcp
+    from testprotocols.models.sdwan_appliance import DhcpMode, VlanConfig
+    from testprotocols.models.switch_routing import InterfaceDhcpConfig
+
+    record = _doc(InterfaceDhcpConfig)
+    assert (
+        "``enabled`` is the administrative state of the server or relay *mode* names. ``False``"
+        " means the device holds it in its configuration switched off, with the settings the"
+        " record reports; ``True`` otherwise, also on a family whose server or relay has no such"
+        " switch. ``DhcpMode.DISABLED`` means the interface holds no server or relay, and reads"
+        " ``enabled=True``; ``DISABLED`` with ``enabled=False`` is invalid input,"
+        " ``ValueError`` before any I/O. A family that cannot switch a server or relay off"
+        " refuses ``False`` per value." in record
+    )
+    assert record.index("In relay mode") < record.index("``enabled`` is the administrative")
+    assert (
+        "``dhcp_enabled`` is the administrative state of the DHCP server or relay *dhcp_mode*"
+        " names, as ``InterfaceDhcpConfig.enabled`` states it for an interface; it is not the"
+        " VLAN's own state." in _doc(VlanConfig)
+    )
+    mode = _doc(DhcpMode)
+    assert mode.startswith(
+        "How a VLAN or an interface handles DHCP: the kind of DHCP object it holds. ``SERVER``"
+        " and ``RELAY`` name a held server or relay, switched on or off"
+        " (``InterfaceDhcpConfig.enabled``, ``VlanConfig.dhcp_enabled``). ``DISABLED``: it holds"
+        " neither; on a write, the held server and relay are removed."
+    )
+    assert "How the appliance handles DHCP on a VLAN." not in mode
+    write = _doc(InterfaceDhcp.set_interface_dhcp)
+    assert (
+        "A server or relay held switched off reads with its mode, its settings and"
+        " ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write switches it off or"
+        " on and keeps its settings." in write
+    )
+    assert "is refused per value, naming ``set_dhcp_service_enabled``" not in write
+    assert "The driver does not switch the device-wide DHCP service on" not in write
+    assert (
+        "On a family with a DHCP switch per routing instance, a write for an interface in a"
+        " routing instance other than the one the switch members read is refused per value,"
+        " naming the instance." in write
+    )
+    assert _doc(InterfaceDhcp.set_dhcp_service_enabled) == " ".join(
+        (
+            "Write the device-wide DHCP service switch. Raises ``NotSupportedError`` where the"
+            " family has no such switch, and, on a family whose cited pages show no read of it,"
+            " for both members (a fourth case beside the three ``get_dhcp_service_enabled``"
+            " states: the switch shown, its read not). The switch-off form is sent only where the"
+            " family's cited pages show it; until then a write of ``False`` is refused per value"
+            " on that family. The member writes the switch only. A write rejected at any step"
+            " raises naming the step; the driver puts nothing back. The state is then the as-found"
+            " switch where the family commits atomically, otherwise the steps applied before the"
+            " rejection."
+        ).split()
+    )
+    flat = _doc(InterfaceDhcp.set_dhcp_service_enabled)
+    for removed in (
+        "Switching it off while interfaces hold a configuration is allowed: both are readable.",
+        "On a family whose switch-off form also deletes",
+        "does not switch the service on: while it is off",
+    ):
+        assert removed not in flat, removed
+    first_paragraph = (inspect.getdoc(InterfaceDhcp.get_dhcp_service_enabled) or "").split("\n\n")[
+        0
+    ]
+    assert " ".join(first_paragraph.split()).endswith("It reads the switch only.")

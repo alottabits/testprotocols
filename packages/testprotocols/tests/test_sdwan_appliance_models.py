@@ -215,9 +215,10 @@ def test_vlan_config_relay_targets_and_interface() -> None:
     assert relayed.relay_targets == ["192.0.2.10", "192.0.2.11"]
     assert relayed.interface == "lan2"
     names = [f.name for f in fields(VlanConfig)]
-    # the two new fields follow every released field, so released positional calls hold
-    assert names[-2:] == ["relay_targets", "interface"]
-    assert names[:-2] == [
+    # the two new fields follow every released field, so released positional calls hold; the two
+    # keyword-only state fields come after them (own state per object, P5, P14)
+    assert names[-4:] == ["relay_targets", "interface", "enabled", "dhcp_enabled"]
+    assert names[:-4] == [
         "vlan_id",
         "name",
         "subnet",

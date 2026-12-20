@@ -49,6 +49,9 @@ class InterfaceDhcp(Protocol):
 
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
         reserved ranges included, and is what the read reports for an interface that holds none.
+        A server or relay held switched off reads with its mode, its settings and
+        ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write switches it off or on
+        and keeps its settings.
         The pool's removal is refused per value, nothing sent, naming the pool and the setting,
         while the pool holds a setting no read reports or state the read cannot state; there is
         no way out through the contract (``docs/archetypes/README.md``, "A device can hold such
@@ -63,11 +66,9 @@ class InterfaceDhcp(Protocol):
         gateway address unless it is excluded states that in a ``lossy:`` line, and a test lists
         the range.
 
-        The driver does not switch the device-wide DHCP service on: a server or relay write while
-        ``get_dhcp_service_enabled`` reports it off is refused per value, naming
-        ``set_dhcp_service_enabled``. On a family with a DHCP switch per routing instance, a write
-        for an interface in a routing instance other than the one the switch members read is
-        refused per value, naming the instance.
+        On a family with a DHCP switch per routing instance, a write for an interface in a routing
+        instance other than the one the switch members read is refused per value, naming the
+        instance.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found DHCP config of ``config.interface`` (absent if it was absent) where the
@@ -87,7 +88,7 @@ class InterfaceDhcp(Protocol):
         ...
 
     def get_dhcp_service_enabled(self) -> bool | None:
-        """Return whether the family's device-wide DHCP service is on.
+        """Return whether the family's device-wide DHCP service is on. It reads the switch only.
 
         ``True``, ``False``, or ``None`` where the family has no such switch. Three cases: where
         the family holds the switch, the read returns its state; where the family's cited pages
@@ -102,14 +103,9 @@ class InterfaceDhcp(Protocol):
 
         Raises ``NotSupportedError`` where the family has no such switch, and, on a family whose
         cited pages show no read of it, for both members (a fourth case beside the three
-        ``get_dhcp_service_enabled`` states: the switch shown, its read not). Switching it off
-        while interfaces hold a configuration is allowed: both are readable. The switch-off form
+        ``get_dhcp_service_enabled`` states: the switch shown, its read not). The switch-off form
         is sent only where the family's cited pages show it; until then a write of ``False`` is
-        refused per value on that family. On a family whose switch-off form also deletes the
-        device's DHCP configuration, a write of ``False`` is refused per value while the device
-        holds any, naming what is held; ``set_interface_dhcp`` with ``DhcpMode.DISABLED`` removes
-        the per-interface part. ``set_interface_dhcp`` does not switch the service on: while it
-        is off, a server or relay write is refused per value, naming this member.
+        refused per value on that family. The member writes the switch only.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found switch where the family commits atomically, otherwise the

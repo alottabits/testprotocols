@@ -966,7 +966,12 @@ class SecurityEvent:
 
 
 class DhcpMode(StrEnum):
-    """How the appliance handles DHCP on a VLAN."""
+    """How a VLAN or an interface handles DHCP: the kind of DHCP object it holds.
+
+    ``SERVER`` and ``RELAY`` name a held server or relay, switched on or off
+    (``InterfaceDhcpConfig.enabled``, ``VlanConfig.dhcp_enabled``). ``DISABLED``: it holds
+    neither; on a write, the held server and relay are removed.
+    """
 
     SERVER = "server"
     RELAY = "relay"
@@ -1061,6 +1066,15 @@ class VlanConfig:
     "Per-value refusal"). On a read, it is the name of the interface the plane binds, the
     default one included, and ``None`` only where the plane binds none: a VLAN written with
     ``interface=None`` reads back with the default interface's name.
+
+    ``enabled`` is the VLAN's own administrative state. ``False`` means the device holds the
+    VLAN in its configuration switched off by a setting of the VLAN itself; ``True`` otherwise,
+    also on a family with no such setting. It is not whether the segment is up. A family
+    without the setting refuses ``False`` per value.
+
+    ``dhcp_enabled`` is the administrative state of the DHCP server or relay *dhcp_mode*
+    names, as ``InterfaceDhcpConfig.enabled`` states it for an interface; it is not the VLAN's
+    own state.
     """
 
     vlan_id: int
@@ -1075,6 +1089,8 @@ class VlanConfig:
     reserved_ranges: list[ReservedRange] = field(default_factory=list[ReservedRange])
     relay_targets: list[str] = field(default_factory=list[str])
     interface: str | None = None
+    enabled: bool = field(default=True, kw_only=True)  # the VLAN's own state; False = held off
+    dhcp_enabled: bool = field(default=True, kw_only=True)  # the DHCP server's or relay's own state
 
 
 @dataclass
