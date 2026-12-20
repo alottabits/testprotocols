@@ -2406,10 +2406,10 @@ their tags and PR history.
   keyword-only, last: the group's own switch as configured (`False` the device holds the group
   switched off by its own setting, `True` otherwise, also on a family whose group has no such
   setting); it is not the group's state in the redundancy protocol and not part of the key
-  `(interface, group_id)`. `set_group` writes it; a family without the switch refuses `False`
-  per value. `list_groups` lists a group held switched off, with `enabled=False`. A released
-  construction stays valid. Migration: a driver whose family has no switch reads `True` and
-  refuses `False` per value.
+  `(interface, group_id)`. `set_group` writes it; a family without the switch refuses `False` per
+  value. `list_groups` lists a group held switched off, with `enabled=False`. Every construction of
+  the record names the three keyword-only fields of this release; `enabled` defaults to `True`.
+  Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
