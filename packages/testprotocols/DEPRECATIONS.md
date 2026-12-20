@@ -187,8 +187,8 @@ The design records behind the current rows are in
 | `testprotocols.threat_prevention:ThreatPrevention.set_malware(mode)` with `ENABLED` in its released meaning | as `MalwareConfig.mode` | parameter | next release | next release + 6 months |
 | `testprotocols.content_filtering:ContentFiltering.set_url_rules` | `set_url_patterns` | member | next release | next release + 6 months |
 | `testprotocols.content_filtering:ContentFiltering.read_url_rules` | `get_url_patterns` | member | next release | next release + 6 months |
-| `testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED` | `LinkState.DOWN`, or the printed link, with `PortStatusEntry.admin_enabled` `False`; a test of `link_state is LinkState.DISABLED` tests `admin_enabled is False` | field | next release | next release + 6 months |
-| `testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED` | `PoeStatus.OFF` with `PoePortStatus.admin_enabled` `False`; a test of `status is PoeStatus.DISABLED` tests `admin_enabled is False` | field | next release | next release + 6 months |
+| `testprotocols.models.switch:PortStatusEntry.link_state`: `LinkState.DISABLED` | `LinkState.DOWN`, or the printed link, with `PortStatusEntry.admin_enabled` `False`; a test of `link_state is LinkState.DISABLED` tests `admin_enabled is False` | field | next release | next release + 6 months |
+| `testprotocols.models.switch:PoePortStatus.status`: `PoeStatus.DISABLED` | `PoeStatus.OFF` with `PoePortStatus.admin_enabled` `False`; a test of `status is PoeStatus.DISABLED` tests `admin_enabled is False` | field | next release | next release + 6 months |
 | `testprotocols.models:PortAdminState` | none (no successor): an administrative state is a `bool` (`SwitchPort.enabled`, `PortStatusEntry.admin_enabled`) | class | next release | next release + 6 months |
 
 **testoperations**

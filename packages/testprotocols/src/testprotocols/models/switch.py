@@ -99,7 +99,7 @@ class PoeStatus(StrEnum):
     """
 
     DELIVERING = "delivering"
-    DISABLED = "disabled"
+    DISABLED = "disabled"  # deprecated: OFF with admin_enabled=False
     FAULT = "fault"
     SEARCHING = "searching"
     OFF = "off"

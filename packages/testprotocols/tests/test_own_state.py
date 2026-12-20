@@ -1596,10 +1596,13 @@ def test_p16_deprecations() -> None:
     register = (_ROOT / "packages/testprotocols/DEPRECATIONS.md").read_text().splitlines()
     for item, replacement_start in (
         (
-            "`testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED`",
+            "`testprotocols.models.switch:PortStatusEntry.link_state`: `LinkState.DISABLED`",
             "`LinkState.DOWN`",
         ),
-        ("`testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED`", "`PoeStatus.OFF`"),
+        (
+            "`testprotocols.models.switch:PoePortStatus.status`: `PoeStatus.DISABLED`",
+            "`PoeStatus.OFF`",
+        ),
         ("`testprotocols.models:PortAdminState`", "none (no successor)"),
     ):
         rows = [line for line in register if item in line]
@@ -1608,8 +1611,9 @@ def test_p16_deprecations() -> None:
         assert rows[0].endswith("| next release | next release + 6 months |"), item
     changelog = _flat("CHANGELOG.md")
     for subject in (
-        "`testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated.",
-        "`testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated.",
+        "`testprotocols.models.switch:PortStatusEntry.link_state`: `LinkState.DISABLED`"
+        " — deprecated.",
+        "`testprotocols.models.switch:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated.",
         "`testprotocols.models:PortAdminState` — deprecated.",
     ):
         assert subject in changelog, subject
@@ -1670,6 +1674,18 @@ def test_p17_appliance_does_not_compose_wan_admin_yet() -> None:
     # D4: the two fields are promoted; the appliance write waits for a page citation on a second
     # appliance family (GAPS.md), so the archetype does not compose wan_admin in this release.
     assert "wan_admin" not in protocol_attrs(SdwanApplianceDevice)
+
+
+def test_p17_staging_is_stated() -> None:
+    import testprotocols.wan_link_admin as wan_link_admin
+    from testprotocols.devices.sdwan import SdwanApplianceDevice
+
+    sentence = (
+        "The archetype itself does not compose the member yet: it is staged in a family's own"
+        " plugin until a second family's documentation shows the switch."
+    )
+    for text in (_doc(SdwanApplianceDevice), _doc(wan_link_admin)):
+        assert sentence in " ".join(text.split())
 
 
 # --- P18: Wi-Fi and CPE gateway switches ---

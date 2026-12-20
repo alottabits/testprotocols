@@ -1655,7 +1655,7 @@ their tags and PR history.
   reads fill it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **device archetype** `testprotocols.devices.cpe_gateway:CpeGatewayDevice` — the CPE gateway
-  (registered `cpe_gateway`): twenty-seven capability members, nine of them new, over any
+  (registered `cpe_gateway`): twenty-seven capability members, eight of them new, over any
   gateway's management plane (`port_link` composes `PortLink`, for a port's administrative
   state); supersedes `CpeDevice` (`linux_cpe`), which stays registered for
   its deprecation period. Design `docs/architecture/cpe-gateway-protocol-design.md` M1;
@@ -3639,7 +3639,7 @@ their tags and PR history.
   participation switched off. During the period `get_vpn_config()` keeps the 0.13.0 reading of
   `role` and a write of `role=DISABLED` keeps the family's 0.13.0 request. Earliest removal:
   the first release 6 months after the release that deprecates it.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form="legacy")` as
   the default — deprecated. Replacement: `form="current"`; the default flips at the end of the
@@ -3647,9 +3647,9 @@ their tags and PR history.
   type checker reports every call that resolves to the legacy overload (`category=None`;
   nothing warns at run time). Earliest removal: the first release 6 months after the release
   that deprecates it.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
-- **field** `testprotocols.models:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated. Replacement:
+- **field** `testprotocols.models.switch:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated. Replacement:
   `LinkState.DOWN`, or the printed link where the family prints both, with
   `PortStatusEntry.admin_enabled` `False`; a test of `link_state is LinkState.DISABLED` tests
   `admin_enabled is False`. During the period a driver may still report `DISABLED` with its
@@ -3657,7 +3657,7 @@ their tags and PR history.
   it. Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
-- **field** `testprotocols.models:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated. Replacement:
+- **field** `testprotocols.models.switch:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated. Replacement:
   `PoeStatus.OFF` with `PoePortStatus.admin_enabled` `False`; a test of
   `status is PoeStatus.DISABLED` tests `admin_enabled is False`. During the period a driver may
   still report `DISABLED` with its released reading (PoE switched off). Earliest removal: the
