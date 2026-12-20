@@ -560,7 +560,11 @@ def test_p6_members() -> None:
     ]
     hub = _doc(VpnHub)
     assert "``name`` is the name ``VpnPeerStatus.name`` reports for the same site" in hub
-    assert _fields(VpnHub) == [("name", "str", M), ("use_default_route", "bool", False)]
+    assert _fields(VpnHub) == [
+        ("name", "str", M),
+        ("use_default_route", "bool", False),
+        ("default_route_enabled", "bool", True),  # own state per object, P4
+    ]
 
 
 # --- P11: overlay metrics per session; the per-uplink read deprecated ---
@@ -1479,8 +1483,8 @@ def test_addendum_p3_set_vpn_config_subnet_sentences() -> None:
         " ``RoutedInterfaces``, ``StaticRoutes``).",
         "on a router that is every such prefix ``RoutedInterfaces`` and ``StaticRoutes`` report,"
         " never a subset the driver picks, so the set is the same on every driver of the family",
-        "A static route the device holds switched off (``StaticRoute.enabled`` is ``False``) is"
-        " not such a prefix: the device does not route it.",
+        "A source's own state plays no part: a static route or an interface switched off is a"
+        " source like any other.",  # own state per object, P4: the unreleased sentence is replaced
         'An omitted subnet is refused per value (proposal question 12, "Omission"), and so is'
         " a requested subnet the read does not report (``NotSupportedError``, naming the"
         " subnet), before any write. To stop advertising a subnet, list it with"

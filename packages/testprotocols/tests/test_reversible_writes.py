@@ -1258,12 +1258,11 @@ def test_p9_p12_signatures_unchanged() -> None:
     from testprotocols.traffic_shaping import TrafficShaping
 
     # the signatures at main (90ad7bb), pinned as text
+    # own state per object, P4: the overlay pair's signatures moved (test_own_state.py)
     assert str(inspect.signature(SiteToSiteVpn.set_vpn_config)) == (
-        "(self, config: 'SiteToSiteVpnConfig') -> 'None'"
+        "(self, config: 'SiteToSiteVpnConfig | None') -> 'None'"
     )
-    assert str(inspect.signature(SiteToSiteVpn.get_vpn_config)) == (
-        "(self) -> 'SiteToSiteVpnConfig'"
-    )
+    assert list(inspect.signature(SiteToSiteVpn.get_vpn_config).parameters) == ["self", "form"]
     assert str(inspect.signature(TrafficShaping.set_uplink_bandwidth)) == (
         "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int') -> 'None'"
     )
@@ -1272,6 +1271,7 @@ def test_p9_p12_signatures_unchanged() -> None:
     )
     assert _fields(SiteToSiteVpnConfig) == [
         ("role", "VpnRole", M),
+        ("enabled", "bool", True),  # own state per object, P4
         ("hubs", "list[VpnHub]", M),
         ("subnets", "list[VpnSubnet]", M),
     ]

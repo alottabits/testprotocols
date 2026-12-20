@@ -274,3 +274,212 @@ def test_p3_sentences() -> None:
     assert "and so of its interfaces" not in enable
     assert "both are readable" not in enable
     assert "Switching a service off while its interfaces are enabled" not in enable
+
+
+# --- P4: SiteToSiteVpn, the overlay's own state ---
+
+
+def test_p4_records() -> None:
+    from testprotocols.models.sdwan_appliance import (
+        SiteToSiteVpnConfig,
+        VpnHub,
+        VpnRole,
+        VpnSubnet,
+    )
+
+    assert _fields(VpnHub) == [
+        ("name", "str", M),
+        ("use_default_route", "bool", False),
+        ("default_route_enabled", "bool", True),
+    ]
+    assert dataclasses.fields(VpnHub)[2].kw_only is True
+    assert _fields(SiteToSiteVpnConfig) == [
+        ("role", "VpnRole", M),
+        ("enabled", "bool", True),
+        ("hubs", "list[VpnHub]", M),
+        ("subnets", "list[VpnSubnet]", M),
+    ]
+    assert [f.kw_only for f in dataclasses.fields(SiteToSiteVpnConfig)] == [
+        False,
+        True,
+        False,
+        False,
+    ]
+    assert [(m.name, m.value) for m in VpnRole] == [
+        ("DISABLED", "disabled"),
+        ("HUB", "hub"),
+        ("SPOKE", "spoke"),
+    ]
+    # the released positional constructions stay valid
+    config = SiteToSiteVpnConfig(VpnRole.HUB, [], [])
+    assert config.enabled is True
+    assert VpnHub("h", True).default_route_enabled is True
+    assert VpnSubnet("192.0.2.0/24").advertise is True
+
+
+def test_p4_get_vpn_config_overloads() -> None:
+    import ast
+    import typing
+
+    import testprotocols.site_to_site_vpn as module
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    read = inspect.signature(SiteToSiteVpn.get_vpn_config)
+    assert list(read.parameters) == ["self", "form"]
+    assert read.parameters["form"].default == "legacy"
+    assert read.parameters["form"].annotation == "Literal['legacy', 'current']"
+    assert read.return_annotation == "SiteToSiteVpnConfig | None"
+    legacy, current = typing.get_overloads(SiteToSiteVpn.get_vpn_config)
+    legacy_sig, current_sig = inspect.signature(legacy), inspect.signature(current)
+    assert legacy_sig.parameters["form"].annotation == "Literal['legacy']"
+    assert legacy_sig.parameters["form"].default == "legacy"
+    assert legacy_sig.return_annotation == "SiteToSiteVpnConfig"
+    assert current_sig.parameters["form"].annotation == "Literal['current']"
+    assert current_sig.parameters["form"].default is inspect.Parameter.empty
+    assert current_sig.return_annotation == "SiteToSiteVpnConfig | None"
+    tree = ast.parse(Path(module.__file__).read_text("utf-8"))
+    (cls,) = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SiteToSiteVpn"]
+    defs = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "get_vpn_config"]
+    assert len(defs) == 3  # two overloads and the declaration that carries the docstring
+    marked, plain, declared = defs
+    assert [ast.unparse(d) for d in marked.decorator_list] == [
+        "overload",
+        "deprecated(\"pass form='current': the default becomes 'current' at the end of the"
+        ' period", category=None)',
+    ]
+    assert [ast.unparse(d) for d in plain.decorator_list] == ["overload"]
+    assert declared.decorator_list == []
+
+
+def test_p4_set_vpn_config_accepts_none() -> None:
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    sig = inspect.signature(SiteToSiteVpn.set_vpn_config)
+    assert list(sig.parameters) == ["self", "config"]
+    assert sig.parameters["config"].annotation == "SiteToSiteVpnConfig | None"
+    assert sig.return_annotation == "None"
+
+
+def test_p4_sentences() -> None:
+    from testprotocols.models.sdwan_appliance import (
+        SiteToSiteVpnConfig,
+        VpnHub,
+        VpnPeerStatus,
+        VpnRole,
+        VpnSubnet,
+    )
+    from testprotocols.site_to_site_vpn import SiteToSiteVpn
+
+    role = _doc(VpnRole)
+    assert (
+        "Deprecated: ``DISABLED``. A device with no overlay participation is read as ``None`` by"
+        ' ``SiteToSiteVpn.get_vpn_config(form="current")``; a participation switched off is'
+        " ``SiteToSiteVpnConfig.enabled`` ``False`` with its role. Removal not before the first"
+        " release 6 months after the release that deprecates it." in role
+    )
+    record = _doc(SiteToSiteVpnConfig)
+    assert (
+        "``enabled`` is the overlay participation's own administrative state. ``False`` means the"
+        " device holds the participation switched off by a setting of its own; ``True``"
+        " otherwise, also on a family with no such setting. The role and the hubs are reported"
+        " whatever ``enabled`` holds. Where the family switches the overlay off on its tunnel"
+        " interface, the setting is that interface's and is written only here"
+        " (``RoutedInterfaces`` reports it on the tunnel's record); where the overlay rides"
+        " several tunnel interfaces held in different states, the read fails with the"
+        " no-acknowledgement error, naming them. A family without the setting refuses ``False``"
+        " per value." in record
+    )
+    assert record.index("``subnets`` lists the local subnets") < record.index(
+        "``enabled`` is the overlay participation's own"
+    )
+    write = _doc(SiteToSiteVpn.set_vpn_config)
+    assert (
+        "The participation's own administrative state is ``config.enabled``; on a family that"
+        " switches the overlay off on its tunnel interface it is that interface's setting, which"
+        " ``RoutedInterfaces.set_interface`` does not write." in write
+    )
+    assert "The administrative state of the overlay's tunnel is this write's" not in write
+    assert "refuses an ``enabled`` that differs from it" not in write
+    assert "A static route the device holds switched off" not in write
+    assert "is not such a prefix: the device does not route it" not in write
+    assert (
+        "never a subset the driver picks, so the set is the same on every driver of the family."
+        " A source's own state plays no part: a static route or an interface switched off is a"
+        " source like any other." in write
+    )
+    assert (
+        "``None`` removes the overlay participation (``get_vpn_config``, the current form); a"
+        " family on which a device always holds a role refuses it per value." in write
+    )
+    assert (
+        "In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's"
+        " docstring states with its source: on a family that holds the overlay's switch it"
+        " switches the participation off and keeps its role and hub entries; on the others it"
+        " removes the participation, as ``None`` does. ``enabled`` does not change what"
+        " ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family"
+        " without the switch." in write
+    )
+    read = _doc(SiteToSiteVpn.get_vpn_config)
+    for fragment in (
+        "*form* is the opt-in selector of the placement ladder's retype, declared by two overloads",
+        '``form: Literal["legacy"] = "legacy"`` returning ``SiteToSiteVpnConfig``, marked'
+        " ``deprecated(..., category=None)``",
+        '``form: Literal["current"]`` returning ``SiteToSiteVpnConfig | None``',
+        "a single legacy signature does not satisfy the protocol",
+        "no participation: legacy ``role=DISABLED``, ``enabled=True``, no hubs, no subnets;"
+        " current ``None``",
+        "a participation switched on: the held role, ``enabled=True``, the hubs and subnets,"
+        " in both forms",
+        "a participation switched off by its own setting: legacy ``role=DISABLED``,"
+        " ``enabled=False``, the held hubs and subnets; current the held role,"
+        " ``enabled=False``, the held hubs and subnets",
+        "The current form never returns ``DISABLED``",
+        "``set(get())`` in the legacy form sends nothing",
+        'A driver not yet updated returns the legacy form and refuses ``"current"`` per value'
+        " (``NotSupportedError``, naming the migration: implement the current form)",
+        'Deprecated: ``form="legacy"`` as the default; pass ``form="current"``.',
+    ):
+        assert fragment in read, fragment
+    subnet = _doc(VpnSubnet)
+    assert (
+        "``advertise`` is the subnet's advertisement setting as configured: ``True`` where the"
+        " device holds an advertisement for the subnet, ``False`` where it holds none, on every"
+        " family. It is not whether the prefix is being advertised now." in subnet
+    )
+    assert '``advertise=False`` is "not advertised" on every family' not in subnet
+    hub = _doc(VpnHub)
+    assert (
+        "``use_default_route`` is ``True`` where the device holds the entry that points the"
+        " spoke's default route into the overlay via this hub, whatever that entry's own state,"
+        " which is ``default_route_enabled``." in hub
+    )
+    assert "points the spoke's default route into the overlay via this hub." not in hub
+    assert (
+        "``default_route_enabled`` is that entry's own administrative state: ``False`` where the"
+        " device holds it switched off by its own setting, ``True`` otherwise, also on a family"
+        " whose entry has no such setting and whenever ``use_default_route`` is ``False``. A"
+        " request with ``use_default_route=False`` and ``default_route_enabled=False`` is"
+        " malformed (``ValueError``) on every family. A family whose entry cannot be switched"
+        " off refuses ``False`` per value." in hub
+    )
+    peer = _doc(VpnPeerStatus)
+    assert (
+        "``state`` is the state the device prints for this session. It is operational only: that"
+        " the overlay participation is switched off is ``SiteToSiteVpnConfig.enabled``, never a"
+        " ``state``." in peer
+    )
+
+
+def test_p4_role_disabled_is_in_the_register() -> None:
+    register = (_ROOT / "packages/testprotocols/DEPRECATIONS.md").read_text()
+    assert any(
+        "`testprotocols.models.sdwan_appliance:SiteToSiteVpnConfig.role`: `VpnRole.DISABLED`"
+        in line
+        and line.rstrip().endswith("| value | next release | next release + 6 months |")
+        for line in register.splitlines()
+    )
+    assert any(
+        '`testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form="legacy")`' in line
+        and "| parameter | next release | next release + 6 months |" in line
+        for line in register.splitlines()
+    )

@@ -1097,9 +1097,15 @@ class DhcpLease:
 
 
 class VpnRole(StrEnum):
-    """Role a device plays in the site-to-site VPN overlay."""
+    """Role a device plays in the site-to-site VPN overlay.
 
-    DISABLED = "disabled"
+    Deprecated: ``DISABLED``. A device with no overlay participation is read as ``None`` by
+    ``SiteToSiteVpn.get_vpn_config(form="current")``; a participation switched off is
+    ``SiteToSiteVpnConfig.enabled`` ``False`` with its role. Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
+
+    DISABLED = "disabled"  # deprecated: no participation is None; switched off is enabled=False
     HUB = "hub"
     SPOKE = "spoke"
 
@@ -1123,20 +1129,32 @@ class VpnHub:
 
     ``name`` is the testbed-level hub identifier; the plugin maps it to the
     vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site, on a
-    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route``
-    points the spoke's default route into the overlay via this hub.
+    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route`` is
+    ``True`` where the device holds the entry that points the spoke's default route into the
+    overlay via this hub, whatever that entry's own state, which is ``default_route_enabled``.
+
+    ``default_route_enabled`` is that entry's own administrative state: ``False`` where the
+    device holds it switched off by its own setting, ``True`` otherwise, also on a family
+    whose entry has no such setting and whenever ``use_default_route`` is ``False``. A request
+    with ``use_default_route=False`` and ``default_route_enabled=False`` is malformed
+    (``ValueError``) on every family. A family whose entry cannot be switched off refuses
+    ``False`` per value.
     """
 
     name: str
     use_default_route: bool = False
+    default_route_enabled: bool = field(default=True, kw_only=True)  # the entry's own state
 
 
 @dataclass
 class VpnSubnet:
     """A local subnet and whether it is advertised into the overlay.
 
-    ``advertise=False`` is "not advertised" on every family; a request states each subnet's
-    flag, and ``advertise=False`` is the only withdrawal (``SiteToSiteVpn.set_vpn_config``).
+    ``advertise`` is the subnet's advertisement setting as configured: ``True`` where the
+    device holds an advertisement for the subnet, ``False`` where it holds none, on every
+    family. It is not whether the prefix is being advertised now. A request states each
+    subnet's flag, and ``advertise=False`` is the only withdrawal
+    (``SiteToSiteVpn.set_vpn_config``).
 
     Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At removal
     the field is required. Removal not before the first release 6 months after the release that
@@ -1161,9 +1179,24 @@ class SiteToSiteVpnConfig:
     subnet, an omitted reported subnet and an unreported requested one being refused per value
     (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
     with ``Bgp.set_bgp_config``).
+
+    ``enabled`` is the overlay participation's own administrative state. ``False`` means the
+    device holds the participation switched off by a setting of its own; ``True`` otherwise,
+    also on a family with no such setting. The role and the hubs are reported whatever
+    ``enabled`` holds. Where the family switches the overlay off on its tunnel interface, the
+    setting is that interface's and is written only here (``RoutedInterfaces`` reports it on
+    the tunnel's record); where the overlay rides several tunnel interfaces held in different
+    states, the read fails with the no-acknowledgement error, naming them. A family without
+    the setting refuses ``False`` per value.
+
+    Deprecated: ``VpnRole.DISABLED`` in *role*. During the period ``get_vpn_config()`` still
+    reads it, with its released meaning (no participation, or one switched off); a reader
+    opts into ``get_vpn_config(form="current")`` and reads ``None`` or *enabled*. Removal not
+    before the first release 6 months after the release that deprecates it.
     """
 
     role: VpnRole
+    enabled: bool = field(default=True, kw_only=True)  # the participation's own state
     hubs: list[VpnHub] = field(default_factory=list[VpnHub])
     subnets: list[VpnSubnet] = field(default_factory=list[VpnSubnet])
 
@@ -1208,7 +1241,9 @@ class VpnPeerStatus:
     for it). Where it cannot state the key (below), the read fails with the no-acknowledgement
     error, naming the peer: the device holds sessions the record cannot tell apart, which is
     neither a caller error nor a per-value refusal ("Ambiguous object"). ``state`` is the
-    state the device prints for this session. ``uplink`` names the local uplink carrying the
+    state the device prints for this session. It is operational only: that the overlay
+    participation is switched off is ``SiteToSiteVpnConfig.enabled``, never a ``state``.
+    ``uplink`` names the local uplink carrying the
     session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
 

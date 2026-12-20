@@ -1560,6 +1560,16 @@ their tags and PR history.
   rule's `lan_ip` does not hold the `INSIDE` mark, naming the interfaces and
   `set_nat_interface_marks`. Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
+  `set_vpn_config` — `get_vpn_config` takes the opt-in selector *form* (`Literal["legacy",
+  "current"] = "legacy"`) and returns `SiteToSiteVpnConfig | None`, declared by two overloads,
+  the legacy one marked `deprecated(..., category=None)`; `set_vpn_config` takes
+  `SiteToSiteVpnConfig | None`. Migration: `get_vpn_config`, add *form* and both overloads, or
+  return the legacy form and refuse `"current"` per value (`NotSupportedError`, naming the
+  migration); `set_vpn_config`, implement `None` (it removes the participation the read
+  reports), or `raise NotSupportedError("no overlay participation")`. A released driver keeps
+  working through the legacy form.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 
 #### Added
 
@@ -2331,6 +2341,20 @@ their tags and PR history.
   implement a field refuses a non-default value per value (`NotSupportedError`) and keeps
   raising over an entry that holds the setting; none may ignore it.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #130.
+- **fields** `testprotocols.models:SiteToSiteVpnConfig.enabled`, `VpnHub.default_route_enabled`
+  — `enabled: bool = True`, keyword-only, placed directly after `role`: the overlay
+  participation's own administrative state; `default_route_enabled: bool = True`,
+  keyword-only, the state of the entry that points the spoke's default route into the overlay
+  via the hub. Both read `True` on a family without the setting, which refuses `False` per
+  value; a request with `use_default_route=False` and `default_route_enabled=False` is
+  `ValueError`. A released positional construction stays valid. Migration: none.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
+  opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
+  where the device holds no overlay participation and never `VpnRole.DISABLED`;
+  `form="legacy"`, the default during the period, keeps the 0.13.0 reading of `role`.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 
 #### Changed
 
@@ -2412,7 +2436,7 @@ their tags and PR history.
   of an `enabled` that differs from what the device holds is refused per value, naming
   `SiteToSiteVpn.set_vpn_config`. Text only; the signatures are unchanged.
   design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M58, M68; Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #66, #130.
+  M58, M68; Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P3, P4; PRs #66, #130.
 - **docstrings** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` and
   `set_uplink_bandwidth` — a family that marks a packet once for both a rule's limit and an
   uplink's downlink limit refuses per value a rule limit beside a held downlink limit, and the
@@ -2869,13 +2893,27 @@ their tags and PR history.
   are stated in both docstrings. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #130.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
-  subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
-  `False`) is not a local subnet, because the device does not route it. Before `enabled`
-  existed such an entry made the static-route read raise, so no read could report it; a
-  driver that now reports the entry leaves it out of `subnets`. Text only; no signature
-  changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
+  subnets on a router: a source's own state plays no part, so a static route or an interface
+  the device holds switched off is a source like any other, and its prefix is listed. Before
+  `enabled` existed such an entry made the static-route read raise, so no read could report it;
+  a driver that now reports the entry lists its prefix in `subnets`. The tunnel sentence of the
+  same docstring names the participation's own state, `config.enabled`. Text only; no
+  signature changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
   `docs/proposals/2026-12-17-static-route-base-fields.md` P2, recorded in the 2026-12-17 delta of
-  `docs/architecture/site-to-site-vpn-protocol-design.md`; PR #128.
+  `docs/architecture/site-to-site-vpn-protocol-design.md`, reversed by proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P4; PRs #128, #130.
+- **fields** `testprotocols.models:VpnHub.use_default_route`, `VpnSubnet.advertise` — read the
+  configured setting, effective at once with no deprecation period: `use_default_route` is
+  `True` where the device holds the default-route entry, whatever that entry's own state
+  (`default_route_enabled`); `advertise` is the subnet's advertisement setting as configured,
+  `True` where the device holds an advertisement for the subnet, and not whether the prefix is
+  being advertised now. Old shape: a held entry or advertisement switched off read `False`, the
+  value for "none held"; new shape: it reads `True`. Types unchanged.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **docstring** `testprotocols.models:VpnPeerStatus` — `state` is operational only: that the
+  overlay participation is switched off is `SiteToSiteVpnConfig.enabled`, never a `state`. Text
+  only; no member is added to `VpnPeerState`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 
 #### Deprecated
 
@@ -3268,6 +3306,22 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **value** `testprotocols.models.sdwan_appliance:SiteToSiteVpnConfig.role`: `VpnRole.DISABLED` — deprecated. Replacement:
+  `None` from `SiteToSiteVpn.get_vpn_config(form="current")` for a device with no overlay
+  participation, and `SiteToSiteVpnConfig.enabled` `False` with the held role for a
+  participation switched off. During the period `get_vpn_config()` keeps the 0.13.0 reading of
+  `role` and a write of `role=DISABLED` keeps the family's 0.13.0 request. Earliest removal:
+  the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form="legacy")` as
+  the default — deprecated. Replacement: `form="current"`; the default flips at the end of the
+  period, and the selector's own row is added then, for its removal after a second period. A
+  type checker reports every call that resolves to the legacy overload (`category=None`;
+  nothing warns at run time). Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #130.
 
 #### Fixed
 
@@ -3621,6 +3675,14 @@ their tags and PR history.
   interface marks, a test sets them with `set_nat_interface_marks` before its outbound, 1:1,
   one-to-many and port-forwarding rules.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
+  `set_vpn_config` — a test that reads `role is VpnRole.DISABLED` opts into `form="current"`
+  and reads `None` (no participation) or `enabled` (switched off); a test that rebuilds the
+  record passes `enabled` through (`dataclasses.replace`), since a record built without it
+  states "on"; a test that read `VpnHub.use_default_route` as "in use" reads
+  `default_route_enabled` beside it. A call with no argument or `form="legacy"` is reported by
+  the type checker until the default flips.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 
 ### testoperations
 
@@ -3764,6 +3826,20 @@ their tags and PR history.
 - **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
   raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
+- **operation** `testoperations.homing:_set_advertise` — reads `get_vpn_config(form="current")`
+  and the legacy form where a driver refuses it; reads `None` (no overlay participation) as "no
+  local subnet": a withdrawal writes nothing, an advertisement is refused (`NotSupportedError`,
+  naming the absent participation); rebuilds the record with `dataclasses.replace`, so
+  `enabled` and the hubs' `default_route_enabled` pass through. Not breaking.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **operation** `testoperations.homing:set_subnet_advertised` — as `_set_advertise`: the
+  current form with the legacy fallback, `None` read as "no local subnet", the record rebuilt
+  with `dataclasses.replace` (a converged state still performs no write). Not breaking.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
+- **operation** `testoperations.homing:verify_home` — reads `get_vpn_config(form="current")`
+  and the legacy form where a driver refuses it; a device with no overlay participation
+  (`None`) advertises no subnet, so `subnet_advertised` is `False`. Not breaking.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 
 #### Deprecated
 

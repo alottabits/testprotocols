@@ -95,6 +95,9 @@ def uses(
         vpn.get_vpn_exclusions(),  # type: ignore[deprecated]  # the legacy overload, by default
         vpn.get_vpn_exclusions(form="legacy"),  # type: ignore[deprecated]  # the legacy overload
         vpn.get_vpn_exclusions(form="current"),  # not deprecated: no ignore, so none reported
+        vpn.get_vpn_config(),  # type: ignore[deprecated]  # the legacy overload, by default
+        vpn.get_vpn_config(form="legacy"),  # type: ignore[deprecated]  # the legacy overload
+        vpn.get_vpn_config(form="current"),  # not deprecated: no ignore, so none reported
         snmp.execute_snmp_command,  # type: ignore[deprecated]  # the use under check
         shaping.get_uplink_bandwidth,  # type: ignore[deprecated]  # the use under check
         shaping.get_global_client_bandwidth,  # type: ignore[deprecated]  # the use under check
