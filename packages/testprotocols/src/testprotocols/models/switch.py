@@ -367,6 +367,14 @@ class SwitchAclRule:
     blocks, whether or not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set
     to answer, as ``RuleAction`` states the period. Removal not before the first release 6 months
     after the release that deprecates it.
+
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule with its state,
+    a rule that is off in its place; a write of a list writes each rule's state as given
+    (``AccessLists.set_acl``, and the deprecated ``SwitchAcl.set_acl``). A family whose rules
+    have no switch refuses ``False`` per value. The state is not part of the rule's key, nor of
+    its place in the order. It is not whether the rule takes effect.
     """
 
     action: RuleAction
@@ -381,6 +389,7 @@ class SwitchAclRule:
     comment: str = ""
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 @dataclass

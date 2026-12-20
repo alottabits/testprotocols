@@ -1139,13 +1139,15 @@ their tags and PR history.
   which takes such a binding away from its slot; a slot found holding a shared list is restored
   with `set_bound_list(binding, direction, family, found_name)`. A binding open to unmatched
   traffic reads as its rules followed by an allow-any rule, and writing that read back gives the
-  same read.
+  same read; only the rules that are on count for that end, and a rule held switched off keeps
+  its place and is read and written with its state (`SwitchAclRule.enabled`).
   Migration: write a list of the binding's own, or refuse; implement the two new members, or
   stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block
   of rules or policies of the binding's own, and refuse an empty `set_acl` per value where the
   slot holds a list without the mark. Design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #122, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P10; PRs #122, #124, #130.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
   `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
@@ -1774,7 +1776,13 @@ their tags and PR history.
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
   the driver's own deny-all element, an empty list removes the filter (the objects carrying the
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
-  a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. Every rule the
+  list holds is read in its place with its own state (`SwitchAclRule.enabled`), a rule that is
+  off included, and written with the state given, at its place; the driver's closing element is
+  written on, and read away only while it is on; only the rules that are on decide whether the
+  binding lets unmatched traffic through, and a rule that is off neither opens nor closes it;
+  an entry tied to a time range makes the read raise, naming it, and `set_acl` of the binding
+  is refused per value while its list holds one. The bound list
   of one slot (the binding, the direction and the address family, named by the caller) is read
   by `get_bound_list` (the device's own name of the list, whoever bound it; `None` where the
   slot holds none; it raises naming them where the slot holds more than one list) and written by
@@ -1784,7 +1792,8 @@ their tags and PR history.
   whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
   design `docs/architecture/managed-router-protocol-design.md` M6, M113;
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #66, #115, #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P10; PRs #66, #115, #124, #130.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -2411,6 +2420,17 @@ their tags and PR history.
   the record names the three keyword-only fields of this release; `enabled` defaults to `True`.
   Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PR #130.
+- **field** `testprotocols.models.switch:SwitchAclRule.enabled` — `enabled: bool = True`,
+  keyword-only, last: the rule's own administrative state as configured (`False` the device
+  holds the rule in its list switched off: it keeps its place and matches nothing; `True`
+  otherwise, also on a family whose rules have no such switch). It is not whether the rule takes
+  effect, and not part of the rule's key or of its place in the order. `AccessLists.set_acl`
+  (and the deprecated `SwitchAcl.set_acl`) writes each rule's state as given, at its place;
+  `AccessLists.get_acl` reports every rule with its state. A released construction stays
+  valid. Migration: a driver whose family has no switch on a rule reads `True` and refuses
+  `False` per value (`NotSupportedError`) before anything is sent; the driver's own closing
+  element is always written on.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P10; PR #130.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
   opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
   where the device holds no overlay participation and never `VpnRole.DISABLED`;
@@ -2420,6 +2440,13 @@ their tags and PR history.
 
 #### Changed
 
+- **protocol member** `testprotocols.switch_acl:SwitchAcl.get_acl` — released result: the list
+  it returns carries each rule's own state in `SwitchAclRule.enabled`, and a rule the device
+  holds switched off is returned in its place, with `enabled=False`, where a driver may have
+  returned it in use or left it out; no sentence of the member changes. Migration: a driver
+  of the deprecated `SwitchAcl` reports each rule with its state, and a caller reads
+  `enabled` before it takes a rule for one that matches.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P10; PR #130.
 - **protocol members** `testprotocols.bgp:Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
   `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config` — `get_bgp_config` lists
   every neighbour the process holds, whatever its own state, with `BgpNeighbor.enabled` and

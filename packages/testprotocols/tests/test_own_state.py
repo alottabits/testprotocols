@@ -916,3 +916,108 @@ def test_p9_sentences() -> None:
         if "``PENDING``" in path.read_text() or "ProbeVerdict.PENDING" in path.read_text()
     ]
     assert leftovers == []
+
+
+# --- P10: AccessLists and SwitchAcl ---
+
+
+def test_p10_field() -> None:
+    from testprotocols.models import RuleAction, RuleProtocol
+    from testprotocols.models.switch import SwitchAclRule
+
+    names = [name for name, _, _ in _fields(SwitchAclRule)]
+    assert names == [
+        "action",
+        "protocol",
+        "src_mac",
+        "dst_mac",
+        "vlan",
+        "src_cidr",
+        "dst_cidr",
+        "src_port",
+        "dst_port",
+        "comment",
+        "src_ports",
+        "dst_ports",
+        "enabled",
+    ]
+    enabled = SwitchAclRule.__dataclass_fields__["enabled"]
+    assert enabled.kw_only
+    assert enabled.default is True
+    assert str(enabled.type) == "bool"
+    assert not _frozen(SwitchAclRule)
+    # A released positional construction still constructs.
+    rule = SwitchAclRule(
+        RuleAction.ALLOW, RuleProtocol.TCP, None, None, None, "any", "any", "any", "443", "c"
+    )
+    assert rule.enabled is True
+    assert rule.comment == "c"
+
+
+def test_p10_sentences() -> None:
+    import testprotocols.access_lists as module_object
+    from testprotocols.access_lists import AccessLists
+    from testprotocols.models.switch import SwitchAclRule
+
+    module = _doc(module_object)
+    assert "and the read strips that element while it is on." in module
+    assert (
+        "A rule held switched off keeps its place and is reported there with its state; it"
+        " neither opens nor closes the binding." in module
+    )
+    get = _doc(AccessLists.get_acl)
+    for sentence in (
+        "Every rule the list holds is returned in its place in the order, with its own state"
+        " (``SwitchAclRule.enabled``); a rule that is off is returned, never left out.",
+        "The driver's closing element is not returned while it is on; held off, it is returned"
+        " in its place as the deny-all rule it is, with ``enabled=False``.",
+        "a list that no deny-all rule that is on closes where the device does not discard what"
+        " reaches the end of a list,",
+        "Only the rules that are on count for this: a rule that is off neither opens nor closes"
+        " the binding, and no allow-any rule is appended because of it.",
+        "An entry tied to a time range holds a setting the record has no field for, of the"
+        ' meaning-changing kind (``docs/archetypes/README.md``, "Read and write reach"): the'
+        ' read raises over it, naming it ("Ambiguous object").',
+        "A binding with no filter reads back empty.",
+    ):
+        assert sentence in get
+    assert "a closing element that is not an active deny-all" not in get
+    put = _doc(AccessLists.set_acl)
+    for sentence in (
+        "Each rule is written with its own state (``SwitchAclRule.enabled``) at its place in the"
+        " order; the state is part of the rule's record, not of its key or its place.",
+        "A family whose rules have no such switch refuses ``enabled=False`` per value"
+        " (``NotSupportedError``) before anything is sent.",
+        "The driver's closing element is always written on.",
+        "a rule that is off is written back off, in its place, and opens nothing.",
+        "While the list bound to *binding* in *direction* holds an entry tied to a time range,"
+        " the member is refused per value, naming the entry.",
+    ):
+        assert sentence in put
+    rule = _doc(SwitchAclRule)
+    assert (
+        "``enabled`` is the rule's own administrative state. ``False`` means the device holds"
+        " the rule in its list switched off: it keeps its place and matches nothing. ``True``"
+        " otherwise, also on a family whose rules have no such switch. A read reports every rule"
+        " with its state, a rule that is off in its place; a write of a list writes each rule's"
+        " state as given (``AccessLists.set_acl``, and the deprecated ``SwitchAcl.set_acl``). A"
+        " family whose rules have no switch refuses ``False`` per value. The state is not part"
+        " of the rule's key, nor of its place in the order. It is not whether the rule takes"
+        " effect." in rule
+    )
+    assert rule.index("``enabled`` is the rule's own") > rule.index("*action* is ``RuleAction``")
+
+
+def test_p10_switch_acl_text_unchanged() -> None:
+    import importlib
+
+    # By name, so that the deprecated class is not a typed reference.
+    switch_acl = importlib.import_module("testprotocols.switch_acl").SwitchAcl
+
+    assert _doc(switch_acl.set_acl) == (
+        "Replace the ordered ACL bound to *binding* (a port or ``vlan:<id>``) in *direction*."
+        " A write rejected at any step raises naming the step; the driver puts nothing back."
+        " The state is then the as-found ACL bound to *binding* in *direction* where the family"
+        " commits atomically, otherwise the steps applied before the rejection."
+    )
+    assert _doc(switch_acl.get_acl) == "Return the ordered ACL for *binding* / *direction*."
