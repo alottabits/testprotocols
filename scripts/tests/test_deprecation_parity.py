@@ -103,6 +103,25 @@ def test_a_marked_member_needs_a_row(tmp_path: Path) -> None:
     assert any("no row of" in p and "Gauge.get_value" in p for p in found)
 
 
+def test_a_deprecated_enum_is_registered_as_a_class(tmp_path: Path) -> None:
+    enum = (
+        "from enum import StrEnum\n\n"
+        "from testprotocols._compat import deprecated\n\n\n"
+        "@deprecated(\n"
+        '    "Deprecated, with no successor.",\n'
+        "    category=None,\n"
+        ")\n"
+        "class Mode(StrEnum):\n"
+        '    """A mode.\n\n'
+        "    Deprecated, with no successor.\n"
+        '    """\n\n'
+        '    ON = "on"\n'
+    )
+    row = "| `testprotocols.mode:Mode` | none (no successor) | class | next release | later |"
+    tree = write_tree(tmp_path, module_source={"mode.py": enum}, rows=[row])
+    assert problems(tree) == []
+
+
 def test_a_member_row_names_a_marked_member(tmp_path: Path) -> None:
     register = REGISTER + "| `Gauge.get_unit` | none | member | next release | later |\n"
     found = problems(write_tree(tmp_path, register=register))
