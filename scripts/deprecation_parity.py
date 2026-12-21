@@ -135,8 +135,10 @@ def _targets(row: Row, surface: Surface) -> list[tuple[Symbol, Member | None]]:
     out: list[tuple[Symbol, Member | None]] = []
     for chain in _chains(row.item):
         for sym in surface.by_name(chain[0]):
-            if sym.package != row.package or sym.kind in {"enum", "alias"}:
-                continue  # an enum or alias in a row is the replacement type
+            if sym.package != row.package or sym.kind == "alias":
+                continue  # an alias in a row is the replacement type
+            if sym.kind == "enum" and not (sym.deprecated and len(chain) == 1):
+                continue  # an enum in a row is the replacement type, unless the row retires it
             member = sym.members.get(chain[1]) if len(chain) > 1 else None
             if (sym, member) not in out:
                 out.append((sym, member))
