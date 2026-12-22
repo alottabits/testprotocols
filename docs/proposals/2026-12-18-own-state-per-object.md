@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-18 |
 | Use case | `own-state-per-object` — maintainer-originated: a test reads, and can change, the state of every object a device holds, switched off or not, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -37,8 +37,14 @@ What follows from it, and what the items apply:
   result.
 - A setting someone configured and a finding of the device are separate fields. Released values
   that mix them are deprecated for the period.
-- A new member for a state that has none today meets the existing bar (the core threshold, or a
-  tier); the proposal adds four.
+- A new member for a state that no record reads meets the existing bar (the core threshold, or a
+  tier). A write of a state that a record's field reads follows the field (rule (b)): every
+  family implements it, and refuses per value the value it cannot hold. The proposal adds eight
+  members: the NTP client pair (P15), `PortLink.set_port_enabled` (P16), the two
+  `FirstHopSecurity` reads (P18) and `PacketFilter.set_rule_enabled` (P11), each by the bar;
+  `FirewallZones.set_zone_enabled` (P11) and `WifiBss.set_access_point_enabled` (P18), each the
+  write of a field below the bar. `FirewallZones.set_forwarding` gains an `enabled` keyword
+  (P11).
 
 | Item | Kind and subject | Released in 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
@@ -52,14 +58,14 @@ What follows from it, and what the items apply:
 | P8 | capability `GatewayRedundancy`: the group's own state; `INIT` operational only | `GatewayRedundancy`, `RedundancyGroup` | defaulted field |
 | P9 | capabilities `ReachabilityProbe`, `FlowExport`: a probe's and an export's own state | none (new in 0.14.0) | extend (unreleased protocols, edited in place) |
 | P10 | capabilities `AccessLists`, `SwitchAcl`: a rule's own state; the end of a list computed from the rules that are on | `SwitchAcl`, `SwitchAclRule` | defaulted field |
-| P11 | the firewall capabilities: a rule's, a zone's and a pair's own state | `L3Firewall`, `Firewall`, `FirewallZones` and their records | defaulted field |
+| P11 | the firewall capabilities: a rule's, a zone's and a pair's own state, each written by a member | `L3Firewall`, `Firewall`, `FirewallZones` and their records | defaulted field, extend |
 | P12 | capability `NatRules`: a NAT entry's own state | `ApplianceNat`, `PortForwardRule`, `OneToOneNatRule` | defaulted field |
 | P13 | capabilities `TrafficShaping`, `SwitchQos`: a rule's own state | `TrafficShaping`, `ShapingRule`, `SwitchQos`, `QosRule` | defaulted field |
 | P14 | capability `InterfaceDhcp`: a server or relay held switched off; the service switch states itself only | `InterfaceDhcp`, `InterfaceDhcpConfig`, `DhcpMode`, `VlanConfig` | defaulted field |
 | P15 | capability `NtpConfig` and four models: management servers held switched off; the NTP client's own switch | `SyslogServer`, `NtpConfig`, `RadiusServerConfig` | defaulted field, extend |
 | P16 | capability `PortLink` and the port records: a port's own setting, apart from link | `PortStatus`, `LinkState`, `PoeStatus`, `PortAdminState` | defaulted field, extend, deprecate |
-| P17 | models `UplinkStatus`, `WanConnectionState`: a WAN uplink's own setting | `UplinkStatus`, `WanLinkAdmin` | defaulted field, reuse |
-| P18 | Wi-Fi and CPE gateway switches checked against the core | `WifiBss`, `WifiMesh`, `FirstHopSecurity` | defaulted field, extend |
+| P17 | models `UplinkStatus`, `WanConnectionState`: a WAN uplink's own setting; `wan_admin` composed on the SD-WAN appliance | `UplinkStatus`, `WanLinkAdmin`, `SdwanApplianceDevice` | defaulted field, extend |
+| P18 | Wi-Fi and CPE gateway switches checked against the core; the serving point's switch written; the ACS client switch typed as request and result | `WifiBss`, `WifiMesh`, `FirstHopSecurity` | defaulted field, extend |
 
 **Reach.** Every capability the four reference archetypes compose. Each item grades the reviewed
 families of every archetype its capability reaches.
@@ -67,7 +73,8 @@ families of every archetype its capability reaches.
 **Evidence level.** A reference driver is a claim; a vendor document is evidence. Each count in an
 item says how many of its families are cited from the family's own documents, how many from
 another release of the same operating system, and how many from the reference driver alone. A
-count that rests on driver citations is marked for the reviewer.
+count that rests on driver citations is marked, with the fallback its placement carries or the
+device check that settles it.
 
 **Dependency.** This change lands after the static-route base-fields change
 (`docs/proposals/2026-12-17-static-route-base-fields.md`) and the reversible-writes change
@@ -94,14 +101,29 @@ occupies its key and its place in an ordered list; a write that names the key wr
 it gives.
 
 **(d) The default.** A new field on a released record defaults to the "on" value, so every
-released construction keeps compiling. A released, hand-built write that names an object the
+released construction keeps compiling; so does the new `enabled` keyword of the released
+`FirewallZones.set_forwarding` (P11). A released, hand-built write that names an object the
 device holds switched off therefore now states "on" for it. This departs from the reasoning of
 the reversible-writes proposal on defaults that change a released hand-built write; the
 departure, its alternatives and its argument are in "Open points for the maintainer", point 1.
 
 **(e) A statement kept and not applied.** On a family whose configuration can keep a statement
 without applying it, an object so held reads as its own state off and the write flips it; a
-setting so held inside an object reads as not set. The mechanism itself has no contract surface.
+setting so held inside an object reads as not set. The reason the two differ: on such a family
+the device itself treats a statement kept and not applied as absent from its active
+configuration, so "not set" is the device's meaning, not a driver's interpretation. The
+mechanism itself has no contract surface.
+
+**(f) An inner entry held switched off, with no field.** Where an entry inside an object has a
+switch of its own on fewer than two reviewed families, the record holds the entry as a plain
+value with no state field (an address row of an interface, an advertisement object of a
+subnet). An entry so held switched off is one the record cannot state: the read raises naming
+it ("Ambiguous object"), and a write that would change it is refused per value. It is never
+reported with the value of an entry in use.
+
+**(g) Keyword-only.** Every new state field is keyword-only (`field(kw_only=True)`), whatever the
+layout of its record, so no positional construction changes and no two booleans can be
+swapped.
 
 ## Items
 
@@ -153,23 +175,29 @@ Added, after "No side effects":
 
 - **Own state.** Every object a capability manages has its own state, read and written through
   its own member, and typed by the states the reviewed families' documents show: a `bool` for two
-  states, an `Enum` for more that exclude each other, two fields for two independent settings. A
-  read reports an object whatever its own state. A member concerns only its own object: its read
-  and its write do not look at, depend on, promise anything about, or change any other object,
-  whatever that object's state (the interface a route leaves by, the service an interface belongs
-  to, the process a neighbour belongs to, a device-wide switch, the list a rule sits in). Whether
-  an object takes effect depends on other settings of the device, which differ per family; the
+  states, an `Enum` for more that exclude each other, two fields for two independent settings,
+  and, for objects that have no record of their own and are listed by identifier, a list of the
+  identifiers held switched off beside the list of all (the rung-3 form). A read reports an
+  object whatever its own state. A member concerns only its own object: its read and its write do
+  not look at, depend on, promise anything about, or change any other object, whatever that
+  object's state (the interface a route leaves by, the service an interface belongs to, the
+  process a neighbour belongs to, a device-wide switch, the list a rule sits in). Whether an
+  object takes effect depends on other settings of the device, which differ per family; the
   contract states an object's own state and nothing about its effect. A family that cannot hold a
   state reads the value every object has there and refuses a write of another per value
   (`NotSupportedError`) before anything is sent. Where a family keeps a statement in its
   configuration without applying it, an object so held reads as its own state off, and a setting
-  so held inside an object reads as not set.
+  so held inside an object reads as not set: the device itself treats a statement kept and not
+  applied as absent from its active configuration. An entry inside an object that the record
+  holds as a plain value, because fewer than two reviewed families document its switch, is one
+  the record cannot state while it is held switched off: the read raises naming it ("Ambiguous
+  object"), and a write that would change it is refused per value.
 - **Kinds of state.** An administrative state is a setting someone configured: the device holds it
   until it is changed, and a member writes it. An operational state is what the device finds: it
   changes by itself, and no member writes it. A field, and an enum, holds one kind. Where a family
   gives one word for both (a port shown as disabled, with no link state beside it), the
-  operational field reports what the device gives, and the administrative field is filled from the
-  configuration.
+  operational field reports the operational value that word implies (a port switched off has no
+  link: `DOWN`), and the administrative field is filled from the configuration.
 
 Amended:
 
@@ -578,17 +606,19 @@ The reason for this owner rather than `RoutedInterfaces` is in P4 (*Choices of t
 *A statement kept but not applied.* On the one reviewed operating system whose configuration can
 keep a statement without applying it (P1): an interface or a logical unit held so is listed and
 reads `enabled=False`, and the write flips it; a switch-off statement held so reads as not set
-(`enabled=True`); an address held so reads as not set. A unit is never left out for it.
+(`enabled=True`); an address held so reads as not set, the device itself treating it as absent
+from its active configuration (rule (e)). A unit is never left out for it.
 
-*An address row with a state of its own.* On 1 router family each address row of an interface
-has its own switch. The row's state is the row's: the record lists the address as held
-(`ip_address` or `secondary_addresses`), and the row's state stays plugin-local.
+*An address row with a state of its own* (rule (f)). On 1 router family each address row of an
+interface has its own switch. The record holds an address as a plain value (`ip_address`,
+`secondary_addresses`) with no state field, so a row held switched off is one it cannot state:
+`get_interface` and `list_interfaces` raise over the interface that holds it, naming the row
+("Ambiguous object"), and a `set_interface` that would change the row (remove its address, or
+write it again) is refused per value, naming it. An address row in use is listed as held. The
+row's switch has no field (1 family).
 
 Choices of the author:
 
-- An address whose row has its own switch is listed as held, the row's state plugin-local. The
-  alternative, leaving such an address out: a write of the list read back would remove a row
-  the device holds.
 - The tunnel interface's setting is owned by `SiteToSiteVpn` (P4, where the alternative and its
   cost are stated).
 
@@ -598,7 +628,12 @@ Choices of the author:
   becomes "``enabled`` is the interface's own administrative state. ``False`` means the device
   holds the interface switched off by a setting of the interface itself; ``True`` otherwise,
   also where the interface has no such setting. A sub-interface or logical unit reads its own
-  setting, never the physical interface's. It is not whether the interface is up." Removed
+  setting, never the physical interface's. It is not whether the interface is up. An address the
+  device holds in a row switched off by the row's own setting cannot be stated by the record:
+  the read raises naming it ("Ambiguous object"), and a write that would change the row is
+  refused per value. On a family that keeps a statement in its configuration without applying
+  it, a switch-off statement or an address so held reads as not set: the device itself treats
+  such a statement as absent from its active configuration." Removed
   (unreleased): "On a family whose routed interfaces sit in a service with an administrative
   state of its own, ``enabled`` is the interface's own state only, and the service's is
   ``RoutedInterfaces.list_interface_services``." Kept: the sentences on the routed port, the
@@ -654,7 +689,7 @@ Reference drivers, by set:
 | --- | --- | --- |
 | router (8) | stops folding the physical interface's switch-off into its units; lists a unit kept but not applied, with `enabled=False`; reads a switch-off statement kept but not applied as not set; drops the refusal over a disabled physical interface | 1 |
 | router | drop the refusal of `enabled=True` while the service is down | 2 |
-| router | none (each already reads and writes the own setting) | 5 |
+| router | none for `enabled` (each already reads and writes the own setting); on 1 of them the read raises over an interface holding an address row switched off, naming the row, where it listed the address as held, and a write that would change the row is refused per value | 5 |
 | routing switch (7) | read and write the own setting (on 1, the write stops switching the interface on unasked; on 1, the read stops raising over a unit kept but not applied) | 4 |
 | routing switch | refuse a write of `False` per value (no such setting; today accepted and not sent) | 1 |
 | routing switch | none (1 reads and writes it; 1 refuses the capability) | 2 |
@@ -664,7 +699,10 @@ not): on 1 router family a unit kept but not applied, left out today, is listed;
 switch family the read that raised over such a unit returns it. On 4 routing-switch families a
 switched-off interface reads `enabled=False` where it read `True`; on 1 router family a unit
 under a switched-off physical interface reads `True` where it read `False` (unreleased field in
-both cases). The tunnel interfaces of the 5 router families keep their reading.
+both cases). The tunnel interfaces of the 5 router families keep their reading. On 1 router
+family the read raises over an interface that holds an address row switched off, where it listed
+the address as held; that family's driver is new in 0.14.0 with the managed router, so no
+released driver's read newly raises.
 
 `testoperations`: no operation reads `RoutedInterfaces`. Consumers: a test that relied on the
 removed refusals switches the service or the physical interface itself; nothing else changes.
@@ -699,7 +737,8 @@ Corpus impact: 13 of 15 reviewed families document the form (9 page-cited, 2 sam
 system, 2 driver-cited, the effect page-cited on 1 of these); 1 holds none; 1 refuses the
 capability. Router set 8 of 8, 3 of 3 trigger families: core threshold met.
 
-`Out of this item:` an address row's own switch (1 family, plugin-local); a device-wide
+`Out of this item:` a field for an address row's own switch (1 family; a row held switched off
+makes the read raise and a write that would change it is refused, rule (f)); a device-wide
 switch-off of every physical interface (1 family, plugin-local); a diagnostics override of the
 configured state (1 family, plugin-local); an instance whose switch-off moves its interfaces
 elsewhere (1 family; a question of instance membership, not of state). The item states nothing
@@ -814,10 +853,12 @@ A family without the setting reads `True` and refuses `False` per value before a
 The record has no key (one per device).
 
 *No participation.* In the current form, `get_vpn_config(form="current")` returns `None` where
-the device holds no overlay participation, and `set_vpn_config(None)` removes it: the role and
-the hub entries the read reports; what else of the participation the family removes is stated
-in the driver's docstring with its source. A family on which a device always holds a role
-refuses `None` per value. Writing back `None` where none is held sends nothing.
+the device holds no overlay participation, and `set_vpn_config(None)` removes it. Its reach, as
+"Undo" asks of a removal: it takes away the role, the hub entries, and what a write of this
+member put inside the participation. It is refused per value while the participation holds
+settings that neither this capability's read nor another member's read reports, naming them,
+as the removals of the reversible-writes proposal are. A family on which a device always holds
+a role refuses `None` per value. Writing back `None` where none is held sends nothing.
 
 *`VpnRole.DISABLED`, the deprecation path.* Rung 5, *deprecate*, by the opt-in selector the
 placement ladder prescribes for values coming out (`role` is a field tests read), with
@@ -844,8 +885,13 @@ selector is removed after a second period.
 whatever the source's own state. `VpnSubnet.advertise` is the subnet's own advertisement setting
 as configured: `True` where the device holds an advertisement for the subnet (an admitting
 entry, a policy, a set flag), `False` where it holds none. It is not whether the prefix is being
-advertised now. An advertisement object held switched off on 1 family reads `True`; its own
-state stays plugin-local (1 family).
+advertised now. On 1 family an advertisement object has a switch of its own, and `advertise` is
+a plain value with no state field (rule (f)): an advertisement object held switched off is one
+the record cannot state, so `get_vpn_config` raises naming it ("Ambiguous object"), and a
+`set_vpn_config` that would change it (an `advertise` of either value for that subnet) is
+refused per value, naming it. An advertisement kept in the configuration and not applied, on
+the family that can keep a statement so, reads as none held (`False`): the device itself treats
+it as absent from its active configuration (rule (e)).
 
 *`VpnHub.use_default_route` and `default_route_enabled`.* `use_default_route` is `True` where the
 device holds the entry that points the spoke's default route into the overlay via this hub,
@@ -885,20 +931,29 @@ peer state.
   device does not route it." Added after "never a subset the driver picks, so the set is the
   same on every driver of the family.": "A source's own state plays no part: a static route or
   an interface switched off is a source like any other." Added: "``None`` removes the overlay
-  participation (``get_vpn_config``, the current form); a family on which a device always holds
-  a role refuses it per value." Added, for the period, the `DISABLED` write rule above.
+  participation (``get_vpn_config``, the current form): the role, the hub entries, and what a
+  write of this member put inside the participation. It is refused per value while the
+  participation holds settings that neither this capability's read nor another member's read
+  reports, naming them. A family on which a device always holds a role refuses it per value."
+  Added, for the period, the `DISABLED` write rule above.
 - `SiteToSiteVpn.get_vpn_config`: the *form* paragraph on the pattern of `get_vpn_exclusions`,
   the table above in words, and "Deprecated: ``form="legacy"`` as the default; pass
   ``form="current"``."
 - `VpnSubnet`, changed (unreleased): "``advertise=False`` is "not advertised" on every family"
   becomes "``advertise`` is the subnet's advertisement setting as configured: ``True`` where the
   device holds an advertisement for the subnet, ``False`` where it holds none, on every family.
-  It is not whether the prefix is being advertised now."
+  It is not whether the prefix is being advertised now. On a family whose advertisement object
+  has a switch of its own, an object held switched off cannot be stated by ``advertise``: the
+  read raises naming it ("Ambiguous object"), and a write that would change it is refused per
+  value. On a family that keeps a statement in its configuration without applying it, an
+  advertisement so held reads as none held: the device itself treats such a statement as absent
+  from its active configuration."
 - `VpnHub`, changed (released): "``use_default_route`` points the spoke's default route into the
   overlay via this hub." becomes "``use_default_route`` is ``True`` where the device holds the
   entry that points the spoke's default route into the overlay via this hub, whatever that
   entry's own state, which is ``default_route_enabled``." Added: the `default_route_enabled`
-  paragraph above.
+  paragraph above, and "With ``use_default_route`` ``False``, ``default_route_enabled`` is
+  ``True``: no entry is held, so none is held switched off (rule (b))."
 - `VpnPeerStatus`, added after "``state`` is the state the device prints for this session.":
   "It is operational only: that the overlay participation is switched off is
   ``SiteToSiteVpnConfig.enabled``, never a ``state``."
@@ -929,9 +984,10 @@ Choices of the author:
 - The default-route entry's state is a second field. The alternative, retyping
   `use_default_route` to an enum of three values: a rename-then-reclaim of a released field for
   3 families.
-- An advertisement object held switched off reads `advertise=True`. The alternative, `False`:
-  one value for "none held" and "held switched off", and a write of `True` that adds a second
-  object.
+- An advertisement object held switched off makes the read raise (rule (f), the maintainer's
+  decision of 2026-12-22). The alternatives: `True`, which reports a held-off object with the
+  value of one in use; `False`, one value for "none held" and "held switched off", and a write
+  of `True` that adds a second object.
 
 **Mechanism**: deprecate
 
@@ -981,19 +1037,21 @@ Reference drivers, by set:
 | read and write `enabled` | 6 | 1 |
 | read `True`, refuse `False` per value | 1 | 3, and 1 until its form is established |
 | refuse the role model (unchanged) | 1 | 0 |
-| add *form*; the current form returns `None` for no participation; implement or refuse `None` | 7 | 5 |
+| add *form*; the current form returns `None` for no participation; implement `None` with its stated reach (refused per value while the participation holds settings no read reports, naming them), or refuse it | 7 | 5 |
 | report the role and hubs of a switched-off participation (today hidden) | 4 | 1 |
 | drop a role-write refusal that protected unreported statements | 2 | 0 |
 | stop removing held hub entries on a round trip of a switched-off participation | 1 | 0 |
 | list a switched-off static route's prefix among the subnets | 1 | 0 |
-| read an advertisement object held switched off as `advertise=True`; send nothing over it | 1 | 0 |
+| raise over an advertisement object held switched off, naming it; refuse per value a write that would change it | 1 | 0 |
 | read a default-route entry held switched off as `use_default_route=True`, `default_route_enabled=False`; write the state | 2 | 1 |
 
 Released results that change: on 3 families a hub whose default-route entry is held switched off
-reads `use_default_route=True` where it read `False`; on 1 family a subnet whose advertisement
-object is held switched off reads `advertise=True` where it read `False`. `role` in the legacy
-form does not change. On 1 router family, the operating system that keeps a statement without
-applying it, a statement of the participation held so reads by P1's position.
+reads `use_default_route=True` where it read `False`. On 1 router family the read raises over a
+subnet whose advertisement object is held switched off, naming it, where it read
+`advertise=False`; that family's driver is new in 0.14.0 with the managed router, so no released
+driver's read newly raises. `role` in the legacy form does not change. On 1 router family, the
+operating system that keeps a statement without applying it, a statement of the participation
+held so reads by P1's position.
 
 `testoperations`: `homing._set_advertise`, `homing.set_subnet_advertised` and
 `homing.verify_home` call `get_vpn_config()` (the legacy overload, which type checkers then
@@ -1039,11 +1097,12 @@ driver-cited), 4 without, 1 not established, 1 refusing the role model; router 6
 1 same operating system), core threshold not met. "No participation" is a state a device can
 hold on 11 of 13 (1 family refuses it, 1 refuses the role model).
 
-`Out of this item:` the state of an advertisement object held switched off (1 family,
-plugin-local); the state of an IKE gateway held but not applied (1 operating system,
-plugin-local). The item states nothing about what switching the overlay off does to sessions,
-learned routes or the tunnel's source interface, nor about a static route's or interface's
-state beyond "plays no part".
+`Out of this item:` a field for an advertisement object's own switch (1 family; an object held
+switched off makes the read raise and a write that would change it is refused, rule (f)); the
+state of an IKE gateway held but not applied (1 operating system, plugin-local). The item
+states nothing about what switching the overlay off does to sessions, learned routes or the
+tunnel's source interface, nor about a static route's or interface's state beyond "plays no
+part".
 
 `Question 8 (every write verifiable):` `set_vpn_config` writes `enabled`, the role, the hubs with
 `use_default_route` and `default_route_enabled`, and the subnets' `advertise`;
@@ -1235,13 +1294,13 @@ stopped, and cannot stop one for a failover step and start it again.
 class BgpNeighbor:
     peer_ip: str
     remote_as: int
-    enabled: bool = True  # the neighbour's own session switch; False = held stopped
-    ipv4_unicast: bool = True  # activated for IPv4 unicast; False = held not activated
+    enabled: bool = field(default=True, kw_only=True)  # own session switch; False = held stopped
+    ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
 ```
 
-Both fields follow the record's layout: it is a plain dataclass with positional fields, and the
-new ones are defaulted and come last. Neither is part of what identifies the neighbour
-(`peer_ip`).
+Both fields are keyword-only (rule (g)), defaulted, and come last, so every released positional
+construction (`BgpNeighbor(peer_ip, remote_as)`) stays valid and the two booleans cannot be
+swapped by position. Neither is part of what identifies the neighbour (`peer_ip`).
 
 *Two fields, not an enum.* The families document the two switches as independent, so all four
 combinations exist: running and activated, stopped and activated, running and not activated,
@@ -1332,9 +1391,9 @@ Choices of the author:
 - The field names the address family (`ipv4_unicast`). The alternative is a set of activated
   address families (`frozenset` of an enum); the cost is an enum and a concern, the other
   families' activation, that no other member reads or writes.
-- Positional defaulted fields, after `remote_as`, as the record's layout is. The alternative is
-  keyword-only fields; the cost is a record that mixes the two forms, though a positional pair of
-  booleans is easy to swap.
+- Keyword-only fields, after `remote_as` (rule (g), the maintainer's decision of 2026-12-22). The
+  alternative is positional defaulted fields, as the record's layout is; the cost is a pair of
+  booleans that is easy to swap.
 - `admin_stopped` stays as the device's operational report; `admin_stopped_basis` and
   `AdminStopBasis` go. One alternative removes `admin_stopped` too; the cost is that a stop the
   device reports for a session, held on a group or on the process, has no read. Another keeps the
@@ -1525,7 +1584,7 @@ class OspfInterfaceSettings:
     area: str
     cost: int | None = None
     passive: bool = False
-    enabled: bool = True  # the interface statement's own switch; False = held switched off
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -1535,12 +1594,14 @@ class OspfConfig:
     version: OspfVersion = OspfVersion.V2
     areas: list[str] = field(default_factory=list[str])
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
-    disabled_areas: list[str] = field(default_factory=list[str])  # areas held switched off
+    disabled_areas: list[str] = field(  # the areas held switched off, compared as a set
+        default_factory=list[str], kw_only=True
+    )
 ```
 
-Both records are plain dataclasses with positional fields. Each new field is defaulted and comes
-last. Neither is part of a key: an interface statement is still identified by `interface`, an
-area by its ID.
+Both records are plain dataclasses with positional fields. Each new field is keyword-only (rule
+(g)), defaulted, and comes last, so no positional construction changes. Neither is part of a key:
+an interface statement is still identified by `interface`, an area by its ID.
 
 *`OspfInterfaceSettings.enabled`.* The interface statement's own administrative switch, as
 configured. `False` means one thing: the device holds the interface's OSPF statement in its
@@ -1553,9 +1614,10 @@ independent settings. A passive interface reads `enabled=True` unless its own sw
 a statement switched off keeps the `passive` it holds.
 
 *`OspfConfig.disabled_areas`.* The IDs of the areas in `areas` that the device holds in its
-configuration switched off by the area's own setting, in no particular order. An ID is spelled
-as `areas` spells it. `[]` means no area is held switched off, also on a family whose area has
-no such setting. An area held switched off stays in `areas`. On a write, an ID that is not in
+configuration switched off by the area's own setting, in no particular order: the list is
+compared as a set, as `SwitchQos.get_rule_ports` compares its ports. An ID is spelled as `areas`
+spells it. `[]` means no area is held switched off, also on a family whose area has no such
+setting. An area held switched off stays in `areas`. On a write, an ID that is not in
 `areas` is a caller error (`ValueError`) before anything is sent. A family whose area has no
 such setting, or that derives its areas from its interfaces, refuses a non-empty list per value
 (`NotSupportedError`) before anything is sent.
@@ -1599,11 +1661,11 @@ promises or refuses anything about an interface statement or an area over the pr
   (``Ospf.get_ospf_neighbors``), and it is independent of ``passive``. A family without the
   switch refuses ``False`` per value. It is not part of what identifies the statement."
 - `OspfConfig`, added: "*disabled_areas* lists the areas in *areas* that the device holds
-  switched off by the area's own setting, in no particular order; ``[]`` means none, also on a
-  family whose areas have no such setting. An area held switched off stays in *areas*. On a
-  write, an ID not in *areas* is a caller error (``ValueError``); a family whose areas have no
-  such setting, or that derives its areas from its interfaces, refuses a non-empty list per
-  value."
+  switched off by the area's own setting, in no particular order (compared as a set); ``[]``
+  means none, also on a family whose areas have no such setting. An area held switched off
+  stays in *areas*. On a write, an ID not in *areas* is a caller error (``ValueError``); a family
+  whose areas have no such setting, or that derives its areas from its interfaces, refuses a
+  non-empty list per value."
 - `Ospf.get_ospf_config`, added: "Every interface statement and every area the process holds is
   reported, whatever its own state." Released member; the sentence adds the fields' read.
 - `Ospf.set_ospf_config`, changed (unreleased): "a device that derives areas from its interfaces
@@ -1618,9 +1680,9 @@ Choices of the author:
   path, for a form 3 families hold. The other alternative is to keep the area's state
   plugin-local. The cost is that on those 3 families the read keeps raising over, or misreading,
   an area held switched off.
-- `OspfInterfaceSettings.enabled` is a positional defaulted field after `passive`, as the
-  record's layout is. The alternative is keyword-only; the cost is a record that mixes the two
-  forms.
+- `OspfInterfaceSettings.enabled` and `OspfConfig.disabled_areas` are keyword-only (rule (g), the
+  maintainer's decision of 2026-12-22). The alternative is positional defaulted fields, as the
+  records' layout is; the cost is a boolean after `passive` that is easy to swap with it.
 - A default of `True`. A released construction without the field now states the statement on,
   so a released hand-built write switches a held-off interface statement on (Affected). The
   alternatives, with their costs, are those of the same choice in P6: required keyword-only
@@ -2023,7 +2085,7 @@ class ProbeConfig:
     interval_s: int = 60
     timeout_ms: int | None = None
     vrf: str | None = None
-    enabled: bool = True  # the caller's choice: set to run; False = held, set not to run
+    enabled: bool = field(default=True, kw_only=True)  # True = held scheduled to run
 
 
 class ProbeVerdict(StrEnum):
@@ -2042,27 +2104,28 @@ class FlowExportConfig:
     interfaces: tuple[str, ...]
     source: str | None = None
     sampling_rate: int | None = None
-    enabled: bool = True  # the export's own switch; False = held switched off
+    enabled: bool = field(default=True, kw_only=True)  # the export's own switch
 ```
 
-Both records are frozen dataclasses with positional fields. Each new field is defaulted and comes
-last. Neither is part of a key: a probe is still identified by `name`, and the export is one per
-device.
+Both records are frozen dataclasses with positional fields. Each new field is keyword-only (rule
+(g)), defaulted, and comes last. Neither is part of a key: a probe is still identified by
+`name`, and the export is one per device.
 
 *The probe's setting apart from what the device finds.*
 
 - `ProbeConfig.enabled` is administrative, the caller's choice. `True`: the device holds the
-  probe set to run from the write on, with no end of its own, the form `set_probe` writes today.
-  `False` means one thing: the device holds the probe in its configuration set not to run (no
-  schedule, not started, its own switch off).
-- What the device finds is operational and read only. Whether the probe is waiting for its
-  start, running, or ended by a lifetime, and what it found, belong to `ProbeState`, never to
-  `enabled`.
+  probe scheduled to run. `False` means one thing: the device holds the probe in its
+  configuration and not scheduled to run (no schedule, not started, its own switch off).
+- What the device finds is operational and read only. Whether the probe is running now, and
+  what it found, belong to `ProbeState`, never to `enabled`.
 
-The families document a start time or event, a lifetime, a single run and an age-out beside the
-switch. These are settings of their own, which `set_probe` never writes. A probe holding one
-reads `enabled=True` (it is set to run) and keeps the treatment the contract gives a setting the
-record does not report, as today.
+The families document a start time or trigger, a lifetime, a single run and an age-out beside
+the switch. These are settings of their own: the record does not report them, and `set_probe`
+never sets them. A probe whose start is pending (held, waiting for a start time or a trigger,
+not started) reads `False`, as the definition of `False` says ("not started"). A probe held
+scheduled to run reads `True` whatever lifetime, single run or age-out it holds beside, and
+those settings keep the treatment the contract gives a setting the record does not report, as
+today. The schedule settings are out of scope here, for a later proposal.
 
 *The verdict of a probe that is not running* ("Values carry their meaning"). It produces no
 result, and no result is coming. `PENDING` cannot say that without a second meaning, so it is
@@ -2089,8 +2152,9 @@ and the write flips it.
 
 *Writes.*
 
-- `set_probe` writes `enabled`: `False` holds the probe set not to run, or creates it so; `True`
-  sets it to run. Writing back what was read sends nothing for it.
+- `set_probe` writes `enabled`: `False` holds the probe not scheduled to run, or creates it so;
+  `True` schedules it to run, in the form `set_probe` writes today. Writing back what was read
+  sends nothing for it.
 - `set_flow_export` writes `FlowExportConfig.enabled` the same way.
 - A family without the switch refuses `False` per value (`NotSupportedError`) before anything is
   sent, and reads `True`.
@@ -2109,19 +2173,24 @@ a consumer that needs the switch.
 
 - `reachability_probe.py`, module: "Reachability probe template — a probe the device keeps
   running, and its verdict." becomes "Reachability probe template — a probe the device holds,
-  set to run or not, and its verdict." "In scope: an ICMP-echo probe the device configures and
-  keeps running until it is removed" becomes "In scope: an ICMP-echo probe the device configures
-  and holds until it is removed, set to run or held not running".
+  scheduled to run or not, and its verdict." "In scope: an ICMP-echo probe the device configures
+  and keeps running until it is removed" becomes "In scope: an ICMP-echo probe the device
+  configures and holds until it is removed, scheduled to run or not".
 - `set_probe`: "The member creates or replaces the probe ``probe.name`` and leaves it running
-  until it is removed." becomes "The member creates or replaces the probe ``probe.name`` and sets
-  it to run, or holds it not running, as ``probe.enabled`` says, until it is removed. A family
-  that cannot hold a probe not running refuses ``enabled=False`` per value. The write is not
-  refused while a static route follows the probe."
-- `list_probes`, added: "A probe held not running is listed, with ``enabled=False``."
+  until it is removed." becomes "The member creates or replaces the probe ``probe.name`` and
+  schedules it to run, or holds it not scheduled, as ``probe.enabled`` says, until it is removed.
+  It sets no start time or trigger, lifetime, single run or age-out. A family that cannot hold a
+  probe not scheduled refuses ``enabled=False`` per value. The write is not refused while a
+  static route follows the probe."
+- `list_probes`, added: "A probe held not scheduled to run, a probe whose start is pending
+  included, is listed, with ``enabled=False``."
 - `ProbeConfig`: "A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it."
   becomes "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." Added:
-  "*enabled* is the caller's choice: ``True`` holds the probe set to run from the write on, with
-  no end of its own; ``False`` holds it set not to run. Whether the device is running it, and
+  "*enabled* is the caller's choice: ``True`` means the device holds the probe scheduled to run;
+  ``False`` means it holds the probe not scheduled to run (no schedule, not started, its own
+  switch off), a probe whose start is pending included. A start time or trigger, a lifetime, a
+  single run and an age-out are settings of their own, which this record does not report and
+  ``ReachabilityProbe.set_probe`` never sets. Whether the device is running the probe now, and
   what it found, are read through ``ReachabilityProbe.get_probe_state``. It is not part of the
   key."
 - `ProbeVerdict`, `ProbeState` and `get_probe_state`: every "``PENDING``: the probe is held and
@@ -2150,13 +2219,14 @@ Choices of the author:
   keeps `PENDING` for a running probe and adds `NOT_RUNNING`; the cost is a value no reviewed
   family's cited output is shown to print apart from "no result", and a third value for the
   words that cover both.
-- The probe's operational run state (waiting for its start, running, ended by a lifetime) gets
-  no field. The alternative is a `ProbeState` field with an enum; the cost is a field no reviewed
-  family's cited page shows a read for. The write never sets a start time or a lifetime, so a
-  probe the record states and the device holds set to run is running.
-- `ProbeConfig.enabled` is a boolean. The alternative is an enum over the schedule forms (not
-  scheduled, start now, start at a time or event, with a lifetime); the cost is the caller's
-  choice mixed with forms whose outcome the device decides.
+- The probe's operational run state (running now or not) gets no field. The alternative is a
+  `ProbeState` field with an enum; the cost is a field no reviewed family's cited page shows a
+  read for.
+- `ProbeConfig.enabled` is a boolean, `True` "held scheduled to run", and a pending start reads
+  `False` (the maintainer's decision of 2026-12-22). The alternative is an enum over the
+  schedule forms (not scheduled, start now, start at a time or trigger, with a lifetime); the
+  cost is the caller's choice mixed with forms whose outcome the device decides. The schedule
+  settings themselves are left for a later proposal (Out of scope).
 - The export's field is the collector's own switch, and the device-wide flow service is another
   object. The alternative puts the device-wide switch on the record; the cost is a field that
   also stops collectors the record does not report.
@@ -2206,6 +2276,11 @@ Reference drivers:
 - 1 router family's driver stops refusing a new export while its device-wide flow service is
   switched off.
 
+*A pending start.* On a family whose schedule can hold a start that is pending (a start time
+not reached, or a trigger not yet fired), a probe held so reads `enabled=False`; a driver that
+read it `True` changes. A lifetime, a single run or an age-out held beside a schedule changes
+nothing in the field.
+
 *Device checks* (until each is made, the driver acts as stated):
 
 - The schedule forms on the 1 router family whose probe command reference could not be read;
@@ -2221,11 +2296,11 @@ Reference drivers:
 
 *The probe* (8 router families).
 
-| Family | Set to run (`True`) / held not running (`False`) | Other schedule settings (not mapped) | Source | Level |
+| Family | Held scheduled to run (`True`) / not scheduled (`False`) | Other schedule settings (not mapped; a pending start reads `False`) | Source | Level |
 | --- | --- | --- | --- | --- |
-| IOS-XE | `ip sla schedule <n> … life forever start-time now` / no `ip sla schedule` | a start time, a finite `life` | the driver's sourced IP SLA configuration; the IP SLA command reference could not be read (two fetches failed, 2026-12-18) | driver |
-| OneOS6 | `rtr schedule <n> … start-time now` / no `rtr schedule` ("A scheduled session can be canceled with … `no rtr schedule <entry-number>`") | `start-time pending`, "waiting to be triggered via an event" (the default); `life` ("default 3600 seconds"); `ageout`, after which "the probe will be deleted automatically" | Data Book, §192.0.2.4 | page |
-| Comware 7 | `nqa schedule … start-time now lifetime forever` / no schedule ("Use undo nqa schedule to stop the operation"; default "No schedule is configured for an NQA operation") | a start time, a finite `lifetime` | Command Reference, 02-NQA commands, `nqa schedule` | page |
+| IOS-XE | `ip sla schedule <n> … life forever start-time now` / no `ip sla schedule` | a start time (pending until reached: `False`), a finite `life` | the driver's sourced IP SLA configuration; the IP SLA command reference could not be read (two fetches failed, 2026-12-18) | driver |
+| OneOS6 | `rtr schedule <n> … start-time now` / no `rtr schedule` ("A scheduled session can be canceled with … `no rtr schedule <entry-number>`") | `start-time pending`, "waiting to be triggered via an event" (the default; reads `False`); `life` ("default 3600 seconds"); `ageout`, after which "the probe will be deleted automatically" | Data Book, chapter "Response Time Reporter", `rtr schedule` | page |
+| Comware 7 | `nqa schedule … start-time now lifetime forever` / no schedule ("Use undo nqa schedule to stop the operation"; default "No schedule is configured for an NQA operation") | a start time (pending until reached: `False`), a finite `lifetime` | Command Reference, 02-NQA commands, `nqa schedule` | page |
 | VRP | `start now` / no `start`, or `undo start`: "The undo start command stops a running NQA test instance" | an end time; "By default, the test instance stops automatically after test packets are sent"; `stop` | Command Reference (Issue 15) §23.7.95, §23.7.96 | page |
 | Junos OS | the RPM test active / `deactivate` of the test statement: "Statements or identifiers marked as inactive do not take effect when you issue the commit command"; an RPM-specific switch not established | — | CLI User Guide, "Deactivate and Reactivate Statements" | page (general mechanism) |
 | SR OS | SAA test `admin-state enable` with `continuous` / `admin-state disable`, the default | `continuous` off: one run ("Modifying this element toggles the admin-state of the parent element automatically") | MD-CLI Command Reference 25.3, `saa test` | page |
@@ -2268,9 +2343,10 @@ Corpus impact:
 Out of this item: the device-wide probe client and flow service stay plugin-local (2 families
 each), with the triggers above. Removing an interface from the export (the only "off" form on 3
 families) is a removal, not a held state. The probe's operational run state has no field (Choices
-of the author). Nothing here states what a family's device does to a route that follows a probe,
-or to a track that watches it, when the probe is held not running; `StaticRoute.probe` keeps its
-own sentences.
+of the author). The schedule settings (a start time or trigger, a lifetime, a single run, an
+age-out) have no field and are not written: a later proposal (Out of scope). Nothing here
+states what a family's device does to a route that follows a probe, or to a track that watches
+it, when the probe is held not running; `StaticRoute.probe` keeps its own sentences.
 
 Question 8 (every write verifiable): `set_probe` writes `ProbeConfig.enabled`; `get_probe` and
 `list_probes` are its paired reads, and `get_probe_state` is the observation of the probe's
@@ -2587,17 +2663,18 @@ Today, per record:
   present in a read of the effective policy". It reads `L3Rule` lists.
 
 **Proposed design**: `enabled` on each record where at least two reviewed families document the
-form; the three refusals over the zone firewall switch removed.
+form; a member, or a keyword of the existing write, that writes each new field the capability's
+writes do not already carry; the three refusals over the zone firewall switch removed.
 
-| Record | Families with the form | Field |
-| --- | --- | --- |
-| `L3Rule` | 2 of 5 appliance | added |
-| `L7Rule` | 1 of 5 appliance | none: below the bar, the record stays as it is |
-| `FirewallRule` | 4 of 5 CPE gateway | added |
-| `PortMapping` | 5 of 5 CPE gateway | exists |
-| `Zone` | 2 of 13 (1 router, 1 CPE gateway) | added |
-| `ZonePolicy` | 5 of 13 (4 of 8 router, 2 of 5 CPE gateway; one family is in both) | added |
-| `HostBlock` | 4 of 5 CPE gateway | exists; sentences added |
+| Record | Families with the form | Field | Written by |
+| --- | --- | --- | --- |
+| `L3Rule` | 2 of 5 appliance | added | the three list writes of `L3Firewall` |
+| `L7Rule` | 1 of 5 appliance | none: below the bar, the record stays as it is | — |
+| `FirewallRule` | 4 of 5 CPE gateway | added | `add_rule`; `PacketFilter.set_rule_enabled`, new |
+| `PortMapping` | 5 of 5 CPE gateway | exists | `set_port_mapping_enabled` |
+| `Zone` | 2 of 13 (1 router, 1 CPE gateway) | added | `FirewallZones.set_zone_enabled`, new |
+| `ZonePolicy` | 5 of 13 (4 of 8 router, 2 of 5 CPE gateway; one family is in both) | added | `FirewallZones.set_forwarding`, a new `enabled` keyword |
+| `HostBlock` | 4 of 5 CPE gateway | exists; sentences added | `block_host` |
 
 ```python
 # L3Rule, after traffic_logging
@@ -2608,6 +2685,16 @@ enabled: bool = field(default=True, kw_only=True)
 enabled: bool = field(default=True, kw_only=True)
 # ZonePolicy, after action
 enabled: bool = field(default=True, kw_only=True)
+
+# PacketFilter (testprotocols.packet_filter), new
+def set_rule_enabled(self, chain: Chain, name: str, enabled: bool) -> None: ...
+
+# FirewallZones (testprotocols.firewall_zones), new
+def set_zone_enabled(self, name: str, enabled: bool) -> None: ...
+
+# FirewallZones.set_forwarding, a changed signature (a new keyword-only parameter)
+def set_forwarding(self, src_zone: str, dst_zone: str, action: DefaultAction | str,
+                   *, enabled: bool = True) -> None: ...
 ```
 
 *Meaning, for each.* `False`: the device holds the object in its configuration switched off. A
@@ -2624,13 +2711,25 @@ key: a rule's name in its chain (`FirewallRule`), a zone's name, a pair's `(src_
   reported rule. A family whose rules have no switch refuses `enabled=False` per value
   (`NotSupportedError`) before anything is sent.
 - `FirewallRule`: `add_rule` writes the state as given, so a rule can be created switched off.
-  A family whose rules have no switch refuses `enabled=False` per value. No member switches a held
-  rule in place; a test does it with `remove_rule` and `add_rule` at the position `list_rules`
-  reports (Choices of the author).
-- `Zone`, `ZonePolicy`: no member writes the state (Placement). `add_zone` creates a zone that is
-  on, and `set_forwarding` creates a pair that is on; on a held zone or pair every write of this
-  capability keeps its state ("Read and write reach"). The deprecated `create_zone`, which takes a
-  `Zone`, refuses `enabled=False` per value on every family.
+  `set_rule_enabled(chain, name, enabled)` switches a held rule on or off in place, as
+  `Firewall.set_port_mapping_enabled` does for a mapping: the rule keeps its place in the
+  evaluation order and its other values. A family whose rules have no switch refuses
+  `enabled=False` per value on both members, and `set_rule_enabled(…, True)` there sends
+  nothing. Where a family changes a rule's state only by removing the rule and adding it again,
+  "Read and write reach" applies: the driver carries the other values and the place across, and
+  states the window in its `lossy:` line with the source (as P12 does for a NAT entry).
+- `Zone`: `set_zone_enabled(name, enabled)` writes the zone's own switch and nothing else; the
+  zone keeps its members and defaults. `add_zone` creates a zone that is on; every other write of
+  this capability keeps a held zone's state ("Read and write reach"). A family whose zones have
+  no switch refuses `enabled=False` per value, and `True` there sends nothing. The deprecated
+  `create_zone`, which takes a `Zone`, delegates `enabled=False` to `set_zone_enabled` after
+  `add_zone`, as it delegates the zone's other parts.
+- `ZonePolicy`: `set_forwarding(src_zone, dst_zone, action, enabled=…)` writes the pair's own
+  switch with its action: `False` creates the pair switched off or switches a held pair off,
+  `True` (the default, rule (d)) creates it on or switches a held pair on. A family whose pairs
+  have no switch refuses `enabled=False` per value. On a family that holds one switch for both
+  directions of a pair, the pair is one device object: a write of `enabled` to one direction
+  writes that one switch, and both directions read it.
 - `HostBlock`: `block_host` writes the state as given; a family whose blocks have no switch refuses
   `enabled=False` per value.
 
@@ -2646,27 +2745,51 @@ key: a rule's name in its chain (`FirewallRule`), a zone's name, a pair's `(src_
 - `FirewallRule`, a new paragraph at the end: "``enabled`` is the rule's own administrative state.
   ``False`` means the device holds the rule in its chain switched off: it keeps its place in the
   evaluation order and matches nothing. ``True`` otherwise, also on a family whose rules have no
-  such switch. ``add_rule`` writes it; a family whose rules have no switch refuses ``False`` per
-  value. It is not part of the rule's key, its name in the chain."
+  such switch. ``add_rule`` writes it, and ``PacketFilter.set_rule_enabled`` switches a held
+  rule; a family whose rules have no switch refuses ``False`` per value. It is not part of the
+  rule's key, its name in the chain."
 - `PacketFilter.add_rule`, after "``None`` appends at the end.": "*position* counts every rule
-  ``list_rules`` reports, a rule that is off included."
+  ``list_rules`` reports, a rule that is off included." The sentence "every other *chain*
+  parameter here is the same, except ``get_rule_counter_values``, which takes the bare enum"
+  names ``set_rule_enabled`` beside ``get_rule_counter_values``.
 - `PacketFilter.list_rules`, after "Return all rules currently installed in *chain*, in
   evaluation order.": "Each rule is returned with its own state (``FirewallRule.enabled``); a rule
   held switched off is returned in its place."
+- `PacketFilter.set_rule_enabled`, new: "Switch the rule *name* in *chain* on or off in place,
+  without removing it: it keeps its place in the evaluation order and its other values. Paired
+  read: ``get_rule(chain, name).enabled``. Raises ``KeyError`` if no rule with that name exists
+  in *chain*. A family whose rules have no switch refuses ``False`` per value
+  (``NotSupportedError``) before anything is sent; ``True`` there sends nothing. Where the family
+  changes a rule's state only by removing the rule and adding it again, the driver carries the
+  rule's other values and its place across and states the window in its ``lossy:`` line. A write
+  rejected at any step raises naming the step; the driver puts nothing back. The state is then
+  the as-found rule where the family commits atomically, otherwise the steps applied before the
+  rejection."
 - `Zone`, a new paragraph at the end: "``enabled`` is the zone's own administrative state.
   ``False`` means the device holds the zone switched off, with its members and defaults; ``True``
   otherwise, also on a family whose zones have no such switch. ``list_zones`` and ``get_zone``
-  report it. No member of ``FirewallZones`` writes it: ``add_zone`` creates a zone that is on, and
-  every other write keeps the zone's state. It is not the device-wide zone firewall switch
-  (``FirewallZones.get_zone_firewall_enabled``)."
+  report it; ``FirewallZones.set_zone_enabled`` writes it. ``add_zone`` creates a zone that is
+  on, and every other write keeps the zone's state. It is not the device-wide zone firewall
+  switch (``FirewallZones.get_zone_firewall_enabled``)."
 - `ZonePolicy`, a new paragraph at the end: "``enabled`` is the pair's own administrative state.
   ``False`` means the device holds the pair's policy switched off; ``True`` otherwise, also on a
-  family whose pairs have no such switch. ``list_forwarding`` reports it. No member of
-  ``FirewallZones`` writes it: ``set_forwarding`` creates a pair that is on and keeps the state of
-  a held pair. On a family that holds one switch for both directions of a pair, both directions
-  read the same value."
-- `FirewallZones.create_zone` (deprecated), added: "A ``zone`` with ``enabled=False`` is refused
-  per value (``NotSupportedError``): no member writes a zone's state."
+  family whose pairs have no such switch. ``list_forwarding`` reports it;
+  ``FirewallZones.set_forwarding`` writes it with the pair's action. On a family that holds one
+  switch for both directions of a pair, both directions read the same value."
+- `FirewallZones.set_zone_enabled`, new: "Switch the zone *name* on or off, keeping its members
+  and defaults; the member writes the zone's own switch only. Paired read:
+  ``get_zone(name).enabled``. Raises ``KeyError`` if no zone with that name exists. A family whose
+  zones have no switch refuses ``False`` per value (``NotSupportedError``) before anything is
+  sent; ``True`` there sends nothing. A write rejected at any step raises naming the step; the
+  driver puts nothing back. The state is then the as-found zone where the family commits
+  atomically, otherwise the steps applied before the rejection."
+- `FirewallZones.set_forwarding`, added: "*enabled* is the pair's own switch
+  (``ZonePolicy.enabled``): ``False`` writes the pair held switched off, ``True`` writes it on.
+  A family whose pairs have no switch refuses ``False`` per value. On a family that holds one
+  switch for both directions of a pair, the write sets that one switch, which both directions
+  read."
+- `FirewallZones.create_zone` (deprecated), the delegation sentence gains: "then
+  ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is ``False``".
 - `FirewallZones.add_zone`, `set_zone_defaults`, `set_forwarding`, removed in each (unreleased;
   edited in place): "On a family that has a device-wide zone firewall switch, it is refused per
   value while the switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on."
@@ -2694,41 +2817,56 @@ Choices of the author:
 
 - The fields are keyword-only. Alternative: positional at the end, as `PortMapping.enabled` and
   `HostBlock.enabled` are; cost: a later positional field could not follow without a default.
-- `FirewallRule`: no member switches a held rule in place. Alternative: `PacketFilter.
-  set_rule_enabled(chain, name, enabled)`, as `set_port_mapping_enabled` does for a mapping
-  (`extend`; the switch is held on 4 of 5 CPE gateway families and on both trigger families);
-  cost: `PacketFilter` is also composed by the client, infrastructure and WAN device types, whose
-  implementers would each add the member or a stub, on families this proposal has not reviewed.
-  Without it, switching a held rule costs a moment in which the rule is absent, and its counters
-  restart.
-- `Zone`, `ZonePolicy`: the state is read, not written. Alternative: `set_zone_enabled(name,
-  enabled)` and an `enabled` parameter on `set_forwarding` (`extend`, and a changed signature of a
-  released member); cost: below the core threshold on both archetypes (Placement).
+- `PacketFilter.set_rule_enabled` takes the bare `Chain`, as `get_rule_counter_values` does: a
+  new member carries no deprecated `str` form. Alternative: `Chain | str`, as the released members;
+  cost: a form deprecated from its first release.
+- The pair's switch is a keyword of `set_forwarding`, defaulted to `True` (rule (d)), not a
+  member of its own. Alternative: `set_forwarding_enabled(src_zone, dst_zone, enabled)`; cost: a
+  second writer of the pair's record, and a pair that cannot be created switched off in one
+  write. Another alternative: `enabled: bool | None = None`, `None` keeping a held pair's state;
+  cost: a missing value with a meaning of its own ("Omission").
 - A pair that a family holds as several device rules, each with its own switch, reads
   `enabled=False` only where all are off and `True` only where all are on, and the read raises
   where they differ ("Ambiguous object"). Alternative: a third value; cost: an enum for one
   family's realisation.
 
-**Mechanism**: defaulted field
+**Mechanism**: extend
 
 Per symbol:
 
 
 - `L3Rule.enabled`, `FirewallRule.enabled`, `Zone.enabled`, `ZonePolicy.enabled`: `defaulted
   field` (rung 3). No lower rung fits: a driver cannot report a state the record has no field for,
-  and no field or member states it. No member is added (Placement).
+  and no field or member states it.
+- `PacketFilter.set_rule_enabled`: `extend` (a new member on a released capability). No lower
+  rung fits: `add_rule` writes a rule's state only when it creates the rule, and no member
+  changes a held rule. *Breaking for driver authors*: every implementer of `PacketFilter` adds
+  the member, or the one-line stub raising `NotSupportedError`. The CPE gateway families
+  implement it; the client, infrastructure and WAN device types, and the older CPE archetype
+  through `Firewall`, whose families this proposal has not reviewed, add the stub until their
+  families are reviewed.
+- `FirewallZones.set_zone_enabled`: `extend`, for the same reason: no member writes a held
+  zone's state. *Breaking for driver authors*: every implementer of `FirewallZones` adds the
+  member or the stub; the managed router and CPE gateway families implement it, the older CPE
+  archetype adds the stub.
+- `FirewallZones.set_forwarding`, the *enabled* keyword: `extend` (a changed signature of a
+  released member, on the precedent of `AaaClient.add_server(protocol=)`). A structural protocol
+  is met only by an implementer that accepts the keyword; the migration line is "accept
+  `enabled`; refuse `False` per value where the family's pairs have no switch". A released
+  caller that does not pass it writes the pair on (rule (d)).
 - The sentences of `PacketFilter.add_rule`, `list_rules` and `FirewallZones.create_zone`: part of
-  the defaulted field; they state how the new field is counted, read and refused, and change no
-  released meaning (`add_rule` counted such a rule already on every family that holds one).
+  the defaulted field; they state how the new field is counted, read, refused and delegated, and
+  change no released meaning (`add_rule` counted such a rule already on every family that holds
+  one).
 - `FirewallZones` sentences on the zone firewall switch and on `remove_forwarding`; `HostBlock`:
   unreleased; edited in place.
 - `L7Rule`, `PortMapping`: no change (`reuse`).
 - `find_matching_deny`: its signature and its result on every family stay as they are (the rules
   it now skips were left out of the read before); a *Changed* entry.
 
-No released caller breaks: every field is keyword-only with the default every existing
-construction means. The obligation on a driver whose family has no switch, to refuse `False` per
-value, is the migration line of each *Added* row.
+No released caller's construction breaks: every field is keyword-only with the default every
+existing construction means. The obligation on a driver whose family has no switch, to refuse
+`False` per value, is the migration line of each *Added* row.
 
 **Placement**: **promote** to `testprotocols` (`testprotocols.models.sdwan_appliance`,
 `testprotocols.models.firewall`, `testprotocols.models.cpe_gateway`,
@@ -2740,28 +2878,38 @@ families and both trigger families, at or above. `Zone`: 1 of 8 router (0 of 3 t
 CPE gateway (1 of 2 trigger), below. `ZonePolicy`: 4 of 8 router (1 of 3 trigger) and 2 of 5 CPE
 gateway (1 of 2 trigger), below. Each field is still read truthfully on every family, `True`
 being a fixed value where no switch exists, and `False` is a per-value unsupported case there;
-none becomes a tier. A write member for a zone's or a pair's state stays **keep local**, trigger:
-the form documented on every trigger family and a majority of an archetype composing
-`FirewallZones` (the core threshold), or a test that needs it with the tier bar met.
+none becomes a tier. The writes: `set_rule_enabled` writes a field that meets the core threshold
+on the CPE gateway set (4 of 5, both trigger families). `set_zone_enabled` and the *enabled*
+keyword of `set_forwarding` are the paired writes of the `Zone` and `ZonePolicy` fields ("Read
+and write reach": a paired read and write reach the same parameters), placed as the fields are:
+every family implements them, and `False` is a documented per-value refusal where the family
+has no switch (rule (b)); no tier.
 
 **Affected**: `L3Rule` (`L3Firewall`, SD-WAN appliance, 5 families), `FirewallRule` and
 `PacketFilter` / `Firewall` (CPE gateway, 5; also the client, infrastructure and WAN device
-types, outside the reference corpus), `Zone` and `ZonePolicy` (`FirewallZones`: managed router 8,
-CPE gateway 5), `HostBlock` (`HostFilter`, CPE gateway 5).
+types and the older CPE archetype, outside the reference corpus), `Zone` and `ZonePolicy`
+(`FirewallZones`: managed router 8, CPE gateway 5; also the older CPE archetype), `HostBlock`
+(`HostFilter`, CPE gateway 5). *Breaking for driver authors*: `PacketFilter` implementers add
+`set_rule_enabled` or the stub; `FirewallZones` implementers add `set_zone_enabled` or the stub,
+and accept `enabled` on `set_forwarding`.
 
 - Appliance drivers (5): 2 report a switched-off rule in its place and write the state, instead of
   leaving it out and counting it for placement; 1 refuses `False` per value (no switch); 2 refuse
   it per value until the form is established.
 - CPE gateway drivers, rules (5): 4 read the state instead of reading a switched-off rule as in
-  use, and `add_rule` writes it (2 of them stop writing every rule on); 1 holds no packet-filter
-  rule of this kind and reads `True`.
-- Zones and pairs (13): a zone held off reads `enabled=False` on 2 families instead of in use; a
-  pair held off is reported on 5 instead of raising (3), being left out (1) or read in use (1); 1
-  router family stops switching a held-off pair on when `set_forwarding` writes it; on the family
-  whose pair is several device rules, a pair whose rules differ in state raises. The 2 router
-  drivers that refuse zone writes while the device-wide switch is off stop refusing and send the
-  write; a device's refusal is a rejection error (the 1 CPE gateway family with the switch
-  refuses the zone writes whole, unchanged).
+  use, `add_rule` writes it (2 of them stop writing every rule on), and `set_rule_enabled`
+  switches a held rule; 1 holds no packet-filter rule of this kind, reads `True` and refuses
+  `False` per value on both members.
+- Zones and pairs (13): a zone held off reads `enabled=False` on 2 families instead of in use,
+  and `set_zone_enabled` writes it there; the other 11 refuse `False` per value. A pair held off
+  is reported on 5 instead of raising (3), being left out (1) or read in use (1), and
+  `set_forwarding` writes its state there; the other 8 refuse `enabled=False` per value. 1 router
+  family's `set_forwarding` writes the state it is given where it switched a held-off pair on
+  unasked; on the family whose pair is several device rules, a pair whose rules differ in state
+  raises, and a write sets every rule of the pair. The 2 router drivers that refuse zone writes
+  while the device-wide switch is off stop refusing and send the write; a device's refusal is a
+  rejection error (the 1 CPE gateway family with the switch refuses the zone writes whole,
+  unchanged).
 - Host blocks (5): no driver change; 1 already refuses `enabled=False` per value.
 
 `testoperations`: `segmentation.find_matching_deny` reads `L3Rule` lists and skips a rule that is
@@ -2772,7 +2920,9 @@ families `get_outbound_rules`, `get_inbound_rules` and `get_vpn_rules` list rule
 with `enabled=False`, and a whole-list write that omits such a rule removes it where it was
 refused; on 4 CPE gateway families `list_rules` and `get_rule` report a rule that read as in use
 with `enabled=False`; `list_zones` and `list_forwarding` report zones and pairs held off with
-`enabled=False` where they were read as in use, left out or raised over.
+`enabled=False` where they were read as in use, left out or raised over. Released write whose
+effect changes (rule (d)): `set_forwarding` called without `enabled` on a pair held switched off
+writes it on; a test that keeps a pair's state passes the `enabled` it read.
 
 **Neutrality evidence**: evidence levels as in P10 (*page*, *same OS*, *driver*); *source* marks
 the project's own published source code, fetched.
@@ -2820,7 +2970,9 @@ mechanism for keeping a statement without applying it.
 Counts: `L3Rule` 2 of 5 (1 same OS, 1 driver); `L7Rule` 1 of 5 (driver); `FirewallRule` 4 of 5
 (both trigger families; 3 page, 1 source); `PortMapping` 5 of 5; `HostBlock` 4 of 5;
 `Zone` 2 of 13; `ZonePolicy` 5 of 13 (in 6 cells: 4 of 8 router, 2 of 5 CPE gateway). Core
-threshold met for `FirewallRule` only; no new member is proposed.
+threshold met for `FirewallRule`, whose switch `set_rule_enabled` writes. `set_zone_enabled` and
+the *enabled* keyword of `set_forwarding` write the `Zone` and `ZonePolicy` fields on the 2 and 5
+families with the form, and are a documented per-value refusal of `False` on the other 11 and 8.
 
 Out of this item: a rule's four-valued status, which mixes the switch with two error findings, on
 1 CPE gateway family; the chain switch and the active level of that family, and the levels of 1
@@ -2830,10 +2982,12 @@ L7 rule on 1 appliance family: all plugin-local, with these counts. The item sta
 what a switched-off zone, pair or device-wide switch does to the traffic of other objects, nor
 about what the interfaces of a switched-off zone fall back to.
 
-Question 8 (every write verifiable): no member is added. `L3Rule.enabled` is written by the three
+Question 8 (every write verifiable): `L3Rule.enabled` is written by the three
 `L3Firewall.set_*_rules` and read by the matching `get_*_rules`; `FirewallRule.enabled` by
-`add_rule`, read by `list_rules` and `get_rule`; `HostBlock.enabled` by `block_host`, read by
-`get_host_block`; `Zone.enabled` and `ZonePolicy.enabled` are read only.
+`add_rule` and `set_rule_enabled`, read by `list_rules` and `get_rule`; `HostBlock.enabled` by
+`block_host`, read by `get_host_block`; `Zone.enabled` by `set_zone_enabled`, read by
+`list_zones` and `get_zone`; `ZonePolicy.enabled` by `set_forwarding`, read by
+`list_forwarding`.
 
 ### P12 — capability protocol `NatRules` (released as `ApplianceNat`): a NAT entry's own state
 
@@ -3382,8 +3536,10 @@ nothing held to be off.
   switch-off or switch-on form."
 - `set_interface_dhcp`, **removed** (unreleased): "The driver does not switch the device-wide DHCP
   service on: a server or relay write while ``get_dhcp_service_enabled`` reports it off is refused
-  per value, naming ``set_dhcp_service_enabled``." The paragraph keeps its routing-instance
-  sentence (Choices of the author).
+  per value, naming ``set_dhcp_service_enabled``." and "On a family with a DHCP switch per
+  routing instance, a write for an interface in a routing instance other than the one the switch
+  members read is refused per value, naming the instance." Under "Own state" the instance's
+  switch plays no part in the write, whether a member reads it or not.
 - `set_dhcp_service_enabled`, **removed** (all unreleased): "Switching it off while interfaces
   hold a configuration is allowed: both are readable."; "On a family whose switch-off form also
   deletes the device's DHCP configuration, a write of ``False`` is refused per value while the
@@ -3413,10 +3569,10 @@ Choices of the author:
   differs from `InterfaceDhcpConfig.enabled`, in line with the record's `dhcp_` prefix.
 - `DISABLED` with `enabled=False` is a `ValueError`; the alternative (accepted and ignored) gives
   the value no meaning.
-- The routing-instance sentence of `set_interface_dhcp` ("a write for an interface in a routing
-  instance other than the one the switch members read is refused per value") is kept: it refuses
-  because no member reads that instance's switch, not because it is off. The alternative,
-  removing it, leaves the write on that family accepted with its instance switch unread.
+- The released reads of a held server or relay change at once, without an opt-in selector
+  (*Released reads change at once*, below). The alternative, `mode` and `dhcp_mode` under a
+  selector as P4 carries `role`: a legacy form that would have to choose one of three old
+  behaviours to keep.
 
 **Mechanism**: defaulted field
 
@@ -3435,28 +3591,49 @@ Per symbol:
 No lower rung fits: the state is per server or relay, which the record describes, so a field
 of the record is the lowest place; no member is added.
 
+*Released reads change at once.* On the families that read a held server or relay as
+`DISABLED`, `get_interface_dhcp` and `ApplianceVlans.get_vlan` / `list_vlans` (released) now
+read it as `SERVER` or `RELAY` with `enabled=False` (`dhcp_enabled=False`), with no opt-in
+selector. P4 takes the selector for `VpnRole.DISABLED`; this item does not, for three reasons.
+The return type is unchanged: `mode` and `dhcp_mode` keep `DhcpMode`, and no value leaves the
+enum, while in P4 the role `DISABLED` is retired and the current form returns `None`, which only
+a selector can introduce. `DhcpMode.DISABLED` keeps the one meaning it has, "holds none" (the
+value's name, and the sentence of `set_interface_dhcp` that the read "reports for an interface
+that holds none"); reading a held server as `DISABLED` was false by that meaning, so the change
+corrects a misreading and changes no meaning. And the reviewed drivers showed three different
+old behaviours for the case (read as `DISABLED`, read as on, raise): an opt-in default could
+not name one "old reading" to keep. *Consumer action*: a test that took `mode is
+DhcpMode.DISABLED` for "does not serve" now reads a server held switched off as `SERVER` (or
+`RELAY`) with `enabled=False`; it tests `enabled` too.
+
 **Placement**: **promote** — `testprotocols.models.switch_routing` (`InterfaceDhcpConfig`),
 `testprotocols.models.sdwan_appliance` (`VlanConfig`, `DhcpMode`),
 `testprotocols.interface_dhcp` (the sentences).
 
 *Bar for a state field.* `InterfaceDhcpConfig.enabled`: 14 of the 20 families that implement the
-member document the form (10 page-cited or same operating system, 4 driver-cited); 2 have none; 4
-not established. `VlanConfig.dhcp_enabled`: 3 of 5 appliance families, all driver-cited; a page
-citation for two of them is to be confirmed by the reviewer.
+member document the form (11 page-cited or same operating system, 3 driver-cited); 3 have none
+(on 1 of them DHCP handling is one mode field with no switch beside it); 3 not established.
+`VlanConfig.dhcp_enabled`: 3 of 5 appliance families (1 same operating system, 2 driver-cited):
+the bar is met. The 2 driver-cited forms are device checks; where a check finds no switch, that
+family reads `True` and refuses `False` per value (rule (b)), as the families without the form
+do.
 
 **Affected**: `InterfaceDhcp` (composed by the managed router, the managed switch and the CPE
 gateway), `InterfaceDhcpConfig`, `ApplianceVlans` through `VlanConfig`, `DhcpMode`. Released in
 0.13.0: `InterfaceDhcp` with `set_interface_dhcp`, `get_interface_dhcp`, `get_dhcp_leases`;
 `InterfaceDhcpConfig` with `mode` defaulting to `DISABLED`; `VlanConfig` with `dhcp_mode`;
 `DhcpMode`. Unreleased: `get_dhcp_service_enabled`, `set_dhcp_service_enabled`, and every
-sentence this item removes.
+sentence this item removes. *Released reads whose result changes*: `get_interface_dhcp` on the
+router and switch families that read a held server or relay as `DISABLED`, and
+`ApplianceVlans.get_vlan` / `list_vlans` on 3 appliance families, now read `SERVER` or `RELAY`
+with `enabled=False` (`dhcp_enabled=False`), at once (*Released reads change at once*, above).
 
 Reference drivers:
 
 | Set | Change |
 | --- | --- |
 | router families (8) | 4 raise → report with `enabled=False`; 1 reads the switch it skipped; 1 reads the interface binding it does not read today; 1 reports held lines it reads as `DISABLED`; 1 reads `True` and refuses `False` per value; 3 drop the pre-check of the device-wide switch |
-| routing-switch families (7) | 1 reports what it reads as `DISABLED`; 1 reads the off form it misses; 1 has no such switch (its DHCP handling is a mode): it keeps `DISABLED`, reads `True` and refuses `False`; 1 reads `True` and refuses `False`; 3 unchanged; 3 drop the pre-check of the device-wide switch |
+| routing-switch families (7) | 1 reports what it reads as `DISABLED`; 1 reads the off form it misses; 1 has no such switch (its DHCP handling is a mode): it keeps `DISABLED`, reads `True` and refuses `False`; 1 reads `True` and refuses `False`; 3 unchanged; 3 drop the pre-check of the device-wide switch; 1 drops the refusal of a write for an interface in another routing instance |
 | CPE gateway families (5) | 5 read `SERVER` or `RELAY` with `enabled=False` instead of `DISABLED`; their `DISABLED` write removes, and `enabled=False` switches off (today 2 of them delete options and reservations in the `DISABLED` write and keep the rest) |
 | SD-WAN appliance families (5) | 3 read the server or relay with `dhcp_enabled=False` instead of `DISABLED`; 1 has no such switch (its DHCP handling is a mode): it keeps `DISABLED`, reads `True` and refuses `False`; 1 unchanged |
 
@@ -3467,10 +3644,10 @@ Consumers: no construction changes meaning (the default is the state every exist
 means). *Read results that change*: a server or relay held switched off was read as `DISABLED`
 on 12 reference drivers, as on by 3, and made the read raise on 4; it now reads with its mode and
 `enabled=False`. A test that took `mode is DhcpMode.DISABLED` for "does not serve" reads
-`enabled` too. A server or relay write no longer refuses while the device-wide switch is off; a
-switch-off is no longer refused on the family whose switch-off deletes the device's DHCP
-configuration. The CPE gateway archetype is unreleased, so its 5 changed reads are not released
-behaviour.
+`enabled` too. A server or relay write no longer refuses while the device-wide switch is off, nor
+for an interface in a routing instance whose switch no member reads; a switch-off is no longer
+refused on the family whose switch-off deletes the device's DHCP configuration. The CPE gateway
+archetype is unreleased, so its 5 changed reads are not released behaviour.
 
 **Neutrality evidence**: the own switch of an interface's DHCP server or relay. "—" means the
 family has none in the cited pages; "n.e." not established.
@@ -3483,7 +3660,7 @@ family has none in the cited pages; "n.e." not established.
 | Junos OS | router | the configuration mechanism `deactivate` / `activate` on the pool or the server group: the statement is kept and not applied at commit; it reads as the object's own state off | CLI User Guide, "Deactivate and Reactivate Statements and Identifiers" | same OS |
 | SR OS | router | server instance `admin-state {enable \| disable}` (default disable); relay `ipv4 dhcp admin-state` on the interface | MD-CLI Command Reference 24.10.R1 | page |
 | Comware 7 | router | `undo dhcp select { relay \| server }` "to disable the DHCP server or DHCP relay agent on an interface. The interface will discard incoming DHCP packets"; how the printed configuration shows it: n.e. | Command Reference, 03-DHCP commands, `dhcp select` | page (form) |
-| FortiOS | router | `config system dhcp server`, `set status {enable \| disable}` per server entry | FortiOS 7.2.0 CLI Reference (cited by the driver) | driver-cited |
+| FortiOS | router | `config system dhcp server`, `set status {enable \| disable}` per server entry: "Enable/disable this DHCP configuration.", default `enable` | FortiOS 7.2.0 CLI Reference, `config system dhcp server` | page |
 | RouterOS | router, CPE | `/ip dhcp-server` flag `X` "The DHCP server is disabled"; relay `disabled` ("New relays are created disabled") | RouterOS Manual 7.26, DHCP | page |
 | Arista EOS | routing-switch | per subnet: n.e. (the `dhcp server` mode `disabled` is device-wide) | EOS User Manual, DHCP server | n.e. |
 | Aruba AOS-CX | routing-switch | per pool: n.e. (a per-VRF server `enable`) | AOS-CX REST 10.15 (cited by the driver) | n.e. |
@@ -3496,7 +3673,7 @@ family has none in the cited pages; "n.e." not established.
 | OpenWrt | CPE | `config dhcp '<name>'`, `option ignore '1'`; the section stays | OpenWrt UCI `dhcp` (cited by the driver) | driver-cited |
 | prplOS | CPE | TR-181 `Device.DHCPv4.Server.Pool.{i}.Enable` | tr181-dhcpv4 data model (cited by the driver) | driver-cited |
 | RDK-B | CPE | TR-181 `Device.DHCPv4.Server.Pool.{i}.Enable` | CcspPandM TR-181 (cited by the driver) | driver-cited |
-| FortiGate | appliance | `config system dhcp server`, `status` | as FortiOS | driver-cited |
+| FortiGate | appliance | `config system dhcp server`, `status` | as FortiOS | same operating system |
 | Meraki MX | appliance | — (`dhcpHandling` is one field, "Run a DHCP server", "Relay DHCP to another server" or "Do not respond to DHCP requests"; no switch beside it) | Dashboard API (cited by the driver) | driver-cited |
 | VeloCloud | appliance | `dhcp.enabled: false`; relay `dhcpRelay.enabled` | Orchestrator API (cited by the driver) | driver-cited |
 | Prisma SD-WAN | appliance | relay `dhcp_relay.enabled`; a server off form: n.e. | Prisma SD-WAN API (cited by the driver) | driver-cited |
@@ -3509,12 +3686,13 @@ other objects: on VRP `undo dhcp enable` deletes "all DHCP-related configuration
 dhcp command will appear in the configuration file", IP Addressing: DHCP Configuration Guide). What
 a switch-off does to other objects is each family's behaviour.
 
-*Corpus impact*: 14 of 20 reviewed families that implement `InterfaceDhcp` document the form (10
-page-cited or same operating system, 4 driver-cited); 4 have none (on 2 of
-them DHCP handling is one mode field with no switch beside it); 2 not established. 3 of 5 appliance
-families document it (driver-cited).
-The state-field bar (two families) is met on both records; the field is read truthfully on every
-family, `True` being a fixed value on the 4 without the form.
+*Corpus impact*: 14 of 20 reviewed families that implement `InterfaceDhcp` document the form (11
+page-cited or same operating system, 3 driver-cited); 3 have none (on 1 of them DHCP handling is
+one mode field with no switch beside it); 3 not established. 3 of 5 appliance families document
+it (1 same operating system, 2 driver-cited); on 1 more, DHCP handling is one mode field. The
+state-field bar (two families) is met on both records; the field is read truthfully on every
+family, `True` being a fixed value on the 6 interface families and the 2 appliance families
+without an established form.
 
 Out of this item: the own switch of a reservation (4 families) and of a DHCP option (2 families),
 a candidate for an item of its own; the switch of a reserved range (1 family) and a lease lock on a
@@ -3564,7 +3742,8 @@ leaves out an object for being switched off is what the core of this proposal ru
 `AaaServerConfig.acct_port` (`None` "when accounting is disabled on the server") states one part
 of a server, its accounting, not the server's own state. `ManagementServices` reads a management
 service's state, not an entry's. `OperatorLogin` (unreleased) refuses three writes while another
-object is off:
+object is off, one write over another object's setting, and one write over what it may do to
+other objects:
 
 - `set_login_order`: "The write does not switch the AAA model on: on a family with the switch it
   is refused per value while the switch is off, naming ``set_aaa_model_enabled``."
@@ -3572,6 +3751,14 @@ object is off:
   on: it is refused per value while the switch is off, naming ``set_aaa_model_enabled``."
 - `set_accounting`: "On a family with the AAA model switch the write does not switch it on: it is
   refused per value while the switch is off, naming ``set_aaa_model_enabled``."
+- `set_login_order`: "On a family with remote-login lines, an order is refused per value while a
+  line does not authenticate by the login order, naming the lines and
+  ``set_remote_login_auth``; the write does not switch the lines."
+- `set_aaa_model_enabled`: "Switching it off while orders are held is allowed where the family's
+  cited pages show the form and its effect; where they show the form but document switching back
+  as unsupported, or do not state what it does to the held orders, a write of ``False`` is
+  refused per value." The clause on the effect, and "or do not state what it does to the held
+  orders", refuse over other objects; the clause on switching back does not (below).
 
 **Proposed design**:
 ```python
@@ -3683,7 +3870,18 @@ switch, moves to `get_ntp_enabled`; "no server held" is read from `get_ntp_serve
   switches the server on or off; ``None`` changes nothing."
 - `SnmpCommunity`, a new last sentence: "``enabled`` is the community's administrative state, as
   ``SyslogServer.enabled`` states it for a destination."
-- `OperatorLogin`: the three sentences quoted under *Need* are **removed** (unreleased).
+- `OperatorLogin`: the three sentences on the AAA model switch quoted under *Need* are **removed**
+  (unreleased), and so is the sentence of `set_login_order` on the remote-login lines; the
+  member's "the write does not switch the lines" stays as "The write does not switch the
+  remote-login lines." (unreleased).
+- `OperatorLogin.set_aaa_model_enabled`, changed (unreleased): "Switching it off while orders are
+  held is allowed where the family's cited pages show the form and its effect; where they show
+  the form but document switching back as unsupported, or do not state what it does to the held
+  orders, a write of ``False`` is refused per value." becomes "Switching it off is allowed
+  whatever orders are held, where the family's cited pages show the form. Where they document
+  switching back on as unsupported, a write of ``False`` is refused per value: switching back is
+  this member's own undo ("Undo"), not another object's state." What the switch does to the held
+  orders is the family's behaviour, and is not stated on the member.
 
 Choices of the author:
 - `get_ntp_enabled` returns `bool | None` with the three cases of the existing device-wide switch
@@ -3716,7 +3914,9 @@ Per symbol:
 - `NtpConfig.get_ntp_servers` sentence: a released sentence restated with no change of meaning.
 - `NtpSyncStatus.DISABLED` → `NOT_RUNNING`, and its sentence: unreleased; edited in place. No
   deprecation path is needed: the enum is not in 0.13.0.
-- `SyslogConfig` sentences, `OperatorLogin` sentences: unreleased; edited in place.
+- `SyslogConfig` sentences, `OperatorLogin` sentences (the three AAA model refusals, the
+  remote-login-lines refusal of `set_login_order`, the effect-based refusal of
+  `set_aaa_model_enabled(False)`): unreleased; edited in place.
 
 **Placement**: **promote** — `testprotocols.models.syslog`, `testprotocols.models.switch`,
 `testprotocols.models.radius`, `testprotocols.models.router`, `testprotocols.aaa_client`,
@@ -3726,20 +3926,21 @@ Per symbol:
 
 | Record | Families with the form | Page-cited or same OS | Driver-cited | Bar |
 | --- | --- | --- | --- | --- |
-| `SyslogServer` | 7 | 1 | 6 | met on the drivers' citations; a second page citation to be confirmed by the reviewer |
+| `SyslogServer` | 7 | 1 | 6 | met on the drivers' citations; a family where a device check finds no switch reads `True` and refuses `False` per value (rule (b)) |
 | `NtpServer` | 2 | 2 | 0 | met |
 | `AaaServerConfig` | 2 (3 across the router and switch sets) | 2 | 0 | met |
-| `SnmpCommunity` | 3 of 8 router families | 1 | 2 | met on the drivers' citations; a second page citation to be confirmed by the reviewer |
+| `SnmpCommunity` | 3 of 8 router families | 1 | 2 | met on the drivers' citations; a family where a device check finds no switch reads `True` and refuses `False` per value (rule (b)) |
 
 *Core threshold for the NTP pair.* 14 of the 18 families that implement `NtpConfig` hold a client
 switch (8 page-cited or same OS, 6 driver-cited): router families 6 of 8, switch families 4 of the
 6 that implement the capability, CPE gateway families 4 of the 4 that implement it. The majority
 passes on every set. The trigger-family half: on the CPE gateway set both trigger families hold it
 (driver-cited); on the router set 1 of the 3 trigger families holds it (page-cited), and for the
-other 2 the cited pages neither show a switch nor establish its absence: to be confirmed by the
-reviewer. The switch set names no trigger families. Until it is confirmed, the pair is core on the
-CPE gateway set and, on the router families where it is not established, a documented per-method
-unsupported case (both members raise, the third case above), with a `GAPS.md` entry.
+other 2 the cited pages neither show a switch nor establish its absence. The switch set names no
+trigger families. The pair is core on the CPE gateway set; on the router set it is a documented
+per-method unsupported case on the 2 trigger families where the switch is not established (both
+members raise, the third case above), with a `GAPS.md` entry, until a page or the device check
+(Device checks) shows the form.
 
 **Affected**: `SyslogConfig` (composed by the SD-WAN appliance, the managed switch, the managed
 router, the CPE gateway, the traffic controller and the QoE client), `NtpConfig` (managed router,
@@ -3764,6 +3965,8 @@ Reference drivers:
 | a server write no longer refused, or no longer switching the client | 0 | 1 | 1 | — |
 | an order naming a switched-off server no longer refused | 1 | — | — | — |
 | pre-check of the AAA model switch dropped | 1 | — | — | — |
+| refusal of an order while a remote-login line does not use the login order dropped | 2 | — | — | — |
+| refusal of `set_aaa_model_enabled(False)` rests on the documented unsupported way back alone (the effect clause goes) | 1 | — | — | — |
 
 `testoperations`: no operation reads these records or members; none changes.
 
@@ -3835,21 +4038,25 @@ OneOS6: n.e.
 
 The removed `OperatorLogin` sentences concerned another object: on IOS-XE "AAA features are not
 available until you enable AAA globally using the aaa new-model command" (Cisco AAA configuration
-guide); what a write does there while the model is off is the family's behaviour.
+guide); what a write does there while the model is off is the family's behaviour. The refusal of
+an order while a remote-login line does not authenticate by the login order is dropped by the
+IOS-XE and Comware 7 drivers; how a line authenticates is the line's own setting
+(`set_remote_login_auth`). The refusal of `set_aaa_model_enabled(False)` stays on IOS-XE only,
+on the ground its driver cites: switching back from the AAA model is documented as not
+supported; the second ground it cited, that the effect on the held orders is not stated, goes.
 
 *Corpus impact*: syslog destination 7 families (1 same OS, 6 driver-cited); NTP server 2 (1 page,
 1 same OS); AAA server 2 (both page or same OS); SNMP community 3 of 8 router families (1 same OS,
 2 driver-cited): the state-field bar is met on each record. The NTP client pair: 14 of 18 families
 (8 page-cited or same OS, 6 driver-cited); core on the CPE gateway set; on the router set the
-trigger half is 1 of 3, the other 2 to be confirmed by the reviewer.
+trigger half is 1 of 3, and the other 2 are a documented per-method unsupported case until a page
+or a device check shows the form. `OperatorLogin`: 2 router drivers drop the remote-login-lines
+refusal; 1 keeps the refusal of `set_aaa_model_enabled(False)` on the documented way back alone.
 
 Out of this item: a switch per AAA protocol over every server of it (1 router family) and a
 device-wide logging switch (1 router family page-cited, 1 not established) stay plugin-local. The
 item states nothing about whether a server is used while the client, the agent, a protocol switch
-or the AAA model is off. The refusal in `set_login_order` while a remote-login line does not use
-the login order, and the refusal of `set_aaa_model_enabled(False)` where the cited pages do not
-state its effect on the held orders, are of the same kind as the three removed sentences; this
-item does not touch them.
+or the AAA model is off.
 
 Question 8 (every write verifiable): `set_syslog_servers` (`enabled`) is read back by
 `get_syslog_servers`; `set_ntp_servers` by `get_ntp_servers`; `add_server` and `update_server`
@@ -4029,10 +4236,10 @@ Per symbol:
 *Bar and core threshold.* The read field: 20 of 22 families publish the port's setting (router 8
 of 8, switch 7 of 9, CPE gateway 5 of 5). The write: on the router set every trigger family and 8
 of 8 hold it (6 page-cited, 2 driver-cited): core. On the CPE gateway set 4 of 5 hold a stored
-switch (all driver-cited); of the 2 trigger families 1 holds it (driver-cited) and
-for the other the stored form is not established: to be confirmed by the reviewer; until then a
-documented per-method unsupported case on that family. The PoE field: 8 of 9 switch families
-(driver-cited).
+switch (all driver-cited); of the 2 trigger families 1 holds it (driver-cited) and for the other
+the stored form is not established: on that family the write is a documented per-method
+unsupported case until a page or the device check (Device checks) shows the stored form. The
+PoE field: 8 of 9 switch families (driver-cited).
 
 **Affected**: `PortStatus` (composed by the managed router, the managed switch and the CPE
 gateway), `PortLink` (managed router; now the CPE gateway), `PortPoe`, `SwitchPorts` (managed
@@ -4104,8 +4311,8 @@ switched off.
 *Corpus impact*: the port's setting is held on 20 of 22 families (9 page-cited, 11 driver-cited),
 read today through `LinkState.DISABLED` by 20 reference drivers; the write meets the core
 threshold on the router set (3 of 3 trigger families, 8 of 8) and the majority on the CPE gateway
-set (4 of 5; trigger half 1 of 2, the other to be confirmed). PoE switch: 8 of 9 switch families
-(driver-cited).
+set (4 of 5; trigger half 1 of 2, the other a documented per-method unsupported case until its
+stored form is shown). PoE switch: 8 of 9 switch families (driver-cited).
 
 Out of this item: a device-wide switch over every physical port (1 family) and an aggregate whose
 switch-off downs its members (2 families) are other objects and stay plugin-local; the meaning of
@@ -4128,10 +4335,12 @@ setting of its own and kept. No read reports that setting:
 - *Appliance.* `UplinkStatus.state` "says only whether the uplink is usable", and `DOWN` and
   `NOT_CONNECTED` "keep their meanings". An uplink switched off is reported (never left out) with
   an operational word on 5 of 5 reference drivers, so a failover test that switches an uplink off
-  cannot assert "switched off, not failed". No member writes the setting: the archetype composes
-  no `WanLinkAdmin`, on the recorded ground that "no reviewed managed-appliance API publishes an
-  admin-down operation for its own uplink" (`SPLITS.md`, 2026-06-12, and the archetype's
-  docstring: "an API-managed appliance cannot admin-down its own uplink").
+  cannot assert "switched off, not failed". Nothing on the archetype writes the setting today:
+  it composes no `WanLinkAdmin`, on the recorded ground that "no reviewed managed-appliance API
+  publishes an admin-down operation for its own uplink" (`SPLITS.md`, 2026-06-12, and the
+  archetype's docstring: "an API-managed appliance cannot admin-down its own uplink"). Every
+  reviewed appliance family now shows the setting in its published sources (Neutrality
+  evidence).
 - *CPE gateway.* `WanLinkAdmin.bring_wan_down` writes the setting; its paired read is named as
   `WanSession.get_wan_state`, whose `WanConnectionState.status` is the session's state
   (`WanStatus`, the connection-status set plus `UNKNOWN`). After the write, 4 of 5 reference
@@ -4141,8 +4350,8 @@ setting of its own and kept. No read reports that setting:
 *What was checked.* `UplinkStatus.carrying_traffic` is the role, `state_basis` what the state
 reflects: neither is the setting. `UplinkState` has no member for it, and one would put an
 administrative value into an observed enum, which the core of this proposal rules out (P16 retires
-`LinkState.DISABLED` for that reason). `LinkStatus` (the Linux twin's `Router` read) is a host
-substrate whose administrative read is `IpInterface.is_link_admin_up`; it is not touched.
+`LinkState.DISABLED` for that reason). `LinkStatus` (the host-substrate twin's `Router` read) is
+a host substrate whose administrative read is `IpInterface.is_link_admin_up`; it is not touched.
 `WanStatus` is unreleased (not in 0.13.0), as is `WanConnectionState`.
 
 **Proposed design**:
@@ -4204,10 +4413,11 @@ Choices of the author:
   carries it, and `bring_wan_down` already names that read. The alternative, a
   `get_uplink_enabled` member, adds a member for one value.
 - `None` as the default and as "cannot tell", as `PortStatusEntry.admin_enabled` (P16).
-- The appliance write is `WanLinkAdmin`, reused, not a new member of `WanUplinks`: the lever
-  exists with the uplink name as its key; a new member would give one setting two protocols.
+- The appliance write is `WanLinkAdmin`, composed as released, not a new member of `WanUplinks`:
+  the lever exists with the uplink name as its key; a new member would give one setting two
+  protocols.
 
-**Mechanism**: defaulted field
+**Mechanism**: extend
 
 Per symbol:
 
@@ -4215,37 +4425,46 @@ Per symbol:
   cannot report it; the enum stays operational.
 - `WanConnectionState.admin_enabled`: `defaulted field` (the record is unreleased: before 0.14.0
   an in-place edit).
-- `SdwanApplianceDevice.wan_admin`: `reuse` of `WanLinkAdmin` as released. It reopens the
-  recorded decision of `SPLITS.md` 2026-06-12, on new evidence: one appliance family's published
-  API holds an uplink switch, "Enable or disable the interface." (Neutrality evidence), and two
-  more families' reference drivers cite one. The archetype's gate, which asserts `wan_admin`
-  absent, changes with it.
+- `SdwanApplianceDevice.wan_admin`: `extend`. `WanLinkAdmin` is composed as released, but the
+  released archetype gains a capability attribute, so every SD-WAN appliance driver gains two
+  members to implement. *Breaking for driver authors*, migration line: "compose `wan_admin`:
+  implement `bring_wan_down` and `bring_wan_up`, or add the two stubs raising
+  `NotSupportedError`". No lower rung fits: no member of the archetype writes the uplink's
+  setting, and a field cannot write. It reverses the recorded decision of `SPLITS.md`
+  2026-06-12 on new evidence: every reviewed appliance family's published sources show the
+  setting (Neutrality evidence); the `SPLITS.md` entry is amended with the reversal and its
+  date.
 - `WanLinkAdmin` and `SdwanApplianceDevice` sentences: released descriptive text corrected; the
   members' behaviour on the twin and the gateway does not change.
 
-**Placement**: the two fields **promote** — `testprotocols.models.sdwan_appliance`,
-`testprotocols.models.cpe_gateway`. The appliance write: **promote** if the bar below is met,
-otherwise **keep local**, plugin-staged (`PROMOTED_AS = "testprotocols.devices.sdwan:
-SdwanApplianceDevice"` on the plugin's `wan_admin`), with the trigger: a page citation of the
-uplink switch on a second appliance family.
+**Placement**: **promote** — the two fields to `testprotocols.models.sdwan_appliance` and
+`testprotocols.models.cpe_gateway`; `wan_admin` to `testprotocols.devices.sdwan`
+(`SdwanApplianceDevice`).
 
-*The count, exactly.* SD-WAN appliance families with an uplink switch: 3 of 5 — 1 page-cited, 2
-driver-cited; 1 established without (no operational link-down published); 1 not established. The
-appliance design names no trigger families; its design target is the page-cited family. The
-read field meets the two-family bar on the drivers' citations (3) and not on pages (1). The write
-meets a majority (3 of 5) only if both driver-cited forms are accepted: to be confirmed by the
-reviewer. CPE gateway connection: 3 of 5 hold a stored switch (driver-cited; 1 of them is cited
-by its driver from the family's console page); 1 holds a runtime-only lever whose stored form is
-not established; 1 has none (page-cited). Field bar met on the drivers' citations; the trigger
-half is 1 of 2.
+*The count, exactly.* SD-WAN appliance families with an uplink switch: 5 of 5. On 4 the setting
+and its meaning are on a page or on the same operating system's page (3 page, 1 same OS); on 1
+the field is on the family's published API document and its meaning is inferred from its name
+and the interface it sits on. The appliance design names no trigger families; the write meets
+the core threshold as a majority of the set (5 of 5, 4 with the meaning shown), and the read
+field meets the two-family bar on pages. The meaning on the fifth family is a device check
+(Device checks); until it is made, that family's driver acts on the field as stated, and if the
+check finds the field is not the uplink's own setting, the family reads `admin_enabled=None`
+and refuses both members per value (a documented per-method unsupported case). CPE gateway
+connection: 3 of 5 hold a stored switch (driver-cited; 1 of them is cited by its driver from the
+family's console page); 1 holds a runtime-only lever whose stored form is not established; 1 has
+none (page-cited). Field bar met on the drivers' citations; the trigger half is 1 of 2.
 
 **Affected**: `UplinkStatus` (read by `WanUplinks.get_uplinks`, `get_uplink`),
 `WanConnectionState` (read by `WanSession.get_wan_state`, composed by the CPE gateway as part of
-`WanConnection` and by the managed router), `WanLinkAdmin`, `SdwanApplianceDevice`.
+`WanConnection` and by the managed router), `WanLinkAdmin`, `SdwanApplianceDevice`. *Breaking for
+driver authors*: every SD-WAN appliance driver composes `wan_admin` (two members, or the two
+stubs). The archetype's gate changes with it: the test of the released device types
+(`packages/testprotocols/tests/test_device_types.py`) asserts today that `SdwanApplianceDevice`
+composes no `wan_admin`; it asserts the attribute instead.
 
 | Set | Change |
 | --- | --- |
-| SD-WAN appliance families (5) | fill `admin_enabled`: 3 from the setting (1 needs one more read of the uplink settings), 2 read `None` until established; if the write is promoted, compose `wan_admin`: 3 implement it, 2 refuse both members |
+| SD-WAN appliance families (5) | fill `admin_enabled` from the setting (5; 1 needs one more read of the uplink settings); compose `wan_admin` and implement both members (5) |
 | CPE gateway families (5) | fill `admin_enabled`: 3 from the flag they write, 1 `None` (runtime-only lever), 1 `True` (no setting) |
 | router families (8) | `WanConnectionState.admin_enabled` reads `None` until a driver's sources show a setting of the session's own; the interface's setting is `RoutedInterface.enabled` |
 
@@ -4255,8 +4474,8 @@ None changes.
 
 Consumers: a construction without the field means "cannot tell". No released read result
 changes: `state` keeps the value each driver reports today. A test that read `DOWN` after
-switching an uplink off reads `admin_enabled is False` beside it. If the write is promoted, the
-appliance archetype gains `wan_admin`; a plugin appliance driver adds it (or both stubs).
+switching an uplink off reads `admin_enabled is False` beside it. The appliance archetype gains
+`wan_admin`; a plugin appliance driver adds it (or both stubs).
 
 **Neutrality evidence**: "—" means the family has no such setting in the cited sources; "n.e."
 not established.
@@ -4264,25 +4483,30 @@ not established.
 | Family | Set | Form | Status beside it | Source | Level |
 | --- | --- | --- | --- | --- | --- |
 | Meraki MX | appliance | `PUT /devices/{serial}/appliance/uplinks/settings`, `enabled`: "Enable or disable the interface." A second form, `/devices/{serial}/managementInterface` `wanEnabled` ("Valid values are 'enabled', 'disabled', and 'not configured'"), is another object; how the two relate: n.e. | statuses `active`, `connecting`, `failed`, `not connected`, `ready`; which one a switched-off uplink shows: n.e. | Dashboard API (OpenAPI), `updateDeviceApplianceUplinksSettings`, `getOrganizationApplianceUplinkStatuses` | page |
-| FortiGate | appliance | `config system interface`, `set status down` on the WAN interface | SLA monitor `status` | FortiOS 7.2.0 CLI Reference (cited by the driver) | driver-cited |
-| Catalyst SD-WAN | appliance | interface `shutdown` (a feature-parcel field) | `up` / `down` | SD-WAN Manager API (cited by the driver) | driver-cited |
-| Prisma SD-WAN | appliance | n.e. (an `admin_up` field is cited on overlay links, not on the WAN interface) | WAN interface `operational` | Prisma SD-WAN API (cited by the driver) | n.e. |
-| VeloCloud | appliance | — ("publishes no operational link-down at all") | `DISCONNECTED`, `DOWN`, `DEAD` | the appliance design's fifth-family review (2026-06-12) | page |
+| FortiGate | appliance | `config system interface`, `status {up \| down}`, "Bring the interface up or shut the interface down.", on the WAN interface | SLA monitor `status` | FortiOS 7.2.0 CLI Reference, `config system interface` (as in P3) | same OS |
+| Catalyst SD-WAN | appliance | the Ethernet interface of a transport profile, `shutdown` | `up` / `down` | SD-WAN Manager API 20.12, OpenAPI document, transport-profile Ethernet interface | page |
+| Prisma SD-WAN | appliance | element interface `admin_up`, on the interface bound to a site WAN circuit; the document states no meaning, inferred from the name | WAN interface `operational` | Prisma SD-WAN API, element interfaces | page (field); meaning inferred |
+| VeloCloud | appliance | routed interface `disabled`; "Interface Enabled" is "activated by default"; "When deactivated, the Interface is not available for any communication" | `DISCONNECTED`, `DOWN`, `DEAD` | Orchestrator API 6.1.0, routed interface; Administration Guide 5.2, interface settings | page |
 | prplOS | CPE (trigger) | TR-181 `Device.IP.Interface.{i}.Enable`, persistent | `DISCONNECTED` after the write | tr181-ip data model (cited by the driver) | driver-cited |
 | OpenWrt | CPE (trigger) | `ifdown <name>`, runtime only: "a reboot brings the interface up again"; a stored form: n.e. | `DISCONNECTED` | OpenWrt "Network configuration" (cited by the driver) | n.e. (stored) |
 | RDK-B | CPE | TR-181 `Device.IP.Interface.{i}.Enable` | `DISCONNECTED` | CcspPandM (cited by the driver) | driver-cited |
 | RouterOS | CPE | `/interface disable` of the PPPoE client, else the WAN port or its VLAN; stored, survives a reboot | `DISCONNECTED` | RouterOS Manual, Console (cited by the driver) | driver-cited |
 | FRITZ!OS | CPE | — "Default connection cannot be disabled." | — | TR-064 WANDSLLinkConfig, `SetEnable` | page |
 
+The appliance design's fifth-family review (2026-06-12) recorded that VeloCloud publishes no
+operational link-down operation; the stored interface setting above is what this item maps, and
+the review's finding on an operational lever stands.
+
 The forms differ in persistence (runtime-only on one gateway family) and in what else they take
 down (on one gateway family the switch sits on the interface below the session, which takes every
 object on that interface down with it): each family's behaviour, stated by its driver. On every
 family with a stored form, the operator's own setting takes the uplink out of use and is kept.
 
-*Corpus impact*: appliance uplink switch 3 of 5 (1 page-cited, 2 driver-cited), 1 established
-without, 1 not established — the field meets the two-family bar on the drivers' citations; the
-appliance write meets the majority only with both driver-cited forms (to be confirmed). CPE
-connection switch 3 of 5 (driver-cited); the field bar is met on the drivers' citations.
+*Corpus impact*: appliance uplink switch 5 of 5 (3 page, 1 same OS, 1 field on the API document
+with its meaning inferred): the field meets the two-family bar on pages and the write meets the
+core threshold; 5 appliance drivers fill `admin_enabled` from the setting and implement
+`wan_admin`. CPE connection switch 3 of 5 (driver-cited); the field bar is met on the drivers'
+citations.
 
 Out of this item: the second appliance form on the management interface (1 family) and a
 connection's persistence (runtime-only on 1 family) stay plugin-local, stated by the driver. The
@@ -4345,8 +4569,25 @@ access_point_enabled: bool = field(default=True, kw_only=True)  # the serving po
 # WifiMeshStatus (testprotocols.models.wifi), a new last field
 meshed: bool | None = field(default=None, kw_only=True)  # operational: meshed now
 
+# WifiBss (testprotocols.wifi_bss), new
+def set_access_point_enabled(self, name: str, enabled: bool) -> None: ...
+
+# testprotocols.models.tr069, new: the ACS client switch, request and result
+class AcsClientSwitch(StrEnum):  # the request enum
+    ON = "on"
+    OFF = "off"
+    AS_HELD = "as_held"  # keep the switch as held; nothing is sent for it
+
+class AcsClientSwitchKind(StrEnum):  # the result enum
+    ON = "on"
+    OFF = "off"
+    UNKNOWN = "unknown"  # the family publishes the switch's write and no read of it
+
 # AcsConfig (testprotocols.models.tr069, frozen), a changed type
-enabled: bool | None
+enabled: AcsClientSwitchKind
+
+# Tr069Client.set_acs, a changed signature (a new keyword-only parameter)
+def set_acs(self, config: AcsConfig, *, enabled: AcsClientSwitch) -> None: ...
 
 # FirstHopSecurity, new
 def get_dhcp_snooping(self, scope: FhsScope, vlan: int | None = None) -> bool: ...
@@ -4357,17 +4598,26 @@ No key changes: a BSS keyed by *name*, a protocol by itself, a scope and VLAN by
 *`WifiBssConfig.access_point_enabled`.* On a family whose BSS holds a second switch of its own,
 for the point that serves the network name, it reads that switch: `False` when it is switched
 off; `True` otherwise, also on a family with one switch per BSS. `enabled` stays the switch
-`WifiBss.set_enabled` writes. No member writes the second switch (Out of this item).
+`WifiBss.set_enabled` writes. `WifiBss.set_access_point_enabled(name, enabled)` writes the second
+switch and nothing else, the paired write of the field: the network name keeps its own switch
+and settings. A family with one switch per BSS refuses `False` per value (`NotSupportedError`)
+before anything is sent, and `True` there sends nothing (rule (b)). Raises `KeyError` if no BSS
+with that name exists.
 
 *`WifiMeshStatus.enabled`* is the switch `WifiMesh.set_enabled` writes: `True` on a family with
 no such switch, where `set_enabled(False)` is refused per value (`NotSupportedError`). *meshed*
 is whether the device is part of a mesh now, as the device reports it; `None` where the family
 does not report it.
 
-*`AcsConfig.enabled`* is the ACS client's switch; `None` on a read only where the family
-publishes the switch's write and no read of it. On a write `None` keeps the switch as held and
-sends nothing for it, so writing back what was read sends nothing for the field (as
-`RemoteLoginAuth.AS_HELD` keeps a line's mode).
+*The ACS client switch* is typed as a request and a result, as `RemoteLoginAuth` and
+`RemoteLoginAuthKind` type a line's mode. On a read `AcsConfig.enabled` is
+`AcsClientSwitchKind`: `ON` or `OFF` as held; `UNKNOWN` only where the family publishes the
+switch's write and no read of it, so the driver cannot tell. `UNKNOWN` never counts as on or
+off. On a write `set_acs` takes the switch as the keyword-only *enabled*, an
+`AcsClientSwitch`: `ON` and `OFF` write it, `AS_HELD` keeps it as held and sends nothing for it.
+The write does not send `config.enabled`; the other fields of *config* are written as today. A
+test that writes back what it read maps `ON` to `ON`, `OFF` to `OFF` and `UNKNOWN` to
+`AS_HELD`.
 
 *`AutoPortMapping.get_enabled`* reads the protocol's own switch only; a device switch above
 every protocol is another object and does not enter the read or the write.
@@ -4391,8 +4641,24 @@ in it.
   does not."
 - `WifiMesh.set_enabled` gains: "A family with no such switch refuses ``False`` per value. Paired
   read: ``get_mesh_status().enabled``."
-- `AcsConfig`, a new paragraph: "``enabled`` is the ACS client's switch; ``None`` on a read where
-  the family publishes no read of it. On a write ``None`` keeps the switch as held."
+- `WifiBss.set_access_point_enabled`, new: "Switch the access point that serves the network
+  name *name* on or off, keeping the BSS's other settings and its own switch
+  (``set_enabled``). Paired read: ``get_bss_config(name).access_point_enabled``. Raises
+  ``KeyError`` if no BSS with that name exists. A family with one switch per BSS refuses
+  ``False`` per value (``NotSupportedError``) before anything is sent; ``True`` there sends
+  nothing."
+- `AcsConfig`, a new paragraph: "``enabled`` is the ACS client's switch, as read
+  (``AcsClientSwitchKind``): ``UNKNOWN`` only where the family publishes the switch's write and
+  no read of it. ``Tr069Client.set_acs`` does not write it; it writes the switch its *enabled*
+  names."
+- `AcsClientSwitch`, new: "The ACS client switch to write: the request enum. ``AS_HELD`` keeps the
+  switch as held; nothing is sent for it." `AcsClientSwitchKind`, new: "The ACS client switch,
+  as read: the result enum. ``UNKNOWN``: the family publishes the switch's write and no read of
+  it."
+- `Tr069Client.set_acs`, added (unreleased; edited in place): "*enabled* is the client's switch:
+  ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing for it. ``config.enabled`` is not
+  written. Paired read: ``get_acs().enabled``; where it reads ``UNKNOWN`` the client is confirmed
+  by ``is_tr069_connected``."
 - `AutoPortMapping.get_enabled`: "Return whether *protocol* is enabled; raises
   ``NotSupportedError`` for a protocol the family publishes no toggle for." becomes "Return
   whether *protocol*'s own switch is on; raises ``NotSupportedError`` for a protocol the family
@@ -4410,8 +4676,14 @@ Choices of the author:
 - `meshed` as a new field, not `enabled: bool | None` with `None` where no switch exists: the
   type change breaks every released reader of `enabled`, and the operational fact would still
   have no field.
-- `AcsConfig.enabled: bool | None`, not refusing `get_acs` on the family whose switch is
-  write-only: the refusal loses every other field of the read.
+- Two enums for the ACS client switch, a request and a result, not `bool | None`: `None` would
+  carry two meanings (cannot tell on a read, keep as held on a write), which "Omission" rules
+  out; the pair follows `RemoteLoginAuth` and `RemoteLoginAuthKind`. Not refusing `get_acs` on
+  the family whose switch is write-only: the refusal loses every other field of the read.
+- `set_acs` takes the switch as a keyword of its own, with no default, and does not write
+  `config.enabled`. Alternative: a request record without the field, holding the other seven;
+  cost: a second record repeating the first. Another alternative: a default of `AS_HELD`; cost:
+  a caller that leaves it out keeps the switch without saying so.
 - The binding source of Dynamic ARP Inspection (`set_dai`'s fourth parameter) gets no read here;
   reading it would make `get_dai` return a record, for a setting several families do not hold.
 
@@ -4424,7 +4696,14 @@ Per symbol:
 - `WifiMeshStatus.meshed`: `defaulted field`. `WifiMeshStatus.enabled`: the sentence states the
   meaning `set_enabled` already gives it; no released meaning changes, the two drivers that
   filled it otherwise are fixed.
-- `AcsConfig.enabled` type: unreleased; edited in place.
+- `WifiBss.set_access_point_enabled`: `extend` (a new member on a released capability). No lower
+  rung fits: `set_enabled` writes the network name's switch, and no member writes the serving
+  point's. *Breaking for driver authors*: every implementer of `WifiBss` adds the member or the
+  stub raising `NotSupportedError`; migration line: "add `set_access_point_enabled`; refuse
+  `False` per value where the family holds one switch per BSS". The CPE gateway families
+  implement it; the older CPE archetype adds the stub.
+- `AcsConfig.enabled` type, `AcsClientSwitch`, `AcsClientSwitchKind`, the *enabled* keyword of
+  `set_acs`: unreleased (not in 0.13.0); edited in place, with the two enums new.
 - `AutoPortMapping.get_enabled` sentence: unreleased; edited in place.
 - `FirstHopSecurity.get_dhcp_snooping`, `get_dai`: `extend` (new members on a released
   capability; every implementer adds them or the stubs raising `NotSupportedError`). No lower rung
@@ -4433,20 +4712,27 @@ Per symbol:
 **Placement**: **promote** — `testprotocols.models.wifi`, `testprotocols.models.tr069`,
 `testprotocols.wifi_mesh`, `testprotocols.auto_port_mapping`, `testprotocols.first_hop_security`.
 
-*Bars.* `access_point_enabled`: 2 CPE gateway families (driver-cited) — field bar met.
+*Bars.* `access_point_enabled`: 2 CPE gateway families (source) — field bar met; its write
+`set_access_point_enabled` is the field's paired write ("Read and write reach"), placed as the
+field is: implemented on every family, `False` a documented per-value refusal on the 3 with one
+switch per BSS (rule (b)); no tier.
 `meshed`: an operational field, filled where the family reports it (3 of 4 implementing
 families). `FirstHopSecurity` reads: 7 of 9 switch families hold the setting their write sends
 and their plane returns it (driver-cited); the switch designs name no trigger families, and the
-design target is among the 7: a majority, to be confirmed by the reviewer against the page
-citations of the read forms.
+design target is among the 7: a majority. The read forms are driver-cited; each is a device
+check (Device checks), and a family where the check finds no read of the setting raises
+`NotSupportedError` from both members, a documented per-method unsupported case.
 
 **Affected**: `WifiBss`, `WifiMesh` (CPE gateway; `WifiBss` also the older CPE archetype),
 `Tr069Client` (CPE gateway, CPE), `AutoPortMapping`, `DnsForwarder` (CPE gateway),
-`FirstHopSecurity` (managed switch).
+`FirstHopSecurity` (managed switch). *Breaking for driver authors*: `WifiBss` implementers add
+`set_access_point_enabled` or the stub; `FirstHopSecurity` implementers add the two reads or the
+stubs; `Tr069Client` implementers (unreleased) accept *enabled* on `set_acs` and fill
+`AcsConfig.enabled` with the result enum.
 
 | Set | Change |
 | --- | --- |
-| CPE gateway families (5) | `access_point_enabled` read on 2; `WifiMeshStatus.enabled` reads `True` and `set_enabled(False)` is refused on 2 (today the meshed state, a raise and a refusal), `meshed` filled on 3, the read implemented on 1 that raises; `AcsConfig.enabled` `None` on 1; `get_enabled` reads the protocol's switch on 2 |
+| CPE gateway families (5) | `access_point_enabled` read and `set_access_point_enabled` implemented on 2, `False` refused per value on 3; `WifiMeshStatus.enabled` reads `True` and `set_enabled(False)` is refused on 2 (today the meshed state, a raise and a refusal), `meshed` filled on 3, the read implemented on 1 that raises; `AcsConfig.enabled` reads `ON` or `OFF` on 4 and `UNKNOWN` on 1, and `set_acs` takes *enabled* on 5; `get_enabled` reads the protocol's switch on 2 |
 | switch families (9) | `get_dhcp_snooping`, `get_dai` on 7; 2 refuse them, as they refuse every member |
 
 `testoperations`: `wifi_client` reads `get_bss_config(...).ssid` only; no operation reads
@@ -4455,14 +4741,16 @@ citations of the read forms.
 Consumers: *read results that change* (released): on 2 families `WifiMeshStatus.enabled` reads
 `True` (the switch's fixed value) where it read whether the device is meshed; a test that used it
 for "meshed" reads `meshed`. On 2 families `WifiBssConfig.enabled` is unchanged and a switched-off
-serving point now shows in `access_point_enabled`. The other changes are to unreleased reads.
+serving point now shows in `access_point_enabled`. The other changes are to unreleased reads
+and to the unreleased `set_acs`.
 
-**Neutrality evidence**: "n.e." not established.
+**Neutrality evidence**: "n.e." not established; *source* marks the project's own published
+source code, fetched (as in P11).
 
 | Member | Family | Form | Source | Level |
 | --- | --- | --- | --- | --- |
-| BSS | prplOS | `WiFi.SSID.{i}.Enable` and `WiFi.AccessPoint.{i}.Enable`, two objects | pwhm data model `wld_ssid.odl`, `wld_accesspoint.odl` (cited by the driver) | driver-cited |
-| BSS | RDK-B | `SSID.{i}.Enable`, `AccessPoint.{i}.Enable` | OneWifi TR-181 (cited by the driver) | driver-cited |
+| BSS | prplOS | `WiFi.SSID.{i}.Enable`, "Enables or disables the SSID entry", and `WiFi.AccessPoint.{i}.Enable`, "Enables or disables this access point", two objects, each `%persistent bool Enable` | pwhm data model, `wld_ssid.odl`, `wld_accesspoint.odl` (fetched 2026-12-22) | source |
+| BSS | RDK-B | `SSID.{i}.Enable` and `AccessPoint.{i}.Enable`, two objects, each writable | OneWifi data model, `config/TR181-WiFi-USGv2.XML` (fetched 2026-12-22) | source |
 | BSS | OpenWrt | `wifi-iface`, `option disabled`; one switch | OpenWrt UCI `wireless` (cited by the driver) | driver-cited |
 | BSS | RouterOS | `/interface/wifi` `disabled`; one switch | RouterOS Manual, WiFi (cited by the driver) | driver-cited |
 | BSS | FRITZ!OS | `WLANConfiguration` `SetEnable` / `GetInfo` `NewEnable`; one switch | TR-064 WLANConfiguration §2.1, §2.2 (cited by the driver) | driver-cited |
@@ -4470,7 +4758,7 @@ serving point now shows in `access_point_enabled`. The other changes are to unre
 | mesh | RouterOS | `/interface/wifi/capsman` `enabled` | RouterOS Manual, WiFi (cited by the driver) | driver-cited |
 | mesh | FRITZ!OS | none published: a read-only topology (`X_AVM-DE_GetMeshListPath`) | TR-064 Hosts (cited by the driver) | driver-cited |
 | mesh | RDK-B | none: "No network enable is published" | unified-wifi-mesh `tr_181.h` (cited by the driver) | driver-cited |
-| ACS client | FRITZ!OS | `X_SetTR069Enable(NewTR069Enabled)`; `GetInfo` returns `NewURL`, `NewUsername`, `NewPeriodicInformEnable`, … and no `TR069Enabled` | "TR-064 Support – ManagementServer", Table 1 and Table 9 | page |
+| ACS client | FRITZ!OS | `X_SetTR069Enable(NewTR069Enabled)`; `GetInfo` returns `NewURL`, `NewUsername`, `NewPeriodicInformEnable`, … and no `TR069Enabled`; whether the UPnP generic `QueryStateVariable` returns `TR069Enabled`: n.e. (device check) | "TR-064 Support – ManagementServer", Table 1 and Table 9 | page |
 | ACS client | OpenWrt | `cwmp.cpe.enable` | icwmp UCI (cited by the driver) | driver-cited |
 | ACS client | prplOS, RDK-B | `ManagementServer.EnableCWMP` | tr069-manager; CcspPandM (cited by the drivers) | driver-cited |
 | ACS client | RouterOS | `/tr069-client enabled` | RouterOS Manual, TR-069 (cited by the driver) | driver-cited |
@@ -4488,24 +4776,24 @@ inside a VLAN: it reads as not set. What the feature does when not set is not es
 collected pages (off is the usual reading); until a page or a device check establishes it, the
 driver raises `NotSupportedError` for that one state, naming it.
 
-*Corpus impact*: second BSS switch 2 of 5 CPE gateway families; mesh switch 2 of 4 implementing
-families (2 publish none); ACS switch 5 of 5, its read 4 of 5 (1 page-cited write-only); device
-switch above the mapping protocols 2 of 5; DNS upstream entry switch 1 of 5; snooping and DAI
-reads 7 of 9 switch families, driver-cited — the new members meet a majority, with no trigger
-families named on the switch set.
+*Corpus impact*: second BSS switch 2 of 5 CPE gateway families (both source), read and written;
+mesh switch 2 of 4 implementing families (2 publish none); ACS switch 5 of 5, its read 4 of 5 (1
+page-cited write-only); device switch above the mapping protocols 2 of 5; DNS upstream entry
+switch 1 of 5; snooping and DAI reads 7 of 9 switch families, driver-cited — the new reads meet a
+majority, with no trigger families named on the switch set.
 
-Out of this item: a write of the BSS's second switch (2 of 5 CPE gateway families; of the 2
-trigger families 1 holds it), kept local with the trigger "a second trigger family holds it";
-a device switch above every mapping protocol (2 families), kept local with the same trigger; a
+Out of this item: a device switch above every mapping protocol (2 families), kept local with the
+trigger "a second trigger family holds it"; a
 DNS upstream's own switch (1 family), the radio switch the BSS shares (1 family) and a WPS read
 from a session word (1 family) stay plugin-local. The item states nothing about whether a BSS
 serves while its radio is off, nor whether a protocol maps while a device switch is off.
 
 Question 8 (every write verifiable): `FirstHopSecurity.set_dhcp_snooping` is read back by
 `get_dhcp_snooping`, `set_dai` by `get_dai`; `WifiMesh.set_enabled` by
-`get_mesh_status().enabled`; `Tr069Client.set_acs` by `get_acs` (`enabled` is `None` where no
-read is published; the client is then confirmed by `is_tr069_connected`);
-`AutoPortMapping.set_enabled` by `get_enabled`, unchanged. No other write is added.
+`get_mesh_status().enabled`; `WifiBss.set_access_point_enabled` by
+`get_bss_config(name).access_point_enabled`; `Tr069Client.set_acs` by `get_acs` (`enabled` reads
+`UNKNOWN` where no read is published; the client is then confirmed by `is_tr069_connected`);
+`AutoPortMapping.set_enabled` by `get_enabled`, unchanged.
 
 ## Out of scope
 
@@ -4527,6 +4815,12 @@ read is published; the client is then confirmed by `is_tr069_connected`);
   test design's concern.
 - **Findings of the device that no field holds today** (a rule the device marks inactive because
   something it refers to is missing): below the bar; plugin-local.
+- **A probe's schedule settings** (P9): a start time or trigger, a lifetime, a single run and an
+  age-out. `ProbeConfig.enabled` reads whether the probe is held scheduled to run; the settings
+  beside it are not reported and `set_probe` never sets them. A later proposal, after 0.14.0.
+- **A syslog destination that no rule selects any message for** (P15): `get_syslog_servers`
+  still leaves it out, and the caller cannot see it. A candidate for the follow-up on partial
+  reads, after 0.14.0.
 
 ## Release and migration
 
@@ -4543,9 +4837,25 @@ read is published; the client is then confirmed by `is_tr069_connected`);
   source that is switched off. *Consumer action*: a test that counted or iterated such a list
   now meets entries with `enabled=False`; filter on the field where only objects in use are
   meant.
+- **A held DHCP server or relay that read as `DISABLED`** (P14): `get_interface_dhcp` and the
+  VLAN reads of the appliance now read it as `SERVER` or `RELAY` with `enabled=False`
+  (`dhcp_enabled=False`), at once, without a selector; P14 argues why the selector P4 takes is
+  not needed here. *Warning*: a test that used `mode is DhcpMode.DISABLED` for "does not serve"
+  no longer sees a server held switched off that way; it tests `enabled` (`dhcp_enabled`) too.
 - **Released writes whose effect changes**: under rule (d), a hand-built record without the new
-  field states "on". *Consumer action*: build a write from the read (`dataclasses.replace`), or
-  state the field.
+  field states "on", and `FirewallZones.set_forwarding` called without `enabled` writes the pair
+  on (P11). *Consumer action*: build a write from the read (`dataclasses.replace`), or state the
+  field.
+- **New state fields are keyword-only** (rule (g)), `BgpNeighbor`'s two and
+  `OspfInterfaceSettings`' one included: no positional construction changes.
+- **Breaking for driver authors**, each a *Breaking for driver authors* row with its migration
+  line: the new members `PacketFilter.set_rule_enabled`, `FirewallZones.set_zone_enabled`
+  (P11), `PortLink.set_port_enabled` (P16), the NTP client pair (P15), the two
+  `FirstHopSecurity` reads and `WifiBss.set_access_point_enabled` (P18): implement, or add the
+  stub raising `NotSupportedError`; the *enabled* keyword of `FirewallZones.set_forwarding` (P11)
+  and of `AaaClient.add_server` and `update_server` (P15): accept it; `wan_admin` on
+  `SdwanApplianceDevice` (P17): compose it, with `bring_wan_down` and `bring_wan_up` implemented
+  or both stubbed.
 - **Unreleased text edited in place**, no migration: the prerequisite refusals of six
   capabilities; the sentences that promise what happens to other objects; the raise over a block
   above a static route; the sentence that left a switched-off route's prefix out of the local
@@ -4553,8 +4863,12 @@ read is published; the client is then confirmed by `is_tr069_connected`);
 - **`testoperations`**: the operations that rebuild `SiteToSiteVpnConfig` copy the record and
   change one field (P4); the operation that finds a matching deny rule skips a rule that is off
   (P11). Both *Changed*, neither breaking.
-- **Reference drivers.** Every reference driver of the four archetypes implements each item its
-  capability reaches before the `feat:` PR merges, and the corrections of P1's sweep with it.
+- **Reference drivers.** Every reference driver of the four archetypes implements every item its
+  capability reaches before the `feat:` PR merges, and the corrections of P1's sweep with it. The
+  staging the static-route fields used (the trigger archetype in full, the others a uniform
+  minimum with passes of their own after the release) is not taken. The implementations keep the
+  plugin driver shape, acknowledge every call, require a published positive acknowledgement, and
+  read no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
 - **`GAPS.md`**: one entry per state left without a member (Out of scope), with its count.
 
 ## Reviewer questions
@@ -4573,10 +4887,12 @@ read is published; the client is then confirmed by `is_tr069_connected`);
    documents, which found the same object read three ways.
 2. **Vendor and tool neutrality.** Each item grades every reviewed family of every archetype its
    capability reaches, with the evidence level per row.
-3. **Placement ladder.** Rung 3 for every state field. Rung 5 `extend` for four additions: the
-   NTP client pair (P15), `PortLink.set_port_enabled` (P16), the two `FirstHopSecurity` reads
-   (P18), and `set_vpn_config(None)` (P4). Rung 5 `deprecate` for four released values (Release
-   and migration). No rung 6.
+3. **Placement ladder.** Rung 3 for every state field. Rung 5 `extend` for: the NTP client pair
+   (P15), `PortLink.set_port_enabled` (P16), the two `FirstHopSecurity` reads and
+   `WifiBss.set_access_point_enabled` (P18), `PacketFilter.set_rule_enabled`,
+   `FirewallZones.set_zone_enabled` and the *enabled* keyword of `FirewallZones.set_forwarding`
+   (P11), `wan_admin` composed on `SdwanApplianceDevice` (P17), and `set_vpn_config(None)` (P4).
+   Rung 5 `deprecate` for four released values (Release and migration). No rung 6.
 4. **Correct home.** `testprotocols` for every item; two `testoperations` operations change
    without a change of signature.
 5. **Overlap with capability protocols.** One device setting reached by two members is given one
@@ -4586,19 +4902,25 @@ read is published; the client is then confirmed by `is_tr069_connected`);
    type before its record is released, and the reads it corrects are wrong today. Each item
    states its corpus-impact count; a field below the core threshold is placed as
    `StaticRoute.enabled` was (read on every family, the other value a per-value refusal).
-8. **Every write verifiable.** Each field is written through its record's existing write and
-   read through its existing read. Each added write has its paired read in the same item.
+8. **Every write verifiable.** Each field is written through its record's existing write, or
+   through a member or keyword this proposal adds for it (P11, P17, P18), and read through its
+   existing read. Each added write has its paired read in the same item; no state field is left
+   read-only.
 9. **Precise types.** `bool` for two states; two `bool` fields where the families document two
    independent settings (P4, P6, P18); `bool | None` only where `None` already means "the family
-   publishes no such setting" (P15, P16, P17, P18); no new enum.
-10. **Proportionality.** One rule and one field name for some two dozen records; four members
-    added; no runtime code in `testprotocols`. Records below the two-family bar are left as they
-    are.
+   publishes no such setting" or "does not report it" (P15, P16, P17, P18); two new enums, the
+   request and result types of the ACS client switch (P18), where a read can be "cannot tell"
+   and a write "as held".
+10. **Proportionality.** One rule and one field name for some two dozen records; eight members
+    added, two keywords added to writes, one capability composed on an archetype; no runtime code
+    in `testprotocols`. Records below the two-family bar are left as they are.
 11. **Method grain.** No member gains a concern another member writes. "Own state" removes the
     one coupling the contract had written in: a write that waited on another member's state.
 12. **Unambiguous members.** Each field has one meaning (rule (a)); `DhcpMode.DISABLED`,
     `RedundancyState.INIT`, `ProbeVerdict` and `NtpSyncStatus` each lose a second meaning; the new
-    check "Kinds of state" is applied to every status enum the four archetypes reach.
+    check "Kinds of state" is applied to every status enum the four archetypes reach. An inner
+    entry held switched off with no field of its own raises rather than reading as in use (rule
+    (f)); the ACS client switch is typed apart as request and result (P18).
 
 ## Open points for the maintainer
 
@@ -4606,23 +4928,10 @@ read is published; the client is then confirmed by `is_tr069_connected`);
    "on" and state the departure (taken here); a required field, which breaks every released
    construction of some two dozen records; widen then narrow, where "not stated" means "as held"
    for the period, which gives a missing value a meaning of its own (question 12, "Omission").
-2. **Field layout.** P6 and P7 add positional fields at the end, as their records are laid out;
-   every other item adds keyword-only fields. One rule for all is wanted.
-3. **Reference-driver scope for 0.14.0.** The items assume every family implements every item
-   before the `feat:` PR merges. The alternative is the staging the static-route fields used: the
-   trigger archetype in full, the others the uniform minimum (refuse the value they do not
-   write, raise over a state they do not yet read) with their own passes after the release.
-4. **Counts that rest on driver citations**: the appliance WAN uplink (P17: 1 of 5 page-cited),
-   the appliance DHCP side (P14), the syslog and SNMP entries (P15), the NTP client on two router
-   trigger families (P15). Each is marked in its item; a page citation or a device check settles
-   it, and P17 states the plugin-staged fallback.
-5. **A refusal P14 keeps**: a server or relay write in a routing instance whose own DHCP switch
-   no member reads. Under the core it would go like the others.
-6. **`VpnSubnet.advertise` for an advertisement object held switched off** (P4): read as `True`
-   (the setting is held) or as `False` (it is off). The item takes `True`; one family documents
-   the form, so the second reading is as defensible.
-7. **Two unreleased refusals the items do not touch** (P15): the remote-login-lines refusal of
-   `set_login_order`, and the effect-based refusal of `set_aaa_model_enabled(False)`.
+
+The first review raised no condition on point 1; it named the departure argued under question 1,
+"Recorded decisions". Points 2 to 7 of round 1 are settled (Settled by the maintainer,
+2026-12-22) and removed.
 
 ## Settled by the maintainer
 
@@ -4644,20 +4953,38 @@ not what the device then holds (three sentences corrected: the DHCP switch, the 
 family whose DHCP handling is one mode field, with server, relay and none as its values, has no
 switch for the server (P14).
 
+On 2026-12-22, on the conditions of the first review: no state field stays read-only, so a
+zone-pair write gains an `enabled` keyword, a named zone gains a switch member and a Wi-Fi
+serving access point gains a switch beside the network's (C1); a rule in a packet-filter chain
+gains a member that switches it in place (N5); the refusals over the remote-login lines, over the
+unstated effect of switching the AAA model off, and over a routing instance's unread DHCP switch
+go, and the refusal of switching the AAA model off where switching back is documented as
+unsupported stays as the member's own undo (C2); an inner entry held switched off with no field
+of its own makes the read raise and a write that would change it is refused (C3);
+`set_vpn_config(None)` states its reach and is refused while the participation holds settings no
+read reports (C4); a probe's `enabled` means held scheduled to run, and its schedule settings are
+a later proposal (C5); the DHCP reads change at once, argued in P14 (C6); `wan_admin` is composed
+on the SD-WAN appliance (C7); the ACS client switch is typed as a request and a result (C8);
+every reference driver implements every item before the `feat:` PR merges (C9); every new state
+field is keyword-only (N4).
+
 ## Choices made by the author
 
 Each item ends its Proposed design with a line "Choices of the author:", giving the alternative
 and its cost. The ones that shape the contract most: two fields for a BGP neighbour, not an enum
 (P6); a list of switched-off areas on `OspfConfig` (P7); `ProbeVerdict.PENDING` renamed
 `NO_RESULT` (P9); the end of an access list computed from the rules that are on, and a read that
-raises over an entry tied to a time range (P10); zone and pair state read only (P11); the overlay
-tunnel's setting owned by `SiteToSiteVpn`, and "no participation" read as `None` (P4); a port's
-setting read on `PortStatusEntry` and written through `PortLink` (P16); `admin_enabled` on status
-records, `enabled` on configuration records (P16, P17).
+raises over an entry tied to a time range (P10); a pair's switch as a keyword of
+`set_forwarding`, defaulted to on (P11); the overlay tunnel's setting owned by `SiteToSiteVpn`,
+and "no participation" read as `None` (P4); a port's setting read on `PortStatusEntry` and
+written through `PortLink` (P16); `admin_enabled` on status records, `enabled` on configuration
+records (P16, P17); the ACS client switch as a keyword of `set_acs` of its own, not written from
+the record (P18).
 
 ## Device checks
 
-Not conditions of the proposal; each settles a cell an item marks "not established".
+Not conditions of the proposal; each settles a cell an item marks "not established" or cites from
+a driver only, and each item states what the driver does until the check is made.
 
 | Check | Item |
 | --- | --- |
@@ -4666,6 +4993,40 @@ Not conditions of the proposal; each settles a cell an item marks "not establish
 | Whether one appliance family's VLAN read still returns the VLANs while its network-wide VLAN setting is off | P5 |
 | Whether a management-access filter held switched off passes management traffic, on one router family | P10 |
 | Whether shutting a port down stops power to the attached device, per switch family | P16 |
-| The uplink's own switch on the two appliance families cited from the driver only | P17 |
-| The NTP client's switch on the two router trigger families cited from the driver only | P15 |
+| The meaning of the uplink field on the one appliance family whose API document gives the field without a meaning | P17 |
+| The NTP client's switch on the two router trigger families where it is not established | P15 |
 | What a port's own setting reads where its whole configuration is kept and not applied | P16 |
+| The stored form of a port's own setting on the one CPE gateway trigger family where it is not established | P16 |
+| The DHCP server or relay switch on the two appliance families cited from the driver only | P14 |
+| The syslog destination and SNMP community switches on the families cited from the driver only | P15 |
+| The read of DHCP snooping and Dynamic ARP Inspection on the switch families cited from the driver only | P18 |
+| Whether the one CPE gateway family that publishes the ACS client switch's write and no read returns the switch through the protocol's generic state-variable query; where it does, the driver reads it and `UNKNOWN` goes unused there | P18 |
+
+## Round 2 — response to conditions
+
+Every item above is revised in place.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P11, P18) | No state field stays read-only. `FirewallZones.set_forwarding` gains a keyword-only `enabled: bool = True` (rule (d)); `FirewallZones.set_zone_enabled(name, enabled)` writes a zone's switch; `WifiBss.set_access_point_enabled(name, enabled)` writes the serving access point's switch beside the network's. Each follows rule (b) on a family without the form, is placed as its field is, and is `extend` with its stub cost and migration line. The sentences that no member writes these states, and the "Out of this item" lines that kept the writes local, are removed. The two gateway families with two switches per BSS are now cited from the projects' own data-model sources (level *source*). | P11 Proposed design, *Writes*, docstrings, Choices, Mechanism, Placement, Affected, *Corpus impact*, question 8; P18 Proposed design, docstrings, Mechanism, *Bars*, Affected, Neutrality evidence, *Corpus impact*, Out of this item, question 8; Summary; Release and migration; questions 3, 8, 10 |
+| C2 (P14, P15) | Removed: the refusal of `set_login_order` over the remote-login lines' modes; the refusal of `set_aaa_model_enabled(False)` where the pages "do not state what it does to the held orders"; the refusal of `set_interface_dhcp` over a routing instance whose switch no member reads. Kept: the refusal of `set_aaa_model_enabled(False)` where the cited pages document switching back as unsupported, stated as the member's own undo, not another object's state. Open points 5 and 7 are settled. | P14 docstrings, Choices, Affected; P15 *Need*, docstrings, Mechanism, Affected, Neutrality evidence, *Corpus impact*, Out of this item; Open points |
+| C3 (P1, P3, P4) | An inner entry held switched off that the record holds as a plain value, with no state field (an address row with a switch of its own, an advertisement object held off), makes the read raise naming it ("Ambiguous object"), and a write that would change it is refused per value. Rule (e) keeps "not set" and adds its reason: the device itself treats a statement kept and not applied as absent from its active configuration. Both are stated in the `RoutedInterface` and `VpnSubnet` docstring texts. Open point 6 is settled; no read reports such an entry as in use. | Rules (e), (f); P1 *Own state*; P3 address row, docstrings, Affected; P4 *Local subnets*, docstrings, Choices, Affected; Open points |
+| C4 (P4) | `set_vpn_config(None)` states its reach under "Undo": the role, the hub entries and what the write put inside the participation. It is refused per value while the participation holds settings no read reports, naming them. The sentence that left the rest of the participation to the driver's docstring is removed. | P4 *No participation*, docstrings, Affected |
+| C5 (P9) | `ProbeConfig.enabled=True` means the device holds the probe scheduled to run. A start time or trigger, a lifetime, a single run and an age-out are settings of their own, not reported and never set by `set_probe`; whether the probe runs now is operational; a probe whose start is pending reads `False`. The evidence table and its notes are corrected; the schedule settings are a later proposal. | P9 Proposed design, docstrings, Choices, Affected, Neutrality evidence, Out of this item; Out of scope |
+| C6 (P14) | The at-once change of the DHCP reads is kept and argued: the return type is unchanged; `DhcpMode.DISABLED` keeps its one meaning, "holds none", and reading a held server as `DISABLED` was false by it; unlike P4, no value is retired and no read returns `None`; the reviewed drivers showed three old behaviours, so no single old reading could be kept. Listed under P14's Affected and "Released reads whose result changes", with the warning for a test that used `mode is DhcpMode.DISABLED` for "does not serve". | P14 *Released reads change at once*, Choices, Affected; Release and migration |
+| C7 (P17) | Promoted: `wan_admin` is composed on the released `SdwanApplianceDevice`, as `extend`, with its *Breaking for driver authors* row, the two-stub migration line and the archetype gate's change. All 5 appliance families hold the switch: on 4 the setting and its meaning are on a page or the same operating system's page, on 1 the field is on the API document and its meaning is inferred (a device check). The conditional placement, the plugin-staged fallback and the confirmation request are removed. | P17 *Need*, Choices, Mechanism, Placement, Affected, Neutrality evidence, *Corpus impact*; Open points; Device checks |
+| C8 (P18) | The ACS client switch is typed as a request enum `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) and a result enum `AcsClientSwitchKind` (`ON`, `OFF`, `UNKNOWN`), as `RemoteLoginAuth` and `RemoteLoginAuthKind`. `AcsConfig.enabled` holds the result; `set_acs` takes the request as a keyword-only *enabled* and does not write `config.enabled`. Unreleased; edited in place. Device check: whether the one family that publishes the write and no read returns the switch through the protocol's generic state-variable query. | P18 Proposed design, docstrings, Choices, Mechanism, Affected, Neutrality evidence, question 8; question 9; Device checks |
+| C9 (all items) | Every reference driver implements every item its capability reaches before the `feat:` PR merges, in the plugin driver shape, acknowledging every call, with no read-back after a write. The staging alternative of open point 3 is not taken. | Release and migration, *Reference drivers*; Open points |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P9) | The probe row of the one router family cites its Data Book by chapter and command ("Response Time Reporter", `rtr schedule`), without the section number. | P9 Neutrality evidence |
+| N2 (P17) | The twin is named by its role, "the host-substrate twin", with no tool name. | P17 *What was checked* |
+| N3 (P1, P7, P16) | "Own state" names the list of identifiers held switched off as the rung-3 form for objects with no record of their own; "Kinds of state" says the operational field reports the operational value the family's one word implies, as P16 maps it. | P1 |
+| N4 (P6, P7) | Every new state field is keyword-only, `BgpNeighbor`'s two and `OspfInterfaceSettings`' one included (rule (g)). Open point 2 is settled. | Rules; P6, P7 Proposed design and Choices; Release and migration; Open points |
+| N5 (P11) | `PacketFilter.set_rule_enabled(chain, name, enabled)` switches a rule in place, modelled on `set_port_mapping_enabled`; `extend`; the client, infrastructure and WAN device types and the older CPE archetype add the stub until their families are reviewed. The remove-and-add advice and the counter caveat are removed. | P11 |
+| N6 (P14, P17) | The router family's DHCP server status row is page-cited; the appliance family of the same operating system is same OS; P17's uplink row of that family cites P3's interface page (same OS). The counts change: 11 page or same OS and 3 driver-cited of 14; on the appliance, 1 same OS and 2 driver-cited of 3. | P14 Neutrality evidence, *Bar*, *Corpus impact*; P17 Neutrality evidence |
+| N7 (P15) | A syslog destination that no rule selects any message for is recorded as a follow-up on partial reads. | Out of scope |
+| N8 (P15, P16, P18) | Every "to be confirmed by the reviewer" is replaced by the item's fallback (rule (b) or a documented per-method unsupported case) and a device check. | P14, P15, P16, P18 placement paragraphs and *Corpus impact*; Device checks; Open points |
+| N9 (P4) | The `VpnHub` docstring text states that `default_route_enabled=True` with `use_default_route=False` means no entry is held, so none is held switched off. | P4 docstrings |
+| N10 (P7) | `disabled_areas` is compared as a set, as `SwitchQos.get_rule_ports` compares its ports. | P7 Proposed design and docstrings |
