@@ -166,10 +166,12 @@ class ProbeConfig:
     in this contract: a driver refuses the family's own name or number for it per value
     (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
     the main table as ``None``, never by a name.
-    *enabled* is the caller's choice: ``True`` holds the probe set to run from the write on, with
-    no end of its own; ``False`` holds it set not to run. Whether the device is running it, and
-    what it found, are read through ``ReachabilityProbe.get_probe_state``. It is not part of the
-    key.
+    *enabled* is the caller's choice: ``True`` means the device holds the probe scheduled to run;
+    ``False`` means it holds the probe not scheduled to run (no schedule, its own switch off). A
+    start time or trigger, a lifetime, a single run and an age-out are settings of their own,
+    which this record does not report and ``ReachabilityProbe.set_probe`` never sets. Whether the
+    device is running the probe now, and what it found, are read through
+    ``ReachabilityProbe.get_probe_state``. It is not part of the key.
     """
 
     name: str  # the key
@@ -178,7 +180,7 @@ class ProbeConfig:
     interval_s: int = 60
     timeout_ms: int | None = None
     vrf: str | None = None  # the routing instance; None = the main table
-    enabled: bool = field(default=True, kw_only=True)  # the caller's choice: set to run
+    enabled: bool = field(default=True, kw_only=True)  # True = held scheduled to run
 
 
 class ProbeVerdict(StrEnum):

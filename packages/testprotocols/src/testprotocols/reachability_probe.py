@@ -1,7 +1,8 @@
-"""Reachability probe template — a probe the device holds, set to run or not, and its verdict.
+"""Reachability probe template — a probe the device holds, scheduled to run or not, and its
+verdict.
 
-In scope: an ICMP-echo probe the device configures and holds until it is removed, set to run or
-held not running, keyed by name, and the probe's current verdict. A static route follows a probe
+In scope: an ICMP-echo probe the device configures and holds until it is removed, scheduled to run
+or not, keyed by name, and the probe's current verdict. A static route follows a probe
 through ``StaticRoute.probe``. Out of scope: the general track object, by which a feature other than
 a static route follows a probe, and the time a probe's state last changed (some families print
 a time, some an elapsed duration). A one-shot reachability check is ``NetworkProbe``.
@@ -21,10 +22,11 @@ class ReachabilityProbe(Protocol):
     def set_probe(self, probe: ProbeConfig) -> None:
         """Create or replace a probe.
 
-        The member creates or replaces the probe ``probe.name`` and sets it to run, or holds it not
-        running, as ``probe.enabled`` says, until it is removed. A family that cannot hold a probe
-        not running refuses ``enabled=False`` per value. The write is not refused while a static
-        route follows the probe. ``source`` is a source address the device holds, in address form
+        The member creates or replaces the probe ``probe.name`` and schedules it to run, or holds it
+        not scheduled, as ``probe.enabled`` says, until it is removed. It sets no start time or
+        trigger, lifetime, single run or age-out. A family that cannot hold a probe not scheduled
+        refuses ``enabled=False`` per value. The write is not refused while a static route follows
+        the probe. ``source`` is a source address the device holds, in address form
         only; a family that also needs an egress interface derives it from its route to *target*. A
         field left ``None`` on a write reads back as the value the device holds, which may be the
         family's default. A family that numbers its probes keeps the name in the probe's free label,
@@ -50,7 +52,7 @@ class ReachabilityProbe(Protocol):
     def list_probes(self) -> list[ProbeConfig]:
         """Return every probe the device holds; ``[]`` = none. Reports ICMP-echo probes only.
 
-        A probe held not running is listed, with ``enabled=False``.
+        A probe held not scheduled to run is listed, with ``enabled=False``.
         """
         ...
 

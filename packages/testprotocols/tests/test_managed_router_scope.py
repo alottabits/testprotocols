@@ -923,7 +923,8 @@ def test_p12_reachability_probe() -> None:
     write = _doc(P.set_probe)
     for phrase in (
         "creates or replaces the probe",
-        "sets it to run, or holds it not running, as ``probe.enabled`` says, until it is removed",
+        "schedules it to run, or holds it not scheduled, as ``probe.enabled`` says, until it is"
+        " removed",
         "the as-found probe",
         "records, in a ``lossy:`` line with its source, the window",
         "in address form only",

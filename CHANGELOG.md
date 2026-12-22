@@ -2155,11 +2155,12 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
-  device holds, set to run or not, and its verdict: `set_probe` creates or replaces a probe and
-  sets it to run, or holds it not running, as `probe.enabled` says, until removed (a family that
-  cannot hold a probe not running refuses `enabled=False` per value; the write is not refused
-  while a static route follows the probe), `get_probe` / `list_probes` read it back (ICMP-echo
-  probes only; a probe held not running is listed, with `enabled=False`),
+  device holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe
+  and schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
+  sets no start time or trigger, lifetime, single run or age-out (a family that cannot hold a
+  probe not scheduled refuses `enabled=False` per value; the write is not refused while a static
+  route follows the probe), `get_probe` / `list_probes` read it back (ICMP-echo probes only; a
+  probe held not scheduled to run is listed, with `enabled=False`),
   `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
@@ -2168,8 +2169,11 @@ their tags and PR history.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, keyword-only, last, the caller's choice: `True` holds the probe set to run from the write on, `False`
-  holds it set not to run, and not part of the key) and its current
+  True`, keyword-only, last, the caller's choice: `True` the device holds the probe scheduled to
+  run, `False` it holds the probe not scheduled to run (no schedule, its own switch off); a start
+  time or trigger, a lifetime, a single run and an age-out are settings of their own, not
+  reported and never set by `set_probe`; whether the probe runs now is read through
+  `get_probe_state`; not part of the key) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
   `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `NO_RESULT`
   where the device reports no current result for the probe, whether it has not produced its first

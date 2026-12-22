@@ -888,34 +888,44 @@ def test_p9_sentences() -> None:
 
     module = _doc(probe_module)
     assert (
-        "Reachability probe template — a probe the device holds, set to run or not, and its"
+        "Reachability probe template — a probe the device holds, scheduled to run or not, and its"
         " verdict." in module
     )
     assert (
-        "In scope: an ICMP-echo probe the device configures and holds until it is removed, set"
-        " to run or held not running" in module
+        "In scope: an ICMP-echo probe the device configures and holds until it is removed,"
+        " scheduled to run or not" in module
     )
     assert "keeps running" not in module
     set_probe = _doc(ReachabilityProbe.set_probe)
     assert (
-        "The member creates or replaces the probe ``probe.name`` and sets it to run, or holds it"
-        " not running, as ``probe.enabled`` says, until it is removed. A family that cannot hold"
-        " a probe not running refuses ``enabled=False`` per value. The write is not refused"
+        "The member creates or replaces the probe ``probe.name`` and schedules it to run, or"
+        " holds it not scheduled, as ``probe.enabled`` says, until it is removed. It sets no"
+        " start time or trigger, lifetime, single run or age-out. A family that cannot hold a"
+        " probe not scheduled refuses ``enabled=False`` per value. The write is not refused"
         " while a static route follows the probe." in set_probe
     )
     assert "leaves it running" not in set_probe
-    assert "A probe held not running is listed, with ``enabled=False``." in _doc(
+    assert "A probe held not scheduled to run is listed, with ``enabled=False``." in _doc(
         ReachabilityProbe.list_probes
     )
+    # The pending start (C5's last sentence) waits for the second review's condition: no text
+    # on a deferred start yet.
+    for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
+        assert "pending" not in text
+        assert "not started" not in text
     config = _doc(ProbeConfig)
     assert "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." in config
     assert "keeps running" not in config
     assert (
-        "*enabled* is the caller's choice: ``True`` holds the probe set to run from the write on,"
-        " with no end of its own; ``False`` holds it set not to run. Whether the device is"
-        " running it, and what it found, are read through"
-        " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
+        "*enabled* is the caller's choice: ``True`` means the device holds the probe scheduled"
+        " to run; ``False`` means it holds the probe not scheduled to run (no schedule, its own"
+        " switch off). A start time or trigger, a lifetime, a single run and an age-out are"
+        " settings of their own, which this record does not report and"
+        " ``ReachabilityProbe.set_probe`` never sets. Whether the device is running the probe"
+        " now, and what it found, are read through ``ReachabilityProbe.get_probe_state``. It is"
+        " not part of the key." in config
     )
+    assert "no end of its own" not in config
     texts = (
         _doc(ProbeVerdict),
         _doc(ProbeState),
