@@ -4638,6 +4638,12 @@ reverses the decision of 2026-12-17; a state field where at least two reviewed f
 the form, a new member by the existing bar; every state field enters with this proposal, not
 after the release.
 
+On 2026-12-22, from the reference-driver work on 15 families: a write states the form it sends,
+not what the device then holds (three sentences corrected: the DHCP switch, the overlay role
+`DISABLED`, the NAT entry's meaning), and what the device then holds is what the read reports; a
+family whose DHCP handling is one mode field, with server, relay and none as its values, has no
+switch for the server (P14).
+
 ## Choices made by the author
 
 Each item ends its Proposed design with a line "Choices of the author:", giving the alternative
