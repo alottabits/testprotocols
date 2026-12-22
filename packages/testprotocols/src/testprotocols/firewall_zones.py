@@ -13,9 +13,9 @@ devices) — on a zone-aware device they target a zone instead of a
 chain, which drivers map internally.
 
 In scope: zone creation (``add_zone``; ``create_zone`` is deprecated) and
-deletion, interface / network membership, zone defaults, masquerade and
-MSS-clamping toggles, zone-pair forwarding policy and its removal, and the device-wide
-zone firewall switch.
+deletion, a zone's own switch, interface / network membership, zone defaults, masquerade and
+MSS-clamping toggles, zone-pair forwarding policy with the pair's own switch and its removal,
+and the device-wide zone firewall switch.
 
 Out of scope: per-flow filtering (see ``packet_filter`` / ``firewall``),
 NAT rules (see ``nat``), and per-zone counters (deferred — not all
@@ -73,12 +73,10 @@ class FirewallZones(Protocol):
         action values outside ``{"accept", "drop", "reject"}``.
 
         A driver implements it by delegating: ``add_zone`` with the zone's three default
-        actions, ``add_zone_interface`` for each interface, ``add_zone_network`` for each
-        network, then ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets
-        them.
-
-        A ``zone`` with ``enabled=False`` is refused per value (``NotSupportedError``): no member
-        writes a zone's state.
+        actions; then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is
+        ``False``, before any member is added, so that the zone is never on with members;
+        ``add_zone_interface`` for each interface, ``add_zone_network`` for each network, then
+        ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets them.
 
         Reading the zone back (``get_zone``) reports its interfaces in no particular order.
 
@@ -89,6 +87,20 @@ class FirewallZones(Protocol):
         Deprecated: use :meth:`add_zone`, :meth:`add_zone_interface`, :meth:`add_zone_network`
         and :meth:`set_zone_defaults`. Removal not before the first release 6 months after the
         release that deprecates it.
+        """
+        ...
+
+    def set_zone_enabled(self, name: str, enabled: bool) -> None:
+        """Switch the zone *name* on or off, keeping its members and defaults; the member writes
+        the zone's own switch only.
+
+        Paired read: ``get_zone(name).enabled``. Raises ``KeyError`` if no zone with that name
+        exists. A family whose zones have no switch refuses ``False`` per value
+        (``NotSupportedError``) before anything is sent; ``True`` there sends nothing.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found zone where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...
 
@@ -191,10 +203,22 @@ class FirewallZones(Protocol):
 
     # --- Zone-pair forwarding ---
 
-    def set_forwarding(self, src_zone: str, dst_zone: str, action: DefaultAction | str) -> None:
+    def set_forwarding(
+        self,
+        src_zone: str,
+        dst_zone: str,
+        action: DefaultAction | str,
+        *,
+        enabled: bool = True,
+    ) -> None:
         """Set the default forwarding action between *src_zone* and *dst_zone*.
 
         *action* is one of ``"accept"``, ``"drop"``, ``"reject"``.
+
+        *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
+        held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
+        ``False`` per value. On a family that holds one switch for both directions of a pair,
+        the write sets that one switch, which both directions read.
 
         Raises KeyError if either zone is unknown.
         Raises ValueError on a bad action value.

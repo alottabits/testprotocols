@@ -1642,6 +1642,41 @@ their tags and PR history.
   `raise NotSupportedError("Dynamic ARP Inspection read")` where the family's plane publishes no
   read of the setting.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
+- **protocol member** `testprotocols.packet_filter:PacketFilter.set_rule_enabled` — a new
+  mandatory member on a released capability: `set_rule_enabled(chain, name, enabled)` switches
+  the rule *name* in *chain* on or off in place, without removing it, and it keeps its place in
+  the evaluation order and its other values; paired read `get_rule(chain, name).enabled`;
+  `KeyError` if no rule with that name exists in *chain*. *chain* is the bare `Chain`, as for
+  `get_rule_counter_values`. A family whose rules have no switch refuses `False` per value
+  (`NotSupportedError`) before anything is sent, and `True` there sends nothing; where a family
+  changes a rule's state only by removing the rule and adding it again, the driver carries the
+  rule's other values and its place across and states the window in its `lossy:` line. Every
+  implementer of `PacketFilter`, `Firewall` included, is reached. A released driver without it
+  no longer passes `isinstance`. Migration: implement it, or add the stub
+  `raise NotSupportedError("rule switch")`; the client, infrastructure and WAN device types and
+  the older CPE archetype add the stub until their families are reviewed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_enabled` — a new
+  mandatory member on a released capability: `set_zone_enabled(name, enabled)` switches the zone
+  *name* on or off, keeping its members and defaults, and writes the zone's own switch only;
+  paired read `get_zone(name).enabled`; `KeyError` if no zone with that name exists. A family
+  whose zones have no switch refuses `False` per value (`NotSupportedError`) before anything is
+  sent, and `True` there sends nothing. The deprecated `create_zone` delegates a `Zone` with
+  `enabled=False` to it after `add_zone`, before any member is added, so that the zone is never
+  on with members, where it refused that zone per value. A released driver without it no longer
+  passes `isinstance`. Migration: implement it, or add the stub
+  `raise NotSupportedError("zone switch")`; the older CPE archetype adds the stub.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_forwarding(enabled)` — a
+  new keyword-only parameter `enabled: bool = True`, the pair's own switch
+  (`ZonePolicy.enabled`): `False` writes the pair held switched off (created so, or a held pair
+  switched off), `True` writes it on. A family whose pairs have no switch refuses `False` per
+  value; on a family that holds one switch for both directions of a pair, the write sets that
+  one switch, which both directions read. A released caller that does not pass it writes the
+  pair on (see *Consumer action*). A structural protocol is met only by an implementer that
+  accepts the new keyword. Migration: accept `enabled`; refuse `False` per value
+  (`NotSupportedError`) where the family's pairs have no switch.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 
 #### Added
 
@@ -2523,10 +2558,12 @@ their tags and PR history.
   rule's place in the order. `L3Firewall.set_outbound_rules`, `set_inbound_rules` and
   `set_vpn_rules` write each rule's state as given, at its place, and a rule that is off is
   reported, so a request that leaves it out removes it; `PacketFilter.add_rule` writes the
-  state as given, so a rule can be created switched off. No member writes the state of a zone or
-  of a pair: `add_zone` creates a zone that is on, `set_forwarding` creates a pair that is on,
-  and every other write of `FirewallZones` keeps the state of a held zone or pair; the
-  deprecated `create_zone` refuses a `Zone` with `enabled=False` per value. `L7Rule` has no
+  state as given, so a rule can be created switched off, and `PacketFilter.set_rule_enabled`
+  switches a held rule in place. `FirewallZones.set_zone_enabled` writes a zone's state and the
+  keyword `enabled` of `FirewallZones.set_forwarding` a pair's (see *Breaking for driver
+  authors*); `add_zone` creates a zone that is on, and every other write of `FirewallZones` keeps
+  the state of a held zone; the deprecated `create_zone` delegates a `Zone` with `enabled=False`
+  to `set_zone_enabled`. `L7Rule` has no
   field (1 of 5 appliance families holds a switch on it); `PortMapping.enabled` and
   `HostBlock.enabled` exist. A released construction stays valid. Migration: a driver whose
   family has no such switch reads `True` and refuses `False` per value (`NotSupportedError`)
@@ -4072,6 +4109,11 @@ their tags and PR history.
   says it. A test that rebuilds a record passes `admin_enabled` through
   (`dataclasses.replace`).
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #130.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_forwarding(enabled)` — a
+  released write whose effect changes (the default of the new keyword is "on"): called without
+  `enabled` on a pair the device holds switched off, it writes the pair on. A test that keeps a
+  pair's state passes the `enabled` it read (`ZonePolicy.enabled`, from `list_forwarding`).
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
   `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` — a test that read `DOWN`
   or `DISCONNECTED` after switching an uplink or a connection off reads

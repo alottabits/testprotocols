@@ -1066,9 +1066,15 @@ def test_p11_sentences() -> None:
     create_zone = _doc(
         importlib.import_module("testprotocols.firewall_zones").FirewallZones.create_zone
     )
+    assert "is refused per value" not in create_zone
+    assert "no member writes a zone's state" not in create_zone
     assert (
-        "A ``zone`` with ``enabled=False`` is refused per value (``NotSupportedError``): no member"
-        " writes a zone's state." in create_zone
+        "A driver implements it by delegating: ``add_zone`` with the zone's three default"
+        " actions; then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is"
+        " ``False``, before any member is added, so that the zone is never on with members;"
+        " ``add_zone_interface`` for each interface, ``add_zone_network`` for each network,"
+        " then ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets them."
+        in create_zone
     )
     gone = (
         "On a family that has a device-wide zone firewall switch, it is refused per value while"
@@ -1122,22 +1128,23 @@ def test_p11_sentences() -> None:
         "``enabled`` is the rule's own administrative state. ``False`` means the device holds"
         " the rule in its chain switched off: it keeps its place in the evaluation order and"
         " matches nothing. ``True`` otherwise, also on a family whose rules have no such switch."
-        " ``add_rule`` writes it; a family whose rules have no switch refuses ``False`` per"
-        " value. It is not part of the rule's key, its name in the chain."
+        " ``add_rule`` writes it, and ``PacketFilter.set_rule_enabled`` switches a held rule; a"
+        " family whose rules have no switch refuses ``False`` per value. It is not part of the"
+        " rule's key, its name in the chain."
     )
     assert _doc(Zone).endswith(
         "``enabled`` is the zone's own administrative state. ``False`` means the device holds"
         " the zone switched off, with its members and defaults; ``True`` otherwise, also on a"
-        " family whose zones have no such switch. ``list_zones`` and ``get_zone`` report it. No"
-        " member of ``FirewallZones`` writes it: ``add_zone`` creates a zone that is on, and"
-        " every other write keeps the zone's state. It is not the device-wide zone firewall"
+        " family whose zones have no such switch. ``list_zones`` and ``get_zone`` report it;"
+        " ``FirewallZones.set_zone_enabled`` writes it. ``add_zone`` creates a zone that is on,"
+        " and every other write keeps the zone's state. It is not the device-wide zone firewall"
         " switch (``FirewallZones.get_zone_firewall_enabled``)."
     )
     assert _doc(ZonePolicy).endswith(
         "``enabled`` is the pair's own administrative state. ``False`` means the device holds"
         " the pair's policy switched off; ``True`` otherwise, also on a family whose pairs have"
-        " no such switch. ``list_forwarding`` reports it. No member of ``FirewallZones`` writes"
-        " it: ``set_forwarding`` creates a pair that is on and keeps the state of a held pair."
+        " no such switch. ``list_forwarding`` reports it; ``FirewallZones.set_forwarding`` writes"
+        " it with the pair's action."
         " On a family that holds one switch for both directions of a pair, both directions read"
         " the same value."
     )
@@ -1153,6 +1160,75 @@ def test_p11_sentences() -> None:
         if "the zone writes' prerequisite refusal" in " ".join(path.read_text().split())
     ]
     assert leftovers == []
+
+
+def test_p11_writes() -> None:
+    """Round 2 (C1, N5): every state field of P11 has a writer."""
+    import typing
+
+    from testprotocols.firewall_zones import FirewallZones
+    from testprotocols.models import Chain, DefaultAction
+    from testprotocols.packet_filter import PacketFilter
+
+    rule = inspect.signature(PacketFilter.set_rule_enabled)
+    assert list(rule.parameters) == ["self", "chain", "name", "enabled"]
+    assert all(p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for p in rule.parameters.values())
+    assert all(p.default is inspect.Parameter.empty for p in rule.parameters.values())
+    assert typing.get_type_hints(PacketFilter.set_rule_enabled) == {
+        "chain": Chain,
+        "name": str,
+        "enabled": bool,
+        "return": type(None),
+    }
+    zone = inspect.signature(FirewallZones.set_zone_enabled)
+    assert list(zone.parameters) == ["self", "name", "enabled"]
+    assert all(p.default is inspect.Parameter.empty for p in zone.parameters.values())
+    assert typing.get_type_hints(FirewallZones.set_zone_enabled) == {
+        "name": str,
+        "enabled": bool,
+        "return": type(None),
+    }
+    forwarding = inspect.signature(FirewallZones.set_forwarding)
+    assert list(forwarding.parameters) == ["self", "src_zone", "dst_zone", "action", "enabled"]
+    enabled = forwarding.parameters["enabled"]
+    assert enabled.kind is inspect.Parameter.KEYWORD_ONLY
+    assert enabled.default is True
+    hints = typing.get_type_hints(FirewallZones.set_forwarding)
+    assert hints["enabled"] is bool
+    assert hints["action"] == DefaultAction | str
+
+    assert _doc(PacketFilter.set_rule_enabled) == (
+        "Switch the rule *name* in *chain* on or off in place, without removing it: it keeps its"
+        " place in the evaluation order and its other values. Paired read:"
+        " ``get_rule(chain, name).enabled``. Raises ``KeyError`` if no rule with that name exists"
+        " in *chain*. A family whose rules have no switch refuses ``False`` per value"
+        " (``NotSupportedError``) before anything is sent; ``True`` there sends nothing. Where the"
+        " family changes a rule's state only by removing the rule and adding it again, the driver"
+        " carries the rule's other values and its place across and states the window in its"
+        " ``lossy:`` line. A write rejected at any step raises naming the step; the driver puts"
+        " nothing back. The state is then the as-found rule where the family commits atomically,"
+        " otherwise the steps applied before the rejection."
+    )
+    assert (
+        "every other *chain* parameter here is the same, except ``get_rule_counter_values`` and"
+        " ``set_rule_enabled``, which take the bare enum." in _doc(PacketFilter.add_rule)
+    )
+    assert _doc(FirewallZones.set_zone_enabled) == (
+        "Switch the zone *name* on or off, keeping its members and defaults; the member writes"
+        " the zone's own switch only. Paired read: ``get_zone(name).enabled``. Raises"
+        " ``KeyError`` if no zone with that name exists. A family whose zones have no switch"
+        " refuses ``False`` per value (``NotSupportedError``) before anything is sent; ``True``"
+        " there sends nothing. A write rejected at any step raises naming the step; the driver"
+        " puts nothing back. The state is then the as-found zone where the family commits"
+        " atomically, otherwise the steps applied before the rejection."
+    )
+    assert (
+        "*enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair"
+        " held switched off, ``True`` writes it on. A family whose pairs have no switch refuses"
+        " ``False`` per value. On a family that holds one switch for both directions of a pair,"
+        " the write sets that one switch, which both directions read."
+        in _doc(FirewallZones.set_forwarding)
+    )
 
 
 # --- P12 and P13: NAT entries, shaping rules and QoS rules ---

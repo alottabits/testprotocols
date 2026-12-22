@@ -105,9 +105,9 @@ class FirewallRule:
 
     ``enabled`` is the rule's own administrative state. ``False`` means the device holds the rule
     in its chain switched off: it keeps its place in the evaluation order and matches nothing.
-    ``True`` otherwise, also on a family whose rules have no such switch. ``add_rule`` writes it;
-    a family whose rules have no switch refuses ``False`` per value. It is not part of the rule's
-    key, its name in the chain.
+    ``True`` otherwise, also on a family whose rules have no such switch. ``add_rule`` writes it,
+    and ``PacketFilter.set_rule_enabled`` switches a held rule; a family whose rules have no
+    switch refuses ``False`` per value. It is not part of the rule's key, its name in the chain.
     """
 
     name: str
@@ -301,9 +301,9 @@ class Zone:
 
     ``enabled`` is the zone's own administrative state. ``False`` means the device holds the zone
     switched off, with its members and defaults; ``True`` otherwise, also on a family whose zones
-    have no such switch. ``list_zones`` and ``get_zone`` report it. No member of ``FirewallZones``
-    writes it: ``add_zone`` creates a zone that is on, and every other write keeps the zone's
-    state. It is not the device-wide zone firewall switch
+    have no such switch. ``list_zones`` and ``get_zone`` report it;
+    ``FirewallZones.set_zone_enabled`` writes it. ``add_zone`` creates a zone that is on, and
+    every other write keeps the zone's state. It is not the device-wide zone firewall switch
     (``FirewallZones.get_zone_firewall_enabled``).
     """
 
@@ -335,9 +335,9 @@ class ZonePolicy:
 
     ``enabled`` is the pair's own administrative state. ``False`` means the device holds the
     pair's policy switched off; ``True`` otherwise, also on a family whose pairs have no such
-    switch. ``list_forwarding`` reports it. No member of ``FirewallZones`` writes it:
-    ``set_forwarding`` creates a pair that is on and keeps the state of a held pair. On a family
-    that holds one switch for both directions of a pair, both directions read the same value.
+    switch. ``list_forwarding`` reports it; ``FirewallZones.set_forwarding`` writes it with the
+    pair's action. On a family that holds one switch for both directions of a pair, both
+    directions read the same value.
     """
 
     src_zone: str

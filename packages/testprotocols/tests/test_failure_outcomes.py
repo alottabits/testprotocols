@@ -83,6 +83,9 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("content_filtering", "ContentFiltering", "set_url_rules"),
     # addendum P10
     ("content_filtering", "ContentFiltering", "set_url_patterns"),
+    # own state, round 2 (P11)
+    ("packet_filter", "PacketFilter", "set_rule_enabled"),
+    ("firewall_zones", "FirewallZones", "set_zone_enabled"),
 ]
 
 

@@ -27,6 +27,7 @@ PROTOCOLS = [
             "get_default_policy",
             "get_rule_counters",
             "get_rule_counter_values",
+            "set_rule_enabled",
         },
     ),
     (
@@ -43,6 +44,7 @@ PROTOCOLS = [
             "get_default_policy",
             "get_rule_counters",
             "get_rule_counter_values",
+            "set_rule_enabled",
             # Port-forwarding additions
             "add_port_mapping",
             "remove_port_mapping",
@@ -97,6 +99,7 @@ PROTOCOLS = [
             "set_zone_defaults",
             "set_forwarding",
             "list_forwarding",
+            "set_zone_enabled",
         },
     ),
 ]
