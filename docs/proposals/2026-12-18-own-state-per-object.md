@@ -5030,3 +5030,212 @@ Every item above is revised in place.
 | N8 (P15, P16, P18) | Every "to be confirmed by the reviewer" is replaced by the item's fallback (rule (b) or a documented per-method unsupported case) and a device check. | P14, P15, P16, P18 placement paragraphs and *Corpus impact*; Device checks; Open points |
 | N9 (P4) | The `VpnHub` docstring text states that `default_route_enabled=True` with `use_default_route=False` means no entry is held, so none is held switched off. | P4 docstrings |
 | N10 (P7) | `disabled_areas` is compared as a set, as `SwitchQos.get_rule_ports` compares its ports. | P7 Proposed design and docstrings |
+
+---
+
+<!-- reviewer: reviewing-change-proposals sha: f9ccc1408581756c04ab7db806cc0a35fab0e42e kind: proposal -->
+## Review response (testprotocols review team, 2026-12-22)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Sound core. The "Own state" text contradicts the read-only state fields P11 and P18 add (C1), and three refusals of the kind sentence 3 ends are kept (C2). |
+| P2 | accept | yes | `StaticRoute.enabled` stays the carrier; reverses the accepted P2 rule (b) explicitly; below the core threshold, placed per the accepted N3. |
+| P3 | accept with conditions | yes | Core met (8/8, 3/3 trigger). A held-off address row is read as held, while rule (e) reads the same situation as not set (C3). |
+| P4 | accept with conditions | yes | Selector path matches the `get_vpn_exclusions` precedent. Advertisement object held off (C3) and the reach of the new `None` removal (C4) are open. |
+| P5 | accept | yes | Defaulted keyword-only field, 2/5, the accepted static-route placement. |
+| P6 | accept | yes | Two independent settings, two fields; core met for both; removes the unreleased `AdminStopBasis`. |
+| P7 | accept | yes | Below threshold, placed as `StaticRoute.enabled`; `disabled_areas` avoids retyping the released `areas`. |
+| P8 | accept | yes | `INIT` made operational only; `enabled` keyword-only on a record whose 0.14.0 construction is new anyway. |
+| P9 | accept with conditions | yes | `enabled=True` is defined as "no end of its own", but a held probe with a lifetime or start time also reads `True` (C5). |
+| P10 | accept | yes | The open or closed end is computed from rules that are on; a time-ranged entry raises rather than being hidden. |
+| P11 | accept with conditions | yes | `Zone.enabled` and `ZonePolicy.enabled` have no writer, against "Own state" and "Read and write reach" (C1). |
+| P12 | accept | yes | Fields keyword-only; the window of re-creating an entry goes in a `lossy:` line; refusals over marks and the 1:1 switch removed. |
+| P13 | accept | yes | Fields keyword-only; `[]` port scope given one meaning. |
+| P14 | accept with conditions | yes | Released `DhcpMode.DISABLED` reads flip at once, unlike P4's `VpnRole.DISABLED` (C6); a routing-instance refusal is kept (C2). |
+| P15 | accept with conditions | yes | Fields and the NTP pair are sound. Two refusals of the kind P1 ends stay as open points (C2). |
+| P16 | accept | yes | Admin read split from link; `LinkState.DISABLED` / `PoeStatus.DISABLED` deprecated on the `UplinkState.STANDBY` precedent; one writer per setting. |
+| P17 | accept with conditions | yes | Reopening the 2026-06-12 split is argued on evidence I verified. The placement is left undecided, and adding to a released archetype is filed as `reuse` (C7). |
+| P18 | accept with conditions | yes | `access_point_enabled` has no writer (C1); `AcsConfig.enabled = None` means "cannot tell" on a read and "keep" on a write (C8). |
+
+All items that reach the core threshold also carry C9 (reference drivers before the `feat:` PR).
+
+### 0. Neutrality
+Met. The PR adds one file under `docs/proposals/` and nothing else, which matches `KIND=proposal`. Vendor and tool names appear only inside Neutrality evidence (tables and the paragraphs that follow them), except one "Linux" in P17's *Need* (N2). There are no organisation, site, host, person or ticket identifiers. The only address-like text is "§192.0.2.4" in P9's OneOS6 row. That is an RFC 5737 documentation address, so it is no violation, but it cannot be a section number (N1). The document contains no instruction to the reviewer about the verdict. Its several "to be confirmed by the reviewer" cells are treated below as open evidence, not as instructions.
+
+### 1. Recorded decisions
+Every reopening is named and argued: "No side effects" sentence 3 and the reversible-writes sentences that apply it (P1), the "disabled" clause of "Partial reads", rule (b) of the accepted static-route P2 (P2), the 2026-12-17 site-to-site delta on a switched-off route (P4), the syslog "left out" sentences (P15), and the reversible-writes reasoning on defaults (rule (d), open point 1).
+
+P17 reopens `SPLITS.md` 2026-06-12 ("no reviewed managed-appliance API publishes an admin-down operation for its own uplink") on new evidence. I verified that evidence: the Meraki Dashboard API `updateDeviceApplianceUplinksSettings` takes `wan1.enabled` and `wan2.enabled`, "Enable or disable the interface." (developer.cisco.com, fetched 2026-12-22). The reopening is legitimate.
+
+No silent reopening was found. One recorded rule is breached without amendment: "Read and write reach" says "A paired read and write reach the same parameters", and P11 and P18 add state fields that the paired writes do not reach (C1).
+
+### 2. Vendor and tool neutrality
+Each item grades the recorded reviewed-family lists of the archetypes its capability reaches: the managed router 8, the managed switch 7 to 9 per capability, the SD-WAN appliance 5 and the CPE gateway 5. No improvised list is used. Evidence levels are stated per row, which makes the driver-cited counts visible.
+
+I checked two decisive cells:
+- **FortiOS 7.2.0 `config system dhcp server`** has `status`, "Enable/disable this DHCP configuration.", default `enable`. This raises P14's FortiOS (router) and FortiGate (appliance) rows from driver-cited to page or same OS (N6).
+- **The Catalyst SD-WAN transport-interface shutdown (P17).** My fetch of the configuration-group guide returned 404, so this cell stays driver-cited (C7).
+
+### 3. Placement ladder walked
+- **Rung 3.** Every state field is a defaulted field, and each item shows why driver-only fails: a driver cannot report a state the record has no field for, and the contract sentences that oblige a raise or a refusal can only be removed in the contract.
+- **Rung 5 `extend`.** The NTP pair, `PortLink.set_port_enabled`, the two `FirstHopSecurity` reads, `set_vpn_config(None)`, and the new `enabled` keyword on `AaaClient.add_server` / `update_server`. The last follows the recorded precedent of `import_configuration(replace=)` and `add_server(protocol=)`.
+- **Rung 5 `deprecate`.** `VpnRole.DISABLED` uses the opt-in selector, which is the ladder's path for a value coming out and matches `get_vpn_exclusions` exactly. `LinkState.DISABLED` and `PoeStatus.DISABLED` follow the `UplinkState.STANDBY` field-row precedent. `PortAdminState` is deprecated with no successor.
+- **No rung 6.**
+
+Two mismatches are conditions:
+- P17 names `reuse` for composing `wan_admin` on the released `SdwanApplianceDevice`. That breaks every appliance driver structurally, so it is `extend`-class with a *Breaking for driver authors* row (C7).
+- P14 flips released `DhcpMode.DISABLED` reads with no deprecation path (C6).
+
+### 4. Correct home
+Every item belongs in `testprotocols`. Two `testoperations` operations change, with no change of signature:
+- `homing`, with the selector fallback that "Operations honour the period" requires (P4).
+- `segmentation.find_matching_deny` (P11).
+
+There are no forwarders and no logic in `testprotocols`.
+
+### 5. Overlap with capability protocols
+One setting reached by two members is given one writer:
+- the overlay tunnel's state, written by `SiteToSiteVpn` and reported by `RoutedInterfaces` (P3, P4);
+- a port that is also a routed interface, written by `RoutedInterfaces` while `set_port_enabled` refuses (P16);
+- `SwitchPort.enabled` beside `PortStatusEntry.admin_enabled`, which reads the same setting, and the docstring says so.
+
+`BgpPeerStatus.admin_stopped` (operational) and `BgpNeighbor.enabled` (configured) are separated, and neither is read from the other. No unseen sibling was found.
+
+### 6. Overlap with operations
+None added. The `homing` rebuild moves to `dataclasses.replace`, so `enabled` passes through.
+
+### 7. One consumer, and why now
+This is maintainer-originated, before 0.14.0. For the new members the substitute is the archetype core (ratified list, matrix, corpus); for the fields it is the neutrality evidence across the reviewed lists.
+
+Corpus impact, per the reference corpus (commit 42bf80c). I spot-checked that the four archetype matrices reach the capabilities the items name; the counts below are the proposal's.
+
+**At or above the core threshold:**
+
+| Item | What | Count |
+| --- | --- | --- |
+| P3 | interface switch | router 8/8, trigger 3/3 |
+| P4 | overlay switch | router 6/8, trigger 3/3 |
+| P6 | session stop | 8/8, 3/3 |
+| P6 | IPv4 unicast activation | 5/8, 3/3 |
+| P9 | probe switch | 8/8, 3/3 |
+| P11 | `FirewallRule` | CPE 4/5, both triggers |
+| P15 | NTP pair, CPE gateway | 4/4, both triggers |
+| P16 | `set_port_enabled`, router | 8/8, 3/3 |
+
+**Below the threshold.** These are placed as `StaticRoute.enabled` was: read on every family, the other value a documented per-value refusal. That is the placement the accepted static-route P2 recorded (its N3), so I accept it as the substitute:
+- P2, P5, P7, P8, the P9 export, P10, the P11 zones and pairs, P12 and P13.
+- The NTP pair on the router set (trigger 1/3), which is a documented per-method unsupported case with a `GAPS.md` entry. The evidence bar allows that.
+
+**Majorities resting on driver citations:**
+- P16 on the CPE set (OpenWrt's stored form not established), which falls back to a per-method unsupported case.
+- P18 `FirstHopSecurity` reads, 7/9, all driver-cited; the switch set names no trigger families.
+
+Both are acceptable as stated, with their fallbacks (N8).
+
+**P17 appliance write.** 3/5 is needed. Meraki MX is verified at page level. FortiGate is same-OS, by P3's page-cited FortiOS `config system interface` `status {up | down}`. Catalyst SD-WAN is driver-cited only. The decision therefore hangs on one citation, and the item does not decide (C7).
+
+### 8. Every write verifiable
+| Write | Paired read |
+| --- | --- |
+| `add_static_route` | `list_static_routes` |
+| `set_interface`, `set_interface_service_enabled` | `get_interface` / `list_interfaces`, `list_interface_services` |
+| `set_vpn_config` (`enabled`, `default_route_enabled`, `None`) | `get_vpn_config(form="current")` |
+| `set_vlan` | `get_vlan` / `list_vlans` |
+| `set_bgp_config` | `get_bgp_config` |
+| `set_ospf_config` | `get_ospf_config` |
+| `set_group` | `get_group` / `list_groups` |
+| `set_probe` | `get_probe` / `list_probes` |
+| `set_flow_export` | `get_flow_export` |
+| `AccessLists` / `SwitchAcl.set_acl` | `get_acl` |
+| `L3Firewall.set_*_rules` | `get_*_rules` |
+| `add_rule` | `list_rules` / `get_rule` |
+| `block_host` | `get_host_block` |
+| `NatRules.set_*_rules` | `get_*_rules` |
+| `set_shaping_rules` | `get_shaping_rules` |
+| `SwitchQos.set_rules` | `get_rules` / `get_rule_ports` |
+| `set_interface_dhcp` | `get_interface_dhcp` |
+| `set_dhcp_service_enabled` | `get_dhcp_service_enabled` |
+| `add_server` / `update_server` | `list_servers` / `get_server` |
+| `set_syslog_servers` | `get_syslog_servers` |
+| `set_ntp_servers` | `get_ntp_servers` |
+| `set_ntp_enabled` | `get_ntp_enabled` |
+| `set_communities` | `get_communities` |
+| `PortLink.set_port_enabled` | `get_port_status(port).admin_enabled` |
+| `PortPoe.set_enabled` | `get_status(port).admin_enabled` |
+| `bring_wan_down` / `bring_wan_up` | `get_uplink(...).admin_enabled` / `get_wan_state(...).admin_enabled` |
+| `WifiMesh.set_enabled` | `get_mesh_status().enabled` |
+| `set_dhcp_snooping` / `set_dai` | `get_dhcp_snooping` / `get_dai` |
+
+All are met. Every member text promises the acknowledgement and the form sent, not the device's resulting state: the 2026-12-22 corrections in "Settled by the maintainer" remove the three sentences that did. Failure outcomes are stated for `set_ntp_enabled`, `set_dhcp_service_enabled` and the NAT re-create path (`lossy:`).
+
+One exception is `set_vpn_config(None)`, a new removal. It leaves to the driver's docstring what else the family removes, which "Undo" allows only where the device imposes the loss or nothing is hidden (C4).
+
+### 9. Precise types
+Met:
+- `bool` for each switch, two `bool` fields where the families document independent settings, and `bool | None` only where `None` is "cannot tell" or "no such switch" (`admin_enabled`, `get_ntp_enabled`, `meshed`).
+- No new enum. Renames on unreleased enums (`NO_RESULT`, `NOT_RUNNING`).
+- No `Any`, `object`, `dict` or bare `tuple`.
+- `disabled_areas: list[str]` follows the released `areas: list[str]` (N10).
+
+### 10. Proportionality
+`yes` for every item. The `@deprecated(..., category=None)` overload is the recorded C2 marker. The `ValueError` combinations (`VpnHub`, `DhcpMode.DISABLED` with `enabled=False`, `disabled_areas` not in `areas`) are driver-side caller errors stated in docstrings (C5 of the contract model), not runtime code in `testprotocols`. No open vocabulary is enumerated.
+
+The heavier forms were weighed and rejected with their costs:
+- a retype of `use_default_route` to an enum;
+- a record per OSPF area;
+- `PacketFilter.set_rule_enabled` (N5).
+
+### 11. Method grain
+**Orthogonal.** No added or changed member writes a concern another member writes. The three shared settings have one writer each (Q5), and "Own state" removes the only coupling the contract had written in.
+
+**Atomic.** The only window is the re-create path of P12, given its `lossy:` line. Toggling a `FirewallRule` through `remove_rule` and `add_rule` is a sequence the test designer chooses, not a member's window: no finding (N5).
+
+**Orchestration.** None added.
+
+**Covered.** Families without a form read the fixed value and refuse the other per value. That is no finding.
+
+### 12. Unambiguous members
+`DhcpMode.DISABLED`, `RedundancyState.INIT`, `ProbeVerdict` and `NtpSyncStatus` each lose a second meaning. On `NOT_RUNNING` and `INIT`, the cause is read through the new administrative read: one operational meaning each, no finding.
+
+| Check | Result |
+| --- | --- |
+| Keys | Unchanged, and state is never part of one. |
+| Omission | A held-off entry is reported, so omitting it removes it, as for any entry. |
+| One device list | Overlay tunnel, routed port and NAT marks are handled with one writer and per-value refusals. |
+| Partial reads | A time-ranged ACL entry raises rather than being hidden. |
+| Values with two meanings | Found in three places, below. |
+
+The three places a value covers two situations:
+- **P3 / P4, held-off settings (C3).** A RouterOS address row held off is listed as an ordinary held address (P3), and a RouterOS advertisement object held off reads `advertise=True` (P4). Under rule (e), the same situation on Junos OS (a setting kept and not applied) reads as not set. So `secondary_addresses` and `advertise` mean "held and in use" on one operating system and "held, maybe off" on another. That is a driver interpretation, which "One meaning" rules out also when one family shows the concept. The proposal itself lists the P4 case as open point 6, with both readings "defensible".
+- **P9 `ProbeConfig.enabled=True` (C5).** It is defined as "set to run from the write on, with no end of its own". A held probe with a finite lifetime, a pending start, a single run or an age-out also reads `True`. OneOS6's defaults are `start-time pending` and `life` 3600 s. The value then states a schedule the device does not hold, and `set(get())` "sends nothing", so `True` is never made true.
+- **P18 `AcsConfig.enabled = None` (C8).** It is "cannot tell" on a read and "keep as held" on a write. That is one value for a result and a request whose meanings differ, and a missing value given its own meaning ("Omission"). `RemoteLoginAuth.AS_HELD` is an explicit member, not `None`, so it is not a precedent for this.
+
+### Conditions
+- C1 (P1, P11, P18): "Own state" says every object's state is "read and written through its own member", but `Zone.enabled`, `ZonePolicy.enabled` and `WifiBssConfig.access_point_enabled` are read with no member writing them. `list_zones` / `list_forwarding` then report a parameter that `add_zone`, `set_zone_defaults` and `set_forwarding` do not reach, against "Read and write reach" ("A paired read and write reach the same parameters"). Fix one of two ways:
+  1. State in P1's "Own state" text the read-only case: a state below the bar for a new member is reported, every write of the capability keeps it, and no member writes it. Add the matching exception sentence to "Read and write reach".
+  2. Add the writes.
+- C2 (P1, P14, P15): After P1 amends sentence 3 ("A write is sent whatever the state of a setting it depends on"), the following refusals contradict the amended rule and "Own state":
+  - `set_login_order`'s refusal while a remote-login line does not use the login order;
+  - the effect-based refusal of `set_aaa_model_enabled(False)`;
+  - `set_interface_dhcp`'s refusal for an interface in a routing instance whose switch no member reads. Under "Own state" the instance's switch plays no part, read or not.
+
+  Open points 5 and 7 leave these to the maintainer. As merged, the rule and the contract would disagree. Either remove them in P14 and P15, or record in P1's rule text the exception that keeps them and why.
+- C3 (P3, P4): Choose one reading for a setting the device holds but does not use, for both rule (e) and the single-family switches: P3's address row with its own switch, and P4's advertisement object held off. State it in the `RoutedInterface` and `VpnSubnet` docstrings. The reading must not report a held-off setting with the value of one in use unless the caller can tell. Either apply "Read and write reach" / "Ambiguous object" (the read raises naming it, and a write that would change it is refused per value), or give it a field or tag under question 12 "One meaning", which question 7 does not bar. This settles open point 6.
+- C4 (P4): `set_vpn_config(None)` is a new removal. State its reach under "Undo": it takes away the role, the hub entries and what the write put inside the participation. It is refused per value while the participation holds settings that neither this capability's read nor another member's read reports, naming them, as the reversible-writes removals are. Remove "what else of the participation the family removes is stated in the driver's docstring".
+- C5 (P9): In `ProbeConfig` and `list_probes` / `get_probe`, state how a held probe with a start time, a finite lifetime, a single run or an age-out is read. One fix is to treat it as a meaning-changing setting for `enabled`: the read raises naming it ("Ambiguous object") and `set_probe` of that name is refused per value. The other is to narrow `True`'s sentence and state what the write sends for a held schedule. It may not read `True` under a definition that says "with no end of its own".
+- C6 (P14): Released reads change value: `ApplianceVlans.get_vlan` / `list_vlans` on 3 appliance families, and `InterfaceDhcp.get_interface_dhcp` on the router and switch families that read a held-off server or relay as `DISABLED`. They now read `SERVER` / `RELAY` with `enabled=False` (`dhcp_enabled=False`). P4 rejects exactly this flip for `VpnRole.DISABLED` and takes the opt-in selector. Either carry `dhcp_mode` / `mode` under a selector the same way, or argue in P14 why the at-once flip is acceptable here. In both cases, list the change under *Affected* and under "Released reads whose result changes" in Release and migration.
+- C7 (P17): Decide the placement. "promote if the bar below is met, otherwise keep local" is not a placement, and the reviewer does not confirm counts. Meraki MX is page-level (verified) and FortiGate is same OS (P3's FortiOS row). Cite the Catalyst SD-WAN transport-interface shutdown at page level and promote, or take the plugin-staged fallback with its trigger. If promoted: composing `wan_admin` on the released `SdwanApplianceDevice` breaks every appliance driver structurally. The Mechanism must say so (not `reuse`), with a *Breaking for driver authors* row and the two-stub migration line, and the archetype gate change named in Affected.
+- C8 (P18): `AcsConfig.enabled = None` may not mean both "cannot tell" (read) and "keep as held" (write). Either accept `None` on a write only on a family that publishes no read of the switch, where it round-trips the read, and refuse it per value elsewhere, stated in the docstring; or give the request its own form.
+- C9 (P3, P4, P6, P9, P11, P15, P16, P18, and every item's field read): Every reference driver implements each item its capability reaches before the `feat:` PR merges, as Release and migration states. Open point 3's staging alternative is not taken for items at or above the core threshold. The implementations keep the plugin driver shape, acknowledge every call, require a published positive acknowledgement, and read no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+### Notes
+- N1 (P9): The OneOS6 probe row cites "Data Book, §192.0.2.4". That is a documentation address, not a section number; restore the section.
+- N2 (P17): "Linux" appears in *Need* ("the Linux twin's `Router` read"). Say "the host-substrate twin" to keep tool names inside Neutrality evidence.
+- N3 (P1, P7, P16): "Own state" lists `bool`, `Enum` and two fields. P7 adds a fourth form, a list of the IDs held off. Name it, or say the list is the rung-3 form for an object with no record of its own. "Kinds of state" says the operational field "reports what the device gives"; P16 maps a one-column "disabled" to `DOWN`. Align the wording.
+- N4 (P6, P7, open point 2): The positional `bool` pairs on `BgpNeighbor` and `OspfInterfaceSettings` are easy to swap. Keyword-only, as every other item uses, is the safer single rule. This is the maintainer's call.
+- N5 (P11): `FirewallRule`'s switch meets the core threshold on the CPE gateway (4/5, both trigger families). The cost argued against `PacketFilter.set_rule_enabled` is the ordinary `extend` stub. Consider the member, or record it in `GAPS.md` with its count as the trigger.
+- N6 (P14, P17): FortiOS 7.2.0 `config system dhcp server` `status` is page-citable (verified), so P14's FortiOS (router) and FortiGate (appliance) rows can move from driver-cited to page or same OS. P17's FortiGate uplink row can cite P3's FortiOS `config system interface` page (same OS).
+- N7 (P15): `get_syslog_servers` still leaves out a destination that no rule selects any message for, and the caller cannot see it. The item narrows a sentence an earlier round accepted rather than widening it. This is a candidate for the follow-up on partial reads.
+- N8 (P15, P16, P18): Several cells ask the reviewer to confirm counts. Each of these items already carries its fallback (a per-method unsupported case, a `GAPS.md` entry), so the placements stand. Drop the "to be confirmed by the reviewer" wording, or replace it with the device check.
+- N9 (P4): `default_route_enabled=True` also stands for "no entry held" (with `use_default_route=False`). That is consistent with rule (b), but one sentence in the `VpnHub` docstring saying so would help readers.
+- N10 (P7): `disabled_areas` is "in no particular order". Say it is compared as a set, as `get_rule_ports` does for its ports.
