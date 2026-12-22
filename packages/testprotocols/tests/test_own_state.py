@@ -900,29 +900,35 @@ def test_p9_sentences() -> None:
         "The member creates or replaces the probe ``probe.name`` and schedules it to run, or"
         " holds it not scheduled, as ``probe.enabled`` says, until it is removed. It sets no"
         " start time or trigger, lifetime, single run or age-out. A family that cannot hold a"
-        " probe not scheduled refuses ``enabled=False`` per value. The write is not refused"
-        " while a static route follows the probe." in set_probe
+        " probe not scheduled refuses ``enabled=False`` per value. A write to a held probe whose"
+        ' schedule holds a start time or a trigger other than "now" is refused per value'
+        " (``NotSupportedError``), naming the probe. The write is not refused while a static"
+        " route follows the probe." in set_probe
     )
     assert "leaves it running" not in set_probe
-    assert "A probe held not scheduled to run is listed, with ``enabled=False``." in _doc(
-        ReachabilityProbe.list_probes
+    # Round 3 (C1): a probe whose start is not "now" is one the boolean cannot state; the read
+    # raises naming it, by configuration, whatever the time or the trigger.
+    assert (
+        "A probe held not scheduled to run is listed, with ``enabled=False``. A probe whose"
+        ' schedule holds a start time or a trigger other than "now" cannot be stated by'
+        " ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the"
+        " time has passed or the trigger has fired." in _doc(ReachabilityProbe.list_probes)
     )
-    # The pending start (C5's last sentence) waits for the second review's condition: no text
-    # on a deferred start yet.
     for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
-        assert "pending" not in text
-        assert "not started" not in text
+        assert "pending" not in text.lower()
     config = _doc(ProbeConfig)
     assert "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." in config
     assert "keeps running" not in config
     assert (
-        "*enabled* is the caller's choice: ``True`` means the device holds the probe scheduled"
-        " to run; ``False`` means it holds the probe not scheduled to run (no schedule, its own"
-        " switch off). A start time or trigger, a lifetime, a single run and an age-out are"
-        " settings of their own, which this record does not report and"
-        " ``ReachabilityProbe.set_probe`` never sets. Whether the device is running the probe"
-        " now, and what it found, are read through ``ReachabilityProbe.get_probe_state``. It is"
-        " not part of the key." in config
+        "*enabled* is the caller's choice, read from the configuration: ``True`` means the device"
+        " holds the probe scheduled to run, starting now; ``False`` means it holds the probe not"
+        " scheduled to run (no schedule, or its own switch off). A probe whose schedule holds a"
+        ' start time or a trigger other than "now" cannot be stated by it: ``get_probe`` and'
+        " ``list_probes`` raise naming it, and ``set_probe`` of that name is refused per value. A"
+        " lifetime, a single run and an age-out are settings of their own, which this record does"
+        " not report and ``ReachabilityProbe.set_probe`` never sets. Whether the device is running"
+        " the probe now, and what it found, are read through"
+        " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
     )
     assert "no end of its own" not in config
     texts = (

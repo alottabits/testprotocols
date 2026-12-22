@@ -5596,8 +5596,12 @@ changes; it also withdraws the last two refusals over another object's state, th
 of `OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15),
 and `OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is
 documented as unsupported, the member's own undo. A probe's `enabled` means held scheduled to
-run (P9). Counts rest on the reference corpus; the proposal's device checks stay open, each with the behaviour it states until
-it is made.
+run, starting now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time
+or a trigger other than "now", which the field cannot state, makes `get_probe` and `list_probes`
+raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
+time or the trigger; the schedule settings are a proposal of their own before this release,
+after which such a probe is reported and the raise goes. Counts rest on the reference corpus;
+the proposal's device checks stay open, each with the behaviour it states until it is made.
 
 ## Review record
 

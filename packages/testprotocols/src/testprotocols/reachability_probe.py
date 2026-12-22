@@ -25,16 +25,18 @@ class ReachabilityProbe(Protocol):
         The member creates or replaces the probe ``probe.name`` and schedules it to run, or holds it
         not scheduled, as ``probe.enabled`` says, until it is removed. It sets no start time or
         trigger, lifetime, single run or age-out. A family that cannot hold a probe not scheduled
-        refuses ``enabled=False`` per value. The write is not refused while a static route follows
-        the probe. ``source`` is a source address the device holds, in address form
-        only; a family that also needs an egress interface derives it from its route to *target*. A
-        field left ``None`` on a write reads back as the value the device holds, which may be the
-        family's default. A family that numbers its probes keeps the name in the probe's free label,
-        and the driver allocates the number. A value the family cannot hold (a per-probe timeout, an
-        instance) is refused per value. The caller errors ``ProbeConfig`` states raise
-        ``ValueError`` before any request; a well-formed value the family cannot hold is refused per
-        value after them. A ``vrf`` that is well-formed but that the device does not hold raises
-        ``KeyError``, from the driver's own read before any write; the member does not create it.
+        refuses ``enabled=False`` per value. A write to a held probe whose schedule holds a start
+        time or a trigger other than "now" is refused per value (``NotSupportedError``), naming the
+        probe. The write is not refused while a static route follows the probe. ``source`` is a
+        source address the device holds, in address form only; a family that also needs an egress
+        interface derives it from its route to *target*. A field left ``None`` on a write reads back
+        as the value the device holds, which may be the family's default. A family that numbers its
+        probes keeps the name in the probe's free label, and the driver allocates the number. A
+        value the family cannot hold (a per-probe timeout, an instance) is refused per value. The
+        caller errors ``ProbeConfig`` states raise ``ValueError`` before any request; a well-formed
+        value the family cannot hold is refused per value after them. A ``vrf`` that is well-formed
+        but that the device does not hold raises ``KeyError``, from the driver's own read before any
+        write; the member does not create it.
 
         A family that replaces a probe by delete-and-re-create records, in a ``lossy:`` line with
         its source, the window in which a route bound to the probe is withdrawn.
@@ -52,7 +54,10 @@ class ReachabilityProbe(Protocol):
     def list_probes(self) -> list[ProbeConfig]:
         """Return every probe the device holds; ``[]`` = none. Reports ICMP-echo probes only.
 
-        A probe held not scheduled to run is listed, with ``enabled=False``.
+        A probe held not scheduled to run is listed, with ``enabled=False``. A probe whose
+        schedule holds a start time or a trigger other than "now" cannot be stated by
+        ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the time
+        has passed or the trigger has fired.
         """
         ...
 

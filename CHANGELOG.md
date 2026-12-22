@@ -2162,9 +2162,13 @@ their tags and PR history.
   device holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe
   and schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
   sets no start time or trigger, lifetime, single run or age-out (a family that cannot hold a
-  probe not scheduled refuses `enabled=False` per value; the write is not refused while a static
-  route follows the probe), `get_probe` / `list_probes` read it back (ICMP-echo probes only; a
-  probe held not scheduled to run is listed, with `enabled=False`),
+  probe not scheduled refuses `enabled=False` per value; a write to a held probe whose schedule
+  holds a start time or a trigger other than "now" is refused per value, `NotSupportedError`,
+  naming the probe; the write is not refused while a static route follows the probe),
+  `get_probe` / `list_probes` read it back (ICMP-echo probes only; a probe held not scheduled to
+  run is listed, with `enabled=False`; a probe whose schedule holds a start time or a trigger
+  other than "now" makes the read raise naming it, whether or not the time has passed or the
+  trigger has fired),
   `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
@@ -2173,10 +2177,12 @@ their tags and PR history.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, keyword-only, last, the caller's choice: `True` the device holds the probe scheduled to
-  run, `False` it holds the probe not scheduled to run (no schedule, its own switch off); a start
-  time or trigger, a lifetime, a single run and an age-out are settings of their own, not
-  reported and never set by `set_probe`; whether the probe runs now is read through
+  True`, keyword-only, last, the caller's choice, read from the configuration: `True` the device
+  holds the probe scheduled to run, starting now, `False` it holds the probe not scheduled to run
+  (no schedule, or its own switch off); a probe whose schedule holds a start time or a trigger
+  other than "now" cannot be stated by it, so `get_probe` and `list_probes` raise naming it and
+  `set_probe` of that name is refused per value; a lifetime, a single run and an age-out are
+  settings of their own, not reported and never set by `set_probe`; whether the probe runs now is read through
   `get_probe_state`; not part of the key) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
   `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `NO_RESULT`
