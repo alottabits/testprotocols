@@ -5458,3 +5458,149 @@ A read of `False` also covers two situations: no schedule, and a schedule that w
 - N1 (P11): VRP holds one interzone switch for both directions. There, `set_forwarding(B, A, action)` called without `enabled` switches on the pair (A, B) held off as well, and `list_forwarding` then reports both directions changed. The docstring says both directions read the one switch. Consider also naming the effect of the default in the *Affected* consumer line, as the released docstring does for the action written to the other direction.
 - N2 (P11): The deprecated `create_zone` delegates `enabled=False` to `set_zone_enabled` "after `add_zone`". Make that call before the members are added, so the zone is never on with members.
 - N3 (P18): `AcsConfig.enabled` stays a required field, which `set_acs` does not send. A hand-built write must still fill it with a result value. One sentence in `set_acs` saying the value is not read on a write, whichever it is, would spare readers the question.
+
+---
+
+<!-- reviewer: reviewing-change-proposals sha: 64c737a9b545feb98f3edcb71f4bcc6b06a95a46 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-22)
+
+This is round 3 of 3, as the document's header says. It is a full review of the document at `64c737a`. Most of this round's work is the answer to the second review's one condition (C1, P9) and its three notes. Items the delta did not touch were checked again against the questions, and the findings of the earlier rounds still hold.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | "Own state", "Kinds of state" and the four amendments are consistent with every item; rules (a)–(g) are applied throughout. |
+| P2 | accept | yes | `StaticRoute.enabled` keeps its role; rule (b) of the static-route proposal is reversed explicitly; below the threshold, placed per that proposal's N3. |
+| P3 | accept | yes | Core met (router 8/8, trigger 3/3). An address row held off raises under rule (f). |
+| P4 | accept | yes | Opt-in selector for `VpnRole.DISABLED`. A held-off advertisement object raises. `set_vpn_config(None)` states its reach. |
+| P5 | accept | yes | Defaulted keyword-only field; below the threshold, read on every family. |
+| P6 | accept | yes | Two independent settings in two keyword-only fields; core met for both. |
+| P7 | accept | yes | Keyword-only fields; `disabled_areas` is compared as a set. |
+| P8 | accept | yes | `INIT` becomes operational only; `enabled` is keyword-only. |
+| P9 | accept | yes | Prior C1 met: a deferred start makes the read raise and the write refuse, by configuration, not by time. |
+| P10 | accept | yes | The list's end is computed from rules that are on; a time-ranged entry raises. |
+| P11 | accept | yes | Prior N1 and N2 applied. `set_rule_enabled`, `set_zone_enabled` and the `set_forwarding` keyword each have their paired read. |
+| P12 | accept | yes | Keyword-only fields; the re-create window has a `lossy:` line. |
+| P13 | accept | yes | Keyword-only fields; `[]` port scope has one meaning. |
+| P14 | accept | yes | The at-once change of the DHCP reads is argued and listed with its consumer warning. |
+| P15 | accept | yes | The refusals over other objects are gone; the "no way back" refusal stays as the member's own undo. |
+| P16 | accept | yes | Admin setting split from link; `LinkState.DISABLED` and `PoeStatus.DISABLED` follow the deprecation precedent. |
+| P17 | accept | yes | `wan_admin` is composed on the appliance as `extend`, with the breaking row and the `SPLITS.md` reversal. |
+| P18 | accept | yes | Prior N3 applied: `set_acs` neither reads nor sends `config.enabled`. The request and result enums are split. |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 (P9) | met | `docs/proposals/2026-12-18-own-state-per-object.md:2123`–`:2134` (deferred start: read raises, write refused, by configuration); `:2161`–`:2164` (*Writes*); `:2186`–`:2208` (`set_probe`, `list_probes`, `ProbeConfig` texts); `:2238`–`:2243` (Choices); `:2293`–`:2298` (*A pending start*); `:2315`–`:2319` (evidence column and rows); `:4844`–`:4848` (Out of scope); `:4999`–`:5003` (Settled) |
+
+"Pending until reached: `False`" is gone, and so is every reading that depends on the time or an event. `False` now has one meaning: no schedule, or the probe's own switch off. The "Ambiguous object" form is the first fix the second review offered.
+
+### 0. Neutrality
+Met. The PR adds one file under `docs/proposals/` and nothing else, which matches `KIND=proposal`. In the revised P9, P11 and P18 text, vendor and tool names stay inside Neutrality evidence, the evidence tables, and the *Consumers* and *Device checks* lines, which refer to families only by count. The document has no organisation, site, host, person or ticket identifiers, and it contains no instruction to the reviewer about the verdict. The two earlier reviews are appended verbatim, as the README asks.
+
+### 1. Recorded decisions
+Every reopening is named and argued in "Reviewer questions" 1:
+- "No side effects" sentence 3 and the reversible-writes sentences that apply it;
+- the "disabled" clause of "Partial reads";
+- static-route rule (b);
+- the 2026-12-17 local-subnet decision;
+- the 2026-06-12 `SPLITS.md` entry on `WanLinkAdmin`;
+- the reversible-writes reasoning on defaults (rule (d), open point 1).
+
+The round-3 change adds no reopening. The probe raise applies the existing "Ambiguous object" rule, and the schedule settings are left to a later proposal. No silent reopening.
+
+### 2. Vendor and tool neutrality
+The recorded reviewed-family lists are used unchanged: managed router 8, managed switch per capability, SD-WAN appliance 5, CPE gateway 5. Every row states its evidence level.
+
+For the revised P9 probe table, the OneOS6 row now cites the Data Book by chapter and command, and the Comware 7 row cites `nqa schedule`.
+
+I tried to check the VRP row against the NQA `start` command reference, but the documentation host redirected to its portal, so the cell is unverified (N1). The decision does not depend on it: the raise is stated in the member texts for every family, not per row.
+
+### 3. Placement ladder walked
+- **Rung 3** for every state field. Driver-only fails because a driver cannot report a state its record has no field for.
+- **Rung 5 `extend`** for the NTP pair, `PortLink.set_port_enabled`, the two `FirstHopSecurity` reads, `WifiBss.set_access_point_enabled`, `PacketFilter.set_rule_enabled`, `FirewallZones.set_zone_enabled`, the `set_forwarding` *enabled* keyword, the `AaaClient` keywords, `wan_admin` on `SdwanApplianceDevice`, and `set_vpn_config(None)`. Each has a *Breaking for driver authors* row and a stub or migration line.
+- **Rung 5 `deprecate`** for `VpnRole.DISABLED` (opt-in selector), `LinkState.DISABLED`, `PoeStatus.DISABLED` and `PortAdminState`.
+- **Unreleased text** (`ReachabilityProbe` and `FlowExport` are absent at `v0.13.0` per the release log; the ACS enums) is edited in place.
+- No rung 6. I found no cheaper rung that an item missed.
+
+### 4. Correct home
+`testprotocols` for every member, field and enum. Two `testoperations` operations change without a new signature: the `homing` rebuild through `dataclasses.replace` with the selector fallback, and `find_matching_deny` skipping a rule that is off. There are no forwarders, and no logic enters `testprotocols`.
+
+### 5. Overlap with capability protocols
+Each shared setting has one writer:
+- the overlay tunnel (written by `SiteToSiteVpn`, reported by `RoutedInterfaces`);
+- a routed port (written by `RoutedInterfaces`; `set_port_enabled` refuses);
+- `SwitchPort.enabled` beside `PortStatusEntry.admin_enabled`, which reads the same setting.
+
+`set_rule_enabled` mirrors the released `Firewall.set_port_mapping_enabled`. `set_access_point_enabled` reaches a switch `WifiBss.set_enabled` does not. No unseen sibling was found.
+
+### 6. Overlap with operations
+None added. No operation reads `ProbeConfig`, `ProbeVerdict` or `FlowExportConfig`.
+
+### 7. One consumer, and why now
+This is maintainer-originated, before 0.14.0. For the new members the accepted substitute is the archetype core (ratified list, matrix, corpus); for the fields it is the neutrality evidence across the reviewed lists. Fields below the threshold are placed as `StaticRoute.enabled` was: read on every family, with the other value a documented per-value refusal.
+
+Corpus impact, per the reference corpus (commit 42bf80c). `ReachabilityProbe` is reached by the managed-router archetype only, as P9's *Affected* states. The probe switch is held on 8/8 router families and 3/3 trigger families, which is core. The round-3 change narrows what the 3 families with a deferred-start form read; it adds no member and changes no count. The other counts are unchanged from round 2:
+- `set_rule_enabled`: CPE 4/5, both triggers.
+- `wan_admin` on the appliance: 5/5.
+- Router: interface 8/8, overlay 6/8, BGP session stop 8/8, `set_port_enabled` 8/8.
+
+The commitment that every reference driver implements every item before the `feat:` PR merges stands under Release and migration (prior C9). It covers the drivers that now raise over a deferred start. The implementations keep the plugin driver shape, acknowledge every call, require a published positive acknowledgement, and read no state back after a write.
+
+### 8. Every write verifiable
+| Write | Paired read |
+| --- | --- |
+| `set_probe` (`enabled`; refused over a deferred start) | `get_probe` / `list_probes`; `get_probe_state` is the observation of the result |
+| `set_flow_export` | `get_flow_export` |
+| `PacketFilter.set_rule_enabled` | `get_rule(chain, name).enabled` / `list_rules` |
+| `FirewallZones.set_zone_enabled` | `get_zone(name).enabled` / `list_zones` |
+| `set_forwarding(..., enabled=)` | `list_forwarding` |
+| `WifiBss.set_access_point_enabled` | `get_bss_config(name).access_point_enabled` |
+| `Tr069Client.set_acs(..., enabled=)` | `get_acs().enabled`; where it reads `UNKNOWN`, `is_tr069_connected` |
+| `bring_wan_down` / `bring_wan_up` | `get_uplink(...).admin_enabled` / `get_wan_state(...).admin_enabled` |
+| every other field's record write (P2–P8, P10, P12–P16) | its record's read, as in round 1 |
+
+All are met. Each member text promises the acknowledgement and the form sent, not the resulting state. Failure outcomes are stated for the multi-step writes (`set_rule_enabled`, `set_zone_enabled`, `set_ntp_enabled`, `set_dhcp_service_enabled`, and the NAT re-create path with its `lossy:` line).
+
+### 9. Precise types
+Met:
+- `bool` for every switch.
+- Two `bool` fields where the families hold two independent settings.
+- `bool | None` only where `None` is "no such switch" or "cannot tell".
+- `AcsClientSwitch` (request, with no cannot-tell member) is apart from `AcsClientSwitchKind` (result, with `UNKNOWN`).
+- `NO_RESULT` replaces the unreleased `PENDING`.
+
+There is no `Any`, `object`, `dict` or bare `tuple`. The round-3 change adds no type.
+
+### 10. Proportionality
+`yes` for every item. Each new enum is a closed set the contract defines, with no `OTHER`. There is no runtime code in `testprotocols`: the `ValueError` combinations are driver-side caller errors stated in docstrings (contract model C5), and the deprecations use the recorded marker (C2). On P9, the raise was chosen over a tag for "held with a deferred start" because the follow-up schedule proposal would replace such a tag. That is the lighter form, and it is argued with its cost.
+
+### 11. Method grain
+- **Orthogonal.** No added or changed member writes a concern another member writes. `set_rule_enabled` and `set_zone_enabled` each write one switch. `set_forwarding` writes a pair's action and switch, and no other member writes either one. `set_probe` sets no schedule setting, and the item leaves those settings unwritten rather than half-written.
+- **Atomic.** The only windows (NAT re-create, a remove-and-add toggle of a rule) carry `lossy:` lines. The deprecated `create_zone` now switches the zone off before any member is added, so it opens no window.
+- **Covered.** A family without a form reads the fixed value and refuses the other per value.
+- **Orchestration.** None added.
+
+### 12. Unambiguous members
+`ProbeConfig.enabled` now means one thing on every family:
+- `True`: held scheduled to run, starting now.
+- `False`: held with no schedule, or with its own switch off.
+- A deferred start: the read raises.
+
+The value no longer changes by itself while the configuration stays the same. `NO_RESULT` has one meaning ("the device reports no current result"), and whether a result can come is read from `enabled`, not from the verdict.
+
+| Check | Result |
+| --- | --- |
+| Keys | Unchanged; state is never part of a key: `(chain, name)`, the zone name, `(src_zone, dst_zone)`, the BSS name, the probe name. |
+| Omission | A held-off entry is reported, so omitting it from a complete-list write removes it, as for any entry. |
+| Partial reads | A deferred-start probe, a time-ranged ACL entry and a held-off inner entry with no field each make the read raise rather than being hidden. |
+| One device list | VRP's one interzone switch is one device object, and both directions read it. The effect of the `set_forwarding` default there is now named under *Consumers* (prior N1). |
+| Values with two meanings | None found. `UNKNOWN` never counts as on or off; `AS_HELD` is an explicit request member, and `config.enabled` is not read on a write. |
+
+### Conditions
+None.
+
+### Notes
+- N1 (P9): The VRP probe row lists `start now` and an end time but no deferred start, and *A pending start* counts 3 router families with one. VRP's NQA `start` command is commonly documented with `at` and `delay` forms beside `now`. I could not fetch the command reference to confirm this (the host redirected). If those forms exist, VRP is a fourth family whose driver must raise: add them to the row's third column and make the count 4, or add a device check. The member texts already bind every family, so the placement does not change.
+- N2 (P9): Line 2127 cites rule (f) for the deferred-start raise, but rule (f) is about an inner entry with no state field. The case here is a setting of the probe that the record cannot state, which is "Ambiguous object" itself. Cite "Ambiguous object" alone, or widen rule (f)'s first sentence.
+- N3 (P9): The raise is a stopgap until "a proposal of its own before this release". If that proposal misses 0.14.0, the raise ships as released behaviour. The `GAPS.md` pointer for the schedule settings should name this so the follow-up is tracked.
+- N4 (all items): This was the last round the README allows. Before merge, the document needs its **Outcome** section, with a decision and a date per item (`docs/proposals/README.md`, "Rounds" and "Merge"), and the header's Status updated to match.
