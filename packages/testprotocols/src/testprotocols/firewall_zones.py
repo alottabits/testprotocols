@@ -72,9 +72,9 @@ class FirewallZones(Protocol):
         Raises ValueError on a duplicate ``zone.name`` or on default
         action values outside ``{"accept", "drop", "reject"}``.
 
-        A driver implements it by delegating: ``add_zone`` with the zone's three default
-        actions; then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is
-        ``False``, before any member is added, so that the zone is never on with members;
+        A driver implements it by delegating: ``add_zone`` with the zone's three default actions;
+        then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is ``False``,
+        before any interface or network is added, so the zone is never on with members;
         ``add_zone_interface`` for each interface, ``add_zone_network`` for each network, then
         ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets them.
 

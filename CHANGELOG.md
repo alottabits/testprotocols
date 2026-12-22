@@ -1694,8 +1694,8 @@ their tags and PR history.
   paired read `get_zone(name).enabled`; `KeyError` if no zone with that name exists. A family
   whose zones have no switch refuses `False` per value (`NotSupportedError`) before anything is
   sent, and `True` there sends nothing. The deprecated `create_zone` delegates a `Zone` with
-  `enabled=False` to it after `add_zone`, before any member is added, so that the zone is never
-  on with members, where it refused that zone per value. A released driver without it no longer
+  `enabled=False` to it right after `add_zone`, before any interface or network is added, so
+  the zone is never on with members, where it refused that zone per value. A released driver without it no longer
   passes `isinstance`. Migration: implement it, or add the stub
   `raise NotSupportedError("zone switch")`; the older CPE archetype adds the stub.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
@@ -4198,7 +4198,11 @@ their tags and PR history.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_forwarding(enabled)` — a
   released write whose effect changes (the default of the new keyword is "on"): called without
   `enabled` on a pair the device holds switched off, it writes the pair on. A test that keeps a
-  pair's state passes the `enabled` it read (`ZonePolicy.enabled`, from `list_forwarding`).
+  pair's state passes the `enabled` it read (`ZonePolicy.enabled`, from `list_forwarding`). On
+  the 1 family that holds one switch for both directions of a pair, that default also switches
+  on the other direction held off: `set_forwarding(B, A, action)` without `enabled` switches the
+  pair (A, B) on too, and `list_forwarding` then reports both directions changed, as the
+  released docstring states for the action written to the other direction.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #130.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
   `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` — a test that read `DOWN`

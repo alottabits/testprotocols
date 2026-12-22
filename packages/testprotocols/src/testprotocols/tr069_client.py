@@ -54,9 +54,9 @@ class Tr069Client(Protocol):
         inform.
 
         *enabled* is the client's switch: ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing
-        for it. ``config.enabled`` is not written. The record's ``enabled`` is not read on a
-        write, whichever value it holds. Paired read: ``get_acs().enabled``; where it reads
-        ``UNKNOWN`` the client is confirmed by ``is_tr069_connected``.
+        for it. ``config.enabled`` is not read on a write, whichever value it holds; it is not
+        written. Paired read: ``get_acs().enabled``; where it reads ``UNKNOWN`` the client is
+        confirmed by ``is_tr069_connected``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found ACS configuration where the family commits atomically,

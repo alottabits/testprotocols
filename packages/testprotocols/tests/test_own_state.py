@@ -1130,7 +1130,8 @@ def test_p11_sentences() -> None:
     assert (
         "A driver implements it by delegating: ``add_zone`` with the zone's three default"
         " actions; then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is"
-        " ``False``, before any member is added, so that the zone is never on with members;"
+        " ``False``, before any interface or network is added, so the zone is never on with"
+        " members;"
         " ``add_zone_interface`` for each interface, ``add_zone_network`` for each network,"
         " then ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets them."
         in create_zone
@@ -1930,9 +1931,9 @@ def test_p18_acs_client_switch() -> None:
     write = _doc(Tr069Client.set_acs)
     assert (
         "*enabled* is the client's switch: ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends"
-        " nothing for it. ``config.enabled`` is not written. The record's ``enabled`` is not"
-        " read on a write, whichever value it holds. Paired read: ``get_acs().enabled``; where"
-        " it reads ``UNKNOWN`` the client is confirmed by ``is_tr069_connected``." in write
+        " nothing for it. ``config.enabled`` is not read on a write, whichever value it holds;"
+        " it is not written. Paired read: ``get_acs().enabled``; where it reads ``UNKNOWN`` the"
+        " client is confirmed by ``is_tr069_connected``." in write
     )
 
 
