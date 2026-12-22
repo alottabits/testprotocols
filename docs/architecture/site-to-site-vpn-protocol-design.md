@@ -285,7 +285,9 @@ refused on 1 router and 3 appliance families, and on 1 more appliance family unt
 established. `get_vpn_config` gains the opt-in selector `form` of the placement ladder: the legacy
 form, the default for the period, keeps the 0.13.0 reading of `role`, `DISABLED` for a device with
 no participation and for one switched off; the current form returns `None` for no participation
-(`set_vpn_config(None)` removes it, refused per value on a family whose device always holds a role)
+(`set_vpn_config(None)` removes it: the role, the hub entries and what a write of this member put
+inside the participation; it is refused per value while the participation holds settings no read
+reports, naming them, and on a family whose device always holds a role)
 and never returns `DISABLED`, reporting the held role and hubs of a participation switched off (4
 router and 1 appliance family hid them). `VpnRole.DISABLED` is deprecated, with the register row;
 the default moves to `"current"` at the end of the period. The administrative fact is not a peer
@@ -293,8 +295,10 @@ state: `VpnPeerStatus.state` reports the operational finding only. This reverses
 2026-12-17, by the maintainer's decision of 2026-12-18 that a derived read keeps a source that is
 switched off: a static route held switched off is a source of the local subnets like any other, so
 `subnets` lists its prefix (1 router family dropped it) and a request that names it is not refused;
-an advertisement object held switched off reads `advertise=True`, the setting being held (1 router
-family; open point 6 of the proposal), and a default-route entry held switched off reads
+an advertisement object held switched off, which `advertise` has no field to state, makes the read
+raise naming it and a write that would change it is refused per value (1 router family; rule (f)
+of the proposal, settling its open point 6), an advertisement kept and not applied reads as none
+held, and a default-route entry held switched off reads
 `use_default_route=True` with `default_route_enabled=False` (2 router and 1 appliance family
 read `False`, the value for no entry). The drivers drop the role-write refusals that protected
 statements no read reported (2 router families) and the removal of held hub entries on a round trip

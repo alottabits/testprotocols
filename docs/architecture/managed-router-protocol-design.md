@@ -5586,8 +5586,17 @@ per-method unsupported case (`GAPS.md`, 2026-12-20; a device check settles it). 
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
 `NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
-`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Counts rest on the
-reference corpus; the proposal's device checks stay open, each with the behaviour it states until
+`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the
+proposal (2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
+`FirewallZones.set_zone_enabled` and the keyword `enabled` of `FirewallZones.set_forwarding` write
+the states P11 adds, each placed as its field is (a write on the families that hold the switch,
+`False` a documented per-value unsupported case elsewhere), so no row is added and no Outcome
+changes; it also withdraws the last two refusals over another object's state, that of
+`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that
+of `OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15),
+and `OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is
+documented as unsupported, the member's own undo. A probe's `enabled` means held scheduled to
+run (P9). Counts rest on the reference corpus; the proposal's device checks stay open, each with the behaviour it states until
 it is made.
 
 ## Review record

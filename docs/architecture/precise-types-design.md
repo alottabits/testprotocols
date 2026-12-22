@@ -160,10 +160,11 @@ P16 to P18; its `feat!:` PR, PR #130). Three records of the rules above.
 
 1. **A departure from the rule on released defaults, for the new state fields (rule (d), D1).** A
    field that states an object's own administrative state, added to a released record (some two
-   dozen), defaults to the on value, keyword-only except on the records laid out positionally
-   (`BgpNeighbor`, `OspfInterfaceSettings`, `OspfConfig`, `ProbeConfig`, `FlowExportConfig`), so
-   that every released construction keeps compiling. A released, hand-built write that names an
-   object the device holds switched off therefore states "on" for it from this release: the rule
+   dozen), defaults to the on value and is keyword-only on every record, those laid out
+   positionally included (rule (g), the maintainer's decision of 2026-12-22), so that every
+   released construction keeps compiling and no two booleans can be swapped by position. A
+   released, hand-built write that names an object the device holds switched off therefore
+   states "on" for it from this release: the rule
    of 2026-12-11 (item 3 above) would have the field required. The argument is the one P6's
    Mechanism gives: nothing is taken away. A stopped neighbour keeps its configuration, the read
    shows the state, and the found record written back restores it; the caller who builds a
@@ -174,16 +175,22 @@ P16 to P18; its `feat!:` PR, PR #130). Three records of the rules above.
    `RedundancyGroup` stands: its three fields have no on value to default to. *Consumer action*:
    build a write from the read (`dataclasses.replace`), or state the field. The departure is
    the maintainer's, recorded in the proposal's "Open points for the maintainer", point 1.
-2. **`admin_enabled: bool | None` and `AcsConfig.enabled: bool | None` as instances of "cannot
-   tell".** `None` on these fields means the driver cannot say whether the object's own setting is
-   on: the family publishes no state for it, or its form is not yet established. It is never a
-   guess and never the same as "off". `UplinkStatus.admin_enabled`,
-   `WanConnectionState.admin_enabled`, `PortStatusEntry.admin_enabled`,
-   `PoePortStatus.admin_enabled` and `AcsConfig.enabled` are the instances, as the
-   cannot-tell member of a result enum is (`UNKNOWN` above). The field `enabled: bool = True` of a
-   configuration record is not: it states the setting, and `True` is a true fact on a family
+2. **`admin_enabled: bool | None` as an instance of "cannot tell"; the ACS client switch as a
+   request and a result.** `None` on these fields means the driver cannot say whether the
+   object's own setting is on: the family publishes no state for it, or its form is not yet
+   established. It is never a guess and never the same as "off". `UplinkStatus.admin_enabled`,
+   `WanConnectionState.admin_enabled`, `PortStatusEntry.admin_enabled` and
+   `PoePortStatus.admin_enabled` are the instances, as the cannot-tell member of a result enum
+   is (`UNKNOWN` above). The field `enabled: bool = True` of a configuration record is not: it states the setting, and `True` is a true fact on a family
    without the setting. The two spellings follow the rule that an enum holds one kind of
-   state: `admin_enabled` sits beside `state`, never inside it.
+   state: `admin_enabled` sits beside `state`, never inside it. The ACS client switch, which on one
+   family has a write and no read, is not a `bool | None`: `None` would be "cannot tell" on a read
+   and "keep as held" on a write, two meanings ("Omission"). It is a further instance of rule 2:
+   the request enum `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`, an explicit choice to keep the
+   switch as held) taken by `Tr069Client.set_acs` as its keyword-only `enabled`, and the result
+   enum `AcsClientSwitchKind` (`ON`, `OFF`, `UNKNOWN`, the cannot-tell member) read in
+   `AcsConfig.enabled`, as `RemoteLoginAuth` and `RemoteLoginAuthKind` (round 2 of the proposal,
+   P18).
 3. **A new check, "Kinds of state"** (`docs/proposals/README.md`, question 12): no field and no
    enum holds both a setting the caller writes and a finding of the device. A value that says
    someone switched the object off sits in the object's configuration record; a status enum has

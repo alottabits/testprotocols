@@ -804,11 +804,15 @@ out and stops creating every entry on), 1 refuses `False` per value, 2 refuse it
 established. P13: `ShapingRule.enabled`; 2 report instead of leaving out and write the state (1
 drops its placement count for an off rule), 1 refuses `False` per value, 2 until established.
 P17: `UplinkStatus.admin_enabled: bool | None`, the uplink's own setting apart from its state:
-filled on 3 families from the setting (1 needs one more read of the uplink settings), `None` on 2
-until their form is established, which is the cannot-tell reading, never a guess. The write is
-`WanLinkAdmin`, which the archetype does not compose yet: it is staged in a family's own plugin
-until a second family's documentation shows the switch (`SPLITS.md`, the note of 2026-12-20 under
-the entry of 2026-06-12; `GAPS.md`, 2026-12-20). A held-off object is reported in the place the
+filled on the 5 families from the setting (1 needs one more read of the uplink settings); `None`
+is the cannot-tell reading, never a guess, and is what the one family whose field's meaning is
+inferred reads if its device check finds the field is not the uplink's own setting. The write is
+`WanLinkAdmin`, which the archetype composes as `wan_admin` (round 2 of the proposal, an
+`extend` of the released archetype): every reviewed appliance family shows the setting, 4 with
+its meaning on a page or the same operating system's page, 1 with the field on its API document
+and its meaning inferred (a device check), and the 5 drivers implement `bring_wan_down` and
+`bring_wan_up` (`SPLITS.md`, the note of 2026-12-22 under the entry of 2026-06-12, which
+reverses that move for the appliance). The archetype gate asserts `wan_admin`. A held-off object is reported in the place the
 device holds it, a whole-list write that omits it removes it and a request of its key writes the
 state the request gives. A hand-built record without the field states "on". The static routes, VPN,
 BGP and DHCP members of this archetype are in the deltas of 2026-12-20 of their own designs.

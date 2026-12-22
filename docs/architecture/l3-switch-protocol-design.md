@@ -1100,7 +1100,8 @@ unchanged (1 reads and writes it, 1 refuses the capability). P7: `OspfInterfaceS
 is read and written on 4 of the 6 families that implement `Ospf` (the 4 listed a held-off
 statement as on; 1 also stops raising over a statement its operating system keeps without
 applying) and read as `True` with `False` refused per value on 2; `OspfConfig.disabled_areas` is
-read and written on 1 and read as `[]` with a non-empty list refused per value on 5. P8:
+read and written on 1 and read as `[]` with a non-empty list refused per value on 5; both fields
+are keyword-only (rule (g) of the proposal), and `disabled_areas` is compared as a set. P8:
 `RedundancyGroup.enabled` is read and written on 4 of the 6 families that implement
 `GatewayRedundancy` (1 that left a held-off group out lists it, 2 that raised list it, 1 that read
 it as running reports it) and read as `True` with `False` refused per value on 2 (1 has no form, 1
@@ -1110,6 +1111,8 @@ switched off, with its mode (1 family reports what it read as `DISABLED`, 1 read
 missed, 1 has no such switch, its DHCP handling being a mode, and keeps `DISABLED`, reads `True`
 and refuses `False`, 1 reads `True` and refuses `False`, 3 unchanged), and 3 families drop the pre-check of the
 device-wide DHCP switch, so a server write is sent whatever `get_dhcp_service_enabled` reports.
-The routing-instance sentence of `set_interface_dhcp` stays, since it refuses for want of a member
-that reads that instance's switch, not for its state. Bgp and the static routes of these families
+The routing-instance sentence of `set_interface_dhcp` goes too (round 2 of the proposal): under
+"Own state" the instance's switch plays no part in the write, whether a member reads it or not, so
+the 1 family with a DHCP switch per routing instance drops the refusal of a write for an
+interface in another instance. Bgp and the static routes of these families
 are in the delta of 2026-12-20 of their own designs.
