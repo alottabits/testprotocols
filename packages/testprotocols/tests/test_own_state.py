@@ -57,7 +57,9 @@ def test_p1_rules_are_in_the_readme() -> None:
         "Every object a capability manages has its own state, read and written through its own"
         " member, and typed by the states the reviewed families' documents show: a `bool` for"
         " two states, an `Enum` for more that exclude each other, two fields for two independent"
-        " settings.",
+        " settings, and, for objects that have no record of their own and are listed by"
+        " identifier, a list of the identifiers held switched off beside the list of all (the"
+        " rung-3 form).",
         "A read reports an object whatever its own state.",
         "A member concerns only its own object: its read and its write do not look at, depend"
         " on, promise anything about, or change any other object, whatever that object's state"
@@ -69,7 +71,12 @@ def test_p1_rules_are_in_the_readme() -> None:
         " write of another per value (`NotSupportedError`) before anything is sent.",
         "Where a family keeps a statement in its configuration without applying it, an object so"
         " held reads as its own state off, and a setting so held inside an object reads as not"
-        " set.",
+        " set: the device itself treats a statement kept and not applied as absent from its"
+        " active configuration.",
+        "An entry inside an object that the record holds as a plain value, because fewer than two"
+        " reviewed families document its switch, is one the record cannot state while it is held"
+        ' switched off: the read raises naming it ("Ambiguous object"), and a write that would'
+        " change it is refused per value.",
     ):
         assert sentence in own, sentence
     kinds = section[section.index("- **Kinds of state.**") :]
@@ -80,8 +87,9 @@ def test_p1_rules_are_in_the_readme() -> None:
         " writes it.",
         "A field, and an enum, holds one kind.",
         "Where a family gives one word for both (a port shown as disabled, with no link state"
-        " beside it), the operational field reports what the device gives, and the"
-        " administrative field is filled from the configuration.",
+        " beside it), the operational field reports the operational value that word implies (a"
+        " port switched off has no link: `DOWN`), and the administrative field is filled from the"
+        " configuration.",
     ):
         assert sentence in kinds, sentence
     # every other place that lists the rule names names the two

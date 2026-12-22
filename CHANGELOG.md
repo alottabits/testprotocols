@@ -2745,9 +2745,15 @@ their tags and PR history.
   at, depends on or changes another, whatever that object's state; a family that cannot hold a
   state reads the value every object has there and refuses a write of another per value
   (`NotSupportedError`) before anything is sent; a statement a family keeps without applying
-  reads as its own state off. "Kinds of state": an administrative state is a setting someone
-  configured and a member writes it, an operational state is what the device finds and no member
-  writes it, and a field and an enum hold one kind. "No side effects" sentence 3 now reads: a write
+  reads as its own state off, and a setting so held inside an object as not set, since the
+  device itself treats it as absent from its active configuration; an inner entry the record
+  holds as a plain value, with no state field, is one the record cannot state while it is held
+  switched off: the read raises naming it ("Ambiguous object"), and a write that would change it
+  is refused per value; objects with no record of their own, listed by identifier, carry a list
+  of the identifiers held switched off. "Kinds of state": an administrative state is a setting
+  someone configured and a member writes it, an operational state is what the device finds and no
+  member writes it, and a field and an enum hold one kind; where a family gives one word for
+  both, the operational field reports the operational value that word implies. "No side effects" sentence 3 now reads: a write
   is sent whatever the state of a setting it depends on, the driver never sets that setting itself,
   and where the device refuses the write the call raises a rejection error; sentence 1 gains that it
   binds what the driver sends, and the refusal sentences of the paragraph are removed. "Read and
