@@ -2481,3 +2481,15 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 - A state of an object the contract has no record for: a new member through the placement ladder, with its own proposal; never a field that combines one object's state with another's.
 - The one-family forms stay in the family's plugin as white-box extensions (`packages/testprotocols/LEVELS.md`) until the trigger.
 **Cross-references:** `docs/proposals/2026-12-18-own-state-per-object.md` ("Out of scope", "Out of this item" of P2 to P18, "Device checks"); `docs/archetypes/README.md` ("Own state", "Kinds of state"); `SPLITS.md`, 2026-06-12 (`WanLinkAdmin`, reversed for the appliance on 2026-12-22); the 2026-12-13 refusals entry and the 2026-12-17 `StaticRoute` entries (this file).
+
+---
+
+## 2026-12-22 — `ReachabilityProbe`: a probe whose start is not "now" raises (a stopgap) [priority: medium]
+
+**Signal:** the own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P9, round 3; "Out of scope", "A probe's schedule settings"). `ProbeConfig.enabled` reads whether the device holds a probe scheduled to run, starting now. A probe whose schedule holds a start time or a trigger other than "now" is one the field cannot state: `get_probe` and `list_probes` raise naming it ("Ambiguous object", `docs/archetypes/README.md`), and `set_probe` of that name is refused per value (`NotSupportedError`), naming it. The reading is by configuration, before and after the time passes or the trigger fires. 4 of the 8 router families hold such a form. The lifetime, single run and age-out beside the switch are not reported, and `set_probe` never sets them.
+**Trigger to act:** the schedule settings proposal, due before 0.14.0. If it misses that release, the raise ships as released behaviour, and this entry tracks the follow-up; it is then due when a test holds a probe with a start time or a trigger, or at the next release.
+**Out of scope right now because:** the settings are a proposal of their own (P9 "Out of this item"; the proposal's "Out of scope"). The raise is the stopgap that reports nothing false until they are fields: it hides no probe the record could state and invents no reading that depends on the time or an event.
+**Design notes (when picked up):**
+- The start time or trigger, the lifetime, the single run and the age-out become settings of the record, each read and written per the rules of "Own state" and "Read and write reach"; a probe held with a deferred start is then reported and the raise goes.
+- `enabled` keeps its meaning, the caller's choice read from the configuration; whether the probe is running now stays `get_probe_state`.
+**Cross-references:** `models/router.py` (`ProbeConfig`), `reachability_probe.py` (`set_probe`, `get_probe`, `list_probes`); `docs/proposals/2026-12-18-own-state-per-object.md` (P9, *A pending start*, "Out of scope"); the 2026-12-20 own-state entry (this file).
