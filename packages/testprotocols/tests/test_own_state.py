@@ -488,7 +488,7 @@ def test_p4_sentences() -> None:
     )
     assert (
         "With ``use_default_route`` ``False``, ``default_route_enabled`` is ``True``: no entry is"
-        " held, so none is held switched off (rule (b))." in hub
+        ' held, so none is held switched off ("Own state").' in hub
     )
     peer = _doc(VpnPeerStatus)
     assert (

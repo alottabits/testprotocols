@@ -1199,7 +1199,7 @@ class VpnHub:
     with ``use_default_route=False`` and ``default_route_enabled=False`` is malformed
     (``ValueError``) on every family. A family whose entry cannot be switched off refuses
     ``False`` per value. With ``use_default_route`` ``False``, ``default_route_enabled`` is
-    ``True``: no entry is held, so none is held switched off (rule (b)).
+    ``True``: no entry is held, so none is held switched off ("Own state").
     """
 
     name: str
