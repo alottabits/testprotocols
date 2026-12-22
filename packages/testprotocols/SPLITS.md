@@ -1001,7 +1001,8 @@ Linux twin and closed gateways — and not by API-managed appliances.
 
 **Migration impact:**
 - `testprotocols`: the module docstring of `wan_link_admin.py` generalised; no member change.
-  The appliance archetype still omits `wan_admin`. `testoperations`: unaffected.
+  The appliance archetype still omits `wan_admin` (reversed for the appliance 2026-12-22; see the
+  2026-06-12 entry's note). `testoperations`: unaffected.
 
 ---
 

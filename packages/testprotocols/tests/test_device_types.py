@@ -636,7 +636,7 @@ def test_l3_switch_excludes_host_substrate_levers() -> None:
 
     Routed-interface config is switch-native (``routed_interfaces``), not the
     Linux-host-shaped ``ip_interface``; firewall / NAT / conntrack belong on the
-    CPE/router archetypes; wan_admin is a Linux-only forced link-down lever.
+    CPE/router archetypes; wan_admin is a WAN-edge lever; a switch has no WAN uplink.
     """
     actual = protocol_attrs(L3Switch)
     for host_lever in (

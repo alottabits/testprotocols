@@ -1598,7 +1598,8 @@ def test_p15_sentences() -> None:
         "``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states"
         " it for a destination." in _doc(SnmpCommunity)
     )
-    # the three OperatorLogin sentences are gone; the two refusals of D5 stay
+    # the three OperatorLogin sentences are gone; the remote-login-lines refusal went in round 2
+    # (C2); the server-order refusal stays
     login = _doc(OperatorLogin.set_login_order)
     assert "The write does not switch the AAA model on" not in login
     assert "while the switch is off, naming ``set_aaa_model_enabled``" not in login
