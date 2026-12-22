@@ -596,11 +596,9 @@ def test_p14_sentences() -> None:
     )
     assert "is refused per value, naming ``set_dhcp_service_enabled``" not in write
     assert "The driver does not switch the device-wide DHCP service on" not in write
-    assert (
-        "On a family with a DHCP switch per routing instance, a write for an interface in a"
-        " routing instance other than the one the switch members read is refused per value,"
-        " naming the instance." in write
-    )
+    # Round 2 (C2): the instance's switch plays no part in the write, read or not.
+    assert "On a family with a DHCP switch per routing instance" not in write
+    assert "naming the instance" not in write
     assert _doc(InterfaceDhcp.set_dhcp_service_enabled) == " ".join(
         (
             "Write the device-wide DHCP service switch. Raises ``NotSupportedError`` where the"

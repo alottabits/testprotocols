@@ -66,10 +66,6 @@ class InterfaceDhcp(Protocol):
         gateway address unless it is excluded states that in a ``lossy:`` line, and a test lists
         the range.
 
-        On a family with a DHCP switch per routing instance, a write for an interface in a routing
-        instance other than the one the switch members read is refused per value, naming the
-        instance.
-
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found DHCP config of ``config.interface`` (absent if it was absent) where the
         family commits atomically, otherwise the steps applied before the rejection.

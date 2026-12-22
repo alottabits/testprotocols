@@ -1436,9 +1436,10 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #130.
 - **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — the write
   sends the server's or relay's own setting and nothing else: it does not switch the device-wide
-  DHCP service on, and is not refused while that service is off; a server or relay held switched
-  off reads with its mode, its settings and `enabled=False`, and `enabled` on a write switches it
-  off or on and keeps its settings; the driver adds no range of its own (the
+  DHCP service on, and is not refused while that service is off, nor for an interface in a
+  routing instance whose DHCP switch no member reads (the instance's switch plays no part in the
+  write); a server or relay held switched off reads with its mode, its settings and
+  `enabled=False`, and `enabled` on a write sends its own switch-off or switch-on form; the driver adds no range of its own (the
   gateway excluded on pool creation goes) and reports every held range that excludes addresses
   of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
   to remove the interface's server and relay configuration, its reported reserved ranges
@@ -2745,8 +2746,16 @@ their tags and PR history.
   held switched off, with `VlanConfig.enabled` `False`, and leaves none out for its state;
   `get_interface_dhcp` reports a server or relay held switched off with its mode, its settings
   and `enabled=False`, and `DhcpMode.DISABLED` only for an interface that holds none. A driver
-  that read such an object as `DISABLED` or as on, or left it out, states it. Text only; the
-  signatures are unchanged. Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
+  that read such an object as `DISABLED` or as on, or left it out, states it. Released reads
+  whose result changes, at once and without an opt-in selector: on the router and switch
+  families that read a held server or relay as `DISABLED`, `get_interface_dhcp`, and on 3
+  appliance families `ApplianceVlans.get_vlan` / `list_vlans`, now read it as `SERVER` or
+  `RELAY` with `enabled=False` (`dhcp_enabled=False`). The return type is unchanged and no value
+  leaves `DhcpMode`; `DhcpMode.DISABLED` keeps its one meaning, "holds none", by which reading a
+  held server as `DISABLED` was false; and the reviewed drivers showed three old behaviours
+  (read as `DISABLED`, read as on, raise), so no single old reading could be kept behind a
+  selector. Text only; the signatures are unchanged. Migration: a driver whose family has no
+  switch reads `True` and refuses `False` per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #130.
 - **behaviour** driver-facing rules, "Own state" and "Kinds of state" — `docs/archetypes/README.md`,
   "Driver-facing rules" (now seventeen rules), gains two rules and amends four. "Own state": every
@@ -3859,7 +3868,10 @@ their tags and PR history.
   (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface
   that holds no server or relay, `enabled=False` one held switched off; a test that rebuilds the
   record passes `enabled` through (`dataclasses.replace`), since a record built without it
-  states "on".
+  states "on". *Warning*: a test that used `mode is DhcpMode.DISABLED` (`dhcp_mode`) for "does
+  not serve" no longer sees a server held switched off that way, as `get_interface_dhcp` and the
+  appliance's VLAN reads now read it as `SERVER` or `RELAY` with `enabled=False`
+  (`dhcp_enabled=False`), at once; it tests `enabled` (`dhcp_enabled`) too.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P14; PR #130.
 - **model and protocol member** `testprotocols.models:StaticRoute`,
   `testprotocols.static_routes:StaticRoutes.remove_static_route` — build a `StaticRoute` by
