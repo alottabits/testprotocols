@@ -7,6 +7,8 @@ import inspect
 import re
 from pathlib import Path
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[3]
 M = dataclasses.MISSING
 
@@ -629,11 +631,26 @@ def test_p6_p7_fields() -> None:
         "disabled_areas",
     ]
     assert config[-1][1] == "list[str]"
-    for cls in (BgpNeighbor, OspfInterfaceSettings, OspfConfig):
-        assert all(not f.kw_only for f in dataclasses.fields(cls)), cls
+    # Rule (g), round 2 (N4): every new state field is keyword-only; the released fields stay
+    # positional.
+    new_fields = {
+        BgpNeighbor: {"enabled", "ipv4_unicast"},
+        OspfInterfaceSettings: {"enabled"},
+        OspfConfig: {"disabled_areas"},
+    }
+    for cls, new in new_fields.items():
+        for f in dataclasses.fields(cls):
+            assert f.kw_only is (f.name in new), (cls, f.name)
     assert OspfConfig(True, "192.0.2.1").disabled_areas == []
     neighbour = BgpNeighbor("10.0.0.1", 65001)
     assert neighbour.enabled is True and neighbour.ipv4_unicast is True
+    held = BgpNeighbor("10.0.0.1", 65001, enabled=False, ipv4_unicast=False)
+    assert (held.enabled, held.ipv4_unicast) == (False, False)
+    assert OspfInterfaceSettings("vlan10", "0", None, False, enabled=False).enabled is False
+    with pytest.raises(TypeError):
+        BgpNeighbor("10.0.0.1", 65001, False)  # type: ignore[misc]  # the positional form under test
+    with pytest.raises(TypeError):
+        OspfInterfaceSettings("vlan10", "0", None, False, False)  # type: ignore[misc]  # as above
 
 
 def test_p6_admin_stop_basis_is_gone() -> None:
@@ -813,8 +830,9 @@ def test_p9_fields() -> None:
     assert export[-1][2] is True
     assert _frozen(FlowExportConfig)
     assert ProbeConfig("p", "192.0.2.1").enabled is True
-    assert not ProbeConfig.__dataclass_fields__["enabled"].kw_only
-    assert not FlowExportConfig.__dataclass_fields__["enabled"].kw_only
+    # Rule (g), round 2 (N4): every new state field is keyword-only.
+    assert ProbeConfig.__dataclass_fields__["enabled"].kw_only
+    assert FlowExportConfig.__dataclass_fields__["enabled"].kw_only
 
 
 def test_p9_verdict_values() -> None:

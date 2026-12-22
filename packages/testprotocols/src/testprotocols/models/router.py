@@ -178,7 +178,7 @@ class ProbeConfig:
     interval_s: int = 60
     timeout_ms: int | None = None
     vrf: str | None = None  # the routing instance; None = the main table
-    enabled: bool = True  # the caller's choice: set to run; False = held, set not to run
+    enabled: bool = field(default=True, kw_only=True)  # the caller's choice: set to run
 
 
 class ProbeVerdict(StrEnum):
@@ -293,7 +293,7 @@ class FlowExportConfig:
     interfaces: tuple[str, ...]  # interfaces whose received traffic is exported
     source: str | None = None  # the source address of export packets
     sampling_rate: int | None = None  # one packet in N; 1 = every packet
-    enabled: bool = True  # the export's own switch; False = held switched off
+    enabled: bool = field(default=True, kw_only=True)  # the export's own switch
 
 
 @dataclass(frozen=True)

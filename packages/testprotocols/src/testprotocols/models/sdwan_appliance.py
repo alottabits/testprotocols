@@ -1807,8 +1807,8 @@ class BgpNeighbor:
 
     peer_ip: str
     remote_as: int
-    enabled: bool = True  # the neighbour's own session switch; False = held stopped
-    ipv4_unicast: bool = True  # activated for IPv4 unicast; False = held not activated
+    enabled: bool = field(default=True, kw_only=True)  # own session switch; False = held stopped
+    ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
 
 
 @dataclass

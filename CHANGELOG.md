@@ -2162,7 +2162,7 @@ their tags and PR history.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, last, the caller's choice: `True` holds the probe set to run from the write on, `False`
+  True`, keyword-only, last, the caller's choice: `True` holds the probe set to run from the write on, `False`
   holds it set not to run, and not part of the key) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
   `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `NO_RESULT`
@@ -2201,7 +2201,7 @@ their tags and PR history.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`; `enabled: bool = True`, last, the export's own switch as
+  `source`, `sampling_rate`; `enabled: bool = True`, keyword-only, last, the export's own switch as
   configured, that of the record's collector: `False` the device holds the export to it switched
   off by its own setting, `True` otherwise, also on a family whose export has no such setting; a
   device-wide flow service is not the export's), frozen. An empty `interfaces` is a caller error
@@ -2543,17 +2543,20 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 - **fields** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
   `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
-  `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`, positional,
-  last on `BgpNeighbor`: the neighbour's own session switch (`False` the device holds the
+  `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`,
+  keyword-only, last on `BgpNeighbor`: the neighbour's own session switch (`False` the device holds the
   neighbour with its session stopped by its own setting) and whether it is activated for IPv4
   unicast (`False` held not activated); the two are independent, and neither is the session's
-  state nor part of what identifies the neighbour. `enabled: bool = True`, positional, last on
+  state nor part of what identifies the neighbour. `enabled: bool = True`, keyword-only, last on
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
-  its settings), independent of `passive`. `disabled_areas: list[str] = []`, last on
-  `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
+  its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
+  on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
   setting; an area held switched off stays in `areas`, an ID not in `areas` is `ValueError`
   before anything is sent, and a family whose areas have no such setting refuses a non-empty
-  list per value. A released positional construction stays valid. Migration: a driver whose
+  list per value. Every new state field is keyword-only (the proposal's rule (g)), so no
+  positional construction changes and the two booleans of `BgpNeighbor` cannot be swapped by
+  position: a released positional construction stays valid, and the new fields are named.
+  Migration: a driver whose
   family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #130.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,

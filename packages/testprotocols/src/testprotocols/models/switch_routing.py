@@ -205,7 +205,7 @@ class OspfInterfaceSettings:
     area: str
     cost: int | None = None
     passive: bool = False
-    enabled: bool = True  # the interface statement's own switch; False = held switched off
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -247,7 +247,9 @@ class OspfConfig:
     version: OspfVersion = OspfVersion.V2
     areas: list[str] = field(default_factory=list[str])
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
-    disabled_areas: list[str] = field(default_factory=list[str])  # areas held switched off
+    disabled_areas: list[str] = field(  # the areas held switched off
+        default_factory=list[str], kw_only=True
+    )
 
 
 class OspfNeighborState(StrEnum):
