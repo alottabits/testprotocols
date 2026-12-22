@@ -39,7 +39,13 @@ their tags and PR history.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M19, M20; PR #101.
 - **protocol members** `testprotocols.tr069_client:Tr069Client.set_acs`, `get_acs` — new
   mandatory members: the CPE's own ACS configuration as an `AcsConfig`, the passwords `None` on
-  every read. Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
+  every read. `set_acs(config, *, enabled: AcsClientSwitch)` takes the ACS client's switch as a
+  keyword-only request with no default: `ON` or `OFF` writes it, `AS_HELD` sends nothing for
+  it, and `config.enabled` is neither written nor read on a write, whichever value it holds;
+  `get_acs().enabled` reads the switch as an `AcsClientSwitchKind`, `UNKNOWN` only where the
+  family publishes the switch's write and no read of it (the client is then confirmed by
+  `is_tr069_connected`). Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #130.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
   member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
   does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
@@ -1642,6 +1648,17 @@ their tags and PR history.
   `raise NotSupportedError("Dynamic ARP Inspection read")` where the family's plane publishes no
   read of the setting.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
+- **protocol member** `testprotocols.wifi_bss:WifiBss.set_access_point_enabled` — a new mandatory
+  member on a released capability: `set_access_point_enabled(name, enabled)` switches the access
+  point that serves the network name *name* on or off, keeping the BSS's other settings and its
+  own switch (`set_enabled`), the paired write of `WifiBssConfig.access_point_enabled`; paired
+  read `get_bss_config(name).access_point_enabled`; `KeyError` if no BSS with that name exists.
+  A family with one switch per BSS refuses `False` per value (`NotSupportedError`) before
+  anything is sent, and `True` there sends nothing. A released driver without it no longer
+  passes `isinstance`. Migration: add `set_access_point_enabled`; refuse `False` per value where
+  the family holds one switch per BSS; the older CPE archetype adds the stub
+  `raise NotSupportedError("access point switch")`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 - **protocol member** `testprotocols.packet_filter:PacketFilter.set_rule_enabled` — a new
   mandatory member on a released capability: `set_rule_enabled(chain, name, enabled)` switches
   the rule *name* in *chain* on or off in place, without removing it, and it keeps its place in
@@ -1836,9 +1853,19 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #101, #113, #115, #130.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
   passwords required on a write, `None` on every read and left out of `repr`; `enabled` is the
-  ACS client's switch, `bool | None`: `None` on a read where the family publishes no read of
-  it, and on a write `None` keeps the switch as held and sends nothing for it. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
+  ACS client's switch as read, an `AcsClientSwitchKind`: `ON` or `OFF` as held, `UNKNOWN` only
+  where the family publishes the switch's write and no read of it. `Tr069Client.set_acs` does
+  not write it; it writes the switch its keyword *enabled* names. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #115, #130.
+- **enums** `testprotocols.models.tr069:AcsClientSwitch`, `AcsClientSwitchKind` — the ACS client
+  switch typed as a request and a result, as `RemoteLoginAuth` and `RemoteLoginAuthKind` type a
+  line's mode: `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) is what `Tr069Client.set_acs` writes,
+  `AS_HELD` keeping the switch as held with nothing sent for it; `AcsClientSwitchKind` (`ON`,
+  `OFF`, `UNKNOWN`) is what `AcsConfig.enabled` reads, `UNKNOWN` only where the family publishes
+  the switch's write and no read of it, never counted as on or off. A test that writes back what
+  it read maps `ON` to `ON`, `OFF` to `OFF` and `UNKNOWN` to `AS_HELD`. Both are exported from
+  `testprotocols.models`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
   `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
@@ -2635,8 +2662,8 @@ their tags and PR history.
   `WifiMeshStatus.meshed` — `access_point_enabled: bool = field(default=True, kw_only=True)` is
   the switch of the access point that serves the network name, where a BSS holds a second switch
   of its own (`False` when it is switched off; `True` otherwise, also on a family with one switch
-  per BSS); `enabled` stays the switch `WifiBss.set_enabled` writes, and no member writes the
-  second switch. `meshed: bool | None = field(default=None, kw_only=True)` is whether the device
+  per BSS); `enabled` stays the switch `WifiBss.set_enabled` writes, and
+  `WifiBss.set_access_point_enabled` writes the second switch. `meshed: bool | None = field(default=None, kw_only=True)` is whether the device
   is part of a mesh now, as the device reports it, `None` where the family does not. Both are
   last and keyword-only; the keys are unchanged. A released construction of the two released
   records stays valid. Migration: a driver fills `access_point_enabled` from the second switch
@@ -4124,11 +4151,12 @@ their tags and PR history.
   whether or not the device is meshed. A test that rebuilds the record passes `meshed` through
   (`dataclasses.replace`).
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
-- **field** `testprotocols.models.tr069:AcsConfig.enabled` — widened from `bool` to
-  `bool | None`; `AcsConfig` was never released, so a consumer of a released version has nothing
-  to do. A reader of a driver written against `main` treats `None` as "the family publishes no
-  read of the switch", neither on nor off; a writer passes the value read back unchanged, and
-  `None` keeps the switch as held.
+- **field** `testprotocols.models.tr069:AcsConfig.enabled` — retyped from `bool` to
+  `AcsClientSwitchKind`; `AcsConfig` was never released, so a consumer of a released version has
+  nothing to do. A reader of a driver written against `main` reads `ON` or `OFF`, and treats
+  `UNKNOWN` as "the family publishes no read of the switch", neither on nor off; a writer passes
+  the switch to `Tr069Client.set_acs` as its keyword `enabled`, mapping `UNKNOWN` to
+  `AcsClientSwitch.AS_HELD`.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
 
 ### testoperations

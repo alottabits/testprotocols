@@ -69,6 +69,7 @@ PROTOCOLS = [
             "get_bss_config",
             # Admin state
             "set_enabled",
+            "set_access_point_enabled",
             # SSID broadcast
             "set_ssid",
             "set_broadcast_enabled",

@@ -119,6 +119,16 @@ class WifiBss(Protocol):
         """
         ...
 
+    def set_access_point_enabled(self, name: str, enabled: bool) -> None:
+        """Switch the access point that serves the network name *name* on or off, keeping the
+        BSS's other settings and its own switch (``set_enabled``).
+
+        Paired read: ``get_bss_config(name).access_point_enabled``. Raises ``KeyError`` if no BSS
+        with that name exists. A family with one switch per BSS refuses ``False`` per value
+        (``NotSupportedError``) before anything is sent; ``True`` there sends nothing.
+        """
+        ...
+
     # --- SSID broadcast ---
 
     def set_ssid(self, name: str, ssid: str) -> None:

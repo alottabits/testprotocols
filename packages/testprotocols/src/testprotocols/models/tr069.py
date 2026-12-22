@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 
 
 @dataclass
@@ -35,6 +36,28 @@ class CpeConnectionStatus:
     cached_software_version: str | None = None
 
 
+class AcsClientSwitch(StrEnum):
+    """The ACS client switch to write: the request enum.
+
+    ``AS_HELD`` keeps the switch as held; nothing is sent for it.
+    """
+
+    ON = "on"
+    OFF = "off"
+    AS_HELD = "as_held"  # keep the switch as held; nothing is sent for it
+
+
+class AcsClientSwitchKind(StrEnum):
+    """The ACS client switch, as read: the result enum.
+
+    ``UNKNOWN``: the family publishes the switch's write and no read of it.
+    """
+
+    ON = "on"
+    OFF = "off"
+    UNKNOWN = "unknown"  # the family publishes the switch's write and no read of it
+
+
 @dataclass(frozen=True)
 class AcsConfig:
     """The CPE's own ACS configuration.
@@ -46,11 +69,12 @@ class AcsConfig:
     written value is confirmed by ``Tr069Client.is_tr069_connected`` after the next inform.
     Both passwords are left out of ``repr``.
 
-    ``enabled`` is the ACS client's switch; ``None`` on a read where the family publishes no
-    read of it. On a write ``None`` keeps the switch as held.
+    ``enabled`` is the ACS client's switch, as read (``AcsClientSwitchKind``): ``UNKNOWN`` only
+    where the family publishes the switch's write and no read of it. ``Tr069Client.set_acs`` does
+    not write it; it writes the switch its *enabled* names.
     """
 
-    enabled: bool | None
+    enabled: AcsClientSwitchKind
     url: str
     username: str | None
     password: str | None = field(repr=False)

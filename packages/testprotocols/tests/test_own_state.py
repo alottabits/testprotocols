@@ -1783,8 +1783,94 @@ def test_p18_fields() -> None:
     assert field.kw_only is True
     assert mesh["enabled"] == ("bool", M)
     acs = {name: (ann, default) for name, ann, default in _fields(AcsConfig)}
-    assert acs["enabled"] == ("bool | None", M)
+    assert acs["enabled"] == ("AcsClientSwitchKind", M)
+    assert next(iter(acs)) == "enabled"
     assert _frozen(AcsConfig)
+
+
+def test_p18_acs_client_switch() -> None:
+    """Round 2 (C8): the ACS client switch as a request enum and a result enum."""
+    import enum
+    import typing
+
+    import testprotocols.models as models
+    from testprotocols.models.tr069 import AcsClientSwitch, AcsClientSwitchKind, AcsConfig
+    from testprotocols.tr069_client import Tr069Client
+
+    assert issubclass(AcsClientSwitch, enum.StrEnum)
+    assert issubclass(AcsClientSwitchKind, enum.StrEnum)
+    assert {m.name: m.value for m in AcsClientSwitch} == {
+        "ON": "on",
+        "OFF": "off",
+        "AS_HELD": "as_held",
+    }
+    assert {m.name: m.value for m in AcsClientSwitchKind} == {
+        "ON": "on",
+        "OFF": "off",
+        "UNKNOWN": "unknown",
+    }
+    assert models.AcsClientSwitch is AcsClientSwitch
+    assert models.AcsClientSwitchKind is AcsClientSwitchKind
+    assert {"AcsClientSwitch", "AcsClientSwitchKind"} <= set(models.__all__)
+    assert typing.get_type_hints(AcsConfig)["enabled"] is AcsClientSwitchKind
+
+    sig = inspect.signature(Tr069Client.set_acs)
+    assert list(sig.parameters) == ["self", "config", "enabled"]
+    enabled = sig.parameters["enabled"]
+    assert enabled.kind is inspect.Parameter.KEYWORD_ONLY
+    assert enabled.default is inspect.Parameter.empty
+    hints = typing.get_type_hints(Tr069Client.set_acs)
+    assert hints["enabled"] is AcsClientSwitch
+    assert hints["config"] is AcsConfig
+
+    assert _doc(AcsClientSwitch) == (
+        "The ACS client switch to write: the request enum. ``AS_HELD`` keeps the switch as held;"
+        " nothing is sent for it."
+    )
+    assert _doc(AcsClientSwitchKind) == (
+        "The ACS client switch, as read: the result enum. ``UNKNOWN``: the family publishes the"
+        " switch's write and no read of it."
+    )
+    acs = _doc(AcsConfig)
+    assert (
+        "``enabled`` is the ACS client's switch, as read (``AcsClientSwitchKind``): ``UNKNOWN``"
+        " only where the family publishes the switch's write and no read of it."
+        " ``Tr069Client.set_acs`` does not write it; it writes the switch its *enabled* names."
+        in acs
+    )
+    assert "``None``" not in acs.split("``enabled`` is the ACS client's switch", 1)[1]
+    write = _doc(Tr069Client.set_acs)
+    assert (
+        "*enabled* is the client's switch: ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends"
+        " nothing for it. ``config.enabled`` is not written. The record's ``enabled`` is not"
+        " read on a write, whichever value it holds. Paired read: ``get_acs().enabled``; where"
+        " it reads ``UNKNOWN`` the client is confirmed by ``is_tr069_connected``." in write
+    )
+
+
+def test_p18_access_point_switch() -> None:
+    """Round 2 (C1): the serving access point's switch has its write."""
+    import typing
+
+    from _helpers import protocol_attrs
+    from testprotocols.wifi_bss import WifiBss
+
+    assert "set_access_point_enabled" in protocol_attrs(WifiBss)
+    sig = inspect.signature(WifiBss.set_access_point_enabled)
+    assert list(sig.parameters) == ["self", "name", "enabled"]
+    assert all(p.default is inspect.Parameter.empty for p in sig.parameters.values())
+    assert typing.get_type_hints(WifiBss.set_access_point_enabled) == {
+        "name": str,
+        "enabled": bool,
+        "return": type(None),
+    }
+    assert _doc(WifiBss.set_access_point_enabled) == (
+        "Switch the access point that serves the network name *name* on or off, keeping the"
+        " BSS's other settings and its own switch (``set_enabled``). Paired read:"
+        " ``get_bss_config(name).access_point_enabled``. Raises ``KeyError`` if no BSS with that"
+        " name exists. A family with one switch per BSS refuses ``False`` per value"
+        " (``NotSupportedError``) before anything is sent; ``True`` there sends nothing."
+    )
 
 
 def test_p18_fhs_reads() -> None:
@@ -1834,10 +1920,7 @@ def test_p18_sentences() -> None:
     mesh = _doc(WifiMesh.set_enabled)
     assert "A family with no such switch refuses ``False`` per value." in mesh
     assert "Paired read: ``get_mesh_status().enabled``." in mesh
-    assert (
-        "``enabled`` is the ACS client's switch; ``None`` on a read where the family publishes"
-        " no read of it. On a write ``None`` keeps the switch as held." in _doc(AcsConfig)
-    )
+    assert "On a write ``None`` keeps the switch as held." not in _doc(AcsConfig)
     read = _doc(AutoPortMapping.get_enabled)
     assert "Return whether *protocol*'s own switch is on;" in read
     assert "A device switch above every protocol is not part of the read." in read

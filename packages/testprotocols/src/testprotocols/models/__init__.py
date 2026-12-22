@@ -274,7 +274,12 @@ from testprotocols.models.switch_routing import (
     RoutedInterface,
 )
 from testprotocols.models.syslog import SyslogRole, SyslogServer
-from testprotocols.models.tr069 import AcsConfig, CpeConnectionStatus
+from testprotocols.models.tr069 import (
+    AcsClientSwitch,
+    AcsClientSwitchKind,
+    AcsConfig,
+    CpeConnectionStatus,
+)
 from testprotocols.models.traffic import (
     IperfProcess,
     TrafficResult,
@@ -334,6 +339,8 @@ __all__ = [
     "AccessPolicyType",
     "AclBinding",
     "AclDirection",
+    "AcsClientSwitch",
+    "AcsClientSwitchKind",
     "AcsConfig",
     "AggregationMode",
     # wan_edge
