@@ -832,9 +832,9 @@ placement ladder prescribes for values coming out (`role` is a field tests read)
 The legacy form keeps the 0.13.0 reading of `role` on every family. The current form never
 returns `DISABLED`. In a write, `role=DISABLED` keeps the 0.13.0 request of the family, which
 the driver's docstring states with its source: on a family that holds the overlay's switch it
-switches the participation off and keeps its role and hub entries; on the others it removes the
-participation, as `None` does. `enabled` does not change what `DISABLED` requests, save that
-`enabled=False` is refused per value on a family without the switch. So `set(get())` in the
+sends that switch's off form; on the others it removes the participation, as `None` does.
+`enabled` does not change what `DISABLED` requests, save that `enabled=False` is refused per
+value on a family without the switch. So `set(get())` in the
 legacy form sends nothing in every row above. A driver not yet updated returns the legacy form
 and refuses `"current"` per value (`NotSupportedError`, naming the migration). At the end of
 the period the default moves to `"current"` and `DISABLED` is removed from `VpnRole`; the
@@ -2895,8 +2895,7 @@ enabled: bool = field(default=True, kw_only=True)
 | `OneToManyNatRule` | yes (`ApplianceNat`) | 0 of 13 (the mapping itself) |
 | `OutboundNatRule` | no | 6 of 13 |
 
-*Meaning.* `False`: the device holds the entry switched off; it translates nothing and is kept
-with every value it holds. `True` otherwise, on every family; on a family whose entries have no
+*Meaning.* `False`: the device holds the entry switched off by the entry's own setting. `True` otherwise, on every family; on a family whose entries have no
 switch it is a true statement. The field is configuration. An entry that is on but that the
 device does not apply (it reports a dependency as missing, say) reads `True`: that is a finding of
 the device, read through `get_translations`, which lists only what the device translates.
@@ -2917,8 +2916,8 @@ source. Writing back what was read sends nothing.
 *Docstring sentences.*
 
 - `PortForwardRule`, a new paragraph after the key paragraph: "``enabled`` is the entry's own
-  administrative state. ``False`` means the device holds the entry switched off: it translates
-  nothing, and is kept with its values. ``True`` otherwise, also on a family whose entries have no
+  administrative state. ``False`` means the device holds the entry switched off by
+  the entry's own setting. ``True`` otherwise, also on a family whose entries have no
   such switch. It is not part of the key: an entry held off occupies its key, and a request of
   that key writes the state the request gives. A family whose entries have no switch refuses
   ``False`` per value. A forward of ``OneToManyNatRule.port_forwards`` states its own. It is not
@@ -3353,8 +3352,8 @@ VLAN) holds no DHCP server or relay; it reads with `enabled=True`, the default, 
 nothing. Whether the server answers clients (its interface is down, a device-wide switch is off)
 is not this field.
 
-*Writes.* `enabled=False` with `SERVER` or `RELAY` creates the server or relay switched off, or
-switches a held one off and keeps its settings; `True` switches it on. Writing back what was read
+*Writes.* `enabled=False` with `SERVER` or `RELAY` creates the server or relay switched off, or sends a held
+one's own switch-off form; `True` sends its switch-on form. Writing back what was read
 sends nothing for the field. A family whose server or relay has no such switch refuses `False`
 per value (`NotSupportedError`), before anything is sent; so does a family whose only off form
 is the mode "holds none" while it is not established that the settings are kept. `DISABLED` still
@@ -3379,8 +3378,8 @@ nothing held to be off.
   ``DISABLED``: it holds neither; on a write, the held server and relay are removed."
 - `set_interface_dhcp`, the paragraph on `DISABLED` gains, after its first sentence: "A server or
   relay held switched off reads with its mode, its settings and ``enabled=False``
-  (``InterfaceDhcpConfig``); ``enabled`` on a write switches it off or on and keeps its
-  settings."
+  (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own
+  switch-off or switch-on form."
 - `set_interface_dhcp`, **removed** (unreleased): "The driver does not switch the device-wide DHCP
   service on: a server or relay write while ``get_dhcp_service_enabled`` reports it off is refused
   per value, naming ``set_dhcp_service_enabled``." The paragraph keeps its routing-instance
