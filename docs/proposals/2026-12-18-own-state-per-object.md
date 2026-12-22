@@ -5287,3 +5287,146 @@ The three places a value covers two situations:
 - N8 (P15, P16, P18): Several cells ask the reviewer to confirm counts. Each of these items already carries its fallback (a per-method unsupported case, a `GAPS.md` entry), so the placements stand. Drop the "to be confirmed by the reviewer" wording, or replace it with the device check.
 - N9 (P4): `default_route_enabled=True` also stands for "no entry held" (with `use_default_route=False`). That is consistent with rule (b), but one sentence in the `VpnHub` docstring saying so would help readers.
 - N10 (P7): `disabled_areas` is "in no particular order". Say it is compared as a set, as `get_rule_ports` does for its ports.
+
+---
+
+<!-- reviewer: reviewing-change-proposals sha: a3fe8c15d75fb5d0e45fbe5fa337f280d3507dc6 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-22)
+
+Not a status refresh: the delta adds `PacketFilter.set_rule_enabled`, a new protocol member taken from prior note N5 rather than from a prior condition, and the answer to C5 raises a new condition. This review counts as a round (round 2 of 3, as the document's header says).
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1 and C2 met. "Own state" now names the rung-3 list form, adds rule (f) for inner entries with no field, and drops the read-only case. "Kinds of state" is aligned with P16. |
+| P2 | accept | yes | Carried from f9ccc14. |
+| P3 | accept | yes | C3 met: an address row held switched off makes the read raise and the write refuse, per rule (f). |
+| P4 | accept | yes | C3 and C4 met: an advertisement object held off raises; `set_vpn_config(None)` states its reach under "Undo" and refuses over unreported settings. |
+| P5 | accept | yes | Carried from f9ccc14. |
+| P6 | accept | yes | Both fields are now keyword-only (rule (g)); nothing else changed. |
+| P7 | accept | yes | Keyword-only fields; `disabled_areas` is compared as a set. |
+| P8 | accept | yes | Carried from f9ccc14. |
+| P9 | accept with conditions | yes | C5 is answered, but a pending start now reads `False` until the start time or trigger arrives and then `True`, so an administrative field changes by itself on an unchanged configuration (C1). |
+| P10 | accept | yes | Carried from f9ccc14. |
+| P11 | accept | yes | C1 met with `set_zone_enabled` and the `enabled` keyword on `set_forwarding`. Escalated for the new `PacketFilter.set_rule_enabled`: core met on the CPE gateway (4/5, both triggers), with no finding. |
+| P12 | accept | yes | Carried from f9ccc14. |
+| P13 | accept | yes | Carried from f9ccc14. |
+| P14 | accept | yes | C2 met (the routing-instance refusal is removed). C6 met: the at-once change is argued and listed under Affected and in Release and migration. |
+| P15 | accept | yes | C2 met: the remote-login-lines refusal and the effect clause are removed; the "no way back" refusal is restated as the member's own undo. |
+| P16 | accept | yes | Only the wording of the fallbacks changed (prior N8). |
+| P17 | accept | yes | C7 met: promoted as `extend`, with the *Breaking for driver authors* row, the two-stub migration line, the archetype gate change and the `SPLITS.md` amendment. |
+| P18 | accept | yes | C1 met with `set_access_point_enabled`. C8 met with the `AcsClientSwitch` / `AcsClientSwitchKind` request/result pair. |
+
+C9 is met for every item (see Prior conditions).
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-18-own-state-per-object.md:176` ("Own state", no read-only case); `:2779` (`set_zone_enabled`); the `set_forwarding` *enabled* keyword in P11's *Writes* and docstrings (`:2725`–`:2790`); `:4644` (`set_access_point_enabled`) |
+| C2 | met | `:3537` (routing-instance refusal removed); `:3873`, `:3877` (remote-login-lines refusal removed; the effect clause of `set_aaa_model_enabled(False)` removed, the documented "no way back" kept as the member's own undo) |
+| C3 | met | `:117` (rule (f)); `:612` (P3 address row); P4 *Local subnets* and the `VpnSubnet` docstring text (raise naming the object; write refused per value; "kept and not applied" reads `False` by rule (e), whose reason is now given) |
+| C4 | met | `:855` (reach stated; refused per value while unreported settings are held; the driver-docstring sentence is removed) |
+| C5 | met; the reading chosen raises the new C1 | `:2116`–`:2130`, `:2279` |
+| C6 | met | `:3594` (*Released reads change at once*, argued); P14 Affected; `:4840` |
+| C7 | met | `:4428` (Mechanism `extend`, *Breaking for driver authors*, migration line, `SPLITS.md` amended); `:4444` (count); P17 Affected names the gate test |
+| C8 | met | `:4612` and the P18 docstrings (request enum with `AS_HELD`, result enum with `UNKNOWN`, `set_acs(..., *, enabled)` with no default) |
+| C9 | met | `:4866` |
+
+### 0. Neutrality
+Met. The PR still adds only the one proposal file. The changed hunks keep vendor and tool names inside Neutrality evidence (the tables and the paragraphs after them). The "Linux" in P17 is now "the host-substrate twin". The round-1 review is appended verbatim at the end, as the README asks, and is the only remaining place where the documentation address appears. The document contains no instruction to the reviewer; the "to be confirmed by the reviewer" cells are gone.
+
+### 1. Recorded decisions
+P17's reversal of `SPLITS.md` 2026-06-12 is now explicit, and the entry will be amended with the reversal and its date. The new VeloCloud cell (a stored routed-interface `disabled` setting) is reconciled with the appliance design's fifth-family review: that review found no *operational* link-down lever, and its finding stands. `set_forwarding`'s default of `True` extends rule (d) to a released write. It is listed under "Released writes whose effect changes", and the rule itself remains open point 1 for the maintainer. No silent reopening.
+
+### 2. Vendor and tool neutrality
+The recorded lists are used unchanged. New evidence in the delta:
+- P11: the packet-filter rule switch on 4 of 5 CPE gateway families (3 page, 1 project source).
+- P18: the two-switch BSS on 2 families, now at *source* level.
+- P17: the appliance uplink switch on 5 of 5 (3 page, 1 same OS, 1 field with an inferred meaning).
+
+I tried to fetch the VeloCloud page again, and the documentation host redirected off-site, so I did not re-verify it. The P17 majority does not depend on it. Meraki MX was verified at page level in round 1, FortiGate is same OS through P3's FortiOS `config system interface` page, and either of the two newly page-cited cells (Catalyst SD-WAN, VeloCloud) makes 3 of 5.
+
+### 3. Placement ladder walked
+These are new rung-5 `extend` members on released capabilities:
+- `PacketFilter.set_rule_enabled`
+- `FirewallZones.set_zone_enabled`
+- `WifiBss.set_access_point_enabled`
+
+Each has a *Breaking for driver authors* row and a stub line. No lower rung fits: `add_rule` and `add_zone` set the state only when they create the object, and `set_enabled` writes the other BSS switch. The `enabled` keyword on the released `set_forwarding` is `extend` by the `add_server(protocol=)` precedent. `wan_admin` on `SdwanApplianceDevice` is correctly `extend`, no longer `reuse`.
+
+The ACS enums and the `set_acs` keyword are unreleased (absent from the release log) and are edited in place. `set_rule_enabled` takes the bare `Chain`, as `get_rule_counter_values` does, so a new member carries no deprecated form. No rung 6.
+
+### 4. Correct home
+`testprotocols` for every member and enum. There are no new operations.
+
+### 5. Overlap with capability protocols
+`set_rule_enabled` mirrors the released `Firewall.set_port_mapping_enabled`, which pairs with `add_port_mapping` in the same way. `set_access_point_enabled` writes a switch that `WifiBss.set_enabled` does not reach. `set_zone_enabled` and the `set_forwarding` keyword are the only writers of their fields. No unseen sibling was found.
+
+### 6. Overlap with operations
+None.
+
+### 7. One consumer, and why now
+**Escalated item: `set_rule_enabled`.**
+- The `FirewallRule` switch is held on 4 of 5 CPE gateway families, including both trigger families (prplOS page, OpenWrt project source). That meets the core threshold.
+- The fifth family has no packet-filter rule of this kind. It reads `True` and refuses `False` on both members.
+- The client, infrastructure and WAN device types and the older CPE archetype stub the member until their families are reviewed. That is stated.
+
+**Placement of the other new writes.**
+- `set_zone_enabled` (2 of 13) and the `set_forwarding` keyword (5 of 13) are below the threshold. They are placed as their fields are: implemented on every family, with `False` refused per value where no switch exists.
+- That is the "Read and write reach" pairing C1 asked for. It is not a new concern, so no tier is needed.
+- The same holds for `set_access_point_enabled` (2 of 5).
+
+**P17.** The write now meets the majority on the appliance set. The fifth family's meaning is a device check, with a stated fallback: `None`, and both members refused.
+
+C9 binds every new member.
+
+### 8. Every write verifiable
+| Write | Paired read |
+| --- | --- |
+| `PacketFilter.set_rule_enabled` | `get_rule(chain, name).enabled` / `list_rules` |
+| `FirewallZones.set_zone_enabled` | `get_zone(name).enabled` / `list_zones` |
+| `FirewallZones.set_forwarding(..., enabled=)` | `list_forwarding` |
+| `WifiBss.set_access_point_enabled` | `get_bss_config(name).access_point_enabled` |
+| `Tr069Client.set_acs(..., enabled=)` | `get_acs().enabled`; where it reads `UNKNOWN`, the named observation `is_tr069_connected` |
+| `bring_wan_down` / `bring_wan_up` on the appliance | `get_uplink(...).admin_enabled` |
+
+All met. Each new text promises the acknowledgement, not the resulting state. `set_rule_enabled` and `set_zone_enabled` state their failure outcome. For `set_rule_enabled`, a family that toggles only by removing and re-adding the rule gives a `lossy:` line with its source. None of the four families with the switch needs that path.
+
+### 9. Precise types
+Met:
+- `bool` for each switch.
+- The bare `Chain` on the new member.
+- `AcsClientSwitch` is a request enum with no cannot-tell member. `AcsClientSwitchKind` is a result enum with `UNKNOWN`. The two enums differ because their members differ.
+- `set_acs`'s *enabled* has no default.
+
+### 10. Proportionality
+`yes`. The ACS enums cover a closed set the contract defines (on, off, as held / cannot tell), and they follow `RemoteLoginAuth` / `RemoteLoginAuthKind`. A type checker now catches a caller that leaves the switch unstated, or that passes a read's "cannot tell" as a write. The cost is two small enums in an unreleased module. There is no runtime code in `testprotocols`.
+
+### 11. Method grain
+**Escalated item: `set_rule_enabled`.**
+- **Orthogonal.** `add_rule` sets the state only when it creates a rule. Only `set_rule_enabled` changes a held rule's state. That is the released `PortMapping` pair, so no finding.
+- **Atomic.** All four families with the switch toggle in place, and the re-create path is covered by its `lossy:` line. No finding.
+
+**Other new members.** `set_zone_enabled` and `set_access_point_enabled` each write one switch no other member writes. `set_forwarding` writes the pair's action and switch, and no other member writes either one, so it stays whole. No finding (see N2 on the deprecated `create_zone` delegation).
+
+### 12. Unambiguous members
+**`ProbeConfig.enabled`, pending start (C1).** On the families whose schedule holds a start time or a trigger, the item reads a probe "pending until reached" as `False`, and the same probe reads `True` once the time passes or the trigger fires (`:2124`, `:2279`, and the IOS-XE and Comware 7 rows at `:2301`, `:2303`). Nothing in the configuration changes, and no member writes anything. The field is administrative ("the caller's choice"), and P1's "Kinds of state" says an administrative state is held "until it is changed". The field therefore carries an operational fact, which P1 rules out.
+
+A read of `False` also covers two situations: no schedule, and a schedule that will start by itself. A test asserting `enabled is False` after holding a probe off is right on one and wrong on the other. This is the first fix round-1 C5 offered and the rule (f) pattern the delta already uses for other inner settings the record cannot state.
+
+**Other new members.**
+- **Keys.** `(chain, name)`, the zone name, `(src_zone, dst_zone)` and the BSS name, each as in the capability's other members.
+- **`AcsConfig.enabled`.** No value with two meanings: `UNKNOWN` never counts as on or off, and `AS_HELD` is an explicit request member.
+- **`set_forwarding(..., enabled=True)` default.** It is the written value under rule (d), not a choice between quantities, so no finding beyond open point 1 (see N1 for the one-switch family).
+
+### Conditions
+- C1 (P9): `ProbeConfig.enabled` may not change by itself while the configuration does not. A probe whose schedule holds a start time or trigger other than "now" is one the boolean cannot state. Apply rule (f) / "Ambiguous object" to it:
+  - `get_probe` and `list_probes` raise naming it.
+  - `set_probe` of that name is refused per value, naming it.
+  - Say so in the `ProbeConfig`, `set_probe` and `list_probes` texts, in the evidence table's column, and under *A pending start*.
+
+  Alternatively, read the setting by configuration only, with a tag or enum member of its own for "held with a deferred start", so that `False` keeps one meaning. Either way, remove "pending until reached: `False`" and any reading that depends on whether the time has passed or the trigger has fired.
+
+### Notes
+- N1 (P11): VRP holds one interzone switch for both directions. There, `set_forwarding(B, A, action)` called without `enabled` switches on the pair (A, B) held off as well, and `list_forwarding` then reports both directions changed. The docstring says both directions read the one switch. Consider also naming the effect of the default in the *Affected* consumer line, as the released docstring does for the action written to the other direction.
+- N2 (P11): The deprecated `create_zone` delegates `enabled=False` to `set_zone_enabled` "after `add_zone`". Make that call before the members are added, so the zone is never on with members.
+- N3 (P18): `AcsConfig.enabled` stays a required field, which `set_acs` does not send. A hand-built write must still fill it with a result value. One sentence in `set_acs` saying the value is not read on a write, whichever it is, would spare readers the question.
