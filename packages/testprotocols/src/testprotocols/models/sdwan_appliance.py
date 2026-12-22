@@ -1198,7 +1198,8 @@ class VpnHub:
     whose entry has no such setting and whenever ``use_default_route`` is ``False``. A request
     with ``use_default_route=False`` and ``default_route_enabled=False`` is malformed
     (``ValueError``) on every family. A family whose entry cannot be switched off refuses
-    ``False`` per value.
+    ``False`` per value. With ``use_default_route`` ``False``, ``default_route_enabled`` is
+    ``True``: no entry is held, so none is held switched off (rule (b)).
     """
 
     name: str
@@ -1212,7 +1213,12 @@ class VpnSubnet:
 
     ``advertise`` is the subnet's advertisement setting as configured: ``True`` where the
     device holds an advertisement for the subnet, ``False`` where it holds none, on every
-    family. It is not whether the prefix is being advertised now. A request states each
+    family. It is not whether the prefix is being advertised now. On a family whose advertisement
+    object has a switch of its own, an object held switched off cannot be stated by
+    ``advertise``: the read raises naming it ("Ambiguous object"), and a write that would change
+    it is refused per value. On a family that keeps a statement in its configuration without
+    applying it, an advertisement so held reads as none held: the device itself treats such a
+    statement as absent from its active configuration. A request states each
     subnet's flag, and ``advertise=False`` is the only withdrawal
     (``SiteToSiteVpn.set_vpn_config``).
 

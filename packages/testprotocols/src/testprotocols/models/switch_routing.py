@@ -89,7 +89,12 @@ class RoutedInterface:
     ``enabled`` is the interface's own administrative state. ``False`` means the device holds
     the interface switched off by a setting of the interface itself; ``True`` otherwise, also
     where the interface has no such setting. A sub-interface or logical unit reads its own
-    setting, never the physical interface's. It is not whether the interface is up.
+    setting, never the physical interface's. It is not whether the interface is up. An address the
+    device holds in a row switched off by the row's own setting cannot be stated by the record:
+    the read raises naming it ("Ambiguous object"), and a write that would change the row is
+    refused per value. On a family that keeps a statement in its configuration without applying
+    it, a switch-off statement or an address so held reads as not set: the device itself treats
+    such a statement as absent from its active configuration.
     ``set_interface`` writes it
     where the interface carries its own administrative leaf (every router interface; an
     SVI on a CLI-managed switch). Where the interface's administrative state is its

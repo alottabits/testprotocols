@@ -1587,9 +1587,11 @@ their tags and PR history.
   the legacy one marked `deprecated(..., category=None)`; `set_vpn_config` takes
   `SiteToSiteVpnConfig | None`. Migration: `get_vpn_config`, add *form* and both overloads, or
   return the legacy form and refuse `"current"` per value (`NotSupportedError`, naming the
-  migration); `set_vpn_config`, implement `None` (it removes the participation the read
-  reports), or `raise NotSupportedError("no overlay participation")`. A released driver keeps
-  working through the legacy form.
+  migration); `set_vpn_config`, implement `None`, or `raise NotSupportedError("no overlay
+  participation")`. `None` removes the overlay participation: the role, the hub entries, and
+  what a write of this member put inside the participation; it is refused per value while the
+  participation holds settings that neither this capability's read nor another member's read
+  reports, naming them. A released driver keeps working through the legacy form.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 - **enum member** `testprotocols.models:ProbeVerdict.PENDING` — renamed `ProbeVerdict.NO_RESULT`
   (value `"no_result"`): the device reports no current result for the probe, whether it has not
@@ -1907,7 +1909,11 @@ their tags and PR history.
   configured: `False` the device holds the interface switched off by a setting of the interface
   itself, `True` otherwise; a sub-interface or logical unit reads its own setting, never the
   physical interface's, and it is not whether the interface is up. The service's state is
-  `RoutedInterfaces.list_interface_services`' and says nothing about the interface's record.
+  `RoutedInterfaces.list_interface_services`' and says nothing about the interface's record. An
+  address the device holds in a row switched off by the row's own setting cannot be stated by
+  the record: the read raises naming it ("Ambiguous object"), and a write that would change the
+  row is refused per value; on a family that keeps a statement in its configuration without
+  applying it, a switch-off statement or an address so held reads as not set.
   design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #66, #124, #130.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
@@ -3306,8 +3312,14 @@ their tags and PR history.
   `True` where the device holds the default-route entry, whatever that entry's own state
   (`default_route_enabled`); `advertise` is the subnet's advertisement setting as configured,
   `True` where the device holds an advertisement for the subnet, and not whether the prefix is
-  being advertised now. Old shape: a held entry or advertisement switched off read `False`, the
-  value for "none held"; new shape: it reads `True`. Types unchanged.
+  being advertised now. Old shape: a held entry switched off read `False`, the value for "none
+  held"; new shape: it reads `True`, and with `use_default_route` `False`,
+  `default_route_enabled` is `True` (no entry is held). On a family whose advertisement object
+  has a switch of its own, an object held switched off cannot be stated by `advertise`: the
+  read raises naming it ("Ambiguous object"), and a write that would change it is refused per
+  value; that family's driver is new with the managed router, so no released driver's read
+  newly raises. An advertisement kept in the configuration and not applied reads as none held.
+  Types unchanged.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 - **docstring** `testprotocols.models:VpnPeerStatus` — `state` is operational only: that the
   overlay participation is switched off is `SiteToSiteVpnConfig.enabled`, never a `state`. Text

@@ -259,7 +259,12 @@ def test_p3_sentences() -> None:
         " holds the interface switched off by a setting of the interface itself; ``True``"
         " otherwise, also where the interface has no such setting. A sub-interface or logical"
         " unit reads its own setting, never the physical interface's. It is not whether the"
-        " interface is up." in record
+        " interface is up. An address the device holds in a row switched off by the row's own"
+        ' setting cannot be stated by the record: the read raises naming it ("Ambiguous'
+        ' object"), and a write that would change the row is refused per value. On a family that'
+        " keeps a statement in its configuration without applying it, a switch-off statement or"
+        " an address so held reads as not set: the device itself treats such a statement as"
+        " absent from its active configuration." in record
     )
     assert "``enabled`` is the interface's administrative state" not in record
     assert "the interface's own state only" not in record
@@ -418,9 +423,13 @@ def test_p4_sentences() -> None:
         " source like any other." in write
     )
     assert (
-        "``None`` removes the overlay participation (``get_vpn_config``, the current form); a"
-        " family on which a device always holds a role refuses it per value." in write
+        "``None`` removes the overlay participation (``get_vpn_config``, the current form): the"
+        " role, the hub entries, and what a write of this member put inside the participation."
+        " It is refused per value while the participation holds settings that neither this"
+        " capability's read nor another member's read reports, naming them. A family on which a"
+        " device always holds a role refuses it per value." in write
     )
+    assert "what else of the participation the family removes" not in write
     assert (
         "In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's"
         " docstring states with its source: on a family that holds the overlay's switch it"
@@ -454,7 +463,12 @@ def test_p4_sentences() -> None:
     assert (
         "``advertise`` is the subnet's advertisement setting as configured: ``True`` where the"
         " device holds an advertisement for the subnet, ``False`` where it holds none, on every"
-        " family. It is not whether the prefix is being advertised now." in subnet
+        " family. It is not whether the prefix is being advertised now. On a family whose"
+        " advertisement object has a switch of its own, an object held switched off cannot be"
+        ' stated by ``advertise``: the read raises naming it ("Ambiguous object"), and a write'
+        " that would change it is refused per value. On a family that keeps a statement in its"
+        " configuration without applying it, an advertisement so held reads as none held: the"
+        " device itself treats such a statement as absent from its active configuration." in subnet
     )
     assert '``advertise=False`` is "not advertised" on every family' not in subnet
     hub = _doc(VpnHub)
@@ -471,6 +485,10 @@ def test_p4_sentences() -> None:
         " request with ``use_default_route=False`` and ``default_route_enabled=False`` is"
         " malformed (``ValueError``) on every family. A family whose entry cannot be switched"
         " off refuses ``False`` per value." in hub
+    )
+    assert (
+        "With ``use_default_route`` ``False``, ``default_route_enabled`` is ``True``: no entry is"
+        " held, so none is held switched off (rule (b))." in hub
     )
     peer = _doc(VpnPeerStatus)
     assert (
