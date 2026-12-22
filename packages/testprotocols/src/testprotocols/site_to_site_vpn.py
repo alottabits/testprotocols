@@ -151,8 +151,8 @@ class SiteToSiteVpn(Protocol):
 
         In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's
         docstring states with its source: on a family that holds the overlay's switch it
-        switches the participation off and keeps its role and hub entries; on the others it
-        removes the participation, as ``None`` does. ``enabled`` does not change what
+        sends that switch's off form; on the others it removes the participation, as ``None``
+        does. ``enabled`` does not change what
         ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family
         without the switch.
 

@@ -21,7 +21,7 @@ class OutboundNatRule:
     ``None`` meaning the uplink's own address.
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
-    entry switched off: it translates nothing, and is kept with its values. ``True`` otherwise,
+    entry switched off by the entry's own setting. ``True`` otherwise,
     also on a family whose entries have no such switch. It is not part of the key: an entry held
     off occupies its key, and a request of that key writes the state the request gives. A family
     whose entries have no switch refuses ``False`` per value. It is not whether the device

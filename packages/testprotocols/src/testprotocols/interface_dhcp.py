@@ -50,8 +50,8 @@ class InterfaceDhcp(Protocol):
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
         reserved ranges included, and is what the read reports for an interface that holds none.
         A server or relay held switched off reads with its mode, its settings and
-        ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write switches it off or on
-        and keeps its settings.
+        ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own switch-off
+        or switch-on form.
         The pool's removal is refused per value, nothing sent, naming the pool and the setting,
         while the pool holds a setting no read reports or state the read cannot state; there is
         no way out through the contract (``docs/archetypes/README.md``, "A device can hold such

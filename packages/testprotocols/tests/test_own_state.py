@@ -414,7 +414,7 @@ def test_p4_sentences() -> None:
     assert (
         "In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's"
         " docstring states with its source: on a family that holds the overlay's switch it"
-        " switches the participation off and keeps its role and hub entries; on the others it"
+        " sends that switch's off form; on the others it"
         " removes the participation, as ``None`` does. ``enabled`` does not change what"
         " ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family"
         " without the switch." in write
@@ -563,8 +563,8 @@ def test_p14_sentences() -> None:
     write = _doc(InterfaceDhcp.set_interface_dhcp)
     assert (
         "A server or relay held switched off reads with its mode, its settings and"
-        " ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write switches it off or"
-        " on and keeps its settings." in write
+        " ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own"
+        " switch-off or switch-on form." in write
     )
     assert "is refused per value, naming ``set_dhcp_service_enabled``" not in write
     assert "The driver does not switch the device-wide DHCP service on" not in write
@@ -1195,7 +1195,7 @@ def test_p12_sentences() -> None:
 
     paragraph = (
         "``enabled`` is the entry's own administrative state. ``False`` means the device holds"
-        " the entry switched off: it translates nothing, and is kept with its values. ``True``"
+        " the entry switched off by the entry's own setting. ``True``"
         " otherwise, also on a family whose entries have no such switch. It is not part of the"
         " key: an entry held off occupies its key, and a request of that key writes the state"
         " the request gives. A family whose entries have no switch refuses ``False`` per value."
