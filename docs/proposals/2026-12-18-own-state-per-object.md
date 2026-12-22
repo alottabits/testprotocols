@@ -3314,7 +3314,7 @@ server held off from one that is absent.
 | Set | Reads it with its own state | Reads `DISABLED` (as absent) | Reads it as on | Raises | Cannot hold it | Not established |
 | --- | --- | --- | --- | --- | --- | --- |
 | router families (8) | 0 | 1 (held settings left out) | 2 (1 by inference) | 4 | 1 | 0 |
-| routing-switch families (7) | 0 | 2 (1 leaves the settings out; on 1 it is not established whether settings are kept) | 1 (by inference) | 0 | 1 | 3 (1 refuses the capability) |
+| routing-switch families (7) | 0 | 2 (1 leaves the settings out; on 1 it is the family's mode for none) | 1 (by inference) | 0 | 1 | 3 (1 refuses the capability) |
 | CPE gateway families (5) | 0 | 5 (with the held settings; 1 also leaves out a held-off relay) | 0 | 0 | 0 | 0 |
 | SD-WAN appliance families (5), `VlanConfig` | 0 | 4 (3 a server, 1 a relay) | 0 | 0 | 0 | 1 |
 
@@ -3355,8 +3355,8 @@ is not this field.
 *Writes.* `enabled=False` with `SERVER` or `RELAY` creates the server or relay switched off, or sends a held
 one's own switch-off form; `True` sends its switch-on form. Writing back what was read
 sends nothing for the field. A family whose server or relay has no such switch refuses `False`
-per value (`NotSupportedError`), before anything is sent; so does a family whose only off form
-is the mode "holds none" while it is not established that the settings are kept. `DISABLED` still
+per value (`NotSupportedError`), before anything is sent; a family whose DHCP handling is one
+mode field (server, relay or none) with no switch beside it is such a family. `DISABLED` still
 removes; `DISABLED` with `enabled=False` is invalid input (`ValueError`, before any I/O): there is
 nothing held to be off.
 
@@ -3456,9 +3456,9 @@ Reference drivers:
 | Set | Change |
 | --- | --- |
 | router families (8) | 4 raise → report with `enabled=False`; 1 reads the switch it skipped; 1 reads the interface binding it does not read today; 1 reports held lines it reads as `DISABLED`; 1 reads `True` and refuses `False` per value; 3 drop the pre-check of the device-wide switch |
-| routing-switch families (7) | 1 reports what it reads as `DISABLED`; 1 reads the off form it misses; 1 keeps `DISABLED` and refuses `False` until it is established that settings are kept; 1 reads `True` and refuses `False`; 3 unchanged; 3 drop the pre-check of the device-wide switch |
+| routing-switch families (7) | 1 reports what it reads as `DISABLED`; 1 reads the off form it misses; 1 has no such switch (its DHCP handling is a mode): it keeps `DISABLED`, reads `True` and refuses `False`; 1 reads `True` and refuses `False`; 3 unchanged; 3 drop the pre-check of the device-wide switch |
 | CPE gateway families (5) | 5 read `SERVER` or `RELAY` with `enabled=False` instead of `DISABLED`; their `DISABLED` write removes, and `enabled=False` switches off (today 2 of them delete options and reservations in the `DISABLED` write and keep the rest) |
-| SD-WAN appliance families (5) | 3 read the server or relay with `dhcp_enabled=False` instead of `DISABLED`; 1 keeps `DISABLED` until it is established that settings are kept; 1 unchanged |
+| SD-WAN appliance families (5) | 3 read the server or relay with `dhcp_enabled=False` instead of `DISABLED`; 1 has no such switch (its DHCP handling is a mode): it keeps `DISABLED`, reads `True` and refuses `False`; 1 unchanged |
 
 `testoperations`: no operation reads `InterfaceDhcpConfig`, `DhcpMode` or the DHCP fields of
 `VlanConfig` (`homing` reads `VlanConfig.subnet` and `appliance_ip` only); none changes.
@@ -3490,14 +3490,14 @@ family has none in the cited pages; "n.e." not established.
 | Catalyst 9300 (IOS-XE) | routing-switch | — (as IOS-XE) | as IOS-XE | page |
 | FortiSwitch | routing-switch | `config system dhcp server`, `status {enable \| disable}`: "Enable or disable this DHCP configuration", default `enable` | FortiSwitch 7.6.7 CLI Reference, `config system` | page |
 | Junos OS on EX | routing-switch | as Junos OS | as Junos OS | same OS |
-| Meraki MS | routing-switch | `dhcpMode: dhcpDisabled`, a mode; whether the settings are kept: n.e. | Dashboard API, "Update a layer 3 interface DHCP configuration" (cited by the driver) | n.e. |
+| Meraki MS | routing-switch | — (`dhcpMode` is one field, server, relay or `dhcpDisabled`; no switch beside it) | Dashboard API, "Update a layer 3 interface DHCP configuration" (cited by the driver) | driver-cited |
 | UniFi | routing-switch | n.e. (no DHCP-server endpoint; the capability is refused) | UniFi Network Integration API 9.4.19 | n.e. |
 | FRITZ!OS | CPE | `SetDHCPServerEnable(NewDHCPServerEnable)`; `GetInfo` reports `NewDHCPServerEnable` beside the range | TR-064 LANHostConfigManagement | page |
 | OpenWrt | CPE | `config dhcp '<name>'`, `option ignore '1'`; the section stays | OpenWrt UCI `dhcp` (cited by the driver) | driver-cited |
 | prplOS | CPE | TR-181 `Device.DHCPv4.Server.Pool.{i}.Enable` | tr181-dhcpv4 data model (cited by the driver) | driver-cited |
 | RDK-B | CPE | TR-181 `Device.DHCPv4.Server.Pool.{i}.Enable` | CcspPandM TR-181 (cited by the driver) | driver-cited |
 | FortiGate | appliance | `config system dhcp server`, `status` | as FortiOS | driver-cited |
-| Meraki MX | appliance | `dhcpHandling: "Do not respond to DHCP requests"`, a mode; whether options and fixed assignments are kept: n.e. | Dashboard API (cited by the driver) | n.e. |
+| Meraki MX | appliance | — (`dhcpHandling` is one field, "Run a DHCP server", "Relay DHCP to another server" or "Do not respond to DHCP requests"; no switch beside it) | Dashboard API (cited by the driver) | driver-cited |
 | VeloCloud | appliance | `dhcp.enabled: false`; relay `dhcpRelay.enabled` | Orchestrator API (cited by the driver) | driver-cited |
 | Prisma SD-WAN | appliance | relay `dhcp_relay.enabled`; a server off form: n.e. | Prisma SD-WAN API (cited by the driver) | driver-cited |
 | Catalyst SD-WAN | appliance | n.e. | — | n.e. |
@@ -3510,11 +3510,11 @@ dhcp command will appear in the configuration file", IP Addressing: DHCP Configu
 a switch-off does to other objects is each family's behaviour.
 
 *Corpus impact*: 14 of 20 reviewed families that implement `InterfaceDhcp` document the form (10
-page-cited or same operating system, 4 driver-cited); 2 have none; 4 not established (on 2 of
-them the only off form is a mode whose kept settings are not established). 3 of 5 appliance
+page-cited or same operating system, 4 driver-cited); 4 have none (on 2 of
+them DHCP handling is one mode field with no switch beside it); 2 not established. 3 of 5 appliance
 families document it (driver-cited).
 The state-field bar (two families) is met on both records; the field is read truthfully on every
-family, `True` being a fixed value on the 2 without the form.
+family, `True` being a fixed value on the 4 without the form.
 
 Out of this item: the own switch of a reservation (4 families) and of a DHCP option (2 families),
 a candidate for an item of its own; the switch of a reserved range (1 family) and a lease lock on a
