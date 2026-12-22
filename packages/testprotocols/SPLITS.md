@@ -346,7 +346,7 @@ read-only; `WanLinkAdmin` (`wan_link_admin.py`) carries `bring_wan_down` /
 **Migration impact:**
 - `testprotocols`: `router.py` slimmed (read-only); new `wan_link_admin.py`;
   `SdwanRouterDevice` gains `wan_admin: WanLinkAdmin`; `SdwanApplianceDevice`
-  unchanged (its archetype gate now asserts `wan_admin` absent);
+  unchanged (its archetype gate then asserted `wan_admin` absent; reversed 2026-12-22, below);
   `tests/test_wan_edge_templates.py` expected sets updated + absence assertion.
 - `testoperations`: unaffected — `measure_failover_convergence` only reads
   `get_active_wan_interface` (impairment is injected via `NetemController`).
@@ -354,17 +354,23 @@ read-only; `WanLinkAdmin` (`wan_link_admin.py`) carries `bring_wan_down` /
   its existing `bring_wan_down`/`bring_wan_up` implementations before
   upgrading (pre-1.0 coordinated migration; methods themselves are unchanged).
 
-**Update (2026-12-20, the own-state proposal, P17):** the entry is reopened for the appliance
-archetype. The uplink's own setting is now readable on the appliance (`UplinkStatus.admin_enabled`
-and `WanConnectionState.admin_enabled` are promoted), so the question is whether the write,
-`WanLinkAdmin`, belongs there too. The count: an uplink switch is held on 3 of the 5 reviewed
-appliance families (1 page-cited, 2 driver-cited), established absent on 1 and not established on
-1. The state D4 of the plan leaves: `SdwanApplianceDevice` does not compose `wan_admin` yet; the
-members are staged in a family's own plugin, and a second appliance family whose saved
-documentation shows the switch triggers the composition. The move of 2026-06-12 stands, and the
-`SdwanApplianceDevice` and `wan_link_admin` docstrings say so: "The archetype itself does not
-compose the member yet: it is staged in a family's own plugin until a second family's
-documentation shows the switch." `GAPS.md`, 2026-12-20, carries the trigger.
+**Update (2026-12-22, the own-state proposal, P17, round 2): reversed for the appliance
+archetype.** The entry is reopened on new evidence: every reviewed appliance family now shows an
+uplink's own setting in its published sources (5 of 5: on 4 the setting and its meaning are on
+a page or the same operating system's page, on 1 the field is on the family's API document and
+its meaning is inferred, a device check; `docs/proposals/2026-12-18-own-state-per-object.md`,
+P17, Neutrality evidence). The signal's "no reviewed managed-appliance API publishes an
+admin-down operation for its own uplink" no longer holds for the stored setting, so
+`SdwanApplianceDevice` composes `wan_admin: WanLinkAdmin` (`extend`): `bring_wan_down` /
+`bring_wan_up` switch the uplink's own setting off and on, read back as
+`UplinkStatus.admin_enabled`. Link impairment stays the traffic controller's job, and the
+move of the members off `Router` stands. *Breaking for driver authors*: every SD-WAN appliance
+driver composes `wan_admin`, with both members implemented or both stubbed raising
+`NotSupportedError`; the archetype gate (`tests/test_device_types.py`) asserts the attribute
+where it asserted its absence. The appliance design's fifth-family review of 2026-06-12, that
+one family publishes no operational link-down operation, stands; the stored interface setting
+is what is mapped. The staging of 2026-12-20 (the members in a family's own plugin until a
+second family's page) is withdrawn.
 
 ---
 

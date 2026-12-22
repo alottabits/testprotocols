@@ -9,6 +9,8 @@ inventory-string -> Protocol binding and the per-archetype capability set
 
 from __future__ import annotations
 
+import typing
+
 import pytest
 from _helpers import protocol_attrs
 from testprotocols.devices import DeviceTypeSpec, all_device_types, get_device_type
@@ -30,6 +32,7 @@ from testprotocols.devices.traffic import (
 )
 from testprotocols.devices.voice import SipPhoneDevice, SipServerDevice
 from testprotocols.devices.wan import WanServerDevice
+from testprotocols.wan_link_admin import WanLinkAdmin
 
 # The superseded class is read through the registry: a direct import is deprecated.
 _linux_cpe = get_device_type("linux_cpe")
@@ -238,23 +241,24 @@ def test_sdwan_appliance_aggregates_expected_capabilities() -> None:
         "vpn",
         "info",
         "ownership",
+        "wan_admin",
     }
     actual = protocol_attrs(SdwanApplianceDevice)
     assert expected <= actual, f"missing: {expected - actual}"
     for scalar in ("model", "manages_network"):
         assert scalar not in actual, f"device-level scalar {scalar} must be gone"
+    # wan_admin switches an uplink's own setting off and on: every reviewed appliance family
+    # holds the setting (the own-state proposal, P17), so the archetype composes WanLinkAdmin;
+    # the 2026-06-12 move in SPLITS.md is reversed for the appliance (its 2026-12-22 note).
+    assert typing.get_type_hints(SdwanApplianceDevice)["wan_admin"] is WanLinkAdmin
     # device_management is Linux-host-shaped (ps/memory/board-logs/file-content)
     # and intentionally NOT on the managed-appliance archetype — see GAPS.md.
-    # wan_admin stays off the appliance archetype for now (decision D4 of the own-state work):
-    # the uplink-switch write is promoted only once a saved page of a second appliance family
-    # shows it — see GAPS.md and SPLITS.md.
     for twin_ism in (
         "conntrack",
         "pcap",
         "ip_interface",
         "nat",
         "device_management",
-        "wan_admin",
     ):
         assert twin_ism not in actual, f"{twin_ism} must not be on the appliance archetype"
 

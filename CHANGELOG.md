@@ -1648,6 +1648,18 @@ their tags and PR history.
   `raise NotSupportedError("Dynamic ARP Inspection read")` where the family's plane publishes no
   read of the setting.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #130.
+- **protocol member** `testprotocols.devices.sdwan:SdwanApplianceDevice.wan_admin` — a new
+  capability of a released archetype, composing `WanLinkAdmin` (`bring_wan_down`,
+  `bring_wan_up`): each switches an uplink's own setting off or on, the uplink named as
+  `WanUplinks.get_uplinks()` reports it, read back as `WanUplinks.get_uplink(uplink).admin_enabled`;
+  a family whose uplink has no such setting refuses both (`NotSupportedError`) before anything
+  is sent. Every reviewed appliance family holds the setting, so the 2026-06-12 move in
+  `SPLITS.md` is reversed for the appliance (its 2026-12-22 note); link impairment stays the
+  traffic controller's job. The archetype gate asserts the attribute where it asserted its
+  absence. A released appliance driver without it no longer passes `isinstance`. Migration:
+  compose `wan_admin`: implement `bring_wan_down` and `bring_wan_up`, or add the two stubs
+  raising `NotSupportedError`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
 - **protocol member** `testprotocols.wifi_bss:WifiBss.set_access_point_enabled` — a new mandatory
   member on a released capability: `set_access_point_enabled(name, enabled)` switches the access
   point that serves the network name *name* on or off, keeping the BSS's other settings and its
@@ -2774,7 +2786,7 @@ their tags and PR history.
   SD-WAN appliance composes `WanLinkAdmin` where its management plane holds a setting that
   switches an uplink off, and `bring_wan_down` and `bring_wan_up` name the setting's paired
   read (`WanUplinks.get_uplink(uplink).admin_enabled` on the appliance); the appliance
-  archetype's own composition waits on a second family's page citation. No member names an
+  archetype composes it as `wan_admin` (see *Breaking for driver authors*). No member names an
   uplink's own setting: it is `UplinkStatus.admin_enabled`. Text only, no change to a
   signature.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
@@ -4144,7 +4156,9 @@ their tags and PR history.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
   `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` — a test that read `DOWN`
   or `DISCONNECTED` after switching an uplink or a connection off reads
-  `admin_enabled is False` beside it; the state keeps the value each driver reports today.
+  `admin_enabled is False` beside it; the state keeps the value each driver reports today. A
+  test switches an appliance uplink off and on through the archetype's `wan_admin`
+  (`bring_wan_down`, `bring_wan_up`); a plugin appliance driver composes it, or both stubs.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #130.
 - **field** `testprotocols.models.wifi:WifiMeshStatus.meshed` — read `meshed` for "meshed now";
   `enabled` states the participation switch, and on a family with no such switch it is `True`

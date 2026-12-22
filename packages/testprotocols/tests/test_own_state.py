@@ -1743,25 +1743,36 @@ def test_p17_sentences() -> None:
     assert "cannot admin-down its own uplink" not in appliance
 
 
-def test_p17_appliance_does_not_compose_wan_admin_yet() -> None:
+def test_p17_appliance_composes_wan_admin() -> None:
+    """Round 2 (C7): every SD-WAN appliance driver composes ``wan_admin``."""
+    import typing
+
     from _helpers import protocol_attrs
     from testprotocols.devices.sdwan import SdwanApplianceDevice
+    from testprotocols.wan_link_admin import WanLinkAdmin
 
-    # D4: the two fields are promoted; the appliance write waits for a page citation on a second
-    # appliance family (GAPS.md), so the archetype does not compose wan_admin in this release.
-    assert "wan_admin" not in protocol_attrs(SdwanApplianceDevice)
+    assert "wan_admin" in protocol_attrs(SdwanApplianceDevice)
+    assert typing.get_type_hints(SdwanApplianceDevice)["wan_admin"] is WanLinkAdmin
 
 
-def test_p17_staging_is_stated() -> None:
+def test_p17_staging_is_gone() -> None:
     import testprotocols.wan_link_admin as wan_link_admin
     from testprotocols.devices.sdwan import SdwanApplianceDevice
 
-    sentence = (
-        "The archetype itself does not compose the member yet: it is staged in a family's own"
-        " plugin until a second family's documentation shows the switch."
-    )
     for text in (_doc(SdwanApplianceDevice), _doc(wan_link_admin)):
-        assert sentence in " ".join(text.split())
+        flat = " ".join(text.split())
+        assert "does not compose the member yet" not in flat
+        assert "staged in a family's own plugin" not in flat
+    assert (
+        "An SD-WAN appliance composes it where its management plane holds a setting that"
+        " switches an uplink off" in _doc(wan_link_admin)
+    )
+    splits = _flat("packages/testprotocols/SPLITS.md")
+    start = splits.index("## 2026-06-12 — `bring_wan_down` / `bring_wan_up` moved")
+    entry = splits[start : splits.index(" --- ", start)]
+    assert "**Update (2026-12-22, the own-state proposal, P17, round 2): reversed for the" in entry
+    assert "`SdwanApplianceDevice` composes `wan_admin: WanLinkAdmin`" in entry
+    assert "does not compose `wan_admin` yet" not in entry
 
 
 # --- P18: Wi-Fi and CPE gateway switches ---

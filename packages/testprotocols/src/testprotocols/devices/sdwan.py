@@ -77,12 +77,11 @@ class SdwanApplianceDevice(BaseDeviceProtocol, Protocol):
     Site-to-site VPN overlay participation — role, hubs, advertised subnets,
     peer status — is the ``vpn`` surface; the overlay's firewall rules stay on
     ``l3_firewall``. ``wan_admin`` switches an uplink's own setting off
-    and on where the family holds one; ``routing`` stays the read-only surface. The archetype
-    itself does not compose the member yet: it is staged in a family's own plugin until a
-    second family's documentation shows the switch.
+    and on where the family holds one; ``routing`` stays the read-only surface.
     """
 
     routing: Router
+    wan_admin: WanLinkAdmin
     static_routes: StaticRoutes
     bgp: Bgp
     sdwan_policy: SdwanPolicyManager

@@ -9,8 +9,6 @@ uplink name and ``wan_connection.get_wan_state`` as the paired read). An SD-WAN 
 composes it where its management plane holds a setting that switches an uplink off (the
 uplink name, ``UplinkStatus.admin_enabled`` as the paired read); link impairment stays the
 traffic controller's job (the same boundary as the netem precedent; see SPLITS.md). The
-archetype itself does not compose the member yet: it is staged in a family's own plugin until a
-second family's documentation shows the switch. The
 methods moved here from ``router.Router`` so the read
 surface stays universal across the WAN-edge archetypes while link
 administration rides only on the substrates that publish it.
