@@ -5,7 +5,7 @@
 | Date | 2026-12-18 |
 | Use case | `own-state-per-object` — maintainer-originated: a test reads, and can change, the state of every object a device holds, switched off or not, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -953,7 +953,7 @@ peer state.
   entry that points the spoke's default route into the overlay via this hub, whatever that
   entry's own state, which is ``default_route_enabled``." Added: the `default_route_enabled`
   paragraph above, and "With ``use_default_route`` ``False``, ``default_route_enabled`` is
-  ``True``: no entry is held, so none is held switched off (rule (b))."
+  ``True``: no entry is held, so none is held switched off ("Own state")."
 - `VpnPeerStatus`, added after "``state`` is the state the device prints for this session.":
   "It is operational only: that the overlay participation is switched off is
   ``SiteToSiteVpnConfig.enabled``, never a ``state``."
@@ -2124,7 +2124,7 @@ The families document a start time or trigger, a lifetime, a single run and an a
 the switch. These are settings of their own: the record does not report them, and `set_probe`
 never sets them. A probe whose schedule holds a start time or a trigger other than "now" is one
 the boolean cannot state: it is neither held starting now nor held not scheduled. `get_probe`
-and `list_probes` raise naming it ("Ambiguous object", rule (f)), and `set_probe` of that name is
+and `list_probes` raise naming it ("Ambiguous object"), and `set_probe` of that name is
 refused per value, naming it. The reading is by configuration: it holds before the start time
 has passed and after, and before the trigger has fired and after; nothing in the field depends
 on the time or on an event. A probe held scheduled to run, starting now, reads `True` whatever
@@ -2290,7 +2290,7 @@ Reference drivers:
 - 1 router family's driver stops refusing a new export while its device-wide flow service is
   switched off.
 
-*A pending start.* On the 3 router families whose cited forms hold a start time or a trigger
+*A pending start.* On the 4 router families whose cited forms hold a start time or a trigger
 other than "now", a probe held so makes `get_probe` and `list_probes` raise naming it, and
 `set_probe` of that name is refused per value, naming it; the drivers that read such a probe as
 running or as not scheduled change. The raise holds by configuration, before and after the
@@ -2317,7 +2317,7 @@ changes nothing in the field.
 | IOS-XE | `ip sla schedule <n> … life forever start-time now` / no `ip sla schedule` | a start time (the read raises, the write is refused), a finite `life` | the driver's sourced IP SLA configuration; the IP SLA command reference could not be read (two fetches failed, 2026-12-18) | driver |
 | OneOS6 | `rtr schedule <n> … start-time now` / no `rtr schedule` ("A scheduled session can be canceled with … `no rtr schedule <entry-number>`") | `start-time pending`, "waiting to be triggered via an event" (the default; the read raises, the write is refused); `life` ("default 3600 seconds"); `ageout`, after which "the probe will be deleted automatically" | Data Book, chapter "Response Time Reporter", `rtr schedule` | page |
 | Comware 7 | `nqa schedule … start-time now lifetime forever` / no schedule ("Use undo nqa schedule to stop the operation"; default "No schedule is configured for an NQA operation") | a start time (the read raises, the write is refused), a finite `lifetime` | Command Reference, 02-NQA commands, `nqa schedule` | page |
-| VRP | `start now` / no `start`, or `undo start`: "The undo start command stops a running NQA test instance" | an end time; "By default, the test instance stops automatically after test packets are sent"; `stop` | Command Reference (Issue 15) §23.7.95, §23.7.96 | page |
+| VRP | `start now` / no `start`, or `undo start`: "The undo start command stops a running NQA test instance" | `start at [ yyyy/mm/dd ] hh:mm:ss …` and `start delay { seconds second \| hh:mm:ss } …` (the read raises, the write is refused); an end time; "By default, the test instance stops automatically after test packets are sent"; `stop` | Command Reference (Issue 15) §23.7.95, §23.7.96; Configuration Guide of the same set, NQA test-instance configuration (the deferred forms) | page |
 | Junos OS | the RPM test active / `deactivate` of the test statement: "Statements or identifiers marked as inactive do not take effect when you issue the commit command"; an RPM-specific switch not established | — | CLI User Guide, "Deactivate and Reactivate Statements" | page (general mechanism) |
 | SR OS | SAA test `admin-state enable` with `continuous` / `admin-state disable`, the default | `continuous` off: one run ("Modifying this element toggles the admin-state of the parent element automatically") | MD-CLI Command Reference 25.3, `saa test` | page |
 | FortiOS | `config system link-monitor` `status enable` / `status disable`, default enable | — | FortiOS 7.2.0 CLI Reference, `config system link-monitor` | driver |
@@ -4845,7 +4845,9 @@ Question 8 (every write verifiable): `FirstHopSecurity.set_dhcp_snooping` is rea
   age-out. `ProbeConfig.enabled` reads whether the probe is held scheduled to run, starting now;
   the settings beside it are not reported and `set_probe` never sets them, and a probe whose
   start time or trigger is other than "now" makes the read raise. A proposal of its own before
-  this release, after which such a probe is reported and the raise goes.
+  this release, after which such a probe is reported and the raise goes. Its `GAPS.md` pointer
+  names the raise as a stopgap: if that proposal misses this release, the raise ships as
+  released behaviour, and the pointer tracks the follow-up.
 - **A syslog destination that no rule selects any message for** (P15): `get_syslog_servers`
   still leaves it out, and the caller cannot see it. A candidate for the follow-up on partial
   reads, after 0.14.0.
@@ -4892,7 +4894,7 @@ Question 8 (every write verifiable): `FirstHopSecurity.set_dhcp_snooping` is rea
   change one field (P4); the operation that finds a matching deny rule skips a rule that is off
   (P11). Both *Changed*, neither breaking.
 - **Reference drivers.** Every reference driver of the four archetypes implements every item its
-  capability reaches before the `feat:` PR merges, and the corrections of P1's sweep with it. The
+  capability reaches before the `feat!:` PR merges, and the corrections of P1's sweep with it. The
   staging the static-route fields used (the trigger archetype in full, the others a uniform
   minimum with passes of their own after the release) is not taken. The implementations keep the
   plugin driver shape, acknowledge every call, require a published positive acknowledgement, and
@@ -5078,6 +5080,32 @@ P9, P11 and P18 are revised in place.
 | N1 (P11) | The *Affected* consumer line names the effect of the `set_forwarding` default on the 1 family that holds one switch for both directions: a write without `enabled` switches the other direction held off on too, and `list_forwarding` reports both directions changed. | P11 Affected, Consumers |
 | N2 (P11) | The deprecated `create_zone` calls `set_zone_enabled(zone.name, False)` right after `add_zone`, before any interface or network is added, so the zone is never on with members. | P11 *Writes*, docstrings |
 | N3 (P18) | `set_acs` states that the record's `enabled` is not read on a write, whichever value it holds. | P18 *The ACS client switch*, docstrings |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-22, after the round-3 review, which accepted every item with
+no condition. Every item is accepted; each row names what binds the `feat!:` PR.
+
+| Item | Decision | Date | Binds the `feat!:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P2 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P3 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P4 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P5 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P6 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P7 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P8 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P9 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P10 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P11 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P12 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P13 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P14 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P15 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P16 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P17 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
+| P18 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
 
 ---
 
