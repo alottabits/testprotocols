@@ -236,10 +236,10 @@ class OspfConfig:
     the device-wide setting, the only one there is.
 
     *disabled_areas* lists the areas in *areas* that the device holds switched off by the
-    area's own setting, in no particular order; ``[]`` means none, also on a family whose
-    areas have no such setting. An area held switched off stays in *areas*. On a write, an ID
-    not in *areas* is a caller error (``ValueError``); a family whose areas have no such
-    setting, or that derives its areas from its interfaces, refuses a non-empty list per
+    area's own setting, in no particular order (compared as a set); ``[]`` means none, also on a
+    family whose areas have no such setting. An area held switched off stays in *areas*. On a
+    write, an ID not in *areas* is a caller error (``ValueError``); a family whose areas have no
+    such setting, or that derives its areas from its interfaces, refuses a non-empty list per
     value.
 
     Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
@@ -252,7 +252,7 @@ class OspfConfig:
     version: OspfVersion = OspfVersion.V2
     areas: list[str] = field(default_factory=list[str])
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
-    disabled_areas: list[str] = field(  # the areas held switched off
+    disabled_areas: list[str] = field(  # the areas held switched off, compared as a set
         default_factory=list[str], kw_only=True
     )
 

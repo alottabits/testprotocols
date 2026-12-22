@@ -746,7 +746,8 @@ def test_p7_sentences() -> None:
     config = _doc(OspfConfig)
     assert (
         "*disabled_areas* lists the areas in *areas* that the device holds switched off by the"
-        " area's own setting, in no particular order; ``[]`` means none, also on a family whose"
+        " area's own setting, in no particular order (compared as a set); ``[]`` means none, also"
+        " on a family whose"
         " areas have no such setting. An area held switched off stays in *areas*. On a write, an"
         " ID not in *areas* is a caller error (``ValueError``); a family whose areas have no"
         " such setting, or that derives its areas from its interfaces, refuses a non-empty list"

@@ -2565,7 +2565,8 @@ their tags and PR history.
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
   its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
   on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
-  setting; an area held switched off stays in `areas`, an ID not in `areas` is `ValueError`
+  setting, in no particular order and compared as a set (as `SwitchQos.get_rule_ports` compares
+  its ports); an area held switched off stays in `areas`, an ID not in `areas` is `ValueError`
   before anything is sent, and a family whose areas have no such setting refuses a non-empty
   list per value. Every new state field is keyword-only (the proposal's rule (g)), so no
   positional construction changes and the two booleans of `BgpNeighbor` cannot be swapped by
