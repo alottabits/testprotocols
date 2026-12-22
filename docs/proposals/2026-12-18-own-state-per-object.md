@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-18 |
 | Use case | `own-state-per-object` — maintainer-originated: a test reads, and can change, the state of every object a device holds, switched off or not, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -2113,19 +2113,25 @@ Both records are frozen dataclasses with positional fields. Each new field is ke
 
 *The probe's setting apart from what the device finds.*
 
-- `ProbeConfig.enabled` is administrative, the caller's choice. `True`: the device holds the
-  probe scheduled to run. `False` means one thing: the device holds the probe in its
-  configuration and not scheduled to run (no schedule, not started, its own switch off).
+- `ProbeConfig.enabled` is administrative, the caller's choice, read from the configuration
+  alone. `True`: the device holds the probe scheduled to run, starting now. `False` means one
+  thing: the device holds the probe in its configuration and not scheduled to run (no schedule,
+  or its own switch off).
 - What the device finds is operational and read only. Whether the probe is running now, and
   what it found, belong to `ProbeState`, never to `enabled`.
 
 The families document a start time or trigger, a lifetime, a single run and an age-out beside
 the switch. These are settings of their own: the record does not report them, and `set_probe`
-never sets them. A probe whose start is pending (held, waiting for a start time or a trigger,
-not started) reads `False`, as the definition of `False` says ("not started"). A probe held
-scheduled to run reads `True` whatever lifetime, single run or age-out it holds beside, and
-those settings keep the treatment the contract gives a setting the record does not report, as
-today. The schedule settings are out of scope here, for a later proposal.
+never sets them. A probe whose schedule holds a start time or a trigger other than "now" is one
+the boolean cannot state: it is neither held starting now nor held not scheduled. `get_probe`
+and `list_probes` raise naming it ("Ambiguous object", rule (f)), and `set_probe` of that name is
+refused per value, naming it. The reading is by configuration: it holds before the start time
+has passed and after, and before the trigger has fired and after; nothing in the field depends
+on the time or on an event. A probe held scheduled to run, starting now, reads `True` whatever
+lifetime, single run or age-out it holds beside, and those settings keep the treatment the
+contract gives a setting the record does not report, as today. The schedule settings are a
+proposal of their own before this release (Out of scope), after which such a probe is reported
+and the raise goes.
 
 *The verdict of a probe that is not running* ("Values carry their meaning"). It produces no
 result, and no result is coming. `PENDING` cannot say that without a second meaning, so it is
@@ -2153,8 +2159,9 @@ and the write flips it.
 *Writes.*
 
 - `set_probe` writes `enabled`: `False` holds the probe not scheduled to run, or creates it so;
-  `True` schedules it to run, in the form `set_probe` writes today. Writing back what was read
-  sends nothing for it.
+  `True` schedules it to run, starting now, in the form `set_probe` writes today. Writing back
+  what was read sends nothing for it. A write to a probe whose schedule holds a start time or a
+  trigger other than "now" is refused per value (`NotSupportedError`), naming the probe.
 - `set_flow_export` writes `FlowExportConfig.enabled` the same way.
 - A family without the switch refuses `False` per value (`NotSupportedError`) before anything is
   sent, and reads `True`.
@@ -2180,16 +2187,22 @@ a consumer that needs the switch.
   until it is removed." becomes "The member creates or replaces the probe ``probe.name`` and
   schedules it to run, or holds it not scheduled, as ``probe.enabled`` says, until it is removed.
   It sets no start time or trigger, lifetime, single run or age-out. A family that cannot hold a
-  probe not scheduled refuses ``enabled=False`` per value. The write is not refused while a
-  static route follows the probe."
-- `list_probes`, added: "A probe held not scheduled to run, a probe whose start is pending
-  included, is listed, with ``enabled=False``."
+  probe not scheduled refuses ``enabled=False`` per value. A write to a held probe whose schedule
+  holds a start time or a trigger other than "now" is refused per value
+  (``NotSupportedError``), naming the probe. The write is not refused while a static route
+  follows the probe."
+- `list_probes`, added: "A probe held not scheduled to run is listed, with ``enabled=False``. A
+  probe whose schedule holds a start time or a trigger other than "now" cannot be stated by
+  ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the time has
+  passed or the trigger has fired."
 - `ProbeConfig`: "A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it."
   becomes "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." Added:
-  "*enabled* is the caller's choice: ``True`` means the device holds the probe scheduled to run;
-  ``False`` means it holds the probe not scheduled to run (no schedule, not started, its own
-  switch off), a probe whose start is pending included. A start time or trigger, a lifetime, a
-  single run and an age-out are settings of their own, which this record does not report and
+  "*enabled* is the caller's choice, read from the configuration: ``True`` means the device
+  holds the probe scheduled to run, starting now; ``False`` means it holds the probe not
+  scheduled to run (no schedule, or its own switch off). A probe whose schedule holds a start
+  time or a trigger other than "now" cannot be stated by it: ``get_probe`` and ``list_probes``
+  raise naming it, and ``set_probe`` of that name is refused per value. A lifetime, a single run
+  and an age-out are settings of their own, which this record does not report and
   ``ReachabilityProbe.set_probe`` never sets. Whether the device is running the probe now, and
   what it found, are read through ``ReachabilityProbe.get_probe_state``. It is not part of the
   key."
@@ -2222,11 +2235,12 @@ Choices of the author:
 - The probe's operational run state (running now or not) gets no field. The alternative is a
   `ProbeState` field with an enum; the cost is a field no reviewed family's cited page shows a
   read for.
-- `ProbeConfig.enabled` is a boolean, `True` "held scheduled to run", and a pending start reads
-  `False` (the maintainer's decision of 2026-12-22). The alternative is an enum over the
-  schedule forms (not scheduled, start now, start at a time or trigger, with a lifetime); the
-  cost is the caller's choice mixed with forms whose outcome the device decides. The schedule
-  settings themselves are left for a later proposal (Out of scope).
+- `ProbeConfig.enabled` is a boolean, `True` "held scheduled to run, starting now", and a probe
+  whose schedule holds a start time or a trigger other than "now" makes the read raise and the
+  write refuse (the maintainer's decision of 2026-12-22). The alternative is a tag or an enum
+  member of its own for "held with a deferred start"; the cost is a value added now that the
+  proposal on the schedule settings, due before this release, would replace. The schedule
+  settings themselves are that proposal (Out of scope).
 - The export's field is the collector's own switch, and the device-wide flow service is another
   object. The alternative puts the device-wide switch on the record; the cost is a field that
   also stops collectors the record does not report.
@@ -2276,10 +2290,12 @@ Reference drivers:
 - 1 router family's driver stops refusing a new export while its device-wide flow service is
   switched off.
 
-*A pending start.* On a family whose schedule can hold a start that is pending (a start time
-not reached, or a trigger not yet fired), a probe held so reads `enabled=False`; a driver that
-read it `True` changes. A lifetime, a single run or an age-out held beside a schedule changes
-nothing in the field.
+*A pending start.* On the 3 router families whose cited forms hold a start time or a trigger
+other than "now", a probe held so makes `get_probe` and `list_probes` raise naming it, and
+`set_probe` of that name is refused per value, naming it; the drivers that read such a probe as
+running or as not scheduled change. The raise holds by configuration, before and after the
+time passes or the trigger fires. A lifetime, a single run or an age-out held beside a schedule
+changes nothing in the field.
 
 *Device checks* (until each is made, the driver acts as stated):
 
@@ -2296,11 +2312,11 @@ nothing in the field.
 
 *The probe* (8 router families).
 
-| Family | Held scheduled to run (`True`) / not scheduled (`False`) | Other schedule settings (not mapped; a pending start reads `False`) | Source | Level |
+| Family | Held scheduled to run, starting now (`True`) / not scheduled (`False`) | Other schedule settings (not mapped; a start time or a trigger other than "now" makes the read raise and the write refuse) | Source | Level |
 | --- | --- | --- | --- | --- |
-| IOS-XE | `ip sla schedule <n> … life forever start-time now` / no `ip sla schedule` | a start time (pending until reached: `False`), a finite `life` | the driver's sourced IP SLA configuration; the IP SLA command reference could not be read (two fetches failed, 2026-12-18) | driver |
-| OneOS6 | `rtr schedule <n> … start-time now` / no `rtr schedule` ("A scheduled session can be canceled with … `no rtr schedule <entry-number>`") | `start-time pending`, "waiting to be triggered via an event" (the default; reads `False`); `life` ("default 3600 seconds"); `ageout`, after which "the probe will be deleted automatically" | Data Book, chapter "Response Time Reporter", `rtr schedule` | page |
-| Comware 7 | `nqa schedule … start-time now lifetime forever` / no schedule ("Use undo nqa schedule to stop the operation"; default "No schedule is configured for an NQA operation") | a start time (pending until reached: `False`), a finite `lifetime` | Command Reference, 02-NQA commands, `nqa schedule` | page |
+| IOS-XE | `ip sla schedule <n> … life forever start-time now` / no `ip sla schedule` | a start time (the read raises, the write is refused), a finite `life` | the driver's sourced IP SLA configuration; the IP SLA command reference could not be read (two fetches failed, 2026-12-18) | driver |
+| OneOS6 | `rtr schedule <n> … start-time now` / no `rtr schedule` ("A scheduled session can be canceled with … `no rtr schedule <entry-number>`") | `start-time pending`, "waiting to be triggered via an event" (the default; the read raises, the write is refused); `life` ("default 3600 seconds"); `ageout`, after which "the probe will be deleted automatically" | Data Book, chapter "Response Time Reporter", `rtr schedule` | page |
+| Comware 7 | `nqa schedule … start-time now lifetime forever` / no schedule ("Use undo nqa schedule to stop the operation"; default "No schedule is configured for an NQA operation") | a start time (the read raises, the write is refused), a finite `lifetime` | Command Reference, 02-NQA commands, `nqa schedule` | page |
 | VRP | `start now` / no `start`, or `undo start`: "The undo start command stops a running NQA test instance" | an end time; "By default, the test instance stops automatically after test packets are sent"; `stop` | Command Reference (Issue 15) §23.7.95, §23.7.96 | page |
 | Junos OS | the RPM test active / `deactivate` of the test statement: "Statements or identifiers marked as inactive do not take effect when you issue the commit command"; an RPM-specific switch not established | — | CLI User Guide, "Deactivate and Reactivate Statements" | page (general mechanism) |
 | SR OS | SAA test `admin-state enable` with `continuous` / `admin-state disable`, the default | `continuous` off: one run ("Modifying this element toggles the admin-state of the parent element automatically") | MD-CLI Command Reference 25.3, `saa test` | page |
@@ -2344,9 +2360,11 @@ Out of this item: the device-wide probe client and flow service stay plugin-loca
 each), with the triggers above. Removing an interface from the export (the only "off" form on 3
 families) is a removal, not a held state. The probe's operational run state has no field (Choices
 of the author). The schedule settings (a start time or trigger, a lifetime, a single run, an
-age-out) have no field and are not written: a later proposal (Out of scope). Nothing here
-states what a family's device does to a route that follows a probe, or to a track that watches
-it, when the probe is held not running; `StaticRoute.probe` keeps its own sentences.
+age-out) have no field and are not written: a proposal of its own before this release (Out of
+scope); until then a probe whose start time or trigger is other than "now" makes the read raise.
+Nothing here states what a family's device does to a route that follows a probe, or to a track
+that watches it, when the probe is held not running; `StaticRoute.probe` keeps its own
+sentences.
 
 Question 8 (every write verifiable): `set_probe` writes `ProbeConfig.enabled`; `get_probe` and
 `list_probes` are its paired reads, and `get_probe_state` is the observation of the probe's
@@ -2722,8 +2740,9 @@ key: a rule's name in its chain (`FirewallRule`), a zone's name, a pair's `(src_
   zone keeps its members and defaults. `add_zone` creates a zone that is on; every other write of
   this capability keeps a held zone's state ("Read and write reach"). A family whose zones have
   no switch refuses `enabled=False` per value, and `True` there sends nothing. The deprecated
-  `create_zone`, which takes a `Zone`, delegates `enabled=False` to `set_zone_enabled` after
-  `add_zone`, as it delegates the zone's other parts.
+  `create_zone`, which takes a `Zone`, delegates `enabled=False` to `set_zone_enabled` right
+  after `add_zone` and before any interface or network is added, so the zone is never held on
+  with members.
 - `ZonePolicy`: `set_forwarding(src_zone, dst_zone, action, enabled=…)` writes the pair's own
   switch with its action: `False` creates the pair switched off or switches a held pair off,
   `True` (the default, rule (d)) creates it on or switches a held pair on. A family whose pairs
@@ -2788,8 +2807,10 @@ key: a rule's name in its chain (`FirewallRule`), a zone's name, a pair's `(src_
   A family whose pairs have no switch refuses ``False`` per value. On a family that holds one
   switch for both directions of a pair, the write sets that one switch, which both directions
   read."
-- `FirewallZones.create_zone` (deprecated), the delegation sentence gains: "then
-  ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is ``False``".
+- `FirewallZones.create_zone` (deprecated), the delegation sentence gains, right after
+  "``add_zone`` with the zone's three default actions": "then ``set_zone_enabled(zone.name,
+  False)`` where the zone's ``enabled`` is ``False``, before any interface or network is added,
+  so the zone is never on with members".
 - `FirewallZones.add_zone`, `set_zone_defaults`, `set_forwarding`, removed in each (unreleased;
   edited in place): "On a family that has a device-wide zone firewall switch, it is refused per
   value while the switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on."
@@ -2922,7 +2943,11 @@ refused; on 4 CPE gateway families `list_rules` and `get_rule` report a rule tha
 with `enabled=False`; `list_zones` and `list_forwarding` report zones and pairs held off with
 `enabled=False` where they were read as in use, left out or raised over. Released write whose
 effect changes (rule (d)): `set_forwarding` called without `enabled` on a pair held switched off
-writes it on; a test that keeps a pair's state passes the `enabled` it read.
+writes it on; a test that keeps a pair's state passes the `enabled` it read. On the 1 family
+that holds one switch for both directions of a pair, that default also switches on the other
+direction held off: `set_forwarding(B, A, action)` without `enabled` switches the pair (A, B)
+on too, and `list_forwarding` then reports both directions changed, as the released docstring
+states for the action written to the other direction.
 
 **Neutrality evidence**: evidence levels as in P10 (*page*, *same OS*, *driver*); *source* marks
 the project's own published source code, fetched.
@@ -4615,7 +4640,8 @@ does not report it.
 switch's write and no read of it, so the driver cannot tell. `UNKNOWN` never counts as on or
 off. On a write `set_acs` takes the switch as the keyword-only *enabled*, an
 `AcsClientSwitch`: `ON` and `OFF` write it, `AS_HELD` keeps it as held and sends nothing for it.
-The write does not send `config.enabled`; the other fields of *config* are written as today. A
+The write neither reads nor sends `config.enabled`, whichever value it holds; the other fields
+of *config* are written as today. A
 test that writes back what it read maps `ON` to `ON`, `OFF` to `OFF` and `UNKNOWN` to
 `AS_HELD`.
 
@@ -4656,9 +4682,9 @@ in it.
   as read: the result enum. ``UNKNOWN``: the family publishes the switch's write and no read of
   it."
 - `Tr069Client.set_acs`, added (unreleased; edited in place): "*enabled* is the client's switch:
-  ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing for it. ``config.enabled`` is not
-  written. Paired read: ``get_acs().enabled``; where it reads ``UNKNOWN`` the client is confirmed
-  by ``is_tr069_connected``."
+  ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing for it. ``config.enabled`` is not read
+  on a write, whichever value it holds; it is not written. Paired read: ``get_acs().enabled``;
+  where it reads ``UNKNOWN`` the client is confirmed by ``is_tr069_connected``."
 - `AutoPortMapping.get_enabled`: "Return whether *protocol* is enabled; raises
   ``NotSupportedError`` for a protocol the family publishes no toggle for." becomes "Return
   whether *protocol*'s own switch is on; raises ``NotSupportedError`` for a protocol the family
@@ -4816,8 +4842,10 @@ Question 8 (every write verifiable): `FirstHopSecurity.set_dhcp_snooping` is rea
 - **Findings of the device that no field holds today** (a rule the device marks inactive because
   something it refers to is missing): below the bar; plugin-local.
 - **A probe's schedule settings** (P9): a start time or trigger, a lifetime, a single run and an
-  age-out. `ProbeConfig.enabled` reads whether the probe is held scheduled to run; the settings
-  beside it are not reported and `set_probe` never sets them. A later proposal, after 0.14.0.
+  age-out. `ProbeConfig.enabled` reads whether the probe is held scheduled to run, starting now;
+  the settings beside it are not reported and `set_probe` never sets them, and a probe whose
+  start time or trigger is other than "now" makes the read raise. A proposal of its own before
+  this release, after which such a probe is reported and the raise goes.
 - **A syslog destination that no rule selects any message for** (P15): `get_syslog_servers`
   still leaves it out, and the caller cannot see it. A candidate for the follow-up on partial
   reads, after 0.14.0.
@@ -4968,6 +4996,12 @@ on the SD-WAN appliance (C7); the ACS client switch is typed as a request and a 
 every reference driver implements every item before the `feat:` PR merges (C9); every new state
 field is keyword-only (N4).
 
+On 2026-12-22, on the condition of the second review: a probe whose schedule holds a start time
+or a trigger other than "now" is one `ProbeConfig.enabled` cannot state, so `get_probe` and
+`list_probes` raise naming it and `set_probe` of that name is refused per value, read by
+configuration whether or not the time has passed, and the schedule settings become a proposal of
+their own before this release, which replaces the "later proposal" of round 2 (C1).
+
 ## Choices made by the author
 
 Each item ends its Proposed design with a line "Choices of the author:", giving the alternative
@@ -5012,7 +5046,7 @@ Every item above is revised in place.
 | C2 (P14, P15) | Removed: the refusal of `set_login_order` over the remote-login lines' modes; the refusal of `set_aaa_model_enabled(False)` where the pages "do not state what it does to the held orders"; the refusal of `set_interface_dhcp` over a routing instance whose switch no member reads. Kept: the refusal of `set_aaa_model_enabled(False)` where the cited pages document switching back as unsupported, stated as the member's own undo, not another object's state. Open points 5 and 7 are settled. | P14 docstrings, Choices, Affected; P15 *Need*, docstrings, Mechanism, Affected, Neutrality evidence, *Corpus impact*, Out of this item; Open points |
 | C3 (P1, P3, P4) | An inner entry held switched off that the record holds as a plain value, with no state field (an address row with a switch of its own, an advertisement object held off), makes the read raise naming it ("Ambiguous object"), and a write that would change it is refused per value. Rule (e) keeps "not set" and adds its reason: the device itself treats a statement kept and not applied as absent from its active configuration. Both are stated in the `RoutedInterface` and `VpnSubnet` docstring texts. Open point 6 is settled; no read reports such an entry as in use. | Rules (e), (f); P1 *Own state*; P3 address row, docstrings, Affected; P4 *Local subnets*, docstrings, Choices, Affected; Open points |
 | C4 (P4) | `set_vpn_config(None)` states its reach under "Undo": the role, the hub entries and what the write put inside the participation. It is refused per value while the participation holds settings no read reports, naming them. The sentence that left the rest of the participation to the driver's docstring is removed. | P4 *No participation*, docstrings, Affected |
-| C5 (P9) | `ProbeConfig.enabled=True` means the device holds the probe scheduled to run. A start time or trigger, a lifetime, a single run and an age-out are settings of their own, not reported and never set by `set_probe`; whether the probe runs now is operational; a probe whose start is pending reads `False`. The evidence table and its notes are corrected; the schedule settings are a later proposal. | P9 Proposed design, docstrings, Choices, Affected, Neutrality evidence, Out of this item; Out of scope |
+| C5 (P9) | `ProbeConfig.enabled=True` means the device holds the probe scheduled to run. A start time or trigger, a lifetime, a single run and an age-out are settings of their own, not reported and never set by `set_probe`; whether the probe runs now is operational; a probe whose start is pending reads `False`. The evidence table and its notes are corrected; the schedule settings are a later proposal. Superseded in round 3 (C1): such a probe now makes the read raise, and the schedule settings are a proposal before this release. | P9 Proposed design, docstrings, Choices, Affected, Neutrality evidence, Out of this item; Out of scope |
 | C6 (P14) | The at-once change of the DHCP reads is kept and argued: the return type is unchanged; `DhcpMode.DISABLED` keeps its one meaning, "holds none", and reading a held server as `DISABLED` was false by it; unlike P4, no value is retired and no read returns `None`; the reviewed drivers showed three old behaviours, so no single old reading could be kept. Listed under P14's Affected and "Released reads whose result changes", with the warning for a test that used `mode is DhcpMode.DISABLED` for "does not serve". | P14 *Released reads change at once*, Choices, Affected; Release and migration |
 | C7 (P17) | Promoted: `wan_admin` is composed on the released `SdwanApplianceDevice`, as `extend`, with its *Breaking for driver authors* row, the two-stub migration line and the archetype gate's change. All 5 appliance families hold the switch: on 4 the setting and its meaning are on a page or the same operating system's page, on 1 the field is on the API document and its meaning is inferred (a device check). The conditional placement, the plugin-staged fallback and the confirmation request are removed. | P17 *Need*, Choices, Mechanism, Placement, Affected, Neutrality evidence, *Corpus impact*; Open points; Device checks |
 | C8 (P18) | The ACS client switch is typed as a request enum `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) and a result enum `AcsClientSwitchKind` (`ON`, `OFF`, `UNKNOWN`), as `RemoteLoginAuth` and `RemoteLoginAuthKind`. `AcsConfig.enabled` holds the result; `set_acs` takes the request as a keyword-only *enabled* and does not write `config.enabled`. Unreleased; edited in place. Device check: whether the one family that publishes the write and no read returns the switch through the protocol's generic state-variable query. | P18 Proposed design, docstrings, Choices, Mechanism, Affected, Neutrality evidence, question 8; question 9; Device checks |
@@ -5030,6 +5064,20 @@ Every item above is revised in place.
 | N8 (P15, P16, P18) | Every "to be confirmed by the reviewer" is replaced by the item's fallback (rule (b) or a documented per-method unsupported case) and a device check. | P14, P15, P16, P18 placement paragraphs and *Corpus impact*; Device checks; Open points |
 | N9 (P4) | The `VpnHub` docstring text states that `default_route_enabled=True` with `use_default_route=False` means no entry is held, so none is held switched off. | P4 docstrings |
 | N10 (P7) | `disabled_areas` is compared as a set, as `SwitchQos.get_rule_ports` compares its ports. | P7 Proposed design and docstrings |
+
+## Round 3 — response to conditions
+
+P9, P11 and P18 are revised in place.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P9) | The first form the review offers. A probe whose schedule holds a start time or a trigger other than "now" is one the boolean cannot state: `get_probe` and `list_probes` raise naming it ("Ambiguous object", rule (f)), and `set_probe` of that name is refused per value, naming it. The reading is by configuration and holds after the start time has passed or the trigger has fired. "Pending until reached: `False`" and every reading that depends on the time or an event are removed; the evidence rows that read `False` for a pending start now say the read raises. The schedule settings are a proposal of their own before this release, after which such a probe is reported and the raise goes. | P9 *The probe's setting*, *Writes*, docstrings (`ProbeConfig`, `set_probe`, `list_probes`), Choices, *A pending start*, Neutrality evidence (column and 3 rows), Out of this item; Out of scope; Settled by the maintainer |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P11) | The *Affected* consumer line names the effect of the `set_forwarding` default on the 1 family that holds one switch for both directions: a write without `enabled` switches the other direction held off on too, and `list_forwarding` reports both directions changed. | P11 Affected, Consumers |
+| N2 (P11) | The deprecated `create_zone` calls `set_zone_enabled(zone.name, False)` right after `add_zone`, before any interface or network is added, so the zone is never on with members. | P11 *Writes*, docstrings |
+| N3 (P18) | `set_acs` states that the record's `enabled` is not read on a write, whichever value it holds. | P18 *The ACS client switch*, docstrings |
 
 ---
 
