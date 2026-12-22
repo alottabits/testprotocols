@@ -1598,10 +1598,28 @@ def test_p15_sentences() -> None:
         text = _doc(member)
         assert "does not switch it on" not in text
         assert "naming ``set_aaa_model_enabled``" not in text
-    assert "naming the lines and ``set_remote_login_auth``" in login
+    assert "naming the lines and ``set_remote_login_auth``" not in login  # round 2, C2
     assert "Refused (``NotSupportedError``) where the family has none" in _doc(
         OperatorLogin.set_aaa_model_enabled
     )
+
+
+def test_p15_operator_login_refusals_round_2() -> None:
+    """Round 2 (C2): the refusals over another object go; the own undo stays."""
+    from testprotocols.operator_login import OperatorLogin
+
+    login = _doc(OperatorLogin.set_login_order)
+    assert "while a line does not authenticate by the login order" not in login
+    assert "The write does not switch the remote-login lines." in login
+    model = _doc(OperatorLogin.set_aaa_model_enabled)
+    assert (
+        "Switching it off is allowed whatever orders are held, where the family's cited pages"
+        " show the form. Where they document switching back on as unsupported, a write of"
+        ' ``False`` is refused per value: switching back is this member\'s own undo ("Undo"),'
+        " not another object's state." in model
+    )
+    assert "do not state what it does to the held orders" not in model
+    assert "show the form and its effect" not in model
 
 
 # --- P16, P17: a port's and an uplink's own setting, apart from its link ---

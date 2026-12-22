@@ -76,9 +76,7 @@ class OperatorLogin(Protocol):
         same. Where it is not yet established that "nothing configured" is a state of its own on
         the family, ``None`` is refused per value.
 
-        On a family with remote-login lines, an order is refused per value while a line does not
-        authenticate by the login order, naming the lines and ``set_remote_login_auth``; the write
-        does not switch the lines.
+        The write does not switch the remote-login lines.
 
         On a family whose login order also needs a login flag on each server it names and a device
         switch for logins through those servers, which nothing but logins uses, the write sets them
@@ -185,9 +183,9 @@ class OperatorLogin(Protocol):
 
         Refused (``NotSupportedError``) where the family has none, and where the cited pages
         neither show the switch nor establish its absence (``get_aaa_model_enabled``). Switching
-        it off while orders are held is allowed where the family's cited pages show the form and
-        its effect; where they show the form but document switching back as unsupported, or do
-        not state what it does to the held orders, a write of ``False`` is refused per value.
+        it off is allowed whatever orders are held, where the family's cited pages show the form.
+        Where they document switching back on as unsupported, a write of ``False`` is refused per
+        value: switching back is this member's own undo ("Undo"), not another object's state.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found switch where the family commits atomically, otherwise the steps

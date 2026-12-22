@@ -1151,7 +1151,9 @@ def test_p8_docstrings() -> None:
     assert "naming ``AaaClient.set_server_order``" in login
     assert "takes them away from that server" in login
     assert "first writes a login order without those servers" in login
-    assert "naming the lines and ``set_remote_login_auth``" in login
+    # The own-state proposal, round 2 (C2): the remote-login-lines refusal went.
+    assert "naming the lines and ``set_remote_login_auth``" not in login
+    assert "The write does not switch the remote-login lines." in login
     assert "audit flags" in _doc(O.set_accounting)
     assert "documented default" in _doc(O.set_accounting)
     model = _doc(O.get_aaa_model_enabled)

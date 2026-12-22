@@ -1981,9 +1981,12 @@ their tags and PR history.
   state where the family holds it; `None`, the write refusing, where the family's cited pages
   establish that it has none; where they neither show the switch nor establish its absence,
   both members raise `NotSupportedError`; the three order writes neither switch it on nor are
-  refused over it: the switch is a setting of its own), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
-  remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
-  the lines and is refused per value while a line does not use the login order). The login
+  refused over it: the switch is a setting of its own; switching it off is allowed whatever
+  orders are held where the cited pages show the form, and refused per value only where they
+  document switching back on as unsupported, the member's own undo), `get_remote_login_auth`,
+  `set_remote_login_auth` (the mode of each remote-login line, a whole-set write keyed by line
+  name; `set_login_order` does not switch the lines, and is not refused while a line does not
+  use the login order: how a line authenticates is the line's own setting). The login
   order's server flags and switch are written for the servers it names and taken away from a
   server it leaves out, and `set_login_order` is refused per value while the server order of a
   protocol (`AaaClient.set_server_order`) does not hold its servers in the order given. Three
