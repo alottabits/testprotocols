@@ -1107,8 +1107,8 @@ it as running reports it) and read as `True` with `False` refused per value on 2
 until its form is established); `RedundancyState.INIT` is operational only and is never filled
 from the configured switch. P14: `InterfaceDhcpConfig.enabled` states a server or relay held
 switched off, with its mode (1 family reports what it read as `DISABLED`, 1 reads the off form it
-missed, 1 keeps `DISABLED` and refuses `False` until it is established that settings are kept, 1
-reads `True` and refuses `False`, 3 unchanged), and 3 families drop the pre-check of the
+missed, 1 has no such switch, its DHCP handling being a mode, and keeps `DISABLED`, reads `True`
+and refuses `False`, 1 reads `True` and refuses `False`, 3 unchanged), and 3 families drop the pre-check of the
 device-wide DHCP switch, so a server write is sent whatever `get_dhcp_service_enabled` reports.
 The routing-instance sentence of `set_interface_dhcp` stays, since it refuses for want of a member
 that reads that instance's switch, not for its state. Bgp and the static routes of these families
