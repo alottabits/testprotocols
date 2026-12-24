@@ -371,9 +371,9 @@ is implemented first. This proposal builds on its "Own state" rule and reopens n
 12. **Unambiguous members.** A read raises only where a value would be false, and an error class has one
     meaning.
 
-## Open points for the maintainer
+## Settled with the maintainer (2026-12-24)
 
-1. **How much of the driver work precedes the release.** Taken here: all of it that follows from a changed
-   docstring. The alternative is every departure the reading found.
-2. **A caller's own duplicate key** (Out of scope): the same sentences are edited twice if the review
-   follows later. Folding it in here needs the key stated for each list first.
+1. **Driver work before the release**: all of it that follows from a docstring this proposal changes.
+   Departures that touch no public promise may follow after 0.14.0.
+2. **A caller's own duplicate key** stays out of scope here. It belongs to the contract review before
+   0.14.0, which first states the key of each list.
