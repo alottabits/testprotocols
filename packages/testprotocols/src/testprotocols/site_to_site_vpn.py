@@ -87,11 +87,10 @@ class SiteToSiteVpn(Protocol):
         family that switches the overlay off on its tunnel interface it is that interface's
         setting, which ``RoutedInterfaces.set_interface`` does not write. ``None`` removes the
         overlay participation (``get_vpn_config``, the current form): the role, the hub entries,
-        and what a write of this member put inside the participation. It is refused per value
-        while the participation holds settings that neither this capability's read nor another
-        member's read reports, naming them. A family on which a device always holds a role
-        refuses it per value. The sentence that removes an absent
-        reported object holds for ``hubs``; the subnets follow the paragraphs below.
+        and what a write of this member put inside the participation. A removed entry goes whole,
+        the settings no read reports included; a setting outside those entries stays as held. A
+        family on which a device always holds a role refuses it per value. The sentence that removes
+        an absent reported object holds for ``hubs``; the subnets follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
         whether it is advertised. The read reports every such subnet, advertised or not. The
@@ -153,10 +152,9 @@ class SiteToSiteVpn(Protocol):
         back.
 
         In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's
-        docstring states with its source: on a family that holds the overlay's switch it
-        sends that switch's off form; on the others it removes the participation, as ``None``
-        does. ``enabled`` does not change what
-        ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family
+        docstring states with its source: on a family that holds the overlay's switch it sends that
+        switch's off form; on the others it removes the participation. ``enabled`` does not change
+        what ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family
         without the switch.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state

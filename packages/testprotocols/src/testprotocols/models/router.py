@@ -172,9 +172,9 @@ class ProbeConfig:
     time or a trigger other than "now" cannot be stated by it: ``get_probe`` and ``list_probes``
     raise naming it, and ``set_probe`` of that name is refused per value. A lifetime, a single
     run and an age-out are settings of their own, which this record does not report and
-    ``ReachabilityProbe.set_probe`` never sets. Whether the device is running the probe now, and
-    what it found, are read through ``ReachabilityProbe.get_probe_state``. It is not part of the
-    key.
+    ``ReachabilityProbe.set_probe`` never sets; so is a delay after the probe or the device starts,
+    which is not a start time. Whether the device is running the probe now, and what it found, are
+    read through ``ReachabilityProbe.get_probe_state``. It is not part of the key.
     """
 
     name: str  # the key

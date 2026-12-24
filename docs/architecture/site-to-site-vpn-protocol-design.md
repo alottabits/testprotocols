@@ -286,8 +286,8 @@ established. `get_vpn_config` gains the opt-in selector `form` of the placement 
 form, the default for the period, keeps the 0.13.0 reading of `role`, `DISABLED` for a device with
 no participation and for one switched off; the current form returns `None` for no participation
 (`set_vpn_config(None)` removes it: the role, the hub entries and what a write of this member put
-inside the participation; it is refused per value while the participation holds settings no read
-reports, naming them, and on a family whose device always holds a role)
+inside the participation, a removed entry whole, the settings no read reports included; it is
+refused per value on a family whose device always holds a role)
 and never returns `DISABLED`, reporting the held role and hubs of a participation switched off (4
 router and 1 appliance family hid them). `VpnRole.DISABLED` is deprecated, with the register row;
 the default moves to `"current"` at the end of the period. The administrative fact is not a peer

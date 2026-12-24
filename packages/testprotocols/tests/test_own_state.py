@@ -425,16 +425,17 @@ def test_p4_sentences() -> None:
     assert (
         "``None`` removes the overlay participation (``get_vpn_config``, the current form): the"
         " role, the hub entries, and what a write of this member put inside the participation."
-        " It is refused per value while the participation holds settings that neither this"
-        " capability's read nor another member's read reports, naming them. A family on which a"
-        " device always holds a role refuses it per value." in write
+        " A removed entry goes whole, the settings no read reports included; a setting outside"
+        " those entries stays as held. A family on which a device always holds a role refuses it"
+        " per value." in write
     )
+    assert "neither this capability's read nor another member's read reports" not in write
     assert "what else of the participation the family removes" not in write
     assert (
         "In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's"
         " docstring states with its source: on a family that holds the overlay's switch it"
         " sends that switch's off form; on the others it"
-        " removes the participation, as ``None`` does. ``enabled`` does not change what"
+        " removes the participation. ``enabled`` does not change what"
         " ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family"
         " without the switch." in write
     )
@@ -912,7 +913,9 @@ def test_p9_sentences() -> None:
         "A probe held not scheduled to run is listed, with ``enabled=False``. A probe whose"
         ' schedule holds a start time or a trigger other than "now" cannot be stated by'
         " ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the"
-        " time has passed or the trigger has fired." in _doc(ReachabilityProbe.list_probes)
+        " time has passed or the trigger has fired. A delay after the probe or the device starts"
+        " is not a start time: such a probe is listed, and the delay is not reported."
+        in _doc(ReachabilityProbe.list_probes)
     )
     for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
         assert "pending" not in text.lower()
@@ -926,7 +929,8 @@ def test_p9_sentences() -> None:
         ' start time or a trigger other than "now" cannot be stated by it: ``get_probe`` and'
         " ``list_probes`` raise naming it, and ``set_probe`` of that name is refused per value. A"
         " lifetime, a single run and an age-out are settings of their own, which this record does"
-        " not report and ``ReachabilityProbe.set_probe`` never sets. Whether the device is running"
+        " not report and ``ReachabilityProbe.set_probe`` never sets; so is a delay after the"
+        " probe or the device starts, which is not a start time. Whether the device is running"
         " the probe now, and what it found, are read through"
         " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
     )

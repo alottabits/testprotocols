@@ -1590,9 +1590,8 @@ their tags and PR history.
   return the legacy form and refuse `"current"` per value (`NotSupportedError`, naming the
   migration); `set_vpn_config`, implement `None`, or `raise NotSupportedError("no overlay
   participation")`. `None` removes the overlay participation: the role, the hub entries, and
-  what a write of this member put inside the participation; it is refused per value while the
-  participation holds settings that neither this capability's read nor another member's read
-  reports, naming them. A released driver keeps working through the legacy form.
+  what a write of this member put inside the participation, a removed entry whole, the settings
+  no read reports included. A released driver keeps working through the legacy form.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #130.
 - **enum member** `testprotocols.models:ProbeVerdict.PENDING` — renamed `ProbeVerdict.NO_RESULT`
   (value `"no_result"`): the device reports no current result for the probe, whether it has not
