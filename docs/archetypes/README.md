@@ -169,6 +169,14 @@ below the majority still waits for a second consumer or a second trigger
 family and stays `tier-staged` (amended 2026-10-19; until then every tier
 waited).
 
+A change to an existing contract has three bars (the maintainer's decision of
+2026-12-23). A new field or function: two reviewed families document it; a
+setting one family holds goes to a product-specific function or is listed as
+not covered. A new value in an existing enumeration: one reviewed family
+documents the word, since without it the read could only say "unknown". The
+removal of an ambiguity in an existing function: no bar; it is split or
+tagged even where one family shows it.
+
 ## The reference corpus and the `conformance` check
 
 The maintainers keep a **private** reference corpus: one reference driver per
@@ -205,7 +213,9 @@ them and a design that makes them impossible is wrong:
   the device then holds the state asked for is shown by the contract's
   paired read (design question 8) and confirmed by the test, directly or
   through a `testoperations` operation it opts into — never by a read-back
-  inside the driver. The driver cannot tell per call whether an
+  inside the driver. A read the driver makes before its first write (a
+  lookup, a comparison, a value to carry across, a check) is not a
+  read-back. The driver cannot tell per call whether an
   acknowledgement was silent about a partial failure; that is a property
   of the family, so a read-back "where the acknowledgement is unreliable"
   is a read-back on every write of that family, paid by every caller,
@@ -283,7 +293,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Seventeen named rules every driver of a capability follows, beside the properties
+Eighteen named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
 proposal's rules i to iv; "Read and write reach", "Unrecognised word" and
@@ -295,7 +305,10 @@ effects" (the maintainer's decision of 2026-12-11, whose scope "Whom the
 rule binds" states); and "Own state" and "Kinds of state" (the own-state
 proposal, `docs/proposals/2026-12-18-own-state-per-object.md`, which also
 amends "No side effects", "Read and write reach", "Ambiguous object" and
-"Undo"). The five of 2026-12-07 bind the members added or
+"Undo"); and "Refusal grounds" (the maintainer's decisions of 2026-12-23 and
+2026-12-24, which also reword "Shared-object scope", "Read and write reach",
+"Matched by key", "Ambiguous object", "Undo", "No side effects", "Own state"
+and "Kinds of state", and add "Which error" below). The five of 2026-12-07 bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
 (`docs/proposals/README.md`, question 12). The clauses the release adds on
@@ -312,6 +325,24 @@ particular to the member. The *plane* is the management interface the driver
 drives (a CLI, an API or a controller). The error names are the driver's own,
 its framework's or one it defines: `testprotocols` defines neither
 `NotSupportedError` nor the no-acknowledgement error (`GAPS.md`, 2026-12-02).
+
+**Terms.** A *function* is one read or write of a capability; older text, and
+rule text below that was not reworded, says *member*. An *object* is the thing
+on the device a function reads or writes: the single operational unit the
+function targets. A *record* is the data a function takes or returns to
+describe its object. A *driver* implements every function of the contract of
+its archetype and stands for the interaction with one device in the testbed;
+each device has its own driver. A *family* is a device family: one vendor
+operating system or product line.
+
+**Strong guidance.** The rules are strong guidance. A driver follows them, and
+a deviation is allowed where following a rule on one family costs clearly more
+than it returns, or gives the caller a worse result than deviating. A
+deviation is never silent: it is stated with its reason where it applies (the
+function's `lossy:` or `source:` line) and listed in the pull request. A rule
+carries its reason. A new rule says which text it replaces, and that text is
+removed in the same change. *Why:* a rule held too strictly on an outlier
+family costs more effort than it returns.
 
 Three statements are contract for every member:
 
@@ -330,6 +361,30 @@ Three statements are contract for every member:
   malformed: such text from a caller is a caller error in every family. A
   value the device holds with such blanks is device text, not a caller
   error.
+
+**Which error.** One test, asked in this order, picks the error:
+
+1. The call is wrong on every family (malformed text, a missing required
+   argument, a limit the contract states, the same key twice where the
+   contract defines the key): a caller error (`ValueError`).
+2. This family cannot do this value: a per-value refusal
+   (`NotSupportedError`), naming the value and the way out ("Refusal
+   grounds").
+3. The call names something the device does not hold, that is, the driver's
+   own read does not return it: `KeyError`.
+4. On a read, the device holds something the record cannot state: the
+   no-acknowledgement error, naming the object ("Ambiguous object"). A read
+   never answers this with the unsupported-capability error.
+5. This family cannot do this read at all: the function is refused.
+6. The device rejects what was sent: a rejection error ("Write outcome").
+
+A limit that only this family's documentation states is a per-value refusal.
+Two entries that collide only under this family's narrower key are a
+per-value refusal. A write that names something the read lists, but for which
+this family holds no configuration of its own (a port the device lists and
+gives no settings), is a per-value refusal, not `KeyError`. *Why:* the caller
+tells from the class whether to correct the call, choose another value or
+another function, or look at the device.
 
 These statements do not make a driver check every value: outside the fields
 named next, a value a driver does not check is written to the device as
@@ -384,24 +439,14 @@ An object whose read fails this way, or as an "Ambiguous object", can still
 be removed: a write that only removes it and names it by its key (its
 `remove_…` or `delete_…` member, or the clear its member defines, such as an
 empty rule list for one binding) is sent, since it needs nothing the read
-could not state. The exception is a removal whose member's docstring states a
-refusal under "Undo" (the maintainer's decisions of 2026-12-14, item 5, and
-2026-12-15): there that refusal governs, and nothing is sent while the object
-holds state no read reports or state the read cannot state. Such
-an object is then neither read nor removed through the contract; there is no
-way out through the contract, and it is put right on the device by other
-means. The two answers differ in class because they differ in cause: a write
-that has to read an object holding such malformed text to keep or change it
-fails with the no-acknowledgement error, since the read it needs fails, while
-a removal of it is refused per value (`NotSupportedError`), since the driver
-could send it but could not put the object back. The class of a write that
-would keep or change an "Ambiguous object" is the one its member's docstring
-states. What the driver may remove is unchanged
-("Read and write reach"; an object referenced elsewhere is not removed). A
-whole-list write that would drop the object only by leaving it out is not
-such a removal: over an object holding such malformed text it fails as
-above, and over an "Ambiguous object" its class is the one its member's
-docstring states.
+could not state ("Undo", on removals). A write that has to read an object
+holding such malformed text to keep or change it fails with the
+no-acknowledgement error, since the read it needs fails. The class of a write
+that would keep or change an "Ambiguous object" is the one its member's
+docstring states. A whole-list write that would drop the object only by
+leaving it out is not such a removal: over an object holding such malformed
+text it fails as above, and over an "Ambiguous object" its class is the one
+its member's docstring states.
 
 Where two or more held objects answer to the key itself, the removal
 removes every one of them; nothing is picked, since the caller asked for
@@ -411,8 +456,7 @@ those objects fails. It applies to the key alone: a name that is not the
 key (a description, a label) is a selector, and a removal by such a name
 that two held objects answer to stays under "Nothing picked", refused per
 value and nothing removed. A removal by key that removes some of the
-objects and not all (one is referenced elsewhere and is not removed, or the
-device rejects a step) raises naming the step ("Write outcome"); the driver
+objects and not all (the device rejects a step) raises naming the step ("Write outcome"); the driver
 puts nothing back, so the state is the as-found objects where the family
 commits atomically, otherwise the removals applied before that step.
 
@@ -444,6 +488,28 @@ Design delta (2026-12-03) (e) measured.
   radio does not support (the `WifiRadio` setters). For a loss of
   precision, see the verification question "Faithful mapping and precise
   types" below.
+- **Refusal grounds.** A write does what was asked on the named object, on a
+  documented form, and what it writes reads back. Three conditions follow,
+  all about the named object itself. *Exact*: the write changes what the
+  object's read reports and carries the object's other settings across; the
+  driver adds no loss of its own, and where a fuller request avoids a loss it
+  sends the fuller request ("Read and write reach"). *Round trip*: the write
+  accepts only a value the read can return ("Reads back"). *Way back*: the
+  result can be taken away through the contract ("Undo"). A per-value refusal
+  is one of these conditions that cannot be met on the named object; it names
+  which, and the way out. Two refusals are not about a condition: no
+  documented form exists to send, since nothing is invented; and the family
+  has no such object for this function, where the refusal names another
+  function as the way out if there is one. A driver never refuses over what
+  happens outside the named object: that is the device's reaction ("No side
+  effects", 1) or another object's state ("Own state"). That a setting can
+  also be reached through another function is no ground either: the write is
+  sent as to a shared place ("Shared-object scope"). Where a form is
+  documented and its effect on the object is not, the write is sent, and the
+  open question is listed with the driver as a check still to make. A refusal
+  on any other ground is a deviation ("Strong guidance"). *Why:* each refusal
+  takes a lever away from a test, and the three conditions say where a
+  refusal stops.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
   targets) is a `ValueError` on every family that implements the member,
@@ -455,10 +521,29 @@ Design delta (2026-12-03) (e) measured.
   refuses the per-VLAN scope (`FirstHopSecurity`), and a malformed SHA-256
   digest (`ImageSource.checksum_sha256`) is one even on a family that
   verifies no digest. A family without the member refuses the member whole.
-- **Shared-object scope.** On a controller-managed plane a write applies to
-  the object the family shares (a network, a site, a profile); the driver
-  states the scope in its docstring (a `lossy:` line, or a note naming what
-  is partial), and the write is never graded unsupported for that reason.
+- **Shared-object scope.** A write is sent where the device holds the asked
+  setting in a place that other objects share; it is never refused, and never
+  graded unsupported, for its reach. Three steps. (1) Where the device can
+  change the named object alone, the driver does that. (2) Where the device
+  holds the setting in one place for several objects (a list several
+  interfaces use, a profile several ports take, a network, a site or an
+  organisation on a controller-managed plane), the driver writes that place
+  and states in its docstring (a `lossy:` line) which other objects share it;
+  every read of that place agrees. (3) Where most reviewed families hold the
+  setting in one shared place, the driver still sends and states, and the
+  case is a question for the contract: the setting belongs on the object that
+  holds it. The reach may go beyond the addressed device. A driver stands for
+  the interaction with one device. Where that device controls a value other
+  devices use, the write is allowed whatever its reach; on a
+  controller-managed plane not every value written for a device is shared,
+  and for one that is, the addressed device is treated as its controller and
+  the scope is stated. Where another component controls the value, the write
+  is still sent: what the system then does (it passes the value on, restores
+  the earlier one, marks the device out of step) is its reaction ("No side
+  effects", 1), a rejection is reported as a rejection, and the driver does
+  not read the device's role first in order to refuse on its behalf. *Why:*
+  the named object reads back; the effect elsewhere is stated; a refusal
+  would take away a lever a test needs.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -477,27 +562,31 @@ Design delta (2026-12-03) (e) measured.
   parameter the read does not report. A change outside the read's reach
   could not be confirmed by the read.
 
-  A parameter the record has no field for is one of two kinds. A
-  *neutral* parameter does not change what the reported fields mean (a
-  timeout, a description): the object is reported, and a write preserves
-  the parameter. A *meaning-changing* parameter would make the reported
-  fields state something the device does not do (a further match
-  condition on a rule, a narrower view on a community): the object cannot
-  be reported truthfully, so the read leaves it out, every write leaves it
-  alone, and a write that would have to overwrite or remove it is refused
-  per value (`NotSupportedError`) before any write, naming the object.
-  An object's own state is never such a parameter where its record has a field for it
-  ("Own state"); where the record has none, because fewer than two reviewed families
-  document the form, this paragraph applies as before.
+  A setting of the object that the record has no field for is no obstacle.
+  The read reports the record's fields, the write changes them, and
+  everything else on the object stays as held; a read makes no claim about
+  such settings. The read raises, naming the object ("Ambiguous object"),
+  only in two cases: a reported field cannot truthfully hold what the device
+  holds for it (several values where the field holds one; an unreported
+  value that makes a reported field's own value untrue, such as a negation
+  of a match), or two objects differ only in something unreported. A setting
+  that only decides when or whether the object is in effect (a schedule) is
+  not such a case: a field reports the setting, not whether it is in effect.
+  No object is left out of a read because the record cannot state it. An
+  object's own state is reported in its own field ("Own state"). *Why:* a
+  read is true, not complete; whether the record should define a setting is
+  a question for the contract (`docs/proposals/README.md`, question 12,
+  "Visibility").
 
   It follows that writing back what the read returned (`set(get())`)
-  sends no write; a replace-style write (`set_x(list)`) replaces and
+  changes nothing on the device; a replace-style write (`set_x(list)`) replaces and
   removes only objects its read reports; removing a reported object
-  removes it whole, its neutral parameters included; and who created an
+  removes it whole, its unreported settings included ("Undo"); and who created an
   object plays no part: an object the record describes is reported and
   managed whoever wrote it, except where a member's docstring defines
   ownership by a mark the driver writes. The driver states per member,
-  in a `lossy:` line, which unreported parameters it treats as neutral.
+  in a `lossy:` line, which settings of the object it knows its read does
+  not report.
 
   **Whom the rule binds.** It binds the members the release that adds it
   adds and the members not yet released. A released member is brought
@@ -511,12 +600,11 @@ Design delta (2026-12-03) (e) measured.
   `docs/proposals/2026-12-05-unambiguous-members.md`.
   *Added 2026-12-11*: "Undo", "Secrets" and "No side effects" bind every write
   member of every capability `ManagedRouterDevice` composes, released ones
-  included, and the refusal of a removal while the object holds settings its
-  record does not report binds only the removals P2 to P14 of
-  `docs/proposals/2026-12-11-reversible-writes.md` add or change, as P1 of that
-  proposal states (the maintainer's decision of 2026-12-11).
-  `SiteToSiteVpn.set_vpn_config(None)` is outside it: a removed entry goes whole
-  (`docs/proposals/2026-12-18-own-state-per-object.md`, Design delta of 2026-12-25, (a)).
+  included (the maintainer's decision of 2026-12-11). *Changed 2026-12-23*:
+  the refusal of a removal while the object holds settings its record does
+  not report, which P1 of `docs/proposals/2026-12-11-reversible-writes.md`
+  stated for the removals that proposal adds or changes, is withdrawn for
+  every removal ("Undo", on removals).
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
@@ -560,13 +648,17 @@ Design delta (2026-12-03) (e) measured.
 - **Matched by key.** In a list write, requested entries are paired with
   held ones by the record's key fields (proposal question 12, "Identity"),
   never by position or by a name that is not part of the key. An object
-  the read leaves out ("Read and write reach") still counts for placement:
+  the function's read does not report, because the function's docstring
+  puts it outside what the function owns ("Read and write reach"), still
+  counts for placement:
   where the position of a requested entry relative to it is not
   determined by the request, the write is refused per value, naming the
   object. A list whose entries have no stated key (a list of servers, of
   hosts, of plain values) is keyed by the entry itself, an address
-  compared by value: a request holding the same entry twice is refused
-  per value, naming it, and nothing is sent.
+  compared by value. A request holding the same key twice is a caller
+  error, naming it, and nothing is sent: the key is the contract's, so the
+  request is wrong on every family. Two entries that collide only under a
+  family's narrower key are refused per value ("Which error").
 - **Ambiguous object.** One object the record cannot state fails a read
   only where nothing true can be reported for it. An object's own state is not the
   ambiguous part where its record has a field for it. Where the record can
@@ -574,18 +666,16 @@ Design delta (2026-12-03) (e) measured.
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
   is reported with that value: `NatRules.get_uplink_translation` lists an
   uplink whose state is `UNKNOWN` or `None`. Only where the object's key
-  cannot be stated, or the only value available would be false, is the
-  object not reported: it is left out where its member's docstring says
-  so and the caller can see it was left out ("Read and write reach";
-  proposal question 12, "Partial reads"), and otherwise the read raises.
+  cannot be stated, or the only value available would be false ("Read and
+  write reach", the two cases), is the object not reported, and then the
+  read raises: no object is left out.
   The read that raises is the one that would have to report the object:
   its own keyed read, and a list read that includes it. Both fail with
   the no-acknowledgement error, naming the object, in every family: the
   device holds something the record cannot state, which is neither a
   caller error nor a per-value refusal. The keyed read and the writes of
   every other object are unaffected, and the object can still be removed
-  by its key, except where the removal's docstring states a refusal under
-  "Undo" (above, "A device can hold such text all the same").
+  by its key ("Undo", on removals).
 - **Unrecognised word.** Where a record's state or status enum has an
   `UNKNOWN` member, a word of the device that the driver's mapping does not
   hold is reported as `UNKNOWN`. The driver does not raise on it and does
@@ -644,16 +734,43 @@ Design delta (2026-12-03) (e) measured.
   test creates, a member or a stated value removes. `set(get())` restores every found state,
   "nothing held" included: where "nothing held" is a state of its own, the read returns `None` for
   it and the write accepts `None` to return to it (`FlowExport.get_flow_export` /
-  `set_flow_export(None)`). Where a restore would lose something, in this order: fix the record so
-  that the read carries it; if that is not possible, refuse the write before it starts
-  (`NatRules.set_uplink_translation`); state the loss on the member only where the device itself
-  imposes it, or where nothing is hidden. The loss meant is one inside the member's own object:
+  `set_flow_export(None)`). Where a write would lose something of its own object that it can
+  neither read nor carry across, in this order: fix the record so that the read carries it; if
+  that is not possible, refuse the write before it starts (`NatRules.set_uplink_translation`);
+  state the loss on the member only where the device itself imposes it. The loss meant is one inside the member's own object:
   what a family's device does to other objects when this one changes is not stated on the member
   ("Own state"). A member's way to take its effect away takes away
   everything the write put inside the write's own object to make it work: a policy the write bound
   for the object, a value it set beside the one the record holds. Such a leftover is never a setting
   of its own. A setting something else on the device can depend on is not inside the object: it is a
   thing of its own ("No side effects").
+
+  *Removals.* A removal is sent and takes the object whole, the settings no read reports
+  included, and the removal function's docstring says that it does. It is refused only where the
+  family cannot remove the object, or where the result would not read back. A removal names
+  exactly the held object and takes no more than its key covers; it never sends a switch-off in
+  place of a removal. Something elsewhere that merely names the object is another object: the
+  removal is sent, and what the device then does is its reaction ("No side effects", 1). Where a
+  family cannot remove an object, creating it through the paired write is refused too, since
+  there would be no way back. Every refusal of a removal names the way out, or says that there
+  is none through the contract. *Why:* the loss is inside the object the caller asked to be
+  gone; the contract's part is that the object is fully visible before it goes
+  (`docs/proposals/README.md`, question 12, "Visibility").
+
+  *An object that is always present.* For an object the device always holds, `None` means that
+  the record's fields are at their never-configured values, as the family's documentation prints
+  them: the read returns `None` exactly then, and a write of `None` sets those values. A field
+  whose never-configured value no document prints is not judged. Where no document shows the
+  never-configured state at all, the read never returns `None` and a write of `None` is refused.
+  Settings outside the record play no part.
+
+  *The limit of the way back.* The way back restores the named object, not the device. "Undo"
+  means restoring what the contract can state, not settings no read reports. Where the device
+  reacted to the write by changing other objects, undoing the write does not put those back:
+  restoring them is the test's work, through those objects' own functions. The driver makes that
+  possible. It states every known effect on other objects where the write is documented, and its
+  reads report the affected objects, so that a test can record them before the write and compare
+  afterwards.
 - **Secrets.** A read returns a secret in the form the device gives it, as a `Secret` tagged
   with its `SecretForm`: `CLEAR` (the secret itself), `DEVICE_STORED` (the device's own stored
   text, valid for writing back to the device it was read from), or `UNREADABLE` (the read gives
@@ -675,19 +792,21 @@ Design delta (2026-12-03) (e) measured.
      back where the setting only has values and cannot be absent.
   3. A write is sent whatever the state of a setting it depends on. The driver never sets that
      setting itself. Where the device refuses the write, the call raises a rejection error.
+  4. The driver does not prepare the ground. It creates or switches on no prerequisite, clears
+     no obstacle, and creates nothing its write refers to: it sends its write, and the device
+     holds it or rejects it. Not ruled out are the pieces of the write's own object; what one
+     documented form brings into being (stated where that is an object another function
+     controls); the family's write mechanics (a mode, a commit, a session); and reads made
+     before the write.
+  5. A family may need several steps to reach what other families reach in one. The function
+     then sends those steps: together they are its one operation, and none of them is a restore
+     of earlier state.
 
   Whether a setting is a thing of its own is decided by one test: can anything else on the
   device depend on it? A setting inside the write's own object that nothing else uses is a
   leftover, taken away by the member's removal or restoring write ("Undo"). A shared or
   device-wide setting (a service switch, a profile active for the whole device, a mark other
   rules rely on, a list other services read) is a thing of its own.
-
-  A removal the reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`)
-  adds or changes (a removal member, or a write of `None` that removes an object) is refused per
-  value while the object holds settings neither the capability's reads nor another member's read
-  report, naming them: the removal could not be undone (and, over an object whose read fails, "A
-  device can hold such text all the same"). An object a test created through the contract never
-  holds such settings.
 
 - **Own state.** Every object a capability manages has its own state, read and written through
   its own member, and typed by the states the reviewed families' documents show: a `bool` for two
@@ -701,7 +820,14 @@ Design delta (2026-12-03) (e) measured.
   object takes effect depends on other settings of the device, which differ per family; the
   contract states an object's own state and nothing about its effect. A family that cannot hold a
   state reads the value every object has there and refuses a write of another per value
-  (`NotSupportedError`) before anything is sent. Where a family keeps a statement in its
+  (`NotSupportedError`) before anything is sent. A write of a state never creates the object: a
+  switch-off with nothing held sends nothing, and a switch-on with nothing held is refused per
+  value, since it would not read back. Where a family stores one object as several items, each
+  with a switch of its own, the object is off when all are off and on when all are on; while
+  they differ the read raises naming them, and a write of the state sets every one. Where an
+  entry holds no statement of its own for a field, the field reports the default the device
+  applies; where that default is a setting of the function's own object, the driver reads it for
+  that purpose. Where a family keeps a statement in its
   configuration without applying it, an object so held reads as its own state off, and a setting
   so held inside an object reads as not set: the device itself treats a statement kept and not
   applied as absent from its active configuration. An entry inside an object that the record
@@ -713,7 +839,12 @@ Design delta (2026-12-03) (e) measured.
   changes by itself, and no member writes it. A field, and an enum, holds one kind. Where a family
   gives one word for both (a port shown as disabled, with no link state beside it), the
   operational field reports the operational value that word implies (a port switched off has no
-  link: `DOWN`), and the administrative field is filled from the configuration.
+  link: `DOWN`), and the administrative field is filled from the configuration. A documented
+  operator switch counts as the object's administrative state whether or not the device keeps it
+  across a restart, on one condition: the flag records only what an operator asked for. The
+  driver states what resets it. Where the device also sets the same flag on its own account, it
+  is not the switch: the field reads the value every object has there, and a write of another
+  is refused per value ("Own state").
 
 ## What the archetype reviewer asks
 
@@ -863,8 +994,8 @@ verdicts of `docs/proposals/README.md`.
     the reference implementations, with the driver-facing rules
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
     "Ambiguous object", "Nothing picked" and "Named statistic" (with "Undo",
-    "Secrets" and "No side effects" for the writes; "Own state" and "Kinds of state" for the
-    objects' states). A driver
+    "Secrets" and "No side effects" for the writes, and "Refusal grounds" for what a write
+    may refuse; "Own state" and "Kinds of state" for the objects' states). A driver
     that fills a field with a figure of another meaning, reports a real
     state for a word it does not recognise, defaults a choice the contract
     made the caller's, picks where the contract leaves nothing to pick, or

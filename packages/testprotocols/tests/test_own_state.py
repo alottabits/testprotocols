@@ -45,7 +45,7 @@ def _rules_section() -> str:
 def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     section = _rules_section()
-    assert re.match(r"## Driver-facing rules Seventeen named rules", section)
+    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
     assert "Fifteen named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -127,9 +127,8 @@ def test_p1_reach_ambiguous_undo_sentences() -> None:
         return section[section.index(f"- **{name}.**") : section.index(f"- **{following}.**")]
 
     assert (
-        "An object's own state is never such a parameter where its record has a field for it"
-        ' ("Own state"); where the record has none, because fewer than two reviewed families'
-        " document the form, this paragraph applies as before."
+        "No object is left out of a read because the record cannot state it. An object's own"
+        ' state is reported in its own field ("Own state").'
     ) in rule("Read and write reach", "Reads back")
     assert (
         "An object's own state is not the ambiguous part where its record has a field for it."
@@ -144,12 +143,17 @@ def test_p1_questions_8_and_12() -> None:
     questions = _flat("docs/proposals/README.md")
     assert "and the write is sent whatever that setting's state" in questions
     assert "refuses while that prerequisite is not met" not in questions
-    start = questions.index("**Partial reads.**")
+    assert "**Partial reads.**" not in questions
+    start = questions.index("**Visibility.**")
     partial = questions[start : questions.index("**One device list.**", start)]
     assert "disabled" not in partial
     assert (
-        "An object is not left out for its own state where at least two reviewed families"
-        " document the form: its record has a field for it." in partial
+        "No read leaves an object out because the record cannot state it: such a read raises"
+        in partial
+    )
+    assert (
+        "An object's own state has a field where at least two reviewed families document the"
+        " form." in partial
     )
     check = questions[questions.index("**Kinds of state.**") :]
     assert check.startswith(

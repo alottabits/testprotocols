@@ -149,6 +149,14 @@ operations of one concern into one capability, never one capability per verb.
   field may be widened to `… | None` without a period only under the
   no-period exception, whose two conditions are stated in
   `docs/architecture/precise-types-design.md` ("The no-period exception").
+- **Change at once.** A released function changes through deprecation by
+  default. It changes at once, without a period, only where the old and the
+  new behaviour cannot exist side by side with one meaning, or where the old
+  result was silently wrong. The change is a *Breaking* changelog entry with
+  a warning for tests, and the proposal states the result of a check of the
+  known consumers; the check is a duty, not a condition (the maintainer's
+  decision of 2026-12-24, from five single decisions of 2026-12-08 to
+  2026-12-22).
 - **Operations honour the period.** A published `testoperations` operation
   that calls a renamed or retyped member keeps working with a driver that has
   only the old form, for the whole period: it uses the new form when the
@@ -288,9 +296,28 @@ The review answers these questions, in this order, for every item:
     family's syntax and parsing it back (rule lists, NAT rules, shaping
     classes, zones) — is one concern, shown correct by driver tests
     against recorded device output. Where a family cannot write a member's
-    concern without disturbing another's (one filter slot shared by an
-    access list and a QoS classifier), the write refuses with
-    `NotSupportedError`.
+    concern without reaching another's (one filter slot shared by an
+    access list and a QoS classifier), the write is sent and the driver
+    states the shared place (`docs/archetypes/README.md`, "Shared-object
+    scope"); where most reviewed families hold the two in one place, the
+    split is reconsidered.
+    **Granularity.** The object is the single operational unit a function
+    targets, and the contract follows the device's own units: where
+    reviewed families let two things be controlled independently, each
+    gets its own functions. The majority decides and the outlier adapts.
+    Where most families control the two separately and one holds them as
+    one, the functions stay separate and on that family both reach the same
+    place, which the driver states. Where most hold them as one and one
+    family controls them separately, there is one function, and on that
+    family the driver treats the pair as one unit: it writes both, the read
+    raises while they differ, and the driver states that the finer control
+    is not reachable through the contract. Pieces count as one object only
+    while they exist for it alone: a piece another function reads or writes
+    is an object of its own, and a piece another object also uses is a
+    shared value. The values of one object may be divided over more than
+    one read and write pair where they serve different functions of the
+    device; no value then sits in two pairs, and the object's removal stays
+    with one function, which takes the object whole.
     **Covered.** Each member resulting from a split is core when it meets
     the core threshold, otherwise a tier member. If most ratified families
     cannot hold the intermediate states, the unsplit member stays core and
@@ -389,22 +416,27 @@ The review answers these questions, in this order, for every item:
     value. The subnet list of `SiteToSiteVpnConfig` states advertisement,
     not existence: each local subnet the read reports is listed, with
     `VpnSubnet.advertise` false where it is not advertised.
-    **Partial reads.** Where a read leaves objects out because the record
-    cannot state them truthfully (several values where the
-    record holds one, scheduled, a match the record cannot express,
-    shared, malformed), the capability gives the caller a way to see that
-    entries were left out and why (`docs/archetypes/README.md`, "Read and
-    write reach"). An object is not left out for its own state where at least
-    two reviewed families document the form: its record has a field for it. A
-    read that looks complete and is not is a condition.
+    **Visibility.** The contract gives visibility of every value the
+    reviewed families hold on an object. A value two or more reviewed
+    families hold is a field on a record; a value one family holds is
+    reached through a product-specific function or listed as not covered; a
+    value that cannot be stated the same way across families is listed as a
+    known gap with the reason. The requirement is on the contract, not on
+    one read and write pair ("Granularity"). No read leaves an object out
+    because the record cannot state it: such a read raises
+    (`docs/archetypes/README.md`, "Read and write reach" and "Ambiguous
+    object"). An object's own state has a field where at least two reviewed
+    families document the form. A read that looks complete and is not is a
+    condition.
     **One device list.** Where several members read or write one
     device list or object, the contract says so, and the position of each
     member's entries across the members is readable. A member's entry is
-    never placed relative to another member's entries on a guess, and a write
-    that would change what another member's read reports is refused:
-    outbound translation has one writer per device, so on a device whose
-    `NatRules` writes it, `FirewallZones.set_zone_defaults` refuses
-    `masquerade=True` per value.
+    never placed relative to another member's entries on a guess. Two
+    functions that write one device setting are a design issue: a proposal
+    gives the setting one function. Where released functions already share
+    a setting, each write is sent and states the shared place, and every
+    read of it agrees (`docs/archetypes/README.md`, "Shared-object scope"
+    and "Refusal grounds").
     **Kinds of state.** No field and no enum holds both a setting the caller
     writes and a finding of the device. A value that says someone switched
     the object off sits in the object's configuration record; a status enum

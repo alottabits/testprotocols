@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Seventeen named rules", section)
+    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -51,10 +51,11 @@ def test_p1_rules_are_in_the_readme() -> None:
         "valid for writing back to the device it was read from",
         "The driver never sets that setting itself",
         "can anything else on the device depend on it?",
-        "A removal the reversible-writes proposal "
-        "(`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes",
+        "A removal is sent and takes the object whole, the settings no read reports included",
+        "The way back restores the named object, not the device.",
     ):
         assert sentence in section
+    assert "A removal the reversible-writes proposal" not in section
     assert "A removal this proposal" not in section
     assert (
         "An error may show a value the caller passed or the device returned, a secret among"
@@ -83,22 +84,20 @@ def test_p1_rules_are_in_the_readme() -> None:
     assert "The error names the parameter. With any other mode" in create_bss
     assert "never holds the passphrase" not in create_bss
     readme_rules = (
-        'The exception is a removal whose member\'s docstring states a refusal under "Undo" (the'
-        " maintainer's decisions of 2026-12-14, item 5, and 2026-12-15): there that refusal"
-        " governs, and nothing is sent while the object holds state no read reports"
-        " or state the read cannot state.",
-        "Such an object is then neither read nor removed through the contract; there is no way"
-        " out through the contract, and it is put right on the device by other means.",
-        "a write that has to read an object holding such malformed text to keep or change it"
-        " fails with the no-acknowledgement error, since the read it needs fails, while a removal"
-        " of it is refused per value (`NotSupportedError`), since the driver could send it but"
-        " could not put the object back.",
+        "A write that has to read an object holding such malformed text to keep or change it"
+        " fails with the no-acknowledgement error, since the read it needs fails.",
         'The class of a write that would keep or change an "Ambiguous object" is the one its'
         " member's docstring states.",
-        'except where the removal\'s docstring states a refusal under "Undo"',
+        'the object can still be removed by its key ("Undo", on removals)',
     )
     for sentence in readme_rules:
         assert sentence in readme, sentence
+    for withdrawn in (
+        "The exception is a removal whose member's docstring states a refusal under",
+        "is then neither read nor removed through the contract",
+        "except where the removal's docstring states a refusal under",
+    ):
+        assert withdrawn not in readme, withdrawn
     assert "a write that has to read the object to keep or change it" not in readme
     whole_list = (
         "A whole-list write that would drop the object only by leaving it out is not such a"
