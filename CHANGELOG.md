@@ -1933,7 +1933,8 @@ their tags and PR history.
   a binding open to unmatched traffic reads back with a trailing allow-any rule. Every rule the
   list holds is read in its place with its own state (`SwitchAclRule.enabled`), a rule that is
   off included, and written with the state given, at its place; the driver's closing element is
-  written on, and read away only while it is on; only the rules that are on decide whether the
+  written on, and read away only while it is on and the binding's lists hold another rule (alone
+  it is returned as the deny-all rule it is); only the rules that are on decide whether the
   binding lets unmatched traffic through, and a rule that is off neither opens nor closes it;
   an entry tied to a time range makes the read raise, naming it, and `set_acl` of the binding
   is refused per value while its list holds one. The bound list

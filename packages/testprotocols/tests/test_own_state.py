@@ -1023,7 +1023,10 @@ def test_p10_sentences() -> None:
     from testprotocols.models.switch import SwitchAclRule
 
     module = _doc(module_object)
-    assert "and the read strips that element while it is on." in module
+    assert (
+        "and the read strips that element while it is on, unless the lists the binding holds have"
+        " no other rule." in module
+    )
     assert (
         "A rule held switched off keeps its place and is reported there with its state; it"
         " neither opens nor closes the binding." in module
@@ -1032,8 +1035,10 @@ def test_p10_sentences() -> None:
     for sentence in (
         "Every rule the list holds is returned in its place in the order, with its own state"
         " (``SwitchAclRule.enabled``); a rule that is off is returned, never left out.",
-        "The driver's closing element is not returned while it is on; held off, it is returned"
-        " in its place as the deny-all rule it is, with ``enabled=False``.",
+        "The driver's closing element is not returned while it is on, unless the lists the"
+        " binding holds have no other rule: it is then returned as the deny-all rule it is, since"
+        " the binding denies traffic and an empty read would say that it holds no filter.",
+        "Held off, it is returned in its place as the deny-all rule it is, with ``enabled=False``.",
         "a list that no deny-all rule that is on closes where the device does not discard what"
         " reaches the end of a list,",
         "Only the rules that are on count for this: a rule that is off neither opens nor closes"
