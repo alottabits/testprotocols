@@ -113,7 +113,7 @@ is implemented first. This proposal builds on its "Own state" rule and reopens n
 
 - **Item**: P2, capability protocols `StaticRoutes`, `Bgp`, `Ospf`, `RoutedInterfaces`,
   `GatewayRedundancy`, `InterfaceDhcp`, `FirewallZones`, `TrafficShaping`, `SiteToSiteVpn`,
-  `SwitchVlans`, `ReachabilityProbe`.
+  `SwitchVlans`, `ApplianceVlans`, `ReachabilityProbe`.
 - **Need**: their docstrings refuse a removal while the object holds a setting no read reports, or
   state the read cannot state, and add that "there is no way out through the contract". The caller asked
   for the object to be gone. The refusal leaves a test with an object it can neither remove nor repair.
@@ -127,6 +127,9 @@ is implemented first. This proposal builds on its "Own state" rule and reopens n
     refuses while a port or a routed interface names the VLAN, and `remove_probe` no longer refuses
     while a static route follows the probe. What the device then does is its reaction; a rejection is
     reported as one.
+  - Removing the last LAN VLAN is sent. `ApplianceVlans.delete_vlan` says today that a plane that
+    cannot remove it raises unsupported-capability; no reviewed document states such a limit, so the
+    device decides, and its rejection is reported as one.
   - `remove_forwarding` keeps its refusal on a family that holds a pair as one object for both
     directions, since the removal would take a reported object the caller did not name.
   - Clearing an interface address removes the address with its own settings. Where a redundancy group is
@@ -134,7 +137,7 @@ is implemented first. This proposal builds on its "Own state" rule and reopens n
 - **Mechanism**: `extend`
   The refusal is written in the contract, so a driver cannot drop it alone.
 - **Placement**: promote.
-- **Affected**: the removal and `None` paragraphs of the eleven protocols; the BGP, OSPF, static-route
+- **Affected**: the removal and `None` paragraphs of the twelve protocols; the BGP, OSPF, static-route
   and router design documents that repeat them. Drivers: a removal that was refused is sent.
 - **Neutrality evidence**: a family whose documents show no removal form keeps its refusal on that
   ground (OneOS6, a redundancy group). Drivers read that refuse today where the rule sends:
@@ -264,6 +267,11 @@ is implemented first. This proposal builds on its "Own state" rule and reopens n
      that select the service by protocol and port.
   5. **`set_bound_list(…, None)`** unbinds a slot also where it holds several lists or a line the read
      cannot state.
+  6. **An open binding** is reported as its rules followed by an allow rule for each part left open.
+     Today's text says "an allow-any rule", one rule for everything. Where only one address family or
+     one management service is open, the rule names that part alone (`0.0.0.0/0`, `::/0`, or the
+     service's protocol and port), and it is allow-any where everything is open. A single allow-any
+     rule would be false for the closed part, and writing it back would open that part.
 - **Mechanism**: `extend`
 - **Placement**: promote.
 - **Affected**: `set_acl`, `get_acl`, `set_bound_list` and `get_bound_list`; the L2 switch design document's
