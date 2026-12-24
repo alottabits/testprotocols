@@ -29,7 +29,7 @@ The rules rest on one principle:
 | P1 | The rule text in `docs/archetypes/README.md` and design questions 11 and 12 | extend |
 | P2 | Removals are sent | extend |
 | P3 | Whole-list writes, and two held entries of one key | extend |
-| P4 | Reads report every object they can report truthfully; a rule names the match conditions it does not state | extend, defaulted field |
+| P4 | Reads report every object they can report truthfully; a rule names the match conditions it does not state | extend, with one defaulted field |
 | P5 | No refusal over another object or another function | extend |
 | P6 | Access lists: clearing, sharing, time ranges, one management service | extend |
 | P7 | One test decides which error is raised | extend |
@@ -287,8 +287,9 @@ with its reason.
   and raises where only part of one word's categories is blocked. `get_syslog_servers` keeps leaving out a
   destination that no role selects a message for: an empty role list means every message, so reporting it
   would be false. Making it visible is the follow-up the own-state proposal records.
-- **Mechanism**: `extend`, `defaulted field`
-  The field names a condition and does not state its value. Which conditions deserve a field of their own is
+- **Mechanism**: `extend`
+  The item changes what released reads promise, so it sits on that rung as a whole; its one new field is a
+  defaulted one (rung 3). The field names a condition and does not state its value. Which conditions deserve a field of their own is
   the subject of the visibility review that precedes 0.14.0; each one added there leaves the tuple.
 - **Placement**: promote.
 - **Affected**: the read paragraphs named above. **Released reads whose result changes**: rule, route and
