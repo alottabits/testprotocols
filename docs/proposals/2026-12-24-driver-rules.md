@@ -5,7 +5,7 @@
 | Date | 2026-12-24 |
 | Use case | `driver-rules` — maintainer-originated: a test can rely on one consistent answer, on every family, to when a write is sent, when it is refused, what a read reports, and which error says so, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -370,7 +370,8 @@ with its reason.
      cannot, it writes the shared list and states who else uses it. On such a family the list belongs to
      the network or the device and no binding can have another one, so a refusal would leave the filter
      unwritable. This does not reach a list that a `ManagementBinding` also uses: item 4 applies there, for
-     the same reason, that the test's own connection could be cut off.
+     the same reason, that the test's own connection could be cut off. The way out for that caller is to write
+     the list through the `ManagementBinding`, with every rule the list needs.
   3. **A time range** is a condition the record has no field for. The rule is returned with the time range
      named in *unreported_matches* (P4, item 2), and a write that keeps the rule keeps its time range.
   4. **One management service on a shared list stays refused**, as a stated exception to "Shared-object
@@ -487,7 +488,7 @@ named.
 | A meaning-changing parameter: the object is left out | README, "Read and write reach"; question 12, *Partial reads* | P4 | The rule is reported and names the condition, so the caller sees both |
 | `set_bound_list` refuses a slot that holds several lists | decisions of 2026-12-14, item 3; `GAPS.md`, 2026-12-14 | P6 | Only for `None`: emptying the slot picks nothing. The list-valued pair stays a candidate |
 | `set_acl` refuses a list another binding shares, and an entry with a time range | `AccessLists.set_acl` (unreleased) | P6 | The filter would be unwritable where the family has one list; the time range is named on the rule |
-| One device setting has one writer, kept by a refusal | `docs/proposals/2026-12-05-unambiguous-members.md`, P1; its addendum of 2026-12-07, P12; the router design, "2026-12-06 — one writer covers both pairs"; questions 11 (*Orthogonal*) and 12 (*One device list*) | P1, P5 | Two functions that refuse over each other do not make one writer. For a declared capacity and an enforced limit (P1 and P12 there) the design stays as decided: each family implements the pair its setting is |
+| One device setting has one writer, kept by a refusal | `docs/proposals/2026-12-05-unambiguous-members.md`, P1; its addendum of 2026-12-07, P12; the router design, "2026-12-06 — one writer covers both pairs"; questions 11 (*Orthogonal*, except its shared-slot sentence, which stays: P1, item 5) and 12 (*One device list*) | P1, P5 | Two functions that refuse over each other do not make one writer. For a declared capacity and an enforced limit (P1 and P12 there) the design stays as decided: each family implements the pair its setting is |
 | A port's and an overlay tunnel's state keep one writer by a refusal | `docs/proposals/2026-12-18-own-state-per-object.md`, P3, P4 and P16 | P5 | The same. Both reads already report the one setting |
 | The driver-facing rules are followed by every driver | README, "Driver-facing rules" | P1 | Docstrings and the three contract statements still bind; a stated deviation from another rule is graded in review |
 
@@ -511,8 +512,8 @@ named.
 9. **Precise types.** One field, `tuple[str, ...]`: the device's own words are an open vocabulary.
 10. **Proportionality.** The change removes conditions from docstrings and drivers. It adds one field and one
     rule, and replaces parts of seven.
-11. **Method grain.** "Granularity" is added; no function changes its concern. *Orthogonal* is amended (P1,
-    item 5) and the overlaps that remain are listed with a trigger (P5).
+11. **Method grain.** "Granularity" is added; no function changes its concern. *Orthogonal* is amended, except
+    its shared-slot sentence (P1, item 5), and the overlaps that remain are listed with a trigger (P5).
 12. **Unambiguous members.** A read raises only where a value would be false, and an error class has one
     meaning.
 
@@ -557,6 +558,21 @@ named.
 | N1 | A rule that a docstring cites by name binds as the docstring does. | P1, item 2 |
 | N2 | The docstring of `find_matching_deny` names the field and the skip, with a test beside the existing ones. | P4, item 2 |
 | N3 | Item 2 does not reach a list a `ManagementBinding` also uses. | P6, item 2 |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-24, after the round-3 review, which accepted every item with
+no condition. Every item is accepted; each row names what binds the `feat:` PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*); the third review's note N1, folded in this revision |
+| P2 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*) |
+| P3 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*) |
+| P4 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*) |
+| P5 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*) |
+| P6 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*); the third review's note N2, folded in this revision |
+| P7 | accepted | 2026-12-24 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*) |
 
 ## Review response (testprotocols review team, 2026-12-24)
 
@@ -774,3 +790,73 @@ The new field lets a type checker catch a driver that returns a condition as any
 - N1 (P1, item 2): Member docstrings cite driver-facing rules by name (`docs/archetypes/README.md`, "Driver-facing rules": "A member's docstring cites a rule by its name"). Say whether a rule a docstring cites binds as that docstring does. Otherwise the set of rules a driver may deviate from is unclear to the reviewer who grades a deviation.
 - N2 (P4): The `feat:` PR's `find_matching_deny` docstring could name `unreported_matches` and say that a rule carrying a condition is skipped. A test for that path would sit beside the existing ones.
 - N3 (P6, item 2): Item 4's reason (a list that ends in deny-all may cut off the test's own connection) would also apply on a family where the shared list that item 2 writes filters management traffic. A sentence saying item 2 does not reach a list a `ManagementBinding` uses, or that no reviewed family has such a list, would close this.
+
+## Review response (testprotocols review team, 2026-12-24)
+
+Status refresh after the approve-with-conditions review on 6348560; not a round.
+
+This re-review covers the delta from 6348560 and the one prior condition. The delta changes P1 items 2, 3 and 5, P4 item 2 and P6 item 2. It also adds the "Round 3 — response to conditions" table and appends the prior review verbatim. It adds no member, signature, field or placement, so no item escalates.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1 met: the shared slot stays refused as a second stated exception, question 11's sentence stays for displacement, and item 3 agrees. Item 2 now says that a rule a docstring cites binds |
+| P2 | accept | yes | carried from 6348560 |
+| P3 | accept | yes | carried from 6348560 |
+| P4 | accept | yes | Delta checked: the docstring and test for `find_matching_deny` are now part of item 2. No finding |
+| P5 | accept | yes | carried from 6348560 |
+| P6 | accept | yes | Delta checked: item 2 does not reach a list a `ManagementBinding` also uses; item 4's refusal applies there. See N2 |
+| P7 | accept | yes | carried from 6348560 |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-24-driver-rules.md:95-101` (a slot that holds one object at a time: `NotSupportedError`, nothing sent, the message names the occupant, with a reason); `:102` (P6 item 4 as the second exception); `:104-107` (question 11's shared-filter-slot sentence stays, limited to displacement; a shared *value* is written); `:79-80` (item 3: "not a ground, except in the two cases item 5 names"); `:553` (round-3 response) |
+
+### 0. Neutrality
+Met. The delta adds no vendor or product names, and no organisation, site, host, address, person or ticket identifiers. The one symbol it names, `ManagementBinding`, is public (`models/switch.py`). The PR still adds one file under `docs/proposals/`.
+
+### 1. Recorded decisions
+The prior gap is closed. Two readings of question 11 *Orthogonal* in `docs/proposals/README.md` were possible. The proposal now keeps its shared-slot sentence ("Where a family cannot write a member's concern without disturbing another's (one filter slot shared by an access list and a QoS classifier), the write refuses with `NotSupportedError`"), limited to displacement. That sentence is kept, not reopened, so "Decisions reopened" needs no new row for it. The existing row for questions 11 and 12 (`:490`) is about one *setting* with two writers, and it still stands. Its wording is N1.
+
+### 2. Vendor and tool neutrality
+carried from 6348560. The delta adds no family claim.
+
+### 3. Placement ladder walked
+carried from 6348560. The delta adds no field and changes no rung.
+
+### 4. Correct home
+carried from 6348560.
+
+### 5. Overlap with capability protocols
+carried from 6348560.
+
+### 6. Overlap with operations
+`find_matching_deny`: P4 item 2 (`:281-283`) now commits the `feat:` PR to stating the skip in the docstring and to adding a test for it. No finding.
+
+### 7. One consumer, and why now
+carried from 6348560. The `feat:` condition on the reference drivers (`:470-471`) is unchanged.
+
+### 8. Every write verifiable
+The delta adds no write. The displacement exception (`:97-101`) refuses with nothing sent, so the state does not change and the other function's read still shows its object. P6 item 2's exclusion (`:372-373`) is also a refusal. Met.
+
+### 9. Precise types
+No typing change in the delta. Met.
+
+### 10. Proportionality
+No typing or contract change in the delta: `yes` for every item.
+
+### 11. Method grain
+- **Orthogonal, P1 item 5:** a write that would displace another concern's object refuses and does not disturb it. That is the behaviour question 11 asks for. A write to a shared *value* is sent, and both reads show the result. No finding.
+- **Orthogonal, P6 item 2:** a shared list that a `ManagementBinding` also uses is excluded, and P6 item 4's refusal applies there. This closes the prior N3. See N2.
+- **Atomic / Orchestration:** nothing new.
+
+### 12. Unambiguous members
+- **(h) One device list, P1 item 5:** displacement is refused per value, and the message names the occupant. A shared value is written, and the shared place is stated. Each case has one stated outcome. No finding.
+- **P1 item 2:** a rule that a docstring cites by name binds as the docstring does. This removes the ambiguity about which rules a driver may deviate from. No finding.
+
+### Conditions
+None.
+
+### Notes
+- N1 (P1, "Decisions reopened"): The row at `:490` and reviewer question 11 at `:514` say that question 11 *Orthogonal* is reopened or amended, without saying that the shared-slot sentence stays. Adding "except its shared-slot sentence, which stays (P1, item 5)" would mean a reader of the table alone does not need item 5 to see this.
+- N2 (P6, item 2): "item 4 applies there" sends a write to a shared list that a `ManagementBinding` also uses to item 4's refusal. Item 4's way out (`ManagementBinding()` with rules per service) is written for a list meant for one service. It is not written for a data-plane binding that shares the management list. On a family that holds one list per network and also filters management traffic with it, that filter is then not writable through `set_acl`. One sentence would close this: name the way out for that caller, or state that no reviewed family holds such a list.
