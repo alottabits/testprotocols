@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-24 |
 | Use case | `driver-rules` — maintainer-originated: a test can rely on one consistent answer, on every family, to when a write is sent, when it is refused, what a read reports, and which error says so, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -70,14 +70,16 @@ with its reason.
      following one on one family costs clearly more than it returns, or gives the caller a worse result.
      The deviation is stated with its reason in the driver's docstring and listed in the pull request,
      where the review grades it: an unstated deviation fails, a stated one is accepted or refused there.
+     A rule that a member's docstring cites by name binds for that member as its docstring does.
      *Why:* deviations exist today and are silent; a stated one can be judged.
   3. **Refusal grounds** (new). For a write that keeps or changes an object: it is refused only where, on the
      named object, it cannot be *exact* (it would lose something the driver can neither read nor carry
      across), cannot *round trip* (the value would not read back), or has no *way back* (the result cannot be
      taken away through the contract). Two more grounds are not about a condition: no documented form exists,
      or the family has no such object. The refusal names the ground and the way out. What happens outside the
-     named object is never a ground, nor is the fact that another function can do the same. A documented form
-     whose effect is not documented is sent, and the open question is listed.
+     named object is not a ground, except in the two cases item 5 names; nor is the fact that another
+     function can do the same. A documented form whose effect is not documented is sent, and the open
+     question is listed.
 
      A *removal* is judged differently, because the caller asked for the object to be gone. It is exact
      when the named object is gone. Its way back is the object's own write, which restores what the record
@@ -90,10 +92,19 @@ with its reason.
      *Why:* a refusal would protect nothing, since the caller loses the same settings in two calls.
   5. **Shared-object scope** (replaced). A setting several objects share is written, never refused for
      its reach. The driver changes the named object alone where the device allows it; otherwise it
-     writes the shared place and states who else is affected. The one stated exception is P6, item 4.
-     Questions 11 (*Orthogonal*) and 12 (*One device list*) follow: where a family cannot write a concern
-     without changing what another member's read reports, the write is sent, both reads report the new
-     value, and the driver states the shared place. It is no longer refused.
+     writes the shared place and states who else is affected. Two exceptions stay refused:
+
+     - **A slot that holds one object at a time**, needed by two functions, such as one filter slot for an
+       access list and a QoS classifier. Writing one object displaces the other: the other function's read
+       loses its object instead of reporting a new value. The write is refused with `NotSupportedError`,
+       nothing is sent, and the message names what occupies the slot, so the caller can clear it first.
+       *Why:* the driver's own command would destroy an object the caller did not name.
+     - **One management service on a shared list** (P6, item 4).
+
+     Questions 11 (*Orthogonal*) and 12 (*One device list*) follow. The sentence of question 11 about the
+     shared filter slot stays, limited to displacement. Where two functions share a *value*, the write is
+     sent, both reads report the new value, and the driver states the shared place. It is no longer
+     refused.
   6. **No side effects** (extended). The driver prepares no ground: it sends its write and the device
      holds or rejects it. A family may need several steps to reach what others reach in one; the
      function then sends those steps. The one stated exception: switching a remote-login line to the
@@ -268,7 +279,8 @@ with its reason.
      them.
 
      *Operation.* `testoperations.segmentation.find_matching_deny` skips a rule whose *unreported_matches* is
-     not empty: it blocks part of the traffic only, so it does not confirm the block.
+     not empty: it blocks part of the traffic only, so it does not confirm the block. Its docstring
+     says so, and a test covers it.
   3. **A setting that is not a match condition** and has no field is named in the driver's docstring only,
      as item 1 says.
   4. **A read raises in two cases only**: a reported field would itself be false (a negated match, several
@@ -357,7 +369,8 @@ with its reason.
   2. **A shared list.** The driver gives the binding a list of its own, under a free name. Where the family
      cannot, it writes the shared list and states who else uses it. On such a family the list belongs to
      the network or the device and no binding can have another one, so a refusal would leave the filter
-     unwritable. The case of item 4 is different: there, a complete form exists for the caller to use.
+     unwritable. This does not reach a list that a `ManagementBinding` also uses: item 4 applies there, for
+     the same reason, that the test's own connection could be cut off.
   3. **A time range** is a condition the record has no field for. The rule is returned with the time range
      named in *unreported_matches* (P4, item 2), and a write that keeps the rule keeps its time range.
   4. **One management service on a shared list stays refused**, as a stated exception to "Shared-object
@@ -533,6 +546,18 @@ named.
 | N4 | The first ground is used. | Release and migration |
 | N5 | Replaced by cases that similar families answer differently. | P1 Neutrality evidence |
 
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | The refusal stays where one function's object displaces another's in a slot that holds one, as a second stated exception. Question 11's sentence stays, limited to that case, and item 3 names both exceptions. | P1, items 3 and 5 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | A rule that a docstring cites by name binds as the docstring does. | P1, item 2 |
+| N2 | The docstring of `find_matching_deny` names the field and the skip, with a test beside the existing ones. | P4, item 2 |
+| N3 | Item 2 does not reach a list a `ManagementBinding` also uses. | P6, item 2 |
+
 ## Review response (testprotocols review team, 2026-12-24)
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -626,3 +651,126 @@ No typing or contract-shape change, and no runtime code in `testprotocols`. `yes
 - N4 (P4): "Change at once" rests on the old result being "silently incomplete", but the released docstrings stated the left-out entries ("Read and write reach"). The other limb (old and new cannot coexist with one meaning) may be the better argument.
 - N5 (P1): "Every one of the 20 holds at least 19 places that depart from the rules above" measures distance from the proposed rules, not contradiction among the current ones. A count of cases where drivers of similar families answer differently under the current text would support the Need more directly.
 
+## Review response (testprotocols review team, 2026-12-24)
+
+Re-review of round 2 against the review of 437c7ac. The scope is the delta and the ten prior conditions. Every item's text changed, so every row is judged again; none is carried.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C9 met: items 2, 9 and 11 are narrowed or named, and Q11/Q12 are amended. But item 5's amendment leaves *Orthogonal*'s shared-filter-slot sentence undecided |
+| P2 | accept | yes | C1 and C2 met. C3 met (P2's counts now cover all 32 families) |
+| P3 | accept | yes | C4 met: `NotSupportedError`, nothing sent, and three sentences replace the dropped one |
+| P4 | accept | yes | C5, C6 and C7 met. The defaulted `unreported_matches` is a rung-3 tag with one meaning for `()` |
+| P5 | accept | yes | C10 met: each one-writer decision is named and argued, "reopens none" is corrected, and the `GAPS.md` follow-up has a trigger |
+| P6 | accept | yes | C8 met: item 2's reopening is named, with the family that has one list per network. Item 5 cites its decision and is limited to `None` |
+| P7 | accept | yes | Delta checked (error table row added, "Recommended order" scoped). No finding |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-24-driver-rules.md:82-85` (a removal's own exactness and way back), `:102-106` ("Undo" limited to what the record states), `:159-163` (replaces "an object referenced elsewhere is not removed" by name, with `delete_vlan`, `remove_interface`, `remove_probe`) |
+| C2 | met | `docs/proposals/2026-12-24-driver-rules.md:148-152` (argument specific to the removal; the count is now a measure of reach, not of a defect), `:467-471` (reversible-writes P1; 2026-12-14 items 4, 5 and 8; 2026-12-15; README "there is no way out through the contract"; `GAPS.md` 2026-12-14 candidates, with what the `feat:` PR does) |
+| C3 | met | `docs/proposals/2026-12-24-driver-rules.md:133-138`, `:180-190`, `:230-234`, `:301-305`, `:343-345`, `:381-384`. The 10 switch and 2 CPE gateway families are named, and each item gives counts and unaffected families. The family set matches the reference corpus (commit 42bf80c: 8 + 14 + 5 + 5 = 32). Spot check: under P5, of the 12 added families only one refuses a routed port's state over another function's write. The other hits for that member are change-of-kind or no-removal-form refusals, which P5 keeps. The count holds |
+| C4 | met | `docs/proposals/2026-12-24-driver-rules.md:205-208` (`NotSupportedError`, per value, nothing sent, way out named), `:213-220` (entry the read raises over → P4 item 4; other function's entry → P4 item 5; entry left out by design) |
+| C5 | met | `docs/proposals/2026-12-24-driver-rules.md:250-268` (per-entry `unreported_matches`, defaulted, on the twelve rule records), `:361-362` (time range named there for `AccessLists`, whose record is `SwitchAclRule`, in the list) |
+| C6 | met | `docs/proposals/2026-12-24-driver-rules.md:270-271`, `:492-493` |
+| C7 | met | `docs/proposals/2026-12-24-driver-rules.md:472-473` |
+| C8 | met | `docs/proposals/2026-12-24-driver-rules.md:357-360` and `:476` (item 2 kept, reopening named, reason: one list per network); `:91-96` (Q11 *Orthogonal* and Q12 *One device list* amended); `:367-369` and `:475` (item 5 cites 2026-12-14 item 3, limited to `None`) |
+| C9 | met | `docs/proposals/2026-12-24-driver-rules.md:68-73` and `:479` (item 2 narrowed: docstrings and the three statements bind; deviation named as reopened); `:108-111` (item 9 is a bar for proposing, "The evidence bar" unchanged); `:116-120` (item 11 leaves *One meaning* in place); `:94-96` (Q11/Q12 amended); `:114-115` (item 10 defers to P5); `:121-125` (item 12 related to "The no-period exception"). The new item-5 text raises a separate finding (C1 below) |
+| C10 | met | `docs/proposals/2026-12-24-driver-rules.md:45-47` ("reopens one part of it"), `:477-478` (unambiguous-members P1, addendum P12, router design 2026-12-06, own-state P3/P4/P16, Q11/Q12), `:332-336` (`GAPS.md` entry; trigger: the contract review before 0.14.0, which must decide each row) |
+
+### 0. Neutrality
+Met. Vendor and product names appear only under Neutrality evidence, including the 12 family names added in round 2. The use-case id is `driver-rules`. No organisation, site, host, address, person or ticket identifiers appear. The PR still adds one file under `docs/proposals/`.
+
+### 1. Recorded decisions
+"Decisions reopened" (`:460-479`) now lists every decision the prior review found, and each row gives a reason. The prior review asked for an argument per reopening, cited against the decision it supersedes. The delta gives one where it counts:
+
+- P2: the refusal protects nothing the caller could keep (`:148-152`).
+- P5: two refusals over each other force a three-step order and still leave two writers (`:311-315`).
+- P6: one list per network makes the filter unwritable under a refusal (`:358-360`).
+
+P1 and P5 no longer reopen anything silently, so the prior `decline` no longer applies to either.
+
+One gap remains in P1, item 5 (see question 11 and C1). The amendment covers a shared *value*, where "both reads report the new value". Question 11 *Orthogonal* also covers a shared *resource* that one concern displaces: "one filter slot shared by an access list and a QoS classifier, the write refuses with `NotSupportedError`" (`docs/proposals/README.md`, question 11). Item 5 neither keeps nor drops that sentence. Read with item 3 ("What happens outside the named object is never a ground"), it would be dropped. Read with item 5's "both reads report the new value", which cannot hold when the classifier is gone, it would stay.
+
+### 2. Vendor and tool neutrality
+The proposal now reads all 32 reference families of the four archetypes whose design documents record the reviewed-family lists. The counts are stated per item, and so are the families each item leaves unaffected (C3).
+
+Factual crux for P6 item 2: Meraki MS holds one switch access list per network. The Meraki Dashboard API endpoint `GET /networks/{networkId}/switch/accessControlLists` is scoped to the network and returns one ordered `rules` array ("Return the access control lists for a MS network"). So no binding can have a list of its own on that family, as P6 says. The Junos router-ID check of the prior review still supports P5.
+
+### 3. Placement ladder walked
+P4 now adds one defaulted, keyword-only field to twelve existing records (rung 3). C5 offered that option.
+
+Cheaper rungs:
+- A docstring sentence (rung 1/2) does not let a caller tell per entry, which was the prior finding.
+- No existing field carries the condition.
+
+Rung 3 is the cheapest that fits, and the named Mechanism ("extend, with one defaulted field") matches it. The records exist in public `main`:
+- `L3Rule`, `L7Rule`, `ShapingRule`, `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule`, `UplinkSelectionRule` in `models/sdwan_appliance.py`;
+- `FirewallRule`, `NatRule` in `models/firewall.py`;
+- `SwitchAclRule`, `QosRule` in `models/switch.py`;
+- `OutboundNatRule` in `models/router.py`.
+
+`PacketFilter` returns `FirewallRule`, so it is covered.
+
+The other items remain rung 5 docstring changes. Met. No escalation: the field is the one C5 asked for, and no member, signature or placement changes beyond it.
+
+### 4. Correct home
+`testprotocols` records and docstrings, the two README files, and one `testoperations` operation that learns the field (`find_matching_deny`). Met.
+
+### 5. Overlap with capability protocols
+P5 keeps two writers for the settings it lists. It now says so, gives the reason, and adds a `GAPS.md` row per setting with the 0.14.0 contract review as the trigger (`:332-336`). No overlap goes unseen.
+
+### 6. Overlap with operations
+Met. `testoperations.segmentation.find_matching_deny` (public `main`, `segmentation.py:277`) matches on action, protocol and the two CIDRs. P4 has it skip a rule whose `unreported_matches` is not empty, so a partial block no longer confirms a block. The docstring wording is N2.
+
+### 7. One consumer, and why now
+Maintainer-originated, before 0.14.0 releases the sentences. Substitute: neutrality evidence across the four archetypes' reviewed lists plus the reference corpus.
+
+**Corpus impact:** every item changes members the four corpus archetypes reach, and the field touches twelve records those archetypes return. The evidence now covers all 32 families. The `feat:` condition stands as written (`:451-453`, `:457-458`): every reference driver follows the changed docstrings, and fills `unreported_matches`, before the `feat:` PR merges. The companion drivers keep the plugin driver shape and acknowledge every call.
+
+### 8. Every write verifiable
+Members judged in the delta:
+- the P2 removals, whose way back is now limited to what the record states (P1 item 7);
+- the P3 list writes, including the per-value refusal of a list that keeps a doubled key;
+- the P4 rule-list writes:
+  - a rule equal to a held one keeps its conditions;
+  - a rule naming a condition no held rule carries is refused per value;
+  - a rule without the held conditions is written as given;
+- `set_acl` clearing (P6 item 1, way back `set_bound_list` with the name read before);
+- `set_bound_list(…, None)` (P6 item 5).
+
+Each has its paired read that shows the fields it sets. The new field is part of the read, so a test sees whether the conditions were kept. The removals promise the acknowledgement. Met.
+
+### 9. Precise types
+`unreported_matches: tuple[str, ...] = ()`. It holds the device's own words for match conditions, an open vocabulary vendors extend, so `str` is right, and a tuple keeps the frozen record immutable. The absence meaning is stated: `()` means the reported fields are the whole match. Met.
+
+### 10. Proportionality
+The new field lets a type checker catch a driver that returns a condition as anything but a sequence of strings. It also gives callers a per-entry test that a docstring could not. Cost: one defaulted field on twelve records, with no period and no runtime code in `testprotocols` (C1, C5 of `precise-types-design.md`). The vocabulary is not enumerated (no `OTHER`). `yes` for P4. The other items make no typing change: `yes`.
+
+### 11. Method grain
+- **Orthogonal, P1 item 5:** the amendment replaces the refusal where two members share a value, and that has an argument. It does not say what happens where two concerns share a device resource and writing one *displaces* the other, which is *Orthogonal*'s own example (one filter slot for an access list and a QoS classifier). Under item 3's "outside the named object is never a ground", an access-list write would wipe the classifier, and the QoS read would no longer show it. That is a write that disturbs another concern. The record must say which rule holds (C1).
+- **Orthogonal, P5:** the two-writer settings are now a named reopening with a trigger. No further finding.
+- **Orthogonal, P6 item 2:** named as reopened. On the evidence family the list belongs to the network, so there is no other binding's list to disturb. Item 4 keeps the management-service refusal. See N3.
+- **Atomic:** no new window. **Orchestration:** none.
+
+### 12. Unambiguous members
+- **`unreported_matches`, method (a):** the empty tuple has one meaning, "the reported fields are the whole match", on every family.
+  - A driver not yet updated still leaves such rules out under today's rule, so it never reports a partial rule with `()`.
+  - A driver that reports the rule fills the field (P4 item 2; `feat:` condition).
+  - No second situation shares `()`. No finding.
+- **(b):** not an enum; no cannot-tell member needed.
+- **(c):** the default is a neutral convenience for constructing a record, not a caller's choice. No finding.
+- **(d) Identity, P4 write rule:** a rule given without the held rule's conditions "is another rule". The pairing is still by key, and the conditions travel with the record, so nothing is picked. No finding.
+- **(f) Omission, P3:** each of the three cases gets a stated outcome; no missing entry is given a meaning of its own. No finding.
+- **(g) Partial reads / Visibility:** the reads that still leave entries out say so by rule. Those are a destination no role selects (`get_syslog_servers`), an entry left out by design, and an operational row that cannot be attributed. The visibility review is the stated follow-up. *Partial reads* was named as replaced in round 1. No new condition.
+- **(h) One device list, P5 and P1 item 5:** a named reopening, except for the displacement case (C1).
+- **Operation checks, `find_matching_deny`:** it skips a rule with a non-empty tuple, so it neither counts a partial block as the block nor chooses for the caller. The docstring is N2.
+
+### Conditions
+- C1 (P1, item 5): State in "Shared-object scope" and in the amended question 11 *Orthogonal* whether the shared-resource case keeps its refusal. In that case one concern's write displaces another's state: one filter slot shared by an access list and a QoS classifier, so the other member's read loses its entry rather than reporting a new shared value. If it keeps the refusal, name it as a second stated exception beside P6 item 4. If it is sent, name `docs/proposals/README.md` question 11's sentence as reopened in "Decisions reopened", with the families that hold such a slot and the argument. Either way, make item 3's "What happens outside the named object is never a ground" agree with the choice.
+
+### Notes
+- N1 (P1, item 2): Member docstrings cite driver-facing rules by name (`docs/archetypes/README.md`, "Driver-facing rules": "A member's docstring cites a rule by its name"). Say whether a rule a docstring cites binds as that docstring does. Otherwise the set of rules a driver may deviate from is unclear to the reviewer who grades a deviation.
+- N2 (P4): The `feat:` PR's `find_matching_deny` docstring could name `unreported_matches` and say that a rule carrying a condition is skipped. A test for that path would sit beside the existing ones.
+- N3 (P6, item 2): Item 4's reason (a list that ends in deny-all may cut off the test's own connection) would also apply on a family where the shared list that item 2 writes filters management traffic. A sentence saying item 2 does not reach a list a `ManagementBinding` uses, or that no reviewed family has such a list, would close this.
