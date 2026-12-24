@@ -379,8 +379,8 @@ Three statements are contract for every member:
 6. The device rejects what was sent: a rejection error ("Write outcome").
 
 A limit that only this family's documentation states is a per-value refusal.
-Two entries that collide only under this family's narrower key are a
-per-value refusal. A write that names something the read lists, but for which
+Two entries that collide only under this family's key, where the contract
+states none or a wider one, are a per-value refusal ("Matched by key"). A write that names something the read lists, but for which
 this family holds no configuration of its own (a port the device lists and
 gives no settings), is a per-value refusal, not `KeyError`. *Why:* the caller
 tells from the class whether to correct the call, choose another value or
@@ -653,12 +653,19 @@ Design delta (2026-12-03) (e) measured.
   counts for placement:
   where the position of a requested entry relative to it is not
   determined by the request, the write is refused per value, naming the
-  object. A list whose entries have no stated key (a list of servers, of
-  hosts, of plain values) is keyed by the entry itself, an address
-  compared by value. A request holding the same key twice is a caller
-  error, naming it, and nothing is sent: the key is the contract's, so the
-  request is wrong on every family. Two entries that collide only under a
-  family's narrower key are refused per value ("Which error").
+  object. What must be clear is the
+  target of each entry. Where the contract states the key (in the record or
+  in the function's docstring), a request holding two entries of one key is
+  a caller error, naming the key, and nothing is sent: the request is wrong
+  on every family. Until the contract review brings every function under
+  this, a function whose docstring states another class for a repeated key
+  keeps that class. Where the contract states no key and the device keys the
+  entries by a field of its own, the driver pairs by that family's key, an
+  address compared by value, and two entries that collide under it are
+  refused per value, naming them ("Which error"); such a list is a gap for
+  the contract to close by stating the key. Where the contract states no key
+  and the device can hold the same value twice (a list whose order is its
+  meaning), the request is sent as given.
 - **Ambiguous object.** One object the record cannot state fails a read
   only where nothing true can be reported for it. An object's own state is not the
   ambiguous part where its record has a field for it. Where the record can
