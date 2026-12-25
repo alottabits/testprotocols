@@ -793,11 +793,10 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
    name of the active entry. Confirm the case on a device first; until then the driver stays as it is.
 6. **`WifiStation` and `WifiBssConfig` report invented values**: `associated_since`, the counters and
    `tx_retries` on the first; `dtim_period`, `mfp` and `captive_portal` on the second. Drivers fill in a
-   zero, a default or the time of the read where the device gives none. *Recommendation*: cheap enough to
-   take before 0.14.0, in a small proposal of its own, since both records are released. It proves both
-   conditions of the no-period exception (`docs/architecture/precise-types-design.md`) per field. The two
-   meanings of `None` in `max_clients` and `vlan_id` wait until after 0.14.0: separating them needs a new
-   form, not a wider type.
+   zero, a default or the time of the read where the device gives none. This is a proposal of its own,
+   `wifi-not-reported` (PR #138), and nothing here depends on it. The two meanings of `None` in
+   `max_clients` and `vlan_id` wait until after 0.14.0: separating them needs a new form, not a wider
+   type.
 
 ## Device checks
 
