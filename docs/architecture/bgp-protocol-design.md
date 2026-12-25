@@ -299,5 +299,10 @@ cannot remove the process or where the result would not read back. Where BGP and
 router ID setting, `set_configured_bgp_router_id` is sent whether or not the other protocol's
 process is held; both reads report the new value, and the driver's docstring states the shared
 place. So is a write of `BgpConfig.advertised_networks` whose list the overlay's advertisement
-also reads. Kept: a configured router ID on a family that holds it inside a process that does
-not exist.
+also reads. Two of the rules of 2026-12-12 for an object that always exists are replaced (P1).
+Rule (c): `None` is judged on the record's fields alone, and a scalar or a table outside the
+record plays no part, neither in the read nor as a refusal of the write. Rule (d): a setting
+shared beyond the managed object is written like any other field, the driver stating its reach,
+so the AS number that 1 appliance family shares is written too; `set_bgp_config(None)` leaves
+it. Rules (a), (b) and (e) stand. Kept: a configured router ID on a family that holds it inside
+a process that does not exist.

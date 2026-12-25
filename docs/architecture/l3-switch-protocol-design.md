@@ -1124,7 +1124,10 @@ written. `set_ospf_config(None)`, `set_bgp_config(None)`, `RoutedInterfaces.remo
 `GatewayRedundancy.remove_group` and `DhcpMode.DISABLED` take the object whole, settings no read
 reports included; a family whose documents show no removal form keeps its refusal on that
 ground. Where OSPF and BGP read one router ID, a write through either is sent and both reads
-agree. A routed port's administrative state is written by `RoutedInterfaces.set_interface` as
+agree. Of the rules of 2026-12-12 for an object that always exists, (c) and (d) are replaced
+(P1): `None` is judged on the record's fields alone, so nothing held outside the record refuses
+`set(None)`, and a setting shared beyond the managed object is written, the driver stating its
+reach. A routed port's administrative state is written by `RoutedInterfaces.set_interface` as
 well as by `SwitchPorts.set_port`, the driver stating the shared place. A write onto a route
 whose entry the read raises over raises the same no-acknowledgement error, where the delta of
 2026-12-13 says "refused per value".

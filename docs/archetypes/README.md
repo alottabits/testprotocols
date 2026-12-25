@@ -306,23 +306,26 @@ the rule binds" states); and "Own state" and "Kinds of state" (the own-state pro
 `docs/proposals/2026-12-18-own-state-per-object.md`, which also amends "No side effects", "Read and
 write reach", "Ambiguous object" and "Undo"); and "Refusal grounds" (the driver-rules proposal,
 `docs/proposals/2026-12-24-driver-rules.md`, which also rewords "Shared-object scope", "Read and
-write reach", "Matched by key", "Ambiguous object", "Undo", "No side effects", "Own state" and
-"Kinds of state", and adds "Terms", "Stated deviations" and "Which error" below). They rest on one
-principle: a write does what was asked on the named object, and is refused only where that cannot be
-done exactly, cannot be read back, or cannot be undone; a read is true, and leaves no object out.
-The five of 2026-12-07 bind the members added or changed from the release that adds the rules on; in
-a released member a miss is a note, and correcting it is a rung-5 change of the placement ladder
-(`docs/proposals/README.md`, question 12). The clauses the release adds on addresses, prefixes, host
-names, MAC addresses and the characters of text, on which read raises and on the removal by key (the
-address-family and blank clauses of the three statements below and the paragraphs that follow them,
-"Error text" included; under "Reads back", the standard spelling; under "Matched by key", a list
-with no stated key; under "Ambiguous object", which read raises and the removal by key) are not so
-limited: they bind every member, released ones included, from that release on. A member's docstring
-cites a rule by its name (`docs/archetypes/README.md`, "Per-value refusal") and states only what is
-particular to the member. The *plane* is the management interface the driver drives (a CLI, an API
-or a controller). The error names are the driver's own, its framework's or one it defines:
-`testprotocols` defines neither `NotSupportedError` nor the no-acknowledgement error (`GAPS.md`,
-2026-12-02).
+write reach", "Matched by key", "Ambiguous object", "Undo" and "No side effects", takes over the
+error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and "Which error"
+below). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
+write of a state with nothing held, an object stored as several items, the default of a missing
+statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
+first write). They rest on one principle: a write does what was asked on the named object, and is
+refused only where that cannot be done exactly, cannot be read back, or cannot be undone; a read is
+true, and leaves no object out. The five of 2026-12-07 bind the members added or changed from the
+release that adds the rules on; in a released member a miss is a note, and correcting it is a rung-5
+change of the placement ladder (`docs/proposals/README.md`, question 12). The clauses the release
+adds on addresses, prefixes, host names, MAC addresses and the characters of text, on which read
+raises and on the removal by key (the address-family and blank clauses of the three statements below
+and the paragraphs that follow them, "Error text" included; under "Reads back", the standard
+spelling; under "Matched by key", a list with no stated key; under "Ambiguous object", which read
+raises and the removal by key) are not so limited: they bind every member, released ones included,
+from that release on. A member's docstring cites a rule by its name (`docs/archetypes/README.md`,
+"Per-value refusal") and states only what is particular to the member. The *plane* is the management
+interface the driver drives (a CLI, an API or a controller). The error names are the driver's own,
+its framework's or one it defines: `testprotocols` defines neither `NotSupportedError` nor the
+no-acknowledgement error (`GAPS.md`, 2026-12-02).
 
 **Terms.** A *function* is one read or write of a capability; older text, and
 rule text below that was not reworded, says *member*. An *object* is the thing
@@ -637,10 +640,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   list is sent and removes it. An entry that belongs to another function of the
   same device list is not part of this list and is left as held. So is an entry the
   member's docstring leaves out by design, because it is not the caller's
-  configuration (an NTP server learnt from DHCP) or because the record cannot name
-  where it applies (a server of another routing instance); the driver's docstring
-  says so. A reported entry that holds an unreported part goes whole when the list
-  leaves it out.
+  configuration (an NTP server learnt from DHCP), because the record cannot name
+  where it applies (a server of another routing instance), or because reporting it
+  would be false (a syslog destination no role selects a message for, since an
+  empty role list means every message); the driver's docstring says so. A reported
+  entry that holds an unreported part goes whole when the list leaves it out.
 
   **Whom the rule binds.** It binds the members the release that adds it adds
   and the members not yet released. A released member is brought under it by
@@ -654,7 +658,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   `docs/proposals/2026-12-05-unambiguous-members.md`. *Added 2026-12-11*:
   "Undo", "Secrets" and "No side effects" bind every write member of every
   capability `ManagedRouterDevice` composes, released ones included (the
-  maintainer's decision of 2026-12-11). *Changed 2026-12-23*: the refusal of a
+  maintainer's decision of 2026-12-11). *Changed 2026-12-24*: the refusal of a
   removal while the object holds settings its record does not report, which P1
   of `docs/proposals/2026-12-11-reversible-writes.md` stated for the removals
   that proposal adds or changes, is withdrawn for every removal ("Undo", on
@@ -702,29 +706,31 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
 - **Matched by key.** In a list write, requested entries are paired with held
   ones by the record's key fields (proposal question 12, "Identity"), never by
   position or by a name that is not part of the key. Where the device holds
-  two entries of one key, the read reports both. A write whose list leaves
-  that key out is sent and removes both, the empty list included. A write
-  whose list keeps the key is refused per value (`NotSupportedError`), naming
-  the entries, and nothing is sent, since the driver cannot tell which of the
-  two to keep; writing the list without that key first is the way out. It
-  follows that writing back exactly what was read stays refused while a
-  duplicate is held. An object the function's read does not report, because
-  the function's docstring puts it outside what the function owns ("Read and
-  write reach"), still counts for placement: where the position of a requested
-  entry relative to it is not determined by the request, the write is refused
-  per value, naming the object. What must be clear is the target of each
-  entry. Where the contract states the key (in the record or in the function's
-  docstring), a request holding two entries of one key is a caller error,
-  naming the key, and nothing is sent: the request is wrong on every family.
-  Until the contract review brings every function under this, a function whose
-  docstring states another class for a repeated key keeps that class. Where
-  the contract states no key and the device keys the entries by a field of its
-  own, the driver pairs by that family's key, an address compared by value,
-  and two entries that collide under it are refused per value, naming them
-  ("Which error"); such a list is a gap for the contract to close by stating
-  the key. Where the contract states no key and the device can hold the same
-  value twice (a list whose order is its meaning), the request is sent as
-  given.
+  two entries of one key, the read reports both, save where the function's
+  docstring says that the read raises over them (the server lists of
+  `NtpConfig` and `SyslogConfig`, `StaticRoutes.list_static_routes`). A write
+  whose list leaves that key out is sent and removes both, the empty list
+  included. A write whose list keeps the key is refused per value
+  (`NotSupportedError`), naming the entries, and nothing is sent, since the
+  driver cannot tell which of the two to keep; writing the list without that
+  key first is the way out. It follows that writing back exactly what was read
+  stays refused while a duplicate is held. An object the function's read does
+  not report, because the function's docstring puts it outside what the
+  function owns ("Read and write reach"), still counts for placement: where
+  the position of a requested entry relative to it is not determined by the
+  request, the write is refused per value, naming the object. What must be
+  clear is the target of each entry. Where the contract states the key (in the
+  record or in the function's docstring), a request holding two entries of one
+  key is a caller error, naming the key, and nothing is sent: the request is
+  wrong on every family. Until the contract review brings every function under
+  this, a function whose docstring states another class for a repeated key
+  keeps that class. Where the contract states no key and the device keys the
+  entries by a field of its own, the driver pairs by that family's key, an
+  address compared by value, and two entries that collide under it are refused
+  per value, naming them ("Which error"); such a list is a gap for the
+  contract to close by stating the key. Where the contract states no key and
+  the device can hold the same value twice (a list whose order is its
+  meaning), the request is sent as given.
 - **Ambiguous object.** One object the record cannot state fails a read only where
   nothing true can be reported for it. An object's own state is not the ambiguous
   part where its record has a field for it. Where the record can say "not known"
@@ -887,20 +893,23 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   object takes effect depends on other settings of the device, which differ per family; the
   contract states an object's own state and nothing about its effect. A family that cannot hold a
   state reads the value every object has there and refuses a write of another per value
-  (`NotSupportedError`) before anything is sent. A write of a state never creates the object: a
-  switch-off with nothing held sends nothing, and a switch-on with nothing held is refused per
-  value, since it would not read back. Where a family stores one object as several items, each
-  with a switch of its own, the object is off when all are off and on when all are on; while they
-  differ the read raises naming them, and a write of the state sets every one. Where an entry
-  holds no statement of its own for a field, the field reports the default the device applies;
-  where that default is a setting of the function's own object, the driver reads it for that
-  purpose. Where a family keeps a statement in its configuration without applying it, an object
-  so held reads as its own state off, and a setting so held inside an object reads as not set:
-  the device itself treats a statement kept and not applied as absent from its active
-  configuration. An entry inside an object that the record holds as a plain value, because fewer
-  than two reviewed families document its switch, is one the record cannot state while it is held
-  switched off: the read raises naming it ("Ambiguous object"), and a write that would change it
-  raises the same error ("Which error").
+  (`NotSupportedError`) before anything is sent. A write of a state alone never creates the
+  object. Where the function names the object by its key, an object the device does not hold is a
+  `KeyError` ("Which error"). Where it names none, a switch-off with nothing held sends nothing,
+  and a switch-on with nothing held is refused per value, since it would not read back. A write
+  of a whole record is no such write: it creates the object in the state the record gives
+  (`Bgp.set_bgp_config` with `enabled=False` creates the process switched off). Where a family
+  stores one object as several items, each with a switch of its own, the object is off when all
+  are off and on when all are on; while they differ the read raises naming them, and a write of
+  the state sets every one. Where an entry holds no statement of its own for a field, the field
+  reports the default the device applies; where that default is a setting of the function's own
+  object, the driver reads it for that purpose. Where a family keeps a statement in its
+  configuration without applying it, an object so held reads as its own state off, and a setting
+  so held inside an object reads as not set: the device itself treats a statement kept and not
+  applied as absent from its active configuration. An entry inside an object that the record
+  holds as a plain value, because fewer than two reviewed families document its switch, is one
+  the record cannot state while it is held switched off: the read raises naming it ("Ambiguous
+  object"), and a write that would change it raises the same error ("Which error").
 - **Kinds of state.** An administrative state is a setting someone configured: the device holds it
   until it is changed, and a member writes it. An operational state is what the device finds: it
   changes by itself, and no member writes it. A field, and an enum, holds one kind. Where a family

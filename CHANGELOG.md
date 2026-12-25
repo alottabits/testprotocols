@@ -524,10 +524,10 @@ their tags and PR history.
   not hold; new shape: "Create the object, or update in place the parameters the record
   holds"; every other parameter keeps its value; a family that can only recreate carries the
   other values across or refuses. The signatures are unchanged. Migration: a driver updates in
-  place, carries unreported values across or refuses per value, leaves unreported objects
-  alone, and manages objects whoever created them; it states in a `lossy:` line which
-  unreported parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+  place, carries unreported values across or refuses per value, and manages objects whoever
+  created them; it states in a `lossy:` line which settings it knows it does not report.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #133.
 - **protocol members** `testprotocols.port_security:PortSecurity.set_access_policy`,
   `testprotocols.storm_control:StormControl.set_config`,
   `testprotocols.spanning_tree:SpanningTree.set_port_config` — brought under "Read and write
@@ -538,9 +538,9 @@ their tags and PR history.
   family that can only recreate carries the other values across or refuses. Breaking for a
   driver that resets the parameters the record does not hold. The signatures are unchanged.
   Migration: a driver updates in place, carries unreported values across or refuses per value,
-  leaves unreported objects alone, and manages objects whoever created them; it states in a
-  `lossy:` line which unreported parameters it treats as neutral.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+  and manages objects whoever created them; it states in a `lossy:` line which settings it
+  knows it does not report. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #133.
 - **protocol members** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — brought under "Read and
@@ -600,10 +600,11 @@ their tags and PR history.
   device holds, whoever created them. Breaking for a driver that lists or removes only its own
   routes. The signatures and fields are unchanged by this change; the record and the removal
   change in this release with one record per next hop (their own rows). Migration: a driver
-  updates in place, carries unreported values across or refuses per value, leaves unreported
-  objects alone, and manages objects whoever created them.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
-  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+  updates in place, carries unreported values across or refuses per value, and manages objects
+  whoever created them; it states in a `lossy:` line which settings it knows it does not
+  report. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-11-reversible-writes.md` P2,
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #133.
 - **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
   narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
   applies, because the device printed a word the driver's mapping does not hold, or a word for
@@ -844,18 +845,17 @@ their tags and PR history.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
-  is unique on the device, a device that holds the id on two parent interfaces is refused per
-  value by every write that keeps or changes one VLAN selected by it (`set_vlan`;
-  `NotSupportedError`, naming the interfaces; "Nothing picked"), `delete_vlan` is sent and
-  removes every VLAN held under the id, so one call can remove several device objects, and
-  `get_vlan` and `list_vlans` fail with the no-acknowledgement error, naming the id and the
-  interfaces ("Ambiguous object"); an SLA
-  policy's `name` is the key, one policy per name, `configure_sla_policy` creating the policy
-  or updating it in place and `remove_sla_policy` raising `KeyError` where none answers. Old
-  shape of `delete_vlan`: the removal of "the LAN VLAN identified by *vlan_id*", the case of an
-  id on two parent interfaces unstated. The signatures are unchanged. Migration: apply the
-  refusals, and remove every VLAN held under the id in `delete_vlan`.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+  is unique on the device, where a device holds the id on two parent interfaces, `get_vlan` and
+  `list_vlans` fail with the no-acknowledgement error, naming the id and the interfaces
+  ("Ambiguous object"), `set_vlan` of that id raises the same error, nothing sent, and
+  `delete_vlan` is sent and removes every VLAN held under the id, so one call can remove several
+  device objects; an SLA policy's `name` is the key, one policy per name, `configure_sla_policy`
+  creating the policy or updating it in place and `remove_sla_policy` raising `KeyError` where
+  none answers. Old shape of `delete_vlan`: the removal of "the LAN VLAN identified by
+  *vlan_id*", the case of an id on two parent interfaces unstated. The signatures are unchanged.
+  Migration: raise the error in the reads and in `set_vlan`, and remove every VLAN held under the
+  id in `delete_vlan`. Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #122, #133.
 - **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
   `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
   release, each takes the whole record its `add_` member takes (`BridgeMember`,
@@ -901,12 +901,13 @@ their tags and PR history.
   `read_url_rules`, `get_url_rules` — the period behaviour, effective at once: the released URL
   members act on the `ALLOW` and `BLOCK` patterns only and leave other actions alone;
   `set_url_rules` writes allowed patterns before blocked ones on an ordered family, writes them
-  as the exemption narrowed to the category filter on the family whose allow entry defers to
-  it, and on a family where the strictest action applies refuses per value (naming the two
-  patterns) a request whose blocked pattern can match a URL an allowed pattern matches, or that
-  the driver cannot show disjoint; `read_url_rules` and `get_url_rules` refuse where one text is
-  held with two matches. Migration: apply the period behaviour in the three members.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+  as the exemption narrowed to the category filter on the family whose allow entry defers to it,
+  and on a family where the strictest action applies refuses per value (naming the two patterns)
+  a request whose blocked pattern can match a URL an allowed pattern matches, or that the driver
+  cannot show disjoint; `read_url_rules` and `get_url_rules` raise the no-acknowledgement error
+  where one text is held with two matches, as `set_url_rules` of a non-empty list does.
+  Migration: apply the period behaviour in the three members. Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
   `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
   sit in the firewall list, the driver leaves out the marked URL rules and adds the refusals.
@@ -1099,20 +1100,21 @@ their tags and PR history.
   removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
   device holding two reads). An entry the record cannot state still raises naming it: a discard
   or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
-  an entry of which a reported field would be false (a second ranking beside the distance, or a
-  health check the record cannot name), the error naming the entry and the setting, a write of
-  its key raising the same error; any other setting the record has no field for is no obstacle:
-  the entry is reported and the driver's docstring names the setting; a route with several next
-  hops, or with an interface as its next hop, is stated as one record per next hop where the
-  family's pages show the form; a distance or interface next hop that no output the read fetches
-  carries makes the read raise naming the entry and the field, never `None` for a value not
-  read; a route the device installs itself, with no configured entry behind it, is not listed;
-  on a family whose entry holds a preference per route and one per next hop, a held per-route
-  preference makes the read raise naming the route, and a write onto that route raises the same
-  error. Migration: raise for two entries of one key and for an entry the record cannot state,
-  and report every other entry. design `docs/architecture/static-routes-protocol-design.md`
-  (2026-12-09 and 2026-12-25 deltas); Proposal `docs/proposals/2026-12-11-reversible-writes.md`
-  P2, `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #133.
+  an entry of which a reported field would be false (a second ranking beside the distance, a
+  health check the record cannot name, or a second tag or one with a type qualifier), the error
+  naming the entry and the setting, a write of its key raising the same error; any other setting
+  the record has no field for is no obstacle: the entry is reported and the driver's docstring
+  names the setting; a route with several next hops, or with an interface as its next hop, is
+  stated as one record per next hop where the family's pages show the form; a distance or
+  interface next hop that no output the read fetches carries makes the read raise naming the
+  entry and the field, never `None` for a value not read; a route the device installs itself,
+  with no configured entry behind it, is not listed; on a family whose entry holds a preference
+  per route and one per next hop, a held per-route preference makes the read raise naming the
+  route, and a write onto that route raises the same error. Migration: raise for two entries of
+  one key and for an entry the record cannot state, and report every other entry. design
+  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-25 deltas);
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #133.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
@@ -1182,15 +1184,15 @@ their tags and PR history.
   returns the name of the list that slot holds, whoever bound it, `None` where it holds none; the
   write makes that slot hold the list named, or none, leaves every other slot untouched, and sends
   nothing for the found name written back. Where the slot holds more than one list, the read raises
-  naming them and `set_bound_list` refuses to bind a name to the slot, while `None` unbinds it,
-  which is the way out. On a family whose file-transfer service over SSH has a filter slot of its
-  own, the SSH binding names the SSH slot alone, and a list bound to the file-transfer slot is not
-  reported (`GAPS.md`, 2026-12-15). Migration: implement them, or stub each as `raise
-  NotSupportedError("<what the family lacks>")` where the filter is a block of rules or policies of
-  the binding's own. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13 (reshaped by the
-  two notes of 2026-12-15 to item P13: the pair names its slot, and any one service of a shared
-  management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124, #133;
-  *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
+  naming them and `set_bound_list` of a name raises the same error, nothing sent, while `None`
+  unbinds the slot, which is the way out. On a family whose file-transfer service over SSH has a
+  filter slot of its own, the SSH binding names the SSH slot alone, and a list bound to the
+  file-transfer slot is not reported (`GAPS.md`, 2026-12-15). Migration: implement them, or stub
+  each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules
+  or policies of the binding's own. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13
+  (reshaped by the two notes of 2026-12-15 to item P13: the pair names its slot, and any one service
+  of a shared management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124,
+  #133; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
   `set_bound_list(binding, direction, list_name)`, the pair without *family*.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
@@ -1392,21 +1394,20 @@ their tags and PR history.
   `list_forwarding` holds none and the device's default for traffic between zones with no policy
   applies; on a family that holds a pair as one object for both directions, refused per value
   naming the other direction while it holds an action its absence does not give, and otherwise
-  both directions leave the read);
-  `get_zone_firewall_enabled() -> bool | None` reads the device-wide zone firewall switch (its
-  state where the family holds the switch; `None`, the write refusing, where the family's cited
-  pages establish that it has no such switch; where the cited pages neither show the switch nor
-  establish its absence, both members raise `NotSupportedError`; on a family whose switch is an
-  activation of a named profile per address family it raises naming the profiles where they
-  differ or more than one held profile holds the zone pairs);
+  both directions leave the read); `get_zone_firewall_enabled() -> bool | None` reads the
+  device-wide zone firewall switch (its state where the family holds the switch; `None`, the
+  write refusing, where the family's cited pages establish that it has no such switch; where the
+  cited pages neither show the switch nor establish its absence, both members raise
+  `NotSupportedError`; on a family whose switch is an activation of a named profile per address
+  family it raises naming the profiles where they differ or more than one held profile holds the
+  zone pairs, and so does a write of `True` in the second case);
   `set_zone_firewall_enabled(enabled: bool) -> None` writes it. Migration: implement them, or
   stub `remove_forwarding` as `raise NotSupportedError("zone pair removal")`, the read as
   returning `None` and the write as `raise NotSupportedError("zone firewall switch")` where the
-  family's cited pages establish that it has no switch, and both members as
-  `raise NotSupportedError("zone firewall switch")` where they neither show the switch nor
-  establish its absence. A released
-  driver without them no longer passes `isinstance`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+  family's cited pages establish that it has no switch, and both members as `raise
+  NotSupportedError("zone firewall switch")` where they neither show the switch nor establish
+  its absence. A released driver without them no longer passes `isinstance`. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
   `set_forwarding` no longer switch the zone firewall on, and none is refused over it: the
@@ -1489,15 +1490,16 @@ their tags and PR history.
   a family that cannot hold a switched-off process refuses it per value (`NotSupportedError`),
   naming the removal; on a family whose only BGP off state carries AS 0, `enabled=False` is accepted
   only with AS 0 and refused per value with any other AS. A setting the family's documentation says
-  is shared beyond the managed object is read and never written (a write whose value differs from
-  the held one is refused per value naming the effect); a write equal to the held state sends
-  nothing, also where the family refuses its value per value. `OspfConfig.router_id` is the
-  configured router ID only, the OSPF context's own, `""` where none is configured: a driver no
-  longer reports the ID the device chose in it, nor (on a family whose OSPF instance falls back to a
-  device-wide router ID) the device-wide one. Migration: return `None` for no process, remove it on
-  `None`, refuse `enabled=False` where no switched-off process can be held, report the configured
-  OSPF router ID only. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P2; PRs #124, #133.
+  is shared beyond the managed object is written like any other field, the driver's docstring
+  stating its reach, and `None` leaves it; a write equal to the held state sends nothing, also where
+  the family refuses its value per value. `OspfConfig.router_id` is the configured router ID only,
+  the OSPF context's own, `""` where none is configured: a driver no longer reports the ID the
+  device chose in it, nor (on a family whose OSPF instance falls back to a device-wide router ID)
+  the device-wide one. Migration: return `None` for no process, remove it on `None`, refuse
+  `enabled=False` where no switched-off process can be held, write a shared setting and state its
+  reach, report the configured OSPF router ID only. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7, `docs/proposals/2026-12-24-driver-rules.md`
+  P1, P2; PRs #124, #133.
 - **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
   `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
   `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
@@ -1746,12 +1748,12 @@ their tags and PR history.
   `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `testprotocols.switch_qos:SwitchQos.set_rules`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
-  `testprotocols.content_filtering:ContentFiltering.set_url_patterns` and `set_url_rules`; for
-  the entries the read raises over and those left as held, also
-  `testprotocols.l3_firewall:L3Firewall`, `testprotocols.l7_firewall:L7Firewall`,
-  `testprotocols.ntp_config:NtpConfig.set_ntp_servers` and
-  `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (on the two server lists two
-  held entries of one key still make the read raise, and the empty list is sent). Proposal
+  `testprotocols.content_filtering:ContentFiltering.set_url_patterns`; for the entries the
+  read raises over and those left as held, also `ContentFiltering.set_blocked_categories` and
+  `set_url_rules`, `testprotocols.l3_firewall:L3Firewall`,
+  `testprotocols.l7_firewall:L7Firewall`, `testprotocols.ntp_config:NtpConfig.set_ntp_servers`
+  and `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (on the two server lists
+  two held entries of one key still make the read raise, and the empty list is sent). Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P3; PR #133.
 - **behaviour** a read reports every object it can report truthfully — a setting the record
   has no field for is no obstacle: the object is reported, and the driver's docstring names
@@ -1760,14 +1762,14 @@ their tags and PR history.
   or where two objects differ only in something unreported. No signature changes. Migration,
   per capability: report the entries that were left out and drop the raise over the rest of
   the read: `testprotocols.static_routes:StaticRoutes.list_static_routes` (the raise stays for
-  a second ranking and a health check the record cannot name);
-  `testprotocols.traffic_shaping:TrafficShaping.get_shaping_rules`, and its rate limits, which
-  a burst size no longer makes unreadable;
+  a second ranking, a health check the record cannot name, and a second tag or one with a type
+  qualifier); `testprotocols.traffic_shaping:TrafficShaping.get_shaping_rules`, and its rate
+  limits, which a burst size no longer makes unreadable;
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`;
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (every
   rule read); `testprotocols.nat_rules:NatRules` (every list read);
   `testprotocols.switch_qos:SwitchQos.get_rules`;
-  `testprotocols.packet_filter:PacketFilter.list_rules`;
+  `testprotocols.packet_filter:PacketFilter.list_rules` and `get_rule`;
   `testprotocols.syslog_config:SyslogConfig.get_syslog_servers` (a destination no role selects
   a message for stays left out);
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns` (raises naming the
@@ -1776,11 +1778,11 @@ their tags and PR history.
   categories is blocked). On a write, a rule equal to a held one keeps that rule and its
   conditions, and a rule that names a condition no held rule carries is refused per value.
   Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #133.
-- **behaviour** a setting two functions reach is sent by both — neither function is refused
-  over the other; both reads agree afterwards, and the driver's docstring states the shared
-  place. No signature changes. Migration, per capability: drop the refusal and state the
-  shared place: a router ID that BGP and OSPF read as one setting
-  (`testprotocols.bgp:Bgp.set_configured_bgp_router_id`,
+- **behaviour** a setting two functions reach is sent by both, and a setting shared beyond the
+  managed object is written — neither function is refused over the other; both reads agree
+  afterwards, and the driver's docstring states the shared place. No signature changes.
+  Migration, per capability: drop the refusal and state the shared place: a router ID that BGP
+  and OSPF read as one setting (`testprotocols.bgp:Bgp.set_configured_bgp_router_id`,
   `testprotocols.ospf:Ospf.set_ospf_config`); an overlay advertisement whose list is
   `BgpConfig.advertised_networks`
   (`testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`, `Bgp.set_bgp_config`); the
@@ -1795,8 +1797,10 @@ their tags and PR history.
   (`testprotocols.firewall_zones:FirewallZones.set_zone_defaults`,
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation`); a
   static-route field the family holds per route
-  (`testprotocols.static_routes:StaticRoutes.add_static_route`). A flag that would not read
-  back stays refused. Proposal `docs/proposals/2026-12-24-driver-rules.md` P5; PR #133.
+  (`testprotocols.static_routes:StaticRoutes.add_static_route`). `set_bgp_config` and
+  `set_ospf_config` write a setting whose reach goes beyond the managed object, where they
+  refused it. A flag that would not read back stays refused. Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #133.
 - **behaviour** which error — a write that would keep or change an object its read raises over
   raises the same no-acknowledgement error; where a held entry cannot be read and may be the
   one named, the call raises that error and never `KeyError`. No signature changes. Migration,
@@ -1807,7 +1811,16 @@ their tags and PR history.
   exit cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a
   probe with a start time or a trigger,
   `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the
-  read raises over. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7; PR #133.
+  read raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on
+  two parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name
+  over a slot that holds several lists or a line the read cannot state,
+  `ContentFiltering.read_url_rules`, `get_url_rules` and `set_url_rules` where one text is
+  held with two matches, `ContentFiltering.get_url_patterns` and `set_url_patterns` where a
+  list the member does not own is evaluated before or among its patterns, the URL and firewall
+  rule members where two rules hold one marked name,
+  `testprotocols.firewall_zones:FirewallZones.set_zone_firewall_enabled(True)` where several
+  held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7;
+  PR #133.
 
 #### Added
 
@@ -3385,9 +3398,10 @@ their tags and PR history.
   filter on the family whose allow entry defers to it, and on the custom-category family, where
   the strictest action applies, is refused per value (naming the two patterns) where a blocked
   pattern can match a URL an allowed pattern matches or the driver cannot show they are
-  disjoint; `read_url_rules` and `get_url_rules` refuse where one text is held with two
-  matches. Migration: move to the URL pattern pair.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+  disjoint; `read_url_rules` and `get_url_rules` raise the no-acknowledgement error where one
+  text is held with two matches, as `set_url_rules` of a non-empty list does. Migration: move
+  to the URL pattern pair. Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md`
+  P10; PR #122.
 - **member** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`, `set_outbound_rules`,
   `testprotocols.l7_firewall:L7Firewall.get_rules`, `set_rules` — on a family whose URL rules
   sit in the firewall list, a rule carrying the URL members' mark is neither reported nor
@@ -4393,9 +4407,10 @@ their tags and PR history.
 - **behaviour** removals, shared settings and errors — a test that relied on a removal being
   refused (a VLAN a port still names, a probe a route follows) finds the object gone and reads
   what the device did with the rest; a write that reaches a setting another function also
-  reports changes both reads; a test that expects `NotSupportedError` from
-  `list_static_routes`' refused keys, `get_url_patterns` or `set_vpn_exclusions` over
-  something the record cannot state expects the no-acknowledgement error. Proposal
+  reports changes both reads; a test that expects `NotSupportedError` over something the
+  device holds and the record cannot state expects the no-acknowledgement error
+  (`add_static_route` of a key `list_static_routes` raises over, `get_url_patterns`,
+  `set_vpn_exclusions`, `set_vlan` of an id held on two parent interfaces). Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P5, P7; PR #133.
 
 ### testoperations
