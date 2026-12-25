@@ -289,7 +289,9 @@ def find_matching_deny(
     *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
     ``ValueError``) and is compared exactly: a ``REJECT`` rule is not found for ``DENY``, nor
     the reverse. A rule whose ``enabled`` is ``False`` is not a match: it is held and matches
-    nothing. Omitted, it is ``DENY``, which finds the released rule, and the call warns
+    nothing. A rule whose ``unreported_matches`` is not empty is skipped too: it matches on a
+    further condition, so it blocks part of the traffic only and does not confirm the block.
+    *action* omitted, it is ``DENY``, which finds the released rule, and the call warns
     (``DeprecationWarning``, at the caller), since *action* becomes required at the end of the
     period.
 
@@ -300,6 +302,7 @@ def find_matching_deny(
     for rule in rules:
         if (
             rule.enabled
+            and not rule.unreported_matches
             and rule.action == blocking
             and rule.protocol == protocol
             and rule.src_cidr == src_cidr

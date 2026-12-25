@@ -40,9 +40,9 @@ from testprotocols.models.sdwan_appliance import (
 class TrafficShaping(Protocol):
     """Abstract contract for an appliance's bandwidth / QoS shaping.
 
-    Where the device holds a rate limit with a burst size other than its documented default, the
-    read that reports it raises naming it: no record states a burst size (an optional burst field
-    is a later candidate, ``GAPS.md``, 2026-12-14).
+    A burst size held with a rate limit does not make the limit unreadable: the read reports the
+    rate, which is true without it, and the driver's docstring states that the burst size is not
+    reported (an optional burst field is a later candidate, ``GAPS.md``, 2026-12-14).
     """
 
     def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
@@ -203,8 +203,10 @@ class TrafficShaping(Protocol):
     def set_shaping_rules(self, rules: list[ShapingRule]) -> None:
         """Replace the ordered shaping-rule list with *rules*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         Each rule's traffic class is its *match* when filled, else its released
@@ -218,11 +220,10 @@ class TrafficShaping(Protocol):
         The policy or filter the driver binds to the uplink belongs to the shaping rules and the
         limit together (``set_uplink_bandwidth``): after ``set_shaping_rules([])`` it is removed
         when neither holds anything that needs it, that is, while no limit is held, and while a
-        limit still needs it, it stays, as the driver's docstring states.
-        ``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the
-        setting, while what it would remove holds a setting no read reports or state the read
-        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
-        device can hold such text all the same").
+        limit still needs it, it stays, as the driver's docstring states. ``set_shaping_rules([])``
+        is sent whatever the rules hold: the removal takes each rule whole, settings no read reports
+        included. It is refused only where the family cannot remove the rules, or where the result
+        would not read back.
 
         Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
@@ -232,11 +233,13 @@ class TrafficShaping(Protocol):
         refuses a second entry of one name), a request holding two entries of one name is refused
         per value (``NotSupportedError``, naming the name), nothing sent.
 
-        Where the device holds two entries of one key, the read reports both, and every write of the
-        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
-        list cannot be written through this member until the device holds one entry per key. A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the key), before any write. This is not a caller error: a device can hold it.
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found shaping-rule list where the family commits atomically, otherwise the
@@ -247,8 +250,9 @@ class TrafficShaping(Protocol):
     def get_shaping_rules(self) -> list[ShapingRule]:
         """Return the shaping rules in evaluation order.
 
-        Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched
-        off is returned in its place.
+        Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched off
+        is returned in its place. Every rule is reported; a match condition the record has no field
+        for is named in the rule's ``unreported_matches``.
         """
         ...
 

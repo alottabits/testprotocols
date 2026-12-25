@@ -78,20 +78,21 @@ class SiteToSiteVpn(Protocol):
     def set_vpn_config(self, config: SiteToSiteVpnConfig | None) -> None:
         """Write the appliance's overlay participation *config*.
 
-        The config is complete — role, hubs (a spoke's in priority order; a hub's entries for
-        other hubs where the family holds them and its hub-role write form is cited),
-        and subnet advertisement. The reported fields are written; an object in the record
-        is created or updated in place, one absent is removed only if the read reports it;
-        unreported parameters keep their values (``docs/archetypes/README.md``, "Read and
-        write reach"). The participation's own administrative state is ``config.enabled``; on a
-        family that switches the overlay off on its tunnel interface it is that interface's
-        setting, which ``RoutedInterfaces.set_interface`` does not write. ``None`` removes the
-        overlay participation (``get_vpn_config``, the current form): the role, the hub entries,
-        and what a write of this member put inside the participation. A removed entry goes whole,
-        the settings no read reports included; a setting outside those entries stays as held.
-        Writing back ``None`` where none is held sends nothing. A family on which a device always
-        holds a role refuses it per value. The sentence that removes an absent reported object
-        holds for ``hubs``; the subnets follow the paragraphs below.
+        The config is complete — role, hubs (a spoke's in priority order; a hub's entries for other
+        hubs where the family holds them and its hub-role write form is cited), and subnet
+        advertisement. The reported fields are written; an object in the record is created or
+        updated in place, one absent is removed only if the read reports it; unreported parameters
+        keep their values (``docs/archetypes/README.md``, "Read and write reach"). The
+        participation's own administrative state is ``config.enabled``; on a family that switches
+        the overlay off on its tunnel interface it is that interface's setting, which
+        ``RoutedInterfaces.set_interface`` writes too: both reads report it, and the driver's
+        docstring states the shared place. ``None`` removes the overlay participation
+        (``get_vpn_config``, the current form): the role, the hub entries, and what a write of this
+        member put inside the participation. A removed entry goes whole, the settings no read
+        reports included; a setting outside those entries stays as held. Writing back ``None`` where
+        none is held sends nothing. A family on which a device always holds a role refuses it per
+        value. The sentence that removes an absent reported object holds for ``hubs``; the subnets
+        follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
         whether it is advertised. The read reports every such subnet, advertised or not. The
@@ -128,16 +129,14 @@ class SiteToSiteVpn(Protocol):
         (``docs/archetypes/README.md``): each refusal is where the flag would not read back, and
         the unreported entries count for the added entry's position.
 
-        Where the object the overlay's advertisement reads is also written by
-        ``Bgp.set_bgp_config`` (``BgpConfig.advertised_networks``), the two members share one
-        device list (proposal question 12, "One device list"). ``set_bgp_config`` owns that
-        object, since its record states the whole list: ``set_vpn_config`` refuses per value a
-        flag change that would change what ``get_bgp_config`` reports (``NotSupportedError``,
-        naming the object and ``Bgp.set_bgp_config``), and its read still reports the flags.
-        Each router driver states, with its source, whether its family's overlay advertisement
-        and BGP networks are one object; until it has, its ``set_vpn_config`` refuses per value
-        every flag change on a family that advertises from a prefix list and composes ``Bgp``.
-        A family that advertises local subnets in neither form refuses the subnet part.
+        Where the object the overlay's advertisement reads is also written by ``Bgp.set_bgp_config``
+        (``BgpConfig.advertised_networks``), the two members share one device list (proposal
+        question 12, "One device list"). Both are sent: a flag change also changes what
+        ``get_bgp_config`` reports, and the driver's docstring states the shared place
+        (``docs/archetypes/README.md``, "Shared-object scope"). Each router driver states, with its
+        source, whether its family's overlay advertisement and BGP networks are one object. A flag
+        that would not read back stays refused, as above. A family that advertises local subnets in
+        neither form refuses the subnet part.
 
         Reading the configuration back (``get_vpn_config``) reports the hubs the device holds
         entries for, under any role. A write carrying hubs is accepted under ``VpnRole.SPOKE``,
@@ -324,19 +323,22 @@ class SiteToSiteVpn(Protocol):
         "Shared-object scope" (``docs/archetypes/README.md``) gives the unit, and the read
         reports the form the device holds.
 
-        *The key.* An exclusion is identified by its match, and its exit is not part of the
-        key. Two matches are the same where they agree on ``protocol``, on ``src_cidr`` and
-        ``dst_cidr`` (each by value, whatever its spelling, as "Reads back" states; ``"any"`` and
-        ``None`` being one value, "any address", during the fields' announced narrowing) and on
-        the ports as
-        ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them
-        (the typed form when filled, else the text parsed, so ``"any"`` and ``()`` are one
-        value) (``docs/archetypes/README.md``, "Matched by key"). Two held exclusions of one
-        match are both reported, and every write of the list is refused per value naming them,
-        ``set(get())`` included; a request holding two entries of one match is refused per
-        value (``NotSupportedError``, naming the match), whatever their exits. A write whose
-        entry would replace an exclusion whose exit the record does not state is refused per
-        value, naming it, since the request cannot state what it removes.
+        *The key.* An exclusion is identified by its match, and its exit is not part of the key. Two
+        matches are the same where they agree on ``protocol``, on ``src_cidr`` and ``dst_cidr``
+        (each by value, whatever its spelling, as "Reads back" states; ``"any"`` and ``None`` being
+        one value, "any address", during the fields' announced narrowing) and on the ports as
+        ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them (the
+        typed form when filled, else the text parsed, so ``"any"`` and ``()`` are one value)
+        (``docs/archetypes/README.md``, "Matched by key"). Where the device holds two exclusions of
+        one match, the read reports both. A write whose list leaves that match out is sent and
+        removes both, the empty list included. A write whose list keeps it is refused per value
+        (``NotSupportedError``), naming the entries, and nothing is sent, since the driver cannot
+        tell which of the two to keep; writing the list without that match first is the way out. A
+        request holding two entries of one match is refused per value (``NotSupportedError``, naming
+        the match), whatever their exits. Where an exclusion is held whose exit cannot be stated
+        (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error, naming
+        it, and nothing is sent; the empty list is sent and removes it
+        (``docs/archetypes/README.md``, "Which error").
 
         *A released call during the period.* A ``FlowMatch`` entry states no exit. By "Reads
         back" and "Read and write reach" (``docs/archetypes/README.md``), an entry whose match

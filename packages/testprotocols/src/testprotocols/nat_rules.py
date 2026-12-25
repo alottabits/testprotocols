@@ -46,15 +46,18 @@ class NatRules(Protocol):
     way; the NAT interface marks and the per-uplink 1:1 switch, each a setting of its own; and the
     read of the translations the device holds.
 
-    Each list reports every entry the device holds, with its own state (``enabled``); an entry
-    held off is never left out. The state is not part of an entry's key.
+    Each list reports every entry the device holds, with its own state (``enabled``); an entry held
+    off is never left out. The state is not part of an entry's key. A match condition the record has
+    no field for is named in the entry's ``unreported_matches``.
     """
 
     def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
         """Replace the 1:1 NAT mapping list with *rules*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the list back (``get_one_to_one_rules``) reports the mappings in no particular
@@ -69,11 +72,13 @@ class NatRules(Protocol):
         entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
         sent.
 
-        Where the device holds two entries of one key, the read reports both, and every write of the
-        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
-        list cannot be written through this member until the device holds one entry per key. A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the key), before any write. This is not a caller error: a device can hold it.
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -95,8 +100,10 @@ class NatRules(Protocol):
     def set_one_to_many_rules(self, rules: list[OneToManyNatRule]) -> None:
         """Replace the 1:Many (PAT) mapping list with *rules*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the list back (``get_one_to_many_rules``) reports the mappings, and each mapping's
@@ -112,11 +119,13 @@ class NatRules(Protocol):
         entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
         sent.
 
-        Where the device holds two entries of one key, the read reports both, and every write of the
-        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
-        list cannot be written through this member until the device holds one entry per key. A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the key), before any write. This is not a caller error: a device can hold it.
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -135,8 +144,10 @@ class NatRules(Protocol):
     def set_port_forwarding_rules(self, rules: list[PortForwardRule]) -> None:
         """Replace the port-forwarding rule list with *rules*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the list back (``get_port_forwarding_rules``) reports the rules in no particular
@@ -151,11 +162,13 @@ class NatRules(Protocol):
         entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
         sent.
 
-        Where the device holds two entries of one key, the read reports both, and every write of the
-        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
-        list cannot be written through this member until the device holds one entry per key. A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the key), before any write. This is not a caller error: a device can hold it.
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -189,10 +202,9 @@ class NatRules(Protocol):
         ``None`` ``translated_address`` where it cannot use the uplink's own address. A family with
         no source NAT on its plane refuses both members, this one and ``get_outbound_rules``.
 
-        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
-        outbound translation, by either pair (``set_outbound_rules`` or
-        ``set_uplink_translation``), ``FirewallZones.set_zone_defaults`` refuses
-        ``masquerade=True`` per value.
+        Where ``FirewallZones.set_zone_defaults`` also reaches the device's outbound translation
+        (*masquerade*), both members are sent, both reads agree afterwards, and the driver's
+        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
 
         Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
 
@@ -201,11 +213,13 @@ class NatRules(Protocol):
         every rule it creates, stated by the driver. A rule without the mark is neither listed nor
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). Within the marked rules, that rule's neutral and meaning-changing parameters apply
-        as written. The empty list means this member holds no rule, not that nothing is translated.
-        A device whose outbound source translation is a setting of each uplink refuses both members,
-        this one and ``get_outbound_rules``, with ``NotSupportedError``, and carries
-        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
+        reach"). The driver's docstring names the one function that reports the rules without the
+        mark. A marked rule is reported with the fields the record has, and a match condition with
+        none is named in its ``unreported_matches``. The empty list means this member holds no rule,
+        not that nothing is translated. A device whose outbound source translation is a setting of
+        each uplink refuses both members, this one and ``get_outbound_rules``, with
+        ``NotSupportedError``, and carries ``get_uplink_translation`` / ``set_uplink_translation``
+        instead.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it.
@@ -224,11 +238,13 @@ class NatRules(Protocol):
         every rule it creates, stated by the driver. A rule without the mark is neither listed nor
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). Within the marked rules, that rule's neutral and meaning-changing parameters apply
-        as written. The empty list means this member holds no rule, not that nothing is translated.
-        A device whose outbound source translation is a setting of each uplink refuses both members,
-        this one and ``set_outbound_rules``, with ``NotSupportedError``, and carries
-        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
+        reach"). The driver's docstring names the one function that reports the rules without the
+        mark. A marked rule is reported with the fields the record has, and a match condition with
+        none is named in its ``unreported_matches``. The empty list means this member holds no rule,
+        not that nothing is translated. A device whose outbound source translation is a setting of
+        each uplink refuses both members, this one and ``set_outbound_rules``, with
+        ``NotSupportedError``, and carries ``get_uplink_translation`` / ``set_uplink_translation``
+        instead.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.
@@ -279,10 +295,9 @@ class NatRules(Protocol):
         ``set_outbound_rules`` / ``get_outbound_rules`` instead. A family with no source NAT on
         its plane refuses both members.
 
-        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
-        outbound translation, by either pair (``set_outbound_rules`` or
-        ``set_uplink_translation``), ``FirewallZones.set_zone_defaults`` refuses
-        ``masquerade=True`` per value.
+        Where ``FirewallZones.set_zone_defaults`` also reaches the device's outbound translation
+        (*masquerade*), both members are sent, both reads agree afterwards, and the driver's
+        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
         """
         ...
 

@@ -71,7 +71,8 @@ class PacketFilter(Protocol):
         """Return all rules currently installed in *chain*, in evaluation order.
 
         Each rule is returned with its own state (``FirewallRule.enabled``); a rule held switched
-        off is returned in its place.
+        off is returned in its place. Every rule is reported; a match condition the record has no
+        field for is named in the rule's ``unreported_matches``.
 
         Raises ValueError if *chain* is unknown.
         """

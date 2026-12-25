@@ -28,11 +28,9 @@ class Ospf(Protocol):
         names, whatever the interface statement's own state.
 
         ``set_ospf_config(None)`` removes the process; on a device that holds none it sends nothing.
-        The removal is refused per value while the process holds a setting no read reports, naming
-        it, a configured router ID that no member of the family reads included, or state the read
-        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
-        device can hold such text all the same"). A driver that
-        removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
+        The removal takes the object whole, settings no read reports included. It is refused only
+        where the family cannot remove the object, or where the result would not read back. A driver
+        that removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
         ``None``, so that no family loses its way to remove a process. Where the family holds the
         router ID outside the process (the shared router ID, see ``router_id`` below),
         ``set_ospf_config(None)`` does not remove it, and the shared ID stays for the other
@@ -60,10 +58,9 @@ class Ospf(Protocol):
 
         ``router_id`` is the configured router ID of the OSPF context (``OspfConfig``); a write of
         ``""`` where the context holds none writes none. On a family whose BGP and OSPF read one
-        device setting, a write that would change what ``Bgp.get_configured_bgp_router_id``
-        reports is refused per value while the other protocol's process is held, naming
-        ``set_configured_bgp_router_id``. With the other process absent, the write is sent, and
-        the driver's docstring states that the setting is shared.
+        device setting, the write is sent whether or not the other protocol's process is held:
+        ``Bgp.get_configured_bgp_router_id`` reports the new value too, and the driver's docstring
+        states that the setting is shared (``docs/archetypes/README.md``, "Shared-object scope").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found OSPF configuration where the family commits atomically, otherwise the

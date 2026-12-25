@@ -76,7 +76,7 @@ def test_p1_rules_are_in_the_readme() -> None:
         "An entry inside an object that the record holds as a plain value, because fewer than two"
         " reviewed families document its switch, is one the record cannot state while it is held"
         ' switched off: the read raises naming it ("Ambiguous object"), and a write that would'
-        " change it is refused per value.",
+        ' change it raises the same error ("Which error").',
     ):
         assert sentence in own, sentence
     kinds = section[section.index("- **Kinds of state.**") :]
@@ -148,8 +148,8 @@ def test_p1_questions_8_and_12() -> None:
     partial = questions[start : questions.index("**One device list.**", start)]
     assert "disabled" not in partial
     assert (
-        "No read leaves an object out because the record cannot state it: such a read raises"
-        in partial
+        "No read leaves an object out because the record cannot state it: the object is reported"
+        " with the fields the record has" in partial
     )
     assert (
         "An object's own state has a field where at least two reviewed families document the"
@@ -228,8 +228,8 @@ def test_p2_sentences() -> None:
     assert "A block above the route switched off" not in record
     add = _doc(StaticRoutes.add_static_route)
     assert (
-        "so is a write of a key whose entry takes its tag from a setting held above the route,"
-        " naming that setting" in add
+        "a write of a key whose entry takes its tag from a setting held above the route"
+        " raises the error the read raises over it, naming that setting" in add
     )
     assert "its tag or its state" not in add
     listing = _doc(StaticRoutes.list_static_routes)
@@ -265,10 +265,10 @@ def test_p3_sentences() -> None:
         " unit reads its own setting, never the physical interface's. It is not whether the"
         " interface is up. An address the device holds in a row switched off by the row's own"
         ' setting cannot be stated by the record: the read raises naming it ("Ambiguous'
-        ' object"), and a write that would change the row is refused per value. On a family that'
-        " keeps a statement in its configuration without applying it, a switch-off statement or"
-        " an address so held reads as not set: the device itself treats such a statement as"
-        " absent from its active configuration." in record
+        ' object"), and a write that would change the row raises the same error. On a family'
+        " that keeps a statement in its configuration without applying it, a switch-off"
+        " statement or an address so held reads as not set: the device itself treats such a"
+        " statement as absent from its active configuration." in record
     )
     assert "``enabled`` is the interface's administrative state" not in record
     assert "the interface's own state only" not in record
@@ -282,10 +282,11 @@ def test_p3_sentences() -> None:
     assert "while the physical interface is disabled" not in write
     assert "sits on, which enables the physical interface's other" not in write
     assert (
-        "On a family whose overlay is switched off on its tunnel interface, that setting is the"
-        " overlay's own (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it as its"
-        " ``enabled``, and a write of an ``enabled`` that differs from what the device holds is"
-        " refused per value, naming ``SiteToSiteVpn.set_vpn_config``." in write
+        "On a family whose overlay is switched off on its tunnel interface, that setting is"
+        " the overlay's own (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it"
+        " as its ``enabled``, a write of ``enabled`` is sent,"
+        " ``SiteToSiteVpn.get_vpn_config`` then reports the new state too, and the driver's"
+        " docstring states the shared place" in write
     )
     assert "one administrative leaf for both" not in write
     enable = _doc(RoutedInterfaces.set_interface_service_enabled)
@@ -398,24 +399,25 @@ def test_p4_sentences() -> None:
     )
     record = _doc(SiteToSiteVpnConfig)
     assert (
-        "``enabled`` is the overlay participation's own administrative state. ``False`` means the"
-        " device holds the participation switched off by a setting of its own; ``True``"
-        " otherwise, also on a family with no such setting. The role and the hubs are reported"
-        " whatever ``enabled`` holds. Where the family switches the overlay off on its tunnel"
-        " interface, the setting is that interface's and is written only here"
-        " (``RoutedInterfaces`` reports it on the tunnel's record); where the overlay rides"
-        " several tunnel interfaces held in different states, the read fails with the"
-        " no-acknowledgement error, naming them. A family without the setting refuses ``False``"
-        " per value." in record
+        "``enabled`` is the overlay participation's own administrative state. ``False``"
+        " means the device holds the participation switched off by a setting of its own;"
+        " ``True`` otherwise, also on a family with no such setting. The role and the hubs"
+        " are reported whatever ``enabled`` holds. Where the family switches the overlay off"
+        " on its tunnel interface, the setting is that interface's, and ``RoutedInterfaces``"
+        " reports and writes it too, on the tunnel's record; where the overlay rides several"
+        " tunnel interfaces held in different states, the read fails with the"
+        " no-acknowledgement error, naming them. A family without the setting refuses"
+        " ``False`` per value." in record
     )
     assert record.index("``subnets`` lists the local subnets") < record.index(
         "``enabled`` is the overlay participation's own"
     )
     write = _doc(SiteToSiteVpn.set_vpn_config)
     assert (
-        "The participation's own administrative state is ``config.enabled``; on a family that"
-        " switches the overlay off on its tunnel interface it is that interface's setting, which"
-        " ``RoutedInterfaces.set_interface`` does not write." in write
+        "The participation's own administrative state is ``config.enabled``; on a family"
+        " that switches the overlay off on its tunnel interface it is that interface's"
+        " setting, which ``RoutedInterfaces.set_interface`` writes too: both reads report it,"
+        " and the driver's docstring states the shared place." in write
     )
     assert "The administrative state of the overlay's tunnel is this write's" not in write
     assert "refuses an ``enabled`` that differs from it" not in write
@@ -467,14 +469,15 @@ def test_p4_sentences() -> None:
         assert fragment in read, fragment
     subnet = _doc(VpnSubnet)
     assert (
-        "``advertise`` is the subnet's advertisement setting as configured: ``True`` where the"
-        " device holds an advertisement for the subnet, ``False`` where it holds none, on every"
-        " family. It is not whether the prefix is being advertised now. On a family whose"
-        " advertisement object has a switch of its own, an object held switched off cannot be"
-        ' stated by ``advertise``: the read raises naming it ("Ambiguous object"), and a write'
-        " that would change it is refused per value. On a family that keeps a statement in its"
-        " configuration without applying it, an advertisement so held reads as none held: the"
-        " device itself treats such a statement as absent from its active configuration." in subnet
+        "``advertise`` is the subnet's advertisement setting as configured: ``True`` where"
+        " the device holds an advertisement for the subnet, ``False`` where it holds none, on"
+        " every family. It is not whether the prefix is being advertised now. On a family"
+        " whose advertisement object has a switch of its own, an object held switched off"
+        ' cannot be stated by ``advertise``: the read raises naming it ("Ambiguous object"),'
+        " and a write that would change it raises the same error. On a family that keeps a"
+        " statement in its configuration without applying it, an advertisement so held reads"
+        " as none held: the device itself treats such a statement as absent from its active"
+        " configuration." in subnet
     )
     assert '``advertise=False`` is "not advertised" on every family' not in subnet
     hub = _doc(VpnHub)
@@ -905,11 +908,11 @@ def test_p9_sentences() -> None:
     assert (
         "The member creates or replaces the probe ``probe.name`` and schedules it to run, or"
         " holds it not scheduled, as ``probe.enabled`` says, until it is removed. It sets no"
-        " start time or trigger, lifetime, single run or age-out. A family that cannot hold a"
-        " probe not scheduled refuses ``enabled=False`` per value. A write to a held probe whose"
-        ' schedule holds a start time or a trigger other than "now" is refused per value'
-        " (``NotSupportedError``), naming the probe. The write is not refused while a static"
-        " route follows the probe." in set_probe
+        " start time or trigger, lifetime, single run or age-out. A family that cannot hold"
+        " a probe not scheduled refuses ``enabled=False`` per value. A write to a held probe"
+        ' whose schedule holds a start time or a trigger other than "now" raises the'
+        " no-acknowledgement error the read raises over it, naming the probe, and nothing is"
+        " sent. The write is not refused while a static route follows the probe." in set_probe
     )
     assert "leaves it running" not in set_probe
     # Round 3 (C1): a probe whose start is not "now" is one the boolean cannot state; the read
@@ -929,16 +932,16 @@ def test_p9_sentences() -> None:
     assert "A probe the device holds, as ``ReachabilityProbe`` writes and reads it." in config
     assert "keeps running" not in config
     assert (
-        "*enabled* is the caller's choice, read from the configuration: ``True`` means the device"
-        " holds the probe scheduled to run, starting now; ``False`` means it holds the probe not"
-        " scheduled to run (no schedule, or its own switch off). A probe whose schedule holds a"
-        ' start time or a trigger other than "now" cannot be stated by it: ``get_probe`` and'
-        " ``list_probes`` raise naming it, and ``set_probe`` of that name is refused per value. A"
-        " lifetime, a single run and an age-out are settings of their own, which this record does"
-        " not report and ``ReachabilityProbe.set_probe`` never sets; so is a delay after the"
-        " probe or the device starts, which is not a start time (a delay the schedule holds as"
-        ' its start, in place of "now", is one). Whether the device is running'
-        " the probe now, and what it found, are read through"
+        "*enabled* is the caller's choice, read from the configuration: ``True`` means the"
+        " device holds the probe scheduled to run, starting now; ``False`` means it holds the"
+        " probe not scheduled to run (no schedule, or its own switch off). A probe whose"
+        ' schedule holds a start time or a trigger other than "now" cannot be stated by it:'
+        " ``get_probe`` and ``list_probes`` raise naming it, and ``set_probe`` of that name"
+        " raises the same error. A lifetime, a single run and an age-out are settings of"
+        " their own, which this record does not report and ``ReachabilityProbe.set_probe``"
+        " never sets; so is a delay after the probe or the device starts, which is not a"
+        ' start time (a delay the schedule holds as its start, in place of "now", is one).'
+        " Whether the device is running the probe now, and what it found, are read through"
         " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
     )
     assert "no end of its own" not in config
@@ -1010,6 +1013,7 @@ def test_p10_field() -> None:
         "src_ports",
         "dst_ports",
         "enabled",
+        "unreported_matches",  # driver rules, P4
     ]
     enabled = SwitchAclRule.__dataclass_fields__["enabled"]
     assert enabled.kw_only
@@ -1048,11 +1052,11 @@ def test_p10_sentences() -> None:
         "Held off, it is returned in its place as the deny-all rule it is, with ``enabled=False``.",
         "a list that no deny-all rule that is on closes where the device does not discard what"
         " reaches the end of a list,",
-        "Only the rules that are on count for this: a rule that is off neither opens nor closes"
-        " the binding, and no allow-any rule is appended because of it.",
-        "An entry tied to a time range holds a setting the record has no field for, of the"
-        ' meaning-changing kind (``docs/archetypes/README.md``, "Read and write reach"): the'
-        ' read raises over it, naming it ("Ambiguous object").',
+        "Only the rules that are on count for this: a rule that is off neither opens nor"
+        " closes the binding, and no allow rule is appended because of it.",
+        "A rule tied to a time range, or that matches on anything else the record has no"
+        " field for, is returned with that condition named in"
+        " ``SwitchAclRule.unreported_matches``",
         "A binding with no filter reads back empty.",
     ):
         assert sentence in get
@@ -1065,8 +1069,7 @@ def test_p10_sentences() -> None:
         " (``NotSupportedError``) before anything is sent.",
         "The driver's closing element is always written on.",
         "a rule that is off is written back off, in its place, and opens nothing.",
-        "While the list bound to *binding* in *direction* holds an entry tied to a time range,"
-        " the member is refused per value, naming the entry.",
+        "a write that keeps the rule keeps its time range.",
     ):
         assert sentence in put
     rule = _doc(SwitchAclRule)
@@ -1113,7 +1116,7 @@ def test_p11_fields() -> None:
         (Zone, "mss_clamping"),
         (ZonePolicy, "action"),
     ):
-        names = [name for name, _, _ in _fields(record)]
+        names = [name for name, _, _ in _fields(record) if name != "unreported_matches"]
         assert names[names.index(after) + 1 :] == ["enabled"], record
         enabled = record.__dataclass_fields__["enabled"]
         assert enabled.kw_only, record
@@ -1174,7 +1177,7 @@ def test_p11_sentences() -> None:
     assert "a device-side step" not in switch
     assert "No member creates the profile, and the driver never picks one." in switch
     assert "(a pair switched off, say)" not in _doc(FirewallZones.remove_forwarding)
-    assert "or state the read cannot state;" in _doc(FirewallZones.remove_forwarding)
+    assert "or state the read cannot state;" not in _doc(FirewallZones.remove_forwarding)
     assert "a rule that is off included" in _doc(PacketFilter.add_rule)
     assert (
         "*position* counts every rule ``list_rules`` reports, a rule that is off included."
@@ -1200,13 +1203,13 @@ def test_p11_sentences() -> None:
         "A family whose logging is set per list"
     )
     firewall_rule = _doc(FirewallRule)
-    assert firewall_rule.endswith(
+    assert (
         "``enabled`` is the rule's own administrative state. ``False`` means the device holds"
         " the rule in its chain switched off: it keeps its place in the evaluation order and"
         " matches nothing. ``True`` otherwise, also on a family whose rules have no such switch."
         " ``add_rule`` writes it, and ``PacketFilter.set_rule_enabled`` switches a held rule; a"
         " family whose rules have no switch refuses ``False`` per value. It is not part of the"
-        " rule's key, its name in the chain."
+        " rule's key, its name in the chain." in firewall_rule
     )
     assert _doc(Zone).endswith(
         "``enabled`` is the zone's own administrative state. ``False`` means the device holds"
@@ -1323,7 +1326,7 @@ def test_p12_p13_fields() -> None:
         (ShapingRule, "priority_level"),
         (QosRule, "classifier"),
     ):
-        names = [name for name, _, _ in _fields(record)]
+        names = [name for name, _, _ in _fields(record) if name != "unreported_matches"]
         assert names[names.index(after) + 1 :] == ["enabled"], record
         enabled = record.__dataclass_fields__["enabled"]
         assert enabled.kw_only, record
@@ -1333,6 +1336,7 @@ def test_p12_p13_fields() -> None:
         "public_ip",
         "uplink",
         "port_forwards",
+        "unreported_matches",  # driver rules, P4
     ]
     assert _frozen(OutboundNatRule)
     assert OutboundNatRule("wan1").enabled is True
@@ -1559,9 +1563,9 @@ def test_p15_sentences() -> None:
     assert "receives no messages is not reported" not in get
     put = _doc(SyslogConfig.set_syslog_servers)
     assert (
-        "a held destination that no rule of the family selects any message for is left alone."
-        in put
-    )
+        "So is a held destination that no rule of the family selects any message for, which"
+        " the read does not report."
+    ) in put
     assert "receives no messages" not in put
     assert (
         "``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled``"
@@ -1677,7 +1681,8 @@ def test_p16_set_port_enabled() -> None:
     assert sig.parameters["enabled"].annotation == "bool"
     assert sig.return_annotation == "None"
     text = _doc(member)
-    assert "naming the interface and ``RoutedInterfaces.set_interface``" in text
+    assert "so the setting keeps one writer" not in text  # driver rules, P5
+    assert "the write is sent, every read reports the new state" in text
     assert "Paired read: ``PortStatus.get_port_status(port).admin_enabled``." in text
     assert "raises ``KeyError`` for a port ``PortStatus`` does not list" in text
     assert (

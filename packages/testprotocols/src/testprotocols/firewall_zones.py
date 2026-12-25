@@ -108,10 +108,9 @@ class FirewallZones(Protocol):
         """Delete the zone identified by *name*.
 
         It removes the zone with its memberships and the pairs that name it, which
-        ``list_forwarding`` reports. It is refused per value while a pair naming the zone holds a
-        policy the read does not report, naming the pair, or state the read cannot state; there
-        is no way out through the contract (``docs/archetypes/README.md``, "A device can hold
-        such text all the same").
+        ``list_forwarding`` reports. The removal takes the object whole, settings no read reports
+        included. It is refused only where the family cannot remove the object, or where the result
+        would not read back.
 
         Raises KeyError if no zone with that name exists.
         """
@@ -185,11 +184,11 @@ class FirewallZones(Protocol):
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
 
-        Outbound translation has one writer per device: on a device whose ``NatRules`` writes
-        outbound translation, by either pair (``set_outbound_rules`` or
-        ``set_uplink_translation``), this member refuses ``masquerade=True`` per value. On such a
-        device ``masquerade=False`` removes a held masquerade rule of the zone and is one way
-        through this member; the traffic effect is restored with ``NatRules.set_outbound_rules``.
+        On a device whose ``NatRules`` also writes outbound translation, by either pair
+        (``set_outbound_rules`` or ``set_uplink_translation``), *masquerade* is sent like any other
+        field: where the two reach one device setting, both reads agree afterwards, and the driver's
+        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
+        ``masquerade=False`` removes a held masquerade rule of the zone.
 
         Deprecated: the plain ``str`` form of *input_action*, *forward_action* and
         *output_action*; the parameter narrows to :class:`~testprotocols.models.DefaultAction`.
@@ -248,18 +247,16 @@ class FirewallZones(Protocol):
     def remove_forwarding(self, src_zone: str, dst_zone: str) -> None:
         """Remove the policy the pair *src_zone* to *dst_zone* holds.
 
-        Raises ``KeyError`` where either zone is unknown or the pair holds no policy. A pair
-        absent from ``list_forwarding`` means, on every family, that it holds no policy and the
-        device's default for traffic between zones with no policy applies; the driver's docstring
-        states that default with its source. On a family that holds a pair as one device object
-        for both directions, the removal removes both directions: it is refused per value while
-        the other direction holds an action that differs from the treatment its absence gives,
-        naming the other direction, and otherwise both directions leave ``list_forwarding``. A
-        family whose cited pages show no removal form refuses the member
-        (``NotSupportedError``). Refused per value while the policy holds a setting the record
-        does not report, naming it, or state the read cannot state;
-        there is no way out through the contract (``docs/archetypes/README.md``, "A device can
-        hold such text all the same").
+        Raises ``KeyError`` where either zone is unknown or the pair holds no policy. A pair absent
+        from ``list_forwarding`` means, on every family, that it holds no policy and the device's
+        default for traffic between zones with no policy applies; the driver's docstring states that
+        default with its source. On a family that holds a pair as one device object for both
+        directions, the removal removes both directions: it is refused per value while the other
+        direction holds an action that differs from the treatment its absence gives, naming the
+        other direction, and otherwise both directions leave ``list_forwarding``. A family whose
+        cited pages show no removal form refuses the member (``NotSupportedError``). The removal
+        takes the policy whole, settings no read reports included; it is refused only on the grounds
+        above, or where the result would not read back.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found forwarding action between the two zones where the family

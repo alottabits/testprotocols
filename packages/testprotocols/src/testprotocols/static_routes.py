@@ -45,11 +45,11 @@ class StaticRoutes(Protocol):
         repeating a call converges to the same state.
 
         On a family that holds a field per route rather than per next hop (a name, a distance, a
-        tag, the administrative state), a write that would give one entry a value its sibling
-        entries of the same route do not hold is refused per value (``NotSupportedError``), naming
-        the siblings: the write would change what the read reports for them. On a family whose
-        route object holds a list of next hops, the write adds the next hop to the route object,
-        creating the object where none is held.
+        tag, the administrative state), the write is sent: it changes the field for the sibling
+        entries of the same route too, and the read shows that. The driver's docstring states which
+        fields the route shares (``docs/archetypes/README.md``, "Shared-object scope"). On a family
+        whose route object holds a list of next hops, the write adds the next hop to the route
+        object, creating the object where none is held.
 
         Reading the routes back (``list_static_routes``) reports them in no particular order.
         A destination with host bits set is malformed (``ValueError``): it is never written as
@@ -63,23 +63,25 @@ class StaticRoutes(Protocol):
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
 
-        ``route.vrf`` is the routing instance the entry is written in; the same destination and
-        next hop in two instances is two entries. A non-``None`` ``vrf`` or ``probe`` the family
-        cannot write is refused per value (``NotSupportedError``). A ``vrf`` or ``probe`` that is
+        ``route.vrf`` is the routing instance the entry is written in; the same destination and next
+        hop in two instances is two entries. A non-``None`` ``vrf`` or ``probe`` the family cannot
+        write is refused per value (``NotSupportedError``). A ``vrf`` or ``probe`` that is
         well-formed but that the device does not hold raises ``KeyError``, from the driver's own
-        read before any write; it is neither a ``ValueError`` nor a refusal, and the member
-        creates neither. A ``tag`` other than ``None``, or ``enabled=False``, on a family whose
-        entry cannot hold it is refused per value (``NotSupportedError``) before anything is sent;
-        so is a write of a key whose entry takes its tag from a setting held above the route,
-        naming that setting.
+        read before any write; it is neither a ``ValueError`` nor a refusal, and the member creates
+        neither. A ``tag`` other than ``None``, or ``enabled=False``, on a family whose entry cannot
+        hold it is refused per value (``NotSupportedError``) before anything is sent; a write of a
+        key whose entry takes its tag from a setting held above the route raises the error the read
+        raises over it, naming that setting. A write of a key whose held entry
+        ``list_static_routes`` raises over raises the same no-acknowledgement error, and nothing is
+        sent (``docs/archetypes/README.md``, "Which error").
 
-        Two cases keep a raise and a refusal for now, each to be lifted as its way out is made: a
-        family whose reference prints no default for the entry's state raises over an entry that
-        prints no state until the default is established, and a write of that entry's key is
-        refused per value; a family whose configuration groups can hold static-route statements
-        raises over the routes of a static block where an applied group holds them, or where the
-        driver cannot tell what an applied group holds, and a write of an affected key or into
-        that block is refused per value.
+        Two cases keep a raise for now, each to be lifted as its way out is made: a family whose
+        reference prints no default for the entry's state raises over an entry that prints no state
+        until the default is established, and a write of that entry's key raises the same error; a
+        family whose configuration groups can hold static-route statements raises over the routes of
+        a static block where an applied group holds them, or where the driver cannot tell what an
+        applied group holds, and a write of an affected key or into that block raises the same
+        error.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found entry of ``route``'s key (absent if it was absent) where the family
@@ -106,28 +108,28 @@ class StaticRoutes(Protocol):
         ``ValueError``. Raises ``KeyError`` where no entry answers. Where two or more held entries
         answer to the key (a family whose own key is a number it assigns), the call removes every
         one (``docs/archetypes/README.md``, "Where two or more held objects answer to the key
-        itself"). On a family whose route object holds a list of next hops, removing the last
-        next hop removes the route object. The removal is refused per value
-        (``NotSupportedError``) while the entry holds a setting the record does not report
-        (``docs/archetypes/README.md``, "No side effects"), naming it. The key form is also refused
-        per value (``NotSupportedError``), naming the entry, where ``list_static_routes`` would
-        raise over the entry that answers (an entry the record cannot state), and nothing is
-        removed; there is no way out through the contract (``docs/archetypes/README.md``, "A
-        device can hold such text all the same").
+        itself"). On a family whose route object holds a list of next hops, removing the last next
+        hop removes the route object. The removal takes the object whole, settings no read reports
+        included. It is refused only where the family cannot remove the object, or where the result
+        would not read back. It is sent too where ``list_static_routes`` raises over the entry that
+        answers: a removal by key needs nothing the read could not state. Where a held entry cannot
+        be read and may be the one named (nothing readable of its key differs from the request), the
+        call raises the no-acknowledgement error naming the entry, never ``KeyError``, and nothing
+        is sent; where any readable part of its key differs, it is another entry
+        (``docs/archetypes/README.md``, "Which error").
 
-        Name form (deprecated): *name* given, *destination_cidr* ``None``, *gateway* and
-        *interface* omitted (given with *name*, a ``ValueError``). It selects, on the pattern of
-        ``LinkAggregation.remove_group``, the entry whose ``name`` is *name* in *vrf*:
-        ``KeyError`` where none answers, and refused per value (``NotSupportedError``, naming the
-        entries, nothing removed) where two or more answer ("Nothing picked"), since a name is a
-        label: the key form removes each of them by its key. The name form too is refused per
-        value (``NotSupportedError``), naming the entry, where ``list_static_routes`` would raise
-        over the entry that answers, and nothing is removed. On a family with no name field no
+        Name form (deprecated): *name* given, *destination_cidr* ``None``, *gateway* and *interface*
+        omitted (given with *name*, a ``ValueError``). It selects, on the pattern of
+        ``LinkAggregation.remove_group``, the entry whose ``name`` is *name* in *vrf*: ``KeyError``
+        where none answers, and refused per value (``NotSupportedError``, naming the entries,
+        nothing removed) where two or more answer ("Nothing picked"), since a name is a label: the
+        key form removes each of them by its key. The name form too is sent where
+        ``list_static_routes`` raises over the entry that answers. On a family with no name field no
         entry answers to a name. The driver warns (``DeprecationWarning``, attributed to the
         caller's line) when the name form is used; nothing in ``testprotocols`` warns. A consumer
         that runs with warnings as errors migrates the call before it upgrades, or filters this
-        ``DeprecationWarning`` for the period.
-        Exactly one of *name* and *destination_cidr* is given (``ValueError`` otherwise).
+        ``DeprecationWarning`` for the period. Exactly one of *name* and *destination_cidr* is given
+        (``ValueError`` otherwise).
 
         In both forms ``vrf=None`` is the main table; the main table has no name in this
         contract, so the family's own name or number for it is refused per value
@@ -153,26 +155,28 @@ class StaticRoutes(Protocol):
         two entries of one key (a family whose own key is a number it assigns), the read raises
         naming them (``docs/archetypes/README.md``, "Ambiguous object"). An entry the record cannot
         state still raises naming it: a discard or blackhole entry, a next hop learned from DHCP, a
-        next hop in another routing instance. So does an entry holding a setting off its documented
-        default that the record cannot state (a second ranking beside the distance, or a liveness
-        check bound to the route, say), the error naming the entry and the setting (``GAPS.md``,
-        2026-12-15; ``docs/archetypes/README.md``, "Error text"); such an entry is never left
-        out of the read (the leaving out "Read and write reach" allows for a meaning-changing
-        parameter does not apply here). A numeric route tag and the entry's own administrative
-        state are reported (``StaticRoute.tag``, ``enabled``). A driver that does not yet state
-        the tag raises over an entry that holds one, as does every driver over an entry that takes
-        its tag from a setting held above the route, the error naming that setting. Two cases keep
-        a raise for now: a family whose reference prints no default for the entry's state raises
-        over an entry that prints no state until the default is established; a family whose
+        next hop in another routing instance. So does an entry of which a reported field would be
+        false: one that holds a second ranking beside the distance, or one that follows a health
+        check the record cannot name, where ``probe`` ``None`` would say that it follows none. The
+        error names the entry and the setting (``docs/archetypes/README.md``, "Error text"). Any
+        other setting the record has no field for is no obstacle: the entry is reported with the
+        fields the record has, the driver's docstring states which settings it knows it does not
+        report, and a write that keeps the entry keeps them (``docs/archetypes/README.md``, "Read
+        and write reach"; ``GAPS.md``, 2026-12-15). A numeric route tag and the entry's own
+        administrative state are reported (``StaticRoute.tag``, ``enabled``). A driver that does not
+        yet state the tag raises over an entry that holds one, as does every driver over an entry
+        that takes its tag from a setting held above the route, the error naming that setting. Two
+        cases keep a raise for now: a family whose reference prints no default for the entry's state
+        raises over an entry that prints no state until the default is established; a family whose
         configuration groups can hold static-route statements raises over the routes of a static
         block where an applied group holds them, or where the driver cannot tell what an applied
         group holds. On a family whose entry holds a preference per route and one per next hop, a
         held per-route preference is such an entry (``StaticRoute.distance``), on a released switch
-        family as on the router family. The two raises named above do not extend to
-        ``distance`` or the interface next hop; no other released read newly raises for them, save
-        in the one case the next paragraph states. A route the device installs itself, with no
-        configured entry behind it (a route a DHCP client installs, say), is no static entry: it is
-        not listed, and no write of this capability touches it.
+        family as on the router family. The two raises named above do not extend to ``distance`` or
+        the interface next hop; no other released read newly raises for them, save in the one case
+        the next paragraph states. A route the device installs itself, with no configured entry
+        behind it (a route a DHCP client installs, say), is no static entry: it is not listed, and
+        no write of this capability touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's

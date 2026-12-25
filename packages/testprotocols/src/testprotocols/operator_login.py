@@ -84,11 +84,10 @@ class OperatorLogin(Protocol):
         server.
 
         Where the family holds one order for the servers of a protocol
-        (``AaaClient.get_server_order(protocol)`` returns a list), the write does not reorder
-        them: it is refused per value while that protocol's server order does not hold the
-        order's servers of that protocol in the order given, naming
-        ``AaaClient.set_server_order``. A test that changes both first writes a login order
-        without those servers, then the server order, then the login order.
+        (``AaaClient.get_server_order(protocol)`` returns a list), the write is sent and orders the
+        login order's servers of that protocol as given: ``AaaClient.get_server_order`` reports the
+        new order too, and the driver's docstring states the shared place
+        (``docs/archetypes/README.md``, "Shared-object scope").
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.

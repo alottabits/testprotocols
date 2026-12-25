@@ -41,23 +41,25 @@ class InterfaceDhcp(Protocol):
         sent.
 
         The DHCP reservations of the interface's scope are keyed by *mac* within it. Where the
-        device holds two entries of one key, the read reports both, and every write of the list is
-        refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the list
-        cannot be written through this member until the device holds one entry per key. A request
-        holding two entries of one key is refused per value (``NotSupportedError``, naming the key),
-        before any write. This is not a caller error: a device can hold it.
+        device holds two entries of one key, the read reports both. A write whose list leaves that
+        key out is sent and removes both, the empty list included. A write whose list keeps the key
+        is refused per value (``NotSupportedError``), naming the entries, and nothing is sent, since
+        the driver cannot tell which of the two to keep; writing the list without that key first is
+        the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
-        reserved ranges included, and is what the read reports for an interface that holds none.
-        A server or relay held switched off reads with its mode, its settings and
-        ``enabled=False`` (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own switch-off
-        or switch-on form.
-        The pool's removal is refused per value, nothing sent, naming the pool and the setting,
-        while the pool holds a setting no read reports or state the read cannot state; there is
-        no way out through the contract (``docs/archetypes/README.md``, "A device can hold such
-        text all the same"). On a family that keeps a reported range as a global excluded range,
-        ``DISABLED`` takes several steps: the interface's server or relay lines, the pool, then
-        each global excluded range inside the pool's subnet; a step rejected raises naming it.
+        reserved ranges included, and is what the read reports for an interface that holds none. A
+        server or relay held switched off reads with its mode, its settings and ``enabled=False``
+        (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own switch-off or switch-on
+        form. The removal takes the object whole, settings no read reports included. It is refused
+        only where the family cannot remove the object, or where the result would not read back. So
+        it is where a write changes a held server into a relay or a relay into a server on a family
+        that holds the two as separate objects: the old one goes whole, and the driver's docstring
+        states the loss. On a family that keeps a reported range as a global excluded range,
+        ``DISABLED`` takes several steps: the interface's server or relay lines, the pool, then each
+        global excluded range inside the pool's subnet; a step rejected raises naming it.
 
         A range the device holds that excludes addresses of the interface's pool is reported in
         ``reserved_ranges`` (``InterfaceDhcpConfig``). It is written only when the caller lists

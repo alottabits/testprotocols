@@ -46,8 +46,10 @@ class ContentFiltering(Protocol):
     def set_blocked_categories(self, categories: list[ContentCategory]) -> None:
         """Replace the set of blocked content categories with *categories*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         A write rejected at any step raises naming the step; the driver puts
@@ -58,7 +60,15 @@ class ContentFiltering(Protocol):
         ...
 
     def get_blocked_categories(self) -> list[ContentCategory]:
-        """Return the currently blocked content categories."""
+        """Return the blocked content categories ``ContentCategory`` has a word for.
+
+        The read covers only those: a blocked category of the family that no member of
+        ``ContentCategory`` maps to is not reported, the driver's docstring states so, and a write
+        leaves it as held. Where one member stands for several of the family's categories and only
+        part of them is blocked, the read raises, naming the member and the categories
+        (``docs/archetypes/README.md``, "Ambiguous object"): neither "blocked" nor "not blocked"
+        would be true.
+        """
         ...
 
     def get_url_patterns(self) -> UrlPatternList:
@@ -84,13 +94,12 @@ class ContentFiltering(Protocol):
         refuse (``NotSupportedError``, naming the list): the member cannot be right there
         (``docs/proposals/README.md``, question 12, *One device list*).
 
-        *Entries left out.* A pattern under an action ``WebAction`` does not name, a pattern
-        held with a match ``UrlMatch`` does not name, and a pattern held in a list this member
-        does not own are left out (``docs/archetypes/README.md``, "Read and write reach"). Until
-        a read of left-out entries covers this capability, the read refuses
-        (``NotSupportedError``, naming the entries and why) on a unit where it would leave an
-        entry out, so that the read does not look complete when it is not (question 12,
-        *Partial reads*).
+        *Entries the record cannot state.* A pattern under an action ``WebAction`` does not name and
+        a pattern held with a match ``UrlMatch`` does not name make the read raise the
+        no-acknowledgement error, naming the entry (``docs/archetypes/README.md``, "Which error"):
+        no entry is left out. A pattern held in a list this member does not own makes it raise the
+        same way, naming the list and the entry, so that the read does not look complete when it is
+        not (question 12, *Visibility*).
 
         *Ambiguous entries.* The read raises, naming the entry (``docs/archetypes/README.md``,
         "Ambiguous object"), on a pattern under an action word the driver does not recognise; on
@@ -114,13 +123,14 @@ class ContentFiltering(Protocol):
     def set_url_patterns(self, patterns: Sequence[UrlPattern]) -> None:
         """Replace the URL patterns this member manages with *patterns*, in evaluation order.
 
-        It takes the read's tuple (``get_url_patterns().patterns``): ``set(get())`` sends no
-        write. The write replaces and removes only what its read reports; an unreported entry is
-        left alone, and a write that would have to remove it is refused per value
-        (``docs/archetypes/README.md``, "Read and write reach"). A pattern the read leaves out
-        (``get_url_patterns``) is left alone, and a request that names its key is refused per
-        value. Where one object of the device also holds the categories, the write leaves the
-        category members' entries as held. Every refusal below is raised before any write.
+        It takes the read's tuple (``get_url_patterns().patterns``): ``set(get())`` sends no write.
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
+        (``docs/archetypes/README.md``, "Read and write reach"). Where one object of the device also
+        holds the categories, the write leaves the category members' entries as held. Every refusal
+        below is raised before any write.
 
         *Actions.* An action the family does not hold is refused per value
         (``NotSupportedError``); a family whose documentation does not state whether its allow
@@ -140,11 +150,13 @@ class ContentFiltering(Protocol):
         does not write it. The driver never picks a match ("Nothing picked").
 
         *The key.* Requested patterns are paired with held ones by the key (``UrlPattern``;
-        ``docs/archetypes/README.md``, "Matched by key"), never resolved by a pick. Where the
-        device holds two entries of one key, the read reports both, and every write of the list
-        is refused per value (``NotSupportedError``, naming them), ``set(get())`` included. A
-        request holding two entries of one key is refused per value (``NotSupportedError``,
-        naming the key).
+        ``docs/archetypes/README.md``, "Matched by key"), never resolved by a pick. Where the device
+        holds two entries of one key, the read reports both. A write whose list leaves that key out
+        is sent and removes both, the empty list included. A write whose list keeps the key is
+        refused per value (``NotSupportedError``), naming the entries, and nothing is sent, since
+        the driver cannot tell which of the two to keep; writing the list without that key first is
+        the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key).
 
         *Order.* On a family that evaluates by action precedence rather than by a held order,
         a request whose actions are in another precedence is refused per value, so that no
@@ -175,8 +187,10 @@ class ContentFiltering(Protocol):
     def set_url_rules(self, allowed: list[str], blocked: list[str]) -> None:
         """Replace the explicit allow / block URL-pattern lists.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         *allowed* takes precedence over both *blocked* and category blocks. A category block is

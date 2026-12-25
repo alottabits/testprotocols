@@ -33,6 +33,7 @@ def test_p1_outbound_nat_rule() -> None:
         ("source_cidrs", "tuple[str, ...]", ()),
         ("translated_address", "str | None", None),
         ("enabled", "bool", True),  # own state per object, P12
+        ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
 
@@ -51,7 +52,7 @@ def test_p2_nat_translation() -> None:
     ]
 
 
-def test_p1_p2_members_and_the_one_writer_sentence() -> None:
+def test_p1_p2_members_and_the_shared_translation_sentence() -> None:
     from testprotocols.firewall_zones import FirewallZones
     from testprotocols.nat_rules import NatRules
 
@@ -72,22 +73,18 @@ def test_p1_p2_members_and_the_one_writer_sentence() -> None:
         "get_one_to_one_uplink_states",
         "set_one_to_one_uplink_enabled",
     }
-    assert "refuses ``masquerade=True`` per value" in _doc(NatRules.set_outbound_rules)
     zone = _doc(FirewallZones.set_zone_defaults)
-    assert "``NatRules``" in zone and "refuses ``masquerade=True`` per value" in zone
-    # Maintainer decision 2026-12-06 (PR #115 review, proposal C1): one writer covers both pairs.
-    either = (
-        "on a device whose ``NatRules`` writes outbound translation, by either pair"
-        " (``set_outbound_rules`` or ``set_uplink_translation``),"
-    )
+    assert "``NatRules``" in zone
+    # driver rules, P5: both members are sent, and the driver states the shared place.
     for doc in (
         _doc(NatRules.set_outbound_rules),
         _doc(NatRules.set_uplink_translation),
         zone,
     ):
-        assert "Outbound translation has one writer per device" in doc
-        assert either in doc
-        assert "writes outbound rules," not in doc
+        assert "one writer per device" not in doc
+        assert "refuses ``masquerade=True``" not in doc
+        assert "both reads agree afterwards" in doc
+        assert '"Shared-object scope"' in doc
     table = _doc(NatRules.get_translations)
     assert "``RuleProtocol.ANY`` is never reported" in table
     assert "whichever side opened the flow" in table
@@ -915,9 +912,10 @@ def test_p12_reachability_probe() -> None:
         "get_probe_state",
     }
     removal = _doc(P.remove_probe)
-    assert "``ValueError`` naming the route" in removal and "removes nothing" in removal
-    assert "a read before the write" in removal  # status-refresh review note N3
-    assert "not a read-back" in removal
+    assert "``ValueError``" not in removal  # driver rules, P2: the removal is sent
+    assert "A static route that follows the probe (``StaticRoute.probe``) does not block it" in (
+        removal
+    )
     for member in (P.get_probe, P.remove_probe, P.get_probe_state):
         assert "KeyError" in _doc(member)
     write = _doc(P.set_probe)

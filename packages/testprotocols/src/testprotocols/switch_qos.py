@@ -102,11 +102,13 @@ class SwitchQos(Protocol):
         refuses a second entry of one name), a request holding two entries of one name is refused
         per value (``NotSupportedError``, naming the name), nothing sent.
 
-        Where the device holds two entries of one key, the read reports both, and every write of the
-        list is refused per value (``NotSupportedError``, naming them), ``set(get())`` included: the
-        list cannot be written through this member until the device holds one entry per key. A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the key), before any write. This is not a caller error: a device can hold it.
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. A request holding two entries of one key is refused per value
+        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
+        device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found rule list where the family
@@ -123,7 +125,8 @@ class SwitchQos(Protocol):
         """Return the QoS classification rules.
 
         Each rule is returned with its own state (``QosRule.enabled``); a rule held switched off is
-        returned in its place.
+        returned in its place. Every rule is reported; a match condition the record has no field for
+        is named in the rule's ``unreported_matches``.
         """
         ...
 
