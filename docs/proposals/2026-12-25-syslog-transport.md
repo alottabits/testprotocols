@@ -50,8 +50,7 @@ driver does. A driver is a claim, not evidence.
   `SyslogConfig` the only capability that reads or writes one. No other protocol or operation states a
   destination's transport. A driver alone cannot repair it: it has no field to report the transport in,
   and two destinations of one host and port are one key. 19 families hold TCP by page and 2 more by
-  driver; 18 hold TLS by page, 1 more by driver, and 1 more on a router under test. 11 hold a VRF by page
-  and 3 more by driver.
+  driver; 22 hold TLS by page. 11 hold a VRF by page and 3 more by driver.
 - **Proposed design**:
 
   ```python
@@ -177,7 +176,7 @@ driver does. A driver is a claim, not evidence.
   Rung 1 and 2 do not fit: no field or member states either value. The enum comes with the field. The key
   sentence is unreleased and is edited in place.
 - **Placement**: promote — `testprotocols.models.syslog`, `testprotocols.syslog_config`. The bar for a
-  field, two reviewed families that document the form, is met for each: a transport setting by page on 24
+  field, two reviewed families that document the form, is met for each: a transport setting by page on 25
   of 28, a VRF by page on 11.
 - **Affected**: `SyslogServer`, and `SyslogConfig` on the managed router, the managed switch, the SD-WAN
   appliance, the CPE gateway, the traffic controller and the QoE client. All 28 implementing drivers fill
@@ -193,8 +192,8 @@ driver does. A driver is a claim, not evidence.
 
   | Family | Transports held | Default port | VRF | Written |
   | --- | --- | --- | --- | --- |
-  | IOS XE | page: `beep`, `tcp`, `udp`; device: `transport tls profile <name>` | page: 514 UDP, 601 TCP and BEEP; TLS n.e. | page | UDP, TCP, BEEP; TLS after a page or device check |
-  | Catalyst 9200L, 9300 | the same page: `beep`, `tcp`, `udp` | the same | page | UDP, TCP, BEEP |
+  | IOS XE | page: `beep`, `tcp`, `udp`; page, same operating system: `tls`; device: `transport tls profile <name>` | page: 514 UDP, 601 TCP and BEEP; page, same operating system: 6514 TLS | page | UDP, TCP, BEEP, TLS |
+  | Catalyst 9200L, 9300 | the same pages; not seen on a device | the same | page | UDP, TCP, BEEP, TLS |
   | OneOS6 | page: `udp`, `tcp`, `tls` | page: 514, 601, 6514 | page | UDP, TCP, TLS |
   | Comware 7 | page: UDP; `tcp`; `tcp` with an SSL client policy, which encrypts | page: 514 | page | UDP, TCP, TLS |
   | VRP | page: `udp`; `tcp`, only with an SSL policy | page: 514 UDP, 6514 TCP | page | UDP, TLS; TCP refused |
@@ -205,14 +204,14 @@ driver does. A driver is a claim, not evidence.
   | RouterOS (router, CPE gateway) | page: `udp`, `tcp`, `tls` | page: 514 for all | n.e. | UDP, TCP, TLS |
   | CX 6300 | page: `udp`, `tcp`, `tls`; the transport where none is set is n.e. | page: may be empty, no default printed | page | UDP, TCP, TLS |
   | Arista 720D, 720XP | driver: UDP, TCP | driver: 514 | driver: a separate command | UDP, TCP |
-  | Meraki MX, MS225, MS355 | page, newer call only: UDP, TCP, and encryption on or off | page: the port is required | n.e. | UDP, TCP, TLS, on the newer call |
-  | Catalyst SD-WAN | driver: TLS on or off; the transport with TLS off is n.e. | driver: no port field | driver | none until the transport and port are established |
+  | Meraki MX, MS225, MS355 | page, newer call only: UDP, TCP, and encryption on or off | page: the port is required | n.e. | on the newer call: MX UDP, TCP, TLS; MS225 and MS355 UDP |
+  | Catalyst SD-WAN | page: TLS on or off; the transport with TLS off is n.e. | page: no port field; the port used is n.e. | driver | none until the transport and port are established |
   | VeloCloud | page: TCP, UDP | n.e. | n.e.: the setting is held per segment; a segment has its own static routes, BGP and OSPF settings, but no page read calls it a routing instance or gives it a routing table | UDP, TCP, in the segment the driver manages |
   | Prisma SD-WAN | page: `tcp`, `udp`, `tls` on the server profile; the server's own field lists no words | n.e. | n.e. | UDP; others once the words are confirmed for the server |
   | OpenWrt | page: `udp`, `tcp` | page: 514 | n.e. | UDP, TCP |
   | RDK-B | page: TCP, UDP | n.e. | n.e. | UDP, TCP |
   | prplOS | page: UDP, TCP, TLS | page: 514 | n.e. | UDP, TCP, TLS |
-  | Omada SG3452P | page: no transport setting; that it sends UDP is n.e. | n.e.; the page has a port field | n.e. | none until the transport is established |
+  | Omada SG3452P | page: no transport setting; the transport used is n.e. | n.e.; the page has a port field | n.e. | none until the transport is established |
   | FRITZ!OS, UniFi Pro 48 and Pro Max, Instant On 1960 | the capability is refused | — | — | — |
 
   *Documents*: Cisco IOS Embedded Syslog Manager Command Reference, `logging host`; OneOS6 Data Book,
@@ -224,13 +223,42 @@ driver does. A driver is a claim, not evidence.
   device-settings schema, `device_settings_syslog_collector` and `device_settings_segment`, and the
   administration guide, "Configure Syslog Settings for Edges"; Prisma SD-WAN API, syslog server and
   syslog server profile; OpenWrt `ubox` `log.init`; RDK-B TR-181 data model, `Syslog.RemoteLog`; prplOS
-  `tr181-syslog` data model, `LogRemote`; Omada Open API 6.2.0, `RemoteLogSettingVO`.
+  `tr181-syslog` data model, `LogRemote`; Omada Open API 6.2.0, `RemoteLogSettingVO`. Read after round
+  2: Cisco Catalyst SD-WAN Command Reference, `logging host`; Embedded Syslog Manager Command Reference,
+  IOS XE 3SE, and Configuration Guide, IOS XE 16.12; "SDWAN Cisco IOS XE TLS Syslog Configuration on
+  syslog-ng Server" (17.9.4); "Configure System Logging", IOS XE Catalyst SD-WAN 17.x; Meraki "Syslog
+  Server Overview and Configuration"; "How to Export System Logs from Omada Devices"; Omada Controller
+  User Guide 6.0, "Configure Remote Logging".
+
+  *TLS on IOS XE.* The form and the default ports are printed in the Catalyst SD-WAN Command Reference,
+  for the same operating system from release 17.2: `transport [ tcp [port port-no] | tls [port port-no |
+  profile profile-name ] | udp [port port-no] ]`, and "TLS: 6514", "TCP: 601", "UDP: 514" where no port
+  is given. `show logging` on 17.9.4 prints "tls port 6514" for a line with a profile and no port. No
+  17.x command reference outside SD-WAN was found that prints them, so a device check is listed. A TLS
+  entry that prints no port reads 6514. The syntax gives port and profile as alternatives. A TLS request
+  with a *tls_profile* is therefore sent with the profile and no port, and is refused per value where
+  its *port* is not 6514. This holds until the check shows a line that takes both. The read reports a
+  held line that prints both as it stands.
 
   *Formats that are not syslog.* RouterOS sends by default the topics and the message, without time or
   host name; `syslog` and `cef` are the other two values of `remote-log-format`.
 
   *Encryption over UDP.* The Dashboard API's example for the newer call shows `transportProtocol` "UDP"
-  with `encryption` enabled. No page read says which protocol then runs; DTLS is not named.
+  with `encryption` enabled. The Meraki article says the opposite: "TLS encryption is only supported over
+  TCP." So no document supports DTLS there, and what an entry held as in the example does is n.e. The
+  read raises over it. The same article gives encrypted syslog to MX, MR and CW devices and asks for "a
+  separate, non-encrypted, syslog server entry for Switch roles", and it names releases for TCP on MX
+  and MR only. The MS225 and MS355 drivers therefore refuse TLS, and TCP until it is established. They
+  report an entry the network holds over either.
+
+  *No transport stated.* Omada: "The gateway uses UDP port 514" and the "UDP Port" field of a switch are
+  in the sections for standalone devices. The same article lists a syslog server as "N/A" for
+  controller-managed devices. The controller's guide says that "the Controller will send the system
+  logs", and prints an address and a port only. So the sentences do not carry the controller's setting,
+  and what is missing is the transport the controller sends with. Catalyst SD-WAN: the guide prints "TLS
+  Enable" for an edge and no transport or port. Its "Port for transport (default 514)", with UDP as
+  default, is for the control components, not for an edge. CX 6300: no document read states the
+  defaults.
 
   *What drivers do today.* A destination over another transport than UDP is left out by IOS XE, Comware 7,
   Junos, Catalyst 9200L and 9300, both Arista families, VeloCloud and Catalyst SD-WAN. It is reported
@@ -242,8 +270,12 @@ driver does. A driver is a claim, not evidence.
 
   *Families that identify a destination by less than the key.* OneOS6 keys by address, VRF and
   protocol, so two ports of one host and transport are refused. CX 6300 keys by host alone. The removal
-  commands of IOS XE and OneOS6 (host), VRP and Comware 7 (host and VRF) name less than the key. Whether
-  IOS XE's removal takes one or both destinations of a host is not established.
+  commands of IOS XE and OneOS6 (host), VRP and Comware 7 (host and VRF) name less than the key. For
+  IOS XE the page says: "When the no logging host command is issued with or without the optional
+  keywords, all logging to the specified host is disabled." Read as written, it takes every destination
+  of the host. No page speaks of a host held over two transports, so the device check stays. That one
+  host can be held so is by page: the 16.12 guide prints a running configuration with one host over UDP,
+  BEEP and TCP.
 
   *Corpus impact*: 26 of the 28 families can fill *transport* and *vrf*, with a fixed value where the
   documents state one. On the other 2, Catalyst SD-WAN and Omada SG3452P, the read of a held destination
@@ -284,8 +316,9 @@ driver does. A driver is a claim, not evidence.
   > ``KeyError`` before anything is sent, and no member of this capability creates it. With another
   > *transport* than ``TLS`` it is a ``ValueError``. A family whose TLS form requires a name refuses
   > ``None`` with ``TLS`` per value; a family whose TLS form takes none refuses a name per value. A
-  > certificate the device presents for itself is not this field: the driver's docstring names it, and
-  > a write that keeps the destination keeps it. Where an entry names an object and the family's
+  > family whose TLS form takes a name or a port, not both, refuses a name with another *port* than
+  > its documented default per value. A certificate the device presents for itself is not this field:
+  > the driver's docstring names it, and a write that keeps the destination keeps it. Where an entry names an object and the family's
   > documents do not establish whether it verifies the server, the read raises the no-acknowledgement
   > error, naming the entry.
 
@@ -294,7 +327,7 @@ driver does. A driver is a claim, not evidence.
   | The case | The error |
   | --- | --- |
   | A name with another transport than TLS, or an empty name | `ValueError` |
-  | TLS without a name where the family requires one; a name where the family takes none | `NotSupportedError`, naming the value and the way out |
+  | TLS without a name where the family requires one; a name where the family takes none; a name with a port other than the default, where the family takes one or the other | `NotSupportedError`, naming the value and the way out |
   | A name the device does not hold | `KeyError` |
   | A held entry that names an object whose role is not established | the no-acknowledgement error, naming the entry; a non-empty write raises the same, and the empty list is sent |
 
@@ -309,16 +342,16 @@ driver does. A driver is a claim, not evidence.
 
   | Family | The object *tls_profile* names | Level |
   | --- | --- | --- |
-  | IOS XE | the TLS profile | device; no page read |
+  | IOS XE, Catalyst 9200L, 9300 | the TLS profile, optional; an alternative to a port in the printed syntax | page, same operating system; on IOS XE also device |
   | OneOS6 | the trustpoint to verify, required for TLS; the trustpoint to sign is the device's own, optional | page |
   | Comware 7 | the SSL client policy; its presence is what makes the destination encrypted, so it is required for TLS | page |
   | VRP | the SSL policy, required for TCP | page |
   | SR OS | the TLS client profile; its presence is what makes the destination encrypted, so it is required for TLS | page |
   | Junos, EX2300, EX4400 | the trusted CA group; the local certificate is the device's own | page |
   | prplOS | the CA certificate, by its path in the data model; `Certificate` is another setting | page |
-  | Meraki MX, MS225, MS355 | an identifier of "the certificate for encryption with the syslog server"; whether it verifies the server is n.e. | page |
+  | Meraki MX, MS225, MS355 | an identifier of "the certificate for encryption with the syslog server"; whether it verifies the server is n.e. The article lets the user choose a CA bundle that does; that the identifier names this bundle is an inference | page |
   | Prisma SD-WAN | a CA certificate as text; whether it is a name is n.e. | page |
-  | Catalyst SD-WAN | TLS properties | driver |
+  | Catalyst SD-WAN | the TLS profile, "created for server or mutual authentication" | page |
   | FortiOS, FortiGate, FortiSwitch 400 | none: `certificate` is the device's own | page |
   | RouterOS (router, CPE gateway) | none: `check-certificate` is a switch over the device's trusted certificates | page |
   | CX 6300 | none: an authentication mode | page |
@@ -326,10 +359,11 @@ driver does. A driver is a claim, not evidence.
   Comware 7's reference says that with a policy that is not configured, the connection cannot be
   established and logs are not sent.
 
-  *Corpus impact*: 5 families can write a name by page. 3 more follow once the words of their transport
-  setting are found, 1 once its TLS form is established, and the 3 Meraki families once the meaning of
-  the identifier is settled. Until then the read raises there over an entry that holds an identifier, and
-  on Prisma SD-WAN over one that holds a CA certificate. The others refuse a name per value.
+  *Corpus impact*: 8 families can write a name by page. 3 more follow once the words of their transport
+  setting are found, 1 once its transport and port are established, and Meraki MX once the meaning of
+  the identifier is settled. Until then the read raises on all three Meraki families over an
+  entry that holds an identifier, and on Prisma SD-WAN over one that holds a CA certificate. The others
+  refuse a name per value.
 
 ### P3 — capability protocol `SyslogConfig`: syslog's own switch
 
@@ -465,7 +499,7 @@ driver does. A driver is a claim, not evidence.
 
 *Reference drivers.* All 28 implement P1 and P2, and the 7 of P3 the switch, before the `feat:` PR merges.
 The three whose current call states no transport move to the newer call, which does. Where a device
-check below is still open, the driver refuses the value or raises, as the item states. Four checks decide
+check below is still open, the driver refuses the value or raises, as the item states. Three checks decide
 whether a destination in common use can be read at all, and are made before the `feat:` PR merges, by a
 document or on a device: they are marked "before the merge" below.
 
@@ -515,23 +549,26 @@ document or on a device: they are marked "before the merge" below.
 ## Open points for the maintainer
 
 1. **A destination that prints no port, on a family with no documented default for its transport** (P1).
-   The read raises for the whole list, where drivers today leave the entry out or assume a port. This
-   includes the router under test, until the first device check is done. The same holds for one switch
-   family whose document prints no default for any transport, UDP included. *Recommendation*: accept the
-   raise. Both checks are made before the `feat:` PR merges ("Release and migration").
+   The read raises for the whole list, where drivers today leave the entry out or assume a port. Three
+   families are known to be affected: one router family for TLS, one switch family whose text and table disagree, and
+   one switch family whose document prints no default for any transport, UDP included. The router under
+   test is no longer among them: a document prints its default. *Recommendation*: accept the raise. The
+   check on the last family is made before the `feat:` PR merges ("Release and migration").
 2. **A TLS object the device does not hold** (P2). `KeyError` needs the driver to read the names of the
    objects, and it is not established that every family can list them. *Recommendation*: keep `KeyError`.
    If the driver work finds a family that cannot list them, the docstring gains that case in the `feat:`
    PR.
-3. **Two destinations of one host, where the removal names the host only** (P1). *Recommendation*: refuse
-   to remove one of the two until the device check shows what the removal takes. Lift the refusal on a
-   family where it takes one.
+3. **Two destinations of one host, where the removal names the host only** (P1). The document of the
+   router family under test says that the removal ends all logging to the host, but does not speak of a
+   host held over two transports. *Recommendation*: refuse to remove one of the two until the device
+   check shows what the removal takes. Lift the refusal on a family where it takes one.
 4. **Destinations a family holds in another place per routing instance** (P1): a second list on one
    family, a separate command on two. *Recommendation*: read and write them with *vrf* in the same change.
    Left out, the list would look complete and not be.
 5. **Encryption the enum does not name** (P1). Inside a BEEP session it is named in the driver's
    docstring. Over UDP, which one document shows in an example, the read raises. RFC 6012 (syslog over
-   DTLS) is the standard form of that case, but no page read says that the family sends DTLS.
+   DTLS) is the standard form of that case, but another document of the same family says that it
+   encrypts over TCP only.
    *Recommendation*: no `DTLS` member now. Add it as soon as a document or a device shows it: one family
    is enough for an enum value (the driver rules, P1, item 9).
 
@@ -542,18 +579,20 @@ until then.
 
 | Check | Item | Until then |
 | --- | --- | --- |
-| Before the merge: the TLS form of the router family where it was seen on a device only: its full line, the place of the port, and the port used where none is printed | P1, P2 | a TLS destination that prints no port makes the read raise; a write of TLS is refused per value |
-| What a removal by host takes on that family, where the host is held twice | P1 | removing one of the two is refused, removing both is sent |
+| The TLS form and its default port on the three families of one operating system where they are cited from another book of that system | P1, P2 | as the book prints them: a TLS destination that prints no port reads 6514, and TLS is written |
+| Whether the TLS line of those families takes a port and a profile together | P1, P2 | a profile with another port than 6514 is refused per value; a held line that prints both is reported |
+| What a removal by host takes on those families, where the host is held over two transports. The document says all logging to the host | P1 | removing one of the two is refused, removing both is sent |
 | The default port for TLS on the family that documents it for UDP only | P1 | a TLS destination that prints no port makes the read raise |
 | Before the merge: the default port and the default transport on the switch family that prints neither | P1 | an entry that prints no port, or no transport, makes the read raise |
 | The default port on the switch family whose text and table disagree | P1 | an entry that prints no port makes the read raise |
 | The words of the transport setting on the three families of one operating system, and on the one appliance family | P1 | a word that is not established makes the read raise; only UDP is written |
 | Before the merge: the transport of the switch family with no transport setting | P1 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the part of the network by which one appliance family holds its destinations is a routing instance | P1 | the destinations of the one part the driver manages are reported; the others are left as held, as the docstring of `get_syslog_servers` says. Once a document shows it, they are reported with *vrf* |
-| What runs where one document shows encryption over UDP | P1 | the read raises |
+| What a device does with encryption over UDP, which one document shows and another of the same family excludes | P1 | the read raises; a write cannot ask for it |
+| Whether the two switch families of that vendor send over TCP | P1 | a write of TCP is refused per value; a held one is reported |
 | The transports, the default port and the VRF command on the two switch families cited from the driver only | P1 | as the driver cites them |
 | The default transport and port on the three families of one operating system, cited from the driver only | P1 | as the driver cites them |
-| Before the merge: the transport of the appliance family cited from the driver only, with TLS off and on, its ports, and its TLS and VRF fields | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
+| Before the merge: the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the certificate identifier of three families, and the CA certificate of one more, names what verifies the server | P2 | a name is refused per value; an entry that holds the identifier makes the read raise |
 | Syslog's own switch on the families where it is not established | P3 | both members raise `NotSupportedError` |
 
@@ -574,6 +613,16 @@ Each condition was checked against the documents and drivers it speaks of. All t
 | N3 (P1) | The check on that family is made before the `feat:` PR merges, and so are the three others that decide whether a destination in common use can be read. | Release and migration; Device checks |
 | N4 (P1, P2) | One sentence says what the host implementation writes. | P1 *Affected* |
 | N5 (P1) | A format that is not syslog makes no reported field false. The destination is reported, a write keeps the setting, and the driver's docstring names it. | P1, item 7 |
+
+**Added after round 2 (2026-12-25).** More documents were read. Three answers above change:
+
+- C2 and N3: the router family under test now has its TLS form and default port by document, from
+  another book of the same operating system. Its TLS entries are read and written, and its check no
+  longer has to come before the merge. Three such checks are left.
+- N2: another document of the same family says that encryption runs over TCP only. The read still raises
+  over an entry with UDP and encryption, and no `DTLS` member is added.
+- C3: a further document points to a CA bundle, but does not say that the identifier names it. The read
+  still raises.
 
 ---
 
