@@ -125,10 +125,10 @@ the one `docs/archetypes/README.md` names.
   > *version* is named by the caller. ``get_ospf_config`` alone still takes a call without it, for a
   > deprecation period. A version the family does not read is refused per value.
   >
-  > ``OspfVersion.V2`` selects the process that carries IPv4 unicast, and ``OspfVersion.V3`` the OSPFv3
+  > ``OspfVersion.V2`` selects the OSPFv2 process, and ``OspfVersion.V3`` the OSPFv3
   > instance that carries IPv6 unicast. OSPFv3 can carry other address families, each in an instance of its
   > own (RFC 5838), or in a block of its own inside one process. ``list_ospf_processes`` lists each of them,
-  > with its ``OspfProcess.address_family``. No other member reads, writes or removes one, and none of its
+  > with its ``OspfProcess.address_family``. No other member reads, writes or removes one, and none of its own
   > settings or neighbours appears in the answer for ``V3``.
   >
   > Where the device holds two processes that answer to one ``(vrf, version)``, ``list_ospf_processes`` lists
@@ -142,8 +142,11 @@ the one `docs/archetypes/README.md` names.
   > One entry per ``(vrf, version, address_family)`` and process: two processes of one key are two entries.
   > Where one device process serves several instances or address families, each is an entry, with the same
   > ``device_id``. An OSPFv3 entry whose ``address_family`` is not ``IPV6_UNICAST`` is held, and no other
-  > member reaches it. The listing does not raise because a process holds something ``OspfConfig`` cannot
-  > state. An empty list means the device holds no OSPF process.
+  > member reaches it. On a family whose OSPFv3 has no address family setting, every OSPFv3 entry is
+  > ``IPV6_UNICAST``. The listing does not raise because a process holds something ``OspfConfig`` cannot
+  > state. It raises the no-acknowledgement error, naming the process, where the family derives the address
+  > family from the instance ID and the ID held is one RFC 5838 leaves unassigned: no entry could state it,
+  > and an entry left out would hide it. An empty list means the device holds no OSPF process.
 
   *`OspfProcess`, docstring:*
 
@@ -191,7 +194,10 @@ the one `docs/archetypes/README.md` names.
   >
   > An OSPFv3 instance or block for another address family than IPv6 unicast is not written, created or
   > removed. A write or a removal that the family could only send by removing one is refused per value
-  > (``NotSupportedError``), naming it, and nothing is sent.
+  > (``NotSupportedError``), naming it, and nothing is sent. Where one OSPFv3 process serves several address
+  > families, a setting it holds once for all of them (the router ID or the switch, where the family holds it
+  > there) is shared: a write for ``V3`` that changes it changes it for the others too, and the driver's
+  > docstring names those settings.
   >
   > A new process gets the family's usual process number where that is free, and otherwise the lowest free
   > one; the driver's docstring states it. A held process is found by its instance and version, not by its
@@ -217,7 +223,7 @@ the one `docs/archetypes/README.md` names.
   | `vrf=""`; `version` differs from `config.version`; `set_ospf_config(None)` without `version` | `ValueError` |
   | The family's own name for the main table; an instance or version this family or driver cannot reach; a write that would remove an OSPFv3 part for another address family | `NotSupportedError` |
   | An instance the device does not hold | `KeyError` |
-  | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state | the no-acknowledgement error |
+  | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state; an OSPFv3 instance ID whose address family the listing cannot state | the no-acknowledgement error |
 
   **The deprecated form.** In 0.13.0 `Ospf` has two members, `set_ospf_config(config)` and `get_ospf_config()`. The
   period is for what they already accept:
@@ -254,7 +260,7 @@ the one `docs/archetypes/README.md` names.
   `OspfConfig` does not reach a read, `None` or the neighbours. No new capability is needed: `Ospf` owns the
   concern. The call without `version` runs out through the rung-5 `deprecate` procedure.
 - **Placement**: promote. `testprotocols`; the L3 switch and managed router archetypes compose the capability.
-- **Affected**: `Ospf`, `OspfConfig`, `OspfVersion` (used as an argument); `devices/switch.py` and
+- **Affected**: `Ospf`, `OspfConfig`, `OspfVersion` (used as an argument), the new `OspfProcess` and `OspfAddressFamily`; `devices/switch.py` and
   `devices/router.py` compose `Ospf` and do not change. Every `Ospf` driver. No `testoperations` operation
   uses these members. The tests that pin these signatures are `test_reversible_writes.py` and
   `test_managed_router_scope.py`.
@@ -302,7 +308,9 @@ the one `docs/archetypes/README.md` names.
   - Junos: `[edit protocols ospf3 realm (ipv4-unicast | ipv4-multicast | ipv6-multicast)]`. The page is of the
     operating system; it was not confirmed for EX4400.
 
-  For the other families the reviewed pages show none.
+  For the other families the reviewed pages show none. Comware takes an instance ID of 0 to 255 on the interface, and its
+  page ties no address family to it. SR OS accepts only 0 to 31 and 64 to 95, so no reviewed family is known to hold an
+  unassigned ID that decides the family.
 
   *Not established (device checks):* the form that removes the main table's process on OneOS6; how many
   instance tags CX 6300 accepts under one VRF; what EX4400 answers when only a routing instance holds OSPF; whether
@@ -849,7 +857,8 @@ assert device.ospf.get_ospf_config().router_id == "192.0.2.1"
 device.bgp.set_device_router_id("192.0.2.1")
 device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="", areas=["0.0.0.0"]))
 assert device.bgp.get_device_router_id() == "192.0.2.1"
-assert device.ospf.get_ospf_config().router_id == ""                 # OSPF holds none of its own
+found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+assert found.router_id == ""                                         # OSPF holds none of its own
 ```
 
 0.13.0 gave `OspfConfig.router_id` no stated meaning. One field cannot report the device's ID and OSPF's own under one
@@ -890,7 +899,7 @@ refusal per value or per member that the item states. Its docstring states each 
 them. A driver may refuse a non-`None` `vrf` per value for now on the same terms. Each driver keeps the plugin driver
 shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a
 published positive acknowledgement, and reads no state back after a write. The lookup of the instance, which raises
-`KeyError`, comes before the write. Lifting such a refusal later breaks nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
+`KeyError`, comes before the write and is never a read-back. Lifting such a refusal later breaks nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
 work falls to the families on which one OSPFv3 process and one BGP process each serve several instances.
 
 **Records the `feat:` PR updates.**
@@ -1024,6 +1033,19 @@ Each has a recommendation, which the text above follows.
 | N1 | Taken: the session leaving `ESTABLISHED`, and what cannot be observed. | P3, *The lever* |
 | N2 | Taken. | P4, the `enabled` bullet |
 | N3 | Not taken. With `version` accepted beside a configuration, one call puts the found state back, whether it was a record or `None`. | P1, *Why `version` is also accepted with a configuration* |
+
+## Status refresh after round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (all) | Carried whole. It binds the `feat:` PR. | Release and migration, *Reference drivers* |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken. | Release and migration, the router ID example |
+| N2 | Both taken. | P1, class docstring and *Affected* |
+| N3 | The listing raises, naming the process. Leaving the entry out would hide it. No reviewed family is known to reach the case. | P1, `list_ospf_processes`, *Errors* and evidence |
+| N4 | Taken, for a setting the process holds once for all its address families. | P1, `set_ospf_config` |
 
 ---
 
@@ -1163,3 +1185,101 @@ P5 is *Covered*. On a family whose OSPF holds no router ID of its own, the end s
 - N1 (P3): `reset_session` is confirmed by `BgpPeerStatus.uptime_seconds` restarting "where the family prints it". Name the confirming observation on families that print no up time, for example the session leaving `ESTABLISHED`, or say that the reset cannot be observed there.
 - N2 (P4): On a shared process, `enabled=False` on the main table's record stops every section. Driver-rules item 3 allows that, but saying so in the docstring would help the test designer.
 - N3 (P1): When `config` is given, `version` duplicates `config.version` and adds a `ValueError` case. Accepting `version` only with `config=None` would be lighter. This is not blocking.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on f452dac; not a round.
+
+The delta changes one file, `docs/proposals/2026-12-25-routing-processes.md`. It answers C1 to C6, writes C7 into the text, and takes N1 and N2. It adds design in three places:
+- the `OspfAddressFamily` enum and the `OspfProcess.address_family` field;
+- the overloads with the deprecation marker on `get_ospf_config`;
+- `version` required on `set_ospf_config(None)`, `get_ospf_router_id` and `get_ospf_neighbors`.
+
+All three are forms that C1 and C2 offered. C2 asked how an OSPFv3 instance for another address family "is listed and refused", and C1 asked for the `deprecate` path or a required `version`. So nothing goes beyond the fold-back, and nothing escalates.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C1 and C2 met. `version` is deprecated where it may be omitted and required elsewhere; V3 selects IPv6 unicast, and other address families are listed. Only the `feat:` condition C1 [was C7] remains |
+| P2 | accept with conditions | yes | C3 met. Only C1 [was C7] remains |
+| P3 | accept with conditions | yes | The OSPF reads require `version`, and the lever's confirmation is named. Only C1 [was C7] remains |
+| P4 | accept with conditions | yes | C3 met in the shared-process bullet. Only C1 [was C7] remains |
+| P5 | accept with conditions | yes | C4 and C5 met. Only C1 [was C7] remains |
+
+### 0. Neutrality
+
+Met. The new product names (SR OS, AOS-CX, IOS XE, Arista EOS, Junos) sit inside P1's Neutrality evidence. The new P5 paragraph and the Round 2 table name no vendor. No organisation, site, host, person or ticket appears.
+
+### 1. Recorded decisions
+
+The question-12 row is gone from "Decisions reopened" (`pr-head/docs/proposals/2026-12-25-routing-processes.md:912-924`). Point 3 of "Settled with the maintainer" now limits the OSPFv2-first rule to the released read, as a deprecated form (`:999`). No new reopening.
+
+The correction to C1 holds. `get_ospf_router_id`, `get_ospf_neighbors` and the `None` of `set_ospf_config` are listed under `[Unreleased]` in the public `CHANGELOG.md`, not under 0.13.0. So they need no period, and requiring `version` on them from the start breaks no released call.
+
+### 3. Placement ladder walked
+
+The call without `version` now runs out through rung 5 `deprecate`, as an opt-in selector for the output:
+- **Marker:** `@deprecated(..., category=None)` on the overload, which matches `SiteToSiteVpn.get_vpn_config` (`public-main/packages/testprotocols/src/testprotocols/site_to_site_vpn.py:167-174`).
+- **Driver warning:** as for `GatewayRedundancy.get_group` (`gateway_redundancy.py:53-59`).
+- **Records:** a `DEPRECATIONS.md` row, and the migration under *Deprecated*.
+
+No `testoperations` operation calls `Ospf`, so no fallback is needed. The new enum and field are the cheapest way to list what V3 leaves out.
+
+### 8. Every write verifiable
+
+- `set_ospf_config(None, version=…)`: shown by `get_ospf_config` with the same `vrf` and `version`, and by the listing.
+- A write that would remove an OSPFv3 part for another address family is refused, and nothing is sent (`:192-194`).
+- `reset_session`: the confirming observation on families that print no up time is now named, and so is its limit (`:522-524`).
+
+No member promises the resulting state.
+
+### 9. Precise types
+
+- `OspfAddressFamily` is a closed `StrEnum`. Its four members are the four address families that RFC 5838 §2.1 assigns instance-ID ranges to; I checked the RFC, and 128–255 are "Unassigned".
+- `address_family` is a plain field on the frozen record.
+- The proposal says a driver needs no overloads: one signature with `version: OspfVersion | None = None` satisfies both. That is correct, because a single callable that accepts the union is assignable to each overload.
+
+### 10. Proportionality
+
+Yes. The proposal adds one closed enum with no `OTHER`, one field and two overloads, and no runtime code in `testprotocols` (precise-types C1). The deprecation uses the C2 marker only, and the warning sits in the driver.
+
+What a type checker catches afterwards:
+- every call of `get_ospf_config` without `version` (reported);
+- a removal, running-ID read or neighbour read that names no version (rejected).
+
+### 11. Method grain
+
+A write to the IPv6 part no longer touches an OSPFv3 part for another address family. A family that cannot avoid it refuses per value. That is the displacement rule, and it is correctly applied. See N4 for settings that a shared `router ospfv3` process holds above its address-family blocks.
+
+### 12. Unambiguous members
+
+- **(a) Values that mean "nothing".** No finding. `address_family` is always set, and is `IPV4_UNICAST` for OSPFv2.
+- **(b) Driver-filled enums.** No finding. `OspfAddressFamily` is a classification that the device states, by keyword or by instance-ID range. It is not a state enum, and the cannot-tell rule only says such an enum "may carry" the member (`precise-types-design.md`, "The cannot-tell member"). See N3 for the unassigned range.
+- **(c) Defaults.** No finding. The only call that may omit `version` is the released, deprecated read, and its result shows the pick in `OspfConfig.version`. A removal and the two operational reads require `version`. Prior C1's bar ("never pick … when the result carries no tag that shows the pick") is met.
+- **(d) Keys.** No finding. `(vrf, V3)` names the IPv6 unicast instance. A dual-stack OSPFv3 setup no longer makes V3 reads raise, and two address families are never merged into one record (`:128-136`, `:142-146`).
+- **(e) One meaning.** No finding. The main table's BGP record now means one thing on both shapes (`:372-374`, `:561-563`).
+- **(g) Partial reads.** No finding. The listing shows each address-family part that no other member reaches.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-25-routing-processes.md:125-126`, `:222-243` (the deprecated form, the table, the register row), `:456-462`, `:476-477`; the question-12 row removed from `:912-924`; `:999` |
+| C2 | met | `:128-136`, `:142-146`, `:150-155`, `:192-194`, `:294-306`, `:782-784` |
+| C3 | met | `:372-374` (`get_bgp_config`), `:561-563` (P4) |
+| C4 | met | `:705-711`; GAPS pointer and archetype-level trigger at `:899-904` |
+| C5 | met | `:818-828` |
+| C6 | met | `:905-907` |
+| C7 | deferred | `:887-894`: the text adopts it whole, and only the `feat:` PR can discharge it |
+
+### Conditions
+
+- C1 [was C7] (all): Before the `feat:` PR merges, every reference driver implements the signatures, the listings, P1's version and address-family rules, single-selection reads (P3) and the P5 members. Where the item states a refusal per value or per member, the driver may refuse instead. Each refusal is stated in the driver's docstring and listed in the PR. Each driver keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The instance lookup that raises `KeyError` happens before the write, never as a read-back.
+
+### Notes
+
+- N1 (P5): The 0.14.0 example under "Release and migration" still calls the deprecated `get_ospf_config()` without `version` (`:852`). Write `get_ospf_config(version=OspfVersion.V2)` there, so that the migration does not show the form it deprecates.
+- N2 (P1): "``OspfVersion.V2`` selects the process that carries IPv4 unicast" (`:128`) could be read as selecting an OSPFv3 IPv4-unicast instance on a device with no OSPFv2. The sentence at `:135-136` settles it, but "the OSPFv2 process" would say it at once. "Affected" (`:257`) could also name `OspfProcess` and `OspfAddressFamily`, as the Item line does.
+- N3 (P1): RFC 5838 leaves instance IDs 128–255 unassigned. Where a family accepts one, say in the listing docstring what the driver reports for it, or that it leaves the entry out and its docstring says so.
+- N4 (P1): Where one `router ospfv3` process holds both address-family blocks (IOS XE, Arista EOS in the evidence), some settings sit at process level above the blocks, such as the router ID and the process shutdown. A V3 write of `router_id` or `enabled=False` then also affects the IPv4 part. The driver rules allow writing a shared setting, but a docstring sentence would help the test designer, as N2 of the prior round did for BGP sections.
