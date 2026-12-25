@@ -2151,7 +2151,8 @@ _P7_DUPLICATES = (
     " whose list keeps the key is refused per value (``NotSupportedError``), naming the"
     " entries, and nothing is sent, since the driver cannot tell which of the two to keep;"
     " writing the list without that key first is the way out. What a cut-off write of the same"
-    ' function left is completed instead (``docs/archetypes/README.md``, "Matched by key"). A'
+    " function left, two entries of one key or one object the record cannot state, is"
+    ' completed instead (``docs/archetypes/README.md``, "Matched by key"). A'
     " request holding two entries of one key is refused per value (``NotSupportedError``,"
     " naming the key), before any write."
 )

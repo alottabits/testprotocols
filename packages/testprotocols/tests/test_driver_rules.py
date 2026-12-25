@@ -117,7 +117,7 @@ def test_p3_p4_rules() -> None:
         "the empty tuple means that the reported fields are the whole match.",
         "A rule that names a condition no held rule carries is refused per value",
         "A read-only operational list leaves out a row it cannot attribute and says so.",
-        "so every rule is visible in exactly one place.",
+        "so every rule is visible in exactly one place, or says that none does.",
         "the empty list is sent and removes it.",
         "who created an object plays no part: an object the record describes is reported and"
         " managed whoever wrote it.",
@@ -131,6 +131,7 @@ def test_p3_p4_rules() -> None:
     assert "A write whose list leaves that key out is sent and removes both" in key
     assert "writing the list without that key first is the way out." in key
     assert "exactly the form a cut-off write of the same function leaves" in key
+    assert "or one held object the record cannot state" in key
     assert "in favour of the entry the request asks for" in key
     assert "a block of either list goes ahead of an allow of the other" in key
     assert "save where the function's docstring says that the read raises over them" in key
@@ -252,8 +253,9 @@ _DUPLICATES = (
     " leaves that key out is sent and removes both, the empty list included. A write whose list"
     " keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing"
     " is sent, since the driver cannot tell which of the two to keep; writing the list without"
-    " that key first is the way out. What a cut-off write of the same function left is completed"
-    ' instead (``docs/archetypes/README.md``, "Matched by key").'
+    " that key first is the way out. What a cut-off write of the same function left, two entries"
+    " of one key or one object the record cannot state, is completed instead"
+    ' (``docs/archetypes/README.md``, "Matched by key").'
 )
 _RAISED_OVER = (
     "Where the read raises over an entry, a non-empty list raises the same no-acknowledgement"
@@ -323,7 +325,7 @@ def test_p3_server_lists() -> None:
 def test_p3_exclusions() -> None:
     doc = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
     assert "A write whose list leaves that match out is sent and removes both" in doc
-    assert "What a cut-off write of the same function left is completed instead" in doc
+    assert "or one object the record cannot state, is completed instead" in doc
     assert "A rule of another function of the same device list is left as held." in doc
     assert "names as left out by design" in doc
     assert "is left alone" not in doc
@@ -415,7 +417,7 @@ def test_p4_the_other_reads() -> None:
     for name in ("UrlMatch", "WebAction"):
         assert "makes the read raise, naming the pattern" in _doc(_record(name)), name
     outbound = _doc(_member("nat_rules:NatRules:set_outbound_rules"))
-    assert "names the one function that reports the rules without the mark" in outbound
+    assert "or says that none does" in outbound
 
 
 # --- P5: no refusal over another function ---
@@ -598,3 +600,12 @@ def test_p7_members() -> None:
 )
 def test_p7_what_the_device_holds_is_not_a_family_limit(path: str, sentence: str) -> None:
     assert sentence in _doc(_member(path))
+
+
+def test_p7_the_exceptions_to_which_error() -> None:
+    readme = _flat("docs/archetypes/README.md")
+    assert 'Excepted are what a cut-off write left ("Matched by key")' in readme
+    doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
+    assert "it sets the field and removes every held option of that code" in doc
+    assert "the read raises, and a write in server mode is sent all the same" in doc
+    assert "cannot remove the object, and the refusal names those interfaces" in doc

@@ -827,21 +827,22 @@ their tags and PR history.
   held ones by the key, never by position or by a label; where the device holds two entries of one
   key the read reports both, a write whose list leaves that key out is sent and removes both (the
   empty list included), and a write whose list keeps the key is refused per value
-  (`NotSupportedError`, naming them), `set(get())` included, except a pair a cut-off write of the
-  same function left, which the next write completes; a request holding two entries of one key is
-  refused per value (`NotSupportedError`, naming the key), before any write; where the family's
-  device keys an entry by its name, a request holding two entries of one name is refused per value,
-  nothing sent. The keys: a shaping rule's match, a steering rule's `(scope, match)`, a QoS rule's
-  selection (with the `match` text where the classifier reads `None`), `(protocol, public ports,
-  uplink)` for a port forward, `(public_ip, uplink)` for a 1:1 and a 1:Many mapping, each nested
-  forward by the parent's key and its own `(protocol, public ports)`, a DHCP reservation's `mac`
-  within its VLAN or interface scope; text/typed pairs are compared through their
-  `testoperations.pairs` readers. A nested forward's `uplink` other than the parent's or `"any"` is
-  a caller error (`ValueError`, before any read). Where the plane stores no rule name, the read
-  reports `name` `""` and a write refuses a non-empty name per value. The signatures are unchanged.
-  Migration: drop the merge, the first-match pick and the refusal of a same-named request where the
-  family holds the name as a label; refuse a duplicate key of the request, and a held one only where
-  the list keeps it. Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
+  (`NotSupportedError`, naming them), `set(get())` included, except what a cut-off write of the same
+  function left (two entries of one key, or one object the record cannot state), which the next
+  write completes; a request holding two entries of one key is refused per value
+  (`NotSupportedError`, naming the key), before any write; where the family's device keys an entry
+  by its name, a request holding two entries of one name is refused per value, nothing sent. The
+  keys: a shaping rule's match, a steering rule's `(scope, match)`, a QoS rule's selection (with the
+  `match` text where the classifier reads `None`), `(protocol, public ports, uplink)` for a port
+  forward, `(public_ip, uplink)` for a 1:1 and a 1:Many mapping, each nested forward by the parent's
+  key and its own `(protocol, public ports)`, a DHCP reservation's `mac` within its VLAN or
+  interface scope; text/typed pairs are compared through their `testoperations.pairs` readers. A
+  nested forward's `uplink` other than the parent's or `"any"` is a caller error (`ValueError`,
+  before any read). Where the plane stores no rule name, the read reports `name` `""` and a write
+  refuses a non-empty name per value. The signatures are unchanged. Migration: drop the merge, the
+  first-match pick and the refusal of a same-named request where the family holds the name as a
+  label; refuse a duplicate key of the request, and a held one only where the list keeps it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
   `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #133.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
@@ -1738,14 +1739,14 @@ their tags and PR history.
   leaves out a key the device holds twice is sent and removes both entries, the empty list
   included; one that keeps the key is refused per value (`NotSupportedError`), naming the
   entries, except where the two have exactly the form a cut-off write of the same function
-  leaves: the next write completes those, in favour of the entry asked for. Where the read
-  raises over an entry, a non-empty list raises the same no-acknowledgement error and the
-  empty list is sent and removes it. An entry of another function of the same device list, and
-  one the driver's docstring leaves out by design (an NTP server learnt from DHCP, a server of
-  another routing instance), is left as held. No signature changes. Per capability, the member
-  and its migration (a clear or a repair that was refused is sent):
-  `testprotocols.nat_rules:NatRules` (every list write),
-  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
+  leaves: the next write completes those, in favour of the entry asked for, and so it does one
+  held object of that form that the record cannot state. Where the read raises over any other
+  entry, a non-empty list raises the same no-acknowledgement error and the empty list is sent
+  and removes it. An entry of another function of the same device list, and one the driver's
+  docstring leaves out by design (an NTP server learnt from DHCP, a server of another routing
+  instance), is left as held. No signature changes. Per capability, the member and its
+  migration (a clear or a repair that was refused is sent): `testprotocols.nat_rules:NatRules`
+  (every list write), `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` (the DHCP reservations),
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
   `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
@@ -1806,10 +1807,14 @@ their tags and PR history.
   `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #133.
 - **behaviour** which error — a write that would keep or change an object its read raises over
   raises the same no-acknowledgement error; where a held entry cannot be read and may be the
-  one named, the call raises that error and never `KeyError`. No signature changes. Migration,
-  per capability: raise the no-acknowledgement error where `NotSupportedError` or `KeyError`
-  was raised: `testprotocols.static_routes:StaticRoutes.add_static_route` and
-  `remove_static_route`, `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
+  one named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off
+  write of the same function left is completed, and
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` in server mode is sent over
+  a held option that differs from the field that states its code, sets the field and removes
+  the option (the read raises). No signature changes. Migration, per capability: raise the
+  no-acknowledgement error where `NotSupportedError` or `KeyError` was raised:
+  `testprotocols.static_routes:StaticRoutes.add_static_route` and `remove_static_route`,
+  `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` over an exclusion whose
   exit cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a
   probe with a start time or a trigger,

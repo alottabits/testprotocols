@@ -391,11 +391,13 @@ refusal, not `KeyError`. *Why:* the caller tells from the class whether to corre
 another value or another function, or look at the device.
 
 Two cases follow from the fourth question. A write that would keep or change an object its read
-raises over raises the same no-acknowledgement error, and nothing is sent. A held entry that cannot
-be read may be the one a call names: where any readable part of its key differs from the request, it
-is another object, and the write goes ahead; where nothing readable differs, the call raises the
-no-acknowledgement error, naming the entry, and nothing is sent. It never raises `KeyError`, because
-the driver cannot know that the object is absent.
+raises over raises the same no-acknowledgement error, and nothing is sent. Excepted are what a
+cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
+case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`). A held
+entry that cannot be read may be the one a call names: where any readable part of its key differs
+from the request, it is another object, and the write goes ahead; where nothing readable differs,
+the call raises the no-acknowledgement error, naming the entry, and nothing is sent. It never raises
+`KeyError`, because the driver cannot know that the object is absent.
 
 These statements do not make a driver check every value: outside the fields
 named next, a value a driver does not check is written to the device as
@@ -630,9 +632,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   the driver writes decides only which of two functions a rule of one device list
   belongs to, where its content does not show it. The driver's docstring names the
   one function that reports the unmarked rules, so every rule is visible in exactly
-  one place. A member's docstring that defines a mark keeps it. The driver states
-  per member, in a `lossy:` line, which settings of the object it knows its read
-  does not report.
+  one place, or says that none does. A member's docstring that defines a mark keeps
+  it. The driver states per member, in a `lossy:` line, which settings of the
+  object it knows its read does not report.
 
   *A whole-list write* replaces what its read reports. An entry the read raises
   over makes a non-empty list raise the same no-acknowledgement error, nothing
@@ -715,30 +717,31 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   driver cannot tell which of the two to keep; writing the list without that
   key first is the way out. It follows that writing back exactly what was read
   stays refused while a duplicate is held. One case is excepted: two held
-  entries of one key that have exactly the form a cut-off write of the same
-  function leaves. The next write completes them, in favour of the entry the
-  request asks for. The driver's docstring gives that form and says that a
-  pair another hand made in it is treated alike. An object the function's read
-  does not report, because the function's docstring puts it outside what the
-  function owns ("Read and write reach"), still counts for placement: where
-  the position of a requested entry relative to it is not determined by the
-  request, the write is refused per value, naming the object. Where that
-  object belongs to another list of the contract in the same device list, and
-  what the two lists mean fixes the order, the position counts as determined
-  and the write is sent: where traffic passes only if each list lets it
-  through, a block of either list goes ahead of an allow of the other. What
-  must be clear is the target of each entry. Where the contract states the key
-  (in the record or in the function's docstring), a request holding two
-  entries of one key is a caller error, naming the key, and nothing is sent:
-  the request is wrong on every family. Until the contract review brings every
-  function under this, a function whose docstring states another class for a
-  repeated key keeps that class. Where the contract states no key and the
-  device keys the entries by a field of its own, the driver pairs by that
-  family's key, an address compared by value, and two entries that collide
-  under it are refused per value, naming them ("Which error"); such a list is
-  a gap for the contract to close by stating the key. Where the contract
-  states no key and the device can hold the same value twice (a list whose
-  order is its meaning), the request is sent as given.
+  entries of one key, or one held object the record cannot state, that have
+  exactly the form a cut-off write of the same function leaves. The next write
+  completes them, in favour of the entry the request asks for. The driver's
+  docstring gives that form and says that what another hand made in it is
+  treated alike. An object the function's read does not report, because the
+  function's docstring puts it outside what the function owns ("Read and write
+  reach"), still counts for placement: where the position of a requested entry
+  relative to it is not determined by the request, the write is refused per
+  value, naming the object. Where that object belongs to another list of the
+  contract in the same device list, and what the two lists mean fixes the
+  order, the position counts as determined and the write is sent: where
+  traffic passes only if each list lets it through, a block of either list
+  goes ahead of an allow of the other. What must be clear is the target of
+  each entry. Where the contract states the key (in the record or in the
+  function's docstring), a request holding two entries of one key is a caller
+  error, naming the key, and nothing is sent: the request is wrong on every
+  family. Until the contract review brings every function under this, a
+  function whose docstring states another class for a repeated key keeps that
+  class. Where the contract states no key and the device keys the entries by a
+  field of its own, the driver pairs by that family's key, an address compared
+  by value, and two entries that collide under it are refused per value,
+  naming them ("Which error"); such a list is a gap for the contract to close
+  by stating the key. Where the contract states no key and the device can hold
+  the same value twice (a list whose order is its meaning), the request is
+  sent as given.
 - **Ambiguous object.** One object the record cannot state fails a read only where
   nothing true can be reported for it. An object's own state is not the ambiguous
   part where its record has a field for it. Where the record can say "not known"

@@ -76,10 +76,11 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. What a cut-off write of the same function left is completed
-        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
-        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
-        is not a caller error: a device can hold it.
+        that key first is the way out. What a cut-off write of the same function left, two entries
+        of one key or one object the record cannot state, is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
+        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
+        a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -124,10 +125,11 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. What a cut-off write of the same function left is completed
-        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
-        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
-        is not a caller error: a device can hold it.
+        that key first is the way out. What a cut-off write of the same function left, two entries
+        of one key or one object the record cannot state, is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
+        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
+        a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -168,10 +170,11 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. What a cut-off write of the same function left is completed
-        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
-        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
-        is not a caller error: a device can hold it.
+        that key first is the way out. What a cut-off write of the same function left, two entries
+        of one key or one object the record cannot state, is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
+        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
+        a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -216,13 +219,13 @@ class NatRules(Protocol):
         every rule it creates, stated by the driver. A rule without the mark is neither listed nor
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). The driver's docstring names the one function that reports the rules without the
-        mark. A marked rule is reported with the fields the record has, and a match condition with
-        none is named in its ``unreported_matches``. The empty list means this member holds no rule,
-        not that nothing is translated. A device whose outbound source translation is a setting of
-        each uplink refuses both members, this one and ``get_outbound_rules``, with
-        ``NotSupportedError``, and carries ``get_uplink_translation`` / ``set_uplink_translation``
-        instead.
+        reach"). The driver's docstring names the function that reports the rules without the mark,
+        or says that none does. A marked rule is reported with the fields the record has, and a
+        match condition with none is named in its ``unreported_matches``. The empty list means this
+        member holds no rule, not that nothing is translated. A device whose outbound source
+        translation is a setting of each uplink refuses both members, this one and
+        ``get_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
+        ``set_uplink_translation`` instead.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it.
@@ -241,13 +244,13 @@ class NatRules(Protocol):
         every rule it creates, stated by the driver. A rule without the mark is neither listed nor
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). The driver's docstring names the one function that reports the rules without the
-        mark. A marked rule is reported with the fields the record has, and a match condition with
-        none is named in its ``unreported_matches``. The empty list means this member holds no rule,
-        not that nothing is translated. A device whose outbound source translation is a setting of
-        each uplink refuses both members, this one and ``set_outbound_rules``, with
-        ``NotSupportedError``, and carries ``get_uplink_translation`` / ``set_uplink_translation``
-        instead.
+        reach"). The driver's docstring names the function that reports the rules without the mark,
+        or says that none does. A marked rule is reported with the fields the record has, and a
+        match condition with none is named in its ``unreported_matches``. The empty list means this
+        member holds no rule, not that nothing is translated. A device whose outbound source
+        translation is a setting of each uplink refuses both members, this one and
+        ``set_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
+        ``set_uplink_translation`` instead.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.
