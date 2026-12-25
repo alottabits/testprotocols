@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `home-gateway-records` — maintainer-originated: a test reads, changes and restores a home gateway's host blocks, USP controllers, DNS host overrides and ACS configuration, and reads its hosts, without losing what the device holds, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -19,7 +19,7 @@ leaves something out, or cannot be written back.
 | P3 | model `DnsHostOverride`: its state, and whether it answers names below | no | defaulted field |
 | P4 | model `AcsConfig`: the two passwords as `Secret` | no | extend |
 | P5 | model `LanHost`: every address of a host | no | extend |
-| P6 | model `WpsState`: what a method of `None` means | no | extend |
+| P6 | model `WpsState`: a session whose method the device does not state | no | extend |
 
 **Why before 0.14.0.** None of these records or members is in 0.13.0. Until 0.14.0 is released they can
 change freely. After it, each change of a field needs a deprecation period.
@@ -78,6 +78,11 @@ a claim, not evidence. "n.e." means not established.
      off. Each is true. The list read reports both, as the driver rules say for two entries of one key
      (P3 there). The keyed read returns one record and cannot state both, so it raises.
   4. **Removal** takes every entry of the host. An entry that names other hosts too is kept for them.
+  5. **Several entries, one change.** Where the family commits as one, the new entries and the removal of
+     the old ones go in one commit. Elsewhere the change is several steps, and between them the host is
+     blocked at other times than either block states. The driver's `lossy:` line says so, with its source,
+     and says whether the host is then blocked too much or too little. Where the family allows the choice,
+     the driver takes the order that blocks too much.
 
   *Docstring of `WeeklySchedule`*, **replaced** (unreleased). Today:
 
@@ -87,8 +92,8 @@ a claim, not evidence. "n.e." means not established.
   It becomes:
 
   > The days and the daily window a block applies on. *days* are the days the window starts on. An
-  > *end* before *start* runs past midnight, and an *end* equal to *start* is 24 hours. Empty *days*
-  > are a ``ValueError``.
+  > *end* before *start* runs past midnight, and an *end* equal to *start* is 24 hours. The record
+  > holds no check: a driver given empty *days* raises ``ValueError``.
 
   *Docstring of `HostBlock`.* The first paragraph is **replaced** (unreleased). Today:
 
@@ -138,7 +143,8 @@ a claim, not evidence. "n.e." means not established.
   >
   > A host has one record, however many entries the device holds for it. Only where some of its entries
   > are switched on and others off does it have two: one with the times of the entries switched on, and
-  > one, ``enabled=False``, with the times of those switched off.
+  > one, ``enabled=False``, with the times of those switched off. A held entry whose times cannot be
+  > stated makes the read raise the no-acknowledgement error, naming the entry.
 
   *Errors*, by the driver rules (P7 there):
 
@@ -153,7 +159,7 @@ a claim, not evidence. "n.e." means not established.
 
   *Choice of the author:* the list read reports two records for a host held in both states. The
   alternative is to raise. That is the failure this item removes: one host would again make the read of
-  every other host fail.
+  every other host fail. The list read still raises where nothing true can be said of an entry's times.
 - **Mechanism**: `extend`
   A second field beside *schedule* (rung 3) would give one block two places for its windows. The record is
   unreleased and is edited in place.
@@ -177,6 +183,11 @@ a claim, not evidence. "n.e." means not established.
   *What drivers do today.* prplOS, FRITZ!OS and RouterOS raise where the windows differ by day. RDK-B
   finds and removes the first policy of a host only, lists such a host twice, and raises over a policy
   that names several hosts. FRITZ!OS reads an end equal to the start as no time at all, prplOS as 24 hours.
+
+  *A change in several entries.* OpenWrt changes them in one commit. RDK-B holds one policy per window, and
+  no commit across policies is established: its driver adds and rewrites first and removes last, so the
+  host is blocked too much meanwhile. prplOS changes one entry in several steps. RouterOS and FRITZ!OS
+  hold one entry.
 
   *Corpus impact*: four families can write several windows, RouterOS several on one day after a device
   check. FRITZ!OS has no action that creates a profile, so it writes the times an existing profile holds
@@ -225,7 +236,14 @@ a claim, not evidence. "n.e." means not established.
      and is compared as written.
   2. **The others stay.** Adding, changing or removing one controller leaves the others as held.
   3. **The last controller** can be removed like any other. The list is then empty.
-  4. **An agent that holds one controller only.** Another *endpoint_id* is refused while one is held. The
+  4. **Settings without a field** are never the driver's choice. A new controller takes the device's own
+     default for each. Where the family requires one and documents no default, the add is refused, naming
+     the setting.
+  5. **A removal is sent**, also over a controller with a credential no read returns. The driver rules
+     decide this (P2 there): "The removal takes the object whole, settings no read reports included."
+     A change that would lose the credential is refused, because the caller did not ask for that. A removal
+     asks for the controller to be gone. The member states the loss.
+  6. **An agent that holds one controller only.** Another *endpoint_id* is refused while one is held. The
      driver never replaces it unasked.
 
   *Module docstring.* "In scope: the controller endpoint and transport (write, read), the agent's own
@@ -256,7 +274,9 @@ a claim, not evidence. "n.e." means not established.
   > Add *controller*, or change the held one with its ``endpoint_id``; paired read
   > ``list_controllers``. Every other controller stays as held.
   >
-  > A change keeps the settings the record has no field for. Where the family can make the change only
+  > A new controller takes the device's own default for each setting the record has no field for; where
+  > the family requires such a setting and documents no default, the add is refused per value, naming
+  > it. A change keeps those settings as held. Where the family can make the change only
   > by removing the controller and adding it again, and holds a credential that no read returns, the
   > change is refused per value: ``remove_controller`` first is the way out. A family that holds one
   > controller refuses another ``endpoint_id`` per value while one is held, naming the held one, with
@@ -270,8 +290,9 @@ a claim, not evidence. "n.e." means not established.
   > Remove the controller *endpoint_id*; paired read ``list_controllers``.
   >
   > Raises ``KeyError`` if the agent holds none. The removal takes the controller whole, settings no
-  > read reports included, and every held entry with that ``endpoint_id``. The last controller is removed
-  > like any other: the list is then empty.
+  > read reports included, and every held entry with that ``endpoint_id``. A credential or an access
+  > right goes with it: ``set_controller`` brings back what ``UspController`` states and nothing more.
+  > The last controller is removed like any other: the list is then empty.
   >
   > A write rejected at any step raises naming the step; the driver puts nothing back. The state is then
   > the as-found controller list where the family commits atomically, otherwise the steps applied before
@@ -280,14 +301,16 @@ a claim, not evidence. "n.e." means not established.
   `UspAgent.list_controllers`, new docstring:
 
   > Return every controller the agent holds, one switched off with ``enabled=False``; the empty list
-  > where it holds none. Two held entries with one ``endpoint_id`` are both reported.
+  > where it holds none. Two held entries with one ``endpoint_id`` are both reported. A controller the
+  > family keeps outside its configured controllers, for a service of its own, is left out; the driver's
+  > docstring names it.
 
   *Errors*, by the driver rules (P7 there):
 
   | The case | The error |
   | --- | --- |
   | A *path* on a transport other than WebSocket; an empty *endpoint_id* | `ValueError` |
-  | A transport, or `enabled=False`, the family has no form for; a second controller where the family holds one; a change that would lose a credential; two held entries of the key | `NotSupportedError`, naming the value and the way out |
+  | A transport, or `enabled=False`, the family has no form for; a second controller where the family holds one; a change that would lose a credential; an add that requires a setting with no field and no documented default; two held entries of the key | `NotSupportedError`, naming the value and the way out |
   | `remove_controller` on an *endpoint_id* the agent does not hold | `KeyError` |
   | A held controller whose transport is not recognised | the no-acknowledgement error, naming the entry |
   | The device rejects what was sent | a rejection error, naming the step |
@@ -309,13 +332,17 @@ a claim, not evidence. "n.e." means not established.
 
   FRITZ!OS has an action to add a controller and none to change one, except for its switch. Its read
   returns the user name and not the password. It also returns the access rights. That the endpoint
-  identifier is unique in the table is not stated.
+  identifier is unique in the table is not stated. Its add takes the access rights, a user name and a
+  password. The page gives every right the default 0, and lets the user name and the password be empty. A
+  new controller there has no rights and no credential; the driver, which grants every right today, stops
+  doing so.
 
   *Document*: FRITZ!OS TR-064, X_AVM-DE_USPController, version 6. Its MyFRITZ controller has a switch
   of its own and is not in the table; it stays out of the list, and the driver's docstring says so.
 
   *Corpus impact*: FRITZ!OS holds several, and changes only the switch of a controller that has a user
-  name. prplOS and RDK-B hold one until a device check shows more.
+  name, carrying the rights and topics its read returns through every other change. prplOS and RDK-B hold
+  one until a device check shows more.
 
 ### P3 — model `DnsHostOverride`: its state, and whether it answers names below
 
@@ -350,8 +377,9 @@ a claim, not evidence. "n.e." means not established.
   >
   > ``enabled`` is the override's own administrative state: ``False`` means the device holds the
   > override switched off; ``True`` otherwise. *match_subdomains* is ``True`` where the override also
-  > answers every name below *name*, at any depth, and ``False`` where it answers *name* alone. A family
-  > that has no form for a value of either field refuses it per value and never reads it.
+  > answers every name below *name*, at any depth, unless another entry of the device answers that
+  > name; it is ``False`` where the override answers *name* alone. A family that has no form for a value
+  > of either field refuses it per value and never reads it.
 
   *Docstring of `DnsForwarder.add_host_override`.* "Add the host *override*; paired read
   ``list_host_overrides``." is **replaced** (unreleased) by:
@@ -361,10 +389,20 @@ a claim, not evidence. "n.e." means not established.
   > holds two entries with that name and address, the write is refused per value, naming them:
   > ``remove_host_override`` first is the way out.
 
-  *Docstring of `DnsForwarder.remove_host_override`.* One sentence is **added** at the end:
+  and one paragraph is **added** at the end of the docstring:
+
+  > A write rejected at any step raises naming the step; the driver puts nothing back. The state is then
+  > the as-found override list where the family commits atomically, otherwise the steps applied before
+  > the rejection.
+
+  *Docstring of `DnsForwarder.remove_host_override`.* Two paragraphs are **added** at the end:
 
   > ``enabled`` and ``match_subdomains`` are not part of the key: the removal ignores them, and takes
   > every held entry with that name and address.
+
+  > A write rejected at any step raises naming the step; the driver puts nothing back. The state is then
+  > the as-found override list where the family commits atomically, otherwise the steps applied before
+  > the rejection.
 
   *Docstring of `DnsForwarder.list_host_overrides`*, **replaced** (unreleased). "Return every configured
   host override." becomes:
@@ -385,10 +423,14 @@ a claim, not evidence. "n.e." means not established.
   | Family | `enabled=False` | `match_subdomains=False` | `match_subdomains=True` |
   | --- | --- | --- | --- |
   | RouterOS | page: the entry's *disabled* flag | page: `match-subdomain`, default no | page: the same field |
-  | prplOS | page: `Enable` of the host entry | driver | no field on the page: refused |
+  | prplOS | page: `Enable` of the host entry | page: "the translation of a LAN hostname to an IP address", with one full name | no field on the page: refused |
   | OpenWrt | driver: none, refused | page: `config domain` and `config hostrecord` | page: `list address`, dnsmasq's `--address` "for any host in the given domains" |
-  | RDK-B | driver: none, refused | driver | driver: none, refused |
-  | FRITZ!OS | driver: none, refused | driver: the LAN host's name | driver: none, refused |
+  | RDK-B | driver: none, refused | driver: a line in the hosts file; the dnsmasq manual calls these "individual names" | driver: none, refused |
+  | FRITZ!OS | driver: none, refused | driver: the LAN host's own name | driver: none, refused |
+
+  On the last three, `False` is what the documented form describes: one name and its address, with no wider
+  match. Whether the resolver also answers names below it was not seen on a device. The driver rules have a
+  documented form sent and the open question listed (P1 there, item 3); the driver lists it.
 
   *Documents*: RouterOS CLI reference, `/ip/dns/static`; prplOS `tr181-dns`, the host definition; the
   dnsmasq manual, `--address` and `--host-record`; OpenWrt `dnsmasq.init`.
@@ -412,7 +454,8 @@ a claim, not evidence. "n.e." means not established.
   cannot restore the operator's. One driver takes `None` on a write as "leave the password", which no
   sentence allows.
 - **Proposed design**: the type of the two fields becomes `Secret | None`, as other members give a secret
-  (`docs/archetypes/README.md`, "Secrets"). The order of the fields does not change, and none gets a default.
+  (`docs/archetypes/README.md`, "Secrets"). The order of the fields does not change, and none gets a
+  default.
 
   ```python
   from dataclasses import dataclass, field
@@ -438,7 +481,7 @@ a claim, not evidence. "n.e." means not established.
   | `CLEAR` | the device returns the password | written |
   | `DEVICE_STORED` | the device returns its stored form, and has an input form for it | written; refused per value where the family has no such form |
   | `UNREADABLE` | the device holds the credential and does not return its password | `ValueError`: the caller supplies the password |
-  | `None` | the device holds no password for this direction | no password for this direction, never "leave as held" |
+  | `None` | the device holds no password for this direction, as far as its read can show | no password for this direction, never "leave as held" |
 
   It follows that `set_acs(get_acs(), enabled=AcsClientSwitch.AS_HELD)` works where the device returns
   the passwords. Where it does not, the call is refused, and the message names the field and the way out:
@@ -473,9 +516,11 @@ a claim, not evidence. "n.e." means not established.
   >
   > Each password is a ``Secret`` in the form the device gives it, or ``None`` where the device holds
   > none. ``UNREADABLE`` means that the device holds a user name for the direction and does not return
-  > the password; a mask in its place is no password. Where it holds no user name and returns no
-  > password, there is no credential, and the field is ``None``. Each password is judged on its own: a
-  > device may return one and not the other. Both are left out of ``repr``.
+  > the password; a mask in its place is no password. Each password is judged on its own: a device may
+  > return one and not the other. Both are left out of ``repr``.
+  >
+  > A family that returns no password cannot show one held without a user name: there the field reads
+  > ``None``, and writing that configuration back removes the password.
 
   *Docstring of `Tr069Client.set_acs`.* The second paragraph is **replaced** (unreleased). Today:
 
@@ -487,12 +532,12 @@ a claim, not evidence. "n.e." means not established.
 
   > Each password is written as given: ``None`` writes that direction without a password, and never
   > means that the held one stays. ``None`` for both the user name and the password removes the
-  > credential of that direction. A user name without a password, or a password without a user name, is
-  > refused per value where the read could not show it. An ``UNREADABLE`` password is a ``ValueError``
-  > naming the field: the caller supplies the password, for example with ``dataclasses.replace``. So the
-  > configuration ``get_acs`` returned can be written back where the device returns its passwords.
-  > Where it does not, a supplied password is sent whether or not it equals the held one, and is
-  > confirmed by ``is_tr069_connected`` after the next inform.
+  > credential of that direction, a password the read could not show included. A user name without a
+  > password, or a password without a user name, is refused per value where the read could not show it. An
+  > ``UNREADABLE`` password is a ``ValueError`` naming the field: the caller supplies the password, for
+  > example with ``dataclasses.replace``. So the configuration ``get_acs`` returned can be written back
+  > where the device returns its passwords. Where it does not, a supplied password is sent whether or not
+  > it equals the held one, and is confirmed by ``is_tr069_connected`` after the next inform.
 
   *Docstring of `Tr069Client.get_acs`*, **replaced** (unreleased). "Return the ACS configuration, both
   passwords ``None``." becomes:
@@ -509,7 +554,8 @@ a claim, not evidence. "n.e." means not established.
 
   *Choice of the author:* a password that is not returned beside an empty user name reads `None`. The
   device could hold a password with no user name. No reviewed page shows a use for one, and `UNREADABLE`
-  there would make every unauthenticated configuration impossible to write back.
+  there would make every unauthenticated configuration impossible to write back. The docstrings state what
+  is lost.
 - **Mechanism**: `extend`
   The type of two unreleased fields changes in place. `str | Secret`, as `AaaClient.add_server` takes it, is
   not needed: that `str` is kept only because it was released.
@@ -561,6 +607,9 @@ a claim, not evidence. "n.e." means not established.
   ```
 
   *ipv4_addresses* replaces *ipv4_address*. All five families publish IPv4 addresses, so it needs no `None`.
+  Both are tuples, as *ipv6_addresses* and `DnsForwarder.get_upstreams` already are. `HostBlock.schedules`
+  is a set because a caller writes it, and two blocks with the same windows must compare equal. `LanHost`
+  is only read.
 
   *Docstring of `LanHost`.* "*ipv4_address* and *hostname* are ``None`` where the host has none the gateway
   knows; *interface* is ``None`` where the family publishes no interface." is **replaced** (unreleased) by:
@@ -584,22 +633,35 @@ a claim, not evidence. "n.e." means not established.
   | --- | --- | --- |
   | prplOS | page: a primary `IPAddress`, and a table `IPv4Address` of all known addresses | page: a table `IPv6Address` |
   | OpenWrt | driver: the lease and the neighbour table, which can hold several | driver: the neighbour table |
-  | RouterOS | driver: lease, ARP and neighbour entries, several possible | driver: not read today; n.e. |
+  | RouterOS | driver: lease, ARP and neighbour entries, several possible | page: the IPv6 neighbour table prints the address and the MAC; the driver does not read it today |
   | RDK-B | driver: `IPAddress`; a table of all n.e. | driver: a table `IPv6Address` |
   | FRITZ!OS | page: one `NewIPAddress` per entry | page: no output for one: `None` |
 
-  *Documents*: prplOS `tr181-hosts`, `hosts-definitions.odl`; FRITZ!OS TR-064, Hosts.
+  *Documents*: prplOS `tr181-hosts`, `hosts-definitions.odl`; FRITZ!OS TR-064, Hosts; RouterOS manual, BGP
+  unnumbered, the output of `/ipv6/neighbor/print`.
 
   *Corpus impact*: prplOS, OpenWrt and RouterOS return more addresses than today. FRITZ!OS returns `None`
-  for IPv6 instead of an empty tuple, and so does RouterOS until its device check.
+  for IPv6 instead of an empty tuple. No family returns `None` for want of evidence.
 
-### P6 — model `WpsState`: what a method of `None` means
+### P6 — model `WpsState`: a session whose method the device does not state
 
-- **Item**: P6, model (`WpsState`), docstring only.
-- **Need**: the docstring says that *method* is `None` while the session is idle. Two families give a
-  session state without the method, for a running or an ended session. A test that follows the docstring
-  takes such a session for an idle one.
-- **Proposed design**: no field changes.
+- **Item**: P6, model (`WpsState`; a new member of the enum `WpsMethod`).
+- **Need**: the docstring says that *method* is `None` while the session is idle. Two families report a
+  running or an ended session without its method, and their drivers return `None` there too. A test that
+  follows the docstring takes such a session for an idle one.
+- **Proposed design**:
+
+  ```python
+  from enum import StrEnum
+
+
+  class WpsMethod(StrEnum):
+      """The WPS method a session was opened with."""
+
+      PUSH_BUTTON = "push_button"
+      PIN = "pin"
+      UNSTATED = "unstated"  # the device reports the session and not its method
+  ```
 
   *Docstring of `WpsState`*, **replaced** (unreleased). Today:
 
@@ -609,16 +671,28 @@ a claim, not evidence. "n.e." means not established.
   It becomes:
 
   > A BSS's WPS session: its *session* state and the *method* it was opened with. *method* is ``None``
-  > where there is no session (*session* is ``IDLE``), and where the device does not state the method of
-  > the session it reports; *session* tells the two apart.
+  > exactly while *session* is ``IDLE``, and ``WpsMethod.UNSTATED`` where the device reports a session
+  > and not the method it was opened with.
+
+  No member takes a `WpsMethod`: `trigger_wps_pbc` and `trigger_wps_pin` are separate. So no caller can ask
+  for `UNSTATED`.
 - **Mechanism**: `extend`
-  A docstring correction. An `UNKNOWN` member of `WpsMethod` is not needed: *session* already separates the
-  two cases, and `WpsMethod` is also what a caller would choose from.
+  The enum and the record are unreleased and are edited in place.
 - **Placement**: promote — `testprotocols.models.wifi`.
-- **Affected**: no driver changes.
-- **Neutrality evidence**: prplOS publishes `PairingInProgress`, "Indicates whether WPS pairing is busy",
-  with no method (page: `pwhm`, `wld_accesspoint.odl`). OpenWrt's driver reports the last result of an ended
-  session without its method (driver). FRITZ!OS's driver reports `UNKNOWN` without a method (driver).
+- **Affected**: `WifiOnboarding.get_wps_state` on the CPE gateway: three drivers return `UNSTATED` where
+  they
+  return `None` today.
+- **Neutrality evidence**:
+
+  | Family | What it says of the method | Returned |
+  | --- | --- | --- |
+  | prplOS | page: `PairingInProgress`, "Indicates whether WPS pairing is busy", and no method | `UNSTATED` while active |
+  | OpenWrt | driver: the push-button state names the method; the last result of an ended session does not | `UNSTATED` for an ended session |
+  | FRITZ!OS | driver: a status word that is not recognised gives no method | `UNSTATED` beside `WpsSessionState.UNKNOWN` |
+  | RDK-B | page: only a push-button switch; the session is read from it | `PUSH_BUTTON` |
+  | RouterOS | driver: no session state; the read is refused whole | — |
+
+  *Documents*: prplOS `pwhm`, `wld_accesspoint.odl`; RDK-B `TR181-WiFi-USGv2.XML`.
 
 ## Out of scope
 
@@ -628,7 +702,7 @@ a claim, not evidence. "n.e." means not established.
 - **The credentials, access rights and topics of a USP controller**, and the connection state of the agent
   (`GAPS.md` records the latter).
 - **DNS entries that match by a pattern or answer with another record type.**
-- **The Wi-Fi records.** See open points 6 and 7.
+- **The Wi-Fi records.** See open point 6.
 
 ## Release and migration
 
@@ -645,19 +719,23 @@ a claim, not evidence. "n.e." means not established.
 - `password="x"` in `AcsConfig` becomes `password=Secret(SecretForm.CLEAR, "x")`. A test that asserts `None`
   on a read asserts the form instead.
 - `host.ipv4_address == a` becomes `a in host.ipv4_addresses`. `host.ipv6_addresses` can be `None`.
+- `WpsState.method` reads `WpsMethod.UNSTATED` where a session has no stated method.
 - `DnsHostOverride(name, address)` asks for *name* alone. A caller who relied on names below it states
   `match_subdomains=True`.
 
 *For driver authors*, the changelog entries of the new records and members state the shapes above. The work:
 
 - `HostFilter`: join the entries of a host, report the times in the one form, and remove every entry.
-- `UspAgent`: implement `remove_controller` and `list_controllers`; stop deleting other controllers.
+- `UspAgent`: implement `remove_controller` and `list_controllers`; stop deleting other controllers, and
+  stop choosing a setting the record has no field for.
 - `DnsForwarder`: fill both fields on a read; refuse per value what the family cannot hold.
 - `Tr069Client`: tag both passwords; refuse `UNREADABLE`; stop taking `None` as "leave as held".
 - `HostTable`: return every address; return `None` for IPv6 where the family publishes none.
+- `WifiOnboarding`: return `UNSTATED` for a session whose method the device does not state.
 
-*Reference drivers.* All five implement P1 and P3 to P5, and the three of the `usp` tier P2, before the
-`feat:` PR merges. Where a device check below is open, the driver does what its last column says.
+*Reference drivers.* All five implement P1 and P3 to P6, and the three of the `usp` tier P2, before the
+`feat:` PR merges, and each call is acknowledged as `docs/archetypes/README.md`, "The reference corpus",
+requires. Where a device check below is open, the driver does what its last column says.
 
 ## Decisions reopened
 
@@ -669,6 +747,7 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
 | The agent has one controller, with a write and no removal | "Remote management"; manifest M35 | P2 | One family documents a table. The single read hid entries and the write deleted them |
 | A host override is a name and an address | the `DnsForwarder` decision; manifest M7 | P3 | Two families document each of the two settings |
 | The ACS passwords are `None` on every read, because "no column returns a stored secret" | "Remote management"; manifest M22 | P4 | One family's own page shows them as plain options, another prints them on request |
+| `WpsMethod` has two values, and `WpsState.method` is `None` while idle | the `WifiOnboarding` decision; manifest M24 | P6 | Two families report a session without its method |
 | A host has one IPv4 address | the `HostTable` decision; manifest M10 | P5 | One family documents a table of them; two more join several sources |
 
 ## Reviewer questions
@@ -687,38 +766,38 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
 8. **Every write verifiable.** Each write has its paired read. An ACS password the device does not return is
    confirmed by `is_tr069_connected`, as today. Failure outcomes are stated.
 9. **Precise types.** A set of records for windows without an order; `Secret` for a secret; tuples of
-   addresses, one meaning per element.
-10. **Proportionality.** Three new fields, three changed ones, one read replaced and one member added. No
-    runtime code in `testprotocols`.
+   addresses, one meaning per element; an enum value for a method the device does not state.
+10. **Proportionality.** Three new fields, changed types or names on four, one read replaced, one member
+    and one enum value added. No runtime code in `testprotocols`.
 11. **Method grain.** Each write concerns one object. No write prepares ground for another.
-12. **Unambiguous members.** `None` has one meaning in `AcsConfig` and in *ipv6_addresses*. In
-    `WpsState.method` it has two, and *session* tells them apart. The keys are the MAC, the endpoint
-    identifier, and the name with the address.
+12. **Unambiguous members.** `None` has one meaning in *ipv6_addresses* and in `WpsState.method`. In
+    `AcsConfig` it means that no password is held; the one case a family cannot see is stated. The keys
+    are the MAC, the endpoint identifier, and the name with the address.
 
 ## Open points for the maintainer
 
 1. **A host whose entries are partly switched off** (P1). *Recommendation*: two records in the list, a raise
    in the keyed read, and `unblock_host` as the way out.
-2. **A window with its own switch, held off inside an entry** (P1). One family documents it. The read raises,
+2. **A window with its own switch, held off inside an entry** (P1). One family documents it. The read
+   raises,
    as the README's "Own state" asks. *Recommendation*: accept the raise. A later defaulted field
    `WeeklySchedule.enabled` only adds.
-3. **The rights a new USP controller gets** (P2). One family requires them when a controller is added, and
-   its driver grants all of them. *Recommendation*: keep that, state it in the driver's docstring, and add no
-   field on the evidence of one family.
+3. **A new USP controller has no access rights** on the one family that has them (P2), because that is the
+   device's own default and the record has no field for them. A test that needs a right cannot grant it
+   through the contract. *Recommendation*: accept this for 0.14.0. A field needs a second family or a
+   decision of its own.
 4. **A switch shared by two addresses of one DNS name** (P3), on one family. *Recommendation*: a separate
    entry for the address, and a refusal where the device does not take one.
 5. **Two entries of one MAC in a host table** (P5): one family can hold an old entry beside a present one.
-   *Recommendation*: one `LanHost` per MAC with the addresses of both, *active* where either is, and the name
-   of the active entry. Confirm the case on a device first; until then the driver stays as it is.
-6. **`WifiStation` reports invented values.** `associated_since`, the byte and packet counters and
-   `tx_retries` are plain numbers, and four drivers fill in a zero or the time of the read where the device
-   gives none. The record is released. The no-period exception (`docs/architecture/precise-types-design.md`)
-   looks met: a family has no value to report, and no form of the field can be kept. *Recommendation*: cheap
-   enough to take before 0.14.0. Widen the fields to `T | None` in a small proposal of its own, which
-   proves both conditions per field. It is not added here, because it changes released fields.
-7. **`WifiBssConfig` does the same** for `dtim_period`, `mfp` and `captive_portal`. *Recommendation*: take the
-   three in that same proposal. Leave the two meanings of `None` in `max_clients` and `vlan_id` until after
-   0.14.0: separating them needs a new form, not a wider type.
+   *Recommendation*: one `LanHost` per MAC with the addresses of both, *active* where either is, and the
+   name of the active entry. Confirm the case on a device first; until then the driver stays as it is.
+6. **`WifiStation` and `WifiBssConfig` report invented values**: `associated_since`, the counters and
+   `tx_retries` on the first; `dtim_period`, `mfp` and `captive_portal` on the second. Drivers fill in a
+   zero, a default or the time of the read where the device gives none. *Recommendation*: cheap enough to
+   take before 0.14.0, in a small proposal of its own, since both records are released. It proves both
+   conditions of the no-period exception (`docs/architecture/precise-types-design.md`) per field. The two
+   meanings of `None` in `max_clients` and `vlan_id` wait until after 0.14.0: separating them needs a new
+   form, not a wider type.
 
 ## Device checks
 
@@ -728,10 +807,161 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
 | Whether the agent holds several controllers, on the two families configured through a reset file | P2 | another *endpoint_id* is refused while one is held; the read reports every instance the agent prints |
 | Whether the agent starts with no controller, on the same two | P2 | the removal is sent and marked in the driver as not verified |
 | Whether two controllers can have one endpoint identifier, on the family with a table | P2 | both are reported, and a change is refused |
-| That an override answers the exact name only, on the three families cited from the driver | P3 | reads `match_subdomains=False`, marked in the driver as not verified |
+| That an override answers the exact name only, on the three families with no wider form | P3 | the documented form is sent and reads `match_subdomains=False`; the driver lists the question |
 | Whether two host entries can have one name, on the family with several addresses per entry | P3 | switching off one of two addresses is refused per value |
 | Whether the interface the driver uses returns the two passwords, on the family that prints them on request | P4 | a masked or missing password beside a user name reads `UNREADABLE` |
 | What a read of the ACS password returns, on the family where it is n.e. | P4 | text reads `CLEAR`; an empty answer beside a user name reads `UNREADABLE` |
 | Whether the host table holds every IPv4 address, on the family where that is n.e. | P5 | the one address is reported |
-| Whether an IPv6 neighbour entry gives the host's MAC, on the family whose driver reads none | P5 | *ipv6_addresses* is `None` |
 | Whether one MAC can have two entries in the host table, on the family of open point 5 | P5 | see open point 5 |
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | One commit where the family has one. Elsewhere the driver's `lossy:` line states the window and which way it falls. | P1, item 5; Neutrality evidence |
+| C2 (P2) | A new controller takes the device's default; without a documented one the add is refused, naming the setting. No field is added. The family that takes access rights documents a default for each: none granted. | P2, item 4 and the docstring of `set_controller`; open point 3 |
+| C3 (P2) | Not applied as a refusal; its alternative is taken. The accepted driver rules decide it (`docs/proposals/2026-12-24-driver-rules.md`, P2): "The removal takes the object whole, settings no read reports included. It is refused only where the family cannot remove the object, or where the result would not read back." Its P1, item 3 adds: "That loss is stated by the member and is no ground to refuse." The member now states it. | P2, item 5 and the docstring of `remove_controller` |
+| C4 (P3) | Both members carry the failure paragraph. | P3 |
+| C5 (P4) | "There is no credential" is gone. Both docstrings state what such a family cannot show and what writing the read back removes. | P4 |
+| C6 (P6) | `WpsMethod.UNSTATED` is added, and `None` is left for no session. No member takes a `WpsMethod`. | P6 |
+| C7 (P1–P5) | Stated, with the acknowledgement rule, and for P6 too, since it now changes drivers. | Release and migration, *Reference drivers* |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | One paragraph says why the forms differ. | P5 |
+| N2 | The IPv6 neighbour table of that family is documented with address and MAC, so its driver reads it, and the check is dropped. For *match_subdomains*, `False` is what the documented form describes; the text says what was not seen on a device. | P5 and P3, Neutrality evidence; Device checks |
+| N3 | The clause is added. | P3, docstring of `DnsHostOverride` |
+| N4 | The sentence is added. | P1, docstring of `list_host_blocks` |
+| N5 | The sentence says that the driver raises it. | P1, docstring of `WeeklySchedule` |
+| N6 | The sentence is added. | P2, docstring of `list_controllers` |
+| N7 | RDK-B is added, and RouterOS, which refuses the read. | P6, Neutrality evidence |
+| N8 | Declined: a standard model does not show that these two agents hold several controllers. The device check does. | Device checks |
+
+<!-- reviewer: reviewing-change-proposals sha: 477f322dcf4edb9fe87a8baace542b0822fab071 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Sound set-of-windows design with one normal form; replacing a host's several entries leaves an unblocked window that one family's commit avoids (C1); reference drivers (C7) |
+| P2 | accept with conditions | yes | A list keyed by `endpoint_id` is right; the add must not let the driver choose settings the record lacks (C2), and the removal must not lose a credential that the change already refuses to lose (C3); reference drivers (C7) |
+| P3 | accept with conditions | yes | Two defaulted fields with two documenting families each; the multi-step change and removal have no failure outcome (C4); reference drivers (C7) |
+| P4 | accept with conditions | yes | `Secret | None` follows "Secrets"; the docstring says "no credential" where a family that hides every password cannot tell (C5); reference drivers (C7) |
+| P5 | accept with conditions | yes | Every address, and `None` for a family that publishes no IPv6; only notes on the design itself; reference drivers (C7) |
+| P6 | accept with conditions | yes | `None` keeps two meanings, and the reason given against a cannot-tell member does not hold (C6) |
+
+### 0. Neutrality
+
+Met. Every vendor, product and data-model name (prplOS, OpenWrt, RDK-B, FRITZ!OS, RouterOS, dnsmasq, icwmp, the `X_CISCO_COM_…` and `X_AVM-DE_…` paths) appears inside a Neutrality evidence block, its *Documents* line or its *Corpus impact* line. Device checks and open points refer to "the family with a table" and similar. `example.com` is a reserved name. There are no organisation, site, address, person or ticket identifiers. The use-case id is maintainer-originated. The PR adds one file under `docs/proposals/`, which matches `KIND=proposal`.
+
+### 1. Recorded decisions
+
+All five reopenings are explicit and argued, with new evidence ("Decisions reopened"): host filtering / M11 (P1), remote management / M35 (P2), the `DnsForwarder` decision / M7 (P3), remote management / M22 (P4) and the host-table decision / M10 (P5). I checked each against `docs/architecture/cpe-gateway-protocol-design.md` §6 and §12, and the quoted decisions match the record. The "not in 0.13.0" claim holds: every record and member named is under `[Unreleased]` in `CHANGELOG.md`, and the changelog already says `AcsConfig` "was never released". P6 changes a docstring and reopens nothing. The `GAPS.md` CPE-gateway pass entry keeps its two secret subjects, as the proposal says.
+
+### 2. Vendor and tool neutrality
+
+The domain's list is recorded and ratified: five families (§1, "Reviewed-family list"; §2 calls them "the five ratified families"). P1, P3, P4 and P5 cover all five, each marked page, driver or n.e. P2 covers the three families that implement the `usp` tier. OpenWrt and RouterOS have no agent, by design §6. P6 names three families, while the reference corpus shows four of the five reaching `WifiOnboarding.get_wps_state` (N7). The design holds against the list. FRITZ!OS's narrow write side is handled by per-value refusals in P1, P2 and P3.
+
+### 3. Placement ladder walked
+
+Met for every item. Rung 1 fails each time for a stated reason: no existing field can carry several windows, a controller list, an override's state or reach, a tagged secret, or several addresses. A driver-only fix would leave the read false or raising. P1 and P5 rightly reject a rung-3 twin field, because one value would live in two places. P3 is rung 3 (`defaulted field`). P1, P2, P4, P5 and P6 edit unreleased records and members in place and name `extend`. That matches the precedent of `docs/proposals/2026-12-18-own-state-per-object.md` (P9, "extend (unreleased protocols, edited in place)"). No deprecation is needed, because nothing is released. No item proposes a new capability.
+
+### 4. Correct home
+
+`testprotocols` for all six. These are records and members that capabilities take and return. No logic moves into the contract: P1's normal form and P4's tagging are driver work, stated in docstrings.
+
+### 5. Overlap with capability protocols
+
+No unseen overlap. P1 keeps the recorded single owner of the block against `firewall`. P3's FRITZ!OS form (an override as a LAN host's name) is the existing shape and is not changed here. P2 stays apart from `Tr069Client`.
+
+### 6. Overlap with operations
+
+None. No `testoperations` module reads `HostBlock`, `UspController`, `DnsHostOverride`, `AcsConfig`, `LanHost` or `WpsState`, or calls `get_controller`, `get_acs`, `list_hosts` or the host-filter members (searched `packages/testoperations`).
+
+### 7. One consumer, and why now
+
+Substitute accepted: neutrality evidence across the ratified list, for capability-protocol records. The timing argument is concrete: the records are unreleased, so the change costs no period before 0.14.0. P2's list form rests on one page. It is accepted because a list states one controller or none truthfully, so no family is worse off.
+
+**Corpus impact** (reference corpus, commit 82152e3; CPE gateway archetype). `HostFilter`, `DnsForwarder`, `HostTable` and `Tr069Client.set_acs`/`get_acs` are each reached by all 5 reference families, and `UspAgent` by the 3 `usp`-tier families.
+- P1: 4 of 5 can write several windows. The fifth refuses times its existing profiles do not hold, per value. That is above the core threshold (both trigger families and a majority).
+- P3: `enabled=False` on 2 of 5 and `match_subdomains=True` on 2 of 5, each by page, the rest refusing per value. These are fields of a core member's record with fixed values elsewhere, so this is not a new concern.
+- P4 and P5: all 5.
+- P2: `list_controllers` on 3 of 3. `remove_controller` on 1 of 3 by page, and on the 2 file-configured agents pending the stated device check.
+
+The proposal commits every reference driver to the items before the `feat:` PR merges. C7 adds the acknowledgement rule.
+
+### 8. Every write verifiable
+
+- `HostFilter.block_host` → `get_host_block` / `list_host_blocks`. The normalisation (one form of the times) is stated in the docstring. The multi-entry failure outcome is the existing paragraph. Met, with the window question under Q11.
+- `HostFilter.unblock_host` → `list_host_blocks`. Met.
+- `UspAgent.set_controller` and `remove_controller` → `list_controllers`, which returns `enabled`. Failure outcomes are stated. Met.
+- `DnsForwarder.add_host_override` → `list_host_overrides`, which returns both new fields. The item now makes it a change as well as an add. On the family whose host entry holds several addresses under one switch, switching off one address is several steps (a new entry, then the address taken from the old one). `remove_host_override` now takes every held entry of the key. Neither docstring states a failure outcome: **met with conditions** (C4).
+- `Tr069Client.set_acs` → `get_acs`. A password the device does not return is confirmed indirectly by `is_tr069_connected` after the next inform, and the docstring says so. Met.
+
+No member promises the resulting state or asks the driver to read back.
+
+### 9. Precise types
+
+Met. `frozenset[WeeklySchedule]`, `Secret | None`, `tuple[str, ...]` and `tuple[str, ...] | None`, and `bool` switches. Every `None` has its meaning stated (P6 aside: Q12). There is no `Any`, `object`, `dict` or bare tuple record, and no empty-string sentinel. `endpoint_id` and the address texts are open values, so `str` is right.
+
+### 10. Proportionality
+
+`yes` for every item. What a type checker now catches:
+- P1: a driver returning one optional window where the record holds a set.
+- P2: a caller still calling `get_controller`, and a driver without `remove_controller`/`list_controllers`.
+- P4: a driver returning a bare string password, or a test writing one, where a tagged `Secret` is needed.
+- P5: a caller comparing `ipv4_address` to one address.
+
+The cost is three new fields, three changed ones, one read replaced and one member added, all unreleased: no period and no transition code. P1's "Empty *days* are a ``ValueError``" is a docstring constraint, not a `__post_init__` (C5, C1; N5). No enum enumerates an open vocabulary.
+
+### 11. Method grain
+
+- `block_host` — **Atomic: finding.** Where a family holds a host's block in several entries (one rule or policy per window), the write replaces or consolidates those entries. Removing them before adding the new ones leaves a window in which the host's traffic passes, a state the paired read never shows. Adding first leaves a window of extra blocking. One family's documented mechanism avoids the window: one staged write and one commit, as the design records for that family's other list writes. The item states no order and no commit (C1). Orthogonal: no other member writes a host block, and the `firewall` single-owner rule stands. Covered: P1 counts 4 of 5.
+- `set_controller` / `remove_controller` — no other member writes a controller. The restart of a file-configured agent is the existing documented step, not a window the paired read hides. No finding.
+- `add_host_override` / `remove_host_override` — orthogonal. The shared switch on one family is refused rather than disturbed, which is right. No finding.
+- `set_acs` — no change of grain.
+
+### 12. Unambiguous members
+
+Method, per item:
+- **P1.**
+  - (a) The empty set means "at all times", one meaning, and a whole-week cover reads the same. `enabled=False` has one meaning.
+  - (d) Two records of one `mac` in the list read follow driver-rules P3 ("the read reports both"). The keyed read raises, and `block_host` over them is refused per value: no picking. `unblock_host` removes every entry under the key, which "Nothing picked" allows for a removal by key.
+  - (g) A held entry whose times cannot be stated raises the no-acknowledgement error ("Ambiguous object"; N4).
+  - No finding.
+- **P2.**
+  - (d) `endpoint_id` is the key. Two held entries of one key are both reported, and a write over them is refused, so there is no picking. The controller kept outside the family's table is an entry left out by design, as driver-rules P3 allows (N6).
+  - (c), against "Read and write reach" and "Nothing picked": open point 3 says one family requires access rights when a controller is added, and recommends that its driver grant all of them. The same family's add needs a credential the record has no field for. The contract leaves nothing to pick, so a driver choosing these values is a finding (C2).
+  - "Undo": `set_controller` rightly refuses a change that would lose a credential no read returns. `remove_controller`, however, "takes the controller whole, settings no read reports included". A test can then remove the operator's controller, and no member can put it back. That is the loss the item itself names as its need (C3).
+- **P3.**
+  - (a) `enabled` and `match_subdomains` each have one stated meaning. A family without a form refuses per value. (d) The key stays name and address.
+  - The one-switch-per-entry case is refused rather than changing the other address's read ("One device list").
+  - No finding beyond N3.
+- **P4.**
+  - (a) `None` is "the device holds no password for this direction", and `UNREADABLE` is "a user name held, password withheld".
+  - On a family that returns an empty password whatever it holds, a password held beside an empty user name also reads `None`. The proposal records this as the author's choice, with a sound reason. But the new `AcsConfig` docstring asserts "there is no credential". `set_acs(get_acs())` then writes "no password" and removes the hidden one. "Undo" lets a loss the device imposes stand only when the member states it (C5).
+  - (c) `set_acs`'s `None` is never "leave as held". No finding there.
+- **P5.**
+  - (a) An empty tuple means "the gateway knows none for this host". `None` on `ipv6_addresses` means "the family publishes none for any host". No primary-address field, rightly.
+  - No finding. N1 and N2 are notes.
+- **P6.**
+  - (a) `None` on `WpsState.method` stands for "no session" and for "a session the device reports without its method". The proposal admits as much in its reviewer question 12. Two of its own evidence families produce the second case.
+  - It gives two reasons against a cannot-tell member: *session* separates the cases, and "`WpsMethod` is also what a caller would choose from". The second does not hold: no member takes a `WpsMethod`. `trigger_wps_pbc` and `trigger_wps_pin` are separate members, and the enum appears only on `WpsState.method`. "Values carry their meaning" asks for a member of its own for the second situation (C6).
+
+### Conditions
+- C1 (P1): `HostFilter.block_host`, where it replaces or consolidates several entries of one host, states how the window is avoided. The new entries and the removal of the old ones go in one commit where the family has one (one staged write and one commit, as the design records for that family's other list writes). On a family that cannot avoid it, a `lossy:` line with its source states the window and which way it falls (unblocked, or extra blocking).
+- C2 (P2): `UspAgent.set_controller` never chooses a setting the record has no field for. Where a family's add action requires one (the access rights of open point 3, a credential), the new controller takes the device's own default where there is one. Otherwise the add is refused per value, naming the setting ("Read and write reach", "Nothing picked"). Alternatively, the item adds the field. Resolve open point 3 accordingly: "the driver grants all of them" is not admissible as written.
+- C3 (P2): `UspAgent.remove_controller` over a controller that holds settings no read returns (a credential, access rights) is refused per value, naming them, before anything is sent. This follows the order of "Undo" and matches `set_controller`'s refusal of a change that would lose a credential. A controller created through the contract holds no such settings and is removed as proposed. If the item keeps the removal whole instead, it must show that the loss is one the device imposes, and state it on the member.
+- C4 (P3): `DnsForwarder.add_host_override` (now an add or a change) and `remove_host_override` (now every held entry of the key) each carry the failure paragraph that `HostFilter` and `set_upstreams` carry. A write rejected at any step raises naming the step, and the driver puts nothing back. The state is then the as-found override list where the family commits atomically, otherwise the steps applied before the rejection.
+- C5 (P4): The `AcsConfig` and `Tr069Client.set_acs` docstrings say what a family that returns no password cannot see. A password held beside an empty user name reads `None`, and writing that read back removes it. The sentence "there is no credential" goes, or is limited to families whose read shows the password. The author's choice of `None` over `UNREADABLE` there can stand.
+- C6 (P6): Give the second situation a value of its own: `WpsMethod.UNSTATED` for a session the device reports without its method, with `None` only where there is no session. `UNSTATED` is safe while no member takes a `WpsMethod`. Alternatively, replace the caller-choice argument with a reason that holds.
+- C7 (P1–P5): Every reference driver implements the item before the `feat:` PR merges (the 5 CPE gateway families for P1 and P3–P5, the 3 `usp`-tier families for P2), with the plugin driver shape. Each acknowledges every call as `docs/archetypes/README.md`, "The reference corpus", requires: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. An open device check leaves the driver doing what the "Device checks" table's last column says.
+
+### Notes
+- N1 (P5): `ipv4_addresses` and `ipv6_addresses` are tuples "in no meaningful order: compare them as sets", while P1 uses a `frozenset` for the same reason. Either form is defensible (`DnsForwarder.get_upstreams` keeps a tuple), but one sentence on why the forms differ would help.
+- N2 (P5): Until its device check, RouterOS reads `ipv6_addresses=None`, which the docstring defines as "the family publishes none". That is a value chosen for want of evidence, not a fact about the family ("Nothing derived"). I could not fetch the RouterOS neighbour page to settle it. Resolving the check before the `feat:` PR would avoid a false `None`. The same applies to P3's interim `match_subdomains=False` on the three driver-cited families.
+- N3 (P3): `match_subdomains=True` "answers every name below *name*, at any depth". On OpenWrt, a lease or hosts entry for a name below still wins, per the item's own corpus-impact line. A clause such as "unless another entry the device holds answers that name" would keep a test from over-asserting.
+- N4 (P1): The `list_host_blocks` docstring could say that a held entry whose times cannot be stated makes the list read raise ("Ambiguous object"), since the author's-choice paragraph reads as though one host never fails the list.
+- N5 (P1): In the `WeeklySchedule` docstring, "Empty *days* are a ``ValueError``" could say that the driver raises it, since the record holds no check (precise-types C5).
+- N6 (P2): `list_controllers` says "every controller the agent holds", while the family's controller kept outside its table is left out. A clause pointing to the driver's docstring for such controllers (driver-rules P3, the third case) would keep the read honest.
+- N7 (P6): Four of the five families reach `WifiOnboarding.get_wps_state`, and the evidence names three. Adding RDK-B's form would complete it. It cannot change this docstring-only decision.
+- N8 (P2): The prplOS and RDK-B cells could cite the standard data model's `LocalAgent.Controller.{i}` table, which is multi-instance with an `Enable`. I could not fetch the definition to confirm its unique key, nor the FRITZ!OS USP controller document (404 at its expected address). C2 rests on the proposal's own open point 3.
