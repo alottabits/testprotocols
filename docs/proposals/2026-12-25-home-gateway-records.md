@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `home-gateway-records` — maintainer-originated: a test reads, changes and restores a home gateway's host blocks, USP controllers, DNS host overrides and ACS configuration, and reads its hosts, without losing what the device holds, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -79,10 +79,11 @@ a claim, not evidence. "n.e." means not established.
      (P3 there). The keyed read returns one record and cannot state both, so it raises.
   4. **Removal** takes every entry of the host. An entry that names other hosts too is kept for them.
   5. **Several entries, one change.** Where the family commits as one, the new entries and the removal of
-     the old ones go in one commit. Elsewhere the change is several steps, and between them the host is
-     blocked at other times than either block states. The driver's `lossy:` line says so, with its source,
-     and says whether the host is then blocked too much or too little. Where the family allows the choice,
-     the driver takes the order that blocks too much.
+     the old ones go in one commit. Elsewhere the change is several steps, also where a family changes one
+     entry in several steps, and between them the host is blocked at other times
+     than either block states. The driver's `lossy:` line says so, with its source, and says whether the
+     host is then blocked too much or too little. Where the family allows the choice, the driver takes the
+     order that blocks too much.
 
   *Docstring of `WeeklySchedule`*, **replaced** (unreleased). Today:
 
@@ -672,7 +673,7 @@ a claim, not evidence. "n.e." means not established.
 
   > A BSS's WPS session: its *session* state and the *method* it was opened with. *method* is ``None``
   > exactly while *session* is ``IDLE``, and ``WpsMethod.UNSTATED`` where the device reports a session
-  > and not the method it was opened with.
+  > and not the method it was opened with, or where *session* is ``UNKNOWN`` and no method is stated.
 
   No member takes a `WpsMethod`: `trigger_wps_pbc` and `trigger_wps_pin` are separate. So no caller can ask
   for `UNSTATED`.
@@ -776,6 +777,8 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
 
 ## Open points for the maintainer
 
+Accepted as recommended by the maintainer on 2026-12-25.
+
 1. **A host whose entries are partly switched off** (P1). *Recommendation*: two records in the list, a raise
    in the keyed read, and `unblock_host` as the way out.
 2. **A window with its own switch, held off inside an entry** (P1). One family documents it. The read
@@ -835,6 +838,22 @@ All are in `docs/architecture/cpe-gateway-protocol-design.md`, which gets a date
 | N6 | The sentence is added. | P2, docstring of `list_controllers` |
 | N7 | RDK-B is added, and RouterOS, which refuses the read. | P6, Neutrality evidence |
 | N8 | Declined: a standard model does not show that these two agents hold several controllers. The device check does. | Device checks |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-25, after the refresh review of round 2, which accepted every item
+with no condition. Every item is accepted; each row names what binds the `feat:` PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*), an open device check as the last column of "Device checks" says; the refresh review's note N1, folded in this revision |
+| P2 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*), an open device check as the last column of "Device checks" says; the refresh review's note N3: the driver's docstring cites the version of the page it relies on for the defaults of a new controller |
+| P3 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*), an open device check as the last column of "Device checks" says |
+| P4 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*), an open device check as the last column of "Device checks" says |
+| P5 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*), an open device check as the last column of "Device checks" says |
+| P6 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge (Release and migration, *Reference drivers*); the refresh review's note N2, folded in this revision |
+
+The open points for the maintainer are accepted as recommended.
 
 <!-- reviewer: reviewing-change-proposals sha: 477f322dcf4edb9fe87a8baace542b0822fab071 kind: proposal -->
 ## Review response (testprotocols review team, 2026-12-25)
@@ -964,3 +983,86 @@ Method, per item:
 - N6 (P2): `list_controllers` says "every controller the agent holds", while the family's controller kept outside its table is left out. A clause pointing to the driver's docstring for such controllers (driver-rules P3, the third case) would keep the read honest.
 - N7 (P6): Four of the five families reach `WifiOnboarding.get_wps_state`, and the evidence names three. Adding RDK-B's form would complete it. It cannot change this docstring-only decision.
 - N8 (P2): The prplOS and RDK-B cells could cite the standard data model's `LocalAgent.Controller.{i}` table, which is multi-instance with an `Enable`. I could not fetch the definition to confirm its unique key, nor the FRITZ!OS USP controller document (404 at its expected address). C2 rests on the proposal's own open point 3.
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 477f322; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1 met: one commit where the family has one, a `lossy:` line with its direction elsewhere; C7 met |
+| P2 | accept | yes | C2 met: device default, or a refusal naming the setting; C3 met through its alternative, which the accepted driver rules decide; C7 met |
+| P3 | accept | yes | C4 met: both members carry the failure paragraph; C7 met |
+| P4 | accept | yes | C5 met: "there is no credential" is gone, and both docstrings state the loss; C7 met |
+| P5 | accept | yes | No condition of its own; C7 met; carried from 477f322 otherwise |
+| P6 | accept | yes | C6 met: `WpsMethod.UNSTATED` on a result-only enum, `None` only while `IDLE`; M24 reopened explicitly |
+
+### 0. Neutrality
+
+Met. The new vendor names are all inside Neutrality evidence blocks: P1's "A change in several entries" paragraph, P2's FRITZ!OS paragraph, P5's RouterOS row and *Documents* line, and P6's table. The new prose elsewhere (P1 item 5, P2 items 4–5, P3's "On the last three", open point 3, the Round 2 response) names no family. Open point 6 cites PR #138 of this repository, which is tracked evidence, not a ticket identifier.
+
+### 1. Recorded decisions
+
+The delta adds one reopening, and it is explicit: `WpsMethod` with two values, the `WifiOnboarding` decision, manifest M24 (`pr-head/docs/proposals/2026-12-25-home-gateway-records.md:750`). This matches `docs/architecture/cpe-gateway-protocol-design.md`, which records "`WpsMethod` (`PUSH_BUTTON`, `PIN`)" and M24. The enum is still unreleased: it appears under `[Unreleased]` in `CHANGELOG.md` and nowhere under 0.13.0. The other reopenings are carried from 477f322.
+
+### 2. Vendor and tool neutrality
+
+P6 now covers all five ratified families. RouterOS refuses the read whole, and RDK-B reports `PUSH_BUTTON`. The other items are carried from 477f322.
+
+### 3. Placement ladder walked
+
+P6 moves from a docstring change to an added member of an unreleased result enum, edited in place under `extend`. This is the rung the prior C6 asked for, and `precise-types-design.md` ("The cannot-tell member", last paragraph) says a cannot-tell member is added as an enum member. The other items are carried from 477f322.
+
+### 4.–6. Home and overlap
+
+Carried from 477f322. No `testoperations` module uses `WpsMethod`.
+
+### 7. One consumer, and why now
+
+Carried from 477f322. *Reference drivers* now names P1 and P3–P6 for all five families and P2 for the three `usp`-tier families. It also states the acknowledgement rule of `docs/archetypes/README.md`, "The reference corpus" (`:736`). P6 has a corpus impact of 4 of 5 families reaching `WifiOnboarding.get_wps_state`, 3 of which change their return value, and RouterOS refuses the read.
+
+### 8. Every write verifiable
+
+- `DnsForwarder.add_host_override` and `remove_host_override`: each now states its failure outcome (`:392-405`). Met.
+- `UspAgent.set_controller` and `remove_controller`: the new refusal of an add that needs a setting with no field and no documented default is in the docstring and in the errors table (`:277-279`, `:313`). Met.
+- `HostFilter.block_host`: the multi-entry order is stated (`:81-85`). Met.
+
+The other writes are carried from 477f322.
+
+### 9. Precise types
+
+`WpsMethod.UNSTATED` is a closed result-enum member. `None` on `WpsState.method` now has one meaning. Met.
+
+### 10. Proportionality
+
+`yes`. With P6, a type checker now sees a separate value for a session with no stated method. Before, that case shared the idle value. The change costs one enum member and no period. It follows the three rules for a cannot-tell member: it names no state the device reports, only results use it (no member takes a `WpsMethod`, `:677-678`), and it has no companion word field. Rule C5 of precise-types still holds for `WeeklySchedule`, whose docstring now says the driver raises the error (`:94-96`).
+
+### 11. Method grain
+
+`block_host`: the Atomic finding of 477f322 is answered. Where the family commits as one, the new entries and the removal of the old ones go in one commit. Elsewhere, a `lossy:` line states the window with its source and its direction, and the driver takes the order that blocks too much where the family allows a choice (`:81-85`, `:187-190`). No new finding beyond N1.
+
+### 12. Unambiguous members
+
+- **P2.** (c) A new controller takes the device's own default for every setting without a field. Where no default is documented, the add is refused, naming the setting (`:239-241`, `:277-279`). The driver no longer chooses a setting. "Undo" for `remove_controller` is now decided by the accepted driver rules (below, C3). No finding.
+- **P3.** `match_subdomains=True` now gives way to another entry that answers the name (`:379-381`). No finding.
+- **P4.** `None` is "no password held, as far as the read can show" (`:484`). The one case a family cannot see is stated on `AcsConfig` (`:522-523`), and `set_acs` says the write removes it (`:534-535`). Both docstrings now state the same meaning, so this is no finding.
+- **P6.** (a) `None` means only "no session" (`IDLE`). `UNSTATED` is the second situation, on a result-only enum. No finding beyond N2.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-25-home-gateway-records.md:81-85` (one commit where the family has one; elsewhere a `lossy:` line with source and direction), `:187-190` (per-family mechanism) |
+| C2 | met | `:239-241`, `:277-279` (device default, else refused per value naming the setting), `:313` (errors table), `:333-338` (the family's add with no rights granted), `:785` (open point 3 resolved) |
+| C3 | met | `:242-245`, `:292-294`. The item takes the alternative and states the loss on the member. It need not show that the device imposes the loss: the accepted `docs/proposals/2026-12-24-driver-rules.md` (Status `accepted`, P1 item 3 and P2) says a removal "takes the object whole, settings no read reports included". It also says "That loss is stated by the member and is no ground to refuse", and that rule now governs |
+| C4 | met | `:392-405` |
+| C5 | met | `:484`, `:517-523` ("there is no credential" removed; the loss stated), `:533-536` |
+| C6 | met | `:658-664`, `:673-678`, `:750` (reopening of M24) |
+| C7 | met | `:736-738`: P1–P6 named, with the acknowledgement rule; open device checks follow the table's last column. The `feat:` PR discharges it |
+
+### Conditions
+None.
+
+### Notes
+- N1 (P1): Item 5 is headed "Several entries, one change". The neutrality evidence, however, says prplOS "changes one entry in several steps" (`:189`). Item 5's "Elsewhere the change is several steps" already reads as covering this. Naming it there would make clear that the prplOS driver also needs either its commit or a `lossy:` line.
+- N2 (P6): FRITZ!OS returns `UNSTATED` beside `WpsSessionState.UNKNOWN` (`:691`). The `WpsState` docstring, however, gives `UNSTATED` only "where the device reports a session". An unrecognised word might stand for idle. Adding "or where *session* is `UNKNOWN`" would make that pairing part of the docstring.
+- N3 (P2): The FRITZ!OS claim that every access right defaults to 0 and that the user name and password may be empty (`:335-338`) could not be checked: the published TR-064 USP controller document returns 404 at its current address. The contract is right whichever way the page reads, because without a documented default the add is refused. The driver's docstring should cite the page version it relies on.
