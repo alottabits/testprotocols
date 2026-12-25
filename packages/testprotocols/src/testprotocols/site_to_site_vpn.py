@@ -354,15 +354,15 @@ class SiteToSiteVpn(Protocol):
         during the period and after it.
 
         *One device list.* On a family whose exclusion is a rule of the policy list
-        ``SdwanPolicyManager.set_uplink_selection`` writes, the two members write one device
-        list (proposal question 12, "One device list"). The driver's member docstrings state
-        the mark the driver writes that tells an exclusion from a steering rule (a tag or a
-        name mark), under "Read and write reach" (ownership by a mark the driver writes): a
-        rule without the mark is a steering rule, which this member neither reports nor writes.
-        A write whose entries' position relative to the steering rules is not determined by
-        the request is refused per value, naming the rule ("Matched by key"). Where the
-        family's rules cannot carry the mark, the member refuses (``NotSupportedError``, naming
-        the rule).
+        ``SdwanPolicyManager.set_uplink_selection`` writes, the two members write one device list
+        (proposal question 12, "One device list"). The driver's member docstrings state the mark the
+        driver writes that tells an exclusion from a steering rule (a tag or a name mark), under
+        "Read and write reach" (ownership by a mark the driver writes): a rule without the mark is a
+        steering rule, which this member neither reports nor writes. A write whose entries' position
+        relative to the steering rules is not determined by the request is refused per value, naming
+        the rule ("Matched by key"). Where what the two lists mean fixes the order, the position
+        counts as determined (``docs/archetypes/README.md``, "Matched by key"). Where the family's
+        rules cannot carry the mark, the member refuses (``NotSupportedError``, naming the rule).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found overlay-exclusion rule set where the family commits atomically,

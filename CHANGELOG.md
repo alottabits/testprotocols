@@ -3332,9 +3332,10 @@ their tags and PR history.
   `set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
   carrying the exclusion members' mark is neither reported nor written, and a request whose
   rules' position relative to a held marked exclusion is not determined by the request is
-  refused per value, naming the rule. Migration: read and write exclusions through
-  `SiteToSiteVpn`; give each steering rule a position the request determines.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
+  refused per value, naming the rule (where what the two lists mean fixes the order, the
+  position counts as determined). Migration: read and write exclusions through
+  `SiteToSiteVpn`; give each steering rule a position the request determines. Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; PR #122.
 - **model** `testprotocols.models.sdwan_appliance:UplinkState`, `UplinkStatus` — `UNKNOWN` also
   covers an uplink whose own indicators disagree; an uplink whose state is ambiguous is reported
   with `UNKNOWN`, and one ambiguous in another field makes `get_uplinks` raise naming it.
@@ -3410,9 +3411,10 @@ their tags and PR history.
   sit in the firewall list, a rule carrying the URL members' mark is neither reported nor
   written; a request whose rules' position relative to a held marked URL rule is not
   determined by the request, and every request where the family's rule names cannot carry the
-  mark, is refused per value, naming the rule. Migration: read and write URL rules through
-  `ContentFiltering`; give each firewall rule a position the request determines.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
+  mark, is refused per value, naming the rule (where what the two lists mean fixes the order,
+  the position counts as determined). Migration: read and write URL rules through
+  `ContentFiltering`; give each firewall rule a position the request determines. Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md`, "Driver-facing rules", gains
   three rules, "Undo", "Secrets" and "No side effects" (the section now names fifteen), and question
   8 of `docs/proposals/README.md` gains the sentence that a write changes nothing its paired read

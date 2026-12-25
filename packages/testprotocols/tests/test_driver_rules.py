@@ -132,9 +132,27 @@ def test_p3_p4_rules() -> None:
     assert "writing the list without that key first is the way out." in key
     assert "exactly the form a cut-off write of the same function leaves" in key
     assert "in favour of the entry the request asks for" in key
+    assert "a block of either list goes ahead of an allow of the other" in key
     assert "save where the function's docstring says that the read raises over them" in key
     undo = _rule("Undo", "Secrets")
     assert "Settings outside the record play no part." in undo
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "content_filtering:ContentFiltering:set_url_patterns",
+        "l3_firewall:L3Firewall:set_outbound_rules",
+        "l7_firewall:L7Firewall:set_rules",
+        "sdwan_policy_manager:SdwanPolicyManager:set_uplink_selection",
+        "site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions",
+    ],
+)
+def test_p3_a_position_the_two_lists_fix_is_determined(path: str) -> None:
+    assert (
+        "Where what the two lists mean fixes the order, the position counts as determined"
+        ' (``docs/archetypes/README.md``, "Matched by key").' in _doc(_member(path))
+    )
 
 
 def test_p1_a_state_written_with_nothing_held() -> None:

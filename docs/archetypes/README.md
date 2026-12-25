@@ -722,19 +722,23 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   does not report, because the function's docstring puts it outside what the
   function owns ("Read and write reach"), still counts for placement: where
   the position of a requested entry relative to it is not determined by the
-  request, the write is refused per value, naming the object. What must be
-  clear is the target of each entry. Where the contract states the key (in the
-  record or in the function's docstring), a request holding two entries of one
-  key is a caller error, naming the key, and nothing is sent: the request is
-  wrong on every family. Until the contract review brings every function under
-  this, a function whose docstring states another class for a repeated key
-  keeps that class. Where the contract states no key and the device keys the
-  entries by a field of its own, the driver pairs by that family's key, an
-  address compared by value, and two entries that collide under it are refused
-  per value, naming them ("Which error"); such a list is a gap for the
-  contract to close by stating the key. Where the contract states no key and
-  the device can hold the same value twice (a list whose order is its
-  meaning), the request is sent as given.
+  request, the write is refused per value, naming the object. Where that
+  object belongs to another list of the contract in the same device list, and
+  what the two lists mean fixes the order, the position counts as determined
+  and the write is sent: where traffic passes only if each list lets it
+  through, a block of either list goes ahead of an allow of the other. What
+  must be clear is the target of each entry. Where the contract states the key
+  (in the record or in the function's docstring), a request holding two
+  entries of one key is a caller error, naming the key, and nothing is sent:
+  the request is wrong on every family. Until the contract review brings every
+  function under this, a function whose docstring states another class for a
+  repeated key keeps that class. Where the contract states no key and the
+  device keys the entries by a field of its own, the driver pairs by that
+  family's key, an address compared by value, and two entries that collide
+  under it are refused per value, naming them ("Which error"); such a list is
+  a gap for the contract to close by stating the key. Where the contract
+  states no key and the device can hold the same value twice (a list whose
+  order is its meaning), the request is sent as given.
 - **Ambiguous object.** One object the record cannot state fails a read only where
   nothing true can be reported for it. An object's own state is not the ambiguous
   part where its record has a field for it. Where the record can say "not known"

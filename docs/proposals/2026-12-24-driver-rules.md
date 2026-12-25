@@ -864,3 +864,4 @@ None.
 ## Design delta (2026-12-25)
 
 - 2026-12-25, P3 (`docs/archetypes/README.md`, "Matched by key"): new since acceptance, and for the maintainer to accept: two held entries of one key that have exactly the form a cut-off write of the same function leaves are completed by the next write, in favour of the entry asked for, instead of refused.
+- 2026-12-25, `docs/archetypes/README.md`, "Matched by key" (placement): new since acceptance, and for the maintainer to accept: against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused.

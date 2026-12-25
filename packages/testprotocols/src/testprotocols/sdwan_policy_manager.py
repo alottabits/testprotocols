@@ -179,13 +179,14 @@ class SdwanPolicyManager(Protocol):
         for such rules rather than approximating.
 
         On a family whose overlay exclusions are rules of this policy list
-        (``SiteToSiteVpn.set_vpn_exclusions``), a rule carrying the exclusion members' mark (the
-        tag or name mark the driver writes, which its docstring states) is neither reported nor
-        written, and a request whose steering rules' position relative to a held marked
-        exclusion is not determined by the request is refused per value, naming the rule
-        (``docs/archetypes/README.md``, "Matched by key"; proposal question 12, "One device
-        list"). Where the family's rules cannot carry the mark, the member refuses
-        (``NotSupportedError``, naming the rule).
+        (``SiteToSiteVpn.set_vpn_exclusions``), a rule carrying the exclusion members' mark (the tag
+        or name mark the driver writes, which its docstring states) is neither reported nor written,
+        and a request whose steering rules' position relative to a held marked exclusion is not
+        determined by the request is refused per value, naming the rule
+        (``docs/archetypes/README.md``, "Matched by key"; proposal question 12, "One device list").
+        Where what the two lists mean fixes the order, the position counts as determined
+        (``docs/archetypes/README.md``, "Matched by key"). Where the family's rules cannot carry the
+        mark, the member refuses (``NotSupportedError``, naming the rule).
 
         Requested entries are paired with held ones by the key, ``(scope, match)``
         (``UplinkSelectionRule``) (``docs/archetypes/README.md``, "Matched by key";

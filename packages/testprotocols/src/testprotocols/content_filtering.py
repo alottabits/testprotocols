@@ -172,10 +172,11 @@ class ContentFiltering(Protocol):
         writes only the rules carrying the URL members' mark (``get_url_patterns``) and leaves the
         firewall rules alone; a write whose patterns' position relative to the firewall rules is not
         determined by the request is refused per value, naming the rule ("Matched by key";
-        ``docs/proposals/README.md``, question 12, *One device list*). Where the family's rule names
-        cannot carry the mark, the write refuses (``NotSupportedError``, naming the rule); where the
-        device holds two rules of one marked name, it raises the error the read raises, and nothing
-        is sent.
+        ``docs/proposals/README.md``, question 12, *One device list*). Where what the two lists mean
+        fixes the order, the position counts as determined (``docs/archetypes/README.md``, "Matched
+        by key"). Where the family's rule names cannot carry the mark, the write refuses
+        (``NotSupportedError``, naming the rule); where the device holds two rules of one marked
+        name, it raises the error the read raises, and nothing is sent.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found URL patterns where the family commits atomically, otherwise

@@ -46,10 +46,12 @@ class L3Firewall(Protocol):
         write leaves those rules alone; a request whose rules' position relative to a held marked
         URL rule is not determined by the request is refused per value, naming the rule
         (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
-        *One device list*). Where the family's rule names cannot carry the mark (a name the device
-        does not keep), the member refuses (``NotSupportedError``, naming the rule). Where the
-        device holds two rules of one marked name, it raises the no-acknowledgement error, naming
-        them (``docs/archetypes/README.md``, "Which error").
+        *One device list*). Where what the two lists mean fixes the order, the position counts as
+        determined (``docs/archetypes/README.md``, "Matched by key"). Where the family's rule names
+        cannot carry the mark (a name the device does not keep), the member refuses
+        (``NotSupportedError``, naming the rule). Where the device holds two rules of one marked
+        name, it raises the no-acknowledgement error, naming them (``docs/archetypes/README.md``,
+        "Which error").
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found outbound policy where the
