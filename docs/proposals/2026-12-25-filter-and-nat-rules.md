@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `filter-and-nat-rules` — maintainer-originated: a test can rely on what a filter, NAT, shaping or exclusion rule says, and can write back the list it read, on every family, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -121,7 +121,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > a table that all interfaces share, and that it filters other bindings too; ``AccessLists.set_acl`` keeps
   > such a rule and never changes it. ``False`` means that the rule belongs to the binding it was read
   > through, or to a list bound to it as a whole. A family that binds lists reads ``False`` for every rule and
-  > refuses ``True`` per value. It says nothing about who made the rule.
+  > refuses ``True`` per value. Which bindings share a bound list is read with ``get_bound_list``. The field
+  > says nothing about who made the rule.
 
   A list that several bindings name (driver rules P6, item 2) stays `False`: the binding holds the whole
   list, and the driver states who shares it.
@@ -171,6 +172,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   | FortiOS | One policy table. A policy names lists of incoming and outgoing interfaces (`set srcintf <name1>, <name2>, ...`, `set dstintf …`) | FortiOS 7.2 CLI Reference, `config firewall policy` |
   | RouterOS | One filter table. `in-interface`, `out-interface` and their list forms are optional matchers | RouterOS manual, IP firewall filter |
   | IOS XE, Comware, VRP, Junos, SR OS, OneOS6 | Lists or filters bound to an interface: `beyond_binding` is always `False` | driver rules P6, evidence |
+  | FortiSwitch 400, Omada SG3452P | Entries that name their ports. They implement the deprecated `SwitchAcl` today; this item applies when they adopt `AccessLists` | driver rules P6, evidence |
 
   Device checks: on FortiOS, that a policy can name `any` on one side and what it then matches; on both, that
   a rule can be placed between two held rules without rewriting either.
@@ -194,8 +196,17 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > The closing element denies IPv6 neighbour discovery as well. A caller whose list filters IPv6 and needs
   > neighbours lists a rule that allows it (``RuleProtocol.ICMP6``). A driver adds no such rule of its own.
   >
-  > Where the device holds one list per address family, only the order inside each family is held. The order
-  > between the two decides no packet, so any order is accepted, and ``get_acl`` returns the IPv4 rules first.
+  > Where the device holds one list per address family, a rule belongs to the family that its addresses or its
+  > protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order between an IPv4 rule and an IPv6
+  > rule decides no packet, so any is accepted. A rule that names neither family is written into both lists, at
+  > its place among the rules of each.
+  >
+  > ``get_acl`` reports a rule that both lists hold once, where these shared rules stand in the same order in
+  > both. Between two of them it returns the IPv4 rules first. Any other held rule that names no address is
+  > reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source.
+
+  Every request fits: one list always gives two lists in which the shared rules have the same order. So nothing
+  is refused here, and the request reads back, apart from the order that decides no packet.
 
   A test that needs neighbours writes:
 
@@ -256,14 +267,16 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > equal. The empty tuple means that the reported fields are the whole match. A protocol that
   > ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol in this field. When a
   > later release gives a condition a field of its own, its word also stays here for the deprecation period, 6
-  > months, beside the new field.
+  > months, beside the new field. A rule that takes only what a rule of another list leaves names that rule
+  > here, where the member says so.
 
   The last sentence replaces "each one added there leaves the tuple" in driver rules P4. During that period a
   writer may give the field, the word, or both; where they disagree, the call is a `ValueError`.
 
   *The protocol where a record is nested.* `FlowMatch` has no such field; the word stands on the
   `VpnExclusion` or `UplinkSelectionRule` around it. `NatInboundAllow` has none and no single rule to put it
-  on, so the read raises. `PortMappingProtocol` has no `ANY`, so a mapping of another protocol raises too.
+  on, so the read raises. `PortMappingProtocol` has no `ANY`, so a mapping of another protocol raises too. Both
+  cases get a `GAPS.md` entry.
 
   *The keys*, each sentence replaced:
 
@@ -330,10 +343,16 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
   Added to `get_vpn_exclusions`:
 
-  > The list is in evaluation order; the first match decides. A family that gives its exclusions no order
-  > says so in its docstring. An exclusion with a condition the match does not state, the LAN interface it
-  > applies to included, is reported with that condition in ``VpnExclusion.unreported_matches``.
-  > ``form="legacy"`` has no place for it and raises the no-acknowledgement error, naming the exclusion.
+  > The list is in evaluation order; the first match decides. A condition the match does not state is reported
+  > in ``VpnExclusion.unreported_matches``. ``form="legacy"`` has no place for it and raises the
+  > no-acknowledgement error, naming the exclusion.
+  >
+  > The LAN interfaces a write binds an exclusion to are the device's form of it and no condition. Only an
+  > exclusion that does not apply on all of them names, as words, the interfaces it does apply on.
+  >
+  > On a family that does not evaluate its exclusions in list order, two held exclusions with different exits
+  > and overlapping matches each name the other in ``unreported_matches``: the list cannot say which of them
+  > decides.
 
   In `set_vpn_exclusions`:
 
@@ -342,12 +361,25 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
     exclusions".
   - Added: "The position is not part of the key. A request that holds the same exclusions in another order is
     sent."
+  - Added:
+
+    > A family that binds its exclusions to interfaces binds each new one to every LAN interface of the
+    > overlay: those whose network the overlay advertises (``get_vpn_config``). An exclusion written with the
+    > empty tuple therefore reads back with the empty tuple.
+    >
+    > A family that does not evaluate its exclusions in list order refuses per value a request in which two
+    > exclusions with different exits overlap in their match, naming both, unless both are held and given back
+    > as read. Where no such pair exists, the order decides no packet.
+
   - Removed, since the read now reports these rules: "A successful write leaves vendor rule kinds outside
     this contract (e.g. application-based exclusions) unchanged." and ", the vendor rule kinds outside this
     contract included".
 
   A `FlowMatch` entry in a write states no conditions. It is the exclusion with that match and the empty
   tuple.
+
+  An interface that joins the LAN side later is not bound by itself. The exclusion then covers less than a
+  write would, and the read says so.
 
   *What a released caller notices.* `set_vpn_exclusions([])` now also removes an application-based exclusion,
   because the read reports it. This is the change driver rules P4 makes to every list.
@@ -357,22 +389,25 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 - **Affected**: `VpnExclusion` is new in 0.14.0. The two members are released. *Migration lines*: for tests,
   "0.13.0 left application-based exclusions alone; read the list with `form="current"` first, and write back
   what must stay"; "`get_vpn_exclusions()` raises where an exclusion holds a condition `FlowMatch` cannot
-  state; pass `form="current"`". For driver authors, "send a reorder; report conditions in
-  `unreported_matches`".
-- **Neutrality evidence**:
+  state; pass `form="current"`". For driver authors, "send a reorder, or refuse the overlap where the family
+  has no list order; report conditions in `unreported_matches`, and a LAN interface only where others are left
+  out".
+- **Neutrality evidence**: the twelve families that implement `set_vpn_exclusions`.
 
   | Family | Conditions the match does not state | Order |
   | --- | --- | --- |
-  | FortiOS policy routes (FortiGate) | `input-device`, `input-device-negate`, `tos`, `tos-mask` (CLI Reference, `config router policy`) | evaluated in order (reference driver) |
+  | FortiOS policy routes (router and FortiGate) | `input-device`, `input-device-negate`, `tos`, `tos-mask` (CLI Reference, `config router policy`) | evaluated in order (reference driver) |
   | Prisma SD-WAN | `app_def_ids`, `user_or_group`, `service_context` (API, network policy rule) | `order_number` (same page) |
   | VeloCloud | `appid`, `dscp`, `hostname`, `svlan`, `sInterface` (API, match object) | not established |
   | Meraki MX | source `vlanId`, and a host name as destination (API, VPN exclusions) | not established |
-  | IOS XE, Comware, VRP, Junos, OneOS6, FortiOS router | the LAN interface the rule is bound to (reference drivers) | first match (reference drivers) |
+  | IOS XE, Comware, VRP, Junos, OneOS6 | bound to a LAN interface: a word only where a LAN interface is left out (reference drivers) | first match (reference drivers) |
+  | RouterOS (router) | none: an IPsec policy matches on `src-address`, `src-port`, `dst-address`, `dst-port` and `protocol` | "Policy order is important": "executed from top to bottom" (CLI Reference, `ip/ipsec/policy`) |
+  | Catalyst SD-WAN | `appList` and `dscp` of a traffic-policy sequence (reference driver) | not established: by sequence number or by place in the list |
 
   A negated condition (`input-device-negate`) makes the read raise only where a reported field would be false.
   Here it is a word like any other.
 
-  Device checks: whether VeloCloud and Meraki MX evaluate exclusions in list order.
+  Device checks: whether VeloCloud, Meraki MX and Catalyst SD-WAN evaluate exclusions in list order.
 
 ### P5 — capability protocol `NatRules`: every outbound rule
 
@@ -401,7 +436,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   class OutboundNatRule:
       uplink: str | None  # the WAN interface traffic leaves through; None = every uplink
       source_cidrs: tuple[str, ...] = ()  # inside sources matched; () = every inside source
-      translated_address: str | None = None  # None = the uplink's own address; else one address
+      translated_address: str | None = None  # None = the uplink's own, if translated
       enabled: bool = field(default=True, kw_only=True)
       destination_cidrs: tuple[str, ...] = field(default=(), kw_only=True)  # () = every destination
       leaves_untranslated: bool = field(default=False, kw_only=True)  # exempt from translation
@@ -423,6 +458,19 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
   > *rules* replaces the whole list. A held rule that *rules* leaves out is removed, also one made by hand.
 
+  *The place among the rules of other lists.* Added to both members:
+
+  > Where the device holds the rules of several members in one table, the first match decides there too. This
+  > member writes its rules behind the source side of the 1:1 and 1:many mappings and ahead of every zone's
+  > masquerade rule. A mapping ahead decides first for its own host, and a translating rule does not say so. In
+  > every other case, a rule of this list that takes only what an earlier rule of another list leaves names
+  > that rule in ``unreported_matches``. A request with ``leaves_untranslated=True`` is refused per value where
+  > a mapping that stands ahead would translate traffic it exempts, naming the mapping.
+
+  So the empty tuple means one thing on every family: nothing decides earlier, the mappings apart. A held
+  exemption behind a masquerade rule reads with that rule's name. A test sees that it is not in full effect.
+  The same exemption written without the word is a new rule, and stands ahead.
+
   *Every uplink.* Added to `OutboundNatRule`:
 
   > *uplink* is ``None`` where the device's own rule names no interface that the traffic leaves through, so it
@@ -440,7 +488,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   *One device rule on several named uplinks* still reads as one `OutboundNatRule` for each uplink, whether the
   device names them one by one or through a list of interfaces. Reading it as `None` would be false: an uplink
   added later is not covered. A request that holds all of these rules keeps the device rule. A request that
-  holds some of them narrows it to those.
+  holds some of them narrows it to those. A request that gives them places which one device rule cannot hold
+  splits it into one device rule for each uplink, each with the settings of the held one.
 
   *Untranslated traffic.* Added to `OutboundNatRule`:
 
@@ -459,6 +508,13 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   as one exemption. An exemption with no later rule has no list to stand in, and that family refuses it per
   value. Where a later rule could still translate the traffic, `leaves_untranslated=True` would be false: the
   read raises the no-acknowledgement error, naming the list.
+
+  Writing several such lines takes several steps. Until the last one, some rules still translate the traffic,
+  and the read cannot show it. Added to `set_outbound_rules`:
+
+  > An exemption that the device holds as a line in several lists is written in one commit where the family has
+  > one. Elsewhere the driver's docstring states the moment between the steps as a loss (``lossy:``), with its
+  > source.
 
   *Destination.* An exemption nearly always depends on the destination: "from this site to that site". Without
   a field, the destination would be a word in *unreported_matches*, which a write can keep and cannot create.
@@ -530,7 +586,12 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
   Device checks: whether `dstintf` accepts `any` on FortiOS; on VRP, IOS XE and Comware, whether traffic that
   one rule's list denies is still offered to the next rule on the interface; on IOS XE, the evaluation order of
-  several overload rules.
+  several overload rules; on the families without one shared table, whether a 1:1 mapping decides before an
+  exemption.
+
+  One table for this list, the 1:1 mappings and the zones' masquerade: RouterOS (reference driver, which keeps
+  the mappings first). IOS XE, Comware and VRP change the line of a rule in steps, not in one commit (reference
+  drivers).
 
 ### P6 — models `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule`: the `"any"` uplink
 
@@ -553,7 +614,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   several named rules. Open point 4 gives the alternative.
 
   The announced change of `"any"` to `None` (`DEPRECATIONS.md`) is untouched. `None` will have this meaning,
-  the one it has in `OutboundNatRule` from the start (P5).
+  the one it has in `OutboundNatRule` from the start (P5). These lists have no order, so an entry on several
+  uplinks never has to be split.
 - **Mechanism**: `extend`
   The value stays; when a read may give it is a promise of the contract.
 - **Placement**: promote.
@@ -599,26 +661,28 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   unconstrained." is replaced by:
 
   > The addresses have two forms each: ``src_cidrs`` and ``dst_cidrs``, tuples of prefixes (the empty tuple is
-  > any address), and ``src_cidr`` and ``dst_cidr``, the released texts (``"any"`` or one prefix). A driver
-  > fills the tuple, and the text too where it can state the same: a text is ``None`` where the side holds
-  > several prefixes. Read the addresses with ``testoperations.pairs.l3_rule_src_cidrs`` and
-  > ``l3_rule_dst_cidrs``; a rule built for a write member fills the tuple, and the text where it fits. The
-  > order of the prefixes has no meaning: two sides are equal where they hold the same prefixes, compared by
-  > value. A family that holds one address per side refuses several per value. A side that names something
-  > other than an address (a domain name) reads ``()``, with that condition in ``unreported_matches``.
+  > any address), and ``src_cidr`` and ``dst_cidr``, the released texts (``"any"``, one prefix, or several
+  > joined by commas). A driver fills both. ``None`` in a text reads as any address, as announced, so a side
+  > that holds prefixes never has it. Read the addresses with ``testoperations.pairs.l3_rule_src_cidrs`` and
+  > ``l3_rule_dst_cidrs``; a rule built for a write member fills both forms. The order of the prefixes has no
+  > meaning: two sides are equal where they hold the same prefixes, compared by value. A family that holds one
+  > address per side refuses several per value. A side that names something other than an address (a domain
+  > name) reads ``()``, with that condition in ``unreported_matches``.
   >
   > Deprecated: *src_cidr* and *dst_cidr*; use *src_cidrs* and *dst_cidrs*, which default to ``()`` at
   > removal. Removal not before the first release 6 months after the release that deprecates it.
 
-  *One announcement is withdrawn.* 0.13.0 announced that the two fields become `str | None`, "with ``None``
-  meaning unconstrained" (`models/sdwan_appliance.py:110-113`; `DEPRECATIONS.md`, the row `L3Rule.src_cidr`,
-  `dst_cidr`). That paragraph goes, since the fields themselves go. `None` now says that the text form is not
-  filled. A rule with neither form filled still reads as any address, so a caller who already adopted the
-  announced form is not broken.
+  *One announcement ends.* 0.13.0 announced that the two fields become `str | None`, "with ``None`` meaning
+  unconstrained" (`models/sdwan_appliance.py:110-113`; `DEPRECATIONS.md`, the row `L3Rule.src_cidr`,
+  `dst_cidr`). The fields now go instead of narrowing, so that paragraph is replaced. `None` keeps the
+  announced meaning until then.
 
-  *A request.* Where the tuple is filled it counts, whatever the text says, as for the ports. A caller with
-  several prefixes sets the text to `None`: a driver that reads only the text then fails, and does not write
-  a rule for any address.
+  *Why the text is filled.* A consumer or a driver that knows only the text must never take a rule for two
+  networks for a rule for any address. With `None` it would: an allow rule for two networks would be written as
+  an allow for everything. A comma list is no single prefix, so such a reader meets a value it has to handle or
+  reject. The released port texts hold comma lists in the same way.
+
+  *A request.* Where the tuple is filled it counts, whatever the text says, as for the ports.
 
   *The readers*, in `testoperations.pairs`:
 
@@ -643,7 +707,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
       return _cidrs_of(rule.dst_cidrs, rule.dst_cidr)
   ```
 
-  The comma split covers a released driver that passed the text of its device through.
+  The comma split reads the text of a driver or a caller that does not fill the tuple yet.
   Both readers join `__all__`, and the test that lists the public readers.
 
   *`find_matching_deny`* keeps its signature. It compares the addresses like this:
@@ -684,11 +748,12 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   with no statement of which one counts.
 - **Placement**: promote.
 - **Affected**: `L3Firewall` (inbound, outbound and VPN rules), `build_deny_rule` (fills both forms),
-  `find_matching_deny`. *What 0.13.0 users notice*: `rule.src_cidr` can be `None`, only on a rule with several
-  addresses. *Migration lines*: for tests, "read `testoperations.pairs.l3_rule_src_cidrs(rule)` in place of
-  `rule.src_cidr`"; for driver authors, "fill `src_cidrs` and `dst_cidrs`; refuse several per value where the
-  device holds one". `DEPRECATIONS.md`: the row on the two fields is replaced by one that names the new
-  fields, with a new period.
+  `find_matching_deny`. *What 0.13.0 users notice*: `rule.src_cidr` can be a comma list, only on a rule with
+  several addresses, where the read raised or passed the device's text through. *Migration lines*: for tests,
+  "read `testoperations.pairs.l3_rule_src_cidrs(rule)` in place of `rule.src_cidr`"; for driver authors, "fill
+  `src_cidrs` and `dst_cidrs`; refuse several per value where the device holds one". `DEPRECATIONS.md`: the
+  two fields leave the row they share with `UplinkStatus` and `NetworkAttachment`, which stays for those, and
+  get a row of their own that names the new fields, with a new period.
 - **Neutrality evidence**:
 
   | Family | Addresses per side | Source |
@@ -715,23 +780,31 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   ```python
   @dataclass(frozen=True)
   class DscpMatch:
-      """Traffic that carries one DSCP value, 0 to 63, on arrival."""
+      """Traffic that arrives with one of these DSCP values, each 0 to 63; at least one."""
 
-      dscp: int
+      dscp: frozenset[int]
 
 
   TrafficMatch = ApplicationMatch | CategoryMatch | HostMatch | PortMatch | IpRangeMatch | DscpMatch
   """What an L7 or shaping rule selects: one of the six match kinds."""
   ```
 
-  A value outside 0 to 63 is a `ValueError`. The released pair *match_type* / *value* has no spelling for this
+  It is a plain frozen dataclass: the range stands in its docstring, and the record checks nothing itself. The
+  write member raises the `ValueError` for an empty set or a value outside 0 to 63, before anything is sent.
+
+  It holds a set because four families match several values in one class. With one value per record, such a
+  class could be neither stated nor written, and widening a released record later would need a deprecation. A
+  family that matches one value per rule refuses several per value.
+
+  The released pair *match_type* / *value* has no spelling for this
   kind: both are `None`. `L7MatchType` gets no member, since it goes at the end of its period. A family that
-  cannot classify on DSCP refuses the kind per value, in `L7Firewall` as in `TrafficShaping`.
+  cannot classify on DSCP refuses the kind per value. No page read shows an L7 firewall rule on DSCP, so every
+  `L7Firewall` driver refuses it until one does.
 
   Added to `ShapingRule`:
 
-  > ``DscpMatch`` states a rule whose only condition is one DSCP value. A rule that matches several values, or
-  > one address family only, names the condition in ``unreported_matches``. On a read, *match* and the released
+  > ``DscpMatch`` states a rule whose only condition is the DSCP value. A rule that also matches one address
+  > family only names that condition in ``unreported_matches``. On a read, *match* and the released
   > pair are all ``None`` where the rule's only conditions are in ``unreported_matches``. In a write, a rule
   > with no match and no such word is a caller error (``ValueError``).
 
@@ -751,21 +824,21 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 - **Placement**: promote.
 - **Affected**: `TrafficMatch` and the two readers are new in 0.14.0, so nothing released changes. After the
   release a new kind would break every caller that handles each kind, so it belongs before it. *Migration line
-  for driver authors*: "map a class on one DSCP value to `DscpMatch`, or refuse the kind per value."
+  for driver authors*: "map a class on DSCP values to `DscpMatch`, or refuse the kind per value."
 - **Neutrality evidence**:
 
   | Family | A class on DSCP | Source |
   | --- | --- | --- |
   | Comware | `dscp dscp-value&<1-8>` | QoS Command Reference, `if-match` |
   | VRP | `if-match [ ipv6 ] dscp dscp-value &<1-8>` | Command Reference, 22.1.18 |
-  | IOS XE | `match ip dscp` | QoS Command Reference |
+  | IOS XE | `match ip dscp`: "Identifies one or more DSCP, AF, and CS value as a match criterion" | QoS Command Reference |
   | OneOS6 | `match ip dscp <value1> [<value2>]…[<value8>]`, both address families | OneOS6 Data Book, 10.1.2.1.5 |
   | VeloCloud | `dscp` in the match object | API |
   | Prisma SD-WAN | `dscp` in the policy rule | API |
-  | FortiGate | `set tos`, `set tos-mask`: one DSCP value only where the mask covers the six DSCP bits | FortiOS 7.2 CLI Reference, `config firewall shaping-policy` |
+  | FortiGate | `set tos`, `set tos-mask`: "zero bit positions are ignored", so a mask gives a set of values | FortiOS 7.2 CLI Reference, `config firewall shaping-policy` |
   | Junos, SR OS, RouterOS, FortiOS router, Meraki MX, Catalyst SD-WAN | Not established | to look up, else refused per value |
 
-  Seven of the thirteen shaping families hold it by page.
+  Seven of the thirteen shaping families hold it by page; Comware, VRP, OneOS6 and IOS XE take several values.
 
 ### P9 — model `ShapingRule`: the scope of a limit
 
@@ -807,7 +880,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   `limit_scope`; refuse the scope the device does not hold". The refusal comes at once, without a period: the
   released text already said "caps the class", and the device does not do that.
 
-  The `GAPS.md` entry of 2026-12-04 loses its part on the `ShapingRule` limit.
+  The `GAPS.md` entry of 2026-12-04 loses its part on the `ShapingRule` limit. A rule that holds a limit of
+  each scope gets an entry of its own.
 - **Neutrality evidence**:
 
   | Family | Scope | Source |
@@ -844,7 +918,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
 ### P11 — capability protocol `FirewallZones`: `accept` means every protocol
 
-- **Item**: P11, capability protocol `FirewallZones` (`set_forwarding`, `list_forwarding`), model `ZonePolicy`.
+- **Item**: P11, capability protocol `FirewallZones` (`set_forwarding`, `list_forwarding`), model
+  `ZonePolicy`; the value `ACCEPT` in `add_zone` and `set_zone_defaults`.
 - **Need**: "*action* is one of ``"accept"``, ``"drop"``, ``"reject"``." (`firewall_zones.py:216`). The text
   does not say for which protocols. *Wrong result today*: a test accepts traffic between two zones and sends a
   tunnel through. On most families GRE and ESP pass. On one the driver accepts TCP, UDP and ICMP only, and the
@@ -853,8 +928,16 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
   > ``ACCEPT`` lets the traffic from *src_zone* to *dst_zone* pass whatever its protocol, never a selection of
   > protocols. A family that cannot accept every protocol refuses ``ACCEPT`` per value (``NotSupportedError``),
-  > naming the protocols it can accept, before anything is sent. The driver's docstring states whether the
-  > replies to accepted traffic pass without a policy for the opposite direction.
+  > naming the protocols it can accept, before anything is sent. It promises the traffic from *src_zone* to
+  > *dst_zone* only. Replies are promised only where the pair from *dst_zone* to *src_zone* accepts too.
+
+  A test that needs replies writes both pairs, and that works on every family. Some families let replies pass
+  without the second pair; a test must not rely on it.
+
+  `add_zone` and `set_zone_defaults` take the same value and get:
+
+  > ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that cannot accept every
+  > protocol there refuses it per value.
 
   `list_forwarding` gets:
 
@@ -878,9 +961,9 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 - **Affected**: released members. *What 0.13.0 users notice*: on the family with three protocols, `accept`
   passes more traffic than before, and a pair written earlier has to be removed once and written again. Other
   families do not change. *Migration lines*: for tests, "`accept` between two zones passes every protocol; to
-  test a selection, use the rule members"; for driver authors, "write a form that accepts every protocol, or
-  refuse `ACCEPT` per value". The change comes at once: one value cannot mean both, and the old meaning was
-  never stated.
+  test a selection, use the rule members; for replies, accept the opposite pair too"; for driver authors,
+  "write a form that accepts every protocol, or refuse `ACCEPT` per value". The change comes at once: one
+  value cannot mean both, and the old meaning was never stated.
 - **Neutrality evidence**: eight of the thirteen reference drivers write a zone pair.
 
   | Family | `accept` between two zones | Source |
@@ -966,6 +1049,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 - **Several addresses in `SwitchAclRule` and `FlowMatch`.** No case was found that makes a read raise there.
 - **A limit per direction on a shaping rule.** Two families hold one. The field can come later; until then the
   read raises where the two differ, or the driver names the second one.
+- **A required *uplink* on the inbound NAT records.** Their released default `"any"` is refused where every
+  entry names an uplink (P6). When `"any"` becomes `None`, *uplink* can become required, as in P5.
 - **The ports in `find_matching_deny`.** A separate `fix:` PR before 0.14.0.
 - **Extra policies on a zone pair.** `list_forwarding` raises and names the pair.
 - **A key for `L3Rule`.** It has none and stays "keyed by the entry itself" ("Matched by key"), its two-form
@@ -982,9 +1067,13 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   one family (P11), a probe of a name that does not resolve (P12). They go in the changelog under *Changed*,
   each with its consumer action.
 - **`GAPS.md`**: the entry of 2026-12-04 loses its part on the `ShapingRule` limit (P9). The entry of
-  2026-12-05 on two source-NAT modes stays (P5).
-- **`DEPRECATIONS.md`**: one row is replaced (P7). No other row changes.
-- **Reference drivers** follow every item before the `feat:` PR merges.
+  2026-12-05 on two source-NAT modes stays (P5). Three entries are added for cases that still make a whole list
+  unreadable: a 1:1 rule that allows a protocol outside `RuleProtocol` (P3), a port mapping of another protocol
+  (P3), and a shaping rule with a limit of each scope (P9).
+- **`DEPRECATIONS.md`**: one row is split, and its `L3Rule` part is replaced (P7). No other row changes.
+- **Reference drivers** follow every item before the `feat:` PR merges, in the shape of
+  `docs/archetypes/README.md`: each changed write checks the device's immediate response, raises on a
+  rejection, requires the acknowledgement the device publishes, and reads nothing back.
 
 ## Decisions reopened
 
@@ -994,7 +1083,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 | On the two one-table families the driver "removes its own marked rules only" | driver rules P6, evidence | P1 | The list now holds every rule of the interface, and a list write replaces what its read reports |
 | "each one added there leaves the tuple" | driver rules P4, *Mechanism* | P3 | An old consumer would take a narrow rule for a full one |
 | One outbound rule per uplink, and always a named one | `docs/proposals/2026-12-04-managed-router-scope.md`, P1, and its delta | P5 | A device holds several, and one that names no uplink; all of them are now listed |
-| `None` means unconstrained in `L3Rule.src_cidr` and `dst_cidr` (announced) | `DEPRECATIONS.md`, the 0.13.0 row | P7 | The fields go, in favour of the tuples |
+| `L3Rule.src_cidr` and `dst_cidr` narrow to `str \| None` (announced) | `DEPRECATIONS.md`, the 0.13.0 row | P7 | The fields go, in favour of the tuples; `None` keeps its announced meaning until then |
 | `False` also covers a name that does not resolve | `NetworkProbe`, released | P12 | A test of a blocked path passes on a typing error |
 | Vendor rule kinds outside the contract stay unchanged | `SiteToSiteVpn.set_vpn_exclusions` | P4 | The read reports them, so the list write covers them |
 
@@ -1018,12 +1107,13 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
    value what it lacks. A value other than the default is held by 2 of 8 for `beyond_binding`, by 2 of 13 for
    `LimitScope.CLIENT`, by 7 of 13 for `DscpMatch`, by 3 of 5 for several addresses, and by 4 of 9 for an
    exemption, by page. A rule for every uplink is shown by page on one family only.
-8. **Every write verifiable.** Each write named here has its paired read. P1, P5, P6 and P10 refuse what
+8. **Every write verifiable.** Each write named here has its paired read. P1, P4, P5, P6 and P10 refuse what
    would not read back. The failure outcome of each list write stays as stated today.
-9. **Precise types.** Two flags, one enum with two closed values, one record for DSCP. The tuples hold open
-   values of one kind.
+9. **Precise types.** Two flags, one enum with two closed values, one record for DSCP with a set of numbers.
+   The tuples hold open values of one kind.
 10. **Proportionality.** Eight fields, one enum, one record. No runtime code in `testprotocols`.
-11. **Method grain.** No member gets a second concern. The window of a list replace is the same as before.
+11. **Method grain.** No member gets a second concern. The window of a list replace is the same as
+    before; the steps of an exemption held in several lists are stated (P5).
 12. **Unambiguous members.** `beyond_binding` and *unreported_matches* are apart because one says "wider" and
     the other "narrower". `"any"`, a limit, an empty list, `accept` and `False` each get one meaning.
 
@@ -1047,6 +1137,256 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 | 6 | P5: a destination on an outbound rule | a field, *destination_cidrs*, in the key | keep; without it the usual exemption cannot be written, and a later field would change the key |
 | 7 | P7: a domain name as destination | `()` and a word in *unreported_matches* | keep; it follows driver rules P4, item 2 |
 | 8 | P8: a shaping rule with several conditions, each of which `TrafficMatch` could state | not decided; only DSCP is settled | *match* `None` and every condition a word, so that no driver picks |
-| 9 | P11: do the replies to accepted traffic pass without a policy for the opposite direction? | each driver states it | keep for 0.14.0; one meaning later, once more families are checked |
-| 10 | P11: does `ACCEPT` as a zone's own default (`set_zone_defaults`, `add_zone`) also mean every protocol? | not stated | yes, with the same sentence |
-| 11 | P12: the same sentence for `tcp_can_connect` and `udp_can_reach` | included | keep; the wrong answer is the same |
+| 9 | P12: the same sentence for `tcp_can_connect` and `udp_can_reach` | included | keep; the wrong answer is the same |
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P2) | Written into both lists and reported once where the shared rules have the same order; otherwise reported per list, with the address family named. No refusal is needed: one request always gives two lists that agree. "Any order is accepted" is limited to rules of different families. | P2 |
+| C2 (P4) | The LAN interfaces a write binds to are stated, and are no condition. Only an exclusion that leaves one of them out has words. | P4 |
+| C3 (P4) | Both families are in the table. The router family by page; the appliance family's conditions by reference driver, its order as a device check. One router family moves to the policy-route row: its driver binds no exclusion to an interface. | P4 Neutrality evidence |
+| C4 (P4) | One meaning. A family without list order refuses two overlapping exclusions with different exits; held ones name each other. | P4 |
+| C5 (P5) | The place is fixed: behind the mappings, ahead of a zone's masquerade. Any other place is readable in *unreported_matches*. An exemption a mapping would defeat is refused, naming it. | P5; P3 |
+| C6 (P5) | One commit where the family has one, else a `lossy:` line with its source. | P5 |
+| C7 (P7) | The text holds the prefixes joined by commas. `None` keeps the announced meaning, any address. The sentence "is not broken" is gone. | P7; "Decisions reopened" |
+| C8 (P8) | A plain frozen dataclass; the write member raises. | P8 |
+| C9 (P11) | Both parts. Replies are promised only where the opposite pair accepts too. `add_zone` and `set_zone_defaults` get the sentence on every protocol. Two open points are closed by this. | P11 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Both switch families are in the table. | P1 Neutrality evidence |
+| N2 | A sentence points to `get_bound_list`. | P1 |
+| N3 | The field comment is limited to a translating rule. | P5 |
+| N4 | Split into one device rule for each uplink. The lists of P6 have no order. | P5; P6 |
+| N5 | Recorded for the release that narrows `"any"`. | Out of scope |
+| N6 | Three `GAPS.md` entries. | P3; P9; Release and migration |
+| N7 | `DscpMatch.dscp` is a `frozenset[int]`. `L7Firewall` drivers refuse the kind: no page read shows it. | P8 |
+| N8 | The row is split. With C7, `None` means any address in every record. | P7 |
+| N9 | The driver shape is part of the sentence. | Release and migration |
+
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | One defaulted flag that keeps "wider than the binding" apart from "narrower than its fields"; the write never changes a rule another binding reads; remaining points are notes |
+| P2 | accept with conditions | yes | On a device with one list per address family, a rule that names no address family sits in both lists; neither its write nor its read is stated, so "any order is accepted" does not hold for it |
+| P3 | accept | yes | The words carry their values, the keys include them, and a later field no longer empties the tuple silently |
+| P4 | accept with conditions | yes | On the six router families the LAN interface is always a word, so a written exclusion does not read back under its key; two of the twelve families are missing from the evidence; an unordered family is left to a docstring |
+| P5 | accept with conditions | yes | Evaluation order is promised, but where this list's rules stand relative to zone-masquerade and 1:1 rules in one device table is not stated; the exemption written as deny lines leaves an unstated window |
+| P6 | accept | yes | "any" is read only from the device's own entry; the Meraki MX page was checked |
+| P7 | accept with conditions | yes | A text `None` already reads "any address" (rule C3 and the 0.13.0 announcement); P7 gives it a second meaning, "several prefixes" |
+| P8 | accept with conditions | yes | Who raises the 0–63 `ValueError` is not said; rule C5 rules out a `__post_init__` |
+| P9 | accept | yes | The default restates the released meaning, and a family that cannot hold it refuses it |
+| P10 | accept | yes | Refuses what would not read back |
+| P11 | accept with conditions | yes | Whether replies pass is left to each driver's docstring, and `DefaultAction.ACCEPT` in the zone defaults stays undefined while the record gives it a meaning |
+| P12 | accept | yes | One error where `False` had two meanings; the `testoperations` callers already let it through |
+
+### 0. Neutrality
+Met. Product names appear only in the Neutrality evidence tables, and in the device checks that sit under them. Addresses are documentation ranges (RFC 5737, RFC 3849) inside examples. No organisation, site, host, person or ticket identifier appears. The use case is `filter-and-nat-rules`. The PR adds one file, `docs/proposals/2026-12-25-filter-and-nat-rules.md`, which matches `proposal:`.
+
+### 1. Recorded decisions
+"Decisions reopened" names seven decisions, each with a reason, and I found no silent reopening:
+
+- the mark (driver rules P4 item 5; P6 evidence);
+- "each one added there leaves the tuple";
+- one outbound rule per named uplink (managed-router scope P1);
+- the announced `None` in `L3Rule.src_cidr`/`dst_cidr`;
+- `False` for an unresolved name;
+- vendor exclusion kinds left unchanged.
+
+The proposal depends on the `feat:` PR of `docs/proposals/2026-12-24-driver-rules.md`. That PR has not landed: `public-main` holds no `unreported_matches` yet. The proposal says so and quotes `main` before it. That is acceptable for a proposal.
+
+Two claims were checked against the record:
+
+- `AccessLists` and `VpnExclusion` are both under *Unreleased* in `CHANGELOG.md`, so "new in 0.14.0" holds for P1, P2 and P4.
+- The P7 withdrawal is argued. However, the claim that "a caller who already adopted the announced form is not broken" holds for writes only (question 12, C7).
+
+### 2. Vendor and tool neutrality
+I used each domain's recorded family list:
+
+- the managed-router eight (P1, P2, P5, P10, P11, P12);
+- the SD-WAN appliance five (P4, P5, P7, P8, P9);
+- for P11, the CPE gateway's OpenWrt (the one gateway family that writes a zone pair).
+
+The items' tables cover those lists, except in two places:
+
+- **P4.** `set_vpn_exclusions` is implemented by 12 reference families: 7 routers and 5 appliances. The table names 10. RouterOS (router) and Catalyst SD-WAN are missing. P4 makes two promises that depend on each family: evaluation order, and which conditions the match does not state. Either family's answer could change what P4 must say (C3).
+- **P1.** The evidence covers routers only. `SwitchAclRule` is shared with the switch archetypes, and the driver-rules evidence records FortiSwitch 400 and Omada SG3452P as holding entries that name their ports. When those families adopt `AccessLists`, that is the one-table form P1 describes. Their answer would apply P1 to them. It would not change P1, so this is a note (N1).
+
+One factual crux was checked: the Meraki MX 1:1 NAT `uplink` field (P6). The Dashboard API v1 page "Update Network Appliance Firewall One To One Nat Rules" gives `uplink` as "The physical WAN interface on which the traffic will arrive, formatted as 'internetN'". The field is optional, since the rule item requires only `lanIp`, and the page does not say what a missing value does. That matches P6's table. Raising on the read, and refusing `"any"` until the device check is answered, follows from it.
+
+### 3. Placement ladder walked
+- Every item changes a promise of an existing protocol (rung 5, `extend`), adds a defaulted field (rung 3), or both.
+- No new member and no new capability.
+- A driver-only answer fails for the reasons each item states: the caller must know which rules to send back (P1), which form counts (P7), or which scope a number has (P9).
+- P7 is a retype of a released field: `deprecate`, with a typed twin, readers in `testoperations.pairs`, and the `find_matching_deny` and `build_deny_rule` callers named. I searched `testoperations` for other readers of `src_cidr`/`dst_cidr` and found only those in `segmentation.py`.
+- P8 widens an unreleased union, which is correct before release.
+- P9 is labelled `defaulted field` and also changes released behaviour at once on one family. That is argued under "Change at once".
+
+Met.
+
+### 4. Correct home
+Records and docstrings sit in `testprotocols`. The two readers and `find_matching_deny` sit in `testoperations` (C6 of the precise-types design). Met.
+
+### 5. Overlap with capability protocols
+- P1 sends rules between two interfaces to `FirewallZones`.
+- P5 sends zone masquerade to `FirewallZones` and 1:1/1:many/port-forward rules to their own lists. No second read is added.
+- The overlap that remains is *position* in one device table, not ownership (question 12, C5).
+
+### 6. Overlap with operations
+`find_matching_deny` and the pair readers are extended, not repeated. The comparison by value in `_covers` replaces today's text equality (`segmentation.py:305-306`). The ports fault is rightly left to a separate `fix:`. Met.
+
+### 7. One consumer, and why now
+This proposal is maintainer-originated, and most of its text is unreleased until 0.14.0. The substitute I accepted is neutrality evidence across the recorded family lists.
+
+**Corpus impact** (reference corpus, commit 82152e3):
+
+| Item | Member | Families in the corpus |
+| --- | --- | --- |
+| P1, P2 | `AccessLists` | the 8 router families; no other corpus archetype reaches it |
+| P5 | `NatRules.set_outbound_rules` | 9: 7 routers and 2 appliances |
+| P6 | the port-forward and 1:1 lists | 12 |
+| P4, P10 | `SiteToSiteVpn` | 12 |
+| P7 | `L3Firewall` | the 5 appliances |
+| P8, P9 | `TrafficShaping` | 13 |
+| P11 | `FirewallZones.set_forwarding` | 8: 7 routers and OpenWrt |
+| P12 | `NetworkProbe` | 8 |
+
+Each item's counts match the proposal's.
+
+Every new value is optional by per-value refusal, and the default is what every family can report. So no item needs the core threshold. A family that lacks a value refuses it. "Release and migration" already binds every reference driver before the `feat:` PR merges (N9).
+
+### 8. Every write verifiable
+Members judged, each against its paired read:
+
+- `set_acl` → `get_acl` (P1, P2)
+- `set_vpn_exclusions` → `get_vpn_exclusions(form="current")` (P4)
+- `set_outbound_rules` → `get_outbound_rules` (P5)
+- the three NAT list writes → their reads (P3, P6)
+- `L3Firewall.set_*_rules` → `get_*_rules` (P7)
+- `set_shaping_rules` → `get_shaping_rules` (P8, P9)
+- `set_vpn_config` → `get_vpn_config` (P10)
+- `set_forwarding` → `list_forwarding` (P11)
+- `Firewall.add_port_mapping` → `get_port_mapping` (P3)
+
+The probes (P12) change no state.
+
+Each write promises its acknowledgement and refuses what would not read back. The multi-step failure outcome stays as stated in each member. Three writes do not read back as the item states them:
+
+- **P2:** a rule that names no address family, on a device with one list per family (C1).
+- **P4:** on the router families, an exclusion written with the empty tuple reads back with the interface word (C2).
+- **P5:** a device rule read as one entry per named uplink, when a request moves only some of those entries in the order. This is not stated (N4).
+
+### 9. Precise types
+| Item | Type | Finding |
+| --- | --- | --- |
+| P1 | `beyond_binding: bool` | precise |
+| P3, P4 | `unreported_matches: tuple[str, ...]` | open vocabulary (the device's own words): `str` is right |
+| P5 | `uplink: str \| None` | `None` has one stated meaning |
+| P5 | `destination_cidrs: tuple[str, ...]` | follows `source_cidrs` |
+| P5 | `leaves_untranslated: bool` | precise |
+| P7 | `src_cidrs`/`dst_cidrs: tuple[str, ...] \| None` | typed twin by C3 |
+| P8 | `DscpMatch.dscp: int` | precise |
+| P9 | `LimitScope` | a closed `StrEnum` of two values, no `OTHER` |
+
+No `Any`, `object` or `dict`. Met.
+
+### 10. Proportionality
+Each change adds a static check: a driver must fill a scope, a flag, a tuple or a match kind that a type checker sees. No enum enumerates an open vocabulary. P7's readers put the transition in `testoperations` (C6).
+
+P8 states "a value outside 0 to 63 is a `ValueError`" without saying who raises it. Read as a check in the record, that would be a `__post_init__`, which C1 and C5 forbid (C8). Every other change is proportionate as proposed. N7 suggests a tuple of values for `DscpMatch` before it is released.
+
+### 11. Method grain
+- **P1.** `set_acl` never changes a `beyond_binding` rule. It refuses, per value, a write that would place a deny-all ahead of a rule between interfaces where allows follow, and that refusal is stated. So the write does not disturb `FirewallZones`' concern. No finding.
+- **P5, exemption on deny-line families.** On a family that expresses the exemption as a `deny` line in the list of every later rule (IOS XE, Comware, VRP), the write takes one line per later rule's list. Between those steps, traffic the exemption names is untranslated by some rules and still translated by others. The paired read cannot show that state. Where a family's mechanism avoids the window (one commit), the driver uses it; elsewhere the item needs a `lossy:` line with its source (C6).
+- **P11.** On IOS XE, `set_forwarding` now writes a class for the inspected protocols and a pass class for the rest. Both belong to one zone pair's policy, which no other member writes. One concern. No finding.
+
+No member gains a second concern, and no call order is prescribed.
+
+### 12. Unambiguous members
+(a) Values that can stand for "nothing":
+
+- `beyond_binding=False` names two situations: a rule of this binding, and a rule of a list several bindings share. P1 states both, and `get_bound_list` shows the sharing. Note only (N2).
+- `unreported_matches=()` has one meaning: the fields are the whole match.
+- `OutboundNatRule.translated_address=None` reads "uplink's own address", and also "no meaning" under `leaves_untranslated=True`. The flag is the tag for the second situation, and a request that gives both is refused. Note (N3).
+- **`L3Rule.src_cidr=None` already reads as the released default "any"** under C3 ("a producer may pass `None`, which reads as that default"), and as "unconstrained" under the 0.13.0 announcement (`DEPRECATIONS.md`, row `L3Rule.src_cidr`). P7 makes a driver write `None` for "several prefixes".
+  - A consumer that adopted the announcement reads a multi-prefix rule as any address.
+  - A driver not yet updated that follows C3 writes a caller's multi-prefix allow rule as an allow for any address.
+
+  The proposal's reasoning ("a driver that reads only the text then fails") assumes behaviour that C3 contradicts (C7).
+- `LimitScope.CLASS` without a limit: one meaning, because the limit's `None` says there is none.
+
+(b) Driver-filled enums: `LimitScope` is set by which device field holds the limit, not by a device word. Its lack of a cannot-tell member is argued, and holds.
+
+(c) Defaults:
+
+- `limit_scope=CLASS` restates the released "caps the class", and a client-only family refuses it. It is not a silent choice. No finding.
+- `OutboundNatRule.uplink` stays required. Good.
+- The released `PortForwardRule.uplink="any"` default becomes a refusal on the families that always name an uplink. That is a released default the item does not change. Note, rung 5 (N5).
+
+(d) Keys:
+
+- The new keys include `unreported_matches`, compared as sets. P5 includes the destinations and `None` as its own uplink value. Full.
+- **P4 router families.** The interface the policy is bound to is always a word, so every exclusion on the six router families carries a non-empty tuple. A `FlowMatch` or `VpnExclusion` written "with the empty tuple" then reads back under another key (C2).
+
+(e) Two forms:
+
+- **P4, order.** Some families evaluate exclusions in list order. P4 lets a family that does not "say so in its docstring". The same list then means "first match decides" on one family and nothing on another. That is one member stretched over two forms with the difference left to a docstring (C4).
+- **P11, replies.** Whether replies to accepted traffic pass without the opposite pair is left to each driver's docstring (open point 9). On IOS XE it differs by protocol even within one pair: inspected flows let replies through, pass-class traffic needs a policy in each direction. A test that sends a tunnel and expects replies passes on one family and fails on another (C9).
+- **P11, zone defaults.** `ZonePolicy` is to say that `DefaultAction.ACCEPT` covers every protocol. `set_zone_defaults` and `add_zone` take the same value with no statement (open point 10, "not stated"). The PR body says the text follows each open point's recommendation, but here the text does not (C9).
+
+(f) Omission:
+
+- P1 lists every `beyond_binding` rule in every request and refuses an omission per value.
+- P4 and P5 replace the whole list, and the omission of a held rule removes it, which is stated.
+
+No finding.
+
+(g) Partial reads:
+
+- `unreported_matches` now reaches `VpnExclusion` and `PortMapping`.
+- `NatInboundAllow` and `PortMappingProtocol` still raise over an unlisted protocol, which the item states (N6).
+
+(h) One device list:
+
+- P1 states where the binding's rules stand relative to `FirewallZones`' rules in a one-table family, and refuses where that cannot be kept.
+- **P5 has no such statement.** It promises evaluation order and an exemption that "works only ahead of the rule it exempts from". On a family whose outbound rules, zone masquerade rules and 1:1 source rules sit in one table (RouterOS), a zone's masquerade rule held ahead of an exemption decides first. Nothing reads where this list's rules stand relative to those other members' rules (C5).
+- **P2.** The one-list-per-family case is the same question within one member (C1).
+
+### Conditions
+- C1 (P2): On a device that holds one list per address family, state how `set_acl` writes and `get_acl` reports a rule that names no address family, for example a protocol or port match with no prefix. That rule sits in both lists, so its place relative to the IPv4 rules and to the IPv6 rules both decide packets. Two options:
+  - written into both lists and reported once, where its two places agree;
+  - refused per value where a request puts it at places the two lists cannot both hold.
+
+  Restrict "any order is accepted" to rules that name one address family.
+- C2 (P4): On the router families, a policy bound to an interface is the device's form for an exclusion, so the binding a write produces is not a condition. Define "the LAN interface it applies to" as a word in `unreported_matches` only where the exclusion applies to less than the write would. State what the write binds to, so an exclusion written with the empty tuple reads back with the empty tuple. Otherwise no exclusion written through the contract reads back on IOS XE, Comware, VRP, Junos, OneOS6 or FortiOS (router).
+- C3 (P4): Add RouterOS (router) and Catalyst SD-WAN to the evidence, with the conditions their exclusions hold beyond `FlowMatch` and whether they evaluate in list order. Each answer needs a cited page, or a device check named as one.
+- C4 (P4): Replace "A family that gives its exclusions no order says so in its docstring" with one meaning, for example: a family that does not evaluate in list order refuses per value a request in which two exclusions with different exits overlap in their match, naming them. Then the order of a list that reads back always decides as stated.
+- C5 (P5): State where this list's rules stand relative to the rules of other members that share one device table: the zone masquerade rules `FirewallZones` reads, and the 1:1 and 1:many source rules. That position must be readable, not left to the driver. Where a rule of another member stands ahead of a `leaves_untranslated=True` rule and would translate the traffic the rule exempts, the write is refused per value, naming that rule, as P1 does for rules between two interfaces.
+- C6 (P5): For a family that writes an exemption as a `deny` line in the list of every later rule, the write is several device steps, with an intermediate state the read cannot show. State the family's mechanism that avoids it (one commit), or require the driver's `lossy:` line with its source.
+- C7 (P7): Do not give `src_cidr`/`dst_cidr` `None` a second meaning. Under C3 and the 0.13.0 announcement, `None` already reads as any address. Two options:
+  - fill the text with the comma-joined prefixes where a side holds several (the proposed `_cidrs_of` already splits a comma list, and released drivers pass such text through);
+  - another form under which a text-only consumer or a not-yet-updated driver cannot take a multi-prefix side for any address.
+
+  Correct the sentence that a caller who adopted the announced form "is not broken", so it covers reads too.
+- C8 (P8): State that `DscpMatch` is a plain frozen dataclass with the 0–63 range in its docstring (C5), and that the `ValueError` is raised by the write member, before anything is sent. No `__post_init__`.
+- C9 (P11):
+  1. Give the replies one meaning in the contract instead of each driver's docstring. For example: `ACCEPT` promises the traffic from *src_zone* to *dst_zone* only, and replies are promised only where the opposite pair also accepts. A test that needs replies then writes both pairs, and that works on every family.
+  2. Add the "every protocol" sentence to `set_zone_defaults` and `add_zone` for `DefaultAction.ACCEPT`, as open point 10 recommends, so that the value has one meaning wherever the record uses it.
+
+### Notes
+- N1 (P1): The `AccessLists` adoption evidence of driver rules P6 records FortiSwitch 400 and Omada SG3452P as holding entries that name their ports: the one-table form. Name them in P1's evidence, so the `feat:` PR's switch work knows that `beyond_binding` reaches them.
+- N2 (P1): `beyond_binding=False` also covers a rule of a list several bindings share, which filters other bindings too. The name reads as the opposite. The docstring defines it, so nothing is wrong. A sentence pointing to `get_bound_list` for sharing would help.
+- N3 (P5): In the `OutboundNatRule` field comment, say that `translated_address=None` means the uplink's own address only where `leaves_untranslated` is `False`.
+- N4 (P5, P6): A device rule on several named uplinks reads as one entry per uplink. Say what a request does that keeps all of them but moves only some in the order: refused per value, or split.
+- N5 (P6): The released `"any"` default of `PortForwardRule.uplink` and `OneToOneNatRule.uplink` now meets a refusal on the families that always name an uplink. When the announced narrowing to `None` lands, consider making *uplink* required, so that no caller asks for every uplink by leaving it out, as P5 does for `OutboundNatRule` (rung 5).
+- N6 (P3, P9): Three cases still make a whole list unreadable:
+  - a 1:1 rule whose `NatInboundAllow` names a protocol outside `RuleProtocol`;
+  - a port mapping of another protocol;
+  - a FortiGate shaping rule with both a class and a per-IP limit.
+
+  The item states each case. These are the same class of gap the proposal sets out to close, so each could get a `GAPS.md` pointer.
+- N7 (P8): Comware, VRP and OneOS6 match up to eight DSCP values in one class, and IOS XE several. `DscpMatch(dscp: int)` sends them all to `unreported_matches`. A `frozenset[int]` before release would avoid a retype of a released union member later. The L7 side has no evidence: say that every `L7Firewall` family refuses the kind, or cite one that holds it.
+- N8 (P7): The `DEPRECATIONS.md` row for `L3Rule.src_cidr`/`dst_cidr` also carries `UplinkStatus` and `NetworkAttachment` fields. "The row … is replaced" should split it, not drop those. `SwitchAclRule` and `FlowMatch` keep "`None` any address" in their own row, so the same field name will mean two things across records until they follow.
+- N9 (all): The reference-driver binding in "Release and migration" should also carry the driver shape: each changed write checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads nothing back (`docs/archetypes/README.md`, "The reference corpus").
