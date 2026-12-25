@@ -283,7 +283,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Fifteen named rules every driver of a capability follows, beside the properties
+Seventeen named rules every driver of a capability follows, beside the properties
 above ("Write outcome", "Acknowledged calls"): "Per-value refusal", "Caller
 error", "Shared-object scope" and "Asynchronous read", the harmonisation
 proposal's rules i to iv; "Read and write reach", "Unrecognised word" and
@@ -292,7 +292,10 @@ of 2026-12-06 that "Unrecognised word" names); and "Reads back", "Matched by
 key", "Ambiguous object", "Nothing picked" and "Named statistic" (the
 maintainer's decisions of 2026-12-07); and "Undo", "Secrets" and "No side
 effects" (the maintainer's decision of 2026-12-11, whose scope "Whom the
-rule binds" states). The five of 2026-12-07 bind the members added or
+rule binds" states); and "Own state" and "Kinds of state" (the own-state
+proposal, `docs/proposals/2026-12-18-own-state-per-object.md`, which also
+amends "No side effects", "Read and write reach", "Ambiguous object" and
+"Undo"). The five of 2026-12-07 bind the members added or
 changed from the release that adds the rules on; in a released member a miss
 is a note, and correcting it is a rung-5 change of the placement ladder
 (`docs/proposals/README.md`, question 12). The clauses the release adds on
@@ -483,6 +486,9 @@ Design delta (2026-12-03) (e) measured.
   be reported truthfully, so the read leaves it out, every write leaves it
   alone, and a write that would have to overwrite or remove it is refused
   per value (`NotSupportedError`) before any write, naming the object.
+  An object's own state is never such a parameter where its record has a field for it
+  ("Own state"); where the record has none, because fewer than two reviewed families
+  document the form, this paragraph applies as before.
 
   It follows that writing back what the read returned (`set(get())`)
   sends no write; a replace-style write (`set_x(list)`) replaces and
@@ -509,6 +515,8 @@ Design delta (2026-12-03) (e) measured.
   record does not report binds only the removals P2 to P14 of
   `docs/proposals/2026-12-11-reversible-writes.md` add or change, as P1 of that
   proposal states (the maintainer's decision of 2026-12-11).
+  `SiteToSiteVpn.set_vpn_config(None)` is outside it: a removed entry goes whole
+  (`docs/proposals/2026-12-18-own-state-per-object.md`, Design delta of 2026-12-25, (a)).
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
@@ -560,7 +568,8 @@ Design delta (2026-12-03) (e) measured.
   compared by value: a request holding the same entry twice is refused
   per value, naming it, and nothing is sent.
 - **Ambiguous object.** One object the record cannot state fails a read
-  only where nothing true can be reported for it. Where the record can
+  only where nothing true can be reported for it. An object's own state is not the
+  ambiguous part where its record has a field for it. Where the record can
   say "not known" for the ambiguous
   part (a `None` the docstring permits, an enum's `UNKNOWN`), the object
   is reported with that value: `NatRules.get_uplink_translation` lists an
@@ -638,7 +647,9 @@ Design delta (2026-12-03) (e) measured.
   `set_flow_export(None)`). Where a restore would lose something, in this order: fix the record so
   that the read carries it; if that is not possible, refuse the write before it starts
   (`NatRules.set_uplink_translation`); state the loss on the member only where the device itself
-  imposes it, or where nothing is hidden. A member's way to take its effect away takes away
+  imposes it, or where nothing is hidden. The loss meant is one inside the member's own object:
+  what a family's device does to other objects when this one changes is not stated on the member
+  ("Own state"). A member's way to take its effect away takes away
   everything the write put inside the write's own object to make it work: a policy the write bound
   for the object, a value it set beside the one the record holds. Such a leftover is never a setting
   of its own. A setting something else on the device can depend on is not inside the object: it is a
@@ -656,24 +667,20 @@ Design delta (2026-12-03) (e) measured.
   out of run logs that are shared is the concern of the test execution.
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
-     as a side effect, whether device-wide or not.
+     as a side effect, whether device-wide or not. It binds what the driver sends: what the
+     device itself does to another object when this one changes is that family's behaviour, and
+     is not refused.
   2. A setting that a write depends on is a thing of its own. It has its own read, its own
      write, and its own way to take it away again: a removal member, or writing the found value
      back where the setting only has values and cannot be absent.
-  3. A write whose prerequisite is not met is refused before it starts, naming the setting and
-     the member that writes it. The driver never sets the prerequisite itself.
+  3. A write is sent whatever the state of a setting it depends on. The driver never sets that
+     setting itself. Where the device refuses the write, the call raises a rejection error.
 
   Whether a setting is a thing of its own is decided by one test: can anything else on the
   device depend on it? A setting inside the write's own object that nothing else uses is a
   leftover, taken away by the member's removal or restoring write ("Undo"). A shared or
   device-wide setting (a service switch, a profile active for the whole device, a mark other
-  rules rely on, a list other services read) is a thing of its own. The refusal of sentence 3 is
-  a per-value refusal (`NotSupportedError`), as `AaaClient.add_server` refuses an entry that
-  does not match the login accounting switch. Where the family has no cited form for the
-  setting's own write, the dependent write is refused while the prerequisite is not met, and the
-  setting's member is a `GAPS.md` entry for that family. A write that would send nothing, because
-  the device already holds exactly what it states, is not refused for an unmet prerequisite: the
-  found value of a dependent written back while its prerequisite is off sends no write.
+  rules rely on, a list other services read) is a thing of its own.
 
   A removal the reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`)
   adds or changes (a removal member, or a write of `None` that removes an object) is refused per
@@ -681,6 +688,32 @@ Design delta (2026-12-03) (e) measured.
   report, naming them: the removal could not be undone (and, over an object whose read fails, "A
   device can hold such text all the same"). An object a test created through the contract never
   holds such settings.
+
+- **Own state.** Every object a capability manages has its own state, read and written through
+  its own member, and typed by the states the reviewed families' documents show: a `bool` for two
+  states, an `Enum` for more that exclude each other, two fields for two independent settings,
+  and, for objects that have no record of their own and are listed by identifier, a list of the
+  identifiers held switched off beside the list of all (the rung-3 form). A read reports an
+  object whatever its own state. A member concerns only its own object: its read and its write do
+  not look at, depend on, promise anything about, or change any other object, whatever that
+  object's state (the interface a route leaves by, the service an interface belongs to, the
+  process a neighbour belongs to, a device-wide switch, the list a rule sits in). Whether an
+  object takes effect depends on other settings of the device, which differ per family; the
+  contract states an object's own state and nothing about its effect. A family that cannot hold a
+  state reads the value every object has there and refuses a write of another per value
+  (`NotSupportedError`) before anything is sent. Where a family keeps a statement in its
+  configuration without applying it, an object so held reads as its own state off, and a setting
+  so held inside an object reads as not set: the device itself treats a statement kept and not
+  applied as absent from its active configuration. An entry inside an object that the record
+  holds as a plain value, because fewer than two reviewed families document its switch, is one
+  the record cannot state while it is held switched off: the read raises naming it ("Ambiguous
+  object"), and a write that would change it is refused per value.
+- **Kinds of state.** An administrative state is a setting someone configured: the device holds it
+  until it is changed, and a member writes it. An operational state is what the device finds: it
+  changes by itself, and no member writes it. A field, and an enum, holds one kind. Where a family
+  gives one word for both (a port shown as disabled, with no link state beside it), the
+  operational field reports the operational value that word implies (a port switched off has no
+  link: `DOWN`), and the administrative field is filled from the configuration.
 
 ## What the archetype reviewer asks
 
@@ -830,7 +863,8 @@ verdicts of `docs/proposals/README.md`.
     the reference implementations, with the driver-facing rules
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
     "Ambiguous object", "Nothing picked" and "Named statistic" (with "Undo",
-    "Secrets" and "No side effects" for the writes). A driver
+    "Secrets" and "No side effects" for the writes; "Own state" and "Kinds of state" for the
+    objects' states). A driver
     that fills a field with a figure of another meaning, reports a real
     state for a word it does not recognise, defaults a choice the contract
     made the caller's, picks where the contract leaves nothing to pick, or

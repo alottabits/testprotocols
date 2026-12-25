@@ -91,8 +91,8 @@ def test_protocol_shape(class_name: str, module: str, expected_methods: set[str]
 
 def test_router_excludes_link_admin_methods() -> None:
     """Forced link-down moved off Router to the dedicated WanLinkAdmin
-    capability (host-substrate split — an API-managed appliance cannot
-    admin-down its own uplink; see SPLITS.md)."""
+    capability (host-substrate split; link impairment stays the traffic
+    controller's job; see SPLITS.md)."""
     from testprotocols.router import Router
 
     attrs = protocol_attrs(Router)

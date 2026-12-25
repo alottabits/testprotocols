@@ -45,9 +45,16 @@ class FlowExport(Protocol):
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found export where the family commits atomically, otherwise the steps applied
         before the rejection.
+
+        ``enabled=False`` writes the export held switched off; a family whose export has no such
+        switch refuses it per value.
         """
         ...
 
     def get_flow_export(self) -> FlowExportConfig | None:
-        """Return the configured export; ``None`` when none is configured."""
+        """Return the configured export; ``None`` when none is configured.
+
+        An export held switched off is configured: it reads as its record with ``enabled=False``,
+        never ``None``.
+        """
         ...

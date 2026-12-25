@@ -76,11 +76,7 @@ class OperatorLogin(Protocol):
         same. Where it is not yet established that "nothing configured" is a state of its own on
         the family, ``None`` is refused per value.
 
-        The write does not switch the AAA model on: on a family with the switch it is refused
-        per value while the switch is off, naming ``set_aaa_model_enabled``. On a family with
-        remote-login lines, an order is refused per value while a line does not authenticate by
-        the login order, naming the lines and ``set_remote_login_auth``; the write does not
-        switch the lines.
+        The write does not switch the remote-login lines.
 
         On a family whose login order also needs a login flag on each server it names and a device
         switch for logins through those servers, which nothing but logins uses, the write sets them
@@ -132,9 +128,7 @@ class OperatorLogin(Protocol):
         which reads the same. Where it is not yet established that "nothing configured" is a state
         of its own on the family, ``None`` is refused per value. A family on which command
         authorization follows the login order accepts only the order the held login order implies
-        and refuses another per value. On a family with the AAA model switch the write does not
-        switch it on: it is refused per value while the switch is off, naming
-        ``set_aaa_model_enabled``.
+        and refuses another per value.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.
@@ -158,9 +152,7 @@ class OperatorLogin(Protocol):
 
         The servers account the commands of every privilege level the family accounts
         separately; ``level=None`` writes every such level. ``[]`` means "no accounting" and is
-        the way to take the servers away; it stays valid. On a family with the AAA model switch the
-        write does not switch it on: it is refused per value while the switch is off, naming
-        ``set_aaa_model_enabled``.
+        the way to take the servers away; it stays valid.
 
         On a family whose accounting slot holds three audit flags, switched on and left on, the
         flags belong to the slot's accounting: ``set_accounting([], level=…)``, and a write that
@@ -191,9 +183,9 @@ class OperatorLogin(Protocol):
 
         Refused (``NotSupportedError``) where the family has none, and where the cited pages
         neither show the switch nor establish its absence (``get_aaa_model_enabled``). Switching
-        it off while orders are held is allowed where the family's cited pages show the form and
-        its effect; where they show the form but document switching back as unsupported, or do
-        not state what it does to the held orders, a write of ``False`` is refused per value.
+        it off is allowed whatever orders are held, where the family's cited pages show the form.
+        Where they document switching back on as unsupported, a write of ``False`` is refused per
+        value: switching back is this member's own undo ("Undo"), not another object's state.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found switch where the family commits atomically, otherwise the steps

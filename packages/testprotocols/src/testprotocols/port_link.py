@@ -1,7 +1,9 @@
-"""Port link template — the configured speed, duplex and negotiation of a physical port.
+"""Port link template — the configured speed, duplex and negotiation of a physical port, and its
+administrative state.
 
-In scope: the write and the read of a port's configured link setting. The negotiated result
-is the ``PortStatus`` read; this capability does not repeat it.
+In scope: the write and the read of a port's configured link setting, and the write of the
+port's administrative state (its read is ``PortStatus``). The negotiated result is the
+``PortStatus`` read; this capability does not repeat it.
 """
 
 from __future__ import annotations
@@ -28,6 +30,24 @@ class PortLink(Protocol):
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found link setting of *port* where the family commits atomically, otherwise
         the steps applied before the rejection.
+        """
+        ...
+
+    def set_port_enabled(self, port: str, enabled: bool) -> None:
+        """Switch *port* off (``False``) or on (``True``), and nothing else.
+
+        *port* is a port name as ``PortStatus`` lists it; raises ``KeyError`` for a port
+        ``PortStatus`` does not list. Paired read:
+        ``PortStatus.get_port_status(port).admin_enabled``.
+        Refused per value (``NotSupportedError``, before anything is sent): ``False`` on a family
+        whose port has no such setting; any value on a family whose read gives ``None``; any
+        value for a port whose setting ``RoutedInterfaces`` reads and writes as a listed routed
+        interface's ``enabled``, naming the interface and ``RoutedInterfaces.set_interface``, so
+        the setting keeps one writer.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found administrative state of *port* where the family commits
+        atomically, otherwise the steps applied before the rejection.
         """
         ...
 

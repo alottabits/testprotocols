@@ -32,6 +32,7 @@ def test_p1_outbound_nat_rule() -> None:
         ("uplink", "str", M),
         ("source_cidrs", "tuple[str, ...]", ()),
         ("translated_address", "str | None", None),
+        ("enabled", "bool", True),  # own state per object, P12
     ]
 
 
@@ -317,12 +318,12 @@ def test_p3_ospf_neighbours() -> None:
 def test_p4_bgp_uptime() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    # UM-P8 adds admin_stopped, and addendum P13 admin_stopped_basis, after them
-    assert _fields(BgpPeerStatus)[-4:-2] == [
+    # UM-P8 adds admin_stopped after them
+    assert _fields(BgpPeerStatus)[-3:-1] == [
         ("uptime_seconds", "int | None", None),
         ("uptime_start", "UptimeStart | None", None),
     ]
-    assert _fields(BgpPeerStatus)[-5][0] == "prefixes_received"
+    assert _fields(BgpPeerStatus)[-4][0] == "prefixes_received"
     peer = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.ESTABLISHED)
     assert (peer.uptime_seconds, peer.uptime_start) == (None, None)
     doc = _doc(BgpPeerStatus)
@@ -685,8 +686,7 @@ def test_p8_group_status() -> None:
         "``None`` where the family does not print it",
         "The priority and preemption in use are not read",
         "No member forces a failover",
-        "``set_group`` with the roles changed",
-        "the group's interface set administratively down",
+        "which of them makes a family's device fail over is that family's behaviour",
     ):
         assert phrase in doc, phrase
     status_doc = _doc(RedundancyGroupStatus)
@@ -899,6 +899,7 @@ def test_p12_reachability_probe() -> None:
         ("interval_s", "int", 60),
         ("timeout_ms", "int | None", None),
         ("vrf", "str | None", None),
+        ("enabled", "bool", True),
     ]
     assert _frozen(ProbeState) and _fields(ProbeState) == [
         ("verdict", "ProbeVerdict | None", M),
@@ -922,7 +923,8 @@ def test_p12_reachability_probe() -> None:
     write = _doc(P.set_probe)
     for phrase in (
         "creates or replaces the probe",
-        "leaves it running until it is removed",
+        "schedules it to run, or holds it not scheduled, as ``probe.enabled`` says, until it is"
+        " removed",
         "the as-found probe",
         "records, in a ``lossy:`` line with its source, the window",
         "in address form only",
@@ -963,13 +965,16 @@ def test_probe_verdict_says_what_it_means() -> None:
         ("REACHABLE", "reachable"),
         ("UNREACHABLE", "unreachable"),
         ("NOT_REACHED", "not_reached"),
-        ("PENDING", "pending"),
+        ("NO_RESULT", "no_result"),
         ("UNKNOWN", "unknown"),
     ]
     for m in ProbeVerdict:
         assert_str_value(m, m.value)
     assert _fields(ProbeState)[0] == ("verdict", "ProbeVerdict | None", M)
-    assert "``PENDING``: the probe is held and has produced no result yet" in _doc(ProbeVerdict)
+    assert (
+        "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
+        " produced its first one or does not run (``ProbeConfig.enabled``)"
+    ) in _doc(ProbeVerdict)
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         for phrase in (
             "``None`` has one meaning: the family publishes no verdict of its own for this"
@@ -979,7 +984,7 @@ def test_probe_verdict_says_what_it_means() -> None:
             " a test that needs a verdict fails at once instead of waiting.",
         ):
             assert phrase in doc, phrase
-        assert "no result yet" not in doc or "``ProbeVerdict.PENDING``" in doc
+        assert "no result yet" not in doc
         assert "*reachable*" not in doc and "``reachable``" not in doc
     route = _doc(StaticRoute)
     # Review I3: NOT_REACHED is carried into the route binding.
@@ -988,19 +993,19 @@ def test_probe_verdict_says_what_it_means() -> None:
         " ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``"
     ) in route
     assert (
-        "While the verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the"
+        "While the verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the"
         " family publishes no verdict (``None``), whether the route is installed is the family's;"
         " each driver records it in a ``lossy:`` line with its source"
     ) in route
     assert "unreachable, and installed otherwise" not in route
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         assert (
-            "(``ProbeVerdict.PENDING`` while the probe has produced no result yet, where the"
+            "(``ProbeVerdict.NO_RESULT`` while the device reports no result, where the"
             " family's read shows that; see ``ProbeVerdict.NOT_REACHED``)"
         ) in doc
 
 
-def test_probe_figures_span_and_pending_never_unreachable() -> None:
+def test_probe_figures_span_and_no_result_never_unreachable() -> None:
     from testprotocols.models import ProbeSpan as exported
     from testprotocols.models.router import ProbeSpan, ProbeState, ProbeVerdict
     from testprotocols.reachability_probe import ReachabilityProbe as P
@@ -1028,18 +1033,19 @@ def test_probe_figures_span_and_pending_never_unreachable() -> None:
     ):
         assert phrase in span_doc, phrase
     verdict_rule = (
-        "``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means"
-        " the probe is held and has produced no result yet. A family whose own verdict word"
+        "``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the"
+        " device reports no current result for the probe, whether it has not produced its first"
+        " one or does not run (``ProbeConfig.enabled``). A family whose own verdict word"
         " covers both reports ``UNREACHABLE`` only where a second documented value of the same"
-        " read shows a result exists, ``PENDING`` where that value shows none, and"
+        " read shows a result exists, ``NO_RESULT`` where that value shows none, and"
         " ``NOT_REACHED`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
         " probe that may not have run, and never ``None`` (it does publish a verdict). A test"
         ' that needs "the probe ran and failed" requires ``UNREACHABLE``.'
     )
     assert (
         "``NOT_REACHED``: the family reports the target as not reached and its word covers both"
-        ' "the probe ran and found it unreachable" and "the probe has produced no result'
-        ' yet"; the driver cannot tell which.' in _doc(ProbeVerdict)
+        ' "the probe ran and found it unreachable" and "no result"; the driver cannot tell'
+        " which." in _doc(ProbeVerdict)
     )
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         assert "that the driver can report as a ``ProbeVerdict``" not in doc
@@ -1074,6 +1080,7 @@ def test_p13_flow_export() -> None:
         ("interfaces", "tuple[str, ...]", M),
         ("source", "str | None", None),
         ("sampling_rate", "int | None", None),
+        ("enabled", "bool", True),
     ]
     assert protocol_attrs(FlowExport) == {"set_flow_export", "get_flow_export"}
     config = inspect.signature(FlowExport.set_flow_export).parameters["config"]
@@ -1108,7 +1115,7 @@ def test_p14_port_link() -> None:
         ("speed_mbps", "int | None", None),
         ("duplex", "Duplex | None", None),
     ]
-    assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link"}
+    assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link", "set_port_enabled"}
     doc = _doc(PortLinkConfig)
     for phrase in (
         "``Duplex.AUTO`` is not a value of this record",
@@ -1224,6 +1231,7 @@ def test_p17_snmp_agent() -> None:
         ("name", "Secret", M),
         ("access", "SnmpAccess", M),
         ("allowed_sources", "tuple[str, ...]", ()),
+        ("enabled", "bool", True),
     ]
     assert protocol_attrs(SnmpAgent) == {"set_communities", "get_communities"}
     cls = _doc(SnmpAgent)

@@ -13,17 +13,17 @@ Unmatched traffic is denied. A list is ordered and the first matching rule
 decides; traffic no rule matches is dropped, whatever the device's own default
 for an unmatched packet. A driver closes every non-empty list, in each address
 family the binding filters, with an explicit deny-all closing element of its
-own, never by leaving a list empty, and the read strips that element. An empty
-rule list removes the filter: the driver unbinds every slot it owns for the
-binding, and the objects that carry the driver's name mark (a name the driver
-gives every object it creates, stated by the driver) are deleted, whoever
+own, never by leaving a list empty, and the read strips that element while it is on, unless the
+lists the binding holds have no other rule. An empty rule list removes the filter: the driver
+unbinds every slot it owns for the binding, and the objects that carry the driver's name mark (a
+name the driver gives every object it creates, stated by the driver) are deleted, whoever
 created them; an object without the mark stays, whoever created it
-(``docs/archetypes/README.md``, "Read and write reach"). A binding left open
-to unmatched traffic reads back with a trailing allow-any rule, so a read of
-the written rules does not match them. Which device list each slot of a binding holds
-(the slot named by the binding, the direction and the address family) is read by
-``get_bound_list`` and written by ``set_bound_list``, the way to take away a list another hand
-bound.
+(``docs/archetypes/README.md``, "Read and write reach"). A binding left open to unmatched
+traffic reads back with a trailing allow-any rule, so a read of the written rules does not match
+them. A rule held switched off keeps its place and is reported there with its state; it neither
+opens nor closes the binding. Which device list each slot of a binding holds (the slot named by
+the binding, the direction and the address family) is read by ``get_bound_list`` and written by
+``set_bound_list``, the way to take away a list another hand bound.
 """
 
 from __future__ import annotations
@@ -77,10 +77,17 @@ class AccessLists(Protocol):
         restores each such slot with ``set_bound_list(binding, direction, family, found_name)``,
         which binds the shared list again and deletes the driver's own copy.
 
-        An open binding, one that lets unmatched traffic through, reads back as its rules
-        followed by an allow-any rule. Writing that read back gives the same read and the
+        Each rule is written with its own state (``SwitchAclRule.enabled``) at its place in the
+        order; the state is part of the rule's record, not of its key or its place. A family
+        whose rules have no such switch refuses ``enabled=False`` per value
+        (``NotSupportedError``) before anything is sent. The driver's closing element is always
+        written on. An open binding, one that lets unmatched traffic through, reads back as its
+        rules followed by an allow-any rule. Writing that read back gives the same read and the
         same traffic treatment, the open end written as an explicit allow-any rule (the
-        driver's closing deny-all then follows it and matches nothing).
+        driver's closing deny-all then follows it and matches nothing); a rule that is off is
+        written back off, in its place, and opens nothing. While the list bound to *binding* in
+        *direction* holds an entry tied to a time range, the member is refused per value,
+        naming the entry.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits
@@ -91,12 +98,22 @@ class AccessLists(Protocol):
     def get_acl(self, binding: AclBinding, direction: AclDirection) -> list[SwitchAclRule]:
         """Return the ordered ACL for *binding* / *direction*.
 
-        The driver's closing element is not returned. When the binding holds
-        rules but lets unmatched traffic through anywhere — an address family
-        left unbound, a missing or empty list, a closing element that is not an
-        active deny-all, or a device default that passes unmatched traffic —
-        the rules are followed by an allow-any rule, so a read after a write
-        does not match the rules written. A binding with no filter reads back empty.
+        Every rule the list holds is returned in its place in the order, with its own state
+        (``SwitchAclRule.enabled``); a rule that is off is returned, never left out. The
+        driver's closing element is not returned while it is on, unless the lists the binding
+        holds have no other rule: it is then returned as the deny-all rule it is, since the
+        binding denies traffic and an empty read would say that it holds no filter. Held off, it
+        is returned in its place as the deny-all rule it is, with ``enabled=False``. When the
+        binding holds rules but lets unmatched traffic through anywhere — an address family left
+        unbound, a missing or empty list, a list that no deny-all rule that is on closes where
+        the device does not discard what reaches the end of a list, or a device default that
+        passes unmatched traffic — the rules are followed by an allow-any rule, so a read after
+        a write does not match the rules written. Only the rules that are on count for this: a
+        rule that is off neither opens nor closes the binding, and no allow-any rule is appended
+        because of it. An entry tied to a time range holds a setting the record has no field
+        for, of the meaning-changing kind (``docs/archetypes/README.md``, "Read and write
+        reach"): the read raises over it, naming it ("Ambiguous object"). A binding with no
+        filter reads back empty.
         """
         ...
 

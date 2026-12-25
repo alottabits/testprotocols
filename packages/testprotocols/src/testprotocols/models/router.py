@@ -19,11 +19,19 @@ class OutboundNatRule:
     *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
     inside source. *translated_address* is the one address the sources share (a pool of one),
     ``None`` meaning the uplink's own address.
+
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off by the entry's own setting. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. It is not whether the device
+    translates by the entry (``NatRules.get_translations``).
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key
     source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
     translated_address: str | None = None  # None = the uplink's own address; else one address
+    enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
 
 
 class UplinkTranslationState(StrEnum):
@@ -141,7 +149,7 @@ class ClassCounters:
 
 @dataclass(frozen=True)
 class ProbeConfig:
-    """A probe the device keeps running, as ``ReachabilityProbe`` writes and reads it.
+    """A probe the device holds, as ``ReachabilityProbe`` writes and reads it.
 
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
     source address the device holds, in address form only. *interval_s* is the time between
@@ -158,6 +166,16 @@ class ProbeConfig:
     in this contract: a driver refuses the family's own name or number for it per value
     (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
     the main table as ``None``, never by a name.
+    *enabled* is the caller's choice, read from the configuration: ``True`` means the device
+    holds the probe scheduled to run, starting now; ``False`` means it holds the probe not
+    scheduled to run (no schedule, or its own switch off). A probe whose schedule holds a start
+    time or a trigger other than "now" cannot be stated by it: ``get_probe`` and ``list_probes``
+    raise naming it, and ``set_probe`` of that name is refused per value. A lifetime, a single
+    run and an age-out are settings of their own, which this record does not report and
+    ``ReachabilityProbe.set_probe`` never sets; so is a delay after the probe or the device starts,
+    which is not a start time (a delay the schedule holds as its start, in place of "now", is
+    one). Whether the device is running the probe now, and what it found, are read through
+    ``ReachabilityProbe.get_probe_state``. It is not part of the key.
     """
 
     name: str  # the key
@@ -166,6 +184,7 @@ class ProbeConfig:
     interval_s: int = 60
     timeout_ms: int | None = None
     vrf: str | None = None  # the routing instance; None = the main table
+    enabled: bool = field(default=True, kw_only=True)  # True = held scheduled to run
 
 
 class ProbeVerdict(StrEnum):
@@ -173,13 +192,15 @@ class ProbeVerdict(StrEnum):
 
     ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``NOT_REACHED``: the
     family reports the target as not reached and its word covers both "the probe ran and found it
-    unreachable" and "the probe has produced no result yet"; the driver cannot tell which.
-    ``PENDING``: the probe is held and has produced no result yet.
+    unreachable" and "no result"; the driver cannot tell which.
+    ``NO_RESULT``: the device reports no current result for the probe, whether it has not
+    produced its first one or does not run (``ProbeConfig.enabled``).
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
-    probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
+    device reports no current result for the probe, whether it has not produced its first one or
+    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
     two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
     publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
 
@@ -189,8 +210,8 @@ class ProbeVerdict(StrEnum):
 
     REACHABLE = "reachable"
     UNREACHABLE = "unreachable"  # the probe ran and found the target unreachable
-    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result yet
-    PENDING = "pending"  # the probe is held and has produced no result yet
+    NOT_REACHED = "not_reached"  # the family's word covers unreachable and no result
+    NO_RESULT = "no_result"  # the device reports no current result for the probe
     UNKNOWN = "unknown"  # a word the driver does not recognise
 
 
@@ -213,17 +234,18 @@ class ProbeSpan(StrEnum):
 class ProbeState:
     """A probe's current result, as ``ReachabilityProbe.get_probe_state`` reads it.
 
-    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.PENDING`` while the
-    probe has produced no result yet, where the family's read shows that; see
+    *verdict* is the plane's own current verdict for the probe (``ProbeVerdict.NO_RESULT`` while the
+    device reports no result, where the family's read shows that; see
     ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of its
     own for this probe; the driver never derives one (not from loss, a threshold or any other
     field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
     test that needs a verdict fails at once instead of waiting.
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``PENDING`` means the
-    probe is held and has produced no result yet. A family whose own verdict word covers both
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
+    device reports no current result for the probe, whether it has not produced its first one or
+    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
     reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``PENDING`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
+    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
     two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
     publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
 
@@ -265,6 +287,10 @@ class FlowExportConfig:
     (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
     the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
     is a caller error (``ValueError``).
+    *enabled* is the export's own switch as configured, that of the record's collector:
+    ``False`` means the device holds the export to it switched off by its own setting; ``True``
+    otherwise, also on a family whose export has no such setting. A device-wide flow service is
+    not the export's.
     """
 
     collector_address: str
@@ -273,6 +299,7 @@ class FlowExportConfig:
     interfaces: tuple[str, ...]  # interfaces whose received traffic is exported
     source: str | None = None  # the source address of export packets
     sampling_rate: int | None = None  # one packet in N; 1 = every packet
+    enabled: bool = field(default=True, kw_only=True)  # the export's own switch
 
 
 @dataclass(frozen=True)
@@ -333,11 +360,15 @@ class SnmpCommunity:
     it is left out of ``repr``.
     *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
     source.
+
+    ``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states it
+    for a destination.
     """
 
     name: Secret = field(repr=False)  # the community string, in the form the family gives it
     access: SnmpAccess
     allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
+    enabled: bool = field(default=True, kw_only=True)  # the community's own state
 
 
 class CellularTechnology(StrEnum):

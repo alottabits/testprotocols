@@ -787,3 +787,32 @@ maintainer departure outside the no-period exception
 object of its own, and refused per value where the rule exists on the device only through its
 forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and
 `port` ("Matched by key"), as the L2 switch design's delta of the same day records.
+
+**2026-12-20 — the own state of a VLAN, a firewall rule, a NAT entry, a shaping rule and an
+uplink.** The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P5, P11, P12,
+P13, P17; its `feat!:` PR, PR #132) adds a defaulted, keyword-only own-state field to five
+released records of this archetype; the record above and its deltas stand as written. Counts are
+of the 5 appliance reference families. P5: `VlanConfig.enabled`; 1 family reports a VLAN it left
+out (so `get_vlan` stops raising `KeyError` and `set_vlan` of its id stops being refused) and
+writes the state, 1 that read the VLAN as on reads and writes it, 2 read `True` and refuse `False`
+per value, 1 the same until its form is established. P11: `L3Rule.enabled`; 2 families report a
+switched-off rule in its place and write the state, instead of leaving it out and counting it for
+placement, 1 refuses `False` per value (no switch), 2 refuse it per value until the form is
+established. P12: `enabled` on `PortForwardRule` and `OneToOneNatRule` (as `appliance_nat`); 2
+read and write it (1 as the router family of its operating system; 1 reports instead of leaving
+out and stops creating every entry on), 1 refuses `False` per value, 2 refuse it until its form is
+established. P13: `ShapingRule.enabled`; 2 report instead of leaving out and write the state (1
+drops its placement count for an off rule), 1 refuses `False` per value, 2 until established.
+P17: `UplinkStatus.admin_enabled: bool | None`, the uplink's own setting apart from its state:
+filled on the 5 families from the setting (1 needs one more read of the uplink settings); `None`
+is the cannot-tell reading, never a guess, and is what the one family whose field's meaning is
+inferred reads if its device check finds the field is not the uplink's own setting. The write is
+`WanLinkAdmin`, which the archetype composes as `wan_admin` (round 2 of the proposal, an
+`extend` of the released archetype): every reviewed appliance family shows the setting, 4 with
+its meaning on a page or the same operating system's page, 1 with the field on its API document
+and its meaning inferred (a device check), and the 5 drivers implement `bring_wan_down` and
+`bring_wan_up` (`SPLITS.md`, the note of 2026-12-22 under the entry of 2026-06-12, which
+reverses that move for the appliance). The archetype gate asserts `wan_admin`. A held-off object is reported in the place the
+device holds it, a whole-list write that omits it removes it and a request of its key writes the
+state the request gives. A hand-built record without the field states "on". The static routes, VPN,
+BGP and DHCP members of this archetype are in the deltas of 2026-12-20 of their own designs.

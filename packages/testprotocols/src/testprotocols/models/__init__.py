@@ -148,7 +148,6 @@ from testprotocols.models.router import (
     UplinkTranslationState,
 )
 from testprotocols.models.sdwan_appliance import (
-    AdminStopBasis,
     ApplicationCategory,
     ApplicationMatch,
     BandwidthLimit,
@@ -219,7 +218,7 @@ from testprotocols.models.sdwan_appliance import (
     VpnSubnet,
     WebAction,
 )
-from testprotocols.models.switch import (
+from testprotocols.models.switch import (  # type: ignore[deprecated]  # re-exported as released
     AccessPolicy,
     AccessPolicyType,
     AclBinding,
@@ -243,7 +242,7 @@ from testprotocols.models.switch import (
     PoePortStatus,
     PoePriority,
     PoeStatus,
-    PortAdminState,
+    PortAdminState,  # pyright: ignore[reportDeprecated]  # re-exported as released
     PortMode,
     PortScope,
     PortStatusEntry,
@@ -275,7 +274,12 @@ from testprotocols.models.switch_routing import (
     RoutedInterface,
 )
 from testprotocols.models.syslog import SyslogRole, SyslogServer
-from testprotocols.models.tr069 import AcsConfig, CpeConnectionStatus
+from testprotocols.models.tr069 import (
+    AcsClientSwitch,
+    AcsClientSwitchKind,
+    AcsConfig,
+    CpeConnectionStatus,
+)
 from testprotocols.models.traffic import (
     IperfProcess,
     TrafficResult,
@@ -335,8 +339,9 @@ __all__ = [
     "AccessPolicyType",
     "AclBinding",
     "AclDirection",
+    "AcsClientSwitch",
+    "AcsClientSwitchKind",
     "AcsConfig",
-    "AdminStopBasis",
     "AggregationMode",
     # wan_edge
     "AppFlow",

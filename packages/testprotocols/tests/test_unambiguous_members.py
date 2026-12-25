@@ -279,7 +279,7 @@ def test_p3_transport() -> None:
     from testprotocols.models import UplinkState, UplinkStatus
 
     assert _fields(UplinkStatus)[8] == ("transport", "str | None", None)
-    assert len(_fields(UplinkStatus)) == 9
+    assert len(_fields(UplinkStatus)) == 10  # admin_enabled follows (P17)
     assert UplinkStatus("wan1", UplinkState.UP).transport is None
     assert "readable, never a key: two uplinks may share it" in _doc(UplinkStatus)
 
@@ -439,8 +439,8 @@ def test_p5_docstrings() -> None:
     for fragment in (
         "replaces the list and the scope together",
         "on the ports named and on no other",
-        "An empty port list with a non-empty rule list is a ``ValueError``",
-        "a port the switch does not have a ``KeyError``, both before any write",
+        "A port the switch does not have is a ``KeyError``, before any write",
+        "An empty port list with a non-empty rule list holds the rules bound to no port",
         "``set_rules([], ...)`` is accepted with any scope",
         "acts as ``PortScope.ALL``",
         '"Shared-object scope"',
@@ -460,7 +460,7 @@ def test_p5_docstrings() -> None:
     )
     assert failure in rules
     ports = _doc(SwitchQos.get_rule_ports)
-    assert "``[]`` when no rules are held" in ports
+    assert "``[]``: the rules are bound to no port, whether or not rules are held" in ports
     assert "always sends a call the member accepts" in ports
     trust = _doc(SwitchQos.set_trust_mode)
     assert "changes only the trust mode of the port; the rules' attachment does not follow it" in (
@@ -560,7 +560,11 @@ def test_p6_members() -> None:
     ]
     hub = _doc(VpnHub)
     assert "``name`` is the name ``VpnPeerStatus.name`` reports for the same site" in hub
-    assert _fields(VpnHub) == [("name", "str", M), ("use_default_route", "bool", False)]
+    assert _fields(VpnHub) == [
+        ("name", "str", M),
+        ("use_default_route", "bool", False),
+        ("default_route_enabled", "bool", True),  # own state per object, P4
+    ]
 
 
 # --- P11: overlay metrics per session; the per-uplink read deprecated ---
@@ -713,7 +717,7 @@ _LIST = (
     "replaces and removes only what its read reports; an unreported entry is left alone, and a"
     " write that would have to remove it is refused per value"
 )
-_HELD = "a held destination that receives no messages is left alone"
+_HELD = "a held destination that no rule of the family selects any message for is left alone"
 
 # P7's table, rows 1 to 5, in the item's order: (module, class, write member, fragments).
 REACH: list[tuple[str, str, str, tuple[str, ...]]] = [
@@ -1028,9 +1032,8 @@ def test_p7_complete_lists_are_qualified_by_the_read(
 def test_p8_admin_stopped() -> None:
     from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
 
-    # addendum P13 adds admin_stopped_basis after it
-    assert _fields(BgpPeerStatus)[-2] == ("admin_stopped", "bool | None", None)
-    assert _fields(BgpPeerStatus)[-3][0] == "uptime_start"
+    assert _fields(BgpPeerStatus)[-1] == ("admin_stopped", "bool | None", None)
+    assert _fields(BgpPeerStatus)[-2][0] == "uptime_start"
     released = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, 3)
     assert released.admin_stopped is None
     stopped = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, admin_stopped=True)
@@ -1040,8 +1043,7 @@ def test_p8_admin_stopped() -> None:
         "``admin_stopped`` is ``True`` where the family reports the session stopped by"
         " configuration (the neighbour shut down), ``False`` where it reports that it is not,"
         " and ``None`` where the family does not publish it",
-        "from what the family publishes for the session (a state word, a flag, the neighbour's"
-        " shutdown setting)",
+        "from the device's operational report for the session (a state word or a flag)",
         "never from the FSM state",
         "``state is IDLE`` and ``admin_stopped is True``",
     ):
@@ -1154,7 +1156,7 @@ def _result_only_enums() -> list[tuple[type[StrEnum], list[tuple[str, str]]]]:
                 ("REACHABLE", "reachable"),
                 ("UNREACHABLE", "unreachable"),
                 ("NOT_REACHED", "not_reached"),
-                ("PENDING", "pending"),
+                ("NO_RESULT", "no_result"),
             ],
         ),
         (
@@ -1237,10 +1239,13 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
     assert "a word the driver does not recognise" in _doc(HostAttachment)  # positive control
     assert "an unrecognised technology word reads ``UNKNOWN``" in _doc(CellularState)
     verdict = _doc(ProbeVerdict)
-    assert "``PENDING``: the probe is held and has produced no result yet" in verdict
-    assert '"the probe has produced no result yet"; the driver cannot tell which' in verdict
     assert (
-        "``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes no"
+        "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
+        " produced its first one or does not run (``ProbeConfig.enabled``)"
+    ) in verdict
+    assert '"no result"; the driver cannot tell which' in verdict
+    assert (
+        "``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes no"
         " verdict (``None``)"
     ) in _doc(StaticRoute)
 
@@ -1479,8 +1484,8 @@ def test_addendum_p3_set_vpn_config_subnet_sentences() -> None:
         " ``RoutedInterfaces``, ``StaticRoutes``).",
         "on a router that is every such prefix ``RoutedInterfaces`` and ``StaticRoutes`` report,"
         " never a subset the driver picks, so the set is the same on every driver of the family",
-        "A static route the device holds switched off (``StaticRoute.enabled`` is ``False``) is"
-        " not such a prefix: the device does not route it.",
+        "A source's own state plays no part: a static route or an interface switched off is a"
+        " source like any other.",  # own state per object, P4: the unreleased sentence is replaced
         'An omitted subnet is refused per value (proposal question 12, "Omission"), and so is'
         " a requested subnet the read does not report (``NotSupportedError``, naming the"
         " subnet), before any write. To stop advertising a subnet, list it with"
@@ -2426,11 +2431,12 @@ def test_addendum_p11_records() -> None:
         ("src_ports", "tuple[PortRange, ...] | None", None, True),
         ("dst_ports", "tuple[PortRange, ...] | None", None, True),
         ("traffic_logging", "TrafficLogging | None", None, True),
+        ("enabled", "bool", True, True),
     ]
     rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
-    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-1] == (
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-2] == (  # own state, P13
         "priority_level",
         "int | None",
         None,
@@ -2508,55 +2514,6 @@ def test_addendum_p11_members() -> None:
     malware = _doc(ThreatPrevention.set_malware)
     assert "Deprecated: *mode* ``MalwareMode.ENABLED`` in its released meaning" in malware
     assert "a write sets every protocol the family scans to the requested mode" in malware
-
-
-# --- addendum P13: BgpPeerStatus.admin_stopped_basis --------------------------------------
-
-
-def test_addendum_p13_admin_stop_basis() -> None:
-    from testprotocols.models import AdminStopBasis
-    from testprotocols.models.sdwan_appliance import BgpPeerStatus, BgpSessionState
-
-    assert [(m.name, m.value) for m in AdminStopBasis] == [
-        ("OPERATIONAL", "operational"),
-        ("DEVICE_CONFIGURATION", "device_configuration"),
-        ("CONTROLLER_CONFIGURATION", "controller_configuration"),
-    ]
-    assert _fields(BgpPeerStatus)[-1] == (
-        "admin_stopped_basis",
-        "AdminStopBasis | None",
-        None,
-    )
-    released = BgpPeerStatus("192.0.2.1", 64512, BgpSessionState.IDLE, 3)
-    assert released.admin_stopped_basis is None
-    configured = BgpPeerStatus(
-        "192.0.2.1",
-        64512,
-        BgpSessionState.ESTABLISHED,
-        admin_stopped=True,
-        admin_stopped_basis=AdminStopBasis.CONTROLLER_CONFIGURATION,
-    )
-    assert configured.admin_stopped_basis is AdminStopBasis.CONTROLLER_CONFIGURATION
-    doc = _doc(BgpPeerStatus)
-    for sentence in (
-        "``admin_stopped_basis`` says where the value comes from; it is set exactly when"
-        " ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with"
-        " ``uptime_seconds``",
-        "A configuration basis states the setting, not that the device has applied it: a test"
-        " that needs the session stopped on the device requires ``state is IDLE`` beside it",
-        "A configured shutdown value under which the family documents that the session stays up"
-        " (a soft graceful shutdown) is not an administrative stop: it reads ``admin_stopped``"
-        " ``False``, on the configuration basis",
-    ):
-        assert sentence in doc, sentence
-    # the member comments of the document's code block, kept in the source
-    source = inspect.getsource(AdminStopBasis)
-    for phrase in (
-        '"operational"  # the device\'s operational report for the session',
-        '"device_configuration"  # the neighbour\'s shutdown setting on the device',
-        '"controller_configuration"  # the shutdown setting a controller holds',
-    ):
-        assert phrase in source, phrase
 
 
 # addendum P7 and P11: the inline comments of the document's code blocks, kept in the source

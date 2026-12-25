@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.tr069 import AcsConfig
+from testprotocols.models.tr069 import AcsClientSwitch, AcsConfig
 
 
 @runtime_checkable
@@ -46,12 +46,17 @@ class Tr069Client(Protocol):
         """
         ...
 
-    def set_acs(self, config: AcsConfig) -> None:
+    def set_acs(self, config: AcsConfig, *, enabled: AcsClientSwitch) -> None:
         """Write the ACS configuration; paired read ``get_acs``.
 
         The two passwords are required on a write when the ACS authenticates and ``None`` on
         every read; the written values are confirmed by ``is_tr069_connected`` after the next
         inform.
+
+        *enabled* is the client's switch: ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing
+        for it. ``config.enabled`` is not read on a write, whichever value it holds; it is not
+        written. Paired read: ``get_acs().enabled``; where it reads ``UNKNOWN`` the client is
+        confirmed by ``is_tr069_connected``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found ACS configuration where the family commits atomically,

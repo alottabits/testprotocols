@@ -499,14 +499,16 @@ def test_routed_interface_admin_state_follows_the_interface_nature() -> None:
     assert "views of" not in model
     assert "``SwitchPorts.set_port`` is the lever" in model
     write = _doc(RoutedInterfaces.set_interface)
-    assert "the overlay's tunnel" in write
-    assert "``SiteToSiteVpn``" in write
+    assert "switched off on its tunnel interface" in write
+    assert "``SiteToSiteVpn.set_vpn_config``" in write
 
 
 def test_vpn_config_owns_the_overlay_tunnel_admin_state() -> None:
     from testprotocols.site_to_site_vpn import SiteToSiteVpn
 
-    assert "administrative state of the overlay's tunnel" in _doc(SiteToSiteVpn.set_vpn_config)
+    assert "The participation's own administrative state is ``config.enabled``" in _doc(
+        SiteToSiteVpn.set_vpn_config
+    )
 
 
 def test_static_routes_state_the_reserved_overlay_route_name() -> None:

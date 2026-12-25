@@ -47,6 +47,9 @@ class AaaServerConfig:
     TACACS+ accounts over its authentication connection, so for a TACACS+
     server ``acct_port`` is None and whether operator sessions are accounted
     is ``OperatorLogin.set_accounting``.
+
+    ``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``
+    states it for a destination; ``acct_port`` is its accounting part only.
     """
 
     name: str
@@ -55,6 +58,7 @@ class AaaServerConfig:
     acct_port: int | None  # accounting port, or None if disabled
     protocol: AaaProtocol = AaaProtocol.RADIUS
     secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the registered server's own state
 
 
 RadiusServerConfig = AaaServerConfig

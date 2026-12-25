@@ -75,7 +75,7 @@ from testprotocols.models.wan_edge import PathMetrics
 class SiteToSiteVpn(Protocol):
     """Abstract contract for an appliance's site-to-site VPN overlay."""
 
-    def set_vpn_config(self, config: SiteToSiteVpnConfig) -> None:
+    def set_vpn_config(self, config: SiteToSiteVpnConfig | None) -> None:
         """Write the appliance's overlay participation *config*.
 
         The config is complete — role, hubs (a spoke's in priority order; a hub's entries for
@@ -83,10 +83,15 @@ class SiteToSiteVpn(Protocol):
         and subnet advertisement. The reported fields are written; an object in the record
         is created or updated in place, one absent is removed only if the read reports it;
         unreported parameters keep their values (``docs/archetypes/README.md``, "Read and
-        write reach"). The administrative state of the overlay's tunnel is this write's: on a
-        family where the tunnel is also a routed interface, ``RoutedInterfaces.set_interface``
-        refuses an ``enabled`` that differs from it. The sentence that removes an absent
-        reported object holds for ``hubs``; the subnets follow the paragraphs below.
+        write reach"). The participation's own administrative state is ``config.enabled``; on a
+        family that switches the overlay off on its tunnel interface it is that interface's
+        setting, which ``RoutedInterfaces.set_interface`` does not write. ``None`` removes the
+        overlay participation (``get_vpn_config``, the current form): the role, the hub entries,
+        and what a write of this member put inside the participation. A removed entry goes whole,
+        the settings no read reports included; a setting outside those entries stays as held.
+        Writing back ``None`` where none is held sends nothing. A family on which a device always
+        holds a role refuses it per value. The sentence that removes an absent reported object
+        holds for ``hubs``; the subnets follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
         whether it is advertised. The read reports every such subnet, advertised or not. The
@@ -96,9 +101,9 @@ class SiteToSiteVpn(Protocol):
         members' reads report on the unit that the family can advertise into the overlay (the
         driver's docstring states which, with its source); on a router that is every such
         prefix ``RoutedInterfaces`` and ``StaticRoutes`` report, never a subset the driver
-        picks, so the set is the same on every driver of the family. A static route the device
-        holds switched off (``StaticRoute.enabled`` is ``False``) is not such a prefix: the
-        device does not route it. An omitted subnet is
+        picks, so the set is the same on every driver of the family. A source's own state plays
+        no part: a static route or an interface switched off is a source like any other. An
+        omitted subnet is
         refused per value (proposal question 12, "Omission"), and so is a requested subnet the
         read does not report (``NotSupportedError``, naming the subnet), before any write. To
         stop advertising a subnet, list it with ``advertise=False``. A requested subnet the read
@@ -147,14 +152,65 @@ class SiteToSiteVpn(Protocol):
         change could not be undone. This joins the refusals above for a flag that would not read
         back.
 
+        In a write, ``role=DISABLED`` keeps the 0.13.0 request of the family, which the driver's
+        docstring states with its source: on a family that holds the overlay's switch it sends that
+        switch's off form; on the others it removes the participation. ``enabled`` does not change
+        what ``DISABLED`` requests, save that ``enabled=False`` is refused per value on a family
+        without the switch.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found overlay participation where the family commits atomically, otherwise
         the steps applied before the rejection.
         """
         ...
 
-    def get_vpn_config(self) -> SiteToSiteVpnConfig:
-        """Return the current overlay-participation configuration."""
+    @overload
+    @deprecated(
+        "pass form='current': the default becomes 'current' at the end of the period",
+        category=None,
+    )
+    def get_vpn_config(self, form: Literal["legacy"] = "legacy") -> SiteToSiteVpnConfig: ...
+    @overload
+    def get_vpn_config(self, form: Literal["current"]) -> SiteToSiteVpnConfig | None: ...
+    def get_vpn_config(
+        self, form: Literal["legacy", "current"] = "legacy"
+    ) -> SiteToSiteVpnConfig | None:
+        """Return the current overlay-participation configuration, in the form *form* names.
+
+        The two forms differ in how they read a device that holds no participation and one
+        that holds it switched off by its own setting:
+
+        - no participation: legacy ``role=DISABLED``, ``enabled=True``, no hubs, no subnets;
+          current ``None``;
+        - a participation switched on: the held role, ``enabled=True``, the hubs and subnets,
+          in both forms;
+        - a participation switched off by its own setting: legacy ``role=DISABLED``,
+          ``enabled=False``, the held hubs and subnets; current the held role,
+          ``enabled=False``, the held hubs and subnets.
+
+        The legacy form keeps the 0.13.0 reading of ``role`` on every family. The current form
+        never returns ``DISABLED``. So ``set(get())`` in the legacy form sends nothing in
+        every row above (``set_vpn_config``, the ``DISABLED`` write rule).
+
+        *form* is the opt-in selector of the placement ladder's retype, declared by two
+        overloads: ``form: Literal["legacy"] = "legacy"`` returning ``SiteToSiteVpnConfig``,
+        marked ``deprecated(..., category=None)`` (a type checker reports every call that
+        resolves to it, the call with no argument included; nothing warns at run time), and
+        ``form: Literal["current"]`` returning ``SiteToSiteVpnConfig | None``; a call with
+        ``form="current"`` is not reported. Each implementer adds the *form* parameter and
+        declares both overloads, stated verbatim in its docstring, its legacy overload marked
+        with the same ``deprecated(..., category=None)``, which its docstring says: a single
+        legacy signature does not satisfy the protocol, and the marker on the protocol's
+        overload reaches only calls typed by the protocol. A driver not yet updated returns the
+        legacy form and refuses ``"current"`` per value (``NotSupportedError``, naming the
+        migration: implement the current form). At the end of the period the default moves to
+        the ``"current"`` overload and ``VpnRole.DISABLED`` is removed; the selector is removed
+        after a second period.
+
+        Deprecated: ``form="legacy"`` as the default; pass ``form="current"``. The default
+        becomes ``"current"`` at the end of the period. Removal not before the first release 6
+        months after the release that deprecates it.
+        """
         ...
 
     def get_vpn_peers(self) -> list[VpnPeerStatus]:

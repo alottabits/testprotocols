@@ -252,3 +252,33 @@ below the core threshold is placed as "read on every family, the value a documen
 refusal where the family cannot hold it", not as a tier, since a field of a core record cannot
 be a tier and the default is a true statement on the families without the setting (`enabled`:
 read on 8 of 8, `False` on 4).
+
+**2026-12-20 — the entry's own state on every set.** The own-state proposal
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P2; its `feat!:` PR, PR #132) supersedes,
+for `enabled`, rule (b) of the delta of 2026-12-17 (a setting held above the route); the tag half
+of that rule stands as written. `enabled` is the entry's own administrative state, and no other
+object's state plays a part in it: a routing instance, a service or a block of the configuration
+held switched off is another object. The read reports the entry's own state below such an object,
+and a write of an entry below it is sent as any other; what the device then does with the entry is
+that family's behaviour. The raise over the entries below a switched-off block, and the refusal of
+a new entry under it, go (1 router family and the 1 routing-switch family of its operating system);
+2 router families whose instance can be switched off already reported the entry's own state, which
+is now the stated behaviour. A record reads `False` where the route's statement or the next hop's
+own statement is switched off, either or both, where the delta of 2026-12-17 had the read raise
+where a family holds the state at both levels; which statement holds the entry off stays that
+operating system's own detail. A statement kept in the configuration without being applied reads
+`False`, and a setting inside the entry held so (a tag, a preference) reads as not set. The interim
+of the delta of 2026-12-17 ends for `enabled` on the other two sets: of the 6 routing-switch
+families that implement the capability, 2 hold the form and now report and write it, the removal
+refusal over a switched-off entry going on 1; of the 5 appliance families, 2 do the same (the
+removal refusal on 1), 1 reads `True` and refuses `False` per value until a page shows its form,
+and the other 2 appliance and the other 4 routing-switch families hold no form, read `True` and
+refuse `False` per value. The tag keeps its interim. The raises of the delta of 2026-12-17
+that report nothing false stay: over an entry that prints no state, on the 1 router family whose
+reference states no default, until the default is established, and over the routes of a static block
+under applied configuration groups. One more is stated here: of the appliance families that
+report and write the field, on the 1 whose interface states no default for it, over a response
+without it, until the default is established. `add_static_route` and `list_static_routes` name the first two in their
+docstrings. Device check 7 of the earlier proposal is superseded for `enabled` and stands for the
+tag only. A route held
+switched off is a local subnet of `SiteToSiteVpn` (the delta of 2026-12-20 in that design).

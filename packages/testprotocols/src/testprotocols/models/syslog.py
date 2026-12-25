@@ -43,8 +43,15 @@ class SyslogServer:
     ports is two destinations, and a family that holds one destination per host refuses the
     second per value. The same host and port twice in a request is refused per value,
     whatever *roles* say; other *roles* on a held host and port edit that entry.
+
+    ``enabled`` is the destination's administrative state. ``False`` means the device holds the
+    destination in its configuration switched off; ``True`` otherwise, also on a family whose
+    destination has no such switch. A family that cannot switch a destination off refuses
+    ``False`` per value. A destination slot switched off that holds a host is a destination with
+    ``enabled=False``; a slot that holds no host is none.
     """
 
     host: str
     port: int = 514
     roles: list[SyslogRole] = field(default_factory=list[SyslogRole])
+    enabled: bool = field(default=True, kw_only=True)  # the destination's own state

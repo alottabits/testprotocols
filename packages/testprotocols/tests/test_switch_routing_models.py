@@ -154,7 +154,14 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
     from testprotocols.models.switch_routing import InterfaceDhcpConfig
 
     names = [f.name for f in fields(InterfaceDhcpConfig)]
-    assert names[-5:] == ["relay_targets", "pool_start", "pool_end", "network", "gateway"]
+    assert names[-6:] == [
+        "relay_targets",
+        "pool_start",
+        "pool_end",
+        "network",
+        "gateway",
+        "enabled",
+    ]
     d = InterfaceDhcpConfig("vlan10")
     assert d.pool_start is None
     assert d.pool_end is None

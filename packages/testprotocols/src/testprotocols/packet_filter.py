@@ -7,7 +7,7 @@ by a stable logical *name* and expressed as transport-agnostic
 pf, or vendor CLI as appropriate.
 
 In scope: per-chain rule administration (add / remove / list / get /
-flush), chain default-policy control, and per-rule packet/byte counters.
+flush), a rule's own switch, chain default-policy control, and per-rule packet/byte counters.
 
 Out of scope: NAT (see ``nat``), high-level port forwarding (see the
 ``Firewall`` Protocol in ``firewall``, which extends ``PacketFilter``
@@ -44,9 +44,10 @@ class PacketFilter(Protocol):
 
         *chain* is a :class:`~testprotocols.models.Chain` (``INPUT``, ``OUTPUT``,
         ``FORWARD``); every other *chain* parameter here is the same, except
-        ``get_rule_counter_values``, which takes the bare enum. An unknown string raises
+        ``get_rule_counter_values`` and ``set_rule_enabled``, which take the bare enum. An
+        unknown string raises
         ``ValueError``. *position* is 1-based: ``1`` inserts at the top, ``None`` appends at
-        the end.
+        the end. *position* counts every rule ``list_rules`` reports, a rule that is off included.
 
         Deprecated: the plain ``str`` form of *chain*, on this and every other *chain*
         parameter here; each narrows to :class:`~testprotocols.models.Chain`. Removal not
@@ -69,6 +70,9 @@ class PacketFilter(Protocol):
     def list_rules(self, chain: Chain | str) -> list[FirewallRule]:
         """Return all rules currently installed in *chain*, in evaluation order.
 
+        Each rule is returned with its own state (``FirewallRule.enabled``); a rule held switched
+        off is returned in its place.
+
         Raises ValueError if *chain* is unknown.
         """
         ...
@@ -78,6 +82,23 @@ class PacketFilter(Protocol):
 
         Raises ValueError if *chain* is unknown.
         Raises KeyError if no rule with that name exists in *chain*.
+        """
+        ...
+
+    def set_rule_enabled(self, chain: Chain, name: str, enabled: bool) -> None:
+        """Switch the rule *name* in *chain* on or off in place, without removing it: it keeps its
+        place in the evaluation order and its other values.
+
+        Paired read: ``get_rule(chain, name).enabled``. Raises ``KeyError`` if no rule with that
+        name exists in *chain*. A family whose rules have no switch refuses ``False`` per value
+        (``NotSupportedError``) before anything is sent; ``True`` there sends nothing. Where the
+        family changes a rule's state only by removing the rule and adding it again, the driver
+        carries the rule's other values and its place across and states the window in its
+        ``lossy:`` line.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found rule where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...
 

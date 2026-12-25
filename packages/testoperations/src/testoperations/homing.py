@@ -24,8 +24,9 @@ results. No vendor SDK is imported here.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import override
 
 from testprotocols.appliance_vlans import ApplianceVlans
@@ -40,6 +41,7 @@ from testprotocols.models.sdwan_appliance import (
 )
 from testprotocols.site_to_site_vpn import SiteToSiteVpn
 
+from testoperations._refusal import NotSupportedError, is_refusal
 from testoperations._released import ReleasedMapping
 
 
@@ -108,6 +110,41 @@ def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
     lan.delete_vlan(vlan_id)
 
 
+def _takes_form(member: object) -> bool:
+    """Whether *member* accepts a ``form`` argument (a ``form`` parameter or ``**kwargs``)."""
+    try:
+        parameters = inspect.signature(member).parameters.values()  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return True  # no signature to read: try the current form
+    return any(p.name == "form" or p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
+
+
+def _read_config(vpn: SiteToSiteVpn) -> SiteToSiteVpnConfig | None:
+    """Read *vpn*'s overlay participation in the current form, in the legacy form where the
+    driver refuses ``"current"`` (the operations honour the period of ``VpnRole.DISABLED``).
+
+    A driver still on the released signature (no ``form`` parameter, no ``**kwargs``) is read
+    through the legacy form without trying ``"current"``; the member's signature decides, never
+    a ``TypeError`` raised inside a driver.
+
+    ``None`` is a device with no overlay participation, which has no local subnet.
+    """
+    if not _takes_form(vpn.get_vpn_config):
+        return vpn.get_vpn_config()  # type: ignore[deprecated]  # pyright: ignore[reportDeprecated]  # the legacy form, for a driver on the released signature
+    try:
+        return vpn.get_vpn_config(form="current")
+    except Exception as error:
+        if not is_refusal(error):
+            raise
+    return vpn.get_vpn_config()  # type: ignore[deprecated]  # pyright: ignore[reportDeprecated]  # the legacy form, for a driver that has not moved yet
+
+
+def _no_participation(subnet: str) -> NotSupportedError:
+    return NotSupportedError(
+        f"no overlay participation: the device holds none, so {subnet} is no local subnet"
+    )
+
+
 def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     """Read-modify-write *vpn* so *subnet* is advertised (or not), leaving role/hubs intact.
 
@@ -123,8 +160,18 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     requested, for the driver to refuse. The homing
     callers withdraw while the subnet is still local, before they delete its VLAN.
     Subnets match by exact string equality.
+
+    The read is ``get_vpn_config(form="current")``, in the legacy form where the driver
+    refuses it. A device that holds no overlay participation (``None``) has no local subnet:
+    withdrawing writes nothing, and advertising is refused (``NotSupportedError``, naming the
+    absent participation). The record is rebuilt with ``dataclasses.replace``, so ``enabled``
+    and the hubs' ``default_route_enabled`` pass through.
     """
-    cfg = vpn.get_vpn_config()
+    cfg = _read_config(vpn)
+    if cfg is None:
+        if not advertise:
+            return
+        raise _no_participation(subnet)
     reported = any(s.subnet == subnet for s in cfg.subnets)
     if not advertise and not reported:
         return
@@ -134,7 +181,7 @@ def _set_advertise(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
     ]
     if not reported:
         subnets.append(VpnSubnet(subnet=subnet, advertise=True))
-    vpn.set_vpn_config(SiteToSiteVpnConfig(role=cfg.role, hubs=cfg.hubs, subnets=subnets))
+    vpn.set_vpn_config(replace(cfg, subnets=subnets))
 
 
 def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> None:
@@ -167,16 +214,24 @@ def set_subnet_advertised(vpn: SiteToSiteVpn, subnet: str, advertise: bool) -> N
     operational failure.
 
     Sibling of the private :func:`_set_advertise`, which the homing operations
-    call; both keep a withdrawn subnet's entry with the flag off.
+    call; both keep a withdrawn subnet's entry with the flag off, and both read the current
+    form of ``get_vpn_config`` (the legacy form where the driver refuses it), read ``None``
+    as "no local subnet" (withdrawing writes nothing; advertising is refused,
+    ``NotSupportedError``, naming the absent participation) and rebuild the record with
+    ``dataclasses.replace``, so ``enabled`` passes through.
     """
-    cfg = vpn.get_vpn_config()
+    cfg = _read_config(vpn)
+    if cfg is None:
+        if not advertise:
+            return
+        raise _no_participation(subnet)
     subnets = [
         VpnSubnet(subnet=s.subnet, advertise=advertise) if s.subnet == subnet else s
         for s in cfg.subnets
     ]
     if advertise and not any(s.subnet == subnet for s in cfg.subnets):
         subnets.append(VpnSubnet(subnet=subnet, advertise=True))
-    rebuilt = SiteToSiteVpnConfig(role=cfg.role, hubs=cfg.hubs, subnets=subnets)
+    rebuilt = replace(cfg, subnets=subnets)
     if rebuilt == cfg:
         return
     vpn.set_vpn_config(rebuilt)
@@ -224,6 +279,9 @@ def verify_home(
       with one meaning (each session's reachability) over the records that may be
       sites, and ``details.peers`` keeps each record as read.
 
+    The overlay is read in the current form of ``get_vpn_config`` (the legacy form where the
+    driver refuses it); a device with no participation (``None``) advertises no subnet.
+
     Returns a :class:`HomeVerification`. The released dict (keys ``vlan_defined``,
     ``subnet_advertised``, ``peers_reachable``, ``details``) still reads through the record
     with a ``DeprecationWarning``.
@@ -236,8 +294,10 @@ def verify_home(
         defined = None
         vlan_defined = False
 
-    cfg = target_vpn.get_vpn_config()
-    subnet_advertised = any(s.subnet == vlan.subnet and s.advertise for s in cfg.subnets)
+    cfg = _read_config(target_vpn)
+    subnet_advertised = cfg is not None and any(
+        s.subnet == vlan.subnet and s.advertise for s in cfg.subnets
+    )
 
     peers = tuple(target_vpn.get_vpn_peers())
     may_be_sites = [p for p in peers if p.kind is not VpnPeerKind.GATEWAY]

@@ -68,7 +68,9 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("reachability_probe", "ReachabilityProbe", "set_probe"),
     ("flow_export", "FlowExport", "set_flow_export"),
     ("port_link", "PortLink", "set_port_link"),
+    ("port_link", "PortLink", "set_port_enabled"),
     ("snmp_agent", "SnmpAgent", "set_communities"),
+    ("ntp_config", "NtpConfig", "set_ntp_enabled"),
     ("device_lifecycle", "DeviceLifecycle", "activate_image"),
     ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
     ("device_lifecycle", "DeviceLifecycle", "remove_image"),
@@ -81,6 +83,9 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("content_filtering", "ContentFiltering", "set_url_rules"),
     # addendum P10
     ("content_filtering", "ContentFiltering", "set_url_patterns"),
+    # own state, round 2 (P11)
+    ("packet_filter", "PacketFilter", "set_rule_enabled"),
+    ("firewall_zones", "FirewallZones", "set_zone_enabled"),
 ]
 
 

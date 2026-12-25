@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Fifteen named rules", section)
+    assert re.match(r"## Driver-facing rules Seventeen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -49,9 +49,8 @@ def test_p1_rules_are_in_the_readme() -> None:
     for sentence in (
         "What a test creates, a member or a stated value removes",
         "valid for writing back to the device it was read from",
-        "The driver never sets the prerequisite itself",
+        "The driver never sets that setting itself",
         "can anything else on the device depend on it?",
-        "is not refused for an unmet prerequisite",
         "A removal the reversible-writes proposal "
         "(`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes",
     ):
@@ -151,7 +150,7 @@ def test_p1_rules_are_in_the_readme() -> None:
         (Bgp.set_bgp_config, "included, or state the read cannot state; "),
         (Ospf.set_ospf_config, "included, or state the read cannot state; "),
         (FirewallZones.delete_zone, "naming the pair, or state the read cannot state; "),
-        (FirewallZones.remove_forwarding, "(a pair switched off, say); "),
+        (FirewallZones.remove_forwarding, "or state the read cannot state; "),
     ):
         assert refusal + no_way in _doc(member), member
     bound = _doc(AccessLists.set_bound_list)
@@ -223,8 +222,8 @@ def test_p10_aaa_server_config_secret() -> None:
     from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
 
     assert RadiusServerConfig is AaaServerConfig
-    assert _fields(AaaServerConfig)[-1] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
-    last = dataclasses.fields(AaaServerConfig)[-1]
+    assert _fields(AaaServerConfig)[-2] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
+    last = dataclasses.fields(AaaServerConfig)[-2]
     assert last.kw_only is True and last.repr is False
     released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
@@ -416,7 +415,7 @@ def test_static_route_base_fields_record_docstring() -> None:
         "a list of string labels are not this field",
     ):
         assert phrase in tag, phrase
-    enabled = doc[doc.index("``enabled`` is the entry's administrative state") :]
+    enabled = doc[doc.index("``enabled`` is the entry's own administrative state") :]
     for phrase in (
         "``False`` means the device holds the entry in its configuration switched off; ``True``"
         " otherwise, also on a family whose entry has no such setting",
@@ -425,7 +424,6 @@ def test_static_route_base_fields_record_docstring() -> None:
         "A family that cannot switch an entry off refuses ``False`` per value",
         "Where a family holds the state per route, every record of the route reads it",
         "never ``enabled=False``",
-        "A block above the route switched off is no property of the entry",
         "The range of ``tag`` is checked by each driver, not by the record",
     ):
         assert phrase in enabled, phrase
@@ -457,10 +455,10 @@ def test_static_route_base_fields_member_docstrings() -> None:
         in listing
     )
     assert (
-        "A numeric route tag and the entry's administrative state are reported"
-        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state one of them raises"
-        " over an entry that holds it, as does every driver over an entry that takes its tag or"
-        " its state from a setting held above the route, the error naming that setting." in listing
+        "A numeric route tag and the entry's own administrative state are reported"
+        " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over"
+        " an entry that holds one, as does every driver over an entry that takes its tag from a"
+        " setting held above the route, the error naming that setting." in listing
     )
     remove = _doc(StaticRoutes.remove_static_route)
     assert (
@@ -518,7 +516,6 @@ def test_p3_docstrings() -> None:
         "One of the two empty and the other not is malformed (``ValueError``)",
         "does not stop the client",
         "a form that removes every address of the interface at once is not used",
-        "naming the service and ``set_interface_service_enabled``",
     ):
         assert phrase in write, phrase
     remove = _doc(RoutedInterfaces.remove_interface)
@@ -578,7 +575,7 @@ def test_p3_docstrings() -> None:
         'never reads ``None`` for "not read"',
     ):
         assert phrase in services, phrase
-    assert "the interface's own state only" in _doc(RoutedInterface)
+    assert "the interface's own state only" not in _doc(RoutedInterface)
 
 
 # --- P4: GatewayRedundancy: remove_group; virtual addresses, priority, preemption ---
@@ -596,9 +593,10 @@ def test_p4_record() -> None:
         "secondary_virtual_ips",
         "priority",
         "preempt",
+        "enabled",  # own state per object, P8
     ]
-    assert [str(f.type) for f in flds[4:]] == ["tuple[str, ...]", "int | None", "bool | None"]
-    for f in flds[4:]:
+    assert [str(f.type) for f in flds[4:7]] == ["tuple[str, ...]", "int | None", "bool | None"]
+    for f in flds[4:7]:
         assert f.default is M and f.default_factory is M
         assert f.kw_only
     assert not any(f.kw_only for f in flds[:4])
@@ -777,9 +775,9 @@ def test_p5_docstrings() -> None:
         "only where exactly one held profile holds them",
     ):
         assert phrase in read, phrase
-    assert "a device-side step" in _doc(FirewallZones.set_zone_firewall_enabled)
+    # P11 of the own-state proposal ended the refusal over the zone firewall switch.
     for name in ("add_zone", "set_zone_defaults", "set_forwarding"):
-        assert "set_zone_firewall_enabled" in _doc(getattr(FirewallZones, name)), name
+        assert "set_zone_firewall_enabled" not in _doc(getattr(FirewallZones, name)), name
     defaults = _doc(FirewallZones.set_zone_defaults)
     assert "``masquerade=False``" in defaults
     assert "``NatRules.set_outbound_rules``" in defaults
@@ -812,7 +810,6 @@ def test_p6_docstrings() -> None:
         "removes the interface's server and relay configuration, its reported reserved "
         "ranges included",
         "The driver adds no range of its own",
-        "naming ``set_dhcp_service_enabled``",
         "then each global excluded range inside the pool's subnet",
     ):
         assert phrase in write, phrase
@@ -821,9 +818,10 @@ def test_p6_docstrings() -> None:
         " while the pool holds a setting no read reports or state the read cannot state" in write
     )
     assert "wherever the family keeps it" in _doc(InterfaceDhcpConfig)
-    assert "refused per value while the device holds any, naming what is held" in _doc(
+    assert "refused per value while the device holds any, naming what is held" not in _doc(
         InterfaceDhcp.set_dhcp_service_enabled
     )
+    assert "naming ``set_dhcp_service_enabled``" not in write
     dhcp_read = _doc(InterfaceDhcp.get_dhcp_service_enabled)
     assert "``None`` where the family has no such switch" in dhcp_read
     assert "never raises for want of a switch" not in dhcp_read
@@ -1146,8 +1144,6 @@ def test_p8_docstrings() -> None:
     orders = (O.set_login_order, O.set_command_authorization)
     for write in orders:
         assert "``[]`` stays a ``ValueError``" in _doc(write)
-    for member in (*orders, O.set_accounting):
-        assert "naming ``set_aaa_model_enabled``" in _doc(member)
     remote = _doc(O.set_remote_login_auth)
     assert "a held object left out is refused per value" in remote
     assert "sends nothing for that line" in remote
@@ -1155,7 +1151,9 @@ def test_p8_docstrings() -> None:
     assert "naming ``AaaClient.set_server_order``" in login
     assert "takes them away from that server" in login
     assert "first writes a login order without those servers" in login
-    assert "naming the lines and ``set_remote_login_auth``" in login
+    # The own-state proposal, round 2 (C2): the remote-login-lines refusal went.
+    assert "naming the lines and ``set_remote_login_auth``" not in login
+    assert "The write does not switch the remote-login lines." in login
     assert "audit flags" in _doc(O.set_accounting)
     assert "documented default" in _doc(O.set_accounting)
     model = _doc(O.get_aaa_model_enabled)
@@ -1261,12 +1259,11 @@ def test_p9_p12_signatures_unchanged() -> None:
     from testprotocols.traffic_shaping import TrafficShaping
 
     # the signatures at main (90ad7bb), pinned as text
+    # own state per object, P4: the overlay pair's signatures moved (test_own_state.py)
     assert str(inspect.signature(SiteToSiteVpn.set_vpn_config)) == (
-        "(self, config: 'SiteToSiteVpnConfig') -> 'None'"
+        "(self, config: 'SiteToSiteVpnConfig | None') -> 'None'"
     )
-    assert str(inspect.signature(SiteToSiteVpn.get_vpn_config)) == (
-        "(self) -> 'SiteToSiteVpnConfig'"
-    )
+    assert list(inspect.signature(SiteToSiteVpn.get_vpn_config).parameters) == ["self", "form"]
     assert str(inspect.signature(TrafficShaping.set_uplink_bandwidth)) == (
         "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int') -> 'None'"
     )
@@ -1275,6 +1272,7 @@ def test_p9_p12_signatures_unchanged() -> None:
     )
     assert _fields(SiteToSiteVpnConfig) == [
         ("role", "VpnRole", M),
+        ("enabled", "bool", True),  # own state per object, P4
         ("hubs", "list[VpnHub]", M),
         ("subnets", "list[VpnSubnet]", M),
     ]
@@ -1287,6 +1285,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("priority", "ShapingPriority | None", None),
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
+        ("enabled", "bool", True),  # own state per object, P13
     ]
 
 
@@ -1788,9 +1787,9 @@ def test_wording_states_the_present_rule() -> None:
     )
     assert (
         "a held per-route preference is such an entry (``StaticRoute.distance``), on a released"
-        " switch family as on the router family. No other released read newly raises for"
-        " ``distance`` or the interface next hop, save in the one case the next paragraph states."
-        in routes
+        " switch family as on the router family. The two raises named above do not extend to"
+        " ``distance`` or the interface next hop; no other released read newly raises for them,"
+        " save in the one case the next paragraph states." in routes
     )
     assert "No other released read newly raises for the new fields" not in routes
     from testprotocols.models.switch_routing import RedundancyGroup

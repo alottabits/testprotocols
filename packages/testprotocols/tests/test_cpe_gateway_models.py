@@ -100,7 +100,9 @@ def test_record_fields() -> None:
     assert _fields(m.StaticAddressing)["dns_servers"][1] == ()
     assert _fields(m.DnsUpstream)["port"][1] == 53
     assert _fields(m.HostBlock)["enabled"][1] is True
-    assert all(f.default is dataclasses.MISSING for f in dataclasses.fields(m.WanConnectionState))
+    state_fields = dataclasses.fields(m.WanConnectionState)
+    assert all(f.default is dataclasses.MISSING for f in state_fields[:-1])
+    assert (state_fields[-1].name, state_fields[-1].default) == ("admin_enabled", None)  # P17
     assert list(_fields(m.WanConnectionConfig)) == [
         "name",
         "mode",

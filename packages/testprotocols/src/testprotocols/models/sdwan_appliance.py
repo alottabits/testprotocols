@@ -129,6 +129,13 @@ class L3Rule:
     whose rules differ is refused per value, naming the rules (``docs/archetypes/README.md``, "Reads
     back").
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the rule
+    in its list switched off: it keeps its place and matches nothing. ``True`` otherwise, also on
+    a family whose rules have no such switch. A read reports every rule in its place with its
+    state; a write of a list writes each rule's state as given, and a family whose rules have no
+    switch refuses ``False`` per value. The state is not part of the rule's place in the order.
+    It is not whether the rule takes effect.
+
     Deprecated: *syslog_enabled*; use *traffic_logging*, read through
     ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
     *traffic_logging* defaults to ``TrafficLogging.OFF``, the typed form of the released default
@@ -152,6 +159,7 @@ class L3Rule:
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 class L7MatchType(StrEnum):
@@ -578,6 +586,13 @@ class ShapingRule:
     ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
     it.
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule in its place with
+    its state; a write writes each rule's state as given, and a family whose rules have no switch
+    refuses ``False`` per value. The state is not part of the key, nor of the position. It is not
+    whether the rule shapes traffic on an uplink.
+
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
     """
@@ -590,6 +605,7 @@ class ShapingRule:
     priority: ShapingPriority | None = None
     match: TrafficMatch | None = field(default=None, kw_only=True)
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -641,6 +657,14 @@ class PortForwardRule:
     parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
     no family holds a forward on another uplink than its parent's.
 
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off by the entry's own setting. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. A forward of
+    ``OneToManyNatRule.port_forwards`` states its own. It is not whether the device translates by
+    the entry (``NatRules.get_translations``).
+
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
     become required. Removal not before the first release 6 months after the release that
@@ -663,6 +687,7 @@ class PortForwardRule:
     allowed_remote_cidrs: list[str] = field(default_factory=lambda: ["any"])
     public_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     local_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
 
 
 @dataclass
@@ -685,6 +710,13 @@ class OneToOneNatRule:
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
     by key").
 
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
+    entry switched off by the entry's own setting. ``True`` otherwise,
+    also on a family whose entries have no such switch. It is not part of the key: an entry held
+    off occupies its key, and a request of that key writes the state the request gives. A family
+    whose entries have no switch refuses ``False`` per value. It is not whether the device
+    translates by the entry (``NatRules.get_translations``).
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -696,6 +728,7 @@ class OneToOneNatRule:
     lan_ip: str
     uplink: str = "any"
     allowed_inbound: list[NatInboundAllow] = field(default_factory=list[NatInboundAllow])
+    enabled: bool = field(default=True, kw_only=True)
 
 
 @dataclass
@@ -711,6 +744,9 @@ class OneToManyNatRule:
     question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
     is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
     own *uplink* takes no part in it (``PortForwardRule``).
+
+    The mapping has no state of its own in this record: each forward states its own
+    (``PortForwardRule.enabled``).
 
     A rule with no forwards is written where the family holds the rule as an object of its
     own. Where the rule exists on the device only through its forwards, a rule with none
@@ -736,7 +772,8 @@ class UplinkState(StrEnum):
     The state says only whether the uplink is usable. ``UP``: it can forward, whether or not it
     carries traffic now. ``DEGRADED``: it forwards but is impaired, and nothing else.
     ``CONNECTING``: it is coming up and does not forward yet. ``DOWN`` and ``NOT_CONNECTED``
-    keep their meanings. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
+    keep their meanings. No member names an uplink's own setting; it is
+    ``UplinkStatus.admin_enabled``. ``UNKNOWN``: the driver cannot say whether the uplink is usable,
     because the product says it cannot determine it, because it printed a word the driver
     does not map, or because the product's own indicators for this uplink disagree (two
     health checks that measure it report different states). A driver never picks one
@@ -816,6 +853,12 @@ class UplinkStatus:
     ``UNKNOWN`` with the usual basis where it reads none. The field defaults to ``UNSTATED``:
     a driver not yet updated leaves it, which is true of it.
 
+    *admin_enabled* is the uplink's administrative state: ``False`` when the uplink is
+    switched off by its own setting (``WanLinkAdmin.bring_wan_down``); ``True`` otherwise,
+    also on a family whose uplink has no such setting; ``None`` where the driver cannot tell.
+    *state* stays the uplink's usability: an uplink switched off reads the state the family
+    prints for it.
+
     ``ip``, ``gateway``, ``public_ip`` and ``primary_dns`` are ``""`` when the
     product does not report them.
 
@@ -840,6 +883,7 @@ class UplinkStatus:
     carrying_traffic: bool | None = None  # None = no role known
     state_basis: UplinkStateBasis = UplinkStateBasis.UNSTATED  # what state reflects
     transport: str | None = None  # the family's transport label or colour; None = it has none
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the uplink's own setting
 
 
 # --- Threat prevention (IDS / IPS + malware) ---
@@ -966,7 +1010,12 @@ class SecurityEvent:
 
 
 class DhcpMode(StrEnum):
-    """How the appliance handles DHCP on a VLAN."""
+    """How a VLAN or an interface handles DHCP: the kind of DHCP object it holds.
+
+    ``SERVER`` and ``RELAY`` name a held server or relay, switched on or off
+    (``InterfaceDhcpConfig.enabled``, ``VlanConfig.dhcp_enabled``). ``DISABLED``: it holds
+    neither; on a write, the held server and relay are removed.
+    """
 
     SERVER = "server"
     RELAY = "relay"
@@ -1061,6 +1110,15 @@ class VlanConfig:
     "Per-value refusal"). On a read, it is the name of the interface the plane binds, the
     default one included, and ``None`` only where the plane binds none: a VLAN written with
     ``interface=None`` reads back with the default interface's name.
+
+    ``enabled`` is the VLAN's own administrative state. ``False`` means the device holds the
+    VLAN in its configuration switched off by a setting of the VLAN itself; ``True`` otherwise,
+    also on a family with no such setting. It is not whether the segment is up. A family
+    without the setting refuses ``False`` per value.
+
+    ``dhcp_enabled`` is the administrative state of the DHCP server or relay *dhcp_mode*
+    names, as ``InterfaceDhcpConfig.enabled`` states it for an interface; it is not the VLAN's
+    own state.
     """
 
     vlan_id: int
@@ -1075,6 +1133,8 @@ class VlanConfig:
     reserved_ranges: list[ReservedRange] = field(default_factory=list[ReservedRange])
     relay_targets: list[str] = field(default_factory=list[str])
     interface: str | None = None
+    enabled: bool = field(default=True, kw_only=True)  # the VLAN's own state; False = held off
+    dhcp_enabled: bool = field(default=True, kw_only=True)  # the DHCP server's or relay's own state
 
 
 @dataclass
@@ -1097,9 +1157,15 @@ class DhcpLease:
 
 
 class VpnRole(StrEnum):
-    """Role a device plays in the site-to-site VPN overlay."""
+    """Role a device plays in the site-to-site VPN overlay.
 
-    DISABLED = "disabled"
+    Deprecated: ``DISABLED``. A device with no overlay participation is read as ``None`` by
+    ``SiteToSiteVpn.get_vpn_config(form="current")``; a participation switched off is
+    ``SiteToSiteVpnConfig.enabled`` ``False`` with its role. Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
+
+    DISABLED = "disabled"  # deprecated: no participation is None; switched off is enabled=False
     HUB = "hub"
     SPOKE = "spoke"
 
@@ -1123,20 +1189,38 @@ class VpnHub:
 
     ``name`` is the testbed-level hub identifier; the plugin maps it to the
     vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site, on a
-    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route``
-    points the spoke's default route into the overlay via this hub.
+    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route`` is
+    ``True`` where the device holds the entry that points the spoke's default route into the
+    overlay via this hub, whatever that entry's own state, which is ``default_route_enabled``.
+
+    ``default_route_enabled`` is that entry's own administrative state: ``False`` where the
+    device holds it switched off by its own setting, ``True`` otherwise, also on a family
+    whose entry has no such setting and whenever ``use_default_route`` is ``False``. A request
+    with ``use_default_route=False`` and ``default_route_enabled=False`` is malformed
+    (``ValueError``) on every family. A family whose entry cannot be switched off refuses
+    ``False`` per value. With ``use_default_route`` ``False``, ``default_route_enabled`` is
+    ``True``: no entry is held, so none is held switched off ("Own state").
     """
 
     name: str
     use_default_route: bool = False
+    default_route_enabled: bool = field(default=True, kw_only=True)  # the entry's own state
 
 
 @dataclass
 class VpnSubnet:
     """A local subnet and whether it is advertised into the overlay.
 
-    ``advertise=False`` is "not advertised" on every family; a request states each subnet's
-    flag, and ``advertise=False`` is the only withdrawal (``SiteToSiteVpn.set_vpn_config``).
+    ``advertise`` is the subnet's advertisement setting as configured: ``True`` where the
+    device holds an advertisement for the subnet, ``False`` where it holds none, on every
+    family. It is not whether the prefix is being advertised now. On a family whose advertisement
+    object has a switch of its own, an object held switched off cannot be stated by
+    ``advertise``: the read raises naming it ("Ambiguous object"), and a write that would change
+    it is refused per value. On a family that keeps a statement in its configuration without
+    applying it, an advertisement so held reads as none held: the device itself treats such a
+    statement as absent from its active configuration. A request states each
+    subnet's flag, and ``advertise=False`` is the only withdrawal
+    (``SiteToSiteVpn.set_vpn_config``).
 
     Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At removal
     the field is required. Removal not before the first release 6 months after the release that
@@ -1161,9 +1245,24 @@ class SiteToSiteVpnConfig:
     subnet, an omitted reported subnet and an unreported requested one being refused per value
     (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
     with ``Bgp.set_bgp_config``).
+
+    ``enabled`` is the overlay participation's own administrative state. ``False`` means the
+    device holds the participation switched off by a setting of its own; ``True`` otherwise,
+    also on a family with no such setting. The role and the hubs are reported whatever
+    ``enabled`` holds. Where the family switches the overlay off on its tunnel interface, the
+    setting is that interface's and is written only here (``RoutedInterfaces`` reports it on
+    the tunnel's record); where the overlay rides several tunnel interfaces held in different
+    states, the read fails with the no-acknowledgement error, naming them. A family without
+    the setting refuses ``False`` per value.
+
+    Deprecated: ``VpnRole.DISABLED`` in *role*. During the period ``get_vpn_config()`` still
+    reads it, with its released meaning (no participation, or one switched off); a reader
+    opts into ``get_vpn_config(form="current")`` and reads ``None`` or *enabled*. Removal not
+    before the first release 6 months after the release that deprecates it.
     """
 
     role: VpnRole
+    enabled: bool = field(default=True, kw_only=True)  # the participation's own state
     hubs: list[VpnHub] = field(default_factory=list[VpnHub])
     subnets: list[VpnSubnet] = field(default_factory=list[VpnSubnet])
 
@@ -1208,7 +1307,9 @@ class VpnPeerStatus:
     for it). Where it cannot state the key (below), the read fails with the no-acknowledgement
     error, naming the peer: the device holds sessions the record cannot tell apart, which is
     neither a caller error nor a per-value refusal ("Ambiguous object"). ``state`` is the
-    state the device prints for this session. ``uplink`` names the local uplink carrying the
+    state the device prints for this session. It is operational only: that the overlay
+    participation is switched off is ``SiteToSiteVpnConfig.enabled``, never a ``state``.
+    ``uplink`` names the local uplink carrying the
     session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
 
@@ -1614,7 +1715,7 @@ class StaticRoute:
     The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
     ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
     is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.PENDING`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
+    verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
     no verdict (``None``), whether the route is installed is the family's; each driver records it
     in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
     route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per
@@ -1634,18 +1735,16 @@ class StaticRoute:
     qualifier and a list of string labels are not this field: an entry holding one is an entry the
     read cannot state.
 
-    ``enabled`` is the entry's administrative state. ``False`` means the device holds the entry in
-    its configuration switched off; ``True`` otherwise, also on a family whose entry has no such
+    ``enabled`` is the entry's own administrative state. ``False`` means the device holds the entry
+    in its configuration switched off; ``True`` otherwise, also on a family whose entry has no such
     setting. It is not whether the route is installed (``RoutingRead``): an entry whose next hop or
     interface is down, or which a probe withdrew, reads ``True``. A family that cannot switch an
     entry off refuses ``False`` per value. Where a family holds the state per route, every record
     of the route reads it. A setting that keeps the entry when its interface goes down, one that
     holds the entry back from the forwarding table, and a passive or active option are settings of
-    their own, never ``enabled=False``: an entry holding one is an entry the read cannot state. A
-    block above the route switched off is no property of the entry: the read raises over the
-    entries below it, naming the block, and a write of such an entry's key is refused per value.
-    Where a family can switch off both the route and a next hop's own statement, a record whose
-    route and own statement are both switched off is one the read cannot state.
+    their own, never ``enabled=False``: an entry holding one is an entry the read cannot state.
+    Where a family can switch off both the route and a next hop's own statement, a record reads
+    ``False`` where either is switched off.
 
     Where a family changes ``tag`` or ``enabled`` of a held entry only by removing the entry and
     adding it again, the driver carries the entry's other values across and states the window in
@@ -1662,7 +1761,7 @@ class StaticRoute:
     probe: str | None = None  # the ReachabilityProbe probe this next hop follows; None = none
     distance: int | None = None  # the device's own scale; None = none configured
     tag: int | None = None  # the numeric route tag, 1 to 4294967295; None = the entry carries none
-    enabled: bool = True  # the administrative state; False = held switched off
+    enabled: bool = True  # the entry's own administrative state; False = held switched off
 
 
 # --- BGP ---
@@ -1698,10 +1797,24 @@ class BgpSessionState(StrEnum):
 @dataclass
 class BgpNeighbor:
     """A configured BGP neighbor (minimal — timers/auth/multihop grow on
-    evidence)."""
+    evidence).
+
+    ``enabled`` is the neighbour's own session switch as configured: ``False`` means the
+    device holds the neighbour with its session stopped by its own setting; ``True``
+    otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is
+    whether the device holds the neighbour activated for the IPv4 unicast address family:
+    ``False`` means it holds it not activated, by its own statement or because the family
+    does not activate a neighbour that holds none; ``True`` otherwise. The two are
+    independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and a
+    stop or activation held on a peer group or on the process is not the neighbour's. A
+    family without a switch refuses its ``False`` per value. Neither is part of what
+    identifies the neighbour.
+    """
 
     peer_ip: str
     remote_as: int
+    enabled: bool = field(default=True, kw_only=True)  # own session switch; False = held stopped
+    ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
 
 
 @dataclass
@@ -1752,17 +1865,6 @@ class UptimeStart(StrEnum):
     UNSTATED = "unstated"
 
 
-class AdminStopBasis(StrEnum):
-    """Where ``BgpPeerStatus.admin_stopped`` comes from.
-
-    A setting a controller holds may not yet be on the device.
-    """
-
-    OPERATIONAL = "operational"  # the device's operational report for the session
-    DEVICE_CONFIGURATION = "device_configuration"  # the neighbour's shutdown setting on the device
-    CONTROLLER_CONFIGURATION = "controller_configuration"  # the shutdown setting a controller holds
-
-
 @dataclass
 class BgpPeerStatus:
     """Observed status of one BGP neighbor session (read-only).
@@ -1784,18 +1886,12 @@ class BgpPeerStatus:
 
     ``admin_stopped`` is ``True`` where the family reports the session stopped by
     configuration (the neighbour shut down), ``False`` where it reports that it is not, and
-    ``None`` where the family does not publish it. The driver fills it from what the family
-    publishes for the session (a state word, a flag, the neighbour's shutdown setting) and
-    never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A test that
-    needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is True``.
-
-    ``admin_stopped_basis`` says where the value comes from; it is set exactly when
-    ``admin_stopped`` is set and ``None`` together with it, as ``uptime_start`` is with
-    ``uptime_seconds``. A configuration basis states the setting, not that the device has
-    applied it: a test that needs the session stopped on the device requires ``state is IDLE``
-    beside it. A configured shutdown value under which the family documents that the session
-    stays up (a soft graceful shutdown) is not an administrative stop: it reads
-    ``admin_stopped`` ``False``, on the configuration basis.
+    ``None`` where the family does not publish it. The driver fills it from the device's
+    operational report for the session (a state word or a flag), never from a configured
+    setting and never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A
+    test that needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is
+    True``. The neighbour's own administrative setting is ``BgpNeighbor.enabled``; neither is
+    read from the other.
     """
 
     peer_ip: str
@@ -1805,4 +1901,3 @@ class BgpPeerStatus:
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
     admin_stopped: bool | None = None  # None = the family does not publish it
-    admin_stopped_basis: AdminStopBasis | None = None  # set exactly when admin_stopped is

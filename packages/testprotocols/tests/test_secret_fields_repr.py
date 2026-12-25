@@ -12,7 +12,7 @@ import dataclasses
 from testprotocols.models.cpe_gateway import PppoeCredentials
 from testprotocols.models.networking import Secret, SecretForm
 from testprotocols.models.router import SnmpAccess, SnmpCommunity
-from testprotocols.models.tr069 import AcsConfig
+from testprotocols.models.tr069 import AcsClientSwitchKind, AcsConfig
 
 SECRET = "s3cret-value"
 OTHER = "other-secret"
@@ -27,7 +27,14 @@ def _field(cls: type, name: str) -> dataclasses.Field[object]:
 def _acs(password: str | None, cr_password: str | None) -> AcsConfig:
     # Positional construction, in the declared field order.
     return AcsConfig(
-        True, "https://acs.example.com", "cpe", password, True, 300, "acs", cr_password
+        AcsClientSwitchKind.ON,
+        "https://acs.example.com",
+        "cpe",
+        password,
+        True,
+        300,
+        "acs",
+        cr_password,
     )
 
 
@@ -50,6 +57,7 @@ def test_field_order_unchanged() -> None:
         "name",
         "access",
         "allowed_sources",
+        "enabled",
     ]
     assert [f.name for f in dataclasses.fields(PppoeCredentials)] == [
         "username",

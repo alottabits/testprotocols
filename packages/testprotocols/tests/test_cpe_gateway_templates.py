@@ -370,11 +370,17 @@ def test_ntp_sync_state_extension() -> None:
     from testprotocols.models.switch import NtpSyncState, NtpSyncStatus
     from testprotocols.ntp_config import NtpConfig
 
-    assert protocol_attrs(NtpConfig) == {"set_ntp_servers", "get_ntp_servers", "get_sync_state"}
+    assert protocol_attrs(NtpConfig) == {
+        "set_ntp_servers",
+        "get_ntp_servers",
+        "get_sync_state",
+        "get_ntp_enabled",
+        "set_ntp_enabled",
+    }
     assert [m.name for m in NtpSyncStatus] == [
         "SYNCHRONISED",
         "UNSYNCHRONISED",
-        "DISABLED",
+        "NOT_RUNNING",
         "UNKNOWN",
     ]
     assert [f.name for f in dataclasses.fields(NtpSyncState)] == [
@@ -402,8 +408,8 @@ def test_ntp_sync_status_one_meaning_per_member() -> None:
         "``UNSYNCHRONISED``: NTP is on and at least one server is configured, and the clock"
         " follows none (none reachable yet, none selected, or the device says it runs on its"
         " local clock).",
-        '``DISABLED``: NTP is off, or no server is configured. It never means "configured but'
-        ' none reachable yet".',
+        "``NOT_RUNNING``: synchronisation does not run on the device: its NTP client is switched"
+        " off, or it holds no server.",
         "``UNKNOWN``: the device printed a status word the driver does not recognise; it is"
         " reported, never raised and never mapped to another member.",
     ):

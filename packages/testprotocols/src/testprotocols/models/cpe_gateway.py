@@ -144,6 +144,10 @@ class WanConnectionState:
     publishes no lease time; *provisioning_mode* follows the addresses filled, ``None`` only
     while neither family of addresses is up; *uptime_s* is ``None`` where the family prints
     no session uptime.
+
+    *admin_enabled* is the connection's administrative state, the setting
+    ``WanLinkAdmin.bring_wan_down`` writes, with the meanings of
+    ``UplinkStatus.admin_enabled``. *status* stays the session's state.
     """
 
     status: WanStatus
@@ -155,6 +159,7 @@ class WanConnectionState:
     delegated_prefix: str | None
     provisioning_mode: ProvisioningMode | None
     uptime_s: int | None
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the connection's own setting
 
 
 # --- The DNS forwarder --------------------------------------------------------------------
@@ -312,7 +317,11 @@ class WeeklySchedule:
 @dataclass(frozen=True)
 class HostBlock:
     """A per-host block of traffic through the gateway. *mac* is the canonical lowercase
-    colon-separated form; *schedule* is ``None`` for a block that applies at all times."""
+    colon-separated form; *schedule* is ``None`` for a block that applies at all times.
+
+    ``enabled`` is the block's own administrative state: ``False`` means the device holds the
+    block switched off; ``True`` otherwise. ``block_host`` writes it; a family whose blocks have
+    no such switch reads ``True`` and refuses ``False`` per value."""
 
     mac: str
     schedule: WeeklySchedule | None = None

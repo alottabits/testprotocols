@@ -213,7 +213,7 @@ The review answers these questions, in this order, for every item:
    wait, the uptime, the session or lease state). A write-only member with
    neither is `not met`: no driver could ever show that it worked.
    A write changes nothing its paired read does not show; a setting it depends on has its own
-   read and write, and the write refuses while that prerequisite is not met
+   read and write, and the write is sent whatever that setting's state
    (`docs/archetypes/README.md`, "No side effects").
    The member promises its **acknowledgement**, not the device's resulting
    state: the call returns normally only when the family acknowledged the
@@ -320,7 +320,7 @@ The review answers these questions, in this order, for every item:
     is told about; a refusal is found the first time the test runs.
     Portability across families is weighed against this and does not
     outrank it: the test design knows which kind of device it targets.
-    Nothing is left for a driver to interpret. The review applies seven
+    Nothing is left for a driver to interpret. The review applies eight
     checks to each added or changed member and model.
     **One meaning.** Where reviewed families hold the concern in different
     forms (outbound translation as a switch per uplink on some, as a rule
@@ -390,11 +390,13 @@ The review answers these questions, in this order, for every item:
     not existence: each local subnet the read reports is listed, with
     `VpnSubnet.advertise` false where it is not advertised.
     **Partial reads.** Where a read leaves objects out because the record
-    cannot state them truthfully (disabled, several values where the
+    cannot state them truthfully (several values where the
     record holds one, scheduled, a match the record cannot express,
     shared, malformed), the capability gives the caller a way to see that
     entries were left out and why (`docs/archetypes/README.md`, "Read and
-    write reach"). A read that looks complete and is not is a condition.
+    write reach"). An object is not left out for its own state where at least
+    two reviewed families document the form: its record has a field for it. A
+    read that looks complete and is not is a condition.
     **One device list.** Where several members read or write one
     device list or object, the contract says so, and the position of each
     member's entries across the members is readable. A member's entry is
@@ -403,8 +405,12 @@ The review answers these questions, in this order, for every item:
     outbound translation has one writer per device, so on a device whose
     `NatRules` writes it, `FirewallZones.set_zone_defaults` refuses
     `masquerade=True` per value.
+    **Kinds of state.** No field and no enum holds both a setting the caller
+    writes and a finding of the device. A value that says someone switched
+    the object off sits in the object's configuration record; a status enum
+    has no such value.
     For an item that adds or changes a `testoperations` operation, the
-    seven checks apply to the operation's parameters and result, and three
+    eight checks apply to the operation's parameters and result, and three
     more to what it composes.
     **Cannot-tell values.** The operation's docstring names the tagged
     values it acts on and says how it treats the others: a value that says

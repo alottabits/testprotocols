@@ -5,11 +5,11 @@ or up, identified by its uplink name. The lever is published by a Linux-based WA
 digital twin), which can admin-down its own uplink, and by a closed gateway
 whose management plane carries an administrative WAN enable (the CPE gateway
 archetype composes it as ``wan_admin``, with the connection's name as the
-uplink name and ``wan_connection.get_wan_state`` as the paired read). An
-API-managed appliance generally cannot — its management plane exposes no
-such operation, and link impairment for appliance tests is the
-traffic-controller's job (the same boundary as the netem precedent; see
-SPLITS.md). The methods moved here from ``router.Router`` so the read
+uplink name and ``wan_connection.get_wan_state`` as the paired read). An SD-WAN appliance
+composes it where its management plane holds a setting that switches an uplink off (the
+uplink name, ``UplinkStatus.admin_enabled`` as the paired read); link impairment stays the
+traffic controller's job (the same boundary as the netem precedent; see SPLITS.md). The
+methods moved here from ``router.Router`` so the read
 surface stays universal across the WAN-edge archetypes while link
 administration rides only on the substrates that publish it.
 
@@ -36,8 +36,10 @@ class WanLinkAdmin(Protocol):
         ``get_uplinks()`` reports (``testprotocols.wan_uplinks``); on the Linux twin, which
         composes no ``WanUplinks``, a key of ``Router.get_wan_interface_status()``, the twin's
         read of its WAN interfaces; on a gateway, the connection's name
-        (``WanConnectionConfig.name``). The state is confirmed by ``WanSession.get_wan_state``
-        on the gateway and ``Router.get_wan_interface_status`` on the twin.
+        (``WanConnectionConfig.name``). The setting is read back by
+        ``WanSession.get_wan_state(uplink).admin_enabled`` on the gateway,
+        ``WanUplinks.get_uplink(uplink).admin_enabled`` on the appliance, and
+        ``Router.get_wan_interface_status`` on the twin.
 
         During the period the released keyword *label* keeps working, as for
         ``Router.get_link_health``: a driver reads whichever of *uplink* and *label* is given,
@@ -58,8 +60,10 @@ class WanLinkAdmin(Protocol):
         ``get_uplinks()`` reports (``testprotocols.wan_uplinks``); on the Linux twin, which
         composes no ``WanUplinks``, a key of ``Router.get_wan_interface_status()``, the twin's
         read of its WAN interfaces; on a gateway, the connection's name
-        (``WanConnectionConfig.name``). The state is confirmed by ``WanSession.get_wan_state``
-        on the gateway and ``Router.get_wan_interface_status`` on the twin.
+        (``WanConnectionConfig.name``). The setting is read back by
+        ``WanSession.get_wan_state(uplink).admin_enabled`` on the gateway,
+        ``WanUplinks.get_uplink(uplink).admin_enabled`` on the appliance, and
+        ``Router.get_wan_interface_status`` on the twin.
 
         During the period the released keyword *label* keeps working, as for
         ``Router.get_link_health``: a driver reads whichever of *uplink* and *label* is given,

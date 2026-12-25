@@ -33,7 +33,7 @@ class NtpConfig(Protocol):
         ...
 
     def get_ntp_servers(self) -> list[NtpServer]:
-        """Return the configured NTP servers."""
+        """Return every NTP server the device holds, one switched off with ``enabled=False``."""
         ...
 
     def get_sync_state(self) -> NtpSyncState:
@@ -46,5 +46,28 @@ class NtpConfig(Protocol):
         ``SYNCHRONISED`` with ``server=None`` has one meaning: synchronised, the server not
         published. ``offset_ms`` is ``None`` where the family publishes no such figure. Raises
         ``NotSupportedError`` where the family publishes no synchronisation state at all.
+        """
+        ...
+
+    def get_ntp_enabled(self) -> bool | None:
+        """Return whether the device's NTP client is switched on.
+
+        ``True``, ``False``, or ``None`` where the family has no such switch. Three cases: where
+        the family holds the switch, the read returns its state; where the family's cited pages
+        establish that it has no such switch, the read returns ``None`` and the write refuses;
+        where the cited pages neither show the switch nor establish its absence, both members
+        raise ``NotSupportedError``.
+        """
+        ...
+
+    def set_ntp_enabled(self, enabled: bool) -> None:
+        """Write the switch of the device's NTP client; the member writes the switch only.
+
+        Raises ``NotSupportedError`` where the family has no such switch, and where the cited
+        pages neither show the switch nor establish its absence (``get_ntp_enabled``).
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found switch where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...

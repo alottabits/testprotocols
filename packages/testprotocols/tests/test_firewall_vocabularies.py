@@ -69,6 +69,9 @@ class _FakeFilter:
     def get_rule(self, chain: Chain | str, name: str) -> FirewallRule:
         raise KeyError(name)
 
+    def set_rule_enabled(self, chain: Chain, name: str, enabled: bool) -> None:
+        raise KeyError(name)
+
     def flush_chain(self, chain: Chain | str) -> None:
         self.rules[Chain(chain)].clear()
 

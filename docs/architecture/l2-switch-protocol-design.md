@@ -979,3 +979,26 @@ host and port twice in a syslog request, is refused per value; one host on two p
 syslog destinations, and a column that holds one destination per host refuses the second per
 value. Another `prefer` on a held NTP host, or other `roles` on a held syslog host and port,
 edits that entry.
+
+**2026-12-20 — a rule's own state, a port's own setting, the first-hop-security reads.** The
+own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P10, P13, P16, P18; its
+`feat!:` PR, PR #132) changes these members as they reach the switch families; the record above
+and its deltas stand as written. Counts are of the 9 switch reference families, of which 2 refuse
+`SwitchAcl` and `SwitchQos` whole. P10: `SwitchAclRule.enabled` states a rule held switched off;
+3 of the 7 that implement `SwitchAcl` read and write it instead of reading the rule as in use (2
+stop creating it in use on a write-back), 4 read `True` and refuse `False` per value (on 2 the
+absence of a switch is not established); 1 raises over an entry tied to a time range instead of
+reading it as always in use, and 1 over a list or binding statement held off, naming it. P13:
+`QosRule.enabled` is read and written on 3 of the 7 that implement `SwitchQos` (2 report a rule
+they left out, 1 of them stops refusing a request of its key; 1 stops reading the rule as in use
+and creating it in use), and refused `False` per value on 4 until a form is established; the port
+scope of `get_rules` and `get_rule_ports` is widened to state a rule bound to no port, which 2
+families report with `[]` (1 instead of leaving the rule out, 1 instead of raising) and accept
+with rules, the other 5 refusing `[]` with rules per value. P16: `PortStatusEntry.admin_enabled`
+(and `PoePortStatus.admin_enabled`) state the port's own setting apart from its link: filled on 7
+of the 9 families (1 reads `None` until the setting's read is established, 1 refuses the
+capability), PoE on 8; `LinkState.DISABLED`, `PoeStatus.DISABLED` and `PortAdminState` are
+deprecated, and an updated driver reports a port switched off as `DOWN` (or the printed link) and
+one whose PoE is switched off as `OFF`; `SwitchPorts.set_port(enabled)` is read back by
+`get_port`. P18: `FirstHopSecurity.get_dhcp_snooping` and `get_dai` read the setting the write
+sends, on 7 of the 9 families (2 refuse them as they refuse every member).

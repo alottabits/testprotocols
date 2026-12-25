@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Iterable
+from typing import override
 from unittest.mock import MagicMock
 
 import pytest
@@ -691,3 +692,140 @@ def test_homing_texts_state_the_subnet_list_and_the_order() -> None:
             " not clean it; it is removed on the device." in doc
         ), op
         assert "remove the VLAN definition and its advertisement there first" not in doc, op
+
+
+# --- own state per object (proposal 2026-12-18, P4) ---
+
+
+class NotSupportedError(Exception):
+    """The driver's own refusal class: ``testprotocols`` defines none (``GAPS.md``,
+    2026-12-02), so a driver raises its own, or its framework's, under this name."""
+
+
+class _Fake:
+    """A ``SiteToSiteVpn`` whose ``get_vpn_config`` records the form it was asked for."""
+
+    def __init__(self, config: SiteToSiteVpnConfig | None, *, refuses_current: bool) -> None:
+        self.config = config
+        self.refuses_current = refuses_current
+        self.forms: list[str] = []
+        self.written: list[SiteToSiteVpnConfig | None] = []
+
+    def get_vpn_config(self, form: str = "legacy") -> SiteToSiteVpnConfig | None:
+        self.forms.append(form)
+        if form == "current" and self.refuses_current:
+            raise NotSupportedError("form='current': implement the current form")
+        return self.config
+
+    def set_vpn_config(self, config: SiteToSiteVpnConfig | None) -> None:
+        self.written.append(config)
+
+    def get_vpn_peers(self) -> list[VpnPeerStatus]:
+        return []
+
+
+def _participation(*, enabled: bool = True) -> SiteToSiteVpnConfig:
+    return SiteToSiteVpnConfig(
+        role=VpnRole.SPOKE,
+        enabled=enabled,
+        hubs=[VpnHub("hub-a", True, default_route_enabled=False)],
+        subnets=[VpnSubnet("10.1.30.0/24", False)],
+    )
+
+
+def test_homing_reads_the_current_form_and_falls_back() -> None:
+    current = _Fake(_participation(), refuses_current=False)
+    set_subnet_advertised(current, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert current.forms == ["current"]
+    assert len(current.written) == 1
+
+    legacy = _Fake(_participation(), refuses_current=True)
+    set_subnet_advertised(legacy, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert legacy.forms == ["current", "legacy"]
+    assert len(legacy.written) == 1
+
+    verify = _Fake(_participation(), refuses_current=True)
+    verify_home(_vlan(), MagicMock(), verify)  # type: ignore[arg-type]  # a structural fake
+    assert verify.forms[:2] == ["current", "legacy"]
+
+
+class _NoForm:
+    """A driver still on the released signature: ``get_vpn_config()`` takes no ``form``."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.written: list[SiteToSiteVpnConfig | None] = []
+
+    def get_vpn_config(self) -> SiteToSiteVpnConfig | None:
+        self.calls += 1
+        return _participation()
+
+    def set_vpn_config(self, config: SiteToSiteVpnConfig | None) -> None:
+        self.written.append(config)
+
+
+class _Raises(_Fake):
+    def __init__(self, error: Exception) -> None:
+        super().__init__(_participation(), refuses_current=False)
+        self.error = error
+
+    @override
+    def get_vpn_config(self, form: str = "legacy") -> SiteToSiteVpnConfig | None:
+        self.forms.append(form)
+        if form == "current":
+            raise self.error
+        return self.config
+
+
+def test_homing_reads_a_driver_without_the_form_parameter_through_the_legacy_form() -> None:
+    fake = _NoForm()
+    set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.calls == 1
+    assert len(fake.written) == 1
+
+
+def test_homing_propagates_a_value_error_of_the_current_read() -> None:
+    fake = _Raises(ValueError("bad"))
+    with pytest.raises(ValueError, match="bad"):
+        set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.forms == ["current"]
+    assert fake.written == []
+
+
+def test_homing_propagates_a_type_error_raised_inside_the_driver() -> None:
+    fake = _Raises(TypeError("inside the driver"))
+    with pytest.raises(TypeError, match="inside the driver"):
+        set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert fake.forms == ["current"]
+    assert fake.written == []
+
+
+def test_homing_passes_enabled_through() -> None:
+    fake = _Fake(_participation(enabled=False), refuses_current=False)
+    set_subnet_advertised(fake, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    written = fake.written[0]
+    assert written is not None
+    assert written.enabled is False
+    assert written.role is VpnRole.SPOKE
+    assert written.hubs == [VpnHub("hub-a", True, default_route_enabled=False)]
+    assert written.subnets == [VpnSubnet("10.1.30.0/24", True)]
+
+    helper = _Fake(_participation(enabled=False), refuses_current=False)
+    homing._set_advertise(helper, "10.1.30.0/24", True)  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage]  # a structural fake
+    assert helper.written[0] == written
+
+
+def test_homing_reads_none_as_no_local_subnet() -> None:
+    absent = _Fake(None, refuses_current=False)
+    set_subnet_advertised(absent, "10.1.30.0/24", False)  # type: ignore[arg-type]  # a structural fake
+    homing._set_advertise(absent, "10.1.30.0/24", False)  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage]  # a structural fake
+    assert absent.written == []
+    with pytest.raises(Exception, match="no overlay participation") as raised:
+        set_subnet_advertised(absent, "10.1.30.0/24", True)  # type: ignore[arg-type]  # a structural fake
+    assert type(raised.value).__name__ == "NotSupportedError"
+    with pytest.raises(Exception, match="no overlay participation") as raised:
+        homing._set_advertise(absent, "10.1.30.0/24", True)  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage]  # a structural fake
+    assert type(raised.value).__name__ == "NotSupportedError"
+    assert absent.written == []
+    verdict = verify_home(_vlan(), MagicMock(), absent)  # type: ignore[arg-type]  # a structural fake
+    assert verdict.subnet_advertised is False

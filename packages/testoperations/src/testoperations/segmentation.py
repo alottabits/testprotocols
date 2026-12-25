@@ -288,7 +288,8 @@ def find_matching_deny(
     Used to confirm an applied blocking rule is present in a read of the effective policy.
     *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
     ``ValueError``) and is compared exactly: a ``REJECT`` rule is not found for ``DENY``, nor
-    the reverse. Omitted, it is ``DENY``, which finds the released rule, and the call warns
+    the reverse. A rule whose ``enabled`` is ``False`` is not a match: it is held and matches
+    nothing. Omitted, it is ``DENY``, which finds the released rule, and the call warns
     (``DeprecationWarning``, at the caller), since *action* becomes required at the end of the
     period.
 
@@ -298,7 +299,8 @@ def find_matching_deny(
     blocking = _blocking(action, "find_matching_deny")
     for rule in rules:
         if (
-            rule.action == blocking
+            rule.enabled
+            and rule.action == blocking
             and rule.protocol == protocol
             and rule.src_cidr == src_cidr
             and rule.dst_cidr == dst_cidr

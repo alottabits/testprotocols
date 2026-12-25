@@ -1058,6 +1058,16 @@ record (2026-10-24)", findings).
   no driving test, so consolidation is deferred to a third shared consumer.
   Proposal and review: the consumer's dated proposal record (2026-09-09,
   accept-with-conditions).
+  **Update (2026-12-20, the own-state proposal, P4):** the operation reads the
+  overlay in the current form of `get_vpn_config` (the legacy form for a driver
+  that has no `form` parameter or refuses `"current"`) and rebuilds the record
+  by copying it and changing `subnets` only, so the participation's own state
+  and each hub's `default_route_enabled` pass through. A static route held
+  switched off is no longer left out of the subnets a family derives from its
+  static routes: the decision of 2026-12-17 ("a static route held switched off
+  is not a local subnet") is reversed by the maintainer's decision of
+  2026-12-18, and `SiteToSiteVpnConfig.subnets` lists the prefix of every
+  source, the switched-off ones too. The operation's semantics are unchanged.
 
 - **2026-12-03 — `SwitchQos` paired reads for `set_trust_mode` and `set_dscp_cos_map`**
   (deferred 2026-10-17): trigger fired — the harmonisation review, an archetype review of the
@@ -1197,7 +1207,7 @@ record (2026-10-24)", findings).
   `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
   `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
   `vrf`) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
-  `REACHABLE`, `UNREACHABLE`, or `PENDING` while no result exists yet where the family's read
+  `REACHABLE`, `UNREACHABLE`, or `NO_RESULT` while the device reports no result where the family's read
   shows that, `None` where the family
   publishes no verdict of its own (maintainer decision 2026-12-05), never `UNREACHABLE` for a
   probe that may not have run (`NOT_REACHED` where the family's word cannot tell); `rtt_ms`; `loss_percent`; `figures_span`, the `ProbeSpan` the
@@ -1944,6 +1954,10 @@ own proposal.
 **Design notes (when picked up):** two public exception classes in `testprotocols`, which
 drivers raise or subclass; decided in their own proposal.
 
+**Update (2026-12-20, the own-state proposal):** `testoperations.homing` now raises a private
+`NotSupportedError` (in a private refusal module of `testoperations`) and recognises a driver's refusal by
+the class name along the exception's classes, until the shared class exists.
+
 **Cross-references:** `docs/archetypes/README.md` ("Driver-facing rules", "Acknowledged
 calls"); `docs/proposals/2026-12-02-harmonisation.md` ("Not proposed").
 
@@ -2094,7 +2108,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ## 2026-12-04 — waits and sequences over the managed-router scope members [priority: low]
 
-**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.verdict` leaving `PENDING`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
+**Signal:** `docs/proposals/2026-12-04-managed-router-scope.md`, "Out of scope". The proposal adds reads and levers whose confirmation is temporal: a probe verdict (`ProbeState.verdict` leaving `NO_RESULT`), a BGP session or tunnel whose uptime restarts after a reset (`BgpPeerStatus.uptime_seconds`, `VpnPeerStatus.uptime_seconds`), a session that leaves `WanStatus.CONNECTED` and returns (`WanSession.reset_session`).
 **Trigger to act:** a consumer test that needs one of these waits, or a second test that repeats the same sequence.
 **Out of scope right now because:** waits and sequences are `testoperations`, and the proposal leaves every `testoperations` operation to a separate review; the members state no call order and no member waits.
 **Design notes (when picked up):**
@@ -2434,6 +2448,8 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 **Design notes (when picked up):** no contract change: each driver implements the fields under the rules of the proposal. String labels on a route (1 appliance family) are not the numeric tag and go to that family's white-box extension. Reporting the effective value of a setting held above the route is a driver change on the families that have one.
 **Cross-references:** `models/sdwan_appliance.py` (`StaticRoute`), `static_routes.py`; the 2026-12-15 `StaticRoute` entry (this file); `docs/proposals/2026-12-17-static-route-base-fields.md`.
 
+**Update (2026-12-20, the own-state proposal, P2):** the `enabled` half is done on every set. A switched-off entry is reported and written on the 2 routing-switch and the 2 appliance families that hold the form, where the read raised and the write was refused; the removal refusal over a switched-off entry goes on 1 routing-switch and 1 appliance family. A family without the form reads `True` and refuses `False` per value (4 routing-switch and 2 appliance families; 1 more appliance family until a page shows its form). No block above the route plays a part in the entry's `enabled` any more: the raise and the refusal over a switched-off block go, and a record whose route statement or own next-hop statement is switched off reads `False`. The tag half stands as written: the interim on the switch and appliance families, and a tag held above the route, keep raising.
+
 ---
 
 ## 2026-12-17 — configuration groups not expanded by the reads of 3 reference families [priority: medium]
@@ -2444,3 +2460,36 @@ Until that proposal lands, a member the addendum adds or changes refuses where i
 **Design notes (when picked up):**
 - A driver change, no contract change: a read reports the configuration the device applies, an applied group's statements included, or raises naming the group where it cannot tell what the group holds.
 **Cross-references:** `static_routes.py` (`list_static_routes`); the 2026-12-15 `StaticRoute` entry and the 2026-12-17 `StaticRoute.tag` and `enabled` entry (this file); `docs/proposals/2026-12-17-static-route-base-fields.md` (device check 7).
+
+---
+
+## 2026-12-20 — own state: states left without a member [priority: low]
+
+**Signal:** the own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, "Out of scope" and each item's "Out of this item"; its `feat!:` PR, PR #132). Where at least two reviewed families document an object's own switch, the record has a field for it (P2 to P18). Below that bar a state stays plugin-local: the contract has no member or field, a driver states the state it reads where it can, and a family's read keeps raising over what it cannot state (the 2026-12-13 refusals entry, this file). The states below have no member or field, each with the count the proposal gives.
+- **Routing and VPN (P2, P3, P4, P6, P7, P8):** an address row's own switch on 1 router family (held switched off, the read raises naming it and a write that would change it is refused per value: `docs/archetypes/README.md`, "Own state" and "Ambiguous object"); a device-wide switch-off of every physical interface on 1 family; a diagnostics override of the configured state on 1 family; an instance whose switch-off moves its interfaces elsewhere on 1 family (a question of instance membership, not of state); an advertisement object held switched off on 1 family (the read raises naming it and a write that would change it is refused per value, as for the address row) and an IKE gateway held but not applied on 1 operating system; a stop or activation held on a peer group or template, or on the process (the process-wide stop of every session on 1 family; the process-level default that decides whether new neighbours are activated on 2); an advertised network held switched off on 2 families, through general configuration mechanisms; an OSPF area's own record (the area's switch is a list of areas on `OspfConfig`, `areas` stays `list[str]`; no record per area); a device-wide switch for IPv4 routing that OSPF requires on 1 family; a virtual address held switched off on its own on 1 family, whose read keeps raising over it; a tracked object that puts a redundancy group into its initial state on 2 families of 1 operating system (operational); a statement above the group kept without being applied on 1 operating system.
+- **Probes and flow export (P9):** the device-wide probe client and the device-wide flow service, 2 families each; removing an interface from the export (the only "off" form on 3 families) is a removal, not a held state.
+- **Filters, firewalls, NAT, shaping (P10 to P13):** a switch on a whole access list (1 operating system, 2 families, and the management filter state of 1 router family) and a switch on the statement that binds a list (1 operating system, 2 families, and 1 router family whose binding is a jump rule with its own switch), whose reads keep raising over them, naming them; the operational "not in use" flag of 1 router family; a rule's four-valued status on 1 gateway family; the chain switch and active level of 1 family and the levels of 1 more (not switches); a device-wide connection-tracking setting on 1 family; the L7 rule's switch on 1 appliance family; a per-entry operational field for "on, but not taking effect" (page-level on 1 family, driver-cited on 1 more); a NAT pool or rule set switched off on 1 operating system and a device-wide NAT mode on 1 operating system (2 families); a group switch over default rules the read does not report on 1 appliance family; an operational "invalid" flag of 1 router family, whose read keeps raising over it; the binding statement of a policy held off by the keep-and-skip mechanism of 1 operating system. A schedule on a policy, a rule or a block is a setting of its own ("Read and write reach"), outside this entry.
+- **DHCP, management servers, ports, uplinks (P14 to P17):** the own switch of a DHCP reservation (4 families) and of a DHCP option (2 families), a candidate for an item of its own; the switch of a reserved range (1 family) and a lease lock on a global pool (1 family); the routing-instance switch that no DHCP member reads (it plays no part in `set_interface_dhcp`, which no longer refuses a write for an interface in such an instance); a switch per AAA protocol over every server of it (1 router family); a device-wide logging switch (1 router family page-cited, 1 not established); a device-wide switch over every physical port (1 family); an aggregate whose switch-off downs its members (2 families); the meaning of `StpPortState.DISABLED`, which waits for the families' pages; the second appliance form on the management interface (1 family); a connection's persistence (runtime-only on 1 family).
+- **Wi-Fi and CPE gateway (P18):** a device switch above every mapping protocol (2 families); a DNS upstream's own switch (1 family); the radio switch a BSS shares (1 family); a WPS read from a session word (1 family).
+- **Members the items decline to add:** a binding read for `TrafficShaping` (which policy an uplink binds: held on 5 of 8 router families, driver-cited, 2 of 3 trigger families, not established on the third and on the appliance families).
+- **Two per-method unsupported cases:** on the router set, the NTP client's switch pair (`NtpConfig.get_ntp_enabled`, `set_ntp_enabled`) on the 2 router trigger families whose cited pages neither show the switch nor establish its absence: both members raise (`NotSupportedError`) there until a page or a device check settles it (the proposal's device checks, P15); on the CPE gateway set, `PortLink.set_port_enabled` on the 1 family whose stored switch form is not established (4 of 5 implement it).
+**Update (2026-12-22, the proposal's round 2, P11, P17, P18):** the zone's and the pair's writes and the rule's switch in place are members now: `FirewallZones.set_zone_enabled`, the `enabled` keyword of `FirewallZones.set_forwarding` and `PacketFilter.set_rule_enabled` (no state field stays read-only); so is the write of the BSS's second switch, `WifiBss.set_access_point_enabled` (P18). The appliance uplink switch is no longer staged: `SdwanApplianceDevice` composes `wan_admin` (P17; `SPLITS.md`, the 2026-06-12 entry, its note of 2026-12-22). They left this entry.
+**Trigger to act:** per bullet. The generic trigger of the proposal: a second reviewed family that documents the form (or, for a state field, the form on at least two reviewed families), a test that needs it with the tier bar met, or the page or device check a bullet names. For the device switch above the mapping protocols: a second trigger family holds it.
+**Out of scope right now because:** each is below the bar the proposal applies (a state field needs two reviewed families that document the form; a member needs the core threshold or a tier), or it is another object's setting, which plays no part in the member that reads or writes the object. Promoting a single-family form would put one family's mechanism into the public contract.
+**Design notes (when picked up):**
+- A state of an object the contract holds a record for: a defaulted field on the record (rung 3), keyword-only, the on value as the default, read on every family (`True` where the family has no switch), `False` refused per value where it cannot be held.
+- A state of an object the contract has no record for: a new member through the placement ladder, with its own proposal; never a field that combines one object's state with another's.
+- The one-family forms stay in the family's plugin as white-box extensions (`packages/testprotocols/LEVELS.md`) until the trigger.
+**Cross-references:** `docs/proposals/2026-12-18-own-state-per-object.md` ("Out of scope", "Out of this item" of P2 to P18, "Device checks"); `docs/archetypes/README.md` ("Own state", "Kinds of state"); `SPLITS.md`, 2026-06-12 (`WanLinkAdmin`, reversed for the appliance on 2026-12-22); the 2026-12-13 refusals entry and the 2026-12-17 `StaticRoute` entries (this file).
+
+---
+
+## 2026-12-22 — `ReachabilityProbe`: a probe whose start is not "now" raises (a stopgap) [priority: medium]
+
+**Signal:** the own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P9, round 3; "Out of scope", "A probe's schedule settings"). `ProbeConfig.enabled` reads whether the device holds a probe scheduled to run, starting now. A probe whose schedule holds a start time or a trigger other than "now" is one the field cannot state: `get_probe` and `list_probes` raise naming it ("Ambiguous object", `docs/archetypes/README.md`), and `set_probe` of that name is refused per value (`NotSupportedError`), naming it. The reading is by configuration, before and after the time passes or the trigger fires. 4 of the 8 router families hold such a form. The lifetime, single run and age-out beside the switch are not reported, and `set_probe` never sets them; nor is a delay counted from the moment the probe or the device starts, which is no start time (the proposal's Design delta of 2026-12-25, (c)): a write keeps it as held.
+**Trigger to act:** the schedule settings proposal, due before 0.14.0. If it misses that release, the raise ships as released behaviour, and this entry tracks the follow-up; it is then due when a test holds a probe with a start time or a trigger, or at the next release.
+**Out of scope right now because:** the settings are a proposal of their own (P9 "Out of this item"; the proposal's "Out of scope"). The raise is the stopgap that reports nothing false until they are fields: it hides no probe the record could state and invents no reading that depends on the time or an event.
+**Design notes (when picked up):**
+- The start time or trigger, the delay after a start, the lifetime, the single run and the age-out become settings of the record, each read and written per the rules of "Own state" and "Read and write reach"; a probe held with a deferred start is then reported and the raise goes.
+- `enabled` keeps its meaning, the caller's choice read from the configuration; whether the probe is running now stays `get_probe_state`.
+**Cross-references:** `models/router.py` (`ProbeConfig`), `reachability_probe.py` (`set_probe`, `get_probe`, `list_probes`); `docs/proposals/2026-12-18-own-state-per-object.md` (P9, *A pending start*, "Out of scope"); the 2026-12-20 own-state entry (this file).

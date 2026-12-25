@@ -13,9 +13,9 @@ devices) — on a zone-aware device they target a zone instead of a
 chain, which drivers map internally.
 
 In scope: zone creation (``add_zone``; ``create_zone`` is deprecated) and
-deletion, interface / network membership, zone defaults, masquerade and
-MSS-clamping toggles, zone-pair forwarding policy and its removal, and the device-wide
-zone firewall switch.
+deletion, a zone's own switch, interface / network membership, zone defaults, masquerade and
+MSS-clamping toggles, zone-pair forwarding policy with the pair's own switch and its removal,
+and the device-wide zone firewall switch.
 
 Out of scope: per-flow filtering (see ``packet_filter`` / ``firewall``),
 NAT rules (see ``nat``), and per-zone counters (deferred — not all
@@ -55,9 +55,6 @@ class FirewallZones(Protocol):
         duplicate *name*. A family whose zones cannot hold a default-action value refuses it per
         value, before any change.
 
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
-
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found zones where the family commits atomically, otherwise the steps applied
         before the rejection.
@@ -75,10 +72,11 @@ class FirewallZones(Protocol):
         Raises ValueError on a duplicate ``zone.name`` or on default
         action values outside ``{"accept", "drop", "reject"}``.
 
-        A driver implements it by delegating: ``add_zone`` with the zone's three default
-        actions, ``add_zone_interface`` for each interface, ``add_zone_network`` for each
-        network, then ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets
-        them.
+        A driver implements it by delegating: ``add_zone`` with the zone's three default actions;
+        then ``set_zone_enabled(zone.name, False)`` where the zone's ``enabled`` is ``False``,
+        before any interface or network is added, so the zone is never on with members;
+        ``add_zone_interface`` for each interface, ``add_zone_network`` for each network, then
+        ``set_zone_defaults`` for masquerade and MSS clamping where the zone sets them.
 
         Reading the zone back (``get_zone``) reports its interfaces in no particular order.
 
@@ -89,6 +87,20 @@ class FirewallZones(Protocol):
         Deprecated: use :meth:`add_zone`, :meth:`add_zone_interface`, :meth:`add_zone_network`
         and :meth:`set_zone_defaults`. Removal not before the first release 6 months after the
         release that deprecates it.
+        """
+        ...
+
+    def set_zone_enabled(self, name: str, enabled: bool) -> None:
+        """Switch the zone *name* on or off, keeping its members and defaults; the member writes
+        the zone's own switch only.
+
+        Paired read: ``get_zone(name).enabled``. Raises ``KeyError`` if no zone with that name
+        exists. A family whose zones have no switch refuses ``False`` per value
+        (``NotSupportedError``) before anything is sent; ``True`` there sends nothing.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The
+        state is then the as-found zone where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...
 
@@ -179,9 +191,6 @@ class FirewallZones(Protocol):
         device ``masquerade=False`` removes a held masquerade rule of the zone and is one way
         through this member; the traffic effect is restored with ``NatRules.set_outbound_rules``.
 
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
-
         Deprecated: the plain ``str`` form of *input_action*, *forward_action* and
         *output_action*; the parameter narrows to :class:`~testprotocols.models.DefaultAction`.
         Removal not before the first release 6 months after the release that deprecates it.
@@ -194,10 +203,22 @@ class FirewallZones(Protocol):
 
     # --- Zone-pair forwarding ---
 
-    def set_forwarding(self, src_zone: str, dst_zone: str, action: DefaultAction | str) -> None:
+    def set_forwarding(
+        self,
+        src_zone: str,
+        dst_zone: str,
+        action: DefaultAction | str,
+        *,
+        enabled: bool = True,
+    ) -> None:
         """Set the default forwarding action between *src_zone* and *dst_zone*.
 
         *action* is one of ``"accept"``, ``"drop"``, ``"reject"``.
+
+        *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
+        held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
+        ``False`` per value. On a family that holds one switch for both directions of a pair,
+        the write sets that one switch, which both directions read.
 
         Raises KeyError if either zone is unknown.
         Raises ValueError on a bad action value.
@@ -209,9 +230,6 @@ class FirewallZones(Protocol):
         also writes the other direction's action, as the treatment it had (the traffic passes
         where no policy is held), so that the other direction's traffic is unchanged;
         ``list_forwarding`` then lists both directions.
-
-        On a family that has a device-wide zone firewall switch, it is refused per value while the
-        switch is off, naming ``set_zone_firewall_enabled``; it does not switch it on.
 
         Deprecated: the plain ``str`` form of *action*; the parameter narrows to
         :class:`~testprotocols.models.DefaultAction`. Removal not before the first release 6
@@ -239,7 +257,7 @@ class FirewallZones(Protocol):
         naming the other direction, and otherwise both directions leave ``list_forwarding``. A
         family whose cited pages show no removal form refuses the member
         (``NotSupportedError``). Refused per value while the policy holds a setting the record
-        does not report, naming it, or state the read cannot state (a pair switched off, say);
+        does not report, naming it, or state the read cannot state;
         there is no way out through the contract (``docs/archetypes/README.md``, "A device can
         hold such text all the same").
 
@@ -274,11 +292,10 @@ class FirewallZones(Protocol):
     def set_zone_firewall_enabled(self, enabled: bool) -> None:
         """Write the device-wide zone firewall switch.
 
-        Raises ``NotSupportedError`` where the family has no such switch. Switching it off while
-        zones are held is allowed: both are readable. The switch-off form is sent only where the
-        family's cited pages show it. ``add_zone``, ``set_zone_defaults`` and ``set_forwarding``
-        do not switch it on: on a family that has the switch, each is refused per value while it
-        is off, naming this member.
+        Raises ``NotSupportedError`` where the family has no such switch. The switch-off form is
+        sent only where the family's cited pages show it. It writes the switch alone; no other
+        member of this capability reads it or depends on it (``docs/archetypes/README.md``, "Own
+        state").
 
         On a family whose switch is an activation of a named profile per address family,
         ``False`` removes both activations. ``True`` is accepted wherever exactly one held
@@ -286,9 +303,7 @@ class FirewallZones(Protocol):
         profile is then determined without a choice, the state ``get_zone_firewall_enabled``
         requires for ``True``, and the write activates that profile for both address families.
         Where no held profile, or more than one, holds the zone pairs, ``True`` is refused per
-        value, naming them or that none holds them; the zone writes' prerequisite refusal then
-        names a device-side step, not this member: a profile holding the zone pairs, activated
-        for both address families outside the contract. No member creates the profile, and the
+        value, naming them or that none holds them. No member creates the profile, and the
         driver never picks one.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The

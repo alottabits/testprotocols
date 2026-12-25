@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from testprotocols._compat import deprecated
 from testprotocols.models.l2_common import StpGuard
 from testprotocols.models.ports import PortRange
 from testprotocols.models.sdwan_appliance import RuleAction, RuleProtocol
@@ -35,19 +36,40 @@ class PortMode(StrEnum):
     ROUTED = "routed"  # routed / no-switchport port; L3Switch only
 
 
+@deprecated(
+    "Deprecated, with no successor: an administrative state is a ``bool`` "
+    "(``SwitchPort.enabled``, ``PortStatusEntry.admin_enabled``). Removal not before the "
+    "first release 6 months after the release that deprecates it.",
+    category=None,
+)
 class PortAdminState(StrEnum):
-    """Administrative enable/disable state of a port."""
+    """Administrative enable/disable state of a port.
+
+    Deprecated, with no successor: an administrative state is a ``bool``
+    (``SwitchPort.enabled``, ``PortStatusEntry.admin_enabled``). Removal not before the first
+    release 6 months after the release that deprecates it.
+    """
 
     ENABLED = "enabled"
     DISABLED = "disabled"
 
 
 class LinkState(StrEnum):
-    """Observed per-port link state."""
+    """The port's link as the device finds it.
+
+    ``UP``: the link is up. ``DOWN``: it is not, a port switched off included
+    (``PortStatusEntry.admin_enabled``).
+
+    Deprecated: ``DISABLED`` (the port switched off, whatever its link); an updated driver
+    reports the link, ``DOWN`` where the family prints no link for a port switched off, with
+    ``admin_enabled=False``. A reader that tested ``link_state is DISABLED`` tests
+    ``admin_enabled is False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     UP = "up"
     DOWN = "down"
-    DISABLED = "disabled"
+    DISABLED = "disabled"  # deprecated: the link with admin_enabled=False
 
 
 class Duplex(StrEnum):
@@ -66,10 +88,18 @@ class AggregationMode(StrEnum):
 
 
 class PoeStatus(StrEnum):
-    """Observed Power-over-Ethernet delivery state for a port."""
+    """Observed Power-over-Ethernet delivery state for a port.
+
+    ``OFF``: the port delivers no power and is neither searching nor at fault, its PoE
+    switched off included (``PoePortStatus.admin_enabled``).
+
+    Deprecated: ``DISABLED`` (PoE switched off); an updated driver reports ``OFF`` with
+    ``admin_enabled=False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     DELIVERING = "delivering"
-    DISABLED = "disabled"
+    DISABLED = "disabled"  # deprecated: OFF with admin_enabled=False
     FAULT = "fault"
     SEARCHING = "searching"
     OFF = "off"
@@ -226,6 +256,10 @@ class SwitchPort:
     A family that cannot isolate a port refuses ``isolated=True`` per value, and a family
     with no voice VLAN on a port refuses a ``voice_vlan`` the same way
     (``docs/archetypes/README.md``, "Per-value refusal").
+
+    ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
+    its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
+    setting.
     """
 
     name: str
@@ -302,12 +336,21 @@ class LinkAggregationGroup:
 
 @dataclass
 class PoePortStatus:
-    """Observed PoE state for a port."""
+    """Observed PoE state for a port.
+
+    *admin_enabled* is the port's PoE switch, the setting ``PortPoe.set_enabled`` writes, with
+    the meanings of ``PortStatusEntry.admin_enabled``.
+
+    Deprecated: ``PoeStatus.DISABLED`` in *status*; an updated driver reports ``OFF`` with
+    ``admin_enabled=False``. Removal not before the first release 6 months after the release
+    that deprecates it.
+    """
 
     port: str
     status: PoeStatus
     draw_watts: float | None = None
     priority: PoePriority | None = None
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the port's PoE switch
 
 
 @dataclass
@@ -367,6 +410,14 @@ class SwitchAclRule:
     blocks, whether or not it is set to answer); ``DENY`` for a discard, ``REJECT`` for a rule set
     to answer, as ``RuleAction`` states the period. Removal not before the first release 6 months
     after the release that deprecates it.
+
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule with its state,
+    a rule that is off in its place; a write of a list writes each rule's state as given
+    (``AccessLists.set_acl``, and the deprecated ``SwitchAcl.set_acl``). A family whose rules
+    have no switch refuses ``False`` per value. The state is not part of the rule's key, nor of
+    its place in the order. It is not whether the rule takes effect.
     """
 
     action: RuleAction
@@ -381,6 +432,7 @@ class SwitchAclRule:
     comment: str = ""
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 @dataclass
@@ -396,7 +448,18 @@ class LldpNeighbor:
 
 @dataclass
 class PortStatusEntry:
-    """Observed per-port link state and counters (read-only).
+    """Per-port state and counters, as the device reports them (read-only).
+
+    *admin_enabled* is the port's administrative state: ``False`` when the port is switched
+    off by its own setting, ``True`` otherwise, also on a family whose port has no such
+    setting; ``None`` where the family publishes no read of the setting. *link_state* is the
+    port's link as the device finds it. On an archetype that composes ``SwitchPorts`` the
+    setting is the one ``SwitchPort.enabled`` writes; on a family whose routed interface on a
+    physical port is the port itself, the one ``RoutedInterface.enabled`` writes.
+
+    Deprecated: ``LinkState.DISABLED`` in *link_state*; an updated driver reports the link
+    with ``admin_enabled=False``. Removal not before the first release 6 months after the
+    release that deprecates it.
 
     Deprecated: ``0`` as "no counter of that kind" in *rx_errors*, *tx_errors*,
     *rx_discards* and *tx_discards*; the fields become ``int | None`` with the default
@@ -413,6 +476,7 @@ class PortStatusEntry:
     tx_errors: int = 0
     rx_discards: int = 0
     tx_discards: int = 0
+    admin_enabled: bool | None = field(default=None, kw_only=True)  # the port's own setting
 
 
 @dataclass(frozen=True)
@@ -467,6 +531,13 @@ class QosRule:
     held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
     and two rules may share it.
 
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
+    rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
+    also on a family whose rules have no such switch. A read reports every rule in its place with
+    its state; a write writes each rule's state as given, and a family whose rules have no switch
+    refuses ``False`` per value. The state is not part of the key, nor of the position. It is not
+    whether the rule shapes traffic on a port.
+
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
     """
@@ -476,6 +547,7 @@ class QosRule:
     dscp: int | None = None
     cos: int | None = None
     classifier: QosClassifier | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
 
 
 @dataclass
@@ -502,10 +574,14 @@ class NtpServer:
 
     A server is identified by *host* (an address by value, a name without regard to case;
     ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is refused
-    per value, whatever *prefer* says; another *prefer* on a held host edits that entry."""
+    per value, whatever *prefer* says; another *prefer* on a held host edits that entry.
+
+    ``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled`` states
+    it for a destination. The NTP client's own switch is ``NtpConfig.get_ntp_enabled``."""
 
     host: str
     prefer: bool = False
+    enabled: bool = field(default=True, kw_only=True)  # the server entry's own state
 
 
 class NtpSyncStatus(StrEnum):
@@ -514,15 +590,17 @@ class NtpSyncStatus(StrEnum):
     ``SYNCHRONISED``: the clock follows a server (``NtpSyncState.server`` names it where the
     family publishes which). ``UNSYNCHRONISED``: NTP is on and at least one server is
     configured, and the clock follows none (none reachable yet, none selected, or the device
-    says it runs on its local clock). ``DISABLED``: NTP is off, or no server is configured. It
-    never means "configured but none reachable yet". ``UNKNOWN``: the device printed a status
+    says it runs on its local clock). ``NOT_RUNNING``: synchronisation does not run on the
+    device: its NTP client is switched off, or it holds no server. Which of the two is read from
+    ``NtpConfig.get_ntp_enabled`` and ``get_ntp_servers``. It never means "running, but following
+    none yet" (``UNSYNCHRONISED``). ``UNKNOWN``: the device printed a status
     word the driver does not recognise; it is reported, never raised and never mapped to
     another member.
     """
 
     SYNCHRONISED = "synchronised"  # the clock follows a server
     UNSYNCHRONISED = "unsynchronised"  # on and configured, following none
-    DISABLED = "disabled"  # off, or no server configured
+    NOT_RUNNING = "not_running"  # synchronisation does not run: client off, or no server held
     UNKNOWN = "unknown"  # a status word the driver does not recognise
 
 

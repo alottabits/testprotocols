@@ -39,7 +39,13 @@ their tags and PR history.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M19, M20; PR #101.
 - **protocol members** `testprotocols.tr069_client:Tr069Client.set_acs`, `get_acs` — new
   mandatory members: the CPE's own ACS configuration as an `AcsConfig`, the passwords `None` on
-  every read. Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PR #101.
+  every read. `set_acs(config, *, enabled: AcsClientSwitch)` takes the ACS client's switch as a
+  keyword-only request with no default: `ON` or `OFF` writes it, `AS_HELD` sends nothing for
+  it, and `config.enabled` is neither written nor read on a write, whichever value it holds;
+  `get_acs().enabled` reads the switch as an `AcsClientSwitchKind`, `UNKNOWN` only where the
+  family publishes the switch's write and no read of it (the client is then confirmed by
+  `is_tr069_connected`). Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #132.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
   member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
   does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
@@ -284,14 +290,12 @@ their tags and PR history.
   the other kind refuses a pair whole with `NotSupportedError`. On a device whose `NatRules`
   writes outbound translation, by either pair, `FirewallZones.set_zone_defaults` refuses
   `masquerade=True` per value.
-  `set_outbound_rules` no longer sets the NAT interface marks and, on a family with NAT
-  interface marks, is refused per value, before any write, while the rule's uplink does not
-  hold the `OUTSIDE` mark or an addressed routed interface other than an outside one does not
-  hold the `INSIDE` mark, naming the interfaces and `set_nat_interface_marks`.
+  `set_outbound_rules` never sets the NAT interface marks, and is not refused over them: a mark
+  is a setting of its own (`set_nat_interface_marks`), and the device's reply decides.
   Migration: implement the pair that fits the device and the stub
   `raise NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in
-  all four; set the marks with `set_nat_interface_marks` before the rule.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14; PRs #115, #124.
+  all four; set the marks with `set_nat_interface_marks` where the translation is to apply.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1, `docs/proposals/2026-12-11-reversible-writes.md` P14, `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #115, #124, #132.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -326,10 +330,15 @@ their tags and PR history.
   new mandatory member: the observed state of one redundancy group as a
   `RedundancyGroupStatus`, keyed as `get_group` by the full key `(interface, group_id)`, both
   required (`interface` `None` for a group that holds no interface; `KeyError` if absent): this
-  member's `RedundancyState` and the interface address of the member active now. Migration:
-  implement it, or the stub `raise NotSupportedError("redundancy group status")`.
+  member's `RedundancyState` and the interface address of the member active now. A group held
+  switched off is not absent: its state is read, `INIT` where the device reports it neither
+  active nor standby or lists no such running group; `KeyError` only for a group the device does
+  not hold. No member forces a failover; a test uses the writes of the contract, and which of
+  them makes a family's device fail over is that family's behaviour. Migration: implement it, or
+  the stub `raise NotSupportedError("redundancy group status")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PRs #115, #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PRs #115, #122, #132.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.get_class_counters` — new
   mandatory member: per shaping class and direction on an uplink, the matched and dropped
   packets and bytes as `ClassCounters` records, `None` for a counter the family does not
@@ -442,12 +451,14 @@ their tags and PR history.
   `get_rule_ports` — the rules' scope is a request parameter, with its paired read.
   `set_rules(rules, ports: PortScope | list[str] | None = None)` replaces the rule list and the
   scope together: `PortScope.ALL` is every port of this switch, a port list the ports named and
-  no other; an empty port list with a non-empty rule list is a `ValueError`, a port the switch
-  does not have a `KeyError`, both before any write; `set_rules([], ...)` is accepted with any
-  scope, which is not held: `get_rule_ports` then reads `[]` whatever scope was passed, the one
-  stated exception to "Reads back". `get_rule_ports() -> PortScope | list[str]` returns the
-  scope, `[]` when no rules are held, and `set_rules(get_rules(), get_rule_ports())` always
-  sends a call the member accepts.
+  no other; a port the switch does not have is a `KeyError`, before any write; an empty port
+  list with a non-empty rule list holds the rules bound to no port, and a family that cannot
+  hold rules so refuses it per value (`NotSupportedError`), before any write; `set_rules([], ...)`
+  is accepted with any scope, which is not held: `get_rule_ports` then reads `[]` whatever scope
+  was passed, the one stated exception to "Reads back". `get_rule_ports() -> PortScope |
+  list[str]` returns the scope, `[]` when the rules are bound to no port, whether or not rules
+  are held, and `set_rules(get_rules(), get_rule_ports())` always sends a call the member
+  accepts.
   Old shape: the rules applied where the family's convention put them (switch-wide, on every
   switch of a shared network object, on the ports trusting DSCP, or nowhere until a binding
   named them), and `get_rules` read them back on all four; new shape: the caller names the scope
@@ -463,8 +474,10 @@ their tags and PR history.
   the scope. Migration: every switch driver adds the parameter, with the period's handling of a
   call without it, and the read; the stub refuses a port list per value and raises
   `NotSupportedError` from `get_rule_ports`. A driver whose rules mark nothing until a binding
-  names them binds the rules or refuses the member.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; PR #122.
+  names them binds the rules or refuses the member; a family that can hold rules bound to no
+  port accepts the empty port list with rules, and the other refuses it per value.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P13; PRs #122, #132.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_trust_mode` — sets the port's
   trust mode only, effective at once: the rules' attachment does not follow it. Old shape: where
   a driver tied the rules to the trust mode, the trust write also attached or detached the rules
@@ -566,13 +579,15 @@ their tags and PR history.
   this release added (PR #113) that the write "also removes a held destination that receives
   no messages (the one `get_syslog_servers` does not report)"; new shape: the write replaces
   and removes only what its read reports; an unreported entry is left alone, and a write that
-  would have to remove it is refused per value: a held destination that receives no messages
-  is left alone. The added sentence is withdrawn; the member is released, the sentence is not.
+  would have to remove it is refused per value: a held destination that no rule of the family
+  selects any message for is left alone. The added sentence is withdrawn; the member is
+  released, the sentence is not.
   The signature is unchanged. Migration: a driver updates in place, carries unreported values
   across or refuses per value, leaves unreported objects alone, and manages objects whoever
   created them; it states in a `lossy:` line which unreported parameters it treats as neutral;
   a driver that removed such a destination leaves it alone.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PR #122.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #122, #132.
 - **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
   `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
   route the record describes is listed and managed, whoever created it ("Read and write
@@ -592,16 +607,16 @@ their tags and PR history.
   cannot tell. A word the family prints that names no FSM state maps to the FSM state the
   family documents the session to be in: an administratively stopped session is `IDLE`
   (RFC 4271 has no administrative state), and the new `BgpPeerStatus.admin_stopped` says whether
-  the family reports the stop, filled from what the family publishes for the session and never
-  from the FSM state. No member is added or removed: the enum holds the states, not their
-  causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and the administrative
-  stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its documented FSM
-  state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The released fields are
-  unchanged. Migration: a driver maps an administrative word to `IDLE` and fills
-  `admin_stopped` where its family publishes it, with `admin_stopped_basis` naming where the
-  value comes from (addendum P13).
+  the family reports the stop, filled from the device's operational report for the session and
+  never from a configured setting or the FSM state. No member is added or removed: the enum holds
+  the states, not their causes. Old shape: `UNKNOWN` held unmapped words and non-FSM states, and
+  the administrative stop was `IDLE` or `UNKNOWN` by family; new shape: a non-FSM word maps to its
+  documented FSM state, `UNKNOWN` is cannot-tell only, and the stop is `admin_stopped`. The
+  released fields are unchanged. Migration: a driver maps an administrative word to `IDLE` and
+  fills `admin_stopped` where its family's operational report for the session publishes it.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #132.
 - **enum** `testprotocols.models:RouteOrigin` — a member for every origin a reviewed family
   prints, effective at once: eleven are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`, `PPP`,
   `VPN`, `CELLULAR`, and `OMP`, `NHRP`, `ODR`, `LISP` by addendum P9; see *Added*), each named for the protocol or the route kind, never for a
@@ -1134,13 +1149,15 @@ their tags and PR history.
   which takes such a binding away from its slot; a slot found holding a shared list is restored
   with `set_bound_list(binding, direction, family, found_name)`. A binding open to unmatched
   traffic reads as its rules followed by an allow-any rule, and writing that read back gives the
-  same read.
+  same read; only the rules that are on count for that end, and a rule held switched off keeps
+  its place and is read and written with its state (`SwitchAclRule.enabled`).
   Migration: write a list of the binding's own, or refuse; implement the two new members, or
   stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block
   of rules or policies of the binding's own, and refuse an empty `set_acl` per value where the
   slot holds a list without the mark. Design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #122, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P10; PRs #122, #124, #132.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`,
   `set_bound_list` — `AccessLists` is unreleased: its unreleased *Added* row is amended in
@@ -1313,29 +1330,26 @@ their tags and PR history.
   `list_interface_services() -> list[InterfaceService] | None` reads the services that hold
   routed interfaces (`None` where the family holds its routed interfaces in no service with a
   state of its own); `set_interface_service_enabled(service: str, enabled: bool) -> None`
-  writes the state of a service and so of every interface it holds. Migration: implement them,
+  writes the own state of a service. Migration: implement them,
   or stub `remove_interface` as `raise NotSupportedError("interface removal")` and the other two
   as `raise NotSupportedError("interface service state")`. A released driver without them no
   longer passes `isinstance`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #132.
 - **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a write
   of `ip_address=""` and `subnet=""` together removes the held primary address (the released
   text was silent and the drivers treated `""` as "not given"; a stated departure, the
   maintainer's decision of 2026-12-11, effective at once); one of the two empty and the other
   not is `ValueError`; a removal the family's cited pages do not show is refused per value
-  (`NotSupportedError`) while an address is held. The write no longer switches on the service
-  of an interface: on a family whose routed interfaces sit in a service with its own
-  administrative state, `enabled=True` is refused per value while that service is down, naming
-  the service and `set_interface_service_enabled`; and a sub-interface write is refused per
-  value while its physical interface is disabled, naming that record, on a family where it
-  would enable the physical interface. A port held in layer-2 mode is no routed interface: a
+  (`NotSupportedError`) while an address is held. The write sends the interface's own setting
+  and nothing else: it does not switch a service on, and it is not refused while the service or
+  the physical interface the interface sits on is switched off. A port held in layer-2 mode is no routed interface: a
   write naming it is refused per value, and nothing is sent; where the archetype composes
   `SwitchPorts`, a routed port is asked for with `SwitchPorts.set_port` and `PortMode.ROUTED`,
   where the family writes that mode; a family that cannot return a routed port to a layer-2
   mode through the contract refuses that mode per value, and `ACCESS` or `TRUNK` over a port the
   device holds routed.
   Migration: send `""` as removal, and refuse as stated.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #132.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
   `preempt`) — three required keyword-only fields after the four released ones, with no default,
   effective at once with no deprecation period (a stated departure, the maintainer's decision
@@ -1393,8 +1407,9 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
-  `set_forwarding` no longer switch the zone firewall on: on a family that has the switch, each
-  is refused per value while it is off, naming `set_zone_firewall_enabled`; a `DROP` that the
+  `set_forwarding` no longer switch the zone firewall on, and none is refused over it: the
+  device-wide switch is written by `set_zone_firewall_enabled` alone, and no other member of
+  the capability reads it or depends on it; a `DROP` that the
   family holds as "no pair" is refused per value naming `remove_forwarding`; on a family that
   holds a pair as one object for both directions, `set_forwarding` on a pair that holds no
   policy also writes the other direction's action and `list_forwarding` lists both directions;
@@ -1402,7 +1417,8 @@ their tags and PR history.
   not report, naming the pair, or state the read cannot state, with no way out through the
   contract; `set_zone_defaults(masquerade=False)` removes a held masquerade
   rule where `NatRules` owns outbound translation. Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P11; PRs #124, #132.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
@@ -1410,23 +1426,26 @@ their tags and PR history.
   pages establish that it has no such switch; where the cited pages neither show the switch nor
   establish its absence, both members raise `NotSupportedError`);
   `set_dhcp_service_enabled(enabled: bool) -> None` writes it (`NotSupportedError` where the
-  family has none; a write of `False` is refused per value while the device holds any DHCP
-  configuration where the switch-off form deletes it, naming what is held). Migration: implement
+  family has none; the member writes the switch only, and `get_dhcp_service_enabled` reads the
+  switch only). Migration: implement
   them, or stub the read as returning `None` and the write as
   `raise NotSupportedError("DHCP service switch")` where the family's cited pages establish that
   it has no switch, and both members as `raise NotSupportedError("DHCP service switch")` where
   they neither show the switch nor establish its absence. A released driver without them no longer
   passes `isinstance`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
-- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — it no
-  longer switches the device-wide DHCP service on: while it is off, a server or relay write is
-  refused per value, naming `set_dhcp_service_enabled`; the driver adds no range of its own (the
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
+- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — the write
+  sends the server's or relay's own setting and nothing else: it does not switch the device-wide
+  DHCP service on, and is not refused while that service is off, nor for an interface in a
+  routing instance whose DHCP switch no member reads (the instance's switch plays no part in the
+  write); a server or relay held switched off reads with its mode, its settings and
+  `enabled=False`, and `enabled` on a write sends its own switch-off or switch-on form; the driver adds no range of its own (the
   gateway excluded on pool creation goes) and reports every held range that excludes addresses
   of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
   to remove the interface's server and relay configuration, its reported reserved ranges
   included (on a family that keeps a reported range as a global excluded range, in the steps the
   docstring names). Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
   where the device holds no process (on a family whose process is an object that always exists
@@ -1554,15 +1573,142 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_one_to_one_rules`,
   `set_one_to_many_rules`, `set_port_forwarding_rules` (released on `ApplianceNat`) — narrowed,
-  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on and is refused
-  per value, before any write, while a rule's uplink reads `enabled=False` in
-  `get_one_to_one_uplink_states`, naming the uplink and `set_one_to_one_uplink_enabled` (a rule
-  whose `uplink` is `None` or `"any"` needs every uplink the device holds enabled); on a family
-  with NAT interface marks, the three writes are refused per value, before any write, while a
-  rule's uplink does not hold the `OUTSIDE` mark or the routed interface whose subnet holds the
-  rule's `lan_ip` does not hold the `INSIDE` mark, naming the interfaces and
-  `set_nat_interface_marks`. Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+  effective at once: `set_one_to_one_rules` no longer switches 1:1 translation on, and the
+  three writes no longer set a NAT mark; none is refused over the per-uplink 1:1 switch
+  (`get_one_to_one_uplink_states`) or over a NAT mark (`get_nat_interface_marks`): each is a
+  setting of its own, written by `set_one_to_one_uplink_enabled` and `set_nat_interface_marks`
+  alone, and the device's reply to the rule decides. `set_one_to_one_uplink_enabled(uplink,
+  False)` and the removal of a mark are allowed whatever rules are held, and change no rule.
+  Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #124, #132.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
+  `set_vpn_config` — `get_vpn_config` takes the opt-in selector *form* (`Literal["legacy",
+  "current"] = "legacy"`) and returns `SiteToSiteVpnConfig | None`, declared by two overloads,
+  the legacy one marked `deprecated(..., category=None)`; `set_vpn_config` takes
+  `SiteToSiteVpnConfig | None`. Migration: `get_vpn_config`, add *form* and both overloads, or
+  return the legacy form and refuse `"current"` per value (`NotSupportedError`, naming the
+  migration); `set_vpn_config`, implement `None`, or `raise NotSupportedError("no overlay
+  participation")`. `None` removes the overlay participation: the role, the hub entries, and
+  what a write of this member put inside the participation, a removed entry whole, the settings
+  no read reports included (the proposal's Design delta of 2026-12-25, (a)). Writing back `None`
+  where none is held sends nothing. A released driver keeps working through the legacy form.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **enum member** `testprotocols.models:ProbeVerdict.PENDING` — renamed `ProbeVerdict.NO_RESULT`
+  (value `"no_result"`): the device reports no current result for the probe, whether it has not
+  produced its first one or does not run. `ProbeVerdict.PENDING` was never released. Migration:
+  a driver of `ReachabilityProbe` reads `NO_RESULT` where it read `PENDING`, and never derives
+  the verdict from `ProbeConfig.enabled`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P9; PR #132.
+- **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — each takes
+  `enabled`: `add_server(..., *, enabled: bool = True)` registers the server switched off with
+  `enabled=False`, `update_server(name, ..., enabled: bool | None = None)` switches it, `None`
+  changing nothing. A structural protocol is met only by an implementer that accepts the new
+  keyword. Migration: accept `enabled` on both members; refuse `False` per value
+  (`NotSupportedError`) before anything is sent where the family has no switch on a server.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **protocol members** `testprotocols.ntp_config:NtpConfig.get_ntp_enabled`, `set_ntp_enabled` —
+  new mandatory members: the switch of the device's NTP client, `bool | None` (`None` where the
+  family's cited pages establish that it has none, the write refusing), written by itself: a
+  server write no longer switches the client and is no longer refused while it is off.
+  Migration: implement them, or stub both as `raise NotSupportedError("NTP client switch")`
+  where the cited pages neither show the switch nor establish its absence; a driver that
+  switched the client on with a server write stops doing so. A released driver without them no
+  longer passes `isinstance`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **enum member** `testprotocols.models.switch:NtpSyncStatus.DISABLED` — renamed
+  `NtpSyncStatus.NOT_RUNNING` (value `"not_running"`): synchronisation does not run, the client
+  is switched off or no server is held; the switch is read from `NtpConfig.get_ntp_enabled` and
+  the servers from `get_ntp_servers`. `NtpSyncStatus.DISABLED` was never released. Migration: a
+  driver of `NtpConfig` reads `NOT_RUNNING` where it read `DISABLED`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **protocol member** `testprotocols.port_link:PortLink.set_port_enabled` — a new mandatory
+  member of a protocol this release adds: switches the port named as `PortStatus` lists it off
+  (`False`) or on (`True`), and nothing else (`KeyError` for a port `PortStatus` does not
+  list); paired read `PortStatus.get_port_status(port).admin_enabled`. No released version
+  carries `PortLink`, so a consumer of a released version has nothing to do. Migration, for a
+  driver written against `main`: implement it, or stub it as
+  `raise NotSupportedError("port administrative state")` where the family's port has no such
+  setting or its read is not established; refuse, naming the interface and
+  `RoutedInterfaces.set_interface`, a port whose setting `RoutedInterfaces` reads and writes as
+  a listed routed interface's `enabled`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #132.
+- **protocol member** `testprotocols.devices.cpe_gateway:CpeGatewayDevice.port_link` — a new
+  capability of an archetype this release adds, composing `PortLink` (`set_port_link`,
+  `get_port_link`, `set_port_enabled`). No released version carries `CpeGatewayDevice`, so a
+  consumer of a released version has nothing to do. Migration, for a driver written against
+  `main`: compose `port_link`, each member implemented or stubbed as
+  `raise NotSupportedError` where the family's pages do not show the setting.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #132.
+- **protocol members** `testprotocols.first_hop_security:FirstHopSecurity.get_dhcp_snooping`,
+  `get_dai` — new mandatory members on a released capability: `get_dhcp_snooping(scope, vlan=None)`
+  and `get_dai(scope, vlan=None)` return `True` when the setting `set_dhcp_snooping` or `set_dai`
+  writes is switched on at that scope and VLAN, `False` otherwise; per VLAN the read is that
+  VLAN's own setting, a global setting that is off playing no part in it; `PER_VLAN` with
+  `vlan=None` is a caller error (`ValueError`), raised before any per-value refusal. The two
+  writes name them as their paired reads. Migration: implement both, or stub them as
+  `raise NotSupportedError("DHCP snooping read")` and
+  `raise NotSupportedError("Dynamic ARP Inspection read")` where the family's plane publishes no
+  read of the setting.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
+- **protocol member** `testprotocols.devices.sdwan:SdwanApplianceDevice.wan_admin` — a new
+  capability of a released archetype, composing `WanLinkAdmin` (`bring_wan_down`,
+  `bring_wan_up`): each switches an uplink's own setting off or on, the uplink named as
+  `WanUplinks.get_uplinks()` reports it, read back as `WanUplinks.get_uplink(uplink).admin_enabled`;
+  a family whose uplink has no such setting refuses both (`NotSupportedError`) before anything
+  is sent. Every reviewed appliance family holds the setting, so the 2026-06-12 move in
+  `SPLITS.md` is reversed for the appliance (its 2026-12-22 note); link impairment stays the
+  traffic controller's job. The archetype gate asserts the attribute where it asserted its
+  absence. A released appliance driver without it no longer passes `isinstance`. Migration:
+  compose `wan_admin`: implement `bring_wan_down` and `bring_wan_up`, or add the two stubs
+  raising `NotSupportedError`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #132.
+- **protocol member** `testprotocols.wifi_bss:WifiBss.set_access_point_enabled` — a new mandatory
+  member on a released capability: `set_access_point_enabled(name, enabled)` switches the access
+  point that serves the network name *name* on or off, keeping the BSS's other settings and its
+  own switch (`set_enabled`), the paired write of `WifiBssConfig.access_point_enabled`; paired
+  read `get_bss_config(name).access_point_enabled`; `KeyError` if no BSS with that name exists.
+  A family with one switch per BSS refuses `False` per value (`NotSupportedError`) before
+  anything is sent, and `True` there sends nothing. A released driver without it no longer
+  passes `isinstance`. Migration: add `set_access_point_enabled`; refuse `False` per value where
+  the family holds one switch per BSS; the older CPE archetype adds the stub
+  `raise NotSupportedError("access point switch")`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
+- **protocol member** `testprotocols.packet_filter:PacketFilter.set_rule_enabled` — a new
+  mandatory member on a released capability: `set_rule_enabled(chain, name, enabled)` switches
+  the rule *name* in *chain* on or off in place, without removing it, and it keeps its place in
+  the evaluation order and its other values; paired read `get_rule(chain, name).enabled`;
+  `KeyError` if no rule with that name exists in *chain*. *chain* is the bare `Chain`, as for
+  `get_rule_counter_values`. A family whose rules have no switch refuses `False` per value
+  (`NotSupportedError`) before anything is sent, and `True` there sends nothing; where a family
+  changes a rule's state only by removing the rule and adding it again, the driver carries the
+  rule's other values and its place across and states the window in its `lossy:` line. Every
+  implementer of `PacketFilter`, `Firewall` included, is reached. A released driver without it
+  no longer passes `isinstance`. Migration: implement it, or add the stub
+  `raise NotSupportedError("rule switch")`; the client, infrastructure and WAN device types and
+  the older CPE archetype add the stub until their families are reviewed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_enabled` — a new
+  mandatory member on a released capability: `set_zone_enabled(name, enabled)` switches the zone
+  *name* on or off, keeping its members and defaults, and writes the zone's own switch only;
+  paired read `get_zone(name).enabled`; `KeyError` if no zone with that name exists. A family
+  whose zones have no switch refuses `False` per value (`NotSupportedError`) before anything is
+  sent, and `True` there sends nothing. The deprecated `create_zone` delegates a `Zone` with
+  `enabled=False` to it right after `add_zone`, before any interface or network is added, so
+  the zone is never on with members, where it refused that zone per value. A released driver without it no longer
+  passes `isinstance`. Migration: implement it, or add the stub
+  `raise NotSupportedError("zone switch")`; the older CPE archetype adds the stub.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_forwarding(enabled)` — a
+  new keyword-only parameter `enabled: bool = True`, the pair's own switch
+  (`ZonePolicy.enabled`): `False` writes the pair held switched off (created so, or a held pair
+  switched off), `True` writes it on. A family whose pairs have no switch refuses `False` per
+  value; on a family that holds one switch for both directions of a pair, the write sets that
+  one switch, which both directions read. A released caller that does not pass it writes the
+  pair on (see *Consumer action*). A structural protocol is met only by an implementer that
+  accepts the new keyword. Migration: accept `enabled`; refuse `False` per value
+  (`NotSupportedError`) where the family's pairs have no switch.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
 
 #### Added
 
@@ -1576,9 +1722,11 @@ their tags and PR history.
   reads fill it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **device archetype** `testprotocols.devices.cpe_gateway:CpeGatewayDevice` — the CPE gateway
-  (registered `cpe_gateway`): twenty-six capability members, eight of them new, over any
-  gateway's management plane; supersedes `CpeDevice` (`linux_cpe`), which stays registered for
-  its deprecation period. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M1; PR #101.
+  (registered `cpe_gateway`): twenty-seven capability members, eight of them new, over any
+  gateway's management plane (`port_link` composes `PortLink`, for a port's administrative
+  state); supersedes `CpeDevice` (`linux_cpe`), which stays registered for
+  its deprecation period. Design `docs/architecture/cpe-gateway-protocol-design.md` M1;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PRs #101, #132.
 - **tier protocols** `testprotocols.devices.cpe_gateway:CpeGatewayMeshTier`,
   `CpeGatewayUspTier` — each a strict superset of `CpeGatewayDevice` adding one facet
   (`wifi_mesh: WifiMesh`, `usp_agent: UspAgent`); not registered, a test pins against them with
@@ -1617,7 +1765,10 @@ their tags and PR history.
   block out of its rule list. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M11; PR #101.
 - **capability protocol** `testprotocols.auto_port_mapping:AutoPortMapping` — the protocols by
   which LAN hosts request their own mappings, enabled per protocol, and their one table
-  (`set_enabled`, `get_enabled`, `list_mappings`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M12; PR #101.
+  (`set_enabled`, `get_enabled`, `list_mappings`); `get_enabled` reads the protocol's own
+  switch only, a device switch above every protocol being another object and no part of the
+  read. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M12;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #132.
 - **capability protocol** `testprotocols.admin_credential:AdminCredential` — the local
   administrator credential (`set_password`, a lever confirmed by a new session the test opens;
   `list_accounts`). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M13; PR #101.
@@ -1653,10 +1804,17 @@ their tags and PR history.
   ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
   `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
   `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
+  `WanConnectionState.admin_enabled` (`bool | None = None`, keyword-only, last) is the
+  connection's administrative state, the setting `WanLinkAdmin.bring_wan_down` writes: `False`
+  switched off by its own setting, `True` otherwise, also on a family whose connection has no
+  such setting, `None` where the driver cannot tell; `status` stays the session's state.
   `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge,
   `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
   raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
   "not reported".
+  `HostBlock.enabled` is the block's own administrative state (`False` the device holds the
+  block switched off, `True` otherwise); `block_host` writes it, and a family whose blocks have
+  no such switch reads `True` and refuses `False` per value (`NotSupportedError`).
   `PppoeCredentials.password` is left out of `repr`.
   `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
   contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
@@ -1678,7 +1836,8 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
-  PRs #101, #112, #113, #115, #122.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11, P17;
+  PRs #101, #112, #113, #115, #122, #132.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -1702,12 +1861,26 @@ their tags and PR history.
   synchronisation state beside `NtpServer`: `status`, `server` and `offset_ms`. One meaning
   per status: `SYNCHRONISED` the clock follows a server (`server` names it, `None` where the
   family does not publish which; `None` under every other status); `UNSYNCHRONISED` NTP on with a server
-  configured, following none; `DISABLED` NTP off or no server configured, never "configured
-  but none reachable yet"; `UNKNOWN` a status word the driver does not recognise (maintainer
-  decision 2026-12-05).
-  no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M23; PRs #101, #113, #115.
+  configured, following none; `NOT_RUNNING` synchronisation does not run: NTP off or no server
+  held, never "running, but following none yet"; `UNKNOWN` a status word the driver does not
+  recognise (maintainer decision 2026-12-05).
+  Design `docs/architecture/cpe-gateway-protocol-design.md` M23;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #101, #113, #115, #132.
 - **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
-  passwords required on a write, `None` on every read and left out of `repr`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22; PRs #101, #115.
+  passwords required on a write, `None` on every read and left out of `repr`; `enabled` is the
+  ACS client's switch as read, an `AcsClientSwitchKind`: `ON` or `OFF` as held, `UNKNOWN` only
+  where the family publishes the switch's write and no read of it. `Tr069Client.set_acs` does
+  not write it; it writes the switch its keyword *enabled* names. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #115, #132.
+- **enums** `testprotocols.models.tr069:AcsClientSwitch`, `AcsClientSwitchKind` — the ACS client
+  switch typed as a request and a result, as `RemoteLoginAuth` and `RemoteLoginAuthKind` type a
+  line's mode: `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) is what `Tr069Client.set_acs` writes,
+  `AS_HELD` keeping the switch as held with nothing sent for it; `AcsClientSwitchKind` (`ON`,
+  `OFF`, `UNKNOWN`) is what `AcsConfig.enabled` reads, `UNKNOWN` only where the family publishes
+  the switch's write and no read of it, never counted as on or off. A test that writes back what
+  it read maps `ON` to `ON`, `OFF` to `OFF` and `UNKNOWN` to `AS_HELD`. Both are exported from
+  `testprotocols.models`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
   `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
@@ -1733,11 +1906,17 @@ their tags and PR history.
   `enabled` where the interface carries its own administrative leaf; where the state is its
   port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch), it
   refuses per value an `enabled` that differs from what the device holds, and
-  `SwitchPorts.set_port` is the lever. On a family whose routed interfaces sit in a service
-  with an administrative state of its own, `enabled` is the interface's own state only; the
-  service's is `RoutedInterfaces.list_interface_services`.
+  `SwitchPorts.set_port` is the lever. `enabled` is the interface's own administrative state, as
+  configured: `False` the device holds the interface switched off by a setting of the interface
+  itself, `True` otherwise; a sub-interface or logical unit reads its own setting, never the
+  physical interface's, and it is not whether the interface is up. The service's state is
+  `RoutedInterfaces.list_interface_services`' and says nothing about the interface's record. An
+  address the device holds in a row switched off by the row's own setting cannot be stated by
+  the record: the read raises naming it ("Ambiguous object"), and a write that would change the
+  row is refused per value; on a family that keeps a statement in its configuration without
+  applying it, a switch-off statement or an address so held reads as not set.
   design `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P3; PRs #66, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #66, #124, #132.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
@@ -1752,7 +1931,14 @@ their tags and PR history.
   direction; first match wins, traffic no rule matches is denied, a non-empty list is closed by
   the driver's own deny-all element, an empty list removes the filter (the objects carrying the
   driver's name mark are deleted, whoever created them; an object without the mark stays), and
-  a binding open to unmatched traffic reads back with a trailing allow-any rule. The bound list
+  a binding open to unmatched traffic reads back with a trailing allow-any rule. Every rule the
+  list holds is read in its place with its own state (`SwitchAclRule.enabled`), a rule that is
+  off included, and written with the state given, at its place; the driver's closing element is
+  written on, and read away only while it is on and the binding's lists hold another rule (alone
+  it is returned as the deny-all rule it is); only the rules that are on decide whether the
+  binding lets unmatched traffic through, and a rule that is off neither opens nor closes it;
+  an entry tied to a time range makes the read raise, naming it, and `set_acl` of the binding
+  is refused per value while its list holds one. The bound list
   of one slot (the binding, the direction and the address family, named by the caller) is read
   by `get_bound_list` (the device's own name of the list, whoever bound it; `None` where the
   slot holds none; it raises naming them where the slot holds more than one list) and written by
@@ -1762,7 +1948,8 @@ their tags and PR history.
   whose filter is a block of rules of the binding's own refuses both. `SwitchAcl`
   keeps the released `str` binding.
   design `docs/architecture/managed-router-protocol-design.md` M6, M113;
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; PRs #66, #115, #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P10; PRs #66, #115, #124, #132.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -1794,10 +1981,13 @@ their tags and PR history.
   `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch: its
   state where the family holds it; `None`, the write refusing, where the family's cited pages
   establish that it has none; where they neither show the switch nor establish its absence,
-  both members raise `NotSupportedError`; the three order writes no longer switch it on and are refused per
-  value while it is off), `get_remote_login_auth`, `set_remote_login_auth` (the mode of each
-  remote-login line, a whole-set write keyed by line name; `set_login_order` no longer switches
-  the lines and is refused per value while a line does not use the login order). The login
+  both members raise `NotSupportedError`; the three order writes neither switch it on nor are
+  refused over it: the switch is a setting of its own; switching it off is allowed whatever
+  orders are held where the cited pages show the form, and refused per value only where they
+  document switching back on as unsupported, the member's own undo), `get_remote_login_auth`,
+  `set_remote_login_auth` (the mode of each remote-login line, a whole-set write keyed by line
+  name; `set_login_order` does not switch the lines, and is not refused while a line does not
+  use the login order: how a line authenticates is the line's own setting). The login
   order's server flags and switch are written for the servers it names and taken away from a
   server it leaves out, and `set_login_order` is refused per value while the server order of a
   protocol (`AaaClient.set_server_order`) does not hold its servers in the order given. Three
@@ -1809,7 +1999,8 @@ their tags and PR history.
   (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72;
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P11,
-  `docs/proposals/2026-12-11-reversible-writes.md` P8; PRs #66, #115, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P8,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #66, #115, #124, #132.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -1912,20 +2103,24 @@ their tags and PR history.
   entry's key `(vrf, destination_cidr, gateway, interface)` and `list_static_routes` listing
   every instance; and the name
   of a `ReachabilityProbe` probe the route follows, per next hop, withdrawn while the probe's verdict is
-  `UNREACHABLE` or `NOT_REACHED`, the family's while `PENDING`, `UNKNOWN` or `None` (a
+  `UNREACHABLE` or `NOT_REACHED`, the family's while `NO_RESULT`, `UNKNOWN` or `None` (a
   `lossy:` line); a `vrf` or `probe` the device does not hold raises `KeyError` before any
   write. Migration: a driver that does not yet implement the field refuses a non-default value
   per value (`NotSupportedError`); none may ignore it.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P6, P7, P12; Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #115, #122, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #122, #124, #132.
 - **enum and model** `testprotocols.models:RedundancyState`, `RedundancyGroupStatus` — defined
   in `testprotocols.models.switch_routing`: a member's state in a redundancy group (`ACTIVE`,
   `STANDBY`, `INIT`, `UNKNOWN`, the driver cannot tell which state applies: an unrecognised
   word, or the device says it cannot tell), and one group's observed `state` and
-  `active_address`, frozen.
+  `active_address`, frozen. `INIT` is operational only: the device reports this member neither
+  active nor standby, and says nothing of why; it is filled from the device's status report
+  only, never from a setting (the group's own state is `RedundancyGroup.enabled`).
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P8; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PRs #115, #122.
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P8; PRs #115, #122, #132.
 - **model** `testprotocols.models:ClassCounters` — defined in `testprotocols.models.router`: one
   shaping class's counters in one direction (`class_name`, `direction`, `matched_packets`,
   `matched_bytes`, `dropped_packets`, `dropped_bytes`, and the defaulted `queue`,
@@ -1965,18 +2160,36 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
 - **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
-  device keeps running and its verdict: `set_probe` creates or replaces a probe and leaves it
-  running until removed, `get_probe` / `list_probes` read it back (ICMP-echo probes only),
+  device holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe
+  and schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
+  sets no start time or trigger, lifetime, single run or age-out (a family that cannot hold a
+  probe not scheduled refuses `enabled=False` per value; a write to a held probe whose schedule
+  holds a start time or a trigger other than "now" is refused per value, `NotSupportedError`,
+  naming the probe; the write is not refused while a static route follows the probe),
+  `get_probe` / `list_probes` read it back (ICMP-echo probes only; a probe held not scheduled to
+  run is listed, with `enabled=False`; a probe whose schedule holds a start time or a trigger
+  other than "now" makes the read raise naming it, whether or not the time has passed or the
+  trigger has fired),
   `remove_probe` refuses with a `ValueError` naming the route while a static route follows the
   probe, and `get_probe_state` reads the plane's own current verdict; `KeyError` for an unknown
   name, and on `set_probe` for a `vrf` the device does not hold. No time of the last change, and no general track object.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; PR #115.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #132.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` —
   defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
-  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name) and its current
+  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
+  True`, keyword-only, last, the caller's choice, read from the configuration: `True` the device
+  holds the probe scheduled to run, starting now, `False` it holds the probe not scheduled to run
+  (no schedule, or its own switch off); a probe whose schedule holds a start time or a trigger
+  other than "now" cannot be stated by it, so `get_probe` and `list_probes` raise naming it and
+  `set_probe` of that name is refused per value; a lifetime, a single run and an age-out are
+  settings of their own, not reported and never set by `set_probe`; whether the probe runs now is read through
+  `get_probe_state`; not part of the key) and its current
   result (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
-  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `PENDING`
-  while the probe has produced no result yet, `UNKNOWN` a word the driver does not recognise
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which, `NO_RESULT`
+  where the device reports no current result for the probe, whether it has not produced its first
+  one or does not run (`ProbeVerdict.PENDING` was never released and is renamed; a driver never derives the
+  verdict from `enabled`), `UNKNOWN` a word the driver does not recognise
   and nothing else — or `None` where the family publishes no verdict of its own, never
   derived; `rtt_ms`;
   `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`,
@@ -1988,11 +2201,15 @@ their tags and PR history.
   *vrf*, an *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family
   cannot hold is refused per value after them.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #115, #122;
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #122, #132;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
-  it back (`None` when none is configured). `set_flow_export(None)` also takes away the
+  it back (`None` when none is configured; an export held switched off is configured and reads
+  as its record with `enabled=False`, never `None`). `enabled=False` writes the export held
+  switched off, and a family whose export has no such switch refuses it per value.
+  `set_flow_export(None)` also takes away the
   collector port and source address an earlier write set and returns the device-wide record
   fields to the device's documented default. `interfaces` are those whose received (ingress)
   traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
@@ -2000,19 +2217,30 @@ their tags and PR history.
   family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
   is not a member, and there is no flow-cache read.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13,
-  `docs/proposals/2026-12-11-reversible-writes.md` P1; PRs #115, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P1; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #124, #132.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`), frozen. An empty `interfaces` is a caller error (`ValueError`),
-  not every interface (removal is `set_flow_export(None)`), as is a `collector_port` of 0.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; PR #115.
+  `source`, `sampling_rate`; `enabled: bool = True`, keyword-only, last, the export's own switch as
+  configured, that of the record's collector: `False` the device holds the export to it switched
+  off by its own setting, `True` otherwise, also on a family whose export has no such setting; a
+  device-wide flow service is not the export's), frozen. An empty `interfaces` is a caller error
+  (`ValueError`), not every interface (removal is `set_flow_export(None)`), as is a
+  `collector_port` of 0.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #132.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
   negotiated result stays on `PortStatus`. A rejected step raises naming it, and the driver puts
-  nothing back.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+  nothing back. `set_port_enabled` switches a port off or on and nothing else, the paired
+  read being `PortStatus.get_port_status(port).admin_enabled`; it is refused per value where
+  the port has no such setting or the family publishes no read of it, and for a port whose
+  setting `RoutedInterfaces` reads and writes as a listed routed interface's `enabled`, so the
+  setting keeps one writer.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P16; PRs #115, #132.
 - **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
   `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
   is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
@@ -2053,8 +2281,9 @@ their tags and PR history.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
   (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
-  `()` = any source), frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10; PRs #115, #124.
+  `()` = any source; `enabled`, keyword-only, default `True`: the community's own
+  administrative state), frozen.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10, `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #132.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -2150,25 +2379,18 @@ their tags and PR history.
   or refuses the read. Migration: none for a released constructor; see *Breaking for driver
   authors* and *Consumer action*.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
-- **fields and enum** `testprotocols.models:BgpPeerStatus.admin_stopped`,
-  `BgpPeerStatus.admin_stopped_basis`, `AdminStopBasis` — `admin_stopped: bool | None = None`,
+- **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `admin_stopped: bool | None = None`,
   after `uptime_start`: `True` where the family reports the session stopped by configuration
   (the neighbour shut down), `False` where it reports that it is not, `None` where the family
-  does not publish it. Filled from what the family publishes for the session (a state word, a
-  flag, the neighbour's shutdown setting), never from the FSM state. "Shut, not failing" is
-  `state is IDLE` and `admin_stopped is True`. `admin_stopped_basis: AdminStopBasis | None =
-  None`, after `admin_stopped`, says where the value comes from: `AdminStopBasis(StrEnum)`
-  `OPERATIONAL` (the device's operational report for the session), `DEVICE_CONFIGURATION` (the
-  neighbour's shutdown setting on the device), `CONTROLLER_CONFIGURATION` (the shutdown setting
-  a controller holds); it is set exactly when `admin_stopped` is set and `None` together with
-  it, as `uptime_start` is with `uptime_seconds`. A configuration basis states the setting, not
-  that the device has applied it: a test that needs the session stopped on the device requires
-  `state is IDLE` beside it. A configured shutdown value under which the family documents that
-  the session stays up (a soft graceful shutdown) is not an administrative stop: it reads
-  `admin_stopped` `False`, on the configuration basis. Migration: see *Breaking for driver
-  authors*; none for consumers.
+  does not publish it. Filled from the device's operational report for the session (a state
+  word or a flag), never from a configured setting and never from the FSM state; the neighbour's
+  own administrative setting is `BgpNeighbor.enabled`, and neither is read from the other.
+  "Shut, not failing" is `state is IDLE` and `admin_stopped is True`. The field
+  `admin_stopped_basis` and the enum `AdminStopBasis` of earlier drafts of this release are not
+  shipped. Migration: none.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; PR #122.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #132.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
@@ -2289,9 +2511,10 @@ their tags and PR history.
   bool, interfaces: tuple[str, ...])`, frozen, no defaults, defined in
   `testprotocols.models.switch_routing`: a service that holds routed interfaces, as
   `RoutedInterfaces.list_interface_services` reads it; `name` is the device's own key of the
-  service, `enabled` its administrative state, `interfaces` the routed interfaces it holds as
+  service, `enabled` the service's own administrative state (it says nothing about its
+  interfaces' records), `interfaces` the routed interfaces it holds as
   `list_interfaces` names them. Migration: none.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #132.
 - **fields** `testprotocols.models:RedundancyGroup.secondary_virtual_ips`, `priority`,
   `preempt` — `secondary_virtual_ips: tuple[str, ...]` the group's virtual addresses beyond
   `virtual_ip` (`()` means the group holds no further address, never "not read"); `priority:
@@ -2323,15 +2546,256 @@ their tags and PR history.
   that keeps the entry when its interface goes down, holds it back from the forwarding table or
   makes it passive or active is no `enabled=False`. Where a family holds either per route, every
   record of the route reads it and a write that would make the records differ is refused per
-  value, naming the siblings; where it holds a setting at two levels at once, the read raises
-  over the record; a tag or a switch-off held above the route makes the read raise naming it,
-  and a write of an affected key is refused per value. Migration: a driver that does not
+  value, naming the siblings; where it holds the state at two levels at once (the route and a next
+  hop's own statement), the record reads `False` where either is switched off; a tag held above
+  the route makes the read raise naming it, and a write of an affected key is refused per value,
+  while a block above the route switched off plays no part in the entry's own state.
+  `enabled` is the entry's own administrative state. Migration: a driver that does not
   implement a field refuses a non-default value per value (`NotSupportedError`) and keeps
   raising over an entry that holds the setting; none may ignore it.
-  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #132.
+- **fields** `testprotocols.models:SiteToSiteVpnConfig.enabled`, `VpnHub.default_route_enabled`
+  — `enabled: bool = True`, keyword-only, placed directly after `role`: the overlay
+  participation's own administrative state; `default_route_enabled: bool = True`,
+  keyword-only, the state of the entry that points the spoke's default route into the overlay
+  via the hub. Both read `True` on a family without the setting, which refuses `False` per
+  value; a request with `use_default_route=False` and `default_route_enabled=False` is
+  `ValueError`. A released positional construction stays valid. Migration: none.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **fields** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
+  `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
+  `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`,
+  keyword-only, last on `BgpNeighbor`: the neighbour's own session switch (`False` the device holds the
+  neighbour with its session stopped by its own setting) and whether it is activated for IPv4
+  unicast (`False` held not activated); the two are independent, and neither is the session's
+  state nor part of what identifies the neighbour. `enabled: bool = True`, keyword-only, last on
+  `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
+  its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
+  on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
+  setting, in no particular order and compared as a set (as `SwitchQos.get_rule_ports` compares
+  its ports); an area held switched off stays in `areas`, an ID not in `areas` is `ValueError`
+  before anything is sent, and a family whose areas have no such setting refuses a non-empty
+  list per value. Every new state field is keyword-only (the proposal's rule (g)), so no
+  positional construction changes and the two booleans of `BgpNeighbor` cannot be swapped by
+  position: a released positional construction stays valid, and the new fields are named.
+  Migration: a driver whose
+  family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+- **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
+  `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
+  keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
+  on `InterfaceDhcpConfig`: the VLAN's own administrative state (`False` the device holds the
+  VLAN switched off by a setting of the VLAN itself); and the administrative state of the DHCP
+  server or relay the mode names (`False` the device holds it switched off, with the settings
+  the record reports). `DhcpMode.DISABLED` keeps one meaning (no server or relay held), reads
+  `enabled=True`, and `DISABLED` with `enabled=False` is `ValueError` before any I/O. A released
+  positional construction stays valid. Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #132.
+- **field** `testprotocols.models.switch_routing:RedundancyGroup.enabled` — `enabled: bool = True`,
+  keyword-only, last: the group's own switch as configured (`False` the device holds the group
+  switched off by its own setting, `True` otherwise, also on a family whose group has no such
+  setting); it is not the group's state in the redundancy protocol and not part of the key
+  `(interface, group_id)`. `set_group` writes it; a family without the switch refuses `False` per
+  value. `list_groups` lists a group held switched off, with `enabled=False`. Every construction of
+  the record names the three keyword-only fields of this release; `enabled` defaults to `True`.
+  Migration: a driver whose family has no switch reads `True` and refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P8; PR #132.
+- **field** `testprotocols.models.switch:SwitchAclRule.enabled` — `enabled: bool = True`,
+  keyword-only, last: the rule's own administrative state as configured (`False` the device
+  holds the rule in its list switched off: it keeps its place and matches nothing; `True`
+  otherwise, also on a family whose rules have no such switch). It is not whether the rule takes
+  effect, and not part of the rule's key or of its place in the order. `AccessLists.set_acl`
+  (and the deprecated `SwitchAcl.set_acl`) writes each rule's state as given, at its place;
+  `AccessLists.get_acl` reports every rule with its state. A released construction stays
+  valid. Migration: a driver whose family has no switch on a rule reads `True` and refuses
+  `False` per value (`NotSupportedError`) before anything is sent; the driver's own closing
+  element is always written on.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P10; PR #132.
+- **fields** `testprotocols.models.sdwan_appliance:L3Rule.enabled`,
+  `testprotocols.models.firewall:FirewallRule.enabled`, `Zone.enabled`, `ZonePolicy.enabled` —
+  `enabled: bool = True`, keyword-only, after `traffic_logging`, `dst_ports`, `mss_clamping`
+  and `action` in turn: the object's own administrative state as configured (`False` the device
+  holds the rule, zone or pair switched off, with everything it holds: a rule keeps its place
+  in the evaluation order and matches nothing; `True` otherwise, also on a family whose objects
+  have no such switch). It is not whether the object takes effect, and not part of its key (a
+  rule's name in its chain, a zone's name, a pair's source and destination zones) or of a
+  rule's place in the order. `L3Firewall.set_outbound_rules`, `set_inbound_rules` and
+  `set_vpn_rules` write each rule's state as given, at its place, and a rule that is off is
+  reported, so a request that leaves it out removes it; `PacketFilter.add_rule` writes the
+  state as given, so a rule can be created switched off, and `PacketFilter.set_rule_enabled`
+  switches a held rule in place. `FirewallZones.set_zone_enabled` writes a zone's state and the
+  keyword `enabled` of `FirewallZones.set_forwarding` a pair's (see *Breaking for driver
+  authors*); `add_zone` creates a zone that is on, and every other write of `FirewallZones` keeps
+  the state of a held zone; the deprecated `create_zone` delegates a `Zone` with `enabled=False`
+  to `set_zone_enabled`. `L7Rule` has no
+  field (1 of 5 appliance families holds a switch on it); `PortMapping.enabled` and
+  `HostBlock.enabled` exist. A released construction stays valid. Migration: a driver whose
+  family has no such switch reads `True` and refuses `False` per value (`NotSupportedError`)
+  before anything is sent, and reads each object held off with `enabled=False` instead of
+  leaving it out, reading it in use or raising; a pair a family holds as several device rules
+  reads `enabled=False` only where all are off, `True` only where all are on, and raises naming
+  them where they differ.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
+- **fields** `testprotocols.models.sdwan_appliance:PortForwardRule.enabled`, `OneToOneNatRule.enabled`,
+  `ShapingRule.enabled`, `testprotocols.models.router:OutboundNatRule.enabled`,
+  `testprotocols.models.switch:QosRule.enabled` — `enabled: bool = True`, keyword-only, after
+  `local_ports`, `allowed_inbound`, `priority_level`, `translated_address` and `classifier` in
+  turn: the entry's or the rule's own administrative state as configured (`False` the device
+  holds the NAT entry, or the shaping or QoS rule, switched off, with every value it holds: a
+  NAT entry translates nothing, a rule keeps its place in the list and matches nothing; `True`
+  otherwise, also on a family whose entries or rules have no such switch). It is not whether the
+  device translates by the entry (`NatRules.get_translations`) or shapes by the rule, and not
+  part of the key or of a rule's place. An entry held off occupies its key: a request of that
+  key writes the state the request gives, so `enabled=True` switches it on in place. The list
+  writes of `NatRules`, `TrafficShaping.set_shaping_rules` and `SwitchQos.set_rules` write each
+  entry's or rule's state as given, and a request that leaves out an entry or a rule held off
+  removes it, as for any reported one. `OneToManyNatRule` has no field: each forward of
+  `port_forwards` is a `PortForwardRule` and states its own. `SwitchQos.set_rules` with an empty
+  port list and a non-empty rule list holds the rules bound to no port on a family that can,
+  and `get_rule_ports` reads `[]` for them. A released construction of the three released
+  records stays valid. Migration: a driver whose family has no such switch reads `True` and
+  refuses `False` per value (`NotSupportedError`) before anything is sent, and reads each entry
+  or rule held off with `enabled=False` instead of leaving it out or reading it in use; a
+  family that cannot hold rules bound to no port refuses the empty port list with rules per
+  value; a rule a family realises as two device objects reads `enabled=False` only where both
+  are off, `True` only where both are on, and raises naming them where they differ.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P12, P13; PR #132.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form)` — the
+  opt-in selector of the read: `form="current"` returns `SiteToSiteVpnConfig | None`, `None`
+  where the device holds no overlay participation and never `VpnRole.DISABLED`;
+  `form="legacy"`, the default during the period, keeps the 0.13.0 reading of `role`.
+  Migration: see *Breaking for driver authors* and *Deprecated*.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **fields** `testprotocols.models:SyslogServer.enabled`, `testprotocols.models.switch:NtpServer.enabled`,
+  `testprotocols.models:AaaServerConfig.enabled`, `SnmpCommunity.enabled` — `enabled: bool = True`,
+  keyword-only, last: the entry's own administrative state as configured (`False` the device
+  holds the destination, the NTP server, the registered AAA server or the SNMP community in its
+  configuration switched off, `True` otherwise, also on a family whose entries have no such
+  switch). It is not part of a key (*host* and *port*; *host*; *name*; *name*), and a switched-off
+  entry is written, replaced and removed by its key like any other. `set_syslog_servers`,
+  `set_ntp_servers`, `AaaClient.add_server` and `update_server`, and `set_communities` write it;
+  `get_syslog_servers`, `get_ntp_servers`, `list_servers`, `get_server` and `get_communities`
+  report it. A released construction of the three released records stays valid. Migration: a
+  driver whose family has no such switch reads `True` and refuses `False` per value
+  (`NotSupportedError`) before anything is sent, and reads an entry held off with
+  `enabled=False` instead of leaving it out or reading it in use.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **fields** `testprotocols.models.switch:PortStatusEntry.admin_enabled`,
+  `PoePortStatus.admin_enabled`, `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
+  `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` —
+  `admin_enabled: bool | None = None`, keyword-only, last: the port's, the port's PoE switch's,
+  the uplink's or the connection's own administrative state: `False` when it is switched off
+  by its own setting, `True` otherwise, also on a family that has no such setting, `None` where
+  the family publishes no read of the setting or the driver cannot tell; `None` never counts
+  as on or off. `PortStatusEntry.link_state`, `PoePortStatus.status`, `UplinkStatus.state` and
+  `WanConnectionState.status` stay what the device finds: a port, a PoE port, an uplink or a
+  connection switched off reads what the family prints for it, with `admin_enabled=False`
+  beside it. The keys are unchanged. A released construction of the three released records stays
+  valid. Migration: a driver fills the field from the setting its family holds
+  (`SwitchPort.enabled`, `RoutedInterface.enabled`, `PortPoe.set_enabled`,
+  `WanLinkAdmin.bring_wan_down` write it) and reads `None` where its sources do not establish one.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16, P17; PR #132.
+- **fields** `testprotocols.models.wifi:WifiBssConfig.access_point_enabled`,
+  `WifiMeshStatus.meshed` — `access_point_enabled: bool = field(default=True, kw_only=True)` is
+  the switch of the access point that serves the network name, where a BSS holds a second switch
+  of its own (`False` when it is switched off; `True` otherwise, also on a family with one switch
+  per BSS); `enabled` stays the switch `WifiBss.set_enabled` writes, and
+  `WifiBss.set_access_point_enabled` writes the second switch. `meshed: bool | None = field(default=None, kw_only=True)` is whether the device
+  is part of a mesh now, as the device reports it, `None` where the family does not. Both are
+  last and keyword-only; the keys are unchanged. A released construction of the two released
+  records stays valid. Migration: a driver fills `access_point_enabled` from the second switch
+  where its family holds one, and `meshed` from the report of the mesh it is part of.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
 
 #### Changed
 
+- **protocol members** `testprotocols.nat_rules:NatRules.get_one_to_one_rules`,
+  `get_one_to_many_rules`, `get_port_forwarding_rules` (released on `ApplianceNat`),
+  `testprotocols.traffic_shaping:TrafficShaping.get_shaping_rules`,
+  `testprotocols.switch_qos:SwitchQos.get_rules` — released results: each record carries its own
+  state (`PortForwardRule.enabled`, `OneToOneNatRule.enabled`, `ShapingRule.enabled`,
+  `QosRule.enabled`), and an entry or a rule the device holds switched off is returned in its
+  place, with `enabled=False`, where a driver may have left it out or read it in use; a list
+  write that leaves such an entry out removes it, where it was left alone, and a request of its
+  key writes it, where it was refused. No sentence of the other members changes. Migration: a
+  driver reports each entry and rule with its state, and a caller reads `enabled` before it
+  takes an entry or a rule for one that applies.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P12, P13; PR #132.
+- **protocol members** `testprotocols.l3_firewall:L3Firewall.get_outbound_rules`,
+  `get_inbound_rules`, `get_vpn_rules`, `testprotocols.packet_filter:PacketFilter.list_rules`,
+  `get_rule`, `testprotocols.firewall_zones:FirewallZones.list_zones`, `list_forwarding` —
+  released results: each record carries its own state (`L3Rule.enabled`,
+  `FirewallRule.enabled`, `Zone.enabled`, `ZonePolicy.enabled`), and an object the device holds
+  switched off is returned in its place, with `enabled=False`, where a driver may have left it
+  out, read it in use or raised over it; `PacketFilter.add_rule` counts a rule that is off in
+  its `position`, as it counted it on every family that holds one. No sentence of the other
+  members changes. Migration: a driver reports each object with its state, and a caller reads
+  `enabled` before it takes a rule, a zone or a pair for one that applies.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
+- **protocol member** `testprotocols.switch_acl:SwitchAcl.get_acl` — released result: the list
+  it returns carries each rule's own state in `SwitchAclRule.enabled`, and a rule the device
+  holds switched off is returned in its place, with `enabled=False`, where a driver may have
+  returned it in use or left it out; no sentence of the member changes. Migration: a driver
+  of the deprecated `SwitchAcl` reports each rule with its state, and a caller reads
+  `enabled` before it takes a rule for one that matches.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P10; PR #132.
+- **protocol members** `testprotocols.bgp:Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
+  `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config` — `get_bgp_config` lists
+  every neighbour the process holds, whatever its own state, with `BgpNeighbor.enabled` and
+  `ipv4_unicast`; `get_bgp_neighbors` lists every configured neighbour, whatever its own state or
+  the process's; `get_ospf_config` reports every interface statement and every area the process
+  holds, whatever its own state, an area held switched off in `areas` and in `disabled_areas`;
+  `set_ospf_config` reports an area for every area an interface names, whatever the interface
+  statement's own state. A driver that left such a neighbour, statement or area out, raised over
+  it, or read it as on, states it. A write sends the fields: `False` switches a held neighbour
+  or statement off, or creates it switched off; a hand-built neighbour or interface statement
+  states "on", so a released hand-built write switches a held-off one on. Text and fields; the
+  signatures are unchanged. Migration: as *Consumer action* states.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+- **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.list_vlans`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.get_interface_dhcp` — `list_vlans` reports a VLAN
+  held switched off, with `VlanConfig.enabled` `False`, and leaves none out for its state;
+  `get_interface_dhcp` reports a server or relay held switched off with its mode, its settings
+  and `enabled=False`, and `DhcpMode.DISABLED` only for an interface that holds none. A driver
+  that read such an object as `DISABLED` or as on, or left it out, states it. Released reads
+  whose result changes, at once and without an opt-in selector: on the router and switch
+  families that read a held server or relay as `DISABLED`, `get_interface_dhcp`, and on 3
+  appliance families `ApplianceVlans.get_vlan` / `list_vlans`, now read it as `SERVER` or
+  `RELAY` with `enabled=False` (`dhcp_enabled=False`). The return type is unchanged and no value
+  leaves `DhcpMode`; `DhcpMode.DISABLED` keeps its one meaning, "holds none", by which reading a
+  held server as `DISABLED` was false; and the reviewed drivers showed three old behaviours
+  (read as `DISABLED`, read as on, raise), so no single old reading could be kept behind a
+  selector. Text only; the signatures are unchanged. Migration: a driver whose family has no
+  switch reads `True` and refuses `False` per value.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #132.
+- **behaviour** driver-facing rules, "Own state" and "Kinds of state" — `docs/archetypes/README.md`,
+  "Driver-facing rules" (now seventeen rules), gains two rules and amends four. "Own state": every
+  object a capability manages has its own state, read and written through its own member; a read
+  reports an object whatever its own state; a member concerns only its own object and never looks
+  at, depends on or changes another, whatever that object's state; a family that cannot hold a
+  state reads the value every object has there and refuses a write of another per value
+  (`NotSupportedError`) before anything is sent; a statement a family keeps without applying
+  reads as its own state off, and a setting so held inside an object as not set, since the
+  device itself treats it as absent from its active configuration; an inner entry the record
+  holds as a plain value, with no state field, is one the record cannot state while it is held
+  switched off: the read raises naming it ("Ambiguous object"), and a write that would change it
+  is refused per value; objects with no record of their own, listed by identifier, carry a list
+  of the identifiers held switched off. "Kinds of state": an administrative state is a setting
+  someone configured and a member writes it, an operational state is what the device finds and no
+  member writes it, and a field and an enum hold one kind; where a family gives one word for
+  both, the operational field reports the operational value that word implies. "No side effects" sentence 3 now reads: a write
+  is sent whatever the state of a setting it depends on, the driver never sets that setting itself,
+  and where the device refuses the write the call raises a rejection error; sentence 1 gains that it
+  binds what the driver sends, and the refusal sentences of the paragraph are removed. "Read and
+  write reach", "Ambiguous object" and "Undo" gain one sentence each, so that an object's own
+  state is never an unreported parameter or the ambiguous part where its record has a field for
+  it, and the loss "Undo" means is one inside the member's own object. Question 8 of
+  `docs/proposals/README.md` now says the write is sent whatever the dependent setting's state;
+  question 12 drops "disabled" from the reasons a read may leave objects out, adds that an object
+  is not left out for its own state where at least two reviewed families document the form, and
+  gains the check "Kinds of state" (the question now applies eight checks). Text only; no
+  signature changes.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P1; PR #132.
 - **field** `testprotocols.models:SnmpCommunity.name` — retyped from `str | None` to `Secret`,
   in the unreleased row for `SnmpCommunity`: the read gives the community string in the form
   the family holds it, no longer `None` on every family. Text and type only; no released
@@ -2356,6 +2820,15 @@ their tags and PR history.
   `NotImplementedError`; `force_inform` says what it provokes and names no vendor command or
   daemon. Text only, no change to a signature. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M28, M33, M22, M24;
   PR #101.
+- **docstrings** `testprotocols.wan_link_admin:WanLinkAdmin`,
+  `testprotocols.devices.sdwan:SdwanApplianceDevice`, `testprotocols.models:UplinkState` — an
+  SD-WAN appliance composes `WanLinkAdmin` where its management plane holds a setting that
+  switches an uplink off, and `bring_wan_down` and `bring_wan_up` name the setting's paired
+  read (`WanUplinks.get_uplink(uplink).admin_enabled` on the appliance); the appliance
+  archetype composes it as `wan_admin` (see *Breaking for driver authors*). No member names an
+  uplink's own setting: it is `UplinkStatus.admin_enabled`. Text only, no change to a
+  signature.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #132.
 - **attributes** `testprotocols.devices.sdwan:SdwanApplianceDevice.appliance_nat` and `uplinks`,
   `testprotocols.devices.switch:L2Switch.radius` — now annotated `NatRules`, `WanUplinks` and
   `AaaClient`, the same classes as the released `ApplianceNat`, `ApplianceUplinks` and
@@ -2382,12 +2855,13 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M61; PR #66.
 - **docstrings** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` and
-  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the administrative state of
-  the overlay's tunnel is `set_vpn_config`'s; a family whose tunnel carries one
-  administrative leaf for both refuses per value an `enabled` that differs from the
-  overlay's state on that interface. Text only; the signatures are unchanged.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M58, M68; PR #66.
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — on a family whose overlay is
+  switched off on its tunnel interface, that setting is the overlay's own
+  (`SiteToSiteVpnConfig.enabled`): the tunnel's record reports it as its `enabled`, and a write
+  of an `enabled` that differs from what the device holds is refused per value, naming
+  `SiteToSiteVpn.set_vpn_config`. Text only; the signatures are unchanged.
+  design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
+  M58, M68; Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P3, P4; PRs #66, #132.
 - **docstrings** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` and
   `set_uplink_bandwidth` — a family that marks a packet once for both a rule's limit and an
   uplink's downlink limit refuses per value a rule limit beside a held downlink limit, and the
@@ -2583,18 +3057,21 @@ their tags and PR history.
   role it cannot map; a family with no selection per destination accepts any roles, sends each
   destination what the device sends, and on a read reports the roles whose messages it sends,
   at least `SyslogRole.EVENT_LOG`, never an empty list; `SyslogConfig.get_syslog_servers` does
-  not report a destination the device holds that receives no messages, and
-  `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
-  `docs/archetypes/README.md`) (released: no meaning stated). Migration: a driver that wrote no
-  destination, or a destination that receives nothing, for an empty list sends it every
-  message of the roles it can map, and states the loss where those do not cover every message;
-  a driver whose replace removed a held destination that receives no messages leaves it alone;
+  not report a destination the device holds that no rule of the family selects any message for,
+  and `set_syslog_servers` leaves such a held destination alone ("Read and write reach",
+  `docs/archetypes/README.md`) (released: no meaning stated); a destination switched off is
+  reported, with `enabled=False` (`SyslogServer.enabled`). Migration: a driver that wrote no
+  destination, or a destination that no rule selects any message for, for an empty list sends
+  it every message of the roles it can map, and states the loss where those do not cover every
+  message; a driver whose replace removed a held destination that no rule selects any message
+  for leaves it alone;
   a driver that selects per role and ignored a role it cannot map refuses it per value; a
   driver that cannot select per destination and read back an empty list reports the roles it
   sends; see *Consumer action*. Text the proposal
   `docs/proposals/2026-12-02-harmonisation.md` records as the maintainer's decision (Design delta
   (2026-12-04) (f)), no proposal item id; the removal of a held destination withdrawn by
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7; PRs #113, #122.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7, the destination switched off
+  reported by `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #113, #122, #132.
 - **field** `testprotocols.models:OneToOneNatRule.allowed_inbound` — an empty list states no
   inbound allowance of the rule's own, so whether inbound traffic passes is the device's own
   firewall policy, and a test that needs inbound traffic admitted states an allowance; a family
@@ -2802,54 +3279,90 @@ their tags and PR history.
   inside its own object is taken away with it. "Secrets": a read returns a secret in the form
   the device gives it (`CLEAR`, `DEVICE_STORED` or `UNREADABLE`). "No side effects": a write
   changes only what its own read reports, a setting it depends on is a thing of its own, and a
-  write whose prerequisite is not met is refused before it starts, never by setting the
-  prerequisite. The rules bind every write member of the capabilities the managed router
-  composes; the removal refusal binds only the removals the proposal adds or changes. The
-  section "The reference corpus" states what establishes that a family holds no such switch, for
-  the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
+  write is sent whatever the state of a setting it depends on, the driver never setting that
+  setting itself (amended by the own-state proposal: the earlier refusal of a write whose
+  prerequisite is not met is gone). The rules bind every write member of the capabilities the
+  managed router composes; the removal refusal binds only the removals the proposal adds or
+  changes. The section "The reference corpus" states what establishes that a family holds no such
+  switch, for the three device-wide switch reads that state three cases (`get_aaa_model_enabled`,
   `get_zone_firewall_enabled`, `get_dhcp_service_enabled`): only a complete command reference,
   command tree, or complete reference of the feature's whole configuration tree, of the family's
-  own operating system, that shows none; a procedure, one cited section or
-  the listing of one hierarchy does not, and until one does the read and the write raise
-  `NotSupportedError`. The removal by key of an object whose read fails ("A device can hold such
-  text all the same", "Ambiguous object") is still sent, except where the removal member's
-  docstring states a refusal under "Undo": then nothing is sent while the object holds state no
-  read reports or the read cannot state, the object is neither read nor removed through the
-  contract (there is no way out through the contract; it is put right on the device by other
-  means), and the refusal is per value (`NotSupportedError`), while a write that has to read an
-  object holding such malformed text to keep or change it fails with the no-acknowledgement
-  error; the class of a write that would keep or change an "Ambiguous object" is the one its
-  member's docstring states. Text only; no signature changes.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1; PR #124.
+  own operating system, that shows none; a procedure, one cited section or the listing of one
+  hierarchy does not, and until one does the read and the write raise `NotSupportedError`. The
+  removal by key of an object whose read fails ("A device can hold such text all the same",
+  "Ambiguous object") is still sent, except where the removal member's docstring states a refusal
+  under "Undo": then nothing is sent while the object holds state no read reports or the read
+  cannot state, the object is neither read nor removed through the contract (there is no way out
+  through the contract; it is put right on the device by other means), and the refusal is per
+  value (`NotSupportedError`), while a write that has to read an object holding such malformed
+  text to keep or change it fails with the no-acknowledgement error; the class of a write that
+  would keep or change an "Ambiguous object" is the one its member's docstring states. Text only;
+  no signature changes.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P1, `docs/proposals/2026-12-18-own-state-per-object.md` P1; PRs #124, #132.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`,
   `probe`, `distance`, `tag` and `enabled`, and the refusal of a write that would make the
   records of one route differ covers a tag and the administrative state; a `tag` of `0` or out
   of range is a `ValueError`, and a tag or `enabled=False` the family's entry cannot hold is
   refused per value. A held tag or a switched-off entry is reported where the driver states it
-  (`StaticRoute.tag`, `enabled`); a driver that does not yet state one raises over an entry that
-  holds it, and every driver raises over an entry that takes its tag or its state from a
-  setting held above the route, naming that setting, a write of its key refused per value. Two
-  new raises. First, on the 1 router family whose reference prints no default for the
-  administrative state, the read raises over an entry that prints no state, and a write of its
-  key is refused per value, until the default is established (device check 5 of the proposal,
-  or a cited page of the family's documentation that states the default). Second, on 1 router
-  family and 1 switch family, the read raises over the routes of a static block where an applied
-  configuration group holds static-route statements, or where the driver cannot tell what an
-  applied group holds (a group applied inside a group; an applied name that matches no held
-  group), and a write of an affected key or into that block is refused per value; before, such
-  routes were read without the group's statements. The way out is group expansion in the
-  reference drivers (after the release), or device check 7 on the router family. Text only; no
-  signature changes.
-  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2; PR #128.
+  (`StaticRoute.tag`, `enabled`); a driver that does not yet state the tag raises over an entry
+  that holds one, and every driver raises over an entry that takes its tag from a setting held
+  above the route, naming that setting, a write of its key refused per value; the state is the
+  entry's own, and no block above the route plays a part in it. Two new raises. First, on the 1
+  router family whose reference prints no default for the administrative state, the read raises
+  over an entry that prints no state, and a write of its key is refused per value, until the
+  default is established (device check 5 of the proposal, or a cited page of the family's
+  documentation that states the default). Second, on 1 router family and 1 switch family, the read
+  raises over the routes of a static block where an applied configuration group holds static-route
+  statements, or where the driver cannot tell what an applied group holds (a group applied inside
+  a group; an applied name that matches no held group), and a write of an affected key or into
+  that block is refused per value; before, such routes were read without the group's statements.
+  The way out is group expansion in the reference drivers (after the release), or device check 7
+  on the router family. Both raises are stated in both docstrings. Text only; no signature
+  changes.
+  Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2, `docs/proposals/2026-12-18-own-state-per-object.md` P2; PRs #128, #132.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
-  subnets on a router: a static route the device holds switched off (`StaticRoute.enabled` is
-  `False`) is not a local subnet, because the device does not route it. Before `enabled`
-  existed such an entry made the static-route read raise, so no read could report it; a
-  driver that now reports the entry leaves it out of `subnets`. Text only; no signature
-  changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
+  subnets on a router: a source's own state plays no part, so a static route or an interface
+  the device holds switched off is a source like any other, and its prefix is listed. Before
+  `enabled` existed such an entry made the static-route read raise, so no read could report it;
+  a driver that now reports the entry lists its prefix in `subnets`. The tunnel sentence of the
+  same docstring names the participation's own state, `config.enabled`. Text only; no
+  signature changes. Maintainer's decision of 2026-12-17 on the implementation of proposal
   `docs/proposals/2026-12-17-static-route-base-fields.md` P2, recorded in the 2026-12-17 delta of
-  `docs/architecture/site-to-site-vpn-protocol-design.md`; PR #128.
+  `docs/architecture/site-to-site-vpn-protocol-design.md`, reversed by proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P4; PRs #128, #132.
+- **fields** `testprotocols.models:VpnHub.use_default_route`, `VpnSubnet.advertise` — read the
+  configured setting, effective at once with no deprecation period: `use_default_route` is
+  `True` where the device holds the default-route entry, whatever that entry's own state
+  (`default_route_enabled`); `advertise` is the subnet's advertisement setting as configured,
+  `True` where the device holds an advertisement for the subnet, and not whether the prefix is
+  being advertised now. Old shape: a held entry switched off read `False`, the value for "none
+  held"; new shape: it reads `True`, and with `use_default_route` `False`,
+  `default_route_enabled` is `True` (no entry is held). On a family whose advertisement object
+  has a switch of its own, an object held switched off cannot be stated by `advertise`: the
+  read raises naming it ("Ambiguous object"), and a write that would change it is refused per
+  value; that family's driver is new with the managed router, so no released driver's read
+  newly raises. An advertisement kept in the configuration and not applied reads as none held.
+  Types unchanged.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **docstring** `testprotocols.models:VpnPeerStatus` — `state` is operational only: that the
+  overlay participation is switched off is `SiteToSiteVpnConfig.enabled`, never a `state`. Text
+  only; no member is added to `VpnPeerState`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **protocol members** `testprotocols.ntp_config:NtpConfig.get_ntp_servers`,
+  `testprotocols.aaa_client:AaaClient.list_servers` — released reads: each reports every server
+  the device holds, one switched off with `enabled=False`, where a driver may have left it out
+  (an NTP server) or read it in use (an AAA server). The meaning is kept: a switched-off server is
+  configured. Migration: a driver reports each entry with its state, and a caller reads `enabled`
+  before it takes an entry for one that is in use.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **protocol member and field** `testprotocols.wifi_mesh:WifiMesh.set_enabled`,
+  `testprotocols.models.wifi:WifiMeshStatus.enabled` — released result: `enabled` is the
+  participation switch `set_enabled` writes, `True` on a family with no such switch, where
+  `set_enabled(False)` is refused per value (`NotSupportedError`); a driver that filled it with
+  whether the device is meshed now fills `meshed` with that and `enabled` with the switch. The
+  docstrings name the paired read, `get_mesh_status().enabled`. Types unchanged.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
 
 #### Deprecated
 
@@ -3242,6 +3755,44 @@ their tags and PR history.
   Earliest removal: the first release 6 months after the release that deprecates it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #122.
+- **value** `testprotocols.models.sdwan_appliance:SiteToSiteVpnConfig.role`: `VpnRole.DISABLED` — deprecated. Replacement:
+  `None` from `SiteToSiteVpn.get_vpn_config(form="current")` for a device with no overlay
+  participation, and `SiteToSiteVpnConfig.enabled` `False` with the held role for a
+  participation switched off. During the period `get_vpn_config()` keeps the 0.13.0 reading of
+  `role` and a write of `role=DISABLED` keeps the family's 0.13.0 request. Earliest removal:
+  the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config(form="legacy")` as
+  the default — deprecated. Replacement: `form="current"`; the default flips at the end of the
+  period, and the selector's own row is added then, for its removal after a second period. A
+  type checker reports every call that resolves to the legacy overload (`category=None`;
+  nothing warns at run time). Earliest removal: the first release 6 months after the release
+  that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **field** `testprotocols.models.switch:PortStatusEntry.link_state`: `LinkState.DISABLED` — deprecated. Replacement:
+  `LinkState.DOWN`, or the printed link where the family prints both, with
+  `PortStatusEntry.admin_enabled` `False`; a test of `link_state is LinkState.DISABLED` tests
+  `admin_enabled is False`. During the period a driver may still report `DISABLED` with its
+  released reading (switched off, whatever the carrier), and fills `admin_enabled=False` beside
+  it. Earliest removal: the first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **field** `testprotocols.models.switch:PoePortStatus.status`: `PoeStatus.DISABLED` — deprecated. Replacement:
+  `PoeStatus.OFF` with `PoePortStatus.admin_enabled` `False`; a test of
+  `status is PoeStatus.DISABLED` tests `admin_enabled is False`. During the period a driver may
+  still report `DISABLED` with its released reading (PoE switched off). Earliest removal: the
+  first release 6 months after the release that deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **class** `testprotocols.models:PortAdminState` — deprecated. Replacement: none (no
+  successor): an administrative state is a `bool` (`SwitchPort.enabled`,
+  `PortStatusEntry.admin_enabled`). A type checker reports every use (`category=None`; nothing
+  warns at run time). Earliest removal: the first release 6 months after the release that
+  deprecates it.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
 
 #### Fixed
 
@@ -3314,6 +3865,25 @@ their tags and PR history.
 
 #### Consumer action
 
+- **fields and enum** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
+  `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
+  `OspfConfig.disabled_areas`, `testprotocols.models:BgpPeerStatus.admin_stopped_basis`,
+  `testprotocols.models:AdminStopBasis` — read the configuration, then write it back with
+  `dataclasses.replace` so the fields pass through, since a neighbour or interface statement
+  built without them states "on" and a write switches a held-off one on; read
+  `BgpNeighbor.enabled` where `BgpPeerStatus.admin_stopped_basis` was read. The field and the
+  enum were never released and are removed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+- **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled`,
+  `testprotocols.models.sdwan_appliance:VlanConfig.dhcp_enabled` — read `enabled`
+  (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface
+  that holds no server or relay, `enabled=False` one held switched off; a test that rebuilds the
+  record passes `enabled` through (`dataclasses.replace`), since a record built without it
+  states "on". *Warning*: a test that used `mode is DhcpMode.DISABLED` (`dhcp_mode`) for "does
+  not serve" no longer sees a server held switched off that way, as `get_interface_dhcp` and the
+  appliance's VLAN reads now read it as `SERVER` or `RELAY` with `enabled=False`
+  (`dhcp_enabled=False`), at once; it tests `enabled` (`dhcp_enabled`) too.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P14; PR #132.
 - **model and protocol member** `testprotocols.models:StaticRoute`,
   `testprotocols.static_routes:StaticRoutes.remove_static_route` — build a `StaticRoute` by
   keyword, naming `gateway` and `interface` (`None` included); read `gateway` where `next_hop`
@@ -3325,9 +3895,11 @@ their tags and PR history.
 - **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a
   caller that passed `""` to leave the address alone now removes it: pass the held address
   (`set_interface(get_interface(name))` with the changed field) when writing only the state or
-  the MTU; on a family whose routed interfaces sit in a service with its own state, switch the
-  service on first with `set_interface_service_enabled`, as the interface write no longer does.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3; PR #124.
+  the MTU; a test that relied on the refusal of `enabled=True` while the interface's service is
+  down, or of a sub-interface write while its physical interface is disabled, switches the
+  service (`set_interface_service_enabled`) or the physical interface itself: the interface
+  write neither refuses over them nor switches them on.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3, `docs/proposals/2026-12-18-own-state-per-object.md` P3; PRs #124, #132.
 - **field** `testprotocols.models:AaaServerConfig.secret` — a read `AaaServerConfig` now carries
   the secret, so it no longer equals a hand-built record; compare a read record field by field.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
@@ -3561,16 +4133,19 @@ their tags and PR history.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.add_zone`,
   `set_zone_defaults`, `set_forwarding`, `remove_forwarding` — on a family that has a zone
   firewall switch, read `get_zone_firewall_enabled` and switch it on with
-  `set_zone_firewall_enabled(True)` before the zone writes, which no longer do it; where
+  `set_zone_firewall_enabled(True)` before the zone writes, which neither do it nor are
+  refused while it is off (a test that relied on the refusal switches the zone firewall on
+  itself); where
   `set_forwarding` refuses `DROP` for a pair the family holds as "no pair", remove the pair with
   `remove_forwarding`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P11; PRs #124, #132.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
   `get_dhcp_service_enabled`, `set_dhcp_service_enabled` — on a family that has a DHCP service
-  switch, read `get_dhcp_service_enabled` and switch it on with
-  `set_dhcp_service_enabled(True)` before a server or relay write, which no longer does it; list
-  the gateway as a reserved range where the pool should not lease it.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6; PR #124.
+  switch, switch it on with `set_dhcp_service_enabled(True)` before a server or relay write,
+  which neither does it nor refuses over it; list the gateway as a reserved range where the pool
+  should not lease it.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
   a reader handles `None` (no process held), which no longer reads as a disabled record; remove
   a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
@@ -3591,8 +4166,64 @@ their tags and PR history.
   `set_nat_interface_marks` — on a family with the per-uplink 1:1 switch, a test switches the
   uplinks on with `set_one_to_one_uplink_enabled` before its 1:1 rules; on a family with NAT
   interface marks, a test sets them with `set_nat_interface_marks` before its outbound, 1:1,
-  one-to-many and port-forwarding rules.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; PR #124.
+  one-to-many and port-forwarding rules, which no longer refuse while they are missing: a test
+  that relied on the refusal checks the switch or the marks itself.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P14; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P12; PRs #124, #132.
+- **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`,
+  `set_vpn_config` — a test that reads `role is VpnRole.DISABLED` opts into `form="current"`
+  and reads `None` (no participation) or `enabled` (switched off); a test that rebuilds the
+  record passes `enabled` through (`dataclasses.replace`), since a record built without it
+  states "on"; a test that read `VpnHub.use_default_route` as "in use" reads
+  `default_route_enabled` beside it. A call with no argument or `form="legacy"` is reported by
+  the type checker until the default flips.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **fields and enum member** `testprotocols.models:SyslogServer.enabled`, `NtpServer.enabled`,
+  `AaaServerConfig.enabled`, `SnmpCommunity.enabled`, `testprotocols.models.switch:NtpSyncStatus.NOT_RUNNING`
+  — read `enabled` where a list of destinations, NTP servers, AAA servers or communities was
+  counted or iterated; a test that rebuilds a record passes `enabled` through
+  (`dataclasses.replace`), since a record built without it states "on". Read the NTP client's
+  switch with `NtpConfig.get_ntp_enabled` and write it with `set_ntp_enabled` where a test
+  switched the client by writing a server list or read `NtpSyncStatus.DISABLED` for "switched
+  off": `NOT_RUNNING` says only that synchronisation does not run. `NtpSyncStatus.DISABLED` was
+  never released and is removed.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+- **fields and enum members** `testprotocols.models.switch:PortStatusEntry.admin_enabled`,
+  `PoePortStatus.admin_enabled`, `LinkState.DISABLED`, `PoeStatus.DISABLED` — test
+  `admin_enabled is False` where `link_state is LinkState.DISABLED` or
+  `status is PoeStatus.DISABLED` was tested; with an updated driver a port switched off reads
+  `DOWN` (or its printed link) and a port whose PoE is switched off `OFF`, so only the field
+  says it. A test that rebuilds a record passes `admin_enabled` through
+  (`dataclasses.replace`).
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16; PR #132.
+- **protocol member** `testprotocols.firewall_zones:FirewallZones.set_forwarding(enabled)` — a
+  released write whose effect changes (the default of the new keyword is "on"): called without
+  `enabled` on a pair the device holds switched off, it writes the pair on. A test that keeps a
+  pair's state passes the `enabled` it read (`ZonePolicy.enabled`, from `list_forwarding`). On
+  the 1 family that holds one switch for both directions of a pair, that default also switches
+  on the other direction held off: `set_forwarding(B, A, action)` without `enabled` switches the
+  pair (A, B) on too, and `list_forwarding` then reports both directions changed, as the
+  released docstring states for the action written to the other direction.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
+- **fields** `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
+  `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` — a test that read `DOWN`
+  or `DISCONNECTED` after switching an uplink or a connection off reads
+  `admin_enabled is False` beside it; the state keeps the value each driver reports today. A
+  test switches an appliance uplink off and on through the archetype's `wan_admin`
+  (`bring_wan_down`, `bring_wan_up`); a plugin appliance driver composes it, or both stubs.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P17; PR #132.
+- **field** `testprotocols.models.wifi:WifiMeshStatus.meshed` — read `meshed` for "meshed now";
+  `enabled` states the participation switch, and on a family with no such switch it is `True`
+  whether or not the device is meshed. A test that rebuilds the record passes `meshed` through
+  (`dataclasses.replace`).
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
+- **field** `testprotocols.models.tr069:AcsConfig.enabled` — retyped from `bool` to
+  `AcsClientSwitchKind`; `AcsConfig` was never released, so a consumer of a released version has
+  nothing to do. A reader of a driver written against `main` reads `ON` or `OFF`, and treats
+  `UNKNOWN` as "the family publishes no read of the switch", neither on nor off; a writer passes
+  the switch to `Tr069Client.set_acs` as its keyword `enabled`, mapping `UNKNOWN` to
+  `AcsClientSwitch.AS_HELD`.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
 
 ### testoperations
 
@@ -3658,6 +4289,11 @@ their tags and PR history.
 
 #### Changed
 
+- **operation** `testoperations.segmentation:find_matching_deny` — a rule whose `enabled` is
+  `False` is not a match: it is held and matches nothing. The signature stays. The result stays
+  where the read left such a rule out before; on a family whose read reported it as in use, the
+  rule is no longer a match (see the *Consumer action* entry on released reads). Migration: none.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
 - **operation** `testoperations.device_management:wait_for_reboot_completion` — its parameter
   accepts any `testprotocols.device_health:DeviceHealth`, so a host's `DeviceManagement` and a
   gateway's `health` alike; the parameter name and the behaviour are unchanged. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M38;
@@ -3736,6 +4372,17 @@ their tags and PR history.
 - **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
   raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
+- **operation** `testoperations.homing:set_subnet_advertised` — reads
+  `get_vpn_config(form="current")` and the legacy form where a driver refuses it; reads `None` (no overlay participation) as "no
+  local subnet": a withdrawal writes nothing, an advertisement is refused (`NotSupportedError`,
+  naming the absent participation); rebuilds the record with `dataclasses.replace`, so
+  `enabled` and the hubs' `default_route_enabled` pass through (a converged state still performs
+  no write). Not breaking.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
+- **operation** `testoperations.homing:verify_home` — reads `get_vpn_config(form="current")`
+  and the legacy form where a driver refuses it; a device with no overlay participation
+  (`None`) advertises no subnet, so `subnet_advertised` is `False`. Not breaking.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
 
 #### Deprecated
 
