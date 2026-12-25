@@ -964,36 +964,32 @@ work falls to the families on which one OSPFv3 process and one BGP process each 
 
 Each has a recommendation, which the text above follows.
 
-1. **A call that names no `version`.** *Recommendation:* as P1 states. The released read keeps OSPFv2 first for the
-   period and then requires `version`. The calls that are new in 0.14.0 require it from the start: the removal, the
-   running router ID and the neighbours. This narrows point 3 of "Settled with the maintainer" and awaits the
-   maintainer's confirmation.
-2. **Neighbours when two processes share one key.** The configuration read raises. The neighbour reads could
+1. **Neighbours when two processes share one key.** The configuration read raises. The neighbour reads could
    return both processes' neighbours. *Recommendation:* raise as well, so that one selection has one answer.
-3. **The AS number of a section.** Refuse another number, or write the shared one, as the driver rules do for a
+2. **The AS number of a section.** Refuse another number, or write the shared one, as the driver rules do for a
    shared setting? *Recommendation:* refuse. It would renumber every instance through a call that names one.
-4. **A new AS number for the main table while sections are held**, on a family that must rebuild the process.
+3. **A new AS number for the main table while sections are held**, on a family that must rebuild the process.
    *Recommendation:* refuse, naming the instances, on the ground of the removal.
-5. **Families that hold the instance on the neighbour** (P4). Is a section without a
+4. **Families that hold the instance on the neighbour** (P4). Is a section without a
    neighbour a section? *Recommendation:* no, as P4 states. A device check confirms what is held after the last
    neighbour of an instance is removed.
-6. **`device_id` for BGP where the device tells processes apart by AS number.** *Recommendation:* the number as
+5. **`device_id` for BGP where the device tells processes apart by AS number.** *Recommendation:* the number as
    text. Otherwise the error for two processes of one VRF could not name them.
-7. **Listing an OSPFv3 process on a family whose driver refuses OSPFv3.** Three drivers do (P1,
+6. **Listing an OSPFv3 process on a family whose driver refuses OSPFv3.** Three drivers do (P1,
    evidence). *Recommendation:* list it where a page shows how it is held, which is so on two. On the third it
    is not established; until then the driver's docstring states what the listing leaves out.
-8. **Drivers bound to one instance that is not the main table.** Two appliance drivers are (P2,
+7. **Drivers bound to one instance that is not the main table.** Two appliance drivers are (P2,
    evidence). *Recommendation:* the bound one stays `vrf=None`, stated in the docstring, and the
    listing names the others where the plane shows them. Whether it does was not checked.
-9. **How much `vrf` support the release needs.** *Recommendation:* the meanings and the listing on every
+8. **How much `vrf` support the release needs.** *Recommendation:* the meanings and the listing on every
    reference driver, and `vrf` on as many as time allows. A refusal is visible the first time a test runs, and
    lifting it breaks nobody.
-10. **A protocol router ID that equals the shared one**, written on a family whose protocols have none of their own.
+9. **A protocol router ID that equals the shared one**, written on a family whose protocols have none of their own.
     A record saved earlier can hold it. *Recommendation:* refuse it like any other value. Accepting it would keep the
     old meaning alive in one case.
-11. **The device-wide write on the family where the setting is an entry the device itself created** (P5, evidence).
+10. **The device-wide write on the family where the setting is an entry the device itself created** (P5, evidence).
     *Recommendation:* refuse the write until a page or a device check shows it, and keep the read.
-12. **`vrf` on the switch that shares its operating system with a router family** (P5, evidence). *Recommendation:*
+11. **`vrf` on the switch that shares its operating system with a router family** (P5, evidence). *Recommendation:*
     accept the page of the same operating system, with a device check.
 
 ## Settled with the maintainer (2026-12-25)
@@ -1001,8 +997,8 @@ Each has a recommendation, which the text above follows.
 1. Writing an OSPFv3 configuration leaves a held OSPFv2 process alone.
 2. With processes only in other instances, a read without `vrf` returns `None`, and writing `None` sends nothing.
 3. With both versions held and none named, OSPFv2 is read, on every family. *Round 2:* this holds for the released read
-   `get_ospf_config`, as a deprecated form. The limit in time, and the required `version` on the calls new in 0.14.0,
-   await the maintainer's confirmation (Open point 1).
+   `get_ospf_config`, as a deprecated form. After the period `version` is required there. The calls new in 0.14.0
+   (the removal, the running router ID and the neighbours) require it from the start.
 4. On a family with one BGP process for all instances, removing the main table's process is refused while sections
    are held, and a section is refused while no process is held.
 5. Two processes of one instance and version are both listed, and the configuration read raises naming both.
@@ -1015,7 +1011,7 @@ Each has a recommendation, which the text above follows.
 
 | Condition | Resolution | Where |
 | --- | --- | --- |
-| C1 (P1, P3) | Applied, with one correction. Only `get_ospf_config` is a released member. `get_ospf_router_id`, `get_ospf_neighbors` and the `None` of `set_ospf_config` are not in 0.13.0 (`ospf.py` at that tag has two members, and `config` there is `OspfConfig`). So they need no period: `version` is required on them from the start. The released read keeps OSPFv2 first, is deprecated, and requires `version` afterwards; its result carries the version, so the pick shows. The row on question 12 is removed from "Decisions reopened". The maintainer's confirmation is asked. | P1, *The deprecated form*; P3; Release and migration; Open point 1 |
+| C1 (P1, P3) | Applied, with one correction. Only `get_ospf_config` is a released member. `get_ospf_router_id`, `get_ospf_neighbors` and the `None` of `set_ospf_config` are not in 0.13.0 (`ospf.py` at that tag has two members, and `config` there is `OspfConfig`). So they need no period: `version` is required on them from the start. The released read keeps OSPFv2 first, is deprecated, and requires `version` afterwards; its result carries the version, so the pick shows. The row on question 12 is removed from "Decisions reopened". The maintainer confirmed both. | P1, *The deprecated form*; P3; Release and migration; "Settled with the maintainer", point 3 |
 | C2 (P1, P3) | `V3` selects the IPv6 unicast instance only. An instance or block for another address family is listed with its family, does not answer to the key, is never merged, and is refused where a write would remove it. The evidence is wider than the condition says: five operating systems document it, not three. | P1 (class docstring, listing, `OspfAddressFamily`, evidence); P3; Out of scope |
 | C3 (P2, P4) | Applied: the main table's record holds its own neighbours and networks, and the process's `as_number` and `enabled`. | P2, `get_bgp_config`; P4, first bullet |
 | C4 (P5) | The gap is stated, a `GAPS.md` pointer is added, and the trigger is restated for an archetype. Nothing moves. | P5, *An archetype this leaves without a route*; Records the `feat:` PR updates |
