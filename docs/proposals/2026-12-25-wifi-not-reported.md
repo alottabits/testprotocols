@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `wifi-not-reported` — maintainer-originated: a test that reads a station or a Wi-Fi network can tell a value of the device from a value the device does not report, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -239,8 +239,9 @@ a claim, not evidence. "n.e." means not established.
   stubs that are not implemented.
 - **Reference drivers.** All five implement both items before the `feat:` PR merges, in the plugin driver shape
   and with every call acknowledged (`docs/archetypes/README.md`, "The reference corpus"):
-  - `None` where the tables show no value, never `0`, a constant or a value worked out from another field.
-    Where a check below is open, its last column applies.
+  - `None` where the tables show no value, never `0`, a constant or a value worked out from another field,
+    unless the family's documentation states the relation, which the driver cites. Where a check below is open,
+    its last column applies.
   - `tx_retries` from the count, not the 0 to 100 share, on the two families that publish both; from the
     station dump on the family that has one.
   - On that same family a station whose driver read failed has no figures. Its counters become `None`. Its
@@ -275,6 +276,8 @@ None. "The no-period exception" is applied, not changed.
     two, and *security_mode* tells them apart.
 
 ## Open points for the maintainer
+
+Accepted by the maintainer as recommended, 2026-12-25.
 
 1. **The proof for `associated_since`** rests on one family in a build without its optional mesh controller.
    *Recommendation*: accept it. The station table every build has shows no time, and a driver for it can
@@ -323,6 +326,18 @@ Each `None` in the last column is listed with its driver as a check still to mak
 | N4 | The published timestamp is read where there is one. The other family has a duration only. | P1 *Neutrality evidence*, "Derived times" |
 | N5 | Cited by pull request #136, under review. | Out of scope |
 | N6 | A section reference per claim. | P1 and P2 *Neutrality evidence* |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-25, after the second review, which accepted both items with one condition
+on the `feat:` PR. Both items are accepted; each row names what binds that PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*), with each `None` for want of evidence listed as a check (Device checks); the second review's note N1, folded in this revision |
+| P2 | accepted | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*); the stated deviation of open point 4, listed in the PR |
+
+The open points for the maintainer are accepted as recommended.
 
 ## Review response (testprotocols review team, 2026-12-25)
 
@@ -486,3 +501,89 @@ The method, applied to each changed field.
 - **N4 (P1):** `associated_since` is worked out as "now minus a duration" on two families. One of them publishes `AssociationTime` directly, by the proposal's own table. Reading the published timestamp avoids the subtraction that "Nothing derived" asks a driver to justify.
 - **N5:** "Out of scope" cites `docs/proposals/2026-12-25-home-gateway-records.md`, which is not on public `main`. Cite its pull request, or mark it as under review, so the cross-reference resolves.
 - **N6 (P1):** The FRITZ!OS TR-064 WLAN document could not be fetched for this review (the publisher's URL returns 404). The counter and retry claims were checked against the design's §8 column notes instead. A section reference per claim in the *FRITZ!OS* paragraph would make the evidence self-standing.
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 67e42ef; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C1 and C2 of the prior review are met: the governing list is stated and the docstring takes the cannot-tell meaning, with each open `None` listed as a device check; only the reference-driver condition remains, and only the `feat:` PR can discharge it |
+| P2 | accept with conditions | yes | The governing-list statement covers P2 as well; the rest is carried from 67e42ef; the reference-driver condition is deferred to the `feat:` PR |
+
+The delta changes only `docs/proposals/2026-12-25-wifi-not-reported.md`, which is the PR's one file. It answers the three prior conditions and the six notes, and appends the round-1 review response. It adds no member, signature, placement or recorded decision, so no item escalates.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:29` (the CPE gateway list governs, and why), `:248` (the `feat:` PR's edit to `precise-types-families.md`, "Wi-Fi", says that list evidences the new instances), `:261` |
+| C2 | met | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:71` (the docstring's cannot-tell meaning), `:76` (tied to `admin_enabled`), `:298` and `:302`–`:307` (each open `None` listed as a check), `:244` (the OpenWrt retry count is read from the station dump) |
+| C3 | deferred | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:240`–`:247`. The document now states the condition in full for all five drivers. Only the `feat:` PR can discharge it, so it is repeated below as C1 |
+
+### 0. Neutrality
+
+Still met. The new family and document names (TR-064 section numbers, hostapd's `get_clients`, `AssociationTime`, `LastConnectTime`, `uptime`) all appear inside the two Neutrality evidence blocks. The new text under Summary, Release and migration and Device checks says "the family with a station dump", "the family that reports an `uptime`" and so on. The pull-request number #136 in "Out of scope" is a public cross-reference, not a ticket identifier.
+
+### 1. Recorded decisions
+
+Carried from 67e42ef. One check on the new "Derived times" paragraph: the RouterOS driver keeps `now − uptime` and cites what `uptime` counts. "Nothing derived" (`docs/archetypes/README.md`) allows that: "unless the family's documentation states the relation, which the driver then cites". The prplOS driver now reads `AssociationTime` directly, so it derives nothing.
+
+### 2. Vendor and tool neutrality
+
+C1 is answered with its second option. "Evidence" (line 29) names the CPE gateway's five reviewed families as the list that governs. It also says why: only `CpeGatewayDevice` and `CpeDevice` compose `WifiStations` and `WifiBss`. I confirmed this in `public-main` (`devices/cpe_gateway.py` and `devices/cpe.py` are the only archetypes that declare either capability). The proposal also notes that the Wi-Fi list of `precise-types-families.md` §2 cannot reverse the change. That list's own text binds "the next change in the domain" to its five sources. The proposal records the departure, gives the reason, and has the `feat:` PR write it into that section (line 248). So the record stays consistent.
+
+The FRITZ!OS evidence now cites a section for each claim (TR-064 WLANConfiguration §2.20–§2.23, §2.27–§2.28; Hosts §2.10 and §2.15; settings §2.2, §2.13, §2.17 and §3). The verdict does not depend on those sections. The decisive claims were checked in round 1 against the design's §8 column notes.
+
+### 3. Placement ladder walked
+
+Carried from 67e42ef: rung 5 `deprecate` under the no-period exception. The delta changes no Mechanism.
+
+### 4.–6. Correct home; overlap with capability protocols; overlap with operations
+
+Carried from 67e42ef.
+
+### 7. One consumer, and why now
+
+Carried from 67e42ef. Corpus impact is unchanged: all 5 of the CPE gateway archetype's 5 reference families can implement both items. The reference-driver condition stays (C1 below).
+
+### 8. Every write verifiable
+
+Carried from 67e42ef. Open point 4 now states the `OPTIONAL`-with-nothing-sent case of `set_security(mfp=…)` as a stated deviation under driver rules P1 item 2. That deviation goes in the driver's docstring and in the `feat:` PR. This answers prior N1, and the contract text does not change.
+
+### 9. Precise types
+
+Carried from 67e42ef.
+
+### 10. Proportionality
+
+Carried from 67e42ef: yes. The delta changes docstring wording only.
+
+### 11. Method grain
+
+Carried from 67e42ef: no finding.
+
+### 12. Unambiguous members
+
+(a) **P1, the six `WifiStation` fields.** The new docstring sentence (line 71) gives `None` one meaning, the cannot-tell one: "the driver cannot give the figure for a station: the device does not report it, or its form is not yet established". The contract already uses this meaning for `admin_enabled`. Every `None` cell in the plan now falls under it:
+- `associated_since` on the family with a mesh list, the family with a station dump, and the family with an optional mesh controller. All three are now `None` until a check, and each is listed (lines 302, 304, 306).
+- `tx_retries` on the family that reports an `uptime`: a driver-only claim, listed (line 307).
+- The counters and retries on the family with no per-station figures: backed by its pages.
+
+The OpenWrt retry count is now read from the station dump, the page that shows it. Line 305 gives that driver's check, and `0` is no longer returned there. The Errors paragraph still separates a figure the driver cannot parse (the no-acknowledgement error) from a figure that is not reported (`None`). So `None` has no second meaning, and `0` means a real zero. No finding.
+
+P2's three fields, `radius_server_name`, `vlan_id` and `max_clients` are carried from 67e42ef. The `radius_server_name` line is now planned for the `GAPS.md` entry (line 251).
+
+(b)–(h) Carried from 67e42ef: no finding.
+
+### Conditions
+
+- **C1 [was C3] (P1, P2):** Before the `feat:` PR merges, every reference driver of the CPE gateway archetype (5 of 5) implements both items, as the document now states under *Reference drivers*. Each driver must:
+  - return `None` where the tables show no value, or where a device check is open. It never returns `0`, a constant, or a value worked out from another field without a cited relation.
+  - fill `tx_retries` from the count: not the 0–100 share on the two families that publish both, and from the station dump on the family that has one.
+  - list each `None` returned for want of evidence as a check still to make.
+  - keep the plugin driver shape and acknowledge every call (`docs/archetypes/README.md`, "The reference corpus").
+
+### Notes
+
+- **N1 (P1):** The first bullet under *Reference drivers* (line 242) says "never … a value worked out from another field". The RouterOS `associated_since` is exactly that, and it is allowed because "Derived times" cites the relation. Adding "unless the family's documentation states the relation, which the driver cites" to the bullet would stop the `feat:` reviewer from reading the two as a conflict.
