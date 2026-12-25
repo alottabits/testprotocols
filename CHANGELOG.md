@@ -3522,22 +3522,26 @@ their tags and PR history.
   a shared value sent, and gains "Granularity"; question 12 has "Visibility" in place of
   "Partial reads". Text only; no signature changes. Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; PR #133.
-- **protocol members** the rule, route and NAT lists hold entries they left out, or raised
-  over — `testprotocols.static_routes:StaticRoutes.list_static_routes`,
+- **protocol members** `testprotocols.static_routes:StaticRoutes.list_static_routes`,
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (the rule
   reads), `testprotocols.nat_rules:NatRules` (the list reads, released on `ApplianceNat`),
   `testprotocols.traffic_shaping:TrafficShaping.get_shaping_rules`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `testprotocols.switch_qos:SwitchQos.get_rules`,
-  `testprotocols.packet_filter:PacketFilter.list_rules`: effective at once, since the old and
-  the new list cannot both be returned under one name (`docs/proposals/README.md`, "Change at
-  once"). A match condition the record has no field for is named in *unreported_matches*.
-  Migration: see *Consumer action*. Proposal `docs/proposals/2026-12-24-driver-rules.md` P4;
-  PR #133.
-- **protocol members** a whole-list write also replaces entries another hand created — the
-  writes of the lists named in the entry above, now that their reads report those entries;
-  effective at once. An entry the list leaves out goes whole, with the settings no read
-  reports. Migration: see *Consumer action*. Proposal
+  `testprotocols.packet_filter:PacketFilter.list_rules` — the rule, route and NAT lists hold
+  entries they left out, or raised over; effective at once, since the old and the new list
+  cannot both be returned under one name (`docs/proposals/README.md`, "Change at once"). A
+  match condition the record has no field for is named in *unreported_matches*. Migration:
+  see *Consumer action*. Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #133.
+- **protocol members** `testprotocols.l3_firewall:L3Firewall` and
+  `testprotocols.l7_firewall:L7Firewall` (the rule writes),
+  `testprotocols.nat_rules:NatRules` (the list writes, released on `ApplianceNat`),
+  `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection`,
+  `testprotocols.switch_qos:SwitchQos.set_rules` — a whole-list write also replaces
+  entries another hand created, now that the reads of the entry above report those
+  entries; effective at once. An entry the list leaves out goes whole, with the settings
+  no read reports. Migration: see *Consumer action*. Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #133.
 
 #### Deprecated
