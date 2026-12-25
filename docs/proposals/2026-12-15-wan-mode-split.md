@@ -24,7 +24,7 @@ connection and a field for the interface beneath it, and settles the uplink name
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
 | P1 | The addressing mode: a request enum with `AS_HELD`, a result enum with `UNKNOWN`; a request record and a read record; a restore helper in `testoperations` | no | extend |
-| P2 | The IPv6 part: the same split, and `None` as the one form of "IPv6 is off" | no | extend |
+| P2 | The IPv6 part: the same split; "no IPv6 part" and "a part held switched off" are two values | no | extend |
 | P3 | The PPPoE password is a `Secret`; a service name that is not reported says so | no | extend |
 | P4 | `set_wan_connection` creates a connection where the family can; `remove_wan_connection` takes it away | no | extend |
 | P5 | The uplink name where one interface carries several uplinks (wording) | the reads; not the naming rule | extend |
@@ -140,7 +140,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       too), its *mode* and the mode-specific parts. A part that does not apply to the mode is
       ``None``, and under ``WanMode.AS_HELD`` both ``pppoe`` and ``static`` are; a configuration
       whose parts contradict its mode is rejected before any write. *vlan* ``None`` is an untagged
-      uplink, and ``WanKeep.AS_HELD`` keeps the tag as held. *ipv6* ``None`` is IPv6 off.
+      uplink, and ``WanKeep.AS_HELD`` keeps the tag as held. *ipv6* ``None`` is no IPv6 part.
       *lower_interface* is the interface the connection is to run over, by the device's own name:
       beneath the tag of *vlan*, and beneath the PPPoE client. Every request states it: a name,
       ``None`` for a connection over no interface, or ``WanKeep.AS_HELD``."""
@@ -158,7 +158,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   class HeldWanConnection:
       """One WAN connection as the reads return it. *pppoe* is filled exactly when *mode* is
       ``PPPOE``, *static* exactly when it is ``STATIC``. *vlan* ``None`` is an untagged uplink.
-      *ipv6* ``None`` is IPv6 off: the connection has no IPv6 part, or holds one switched off.
+      *ipv6* ``None``: the connection has no IPv6 part; one it holds switched off reads
+      ``WanIpv6ModeKind.DISABLED``. Both are IPv6 off for traffic.
       *lower_interface* is the interface the connection runs over, by the device's own name:
       beneath the tag of *vlan*, and beneath the PPPoE client; ``None`` is a connection over no
       interface. A tag or an interface the device does not state is
@@ -233,7 +234,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       ``AS_HELD``. A tag, a service name or a lower interface that reads ``NOT_REPORTED`` becomes
       ``WanKeep.AS_HELD``, never ``None``, which would ask for another state. ``AS_HELD`` puts
       nothing back: ``set_wan_connection`` refuses to change what is so read, and a change made by
-      other means stays. After ``remove_wan_connection`` a request that holds ``AS_HELD``
+      other means stays. An IPv6 part of ``None`` stays ``None``, and one that reads ``DISABLED``
+      is written as ``DISABLED``: it is off again, with the method it has by then. After ``remove_wan_connection`` a request that holds ``AS_HELD``
       cannot be written (``KeyError``): what it would keep is gone.
 
       *pppoe_password* is written where the read gave the PPPoE password as ``UNREADABLE``, and is
@@ -362,7 +364,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
     `WanConnectionConfig` gains `lower_interface` at the end, with no default) and the re-export
     list (l.155). `test_unambiguous_members.py` l.2884: the pin of the removed sentence is replaced by pins
     of the new ones. New tests cover `restore_request`: every member, both password cases, `UNKNOWN`, and
-    `NOT_REPORTED` for each of its three parts. `WanKeep` and `WanUnreported` are plain `Enum`s: the
+    `NOT_REPORTED` for each of its three parts, and an
+    IPv6 part of `None` and of `DISABLED`, each to its own. `WanKeep` and `WanUnreported` are plain `Enum`s: the
     module docstring names them as exceptions beside `Weekday`, and a test of their own pins them, since
     `test_closed_sets` takes `StrEnum`s only.
 - **Neutrality evidence**: the reviewed-family list of the CPE gateway
@@ -397,16 +400,19 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   that asserts prefix delegation passes on a connection that uses SLAAC. The record that would carry the
   result type is made in P1; after the release its field could change only with a deprecation.
 
-  A second fault: `None` ("no IPv6 part") and `DISABLED` both mean that IPv6 is off. For the same state one
-  family reads `DISABLED` and another `None`, so no one assertion of "IPv6 is off" works everywhere.
+  A second fault: `None` and `DISABLED` are both read as "IPv6 is off", and nothing says how they differ.
+  Two drivers write both to one device value, and two raise over a part that is held switched off.
 - **Proposed design**:
 
   ```python
   class WanIpv6Mode(StrEnum):
-      """How the connection is to obtain its IPv6 address and prefix: the request enum. IPv6 off
-      is no member: the connection's *ipv6* is then ``None``. ``AS_HELD`` keeps the IPv6 part the connection holds, whatever it is; nothing is sent
-      for the method."""
+      """How the connection is to obtain its IPv6 address and prefix: the request enum.
 
+      ``DISABLED`` switches off the IPv6 part the connection holds and keeps it; to have no IPv6
+      part, the connection's *ipv6* is ``None``. ``AS_HELD`` keeps the IPv6 part the connection
+      holds, whatever it is; nothing is sent for the method."""
+
+      DISABLED = "disabled"  # switch the held part off, and keep it
       DHCPV6_PD = "dhcpv6_pd"
       SLAAC = "slaac"
       STATIC = "static"
@@ -421,9 +427,14 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       does not say how it was obtained, and a word that names only the link the method runs over
       does not either: a driver reports ``UNKNOWN`` and never picks a method. Until each has a
       member of its own, ``UNKNOWN`` also stands for two states a device does report: IPv6 in a
-      tunnel, and a DHCPv6 address without a prefix. IPv6 off is no member: the connection's
-      *ipv6* is then ``None``."""
+      tunnel, and a DHCPv6 address without a prefix.
 
+      ``DISABLED``: the connection holds an IPv6 part that is switched off. A connection with no
+      IPv6 part has *ipv6* ``None``. Both are IPv6 off for traffic: a test that asserts "off"
+      accepts both. ``DISABLED`` does not name the method the part has: a test that writes a
+      method over it cannot restore the earlier one through the contract."""
+
+      DISABLED = "disabled"  # a part is held, switched off
       DHCPV6_PD = "dhcpv6_pd"
       SLAAC = "slaac"
       STATIC = "static"
@@ -434,7 +445,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   class WanIpv6:
       """The connection's IPv6 part as a write takes it. *requested_prefix_length* is ``None``
       unless the mode is ``DHCPV6_PD`` and a length is requested; *static_address* is required
-      under ``STATIC`` and ``None`` otherwise. Under ``AS_HELD`` both are ``None``."""
+      under ``STATIC`` and ``None`` otherwise. Under ``AS_HELD`` and ``DISABLED`` both are
+      ``None``."""
 
       mode: WanIpv6Mode
       requested_prefix_length: int | None = None
@@ -453,21 +465,29 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       static_address: str | None = None
   ```
 
-  *One form for "off".* `DISABLED` goes from both enums, and `None` is the only form, in the request and in
-  the read. Every family that states whether IPv6 is on can write it and read it back. Three
-  families hold two forms: no IPv6 part, or a part held switched off. The connection behaves the same in both, and
-  `DISABLED` told a test nothing else: it never said which method the switched-off part holds. Both read
-  `None`.
+  *Two values for "off".* `ipv6=None` is "the connection has no IPv6 part", and `DISABLED` is "a part is held
+  and switched off", in both records. The read hides neither. A family that has only one of the two states
+  reads that one.
 
-  - *A write of `None`* over a part in use switches the part off where the family has a switch for it, and
-    otherwise removes it. A switched-off part keeps its settings, those no read reports included.
-  - *A write of `None`* over a part held off, or over none, sends nothing.
-  - *No longer visible*: that a part is held while off. One family showed it, as `DISABLED`; on the other two
-    the read raised and the connection could not be read at all. A write of a method over such a part switches it
-    on and gives it that method. The write back of `None` switches it off again, and does not restore
-    the method it held while off, which no read reported before either.
+  | The request | Over a part in use | Over a part held off | Over no part |
+  | --- | --- | --- | --- |
+  | `None` | the part is removed, settings no read reports included; the driver states the loss | the same | nothing is sent |
+  | `DISABLED` | the part is switched off and keeps its settings | nothing is sent | `KeyError`: there is nothing to switch off |
+  | a method | the part takes the method | the part takes the method and is switched on | the part is created |
 
-  *The caller must choose.* `ipv6=None` switches IPv6 off. To leave IPv6 alone, a request says
+  - *A family that cannot hold the state asked for* refuses it per value (`NotSupportedError`), naming the
+    other value as the way out. It never writes one as the other: "A write never accepts a value it cannot
+    make read back: such a value is refused per value …, never dropped, rounded or substituted" ("Reads back",
+    `docs/archetypes/README.md`), and the driver rules name the same ground, *round trip* (P1, item 3). So the
+    answer is one for all families, and the driver's docstring states which values the family has.
+  - *`DISABLED` over no part* names no method, so there is no part a driver could create without choosing one.
+  - *A test that asserts "IPv6 is off"* accepts both values:
+    `held.ipv6 is None or held.ipv6.mode is WanIpv6ModeKind.DISABLED`.
+  - *What does not come back.* A test that writes a method over a held-off part and then writes `DISABLED` back
+    has the part off again, but with the new method: the read did not name the earlier one. And `None` over a
+    held-off part cannot be undone by `DISABLED`. The first is recorded in `GAPS.md`.
+
+  *The caller must choose.* `ipv6=None` takes the IPv6 part away. To leave IPv6 alone, a request says
   `WanIpv6(WanIpv6Mode.AS_HELD)`. It is needed for the restore: a part that reads `UNKNOWN` has no other
   request that keeps it, and "Omission" forbids that `None` means it.
 
@@ -479,9 +499,12 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
   | Request | Error |
   | --- | --- |
-  | `AS_HELD` with a length or an address; `STATIC` without an address | `ValueError`, from the arguments alone |
+  | `AS_HELD` or `DISABLED` with a length or an address; `STATIC` without an address | `ValueError`, from the arguments alone |
   | `AS_HELD` for a name the device does not hold | `KeyError` |
-  | Anything but `AS_HELD`, `None` included, over a part that reads `UNKNOWN`, or `STATIC` with no address | `NotSupportedError`: no way back; the way out is that of P1 |
+  | `DISABLED` where no IPv6 part is held, a new connection included | `KeyError`, naming the IPv6 part |
+  | `None` or `DISABLED`, on a family or for a method that does not have that state | `NotSupportedError`: it would not read back; the way out is the other value |
+  | A method over a held-off part, where the family could not hold that method switched off | `NotSupportedError`: no way back |
+  | Anything but `AS_HELD`, `None` and `DISABLED` included, over a part that reads `UNKNOWN`, or `STATIC` with no address | `NotSupportedError`: no way back; the way out is that of P1 |
   | `AS_HELD` where the held part cannot stand beside the requested mode | `NotSupportedError`, naming both |
 
   *Settled scope.* Methods a device names and the enum lacks (IPv6 in a tunnel, a DHCPv6 address
@@ -491,7 +514,9 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   breaks no record and no signature, and until then the two docstrings name the states.
 
   *Docstring sentences*: as in the block. `set_wan_connection`, added: "``WanIpv6Mode.AS_HELD`` keeps
-  the IPv6 part. Any other IPv6 part, ``None`` included, over one that reads ``UNKNOWN``, or ``STATIC``
+  the IPv6 part. ``None`` removes it, and ``WanIpv6Mode.DISABLED`` switches it off and keeps it; a family
+  that cannot hold the one or the other refuses it per value (``NotSupportedError``), and ``DISABLED`` where
+  no part is held raises ``KeyError``. Any other IPv6 part, ``None`` included, over one that reads ``UNKNOWN``, or ``STATIC``
   with no address, is refused per value (``NotSupportedError``): no request could restore it. The way
   out is the same as for the mode."
 - **Mechanism**: `extend`
@@ -499,10 +524,11 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 - **Placement**: promote, beside `WanIpv6Mode`.
 - **Affected**: the same three members on 5 of 5 reference drivers; no released consumer. Migration for
   driver authors: "report `WanIpv6ModeKind.UNKNOWN` where the device does not state the method, where the
-  driver raised or named one; report `ipv6` as `None` where IPv6 is off, also where the device holds a part
-  that is switched off, in place of `WanIpv6ModeKind.DISABLED` or an error; on a write of `None` switch a held
-  part off where the family can, and otherwise remove it". `test_cpe_gateway_models.py`: the enum row (l.22) and the frozen-record list
-  (l.75). `models/__init__.py` exports `WanIpv6ModeKind` and `HeldWanIpv6`.
+  driver raised or named one; report a part that is held switched off as
+  `WanIpv6ModeKind.DISABLED`, where the driver raised or gave `None`, and `None` only where there is no part;
+  on a write remove the part for `None`, switch it off for `DISABLED`, and refuse the one of the two that the
+  family cannot hold". `test_cpe_gateway_models.py`: the enum row (l.22) gains `AS_HELD`, a
+  `WanIpv6ModeKind` row is added, and the frozen-record list (l.75) gains `HeldWanIpv6`. `models/__init__.py` exports `WanIpv6ModeKind` and `HeldWanIpv6`.
 - **Neutrality evidence**: as the reference drivers read it.
 
   | Family | IPv6 method today | With this item |
@@ -513,13 +539,13 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | OpenWrt | a tunnel protocol on the IPv6 interface raises, and a write replaces it | reads `UNKNOWN`; replacing it is refused |
   | RouterOS | the object that carries it: a DHCPv6 client (always `DHCPV6_PD`) or an address (`STATIC`) | the same, but a client that requests no prefix reads `UNKNOWN` |
 
-  | Family | "IPv6 is off" on the device | Today | With this item |
-  | --- | --- | --- | --- |
-  | OpenWrt | no companion interface, or one held `disabled '1'`, which netifd does not create (`config.c`, l.169 to l.171) | `None` and `DISABLED` | both `None`; written as `disabled '1'` where a companion is held |
-  | RouterOS | no DHCPv6 client or address, or one held `disabled` | `None`; the held one raises | both `None`; written as `disabled=yes` where one is held |
-  | prplOS | `IPv6Mode` `none`, or `static` with the address held off | `none` reads `None`; the held-off address raises | both `None`; written as `none` |
-  | RDK-B | an `IP.Mode` without IPv6 | both write it, `None` is read | `None` |
-  | FRITZ!OS | not published (check 2) | `None` where no address is in use | `UNKNOWN` |
+  | Family | No IPv6 part | A part held switched off | Today | With this item |
+  | --- | --- | --- | --- | --- |
+  | OpenWrt | no companion interface | a companion held `disabled '1'`, which netifd does not create (`config.c`, l.169 to l.171) | `None` and `DISABLED`; a write of `DISABLED` over none makes a companion with a method the driver chose | both values, read and written; `DISABLED` over none is a `KeyError` |
+  | RouterOS | no DHCPv6 client or address | either one held `disabled` | `None`; a held-off one raises | both values, read and written |
+  | prplOS | `IPv6Mode` `none` | `static` with the address's `Enable` false (`ip-manager-ipv6addr.odl`, l.33 to l.38); no other mode has such a switch in the reviewed pages | `None`; the held-off address raises | both values are read. `DISABLED` is written over a static address only. Over a held-off one `STATIC` is sent, and another method is refused |
+  | RDK-B | not held: `IPv6Source` always has one of `Static`, `DHCP`, `PPP` and `SLAAC` (`RdkWanManager_v2.xml`, l.483 and l.484) | an `IP.Mode` without IPv6, the source word staying as it is | `None`; both are written as `IPv4 Only` | `DISABLED`, read and written; `None` is refused |
+  | FRITZ!OS | not published (check 2) | not published | `None` where no address is in use | `UNKNOWN`; only `AS_HELD` is taken |
 
   The states that read `UNKNOWN` by deferral: IPv6 in a tunnel on OpenWrt, a DHCPv6 client that requests an
   address only on RouterOS.
@@ -527,7 +553,9 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   *Device checks.* (1) RDK-B `PPP` and prplOS `ppp6` name the link, and the two drivers read them as two
   different methods: which method does each stand for? Until a document says so, both read `UNKNOWN`, and
   a write that would only read back as `UNKNOWN` is refused. (2) FRITZ!OS documents an IPv6 connection
-  status with the word `Unconfigured`: does it say that IPv6 is off? If so, `None` is read there.
+  status with the word `Unconfigured`: does it say that IPv6 is off, and is a method held
+  then? The answer says whether `None` or `DISABLED` is read there. (3) prplOS: does a static address whose
+  `Enable` is false leave the connection without IPv6?
 
 ### P3 — model `PppoeCredentials`: the password is a `Secret`
 
@@ -638,7 +666,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
           Writing a found record back (``set_wan_connection``) creates the connection again, over
           the interface it was on, with what the record states. Settings no read reports are not
           restored. A connection whose read gave its method or its IPv6 method as ``UNKNOWN``, or
-          a part as ``NOT_REPORTED``, cannot be created again from that read.
+          a part as ``NOT_REPORTED``, cannot be created again from that read; nor can an IPv6 part
+          that was held switched off: such a connection is created with *ipv6* ``None``.
 
           The driver does not check what runs over the connection. Removing the one the test itself
           reaches the device over can cut off that access, and the acknowledgement with it.
@@ -667,6 +696,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | The name of a tagged interface that the driver did not name | nothing; the driver makes one under its own name, and a rule that named the old one does not find it |
   | The PPPoE password, where the read gave `UNREADABLE` | pass it to `restore_request` |
   | The administrative state, which this record does not hold | `WanLinkAdmin` |
+  | An IPv6 part that read `DISABLED` | write the request with `ipv6=None` (`dataclasses.replace`); with `DISABLED` the write raises `KeyError` |
   | The whole connection, where the read gave a method as `UNKNOWN`, a `STATIC` IPv6 part with no address, or a part as `NOT_REPORTED` | do not remove it: the write back raises `KeyError` |
 
   That is the stated loss of a removal (driver rules, P1, items 3 and 7), and no ground to refuse. A test
@@ -805,7 +835,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       wan.set_wan_connection(WanConnectionConfig("wan2", WanMode.DHCP, lower_interface="eth2"))
   ```
 
-  As before, a request that leaves out `vlan` and `ipv6` asks for an untagged connection with IPv6 off.
+  As before, a request that leaves out `vlan` and `ipv6` asks for an untagged connection with no
+  IPv6 part.
 
   *Which name.* The device's own name of the interface, never a label or a description. For a port it is
   the name `port_status` gives.
@@ -891,20 +922,22 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   without a prefix), and the `GAPS.md` entry below carries them.
 - `docs/architecture/cpe-gateway-protocol-design.md`: a dated delta after the one of 2026-12-20. It
   supersedes the write sentence of the 2026-12-09 delta (l.3223), and the password and mode sentences of §6
-  (l.779 and l.1472), of the table of writes (l.1429, where the removal gets a row), of §8 (l.1992, l.2069, l.2070 and l.2103) and of row M6 (l.2660).
+  (l.779 and l.1472), of the table of writes (l.1429, where the removal gets a row), of §8 (l.1992, l.2069, l.2070, l.2102 and l.2103) and of row M6 (l.2660).
 - `packages/testprotocols/GAPS.md`: the entry "2026-12-13 — `WanMode`: split into a request enum and a
   result enum" is closed. In "2026-12-13 — reversible writes", the CPE gateway pass no longer lists
   `PppoeCredentials.password`. The PPP session entry (l.2104) cites the new form. Two entries are
   added. One is on P5. The other names those four states, the families that show each (the neutrality evidence of P1 and P2), what
   would settle each (a member of its own in the result enum, and in the request enum where a family can write
   it), and the trigger: the first change proposal to `WanConnection` after 0.14.0, or a test that must tell
-  one of these states from "cannot tell". It supersedes the DS-Lite lines of the entry of 2026-10-20
+  one of these states from "cannot tell". It has a second point with a trigger of its own: a read that gives
+  `WanIpv6ModeKind.DISABLED` does not name the method the switched-off part has; the trigger is a test that
+  switches such a part on and must put its method back. It supersedes the DS-Lite lines of the entry of 2026-10-20
   (l.1815 and l.1825). No `SPLITS.md` entry: no member moves between capabilities.
 - `CHANGELOG.md`, all under `[Unreleased]`. *Breaking for driver authors*: the row on `WanMode.UNKNOWN`
   (l.1060) is replaced by rows for P1 to P4 and P6 with the migration lines above; it says that no released
   version carries the earlier shape, and gives the stub of P4. *Added*: the `WanConnection` row (l.1734) gains
   `remove_wan_connection`; the models row (l.1797) gains the six new names, the field
-  `lower_interface` and its sentence on the password, and loses `WanIpv6Mode.DISABLED`; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
+  `lower_interface` and its sentence on the password; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
   temporary row at l.4099 only `WanMode.UNKNOWN` is rewritten; `USB`, `XPON` and `THREAD` stay.
 
 ## Release and migration
@@ -924,7 +957,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 | The PPPoE password becomes a `Secret` in the CPE gateway pass, after 0.14.0 | `GAPS.md`, 2026-12-13 | P3 | One unreleased field now, a deprecation of the field and of the helper later |
 | The PPPoE password is `None` on every read, "because no column returns a stored secret" | the gateway design, §6 | P3 | One family returns it in clear |
 | `UNKNOWN` "is never the name for a state the device does report and the enum lacks" (rule 1 of "The cannot-tell member") | `docs/architecture/precise-types-design.md` | P1, P2 | A stated exception for four states, until after 0.14.0 (decision 10). Without it a read would raise or pick a method. A member added to a result enum later breaks no record and no signature |
-| An IPv6 part of `None` and `WanIpv6Mode.DISABLED` are two values; `None` deletes the part | the gateway design, §6 and §8 (l.1990, l.2102) | P2 | One form for "IPv6 is off" |
+| `DISABLED` is never read on the family that holds IPv6 objects with a switch of their own | the gateway design, §8 (l.2102) | P2 | The part is held, and the read hid the state behind an error |
 | The uplink name is the device's key for the WAN interface | `docs/proposals/2026-12-05-unambiguous-members.md`, P3 | P5 | One interface can carry several uplinks |
 
 ## Reviewer questions
@@ -953,7 +986,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 11. **Method grain.** One write and two reads, as before, and one removal. *Granularity*: the connection stays
     one object, and its removal belongs to one function. *Orthogonal*: the removal leaves the zone's list alone.
 12. **Unambiguous members.** Each value has one meaning; `AS_HELD` is an explicit choice and `UNKNOWN` is
-    read only. *"Nothing" values*: `None` says that a part is absent or off, never that it is not
+    read only. *"Nothing" values*: `None` says that a part is absent, never that it is not
     reported. *Omission*: no `None` means "leave as is", and every request states `lower_interface`. *Kinds of state*: the modes are settings; the
     administrative state stays in `WanConnectionState.admin_enabled`. *Visibility*: the reads leave no
     connection out for what they cannot state. *Identity*: P5; P6 takes the device's own
@@ -983,6 +1016,7 @@ Of 2026-12-25:
     (Round 2: recorded as an exception to rule 1, with the states named.)
 11. The interface beneath a WAN connection gets a field in 0.14.0, so that a removed connection can be
     created again where it was (P6).
+12. "IPv6 is off" has two values: `None` is no IPv6 part, `DISABLED` is a part held and switched off (P2).
 
 ## Open points
 
@@ -1009,6 +1043,10 @@ Each is written above as recommended.
 7. **`WanVlan.priority`** (P1): `None` stays "no priority is set", also on the two families that document no
    priority for a tag. Recommended: on those no priority can be set through the contract. If a device check
    shows one held, it takes `NOT_REPORTED` as well.
+8. **No one request for "IPv6 off" works on every family** (P2): one reviewed family has no "no part" and
+   refuses `None`, so there a request that leaves `ipv6` out is refused, and the caller says `DISABLED` or
+   `AS_HELD`. Recommended: the device keeps a method while IPv6 is off, and `None` would hide that. The
+   alternative, `None` on that family, makes the plain request work and says "no part" where one is held.
 
 ## Out of scope
 
@@ -1025,7 +1063,7 @@ Each is written above as recommended.
 | Condition | Resolution | Where |
 | --- | --- | --- |
 | C1 (P1, P2) | The deferral stands, by the maintainer's decision 10, and is recorded as asked: a reopened decision with its argument, a dated exception in the precise-types design, a `GAPS.md` entry with states, families and trigger that supersedes the DS-Lite lines, and a sentence in both result enums. | "Decisions reopened"; Records; the blocks of P1 and P2 |
-| C2 (P2) | The first way. `DISABLED` goes from both enums, and `None` is the one form of "IPv6 is off". No family gives a test a use for the difference. The text says what a part held off reads as, how `None` is written, and what is no longer visible. | P2 |
+| C2 (P2) | The second way, by the maintainer's decision 12. `None` is "no IPv6 part" and `DISABLED` is "a part held and switched off", in both records. A family that lacks one of the states reads the other and refuses the one it lacks: writing it as the other, which the condition also allows, would break "Reads back". Both docstring sentences are there: "off" accepts both values, and the read does not name the held method. | P2; the loss table of P4; Records; open point 8 |
 | C3 (P1, P3) | `WanUnreported.NOT_REPORTED` on the read, for the tag, the service name and the interface beneath. `restore_request` maps it to `WanKeep.AS_HELD`, which sends nothing, and never to `None`. `set_wan_connection` refuses every other value there. | P1; P3 |
 | C4 (P6) | `None` is now "over no interface" in both records, and "not reported" has its own value, the one of C3. So no further type is needed. Such a connection can be created again. The former open point 6 is settled. | P6; the loss table of P4 |
 | C5 (P1–P4, P6) | Stated as a condition of the `feat:` PR. | "Release and migration" |
