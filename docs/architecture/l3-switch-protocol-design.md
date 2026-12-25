@@ -1087,7 +1087,7 @@ family that refuses the value per value.
 
 **2026-12-20 — the own state of an interface, an OSPF interface and area, and a redundancy
 group; the DHCP server held off.** The own-state proposal
-(`docs/proposals/2026-12-18-own-state-per-object.md`, P3, P7, P8, P14; its `feat!:` PR, PR #130)
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P3, P7, P8, P14; its `feat!:` PR, PR #132)
 changes these shared members as they reach the switch families; the record above and its deltas
 stand as written, save the sentences that made one member answer for another object, which are
 removed. Counts are of the 7 routing-switch reference families that compose these capabilities.

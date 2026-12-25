@@ -274,7 +274,7 @@ local subnets on a router from the static routes leaves an entry with `enabled=F
 
 **2026-12-20 — the overlay's own state; no participation is `None`; every source's prefix is a
 local subnet.** The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P4; its
-`feat!:` PR, PR #130) adds two defaulted, keyword-only fields to released records: `enabled: bool
+`feat!:` PR, PR #132) adds two defaulted, keyword-only fields to released records: `enabled: bool
 = True` on `SiteToSiteVpnConfig`, placed after `role`, the participation's own administrative
 state, and `default_route_enabled: bool = True` on `VpnHub`, the state of the entry that points
 the spoke's default route into the overlay. Both read `True` on a family without the setting, which

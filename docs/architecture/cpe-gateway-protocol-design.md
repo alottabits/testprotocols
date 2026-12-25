@@ -3254,7 +3254,7 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
 - **2026-12-20 — delta: the own state of an access rule, a zone and pair, a DHCP server, a
   port and a WAN connection; the Wi-Fi and protocol switches (P11, P14, P16, P17, P18).**
   The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR,
-  PR #130); the record above and the deltas stand as written. Counts are of the 5 reference
+  PR #132); the record above and the deltas stand as written. Counts are of the 5 reference
   families. P11: `FirewallRule.enabled`: 4 families read the state instead of reading a
   switched-off rule as in use, `add_rule` writes it (2 of them stop writing every rule on) and
   `PacketFilter.set_rule_enabled` switches a held rule in place, 1 holds no packet-filter rule

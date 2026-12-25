@@ -5484,8 +5484,8 @@ after the table).
 | M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`, the caller names the slot (binding, direction, address family); `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
 | M114 | new field | `testprotocols.models:StaticRoute.tag` (`int \| None = None`), the numeric route tag, `1` to `4294967295`, `None` the entry carries none; not part of the key | defaulted field | core (6 of 8 router families; 3 of 3 trigger families) | no | accepted with conditions (C1, C3), 2026-12-17; proposal 2026-12-17 P1 |
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
-| M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | proposal 2026-12-18 P16 (own-state proposal, PR #130) |
-| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | core (6 of 8 router families; 14 of the 18 families that implement `NtpConfig`); on the 2 router trigger families whose cited pages neither show the switch nor establish its absence, a documented per-method unsupported case (`GAPS.md` 2026-12-20) | yes (driver authors) | proposal 2026-12-18 P15 (own-state proposal, PR #130) |
+| M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | proposal 2026-12-18 P16 (own-state proposal, PR #132) |
+| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | core (6 of 8 router families; 14 of the 18 families that implement `NtpConfig`); on the 2 router trigger families whose cited pages neither show the switch nor establish its absence, a documented per-method unsupported case (`GAPS.md` 2026-12-20) | yes (driver authors) | proposal 2026-12-18 P15 (own-state proposal, PR #132) |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5564,7 +5564,7 @@ trigger family, and is a documented per-value unsupported case on the other
 statement on the families without the setting, so neither row becomes one.
 
 **2026-12-20 — rows placed by the own-state proposal**
-(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #130). Every item
+(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item
 the managed router composes gives each of the 8 router families the object's own state: the
 entry of a static route (P2), a routed interface and its service (P3), the overlay participation
 and its default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement

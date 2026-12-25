@@ -254,7 +254,7 @@ be a tier and the default is a true statement on the families without the settin
 read on 8 of 8, `False` on 4).
 
 **2026-12-20 — the entry's own state on every set.** The own-state proposal
-(`docs/proposals/2026-12-18-own-state-per-object.md`, P2; its `feat!:` PR, PR #130) supersedes,
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P2; its `feat!:` PR, PR #132) supersedes,
 for `enabled`, rule (b) of the delta of 2026-12-17 (a setting held above the route); the tag half
 of that rule stands as written. `enabled` is the entry's own administrative state, and no other
 object's state plays a part in it: a routing instance, a service or a block of the configuration

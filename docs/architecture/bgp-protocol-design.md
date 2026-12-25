@@ -266,7 +266,7 @@ family whose object cannot be created or deleted:
 family that refuses the value per value.
 
 **2026-12-20 — the neighbour's own state.** The own-state proposal
-(`docs/proposals/2026-12-18-own-state-per-object.md`, P6; its `feat!:` PR, PR #130) adds two
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P6; its `feat!:` PR, PR #132) adds two
 fields to the released `BgpNeighbor`, keyword-only and last (rule (g) of the proposal, the
 maintainer's decision of 2026-12-22, so that the two booleans cannot be swapped by position), both
 defaulting to the on value: `enabled`, the neighbour's own administrative stop (`False`: the neighbour is

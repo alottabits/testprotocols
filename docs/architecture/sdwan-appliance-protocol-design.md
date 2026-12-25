@@ -790,7 +790,7 @@ forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified
 
 **2026-12-20 — the own state of a VLAN, a firewall rule, a NAT entry, a shaping rule and an
 uplink.** The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P5, P11, P12,
-P13, P17; its `feat!:` PR, PR #130) adds a defaulted, keyword-only own-state field to five
+P13, P17; its `feat!:` PR, PR #132) adds a defaulted, keyword-only own-state field to five
 released records of this archetype; the record above and its deltas stand as written. Counts are
 of the 5 appliance reference families. P5: `VlanConfig.enabled`; 1 family reports a VLAN it left
 out (so `get_vlan` stops raising `KeyError` and `set_vlan` of its id stops being refused) and

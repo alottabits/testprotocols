@@ -156,7 +156,7 @@ Each has its *Breaking for driver authors* or *Consumer action* row in `CHANGELO
 first is recorded in the static-routes design's delta of 2026-12-13.
 
 *Added 2026-12-20* (proposal `docs/proposals/2026-12-18-own-state-per-object.md`, P1, P4, P6,
-P16 to P18; its `feat!:` PR, PR #130). Three records of the rules above.
+P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
 
 1. **A departure from the rule on released defaults, for the new state fields (rule (d), D1).** A
    field that states an object's own administrative state, added to a released record (some two

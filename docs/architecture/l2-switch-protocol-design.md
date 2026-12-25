@@ -982,7 +982,7 @@ edits that entry.
 
 **2026-12-20 — a rule's own state, a port's own setting, the first-hop-security reads.** The
 own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P10, P13, P16, P18; its
-`feat!:` PR, PR #130) changes these members as they reach the switch families; the record above
+`feat!:` PR, PR #132) changes these members as they reach the switch families; the record above
 and its deltas stand as written. Counts are of the 9 switch reference families, of which 2 refuse
 `SwitchAcl` and `SwitchQos` whole. P10: `SwitchAclRule.enabled` states a rule held switched off;
 3 of the 7 that implement `SwitchAcl` read and write it instead of reading the rule as in use (2
