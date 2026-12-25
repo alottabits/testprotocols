@@ -587,3 +587,148 @@ P2's three fields, `radius_server_name`, `vlan_id` and `max_clients` are carried
 ### Notes
 
 - **N1 (P1):** The first bullet under *Reference drivers* (line 242) says "never … a value worked out from another field". The RouterOS `associated_since` is exactly that, and it is allowed because "Derived times" cites the relation. Adding "unless the family's documentation states the relation, which the driver cites" to the bullet would stop the `feat:` reviewer from reading the two as a conflict.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh: the delta records the maintainer's Outcome, but that Outcome and the Status line mark both items `accepted`. The review they record decided both as accept with conditions. This raises a new condition (C2), so this review counts as a round, round 3 of the README's three.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | The design is carried from e28c1c1; the reference-driver condition stays deferred to the `feat:` PR (C1); the Outcome and Status must record the decision as accepted with conditions (C2) |
+| P2 | accept with conditions | yes | Carried from e28c1c1; C1 deferred as for P1; C2 as for P1 |
+
+The delta changes only `docs/proposals/2026-12-25-wifi-not-reported.md`, the PR's one file. It does five things: sets the Status to `accepted`, folds the prior note N1 into the *Reference drivers* bullet, records that the maintainer accepted the open points as recommended, adds an **Outcome** section, and appends the prior review. It adds no member, signature, placement or recorded decision, so no item escalates.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:240`–`:247` (the condition as stated for all five drivers), `:337`–`:338` (the Outcome names it as what binds the `feat:` PR for each item). Only the `feat:` PR can discharge it, so it is repeated below as C1 |
+
+### 0. Neutrality
+
+Still met. The new text (lines 242–244, 280, 330–340) names only public terms: the CPE gateway archetype, its reference-driver count, the review's condition and note numbers, and the document's own sections. It names no family, organisation, host or person.
+
+### 1. Recorded decisions
+
+Carried from e28c1c1. The folded N1 wording (lines 242–243), "unless the family's documentation states the relation, which the driver cites", repeats the exception in "Nothing derived" (`docs/archetypes/README.md`). It does not widen that exception. The bullet and the "Derived times" paragraph now agree.
+
+Line 280 accepts the open points as recommended. Each recommendation was already part of the reviewed design: open point 1, `associated_since` changes in 0.14.0; open points 2 and 3, the planned `GAPS.md` entry; open point 4, the stated deviation of `set_security(mfp=…)` with no contract change. So the acceptance reopens nothing and adds no design.
+
+### 7. One consumer, and why now
+
+Carried from e28c1c1. Corpus impact is unchanged: all 5 of the CPE gateway archetype's 5 reference families can implement both items. The reference-driver condition stays (C1 below).
+
+### 8. Every write verifiable
+
+Carried from e28c1c1. The stated deviation of open point 4 is now also named in the P2 Outcome row as binding the `feat:` PR (line 338). That matches what the prior review accepted.
+
+### 9. Precise types
+
+Carried from e28c1c1.
+
+### 10. Proportionality
+
+Carried from e28c1c1: yes.
+
+### 11. Method grain
+
+Carried from e28c1c1: no finding.
+
+### 12. Unambiguous members
+
+Carried from e28c1c1: no finding. The folded N1 wording keeps a derived `associated_since` tied to a cited relation, so `None` keeps its single cannot-tell meaning.
+
+### Outcome
+
+The Outcome gives every item a decision and a date (lines 337–338). Each row also names the prior review's C1 as what binds the `feat:` PR. The opening sentence (line 332) says the review "accepted both items with one condition".
+
+But the Decision cells say `accepted`, and so does the Status line (line 8). The review being recorded decided both items as accept with conditions. The README offers `accepted with conditions` as a distinct Status (`docs/proposals/README.md`, the header table). Merged proposals keep the two apart:
+- `2026-12-24-driver-rules.md` was accepted with no condition, and records `accepted`.
+- `2026-12-17-static-route-base-fields.md` and `2026-12-11-reversible-writes.md` carried conditions, and record `accepted with conditions` in both the Status line and every Outcome row.
+
+As it stands, the Status and Decision cells raise both items above their review decision. Someone reading the Status alone would take the proposal as unconditioned while a condition still binds the `feat:` PR. That is C2.
+
+### Conditions
+
+- **C1 [was C1] (P1, P2):** Before the `feat:` PR merges, every reference driver of the CPE gateway archetype (5 of 5) implements both items, as *Reference drivers* states. Each driver must:
+  - return `None` where the tables show no value, or where a device check is open. It never returns `0`, a constant, or a value worked out from another field without a cited relation.
+  - fill `tx_retries` from the count: not the 0–100 share on the two families that publish both, and from the station dump on the family that has one.
+  - list each `None` returned for want of evidence as a check still to make.
+  - keep the plugin driver shape and acknowledge every call (`docs/archetypes/README.md`, "The reference corpus").
+- **C2 (P1, P2):** Record the decision the review gave. Change three things:
+  - the Status at line 8 to `accepted with conditions`;
+  - the Decision cells at lines 337 and 338 to `accepted with conditions`;
+  - the sentence "Both items are accepted" at line 333 to say that each item is accepted with the condition its row binds.
+
+  The Binds column already holds the right content and needs no change.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 3886471; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C2 of the prior review is met: the Status, the Outcome sentence and the P1 Decision cell now say `accepted with conditions`; the reference-driver condition stays deferred to the `feat:` PR (C1) |
+| P2 | accept with conditions | yes | C2 met as for P1 (the P2 Decision cell); C1 deferred as for P1; the rest carried from 3886471 |
+
+The delta changes only `docs/proposals/2026-12-25-wifi-not-reported.md`, the PR's one file, in four lines: the Status (line 8), the second sentence of the Outcome (line 333), and the two Decision cells (lines 337 and 338). These are the three changes C2 listed, and nothing else. The Binds column, the item text and the open points are unchanged. It adds no member, signature, placement or recorded decision, so no item escalates and no new condition arises.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:240`–`:247` (the condition as stated for all five drivers), `:337`–`:338` (the Outcome names it as what binds the `feat:` PR for each item). Only the `feat:` PR can discharge it, so it is repeated below as C1 |
+| C2 | met | `pr-head/docs/proposals/2026-12-25-wifi-not-reported.md:8` (Status `accepted with conditions`), `:333` ("Each item is accepted with the condition its row binds."), `:337` and `:338` (Decision `accepted with conditions` for P1 and P2) |
+
+### 0. Neutrality
+
+Still met. The changed lines contain only status words and the document's own wording. They name no family, organisation, host or person.
+
+### 1. Recorded decisions
+
+Carried from 3886471. The Status and the Outcome now record what the second review decided, accept with conditions for both items. That matches the README's header-table vocabulary (`docs/proposals/README.md`) and the merged precedents `2026-12-17-static-route-base-fields.md` and `2026-12-11-reversible-writes.md`. No item is now recorded above its review decision.
+
+### 7. One consumer, and why now
+
+Carried from 3886471. Corpus impact is unchanged: all 5 of the CPE gateway archetype's 5 reference families can implement both items. The reference-driver condition stays (C1 below).
+
+### 8. Every write verifiable
+
+Carried from 3886471.
+
+### 9. Precise types
+
+Carried from 3886471.
+
+### 10. Proportionality
+
+Carried from 3886471: yes. The delta changes no type.
+
+### 11. Method grain
+
+Carried from 3886471: no finding.
+
+### 12. Unambiguous members
+
+Carried from 3886471: no finding.
+
+### Outcome
+
+The Outcome now gives each item a decision that matches the review table (`accepted with conditions` for P1 and P2) and a date (2026-12-25). Each row names the condition that binds the `feat:` PR. The opening sentence and the Status line agree with the rows.
+
+### Conditions
+
+- **C1 [was C1] (P1, P2):** Before the `feat:` PR merges, every reference driver of the CPE gateway archetype (5 of 5) implements both items, as *Reference drivers* states. Each driver must:
+  - return `None` where the tables show no value, or where a device check is open. It never returns `0`, a constant, or a value worked out from another field without a cited relation.
+  - fill `tx_retries` from the count: not the 0–100 share on the two families that publish both, and from the station dump on the family that has one.
+  - list each `None` returned for want of evidence as a check still to make.
+  - keep the plugin driver shape and acknowledge every call (`docs/archetypes/README.md`, "The reference corpus").
+
+### Notes
+
+- **N1:** The review response of 3886471, the one that raised the Status point, is not yet in the document. The two earlier responses are appended (lines 342 and 505). `docs/proposals/README.md` ("The review response") asks for each block to be appended verbatim, and the document is the record. Append that response and this one before merge. Doing so changes only the record.
