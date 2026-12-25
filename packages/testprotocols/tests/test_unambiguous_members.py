@@ -2962,7 +2962,7 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "AccessLists",
             "set_acl",
             "Where another binding also names the list, the driver gives *binding* a list of"
-            " its own, under a free name.",
+            " its own, under a free name, and the shared list stays as held.",
         ),
         (
             "testprotocols.static_routes",
