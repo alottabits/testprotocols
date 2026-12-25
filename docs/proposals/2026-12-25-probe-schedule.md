@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `probe-schedule` — maintainer-originated: a test reads and sets when a configured probe starts, how long it runs and whether it repeats, before 0.14.0 |
-| Round | 3 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -467,7 +467,7 @@ daily and at what time a repeat starts, and which result is shown after a single
 | N3 | A test's wait can run out its budget on a device that keeps no result. The driver's docstring names it once the check settles it. | P2; P1, *Device checks* |
 | N4 | One clause: at *start_time* with `AT_TIME`, otherwise at a time of day that is the device's own. No document states that time, so it is a device check. | P1, `ProbeSchedule`, *Device checks* |
 
-## Round 3 — response to conditions
+## Status refresh after round 2 — response to conditions
 
 | Condition | Resolution | Where |
 | --- | --- | --- |
