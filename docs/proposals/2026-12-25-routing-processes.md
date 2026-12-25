@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `routing-processes` — maintainer-originated: a test says which OSPF or BGP process it reads or writes, and sees which ones the device holds, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -27,7 +27,7 @@ to each capability. It also gives the device-wide router ID, which two members w
 
 | Item | Subject | Mechanism |
 | --- | --- | --- |
-| P1 | `Ospf`: a listing, and `vrf` and `version` on the configuration pair | extend |
+| P1 | `Ospf`: a listing, and `vrf` and `version` on the configuration pair; a configuration read that names no `version` is deprecated | extend |
 | P2 | `Bgp`: a listing, and `vrf` on the configuration pair and the configured router ID pair | extend |
 | P3 | Neighbours, running router ID, learned routes and `reset_session` take the same selection | extend |
 | P4 | `Bgp` on a family with one process for all instances: what a VRF section is, and two refusals | extend |
@@ -49,7 +49,8 @@ the one `docs/archetypes/README.md` names.
 
 ### P1 — capability protocol `Ospf`: list the processes, and select one
 
-- **Item**: P1, capability protocol `Ospf` (`ospf.py`), and the new model `OspfProcess`.
+- **Item**: P1, capability protocol `Ospf` (`ospf.py`), the new model `OspfProcess` and the new enum
+  `OspfAddressFamily`.
 - **Need**: a test on a device with IPv4 and IPv6 routing reads and writes both OSPF processes; a test of a
   VRF reads the process of that VRF. What was checked, and why it fails:
   - `OspfConfig.version` says which version a record describes. A read has no way to ask for one, and
@@ -60,28 +61,49 @@ the one `docs/archetypes/README.md` names.
 - **Proposed design**:
 
   ```python
+  class OspfAddressFamily(StrEnum):       # models/switch_routing.py
+      IPV4_UNICAST = "ipv4_unicast"
+      IPV6_UNICAST = "ipv6_unicast"
+      IPV4_MULTICAST = "ipv4_multicast"
+      IPV6_MULTICAST = "ipv6_multicast"
+
+
   @dataclass(frozen=True, kw_only=True)
   class OspfProcess:                      # models/switch_routing.py
       vrf: str | None
       version: OspfVersion
+      address_family: OspfAddressFamily
       device_id: str | None
 
 
   class Ospf(Protocol):
       def list_ospf_processes(self) -> list[OspfProcess]: ...
 
+      @overload
+      @deprecated("<the sentence of the docstring>", category=None)
       def get_ospf_config(
-          self, *, vrf: str | None = None, version: OspfVersion | None = None
+          self, *, vrf: str | None = None, version: None = None
+      ) -> OspfConfig | None: ...
+      @overload
+      def get_ospf_config(
+          self, *, vrf: str | None = None, version: OspfVersion
       ) -> OspfConfig | None: ...
 
+      @overload
       def set_ospf_config(
           self,
-          config: OspfConfig | None,
+          config: OspfConfig,
           *,
           vrf: str | None = None,
           version: OspfVersion | None = None,
       ) -> None: ...
+      @overload
+      def set_ospf_config(
+          self, config: None, *, vrf: str | None = None, version: OspfVersion
+      ) -> None: ...
   ```
+
+  A driver needs no overloads: one signature with `version: OspfVersion | None = None` satisfies both pairs.
 
   **Why instance and version.** They are what a test means, and every reviewed family can answer in them. The
   device's own process number is not used as an argument: several families have none, and a test would carry
@@ -100,36 +122,55 @@ the one `docs/archetypes/README.md` names.
   > per instance refuses every non-``None`` *vrf* per value, and so does a driver that does not reach one
   > yet, which its docstring states.
   >
-  > *version* ``None`` on a read means the OSPFv2 process of the instance where one is held, and otherwise
-  > the OSPFv3 one, on every family. A version the family does not read is refused per value where the
-  > caller names it. Where the caller names none and the only process held is one the driver cannot read, the
-  > read raises the no-acknowledgement error naming it, never ``None``.
+  > *version* is named by the caller. ``get_ospf_config`` alone still takes a call without it, for a
+  > deprecation period. A version the family does not read is refused per value.
   >
-  > Where the device holds two processes of one ``(vrf, version)``, ``list_ospf_processes`` lists both, and
-  > every read of that key raises the no-acknowledgement error naming both by ``device_id``.
+  > ``OspfVersion.V2`` selects the process that carries IPv4 unicast, and ``OspfVersion.V3`` the OSPFv3
+  > instance that carries IPv6 unicast. OSPFv3 can carry other address families, each in an instance of its
+  > own (RFC 5838), or in a block of its own inside one process. ``list_ospf_processes`` lists each of them,
+  > with its ``OspfProcess.address_family``. No other member reads, writes or removes one, and none of its
+  > settings or neighbours appears in the answer for ``V3``.
+  >
+  > Where the device holds two processes that answer to one ``(vrf, version)``, ``list_ospf_processes`` lists
+  > both, and every read of that key raises the no-acknowledgement error naming both by ``device_id``. An
+  > OSPFv3 instance for another address family does not answer to the key.
 
   *`list_ospf_processes`, whole docstring:*
 
   > Return every OSPF process the device holds, switched off or not, in no particular order.
   >
-  > One entry per ``(vrf, version)`` and process: two processes of one key are two entries. Where one device
-  > process serves several instances, each instance is an entry, with the same ``device_id``. The listing does
-  > not raise because a process holds something ``OspfConfig`` cannot state. An empty list means the device
-  > holds no OSPF process.
+  > One entry per ``(vrf, version, address_family)`` and process: two processes of one key are two entries.
+  > Where one device process serves several instances or address families, each is an entry, with the same
+  > ``device_id``. An OSPFv3 entry whose ``address_family`` is not ``IPV6_UNICAST`` is held, and no other
+  > member reaches it. The listing does not raise because a process holds something ``OspfConfig`` cannot
+  > state. An empty list means the device holds no OSPF process.
 
   *`OspfProcess`, docstring:*
 
-  > One OSPF process the device holds, identified by ``(vrf, version)``.
+  > One OSPF process the device holds, or the part of one that serves one instance and address family.
   >
-  > ``vrf`` is the routing instance it serves, ``None`` the main table. ``device_id`` is the ID or name the
+  > The members of ``Ospf`` select by ``(vrf, version)``. ``vrf`` is the routing instance it serves, ``None``
+  > the main table. ``address_family`` says whose routes it carries: always ``IPV4_UNICAST`` for OSPFv2. It is
+  > reported and is no argument (``Ospf``, class docstring). ``device_id`` is the ID or name the
   > device gives the process, as the device writes it: a label for messages and reports. ``None`` means that
   > the family gives its processes none.
+
+  *`OspfAddressFamily`, docstring:* "The address family an OSPF process carries: the four for which RFC 5838
+  assigns OSPFv3 instance IDs."
 
   *`get_ospf_config`: the first sentence is replaced by*
 
   > Return the configuration of one OSPF process, selected by *vrf* and *version*; ``None`` where the device
-  > holds no such process. Processes of other instances and of the other version do not change the answer;
-  > ``list_ospf_processes`` shows them.
+  > holds no such process. Processes of other instances, of the other version and of another OSPFv3 address
+  > family do not change the answer; ``list_ospf_processes`` shows them.
+  >
+  > Without *version* the read takes the OSPFv2 process of the instance where one is held, and otherwise the
+  > OSPFv3 one, on every family; ``OspfConfig.version`` says which. Where the only process held is one the
+  > driver or this contract cannot read, that call raises the no-acknowledgement error naming it, never
+  > ``None``.
+  >
+  > Deprecated: the call without *version*; pass *version*. At removal *version* becomes required. Removal
+  > not before the first release 6 months after the release that deprecates it.
 
   *`set_ospf_config`: the summary line and the sentence "``set_ospf_config(None)`` removes the process; on a
   device that holds none it sends nothing." are replaced by*
@@ -141,12 +182,16 @@ the one `docs/archetypes/README.md` names.
   > OspfVersion.V3)`` reads the written one back. *version* may be left out when *config* is given; one that
   > differs from ``config.version`` is a ``ValueError``.
   >
-  > ``set_ospf_config(None)`` removes the process of *vrf* and *version*, and every one where two answer to
-  > that key. Where none is held it sends nothing, also when the device holds processes of other instances.
-  > Where one device process serves several instances, only this instance's part of it is removed.
-  > With *version* left out it removes the version the instance holds; where it holds both, the call is
-  > refused (``NotSupportedError``), naming *version*, and nothing is sent. A configuration for a key two
-  > held processes answer to raises the no-acknowledgement error, naming both, and nothing is sent.
+  > ``set_ospf_config(None, version=...)`` removes the process of *vrf* and *version*, and every one where two
+  > answer to that key. *version* is required with ``None``: left out, the call is a ``ValueError`` and nothing
+  > is sent, whatever the device holds. Where no such process is held it sends nothing, also when the device
+  > holds processes of other instances. Where one device process serves several instances or address families,
+  > only the part selected is removed. A configuration for a key two held processes answer to raises the
+  > no-acknowledgement error, naming both, and nothing is sent.
+  >
+  > An OSPFv3 instance or block for another address family than IPv6 unicast is not written, created or
+  > removed. A write or a removal that the family could only send by removing one is refused per value
+  > (``NotSupportedError``), naming it, and nothing is sent.
   >
   > A new process gets the family's usual process number where that is free, and otherwise the lowest free
   > one; the driver's docstring states it. A held process is found by its instance and version, not by its
@@ -157,8 +202,9 @@ the one `docs/archetypes/README.md` names.
 
   *`OspfConfig`:* "a device with no OSPF process reads ``None`` from ``Ospf.get_ospf_config``, and
   ``Ospf.set_ospf_config(None)`` removes it." becomes "``Ospf.get_ospf_config`` reads ``None`` where the
-  device holds no process of the instance and version selected, and ``Ospf.set_ospf_config(None)`` removes
-  one. The instance is an argument of both, not a field." *router_id* is that process's own configured ID.
+  device holds no process of the instance and version selected, and ``Ospf.set_ospf_config(None, version=...)``
+  removes one. The instance is an argument of both, not a field." *router_id* is that process's own configured ID.
+  Every other docstring sentence that names ``set_ospf_config(None)`` as the removal names it with *version*.
 
   *`models/switch_routing.py`, module docstring:* "Scope is the **default VRF** — multi-VRF is deferred
   (GAPS.md)." becomes "``RoutedInterface`` does not name a VRF (GAPS.md); an OSPF process is selected by one
@@ -168,10 +214,35 @@ the one `docs/archetypes/README.md` names.
 
   | The case | The error |
   | --- | --- |
-  | `vrf=""`; `version` differs from `config.version` | `ValueError` |
-  | The family's own name for the main table; an instance or version this family or driver cannot reach; `None` over both versions with no `version` | `NotSupportedError` |
+  | `vrf=""`; `version` differs from `config.version`; `set_ospf_config(None)` without `version` | `ValueError` |
+  | The family's own name for the main table; an instance or version this family or driver cannot reach; a write that would remove an OSPFv3 part for another address family | `NotSupportedError` |
   | An instance the device does not hold | `KeyError` |
   | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state | the no-acknowledgement error |
+
+  **The deprecated form.** In 0.13.0 `Ospf` has two members, `set_ospf_config(config)` and `get_ospf_config()`. The
+  period is for what they already accept:
+
+  | Member | In 0.13.0 | During the period | Afterwards |
+  | --- | --- | --- | --- |
+  | `get_ospf_config` | released | without `version`: OSPFv2 first, on every family; deprecated. The result carries its version | `version` required |
+  | `set_ospf_config(config)` | released | `config.version` names the process; `version` optional | unchanged |
+  | `set_ospf_config(None)` | not released: `None` is new in 0.14.0 | `version` required from the start | unchanged |
+  | `get_ospf_router_id`, `get_ospf_neighbors` (P3) | not released | `version` required from the start | unchanged |
+
+  So the one call that picks between two held processes is a released one, and its result shows the pick. A removal
+  never picks. The deprecated overload carries the marker with `category=None`, as `SiteToSiteVpn.get_vpn_config` does,
+  so a type checker reports each call without `version`. Nothing in `testprotocols` warns. A driver warns
+  (`DeprecationWarning`, attributed to the caller's line), as for `GatewayRedundancy.get_group` without `interface`.
+
+  The row in `packages/testprotocols/DEPRECATIONS.md`:
+
+  | Deprecated | Replacement | Kind | Deprecated in | Earliest removal |
+  | --- | --- | --- | --- | --- |
+  | `testprotocols.ospf:Ospf.get_ospf_config` without `version` | `version`, an `OspfVersion`; at removal `version` becomes required | parameter | next release | next release + 6 months |
+
+  **Why `version` is also accepted with a configuration.** A test puts the found state back with one call:
+  `set_ospf_config(found, version=OspfVersion.V3)` restores the record, or removes the process where `found` is `None`.
+  Were `version` accepted with `None` only, each such restore would need two branches.
 
   **Alternatives.** (a) Select by the device's process ID: seven of the reviewed families have no such name,
   and a section of a shared BGP process has none either. (b) A `vrf` field in the record with a list
@@ -181,7 +252,7 @@ the one `docs/archetypes/README.md` names.
 - **Mechanism**: `extend`
   No lower rung fits. A driver cannot tell which process the caller means, and a defaulted field on
   `OspfConfig` does not reach a read, `None` or the neighbours. No new capability is needed: `Ospf` owns the
-  concern.
+  concern. The call without `version` runs out through the rung-5 `deprecate` procedure.
 - **Placement**: promote. `testprotocols`; the L3 switch and managed router archetypes compose the capability.
 - **Affected**: `Ospf`, `OspfConfig`, `OspfVersion` (used as an argument); `devices/switch.py` and
   `devices/router.py` compose `Ospf` and do not change. Every `Ospf` driver. No `testoperations` operation
@@ -220,10 +291,22 @@ the one `docs/archetypes/README.md` names.
   *Both versions held, today.* OSPFv2 is read on VRP, Junos, OneOS6, SR OS, Arista 720XP, Catalyst 9300 and
   EX4400. Comware, IOS XE and RouterOS raise. FortiOS reads the version the driver object wrote last.
 
-  *The OSPFv3 address family* ("Out of scope") is documented on SR OS, IOS XE and AOS-CX.
+  *OSPFv3 for another address family* is documented on five operating systems. RFC 5838, section 2.1, gives each family
+  a range of instance IDs: 0 to 31 IPv6 unicast, 64 to 95 IPv4 unicast, and one range for each multicast family.
+  - SR OS: `ospf3` instances of their own; 0 to 31 is "IPv6-unicast address-family", 64 to 95 "IPv4-unicast
+    address-family". The driver reads `ospf3 0`.
+  - AOS-CX: separate collections, one "for IPv4 Unicast Address Family" and one for IPv6.
+  - IOS XE (router and Catalyst 9300): a block inside `router ospfv3`; on the interface, `ospfv3 process-id
+    { ipv4 | ipv6 } area area-ID`. The drivers read the `ipv6` form.
+  - Arista EOS: `address-family ipv4` under `router ospfv3`; the output prints it as instance 64.
+  - Junos: `[edit protocols ospf3 realm (ipv4-unicast | ipv4-multicast | ipv6-multicast)]`. The page is of the
+    operating system; it was not confirmed for EX4400.
+
+  For the other families the reviewed pages show none.
 
   *Not established (device checks):* the form that removes the main table's process on OneOS6; how many
-  instance tags CX 6300 accepts under one VRF; what EX4400 answers when only a routing instance holds OSPF.
+  instance tags CX 6300 accepts under one VRF; what EX4400 answers when only a routing instance holds OSPF; whether
+  IOS XE and Arista remove the IPv6 part of an OSPFv3 process alone while an IPv4 part is held.
 
 ### P2 — capability protocol `Bgp`: list the processes, and select one
 
@@ -285,6 +368,10 @@ the one `docs/archetypes/README.md` names.
 
   > ``None`` where the device holds no BGP process of *vrf*. Processes of other instances do not change the
   > answer; ``list_bgp_processes`` shows them.
+  >
+  > The record holds the neighbours and advertised networks of *vrf* alone, on every family. On a family with one
+  > process for all instances, the main table's record therefore reports none that a section holds. Its
+  > ``as_number`` and ``enabled`` are the process's (``set_bgp_config``, *One process for all instances*).
 
   *`set_bgp_config`: the summary line and the sentence "``set_bgp_config(None)`` removes the process; on a
   device that holds none it sends nothing." are replaced by*
@@ -369,10 +456,10 @@ the one `docs/archetypes/README.md` names.
   ```python
   class Ospf(Protocol):
       def get_ospf_router_id(
-          self, *, vrf: str | None = None, version: OspfVersion | None = None
+          self, *, vrf: str | None = None, version: OspfVersion
       ) -> str | None: ...
       def get_ospf_neighbors(
-          self, *, vrf: str | None = None, version: OspfVersion | None = None
+          self, *, vrf: str | None = None, version: OspfVersion
       ) -> list[OspfNeighborStatus]: ...
 
 
@@ -386,7 +473,10 @@ the one `docs/archetypes/README.md` names.
       def reset_session(self, peer: str, *, vrf: str | None = None) -> None: ...
   ```
 
-  The selection and its errors are those of P1 and P2. A read never mixes two selections. A driver whose
+  The selection and its errors are those of P1 and P2. The two OSPF reads require `version`: neither is in 0.13.0, so no
+  released call breaks. Their results carry no version, so a pick between two held processes could not be seen.
+
+  A read never mixes two selections. A driver whose
   device command prints several processes keeps the rows of the one selected. Where it cannot attribute a row,
   it asks the device for that process alone, or refuses the member per value; it does not return the mix.
 
@@ -397,8 +487,8 @@ the one `docs/archetypes/README.md` names.
 
   > Return the state of every OSPF neighbour of one process (operational read).
   >
-  > *vrf* and *version* select the process, as for ``get_ospf_config``; neighbours of other processes are
-  > never in the list. An empty list means the device reports no neighbour for that selection.
+  > *vrf* and *version* select the process, as for ``get_ospf_config``; neighbours of other processes, and
+  > of an OSPFv3 instance for another address family, are never in the list. An empty list means the device reports no neighbour for that selection.
 
   *`get_bgp_router_id`:* "``None`` where no BGP process runs." becomes "*vrf* selects the process, as for
   ``get_bgp_config``; ``None`` where no such process runs." Both running-ID reads report the ID in use, also where the
@@ -429,7 +519,9 @@ the one `docs/archetypes/README.md` names.
   several; ``Bgp.get_learned_routes`` returns the entries of the instance the caller names."
 
   **The lever.** `reset_session` has no state to read back. `get_bgp_neighbors` with the same `vrf` shows the
-  session, and `BgpPeerStatus.uptime_seconds` restarting confirms the reset where the family prints it.
+  session, and `BgpPeerStatus.uptime_seconds` restarting confirms the reset where the family prints it. Where it
+  prints none, the test polls that read and sees `state` leave `BgpSessionState.ESTABLISHED` and return. A session that
+  is back before the next poll cannot be observed there. The docstring says so.
 - **Mechanism**: `extend`
   A defaulted `vrf` field on the two status records would tag the rows and leave the running router ID and the
   reset without a selection. It would also need the version beside it for OSPF.
@@ -466,6 +558,9 @@ the one `docs/archetypes/README.md` names.
   > table's process is the process itself, held whenever a section is, and *vrf* names
   > that instance's section of it.
   >
+  > - The main table's record holds the main table's own neighbours and advertised networks, never a section's.
+  >   Its ``as_number`` and ``enabled`` are the process's. A write of it leaves the neighbours and networks of
+  >   every section as they are.
   > - ``set_bgp_config(None)`` for the main table is refused (``NotSupportedError``) while a section is held,
   >   naming the instances, and nothing is sent: the device would delete sections the caller did not name.
   >   ``set_bgp_config(None, vrf=…)`` for each is the way out. The same holds for a new ``as_number`` that
@@ -477,7 +572,7 @@ the one `docs/archetypes/README.md` names.
   >   value, naming ``set_bgp_config`` without *vrf*.
   > - ``enabled`` in a section's record is the section's own switch. A family whose section has none reads
   >   ``True`` and refuses ``False`` per value. A stop of the whole process is read on the main table's record,
-  >   not on the section's.
+  >   not on the section's. ``enabled=False`` written there stops every section with it.
   > - Where the device holds the instance on each neighbour, the section is the neighbours of that instance: it
   >   is held while there is one, and ``None`` removes them. A configuration with no neighbour would read back
   >   ``None``, so it is refused per value. A field the section has no setting for reads empty, and a value for
@@ -607,6 +702,14 @@ the one `docs/archetypes/README.md` names.
     of its own." In its place: "On a family whose BGP holds no router ID of its own, a value is refused per value,
     naming ``set_device_router_id``, and ``None`` sends nothing."
 
+  **An archetype this leaves without a route.** `L3Switch` composes `Ospf` and not `Bgp`; `Bgp` is on
+  `L3SwitchRouted`. One reviewed switch family holds the router ID outside both protocols only. A test typed to
+  `L3Switch` can set the ID that OSPF runs with there through `OspfConfig.router_id` today. After this item it
+  cannot: it needs a device typed to `L3SwitchRouted`, which the reference driver of that family is. The running ID stays
+  readable through `Ospf.get_ospf_router_id`, where the family prints it. Nothing moves in this proposal. The
+  `feat:` PR adds a `GAPS.md` pointer, and restates the home trigger of 2026-12-13 for an archetype ("Records the
+  `feat:` PR updates").
+
   **How a fallback is read.** The order is the family's and stands in the driver's docstring. A test asks the
   protocol's own member first, then the device-wide one, and reads the ID in use from the running-ID member:
 
@@ -668,16 +771,17 @@ the one `docs/archetypes/README.md` names.
 
 - **A process chosen by its device number.** Two processes of one instance and version are listed, and cannot be
   read one by one. A selector can be added later without breaking a caller.
-- **Another home for the device-wide router ID.** The pair sits on `Bgp`. The trigger in `GAPS.md` (2026-12-13) stays:
-  a family that composes `Ospf` without `Bgp` and whose pages show the setting.
+- **Another home for the device-wide router ID.** The pair sits on `Bgp`. The gap this leaves on `L3Switch` is stated
+  in P5 and recorded in `GAPS.md`, with the trigger that reviews the home.
 - **A router ID chosen by a rule.** Some families can pick one automatically or by a named entry. No member writes that.
 - **The VRF of an interface.** `RoutedInterface` does not say which instance an interface is in, so a test
   knows this from its own design. The `GAPS.md` entry stays open for it.
 - **`RoutingRead`, `StaticRoutes`, `GatewayRedundancy`.** The first two already tag or take the instance. A
   redundancy group's key names an interface.
 - **Creating an instance.** No member does.
-- **The OSPFv3 address family** (IPv4 or IPv6) as a third part of the key. Three operating systems
-  document it; no known test needs it.
+- **The address family as a third part of the key.** `OspfVersion.V3` selects IPv6 unicast (P1). An OSPFv3 instance for
+  another family is listed, and no member reads or writes it. No known test needs one. An argument can be added
+  later without breaking a caller.
 - **Logical systems and virtual domains.** They are another device context, not a routing instance.
 - **OSPFv3 where a driver refuses it today.** It stays refused.
 
@@ -686,7 +790,20 @@ the one `docs/archetypes/README.md` names.
 **When.** All in 0.14.0, after the driver rules. 0.14.0 already gives `None` its meaning and adds mandatory
 members to both protocols, so driver authors adapt once.
 
-**Tests written for 0.13.0: signatures.** Nothing breaks. Every new argument is keyword-only and has a default.
+**Tests written for 0.13.0: signatures.** Nothing breaks. Every argument added to a released member is keyword-only and
+has a default. `version` has none where the call is new in 0.14.0: the running router ID, the neighbours, and the
+removal by `None`.
+
+**Deprecated.** `get_ospf_config()` without `version`. It works for the whole period, and a type checker reports it. The
+*Deprecated* changelog entry carries the migration:
+
+```python
+# during the period: OSPFv2 where held, otherwise OSPFv3
+found = device.ospf.get_ospf_config()
+
+# the replacement, valid from 0.14.0
+found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+```
 
 **Tests written for 0.13.0: results that change**, at once and without a period. The old and the new behaviour
 cannot both stand behind one call, or the old result was silently wrong ("Change at once", driver rules P1).
@@ -694,9 +811,21 @@ cannot both stand behind one call, or the old result was silently wrong ("Change
 | What changes | Migration |
 | --- | --- |
 | Writing an OSPFv3 configuration leaves a held OSPFv2 process alone. 0.13.0 said "Replace the OSPF configuration." | A test that relied on the replacement removes the other version itself: `set_ospf_config(None, version=OspfVersion.V2)` |
-| With both versions held, a plain read returns OSPFv2 on every family | A test that wants OSPFv3 asks: `get_ospf_config(version=OspfVersion.V3)` |
+| With both versions held, the deprecated read without `version` returns OSPFv2 on every family; some drivers raised | A test that wants OSPFv3 asks: `get_ospf_config(version=OspfVersion.V3)` |
 | On a family whose OSPF has no router ID of its own, `OspfConfig.router_id` reads `""` and a value is refused. A driver could only report and write the device's ID there | Read and write it with `get_device_router_id()` and `set_device_router_id()` |
 | Neighbours, learned routes and BGP configuration no longer include another instance's | Ask for that instance: `get_bgp_neighbors(vrf="blue")` |
+
+**Consumer check.** The known consumer repositories were searched for every member of P1 to P5. Three call them.
+- One consumer and one set of examples depend on released versions older than 0.13.0. They call the BGP configuration,
+  neighbour and learned-route members, and the OSPF configuration pair. No test of theirs writes OSPFv3 and expects
+  OSPFv2 to go, holds both versions, or names an instance. Their one OSPF driver reads `router_id` as `""` already. No row
+  of the table changes a result they rely on.
+- One consumer develops against `main`. Its tests call every existing member of this proposal, none with a selection.
+  Its two OSPF drivers raise where both versions are held, or where only another instance holds a process. Those drivers
+  and their tests change with the release. It has no driver of a family whose protocols share one router ID, and its
+  drivers refuse `get_device_router_id`.
+- Every call of `get_ospf_config` found lacks `version`: it keeps working and is reported. The removals by `None` are in
+  the driver tests of the consumer on `main`, which add `version` with the release.
 
 ```python
 # 0.13.0
@@ -742,6 +871,13 @@ def list_bgp_processes(self) -> list[BgpProcess]:
 def set_device_router_id(self, router_id: str | None, *, vrf: str | None = None) -> None:
     raise NotSupportedError("device router ID")
 
+def get_ospf_config(
+    self, *, vrf: str | None = None, version: OspfVersion | None = None
+) -> OspfConfig | None:
+    if vrf is not None:
+        raise NotSupportedError(f"OSPF process of vrf {vrf!r}")
+    ...
+
 def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
     if vrf is not None:
         raise NotSupportedError(f"BGP process of vrf {vrf!r}")
@@ -749,16 +885,29 @@ def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
 ```
 
 **Reference drivers.** Before the `feat:` PR merges, every reference driver has the signatures, the listing, the
-version rule of P1, reads that keep to one selection (P3), and the router ID members of P5. A driver may
-refuse a non-`None` `vrf` per value for now, and its docstring says so; the pull request lists those
-drivers. Lifting such a refusal later breaks nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
+version and address family rules of P1, reads that keep to one selection (P3), and the router ID members of P5; or the
+refusal per value or per member that the item states. Its docstring states each refusal, and the pull request lists
+them. A driver may refuse a non-`None` `vrf` per value for now on the same terms. Each driver keeps the plugin driver
+shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a
+published positive acknowledgement, and reads no state back after a write. The lookup of the instance, which raises
+`KeyError`, comes before the write. Lifting such a refusal later breaks nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
 work falls to the families on which one OSPFv3 process and one BGP process each serve several instances.
 
-**Records the `feat:` PR updates.** `GAPS.md` 2026-06-14 (`Vrf`): closed for `Ospf` and `Bgp`, and for
-`RoutingRead`, whose entries are tagged; it stays open for `RoutedInterfaces`. The BGP, L3 switch and managed
-router design documents, where they state the default-VRF scope and where they describe the shared router ID and the
-read without a write (M105). `GAPS.md` 2026-12-13: the device-wide read gains its write. In the entry the driver rules
-add on settings two functions reach, the router ID is closed.
+**Records the `feat:` PR updates.**
+- `GAPS.md` 2026-06-14 (`Vrf`): closed for `Ospf` and `Bgp`, and for `RoutingRead`, whose entries are tagged; it stays
+  open for `RoutedInterfaces`.
+- `GAPS.md` 2026-12-13: the device-wide read gains its write. The home trigger becomes: "an archetype that composes
+  `Ospf` without `Bgp`, with a reviewed family whose OSPF falls back to the device-wide setting and a test that needs to
+  write it there, brings the home of the pair back for review".
+- `GAPS.md`, a new pointer: the archetype `L3Switch`; the one switch family whose protocols hold no router ID of their
+  own; the missing state, "OSPF runs with router ID X"; the source, this proposal, P5.
+- `GAPS.md`, the entry the driver rules add on settings two functions reach: the router ID is closed.
+- `SPLITS.md`, two entries: the instance selection on `Ospf` and `Bgp`, which the 2026-06-14 design notes call
+  "`SPLITS.md`-worthy"; and the write of the device-wide router ID, moved from `Ospf.set_ospf_config` and
+  `Bgp.set_configured_bgp_router_id` to `Bgp.set_device_router_id`.
+- `DEPRECATIONS.md`: the row of P1.
+- The BGP, L3 switch and managed router design documents, where they state the default-VRF scope and where they describe
+  the shared router ID and the read without a write (M105).
 
 ## Decisions reopened
 
@@ -769,7 +918,6 @@ add on settings two functions reach, the router ID is closed.
 | `None` means that the device holds no OSPF or BGP process | `docs/proposals/2026-12-11-reversible-writes.md`, P7 (unreleased) | P1, P2 | With several processes the sentence is false for a device that runs one elsewhere. The listing answers the wider question |
 | An OSPFv2 and an OSPFv3 process are an example of a change of kind: the write removes the old one | `docs/proposals/2026-12-24-driver-rules.md`, P1, item 4 | P1 | They are two processes, and a dual-stack device runs both. The rule stays; the example goes, and the DHCP pool and relay remain |
 | What happens outside the named object is no ground to refuse, and a shared setting is written | the same, P1, items 3 and 5 | P4 | Two named exceptions. Removing a shared process destroys sections. The AS number of a section belongs to the process, which has its own write; a section's write would renumber every instance |
-| What the caller can choose is a required parameter with no default, and nothing is picked | `docs/proposals/README.md`, question 12, *Ask or tag* and *Identity* | P1, P3 | Released calls name no version, and a required one would break each of them. The default is one fixed rule on every family, `OspfConfig.version` shows the result, and the listing shows whether there was a choice. A removal is not defaulted: with both held it is refused |
 | Two functions write one router ID, and both reads report it, for the time being | `docs/proposals/2026-12-24-driver-rules.md`, P5 | P5 | That item asks the contract review before 0.14.0 to decide each such pair. One writer ends this one, while the BGP members are still unreleased |
 | On a family with one router ID for both protocols, `OspfConfig.router_id` and the configured BGP router ID report it | `docs/proposals/2026-12-11-reversible-writes.md`, P7 | P5 | The field then meant the protocol's ID on one family and the device's on another. The device's has members of its own |
 | The device-wide router ID gets no write | the same, P7; managed-router design, M105 | P5 | The reason was that no write of the contract depends on it. A test of the fallback does, and the shared families need the writer |
@@ -799,14 +947,16 @@ add on settings two functions reach, the router ID is closed.
    `get_device_router_id`. The listing shows a
    removal. `reset_session` is a lever, confirmed by the neighbour read (P3). The outcome of a rejected step is
    unchanged and is about the selected process.
-9. **Precise types.** `OspfVersion` is the released enum. `vrf` and `device_id` are open names. "None" is never an
+9. **Precise types.** `OspfVersion` is the released enum. `OspfAddressFamily` is a closed set, fixed by RFC 5838. `vrf` and `device_id` are open names. "None" is never an
    empty string.
-10. **Proportionality.** Two small records, two listings, one writer, and one or two arguments per member. No
+10. **Proportionality.** Two small records and one enum, two listings, one writer, and one or two arguments per member. No
     runtime code in `testprotocols`.
 11. **Method grain.** Each write now touches one process, where an OSPFv3 write could mean two. P4 keeps the
     shared process and its sections apart. P5 leaves one writer for the router ID (*Orthogonal*).
 12. **Unambiguous members.** *Identity:* the key is the instance, and for OSPF the version. It is not unique on
-    every family, so two held processes of one key are both listed, and nothing is picked. *Partial reads:* the
+    every family, so two held processes of one key are both listed, and nothing is picked. *Ask or tag:* the caller
+    names the version. The one released call that does not is deprecated, and its result shows the version read.
+    *Partial reads:* the
     listing shows what a read leaves out. *Values:* `None` means no such process.
     *One meaning:* a protocol's router ID is its own on every family (P5).
 
@@ -814,9 +964,10 @@ add on settings two functions reach, the router ID is closed.
 
 Each has a recommendation, which the text above follows.
 
-1. **`None` with both OSPF versions held and no `version`.** A read takes OSPFv2. Should the removal do the same?
-   *Recommendation:* no, refuse it. A plain read would report OSPFv3 afterwards, so the removal would not read
-   back, and a removal is the wrong place for a default.
+1. **A call that names no `version`.** *Recommendation:* as P1 states. The released read keeps OSPFv2 first for the
+   period and then requires `version`. The calls that are new in 0.14.0 require it from the start: the removal, the
+   running router ID and the neighbours. This narrows point 3 of "Settled with the maintainer" and awaits the
+   maintainer's confirmation.
 2. **Neighbours when two processes share one key.** The configuration read raises. The neighbour reads could
    return both processes' neighbours. *Recommendation:* raise as well, so that one selection has one answer.
 3. **The AS number of a section.** Refuse another number, or write the shared one, as the driver rules do for a
@@ -849,7 +1000,9 @@ Each has a recommendation, which the text above follows.
 
 1. Writing an OSPFv3 configuration leaves a held OSPFv2 process alone.
 2. With processes only in other instances, a read without `vrf` returns `None`, and writing `None` sends nothing.
-3. With both versions held and none named, OSPFv2 is read, on every family.
+3. With both versions held and none named, OSPFv2 is read, on every family. *Round 2:* this holds for the released read
+   `get_ospf_config`, as a deprecated form. The limit in time, and the required `version` on the calls new in 0.14.0,
+   await the maintainer's confirmation (Open point 1).
 4. On a family with one BGP process for all instances, removing the main table's process is refused while sections
    are held, and a section is refused while no process is held.
 5. Two processes of one instance and version are both listed, and the configuration read raises naming both.
@@ -857,3 +1010,160 @@ Each has a recommendation, which the text above follows.
 7. Where the device holds only that ID, the protocol members read none of their own and refuse a value, naming the new
    member.
 8. Both members of the device-wide pair take `vrf`.
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1, P3) | Applied, with one correction. Only `get_ospf_config` is a released member. `get_ospf_router_id`, `get_ospf_neighbors` and the `None` of `set_ospf_config` are not in 0.13.0 (`ospf.py` at that tag has two members, and `config` there is `OspfConfig`). So they need no period: `version` is required on them from the start. The released read keeps OSPFv2 first, is deprecated, and requires `version` afterwards; its result carries the version, so the pick shows. The row on question 12 is removed from "Decisions reopened". The maintainer's confirmation is asked. | P1, *The deprecated form*; P3; Release and migration; Open point 1 |
+| C2 (P1, P3) | `V3` selects the IPv6 unicast instance only. An instance or block for another address family is listed with its family, does not answer to the key, is never merged, and is refused where a write would remove it. The evidence is wider than the condition says: five operating systems document it, not three. | P1 (class docstring, listing, `OspfAddressFamily`, evidence); P3; Out of scope |
+| C3 (P2, P4) | Applied: the main table's record holds its own neighbours and networks, and the process's `as_number` and `enabled`. | P2, `get_bgp_config`; P4, first bullet |
+| C4 (P5) | The gap is stated, a `GAPS.md` pointer is added, and the trigger is restated for an archetype. Nothing moves. | P5, *An archetype this leaves without a route*; Records the `feat:` PR updates |
+| C5 (P1, P3, P5) | The check was done and its result is stated. | Release and migration, *Consumer check* |
+| C6 (P1, P2, P5) | Both `SPLITS.md` entries are listed. | Records the `feat:` PR updates |
+| C7 (all) | Applied. | Release and migration, *Reference drivers* |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken: the session leaving `ESTABLISHED`, and what cannot be observed. | P3, *The lever* |
+| N2 | Taken. | P4, the `enabled` bullet |
+| N3 | Not taken. With `version` accepted beside a configuration, one call puts the found state back, whether it was a record or `None`. | P1, *Why `version` is also accepted with a configuration* |
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Sound selection by `(vrf, version)`; the omitted `version` picks between two held processes (C1), and the OSPFv3 address family leaves the key incomplete on three families (C2) |
+| P2 | accept with conditions | yes | Sound; on a shared process, what the main table's record holds is not stated (C3) |
+| P3 | accept with conditions | yes | Sound; the OSPF reads inherit C1 and C2, and the neighbour rows carry no version tag to show which process was picked |
+| P4 | accept with conditions | yes | The two refusals and the AS-number exception are argued against the accepted driver rules; the main-table record needs C3 |
+| P5 | accept with conditions | yes | One writer is the right end state; L3Switch loses its route to OSPF's router ID on one family (C4), and the change at once lacks its consumer check (C5) |
+
+The diff adds one file, `docs/proposals/2026-12-25-routing-processes.md`. That matches `KIND=proposal`.
+
+### 0. Neutrality
+
+Met. Product names appear only inside the five Neutrality evidence blocks (P1 to P5). The examples use the RFC 5737 documentation range and the placeholder VRF `"blue"`. The document names no organisation, site, host, person or ticket.
+
+### 1. Recorded decisions
+
+"Decisions reopened" names every decision I found, each with its argument:
+- the `Vrf` trigger in `GAPS.md` (2026-06-14) and its design notes, l3-switch "Scope — default VRF only", and managed-router M21, M42 and M105;
+- reversible-writes P7;
+- driver-rules P1 items 3, 4 and 5, and P5.
+
+P5 ends the arrangement that driver-rules P5 left "for the time being". That item made the contract review before 0.14.0 its trigger, so P5 is taking that decision, not reopening it silently.
+
+One reopening is not earned: question 12, *Ask or tag* and *Identity*, for the omitted `version` (C1). The argument given is that a required argument would break released calls. That is the case rung 5 `deprecate` exists for ("an opt-in selector for outputs"; both forms alive for one MINOR and six months). It is not a ground to drop the rule permanently.
+
+The proposal admits the second half of the `Vrf` trigger (a test that asserts segmentation) has not arrived. It argues new ground: 0.14.0 fixes what `None` means, and drivers answer one state differently. The maintainer settled it on 2026-12-25. I accept it as argued.
+
+### 2. Vendor and tool neutrality
+
+Each domain records its own family list: the managed-router design (8 families, 3 trigger families), the L3-switch design, and the SD-WAN appliance design. The evidence covers the union of their reference families. Every family that implements `Ospf` (15) or `Bgp` (18) has a row or is named as refusing. I checked these counts against the reference corpus (commit 82152e3), and they hold.
+
+The P2 shape table accounts for all 18 `Bgp` families: 8 with a process per instance, 7 with one shared process, and 3 with no instance scope.
+
+### 3. Placement ladder walked
+
+Each item is rung 5 `extend`, and correctly so:
+- A defaulted field (rung 3) cannot reach a read with no record, `None`, the neighbour reads, or `reset_session`. The proposal argues this, and I agree.
+- No new capability is proposed. `Ospf` and `Bgp` own the concern.
+- `set_device_router_id` is an `extend` of `Bgp`, next to its released read (M105).
+
+One step is missing. The omitted-`version` default on released members needs the `deprecate` procedure, not a permanent default (C1).
+
+### 4. Correct home
+
+All items belong in `testprotocols`. None adds logic that combines calls.
+
+### 5. Overlap with capability protocols
+
+`RoutingRead` already tags each entry, and `StaticRoutes` already takes the instance in its key. Neither is touched, which is correct.
+
+P5 removes a real overlap: two writers for one router ID setting.
+
+`OspfProcess` and `BgpProcess` duplicate nothing. No member listed processes before.
+
+### 6. Overlap with operations
+
+No `testoperations` operation calls these members. I searched the index.
+
+The budgeted BGP waits in `GAPS.md` (2026-09-04) get a pass-through note, which is correct ("the caller's choice").
+
+### 7. One consumer, and why now
+
+The item is maintainer-originated. For a capability protocol, the accepted substitute is neutrality evidence across the reviewed families, and the proposal provides it:
+- OSPF: 12 of the 14 families that do not refuse the capability document a process per instance.
+- BGP: 15 of 18 document an instance scope.
+
+The arguments make existing members unambiguous (question 12, *One meaning*), so question 7 does not bar them.
+
+Corpus impact:
+- Managed router: `vrf` can be taken on 6 of 8 families, every trigger family among them, for both `Ospf` and `Bgp`. That is at the core threshold.
+- `set_device_router_id`: 5 of 8 families, 1 of 3 trigger families. That is below the threshold, so it is a documented per-method unsupported case, like M105.
+- Managed switch and SD-WAN appliance: the listings reach every family that does not refuse the capability.
+
+C7 binds the companion implementations.
+
+### 8. Every write verifiable
+
+Members judged:
+- `set_ospf_config`: read back by `get_ospf_config` with the same `vrf` and `version`.
+- `set_bgp_config`: read back by `get_bgp_config(vrf=)`.
+- `set_configured_bgp_router_id`: read back by `get_configured_bgp_router_id(vrf=)`.
+- `set_device_router_id`: read back by `get_device_router_id(vrf=)`.
+- Removals: shown by the listing as well.
+- `reset_session`: a lever, confirmed by `get_bgp_neighbors(vrf=)` (N1).
+
+Every member promises its acknowledgement, and none asks for a read-back. `set_device_router_id` states its multi-step failure outcome. When a running process takes up the new ID is left to the device and stated per driver, which is correct: the member makes no promise about it.
+
+### 9. Precise types
+
+`OspfProcess` and `BgpProcess` are frozen, keyword-only dataclasses with no checks. `vrf` and `device_id` are `str | None`, and the docstrings state what `None` means. `version` is the released `OspfVersion` enum. There is no `Any`, no `object`, and no empty-string sentinel in anything added. The released `""` in `OspfConfig.router_id` is already on its deprecation path.
+
+### 10. Proportionality
+
+Yes for every item. The proposal adds two small records, two listings, one write and keyword arguments, and no runtime code in `testprotocols` (C1, C5). A type checker can now catch:
+- a driver that lacks the selection or the listing;
+- a caller that passes a version outside `OspfVersion`.
+
+### 11. Method grain
+
+Two overlaps are removed, and the proposal states both: an OSPFv3 write no longer removes OSPFv2 (driver-rules P1 item 4, the example withdrawn), and the router ID now has one writer (P5).
+
+P4 keeps the section and the shared process apart:
+- Removing the main-table process is refused while sections are held. The family's own command would destroy objects the caller did not name, which is the displacement case of driver-rules P1 item 5.
+- A change of AS number that the family can only make by rebuilding the process is refused on the same ground, so the window it would open is not opened.
+
+P5 is *Covered*. On a family whose OSPF holds no router ID of its own, the end state "OSPF runs with ID X" is now reachable only through `Bgp`. L3Switch composes `Ospf` without `Bgp`, so through that archetype the family is left with no route (C4).
+
+### 12. Unambiguous members
+
+- **(a) Values that can mean "nothing".** `None` from a configuration read now means "no process of this selection". The listing answers the wider question. One meaning each. `device_id` `None` means the family gives no ID. `get_device_router_id` `None` means none is configured. No finding.
+- **(c) Defaults.** `vrf=None` names one fixed object, the main table, following the accepted precedent of `remove_static_route(name, vrf=None)` and `icmp_can_reach(vrf=)`: no finding. `version=None` is different. When both processes are held, two objects answer to the selection, and the member picks OSPFv2. The neighbour rows carry no version, so a caller of `get_ospf_neighbors()` cannot tell which process answered (C1).
+- **(d) Keys.** `(vrf, version)` is not the device's full key on three reviewed families. OSPFv3 runs one instance per address family (RFC 5838 §2.1: instance IDs 0–31 are IPv6 unicast and 64–95 IPv4 unicast, "each Instance ID implies a separate OSPFv3 instance"). On SR OS, a dual-stack router running OSPFv3 for both families holds two instances of one key, so every V3 read raises. On IOS XE, one `router ospfv3` process holds both address families, so the record would merge two families' areas and interfaces. The proposal leaves the address family out of scope and does not say what a V3 selection reads in either case (C2). Two processes of one key with different process IDs are listed and refused, never picked. That meets *Identity*. The optional selector the proposal defers is a valid later addition.
+- **(e) One meaning.** On a family with one shared BGP process, "the main table's process is the process itself". The text does not say whether `get_bgp_config()` there reports the main table's neighbours only, or every section's too. Families with a process per instance report the main table only (C3).
+- **(f) Omission.** No finding.
+- **(g) Partial reads.** The listing shows what the selection leaves out. No finding.
+- **(h) One device list.** P5 removes the shared router ID. No finding.
+
+### Conditions
+
+- C1 (P1, P3): Put the omitted `version` on the `deprecate` path, and remove the permanent reopening of question 12 (*Ask or tag*, *Identity*) from "Decisions reopened". The affected members are `get_ospf_config`, `get_ospf_router_id`, `get_ospf_neighbors`, and `set_ospf_config(None)`. During the period, calls without `version` keep today's result, marked deprecated (precise-types C2). Afterwards `version` is required. Alternatively, while both processes are held, a call that names no version is refused naming `version`, as the removal already is. Whichever form is chosen, a read must never pick between two held processes when the result carries no tag that shows the pick.
+- C2 (P1, P3): Define what a `(vrf, OspfVersion.V3)` selection reads and writes where OSPFv3 carries more than one address family, as on SR OS, IOS XE and AOS-CX in the proposal's own evidence. Either make the address family part of the key, as an argument plus an `OspfProcess` field, or state that V3 selects the IPv6 unicast instance only. In the second case, also state how an IPv4-family OSPFv3 instance or address-family block is listed and refused. Either way, `get_ospf_config` must not merge two address families into one record, and a standard dual-stack OSPFv3 setup must not make every V3 read raise.
+- C3 (P2, P4): In `set_bgp_config` and `get_bgp_config`, state that on a family with one shared process, the main table's record reports only the main table's own neighbours and advertised networks, never a section's. Also state that its `as_number` and `enabled` are the process's. Then the record of `vrf=None` means the same thing on both shapes.
+- C4 (P5): The L3Switch archetype composes `Ospf` without `Bgp`, and BGP is on the L3SwitchRouted tier. On a family whose OSPF holds no router ID of its own, a test pinned to L3Switch can set OSPF's router ID through `OspfConfig.router_id` today, and after P5 it has no member that can. State this in P5, and either place the device-wide pair where L3Switch reaches it, or add a `GAPS.md` pointer (the archetype, the family, the missing state, the source). Restate the 2026-12-13 home trigger at archetype level ("an archetype that composes `Ospf` without `Bgp`"), not only for a family.
+- C5 (P1, P3, P5): "Release and migration" invokes "Change at once" (driver-rules P1 item 12) for each row of "results that change", including the new meaning of `OspfConfig.router_id`. That rule requires the proposal to state the result of a consumer check. Add it, as the driver-rules proposal did ("Consumer check").
+- C6 (P1, P2, P5): Add `SPLITS.md` entries to "Records the `feat:` PR updates":
+  - the VRF reshape of `Ospf` and `Bgp`, which the `GAPS.md` 2026-06-14 design notes call "`SPLITS.md`-worthy";
+  - the move of the device-wide router ID's write from `Ospf.set_ospf_config` and `Bgp.set_configured_bgp_router_id` to `Bgp.set_device_router_id`.
+- C7 (all): Before the `feat:` PR merges, every reference driver implements the signatures, the listings, P1's version rule, single-selection reads (P3) and the P5 members, or the refusal per value or per member that the item states, each stated in its docstring and listed in the PR. Each driver keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The instance lookup that raises `KeyError` happens before the write, never as a read-back.
+
+### Notes
+
+- N1 (P3): `reset_session` is confirmed by `BgpPeerStatus.uptime_seconds` restarting "where the family prints it". Name the confirming observation on families that print no up time, for example the session leaving `ESTABLISHED`, or say that the reset cannot be observed there.
+- N2 (P4): On a shared process, `enabled=False` on the main table's record stops every section. Driver-rules item 3 allows that, but saying so in the docstring would help the test designer.
+- N3 (P1): When `config` is given, `version` duplicates `config.version` and adds a `ValueError` case. Accepting `version` only with `config=None` would be lighter. This is not blocking.
