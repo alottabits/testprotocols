@@ -1809,9 +1809,10 @@ their tags and PR history.
   raises the same no-acknowledgement error; where a held entry cannot be read and may be the
   one named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off
   write of the same function left is completed, and
-  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` in server mode is sent over
-  a held option that differs from the field that states its code, sets the field and removes
-  the option (the read raises). No signature changes. Migration, per capability: raise the
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` or
+  `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` in server mode is sent over a held
+  option that differs from the field that states its code, sets the field and removes the
+  option (the read raises). No signature changes. Migration, per capability: raise the
   no-acknowledgement error where `NotSupportedError` or `KeyError` was raised:
   `testprotocols.static_routes:StaticRoutes.add_static_route` and `remove_static_route`,
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,

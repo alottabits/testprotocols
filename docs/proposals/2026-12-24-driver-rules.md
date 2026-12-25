@@ -882,7 +882,7 @@ Clarified while the drivers were built; where a line differs from the text above
 - P6, item 2: a binding gets a list of its own also where a `ManagementBinding` uses the shared list, which stays as held. Only a write to that shared list is refused.
 - P6, `set_acl`: writing back a held deny-all list, as `get_acl` returned it, sends nothing.
 - P7: the no-acknowledgement error also applies in members the item does not name: `add_static_route`, `set_probe`, `RoutedInterfaces.set_interface` (an address row), `ApplianceVlans.set_vlan` (an id on two parent interfaces), `set_bound_list` (a name), the URL and firewall rule members, and `set_zone_firewall_enabled(True)` with several held profiles.
-- P7, `InterfaceDhcp.set_interface_dhcp`, a stated exception (the maintainer's decision of 2026-12-08): where a held option differs from the field that states its code, the read raises, and a server write sets the field and removes the option.
+- P7, `InterfaceDhcp.set_interface_dhcp` and `ApplianceVlans.set_vlan`, a stated exception (the maintainer's decision of 2026-12-08): where a held option differs from the field that states its code, the read raises, and a server write sets the field and removes the option.
 - "Decisions reopened" gains two rows, marked with this date.
 
 Carried by the same PR, and not from this proposal:

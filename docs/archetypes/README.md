@@ -393,11 +393,12 @@ another value or another function, or look at the device.
 Two cases follow from the fourth question. A write that would keep or change an object its read
 raises over raises the same no-acknowledgement error, and nothing is sent. Excepted are what a
 cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
-case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`). A held
-entry that cannot be read may be the one a call names: where any readable part of its key differs
-from the request, it is another object, and the write goes ahead; where nothing readable differs,
-the call raises the no-acknowledgement error, naming the entry, and nothing is sent. It never raises
-`KeyError`, because the driver cannot know that the object is absent.
+case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`,
+`ApplianceVlans.set_vlan`). A held entry that cannot be read may be the one a call names: where any
+readable part of its key differs from the request, it is another object, and the write goes ahead;
+where nothing readable differs, the call raises the no-acknowledgement error, naming the entry, and
+nothing is sent. It never raises `KeyError`, because the driver cannot know that the object is
+absent.
 
 These statements do not make a driver check every value: outside the fields
 named next, a value a driver does not check is written to the device as

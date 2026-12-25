@@ -606,6 +606,11 @@ def test_p7_the_exceptions_to_which_error() -> None:
     readme = _flat("docs/archetypes/README.md")
     assert 'Excepted are what a cut-off write left ("Matched by key")' in readme
     doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
-    assert "it sets the field and removes every held option of that code" in doc
-    assert "the read raises, and a write in server mode is sent all the same" in doc
     assert "cannot remove the object, and the refusal names those interfaces" in doc
+    for member in (
+        "interface_dhcp:InterfaceDhcp:set_interface_dhcp",
+        "appliance_vlans:ApplianceVlans:set_vlan",
+    ):
+        doc = _doc(_member(member))
+        assert "it sets the field and removes every held option of that code" in doc, member
+        assert "the read raises, and a write in server mode is sent all the same" in doc, member

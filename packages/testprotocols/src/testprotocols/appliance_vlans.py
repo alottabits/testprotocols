@@ -78,6 +78,12 @@ class ApplianceVlans(Protocol):
         the record cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by
         key"). A request holding two entries of one key is refused per value (``NotSupportedError``,
         naming the key), before any write. This is not a caller error: a device can hold it.
+
+        Where a held option differs from the field that states its code (``DhcpOption``: the subnet
+        mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in
+        server mode is sent all the same: it sets the field and removes every held option of that
+        code. This is a stated exception to "Which error" (``docs/archetypes/README.md``): the
+        request states the field, so nothing is unclear about what to write.
         """
         ...
 
