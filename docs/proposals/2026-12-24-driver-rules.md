@@ -860,3 +860,7 @@ None.
 ### Notes
 - N1 (P1, "Decisions reopened"): The row at `:490` and reviewer question 11 at `:514` say that question 11 *Orthogonal* is reopened or amended, without saying that the shared-slot sentence stays. Adding "except its shared-slot sentence, which stays (P1, item 5)" would mean a reader of the table alone does not need item 5 to see this.
 - N2 (P6, item 2): "item 4 applies there" sends a write to a shared list that a `ManagementBinding` also uses to item 4's refusal. Item 4's way out (`ManagementBinding()` with rules per service) is written for a list meant for one service. It is not written for a data-plane binding that shares the management list. On a family that holds one list per network and also filters management traffic with it, that filter is then not writable through `set_acl`. One sentence would close this: name the way out for that caller, or state that no reviewed family holds such a list.
+
+## Design delta (2026-12-25)
+
+- 2026-12-25, P3 (`docs/archetypes/README.md`, "Matched by key"): new since acceptance, and for the maintainer to accept: two held entries of one key that have exactly the form a cut-off write of the same function leaves are completed by the next write, in favour of the entry asked for, instead of refused.

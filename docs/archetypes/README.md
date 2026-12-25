@@ -714,8 +714,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   (`NotSupportedError`), naming the entries, and nothing is sent, since the
   driver cannot tell which of the two to keep; writing the list without that
   key first is the way out. It follows that writing back exactly what was read
-  stays refused while a duplicate is held. An object the function's read does
-  not report, because the function's docstring puts it outside what the
+  stays refused while a duplicate is held. One case is excepted: two held
+  entries of one key that have exactly the form a cut-off write of the same
+  function leaves. The next write completes them, in favour of the entry the
+  request asks for. The driver's docstring gives that form and says that a
+  pair another hand made in it is treated alike. An object the function's read
+  does not report, because the function's docstring puts it outside what the
   function owns ("Read and write reach"), still counts for placement: where
   the position of a requested entry relative to it is not determined by the
   request, the write is refused per value, naming the object. What must be

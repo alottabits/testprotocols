@@ -130,6 +130,8 @@ def test_p3_p4_rules() -> None:
     key = _rule("Matched by key", "Ambiguous object")
     assert "A write whose list leaves that key out is sent and removes both" in key
     assert "writing the list without that key first is the way out." in key
+    assert "exactly the form a cut-off write of the same function leaves" in key
+    assert "in favour of the entry the request asks for" in key
     assert "save where the function's docstring says that the read raises over them" in key
     undo = _rule("Undo", "Secrets")
     assert "Settings outside the record play no part." in undo
@@ -232,7 +234,8 @@ _DUPLICATES = (
     " leaves that key out is sent and removes both, the empty list included. A write whose list"
     " keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing"
     " is sent, since the driver cannot tell which of the two to keep; writing the list without"
-    " that key first is the way out."
+    " that key first is the way out. What a cut-off write of the same function left is completed"
+    ' instead (``docs/archetypes/README.md``, "Matched by key").'
 )
 _RAISED_OVER = (
     "Where the read raises over an entry, a non-empty list raises the same no-acknowledgement"
@@ -302,6 +305,7 @@ def test_p3_server_lists() -> None:
 def test_p3_exclusions() -> None:
     doc = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
     assert "A write whose list leaves that match out is sent and removes both" in doc
+    assert "What a cut-off write of the same function left is completed instead" in doc
     assert "A rule of another function of the same device list is left as held." in doc
     assert "names as left out by design" in doc
     assert "is left alone" not in doc

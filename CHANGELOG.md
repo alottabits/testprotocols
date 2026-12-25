@@ -827,14 +827,15 @@ their tags and PR history.
   held ones by the key, never by position or by a label; where the device holds two entries of one
   key the read reports both, a write whose list leaves that key out is sent and removes both (the
   empty list included), and a write whose list keeps the key is refused per value
-  (`NotSupportedError`, naming them), `set(get())` included; a request holding two entries of one
-  key is refused per value (`NotSupportedError`, naming the key), before any write; where the
-  family's device keys an entry by its name, a request holding two entries of one name is refused
-  per value, nothing sent. The keys: a shaping rule's match, a steering rule's `(scope, match)`, a
-  QoS rule's selection (with the `match` text where the classifier reads `None`), `(protocol, public
-  ports, uplink)` for a port forward, `(public_ip, uplink)` for a 1:1 and a 1:Many mapping, each
-  nested forward by the parent's key and its own `(protocol, public ports)`, a DHCP reservation's
-  `mac` within its VLAN or interface scope; text/typed pairs are compared through their
+  (`NotSupportedError`, naming them), `set(get())` included, except a pair a cut-off write of the
+  same function left, which the next write completes; a request holding two entries of one key is
+  refused per value (`NotSupportedError`, naming the key), before any write; where the family's
+  device keys an entry by its name, a request holding two entries of one name is refused per value,
+  nothing sent. The keys: a shaping rule's match, a steering rule's `(scope, match)`, a QoS rule's
+  selection (with the `match` text where the classifier reads `None`), `(protocol, public ports,
+  uplink)` for a port forward, `(public_ip, uplink)` for a 1:1 and a 1:Many mapping, each nested
+  forward by the parent's key and its own `(protocol, public ports)`, a DHCP reservation's `mac`
+  within its VLAN or interface scope; text/typed pairs are compared through their
   `testoperations.pairs` readers. A nested forward's `uplink` other than the parent's or `"any"` is
   a caller error (`ValueError`, before any read). Where the plane stores no rule name, the read
   reports `name` `""` and a write refuses a non-empty name per value. The signatures are unchanged.
@@ -1736,12 +1737,14 @@ their tags and PR history.
 - **behaviour** a whole-list write, and two held entries of one key — a write whose list
   leaves out a key the device holds twice is sent and removes both entries, the empty list
   included; one that keeps the key is refused per value (`NotSupportedError`), naming the
-  entries. Where the read raises over an entry, a non-empty list raises the same
-  no-acknowledgement error and the empty list is sent and removes it. An entry of another
-  function of the same device list, and one the driver's docstring leaves out by design (an
-  NTP server learnt from DHCP, a server of another routing instance), is left as held. No
-  signature changes. Per capability, the member and its migration (a clear or a repair that
-  was refused is sent): `testprotocols.nat_rules:NatRules` (every list write),
+  entries, except where the two have exactly the form a cut-off write of the same function
+  leaves: the next write completes those, in favour of the entry asked for. Where the read
+  raises over an entry, a non-empty list raises the same no-acknowledgement error and the
+  empty list is sent and removes it. An entry of another function of the same device list, and
+  one the driver's docstring leaves out by design (an NTP server learnt from DHCP, a server of
+  another routing instance), is left as held. No signature changes. Per capability, the member
+  and its migration (a clear or a repair that was refused is sent):
+  `testprotocols.nat_rules:NatRules` (every list write),
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` (the DHCP reservations),
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,

@@ -74,8 +74,10 @@ class ApplianceVlans(Protocol):
         and removes both, the empty list included. A write whose list keeps the key is refused per
         value (``NotSupportedError``), naming the entries, and nothing is sent, since the driver
         cannot tell which of the two to keep; writing the list without that key first is the way
-        out. A request holding two entries of one key is refused per value (``NotSupportedError``,
-        naming the key), before any write. This is not a caller error: a device can hold it.
+        out. What a cut-off write of the same function left is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
+        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
+        a caller error: a device can hold it.
         """
         ...
 

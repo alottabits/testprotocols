@@ -331,12 +331,13 @@ class SiteToSiteVpn(Protocol):
         one match, the read reports both. A write whose list leaves that match out is sent and
         removes both, the empty list included. A write whose list keeps it is refused per value
         (``NotSupportedError``), naming the entries, and nothing is sent, since the driver cannot
-        tell which of the two to keep; writing the list without that match first is the way out. A
-        request holding two entries of one match is refused per value (``NotSupportedError``, naming
-        the match), whatever their exits. Where an exclusion is held whose exit cannot be stated
-        (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error, naming
-        it, and nothing is sent; the empty list is sent and removes it
-        (``docs/archetypes/README.md``, "Which error").
+        tell which of the two to keep; writing the list without that match first is the way out.
+        What a cut-off write of the same function left is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one
+        match is refused per value (``NotSupportedError``, naming the match), whatever their exits.
+        Where an exclusion is held whose exit cannot be stated (``get_vpn_exclusions``), a non-empty
+        list raises the same no-acknowledgement error, naming it, and nothing is sent; the empty
+        list is sent and removes it (``docs/archetypes/README.md``, "Which error").
 
         *A released call during the period.* A ``FlowMatch`` entry states no exit. By "Reads
         back" and "Read and write reach" (``docs/archetypes/README.md``), an entry whose match

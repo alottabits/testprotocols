@@ -76,9 +76,10 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. A request holding two entries of one key is refused per value
-        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
-        device can hold it.
+        that key first is the way out. What a cut-off write of the same function left is completed
+        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
+        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
+        is not a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -123,9 +124,10 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. A request holding two entries of one key is refused per value
-        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
-        device can hold it.
+        that key first is the way out. What a cut-off write of the same function left is completed
+        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
+        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
+        is not a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -166,9 +168,10 @@ class NatRules(Protocol):
         leaves that key out is sent and removes both, the empty list included. A write whose list
         keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
         is sent, since the driver cannot tell which of the two to keep; writing the list without
-        that key first is the way out. A request holding two entries of one key is refused per value
-        (``NotSupportedError``, naming the key), before any write. This is not a caller error: a
-        device can hold it.
+        that key first is the way out. What a cut-off write of the same function left is completed
+        instead (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of
+        one key is refused per value (``NotSupportedError``, naming the key), before any write. This
+        is not a caller error: a device can hold it.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
