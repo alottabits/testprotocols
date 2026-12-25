@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `syslog-transport` — maintainer-originated: a test reads and writes where a device sends its syslog messages, over which transport, encrypted or not, and in which routing instance, before 0.14.0 |
 | Round | 2 |
-| Status | `accepted` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -615,7 +615,7 @@ until then.
 | Whether the two switch families of that vendor send over TCP | P1 | a write of TCP is refused per value; a held one is reported |
 | Before the merge: the default transport and the default port on the two switch families cited from the driver only | P1 | an entry that prints no transport, or no port, makes the read raise |
 | The form of the transport on those two families | P1 | as the driver cites it |
-| The form of the VRF command on those two families | P1 | a *vrf* is refused per value; it is written once a page or a device shows the form |
+| The form of the VRF command on those two families | P1 | a held entry is read with its *vrf*, as the driver cites the command; a write that would add, change or remove such an entry is refused per value, naming it, until a page or a device shows the form |
 | Before the merge: the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the certificate identifier of three families, and the CA certificate of one more, names what verifies the server | P2 | a name is refused per value; an entry that holds the identifier makes the read raise |
 | Syslog's own switch on the families where it is not established | P3 | both members raise `NotSupportedError` |
@@ -667,14 +667,14 @@ taken.
 ## Outcome
 
 Decided by the maintainer on 2026-12-25, after the status refresh, whose review accepted every item with
-one condition, C1, on the reference drivers. Every item is accepted; each row names what binds the
-`feat:` PR.
+one condition, C1 of the review of b5fe686, on the reference drivers. Every item is accepted with the
+condition its row binds to the `feat:` PR.
 
 | Item | Decision | Date | Binds the `feat:` PR |
 | --- | --- | --- | --- |
-| P1 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape the latest review's C1 names (Release and migration, *Reference drivers*); the five checks marked "Before the merge"; the latest review's notes N1 (the check of the default TLS port on three families is now one of the five) and N2 (a *vrf* is refused on the two switch families until a page or a device shows its form), folded in this revision |
-| P2 | accepted | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape the latest review's C1 names (Release and migration, *Reference drivers*); the check marked "Before the merge" that names P2; the latest review's note N3, folded in this revision |
-| P3 | accepted | 2026-12-25 | the 7 families that hold the switch implemented and the others with the `NotSupportedError` stubs before merge, in the shape C1 names |
+| P1 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the five checks marked "Before the merge"; the latest review's notes N1 (the check of the default TLS port on three families is now one of the five) and N2 (a *vrf* is refused on the two switch families until a page or a device shows its form), folded in this revision |
+| P2 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the check marked "Before the merge" that names P2; the latest review's note N3, folded in this revision |
+| P3 | accepted with conditions | 2026-12-25 | the 7 families that hold the switch implemented and the others with the `NotSupportedError` stubs before merge, in the shape C1 names |
 
 The open points for the maintainer are accepted as recommended.
 
