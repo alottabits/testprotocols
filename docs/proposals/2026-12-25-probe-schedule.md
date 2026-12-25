@@ -427,29 +427,23 @@ edited in place.
 3. `interval_s=None` means one run.
 4. The year of a start date may be left out.
 5. A delay after the start waits until after 0.14.0.
-
-Awaiting the maintainer's confirmation:
-
 6. Switching off a probe that holds a schedule is refused only where the record itself states a schedule the
    family cannot hold for a probe not scheduled. Round 1 recorded a wider refusal here, also for a record
    with the default schedule. The first review found no ground for that part in the driver-rules proposal
-   (P1, item 3), and the text now leaves it out.
+   (P1, item 3), and the maintainer confirmed that the text leaves it out.
 
 ## Open points for the maintainer
 
-1. **Switching off with the default schedule in the record.** The text now sends that write (condition C1 of
-   the first review). It narrows what round 1 recorded as settled, so it needs the maintainer's word.
-   *Recommendation*: confirm it.
-2. **The schedule of a probe that is off.** Where the device holds none, it reads as the default record.
+1. **The schedule of a probe that is off.** Where the device holds none, it reads as the default record.
    The alternative is `ProbeSchedule | None`, which every reader of a running probe would have to handle.
    *Recommendation*: keep the default; `enabled` already says that nothing is scheduled.
-3. **The daily repeat on the second family.** Two families document a repeat. One says "every day"; the
+2. **The daily repeat on the second family.** Two families document a repeat. One says "every day"; the
    documents of the other, its command reference and its configuration guide, do not state the period. The
    first review could not check it either, and names the alternative: refuse *daily* there until the device
    check. *Recommendation*: map it to *daily*, marked
    `unverified:`. If the device check shows another period, the field rests on one family and
    is taken up again.
-4. **A write of exactly what is held sends nothing.** Otherwise writing back a probe that runs once would run
+3. **A write of exactly what is held sends nothing.** Otherwise writing back a probe that runs once would run
    it again. The caller then starts it again by removing and writing it. *Recommendation*: keep.
 
 ## Device checks
@@ -463,12 +457,12 @@ daily and at what time a repeat starts, and which result is shown after a single
 
 | Condition | Resolution | Where |
 | --- | --- | --- |
-| C1 (P1) | The first way is taken. `enabled=False` is refused only where the record states a schedule the family cannot hold for a probe not scheduled. A record with the default schedule is sent and takes the held schedule away, which the docstring says. The two cases are listed apart. The settled point is reworded and awaits the maintainer's confirmation. | P1, *Switched off, with a schedule*, *Errors*, `set_probe`, the table of families; "Settled with the maintainer", point 6; open point 1 |
+| C1 (P1) | The first way is taken. `enabled=False` is refused only where the record states a schedule the family cannot hold for a probe not scheduled. A record with the default schedule is sent and takes the held schedule away, which the docstring says. The two cases are listed apart. The settled point is reworded, and the maintainer confirmed it. | P1, *Switched off, with a schedule*, *Errors*, `set_probe`, the table of families; "Settled with the maintainer", point 6 |
 | C2 (P1, P2) | The driver shape, the acknowledgement, no read-back, and where refusals and interim behaviour are stated are now part of the text. | Release and migration, *Reference drivers* |
 
 | Note | Resolution | Where |
 | --- | --- | --- |
-| N1 | The mapping stays, marked `unverified:`, with its device check. The command reference and the configuration guide were read again; neither states the period. The alternative is named. | Open point 3 |
+| N1 | The mapping stays, marked `unverified:`, with its device check. The command reference and the configuration guide were read again; neither states the period. The alternative is named. | Open point 2 |
 | N2 | Any other start or end form the driver does not recognise raises the same error, and is never read as the nearest value. | P1, `list_probes`, *Forms that still raise* |
 | N3 | A test's wait can run out its budget on a device that keeps no result. The driver's docstring names it once the check settles it. | P2; P1, *Device checks* |
 | N4 | One clause: at *start_time* with `AT_TIME`, otherwise at a time of day that is the device's own. No document states that time, so it is a device check. | P1, `ProbeSchedule`, *Device checks* |
