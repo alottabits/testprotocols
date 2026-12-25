@@ -88,11 +88,12 @@ class ContentFiltering(Protocol):
 
         *Order.* The list is in evaluation order; a family that evaluates by action precedence
         reports the patterns in that precedence (``UrlPatternList``). Where the device holds two
-        entries of one key (``UrlPattern``), the read reports both. The member manages the lists
-        it owns; where a list it does not own is evaluated before or among its own patterns, so
-        that the reported order is not the order the device evaluates, the read and the write
-        refuse (``NotSupportedError``, naming the list): the member cannot be right there
-        (``docs/proposals/README.md``, question 12, *One device list*).
+        entries of one key (``UrlPattern``), the read reports both. The member manages the lists it
+        owns; where a list it does not own is evaluated before or among its own patterns, so that
+        the reported order would not be the order the device evaluates, the read raises the
+        no-acknowledgement error, naming the list, and so does a write of a non-empty list
+        (``docs/archetypes/README.md``, "Which error"; ``docs/proposals/README.md``, question 12,
+        *One device list*).
 
         *Entries the record cannot state.* A pattern under an action ``WebAction`` does not name and
         a pattern held with a match ``UrlMatch`` does not name make the read raise the
@@ -110,13 +111,13 @@ class ContentFiltering(Protocol):
 
         *One device list with the firewall.* On a family whose URL patterns are rules of the
         outbound firewall rule list that ``L3Firewall`` and ``L7Firewall`` also write, the three
-        members write one device list. This member owns its rules by a name mark the driver
-        writes, which the driver's docstring states ("Read and write reach", ownership by a mark
-        the driver writes): a rule without the URL members' mark is a firewall rule, which this
-        member does not report, and a rule carrying the URL members' mark is not reported by the
-        firewall members. Where the family's rule names cannot carry the mark (a name the device
-        does not keep, or two rules holding one marked name), the read refuses
-        (``NotSupportedError``, naming the rule).
+        members write one device list. This member owns its rules by a name mark the driver writes,
+        which the driver's docstring states ("Read and write reach", ownership by a mark the driver
+        writes): a rule without the URL members' mark is a firewall rule, which this member does not
+        report, and a rule carrying the URL members' mark is not reported by the firewall members.
+        Where the family's rule names cannot carry the mark (a name the device does not keep), the
+        read refuses (``NotSupportedError``, naming the rule). Where the device holds two rules of
+        one marked name, it raises the no-acknowledgement error, naming them.
         """
         ...
 
@@ -158,20 +159,22 @@ class ContentFiltering(Protocol):
         the way out. A request holding two entries of one key is refused per value
         (``NotSupportedError``, naming the key).
 
-        *Order.* On a family that evaluates by action precedence rather than by a held order,
-        a request whose actions are in another precedence is refused per value, so that no
-        write is reordered silently; patterns of one action are compared as a set. Where a list
-        this member does not own is evaluated before or among its own patterns, the write
-        refuses (``NotSupportedError``, naming the list).
+        *Order.* On a family that evaluates by action precedence rather than by a held order, a
+        request whose actions are in another precedence is refused per value, so that no write is
+        reordered silently; patterns of one action are compared as a set. Where a list this member
+        does not own is evaluated before or among its own patterns, a non-empty list raises the same
+        no-acknowledgement error as the read, naming that list, and nothing is sent; the empty list
+        is sent and leaves that list as held.
 
         *One device list with the firewall.* On a family whose URL patterns are rules of the
-        outbound firewall rule list that ``L3Firewall`` and ``L7Firewall`` also write, this
-        member writes only the rules carrying the URL members' mark (``get_url_patterns``) and
-        leaves the firewall rules alone; a write whose patterns' position relative to the
-        firewall rules is not determined by the request is refused per value, naming the rule
-        ("Matched by key"; ``docs/proposals/README.md``, question 12, *One device list*). Where
-        the family's rule names cannot carry the mark, the write refuses
-        (``NotSupportedError``, naming the rule).
+        outbound firewall rule list that ``L3Firewall`` and ``L7Firewall`` also write, this member
+        writes only the rules carrying the URL members' mark (``get_url_patterns``) and leaves the
+        firewall rules alone; a write whose patterns' position relative to the firewall rules is not
+        determined by the request is refused per value, naming the rule ("Matched by key";
+        ``docs/proposals/README.md``, question 12, *One device list*). Where the family's rule names
+        cannot carry the mark, the write refuses (``NotSupportedError``, naming the rule); where the
+        device holds two rules of one marked name, it raises the error the read raises, and nothing
+        is sent.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found URL patterns where the family commits atomically, otherwise
@@ -231,7 +234,7 @@ class ContentFiltering(Protocol):
         """Return the ``(allowed, blocked)`` URL-pattern lists, the fields of
         ``read_url_rules()`` as lists.
 
-        During the period it follows ``read_url_rules``, its refusal included.
+        During the period it follows ``read_url_rules``, its error included.
 
         Deprecated: use :meth:`read_url_rules`. Removal not before the first release 6 months after
         the release that deprecates it.
@@ -246,8 +249,10 @@ class ContentFiltering(Protocol):
     def read_url_rules(self) -> UrlRules:
         """Return the explicit allow / block URL-pattern lists.
 
-        During the period it reports the ``ALLOW`` and ``BLOCK`` patterns, and refuses
-        (``NotSupportedError``, naming the pattern) where one text is held with two matches.
+        During the period it reports the ``ALLOW`` and ``BLOCK`` patterns, and raises the
+        no-acknowledgement error, naming the pattern, where one text is held with two matches: the
+        device holds something this record cannot state (``docs/archetypes/README.md``, "Which
+        error").
 
         Deprecated: use ``get_url_patterns``. Removal not before the first release 6 months
         after the release that deprecates it.

@@ -291,13 +291,13 @@ class SiteToSiteVpn(Protocol):
     def set_vpn_exclusions(self, rules: Sequence[FlowMatch | VpnExclusion]) -> None:
         """Replace the overlay-exclusion rule set with *rules*.
 
-        The write replaces and removes only the exclusions its read (``get_vpn_exclusions``)
-        reports; an entry the read does not report is left alone
-        (``docs/archetypes/README.md``, "Read and write reach"). Read-modify-write is the
-        caller's responsibility. Products that cannot express a constrained field (e.g. source-side
-        matches) raise rather than approximate. A successful write leaves
-        vendor rule kinds outside this contract (e.g. application-based
-        exclusions) unchanged.
+        The write replaces and removes the exclusions its read (``get_vpn_exclusions``) reports, a
+        reported entry the list leaves out whole. A rule of another function of the same device list
+        is left as held. So is a vendor rule kind outside this contract (e.g. an application-based
+        exclusion), which the driver's docstring names as left out by design
+        (``docs/archetypes/README.md``, "Read and write reach"). Read-modify-write is the caller's
+        responsibility. Products that cannot express a constrained field (e.g. source-side matches)
+        raise rather than approximate.
 
         *The exit.* ``VpnExclusion.exit`` is required: an uplink name
         (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an

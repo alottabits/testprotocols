@@ -54,12 +54,12 @@ class InterfaceDhcp(Protocol):
         server or relay held switched off reads with its mode, its settings and ``enabled=False``
         (``InterfaceDhcpConfig``); ``enabled`` on a write sends its own switch-off or switch-on
         form. The removal takes the object whole, settings no read reports included. It is refused
-        only where the family cannot remove the object, or where the result would not read back. So
-        it is where a write changes a held server into a relay or a relay into a server on a family
-        that holds the two as separate objects: the old one goes whole, and the driver's docstring
-        states the loss. On a family that keeps a reported range as a global excluded range,
-        ``DISABLED`` takes several steps: the interface's server or relay lines, the pool, then each
-        global excluded range inside the pool's subnet; a step rejected raises naming it.
+        only where the family cannot remove the object, or where the result would not read back. A
+        write that changes a held server into a relay, or a relay into a server, is sent too: on a
+        family that holds the two as separate objects, the old one goes whole, and the driver's
+        docstring states the loss. On a family that keeps a reported range as a global excluded
+        range, ``DISABLED`` takes several steps: the interface's server or relay lines, the pool,
+        then each global excluded range inside the pool's subnet; a step rejected raises naming it.
 
         A range the device holds that excludes addresses of the interface's pool is reported in
         ``reserved_ranges`` (``InterfaceDhcpConfig``). It is written only when the caller lists

@@ -148,9 +148,8 @@ class AccessLists(Protocol):
         binding's own) refuses this member and ``set_bound_list`` (``NotSupportedError``), so that
         ``None`` keeps one meaning: no list is bound to the slot. Where the slot holds more than one
         list in *direction*, the read raises the no-acknowledgement error naming them
-        (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` refuses to bind a
-        name to such a slot per value (``NotSupportedError``), naming them, and unbinds it with
-        ``None``.
+        (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` of a name raises the
+        same error over such a slot, nothing sent, and unbinds it with ``None``.
 
         On a family whose file-transfer service over SSH (SCP, SFTP) has a filter slot of its
         own beside the SSH slot, ``ManagementBinding(service=ManagementService.SSH)`` names the
@@ -192,9 +191,9 @@ class AccessLists(Protocol):
         cited pages do not show the unbind form refuses ``None`` per value. A *list_name* of
         ``None`` also unbinds a slot that holds several lists, or a line the read cannot state: the
         caller asked for the slot to be empty, which needs nothing the read could not state. Binding
-        a name to such a slot is refused per value (``NotSupportedError``), naming what it holds,
-        and ``get_bound_list`` still raises over it; the way out is to unbind the slot with ``None``
-        first.
+        a name to such a slot raises the no-acknowledgement error ``get_bound_list`` raises over it,
+        naming what it holds, and nothing is sent (``docs/archetypes/README.md``, "Which error");
+        the way out is to unbind the slot with ``None`` first.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found list of the slot where the family commits atomically,

@@ -69,11 +69,14 @@ class Bgp(Protocol):
         gap, naming the page or device check that closes it. On a family on which no operation
         removes the BGP process (its pages describe an omitted part as following an inherited
         profile), ``set_bgp_config(None)`` is refused per value too. A setting the family's
-        documentation says is shared beyond the managed object is read and never written:
-        ``set_bgp_config(None)`` leaves it, a write whose value differs from the held one is
-        refused per value naming the effect, and a write whose value equals it is sent without it.
-        A write equal to the held state sends nothing, also where the family refuses its value per
-        value.
+        documentation says is shared beyond the managed object is written like any other field, and
+        the driver's docstring states its reach (``docs/archetypes/README.md``, "Shared-object
+        scope"); ``set_bgp_config(None)`` leaves it, and a write whose value equals the held one is
+        sent without it. A write equal to the held state sends nothing, also where the family
+        refuses its value per value. Where ``advertised_networks`` is the list the overlay's
+        advertisement also reads (``SiteToSiteVpn.set_vpn_config``), the write is sent,
+        ``get_vpn_config`` then reports the new flags too, and the driver's docstring states the
+        shared place.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the

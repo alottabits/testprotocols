@@ -278,11 +278,11 @@ class FirewallZones(Protocol):
         On a family whose switch is an activation of a named profile per address family, with the
         zone pairs held inside a named profile, it reads ``True`` where both address families
         activate the profile that holds the capability's zone pairs, and ``False`` where neither
-        activates a profile. Where the two differ in state or in profile, or activate a profile
-        that does not hold the zone pairs, it raises naming them. Where more than one held
-        profile holds the zone pairs it raises naming the profiles, whatever is activated, as the
-        write refuses ``True`` there: it reports ``True`` only where exactly one held profile
-        holds them, so a found ``True`` can always be written back.
+        activates a profile. Where the two differ in state or in profile, or activate a profile that
+        does not hold the zone pairs, it raises naming them. Where more than one held profile holds
+        the zone pairs it raises naming the profiles, whatever is activated, as a write of ``True``
+        does there: it reports ``True`` only where exactly one held profile holds them, so a found
+        ``True`` can always be written back.
         """
         ...
 
@@ -294,14 +294,15 @@ class FirewallZones(Protocol):
         member of this capability reads it or depends on it (``docs/archetypes/README.md``, "Own
         state").
 
-        On a family whose switch is an activation of a named profile per address family,
-        ``False`` removes both activations. ``True`` is accepted wherever exactly one held
-        profile holds the capability's zone pairs, whatever other profiles the device holds: the
-        profile is then determined without a choice, the state ``get_zone_firewall_enabled``
-        requires for ``True``, and the write activates that profile for both address families.
-        Where no held profile, or more than one, holds the zone pairs, ``True`` is refused per
-        value, naming them or that none holds them. No member creates the profile, and the
-        driver never picks one.
+        On a family whose switch is an activation of a named profile per address family, ``False``
+        removes both activations. ``True`` is accepted wherever exactly one held profile holds the
+        capability's zone pairs, whatever other profiles the device holds: the profile is then
+        determined without a choice, the state ``get_zone_firewall_enabled`` requires for ``True``,
+        and the write activates that profile for both address families. Where no held profile holds
+        the zone pairs, ``True`` is refused per value (``NotSupportedError``), saying so. Where more
+        than one does, ``True`` raises the no-acknowledgement error the read raises there, naming
+        the profiles, and nothing is sent. No member creates the profile, and the driver never picks
+        one.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found switch where the family commits atomically, otherwise the

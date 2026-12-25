@@ -365,10 +365,11 @@ def test_p2_docstrings() -> None:
     assert (
         "So does an entry of which a reported field would be false: one that holds a second"
         " ranking beside the distance, or one that follows a health check the record cannot"
-        " name, where ``probe`` ``None`` would say that it follows none. The error names the"
-        ' entry and the setting (``docs/archetypes/README.md``, "Error text"). Any other'
-        " setting the record has no field for is no obstacle: the entry is reported with the"
-        " fields the record has" in listing
+        " name, where ``probe`` ``None`` would say that it follows none. So does an entry"
+        " that holds a second tag, or a tag with a type qualifier, which ``tag`` cannot state"
+        " (``StaticRoute``). The error names the entry and the setting"
+        ' (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no'
+        " field for is no obstacle: the entry is reported with the fields the record has" in listing
     )
     assert "never its value" not in listing
     gaps = _flat("packages/testprotocols/GAPS.md")
@@ -917,8 +918,11 @@ def test_p7_docstrings() -> None:
             " per value (``NotSupportedError``)" in doc
         ), name
         assert "the family's driver states the gap, naming the page or device check" in doc
-        assert "shared beyond the managed object is read and never written" in doc, name
-        assert "a write whose value differs from the held one is refused per value" in doc, name
+        assert (
+            "shared beyond the managed object is written like any other field, and the"
+            " driver's docstring states its reach"
+        ) in doc, name
+        assert "a write whose value differs from the held one is refused" not in doc, name
         assert "A write equal to the held state sends nothing" in doc, name
         assert "the read never returns ``None``" in _doc(read), name
     assert "on every family" not in _doc(Bgp.get_bgp_config)
@@ -1434,8 +1438,8 @@ def test_p13_docstrings() -> None:
         " no-acknowledgement error naming them" in get
     )
     assert (
-        "``set_bound_list`` refuses to bind a name to such a slot per value"
-        " (``NotSupportedError``), naming them, and unbinds it with ``None``." in get
+        "``set_bound_list`` of a name raises the same error over such a slot, nothing sent,"
+        " and unbinds it with ``None``." in get
     )
     assert "a write onto" not in get
     assert "an exception to that rule's sentence" not in get
@@ -1470,8 +1474,8 @@ def test_p13_docstrings() -> None:
     )
     assert "The member writes no rule" in put
     assert (
-        "Binding a name to such a slot is refused per value (``NotSupportedError``), naming"
-        " what it holds, and ``get_bound_list`` still raises over it" in put
+        "Binding a name to such a slot raises the no-acknowledgement error"
+        " ``get_bound_list`` raises over it, naming what it holds, and nothing is sent" in put
     )
     assert "the as-found list of the slot where the family commits atomically" in put
 

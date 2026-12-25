@@ -2272,12 +2272,11 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     vlans = _doc(ApplianceVlans)
     for fragment in (
         "the id is unique on the device",
-        "A device that holds the id on two parent interfaces is refused per value by every"
-        " write that keeps or changes one VLAN selected by it (``set_vlan``;"
-        ' ``NotSupportedError``, naming the interfaces; "Nothing picked"), ``delete_vlan``'
-        " removes every VLAN held under the id, and ``get_vlan`` and ``list_vlans`` fail with"
-        " the no-acknowledgement error, naming the id and the interfaces, since the record's key"
-        ' cannot be stated ("Ambiguous object").',
+        "Where a device holds the id on two parent interfaces, ``get_vlan`` and"
+        " ``list_vlans`` fail with the no-acknowledgement error, naming the id and the"
+        ' interfaces, since the record\'s key cannot be stated ("Ambiguous object");'
+        ' ``set_vlan`` of that id raises the same error, and nothing is sent ("Which error");'
+        " and ``delete_vlan`` removes every VLAN held under the id",
     ):
         assert fragment in vlans, fragment
     assert (
@@ -2677,7 +2676,10 @@ def test_addendum_p10_the_url_pattern_pair() -> None:
         " match ``UrlMatch`` does not name make the read raise the no-acknowledgement error,"
         " naming the entry",
         "no entry is left out",
-        "the read and the write refuse (``NotSupportedError``, naming the list)",
+        (
+            "the read raises the no-acknowledgement error, naming the list, and so does a write"
+            " of a non-empty list"
+        ),
         "The driver never picks a match",
         "a rule carrying the URL members' mark",
         "``NotSupportedError``, naming the rule",
@@ -2723,8 +2725,8 @@ def test_addendum_p10_released_url_members_deprecated_with_their_period() -> Non
     read = _doc(ContentFiltering.read_url_rules)  # type: ignore[deprecated]  # the deprecated member under test
     for fragment in (
         "reports the ``ALLOW`` and ``BLOCK`` patterns",
-        "refuses (``NotSupportedError``, naming the pattern) where one text is held with two"
-        " matches",
+        "raises the no-acknowledgement error, naming the pattern, where one text is held"
+        " with two matches",
         "Deprecated: use ``get_url_patterns``.",
     ):
         assert fragment in read, fragment
@@ -2863,9 +2865,10 @@ def test_addendum_p4_exclusion_write_reach_is_the_reads() -> None:
     write = _doc(SiteToSiteVpn.set_vpn_exclusions)
     assert "Whole-replace" not in write
     assert (
-        "The write replaces and removes only the exclusions its read (``get_vpn_exclusions``)"
-        " reports; an entry the read does not report is left alone"
-        ' (``docs/archetypes/README.md``, "Read and write reach")' in write
+        "The write replaces and removes the exclusions its read (``get_vpn_exclusions``)"
+        " reports, a reported entry the list leaves out whole. A rule of another function of"
+        " the same device list is left as held. So is a vendor rule kind outside this"
+        " contract" in write
     )
 
 

@@ -30,6 +30,10 @@ def _member(path: str) -> object:
     return getattr(getattr(importlib.import_module(f"testprotocols.{module}"), owner), member)
 
 
+def _record(name: str) -> object:
+    return getattr(importlib.import_module("testprotocols.models.sdwan_appliance"), name)
+
+
 def _rule(name: str, following: str) -> str:
     readme = _flat("docs/archetypes/README.md")
     section = readme[readme.index("## Driver-facing rules") :]
@@ -115,12 +119,26 @@ def test_p3_p4_rules() -> None:
         "A read-only operational list leaves out a row it cannot attribute and says so.",
         "so every rule is visible in exactly one place.",
         "the empty list is sent and removes it.",
+        "who created an object plays no part: an object the record describes is reported and"
+        " managed whoever wrote it.",
+        "An entry that belongs to another function of the same device list is not part of this"
+        " list and is left as held.",
+        "because reporting it would be false (a syslog destination no role selects",
     ):
         assert sentence in reach, sentence
     assert "meaning-changing" not in reach
     key = _rule("Matched by key", "Ambiguous object")
     assert "A write whose list leaves that key out is sent and removes both" in key
     assert "writing the list without that key first is the way out." in key
+    assert "save where the function's docstring says that the read raises over them" in key
+    undo = _rule("Undo", "Secrets")
+    assert "Settings outside the record play no part." in undo
+
+
+def test_p1_a_state_written_with_nothing_held() -> None:
+    state = _rule("Own state", "Kinds of state")
+    assert "an object the device does not hold is a `KeyError`" in state
+    assert "A write of a whole record is no such write: it creates the object" in state
 
 
 # --- P7: which error ---
@@ -253,6 +271,7 @@ def test_p3_two_held_entries_of_one_key(path: str) -> None:
         "nat_rules:NatRules:set_one_to_many_rules",
         "nat_rules:NatRules:set_port_forwarding_rules",
         "traffic_shaping:TrafficShaping:set_shaping_rules",
+        "switch_qos:SwitchQos:set_rules",
         "sdwan_policy_manager:SdwanPolicyManager:set_uplink_selection",
         "content_filtering:ContentFiltering:set_blocked_categories",
         "content_filtering:ContentFiltering:set_url_rules",
@@ -273,8 +292,27 @@ def test_p3_server_lists() -> None:
         "syslog_config:SyslogConfig:set_syslog_servers",
     ):
         doc = _doc(_member(path))
-        assert "Two held entries of one key make the read raise, naming them" in doc
+        assert (
+            "Two held entries of one key make the read raise, naming them, and the empty list is"
+            " sent." in doc
+        )
         assert "one learnt from DHCP" in doc and "one of another routing instance" in doc
+
+
+def test_p3_exclusions() -> None:
+    doc = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
+    assert "A write whose list leaves that match out is sent and removes both" in doc
+    assert "A rule of another function of the same device list is left as held." in doc
+    assert "names as left out by design" in doc
+    assert "is left alone" not in doc
+
+
+def test_p1_a_change_of_kind_is_sent() -> None:
+    doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
+    assert (
+        "A write that changes a held server into a relay, or a relay into a server, is sent too"
+        in doc
+    )
 
 
 # --- P4: the field and the reads ---
@@ -332,6 +370,7 @@ def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> No
         "sdwan_policy_manager:SdwanPolicyManager:get_uplink_selection",
         "switch_qos:SwitchQos:get_rules",
         "packet_filter:PacketFilter:list_rules",
+        "packet_filter:PacketFilter:get_rule",
         "nat_rules:NatRules:get_outbound_rules",
         "access_lists:AccessLists:get_acl",
     ],
@@ -348,6 +387,11 @@ def test_p4_the_other_reads() -> None:
     assert "only part of them is blocked, the read raises" in categories
     routes = _doc(_member("static_routes:StaticRoutes:list_static_routes"))
     assert "Any other setting the record has no field for is no obstacle" in routes
+    assert "holds a second tag, or a tag with a type qualifier" in routes
+    route = _doc(_record("StaticRoute"))
+    assert "``enabled=False``: an entry holding one is reported with its fields" in route
+    for name in ("UrlMatch", "WebAction"):
+        assert "makes the read raise, naming the pattern" in _doc(_record(name)), name
     outbound = _doc(_member("nat_rules:NatRules:set_outbound_rules"))
     assert "names the one function that reports the rules without the mark" in outbound
 
@@ -356,28 +400,62 @@ def test_p4_the_other_reads() -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
+    ("path", "sent"),
     [
-        "static_routes:StaticRoutes:add_static_route",
-        "bgp:Bgp:set_configured_bgp_router_id",
-        "ospf:Ospf:set_ospf_config",
-        "site_to_site_vpn:SiteToSiteVpn:set_vpn_config",
-        "routed_interfaces:RoutedInterfaces:set_interface",
-        "port_link:PortLink:set_port_enabled",
-        "operator_login:OperatorLogin:set_login_order",
-        "aaa_client:AaaClient:set_server_order",
-        "aaa_client:AaaClient:add_server",
-        "aaa_client:AaaClient:update_server",
-        "firewall_zones:FirewallZones:set_zone_defaults",
-        "nat_rules:NatRules:set_outbound_rules",
-        "nat_rules:NatRules:set_uplink_translation",
+        (
+            "static_routes:StaticRoutes:add_static_route",
+            "the write is sent: it changes the field for the sibling entries",
+        ),
+        (
+            "bgp:Bgp:set_configured_bgp_router_id",
+            "the write is sent whether or not the other protocol's process is held",
+        ),
+        (
+            "bgp:Bgp:set_bgp_config",
+            "the write is sent, ``get_vpn_config`` then reports the new flags too",
+        ),
+        (
+            "ospf:Ospf:set_ospf_config",
+            "the write is sent whether or not the other protocol's process is held",
+        ),
+        (
+            "site_to_site_vpn:SiteToSiteVpn:set_vpn_config",
+            "Both are sent: a flag change also changes what ``get_bgp_config`` reports",
+        ),
+        ("routed_interfaces:RoutedInterfaces:set_interface", "a write of ``enabled`` is sent"),
+        ("port_link:PortLink:set_port_enabled", "the write is sent, every read reports"),
+        ("switch_ports:SwitchPorts:set_port", "the write is sent, every read of the state"),
+        (
+            "operator_login:OperatorLogin:set_login_order",
+            "the write is sent and orders the login order's servers",
+        ),
+        (
+            "aaa_client:AaaClient:set_server_order",
+            "the write is sent whatever login order is held",
+        ),
+        ("aaa_client:AaaClient:add_server", "the entry is sent whatever that switch's state"),
+        ("aaa_client:AaaClient:update_server", "the entry is sent whatever that switch's state"),
+        (
+            "firewall_zones:FirewallZones:set_zone_defaults",
+            "*masquerade* is sent like any other field",
+        ),
+        ("nat_rules:NatRules:set_outbound_rules", "both members are sent"),
+        ("nat_rules:NatRules:set_uplink_translation", "both members are sent"),
     ],
 )
-def test_p5_a_shared_setting_is_sent_and_its_place_stated(path: str) -> None:
+def test_p5_a_shared_setting_is_sent_and_its_place_stated(path: str, sent: str) -> None:
     doc = _doc(_member(path))
+    assert sent in doc
     assert '"Shared-object scope"' in doc
     assert "docstring states" in doc
     assert "keeps one writer" not in doc and "one writer per device" not in doc
+
+
+@pytest.mark.parametrize("path", ["bgp:Bgp:set_bgp_config", "ospf:Ospf:set_ospf_config"])
+def test_p1_a_setting_shared_beyond_the_object_is_written(path: str) -> None:
+    doc = _doc(_member(path))
+    assert "shared beyond the managed object is written like any other field" in doc
+    assert "never written" not in doc
 
 
 def test_p5_the_refusals_that_stay() -> None:
@@ -400,6 +478,8 @@ def test_p6_set_acl() -> None:
         "the driver gives *binding* a list of its own, under a free name",
         "it writes the shared list, and its docstring states who else uses it",
         "This does not reach a list a ``ManagementBinding`` also uses",
+        "the way out is to write the list through the ``ManagementBinding``, with every rule the"
+        " list needs.",
         "naming ``ManagementBinding()`` with rules that select the service by protocol and port",
         "a write that keeps the rule keeps its time range",
         "Writing back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing",
@@ -420,20 +500,79 @@ def test_p6_an_open_binding_names_the_part_left_open() -> None:
 def test_p6_set_bound_list_none_empties_any_slot() -> None:
     doc = _doc(_member("access_lists:AccessLists:set_bound_list"))
     assert "``None`` also unbinds a slot that holds several lists" in doc
-    assert "Binding a name to such a slot is refused per value" in doc
+    assert "Binding a name to such a slot raises the no-acknowledgement error" in doc
 
 
 # --- P7: the error class ---
 
 
 def test_p7_members() -> None:
+    add = _doc(_member("static_routes:StaticRoutes:add_static_route"))
+    assert (
+        "A write of a key whose held entry ``list_static_routes`` raises over raises the same"
+        " no-acknowledgement error, and nothing is sent" in add
+    )
     remove = _doc(_member("static_routes:StaticRoutes:remove_static_route"))
+    assert "The name form too is sent where ``list_static_routes`` raises over the entry" in remove
     assert "raises the no-acknowledgement error naming the entry, never ``KeyError``" in remove
     patterns = _doc(_member("content_filtering:ContentFiltering:get_url_patterns"))
     assert "make the read raise the no-acknowledgement error, naming the entry" in patterns
     exclusions = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
-    assert "whose exit cannot be stated (``get_vpn_exclusions``), a non-empty list raises" in (
-        exclusions
+    assert (
+        "whose exit cannot be stated (``get_vpn_exclusions``), a non-empty list raises the"
+        " same no-acknowledgement error" in exclusions
     )
     probe = _doc(_member("reachability_probe:ReachabilityProbe:set_probe"))
     assert "raises the no-acknowledgement error the read raises over it" in probe
+
+
+@pytest.mark.parametrize(
+    ("path", "sentence"),
+    [
+        (
+            "content_filtering:ContentFiltering:get_url_patterns",
+            "would not be the order the device evaluates, the read raises the no-acknowledgement"
+            " error, naming the list",
+        ),
+        (
+            "content_filtering:ContentFiltering:get_url_patterns",
+            "holds two rules of one marked name, it raises the no-acknowledgement error",
+        ),
+        (
+            "content_filtering:ContentFiltering:set_url_patterns",
+            "a non-empty list raises the same no-acknowledgement error as the read, naming that"
+            " list",
+        ),
+        (
+            "content_filtering:ContentFiltering:set_url_patterns",
+            "holds two rules of one marked name, it raises the error the read raises",
+        ),
+        (
+            "content_filtering:ContentFiltering:read_url_rules",
+            "raises the no-acknowledgement error, naming the pattern, where one text is held with"
+            " two matches",
+        ),
+        (
+            "l3_firewall:L3Firewall:set_outbound_rules",
+            "holds two rules of one marked name, it raises the no-acknowledgement error",
+        ),
+        (
+            "l3_firewall:L3Firewall:get_outbound_rules",
+            "holds two rules of one marked name, it raises the no-acknowledgement error",
+        ),
+        (
+            "l7_firewall:L7Firewall:set_rules",
+            "holds two rules of one marked name, it raises the no-acknowledgement error",
+        ),
+        (
+            "l7_firewall:L7Firewall:get_rules",
+            "holds two rules of one marked name, it raises the no-acknowledgement error",
+        ),
+        (
+            "firewall_zones:FirewallZones:set_zone_firewall_enabled",
+            "Where more than one does, ``True`` raises the no-acknowledgement error",
+        ),
+    ],
+)
+def test_p7_what_the_device_holds_is_not_a_family_limit(path: str, sentence: str) -> None:
+    assert sentence in _doc(_member(path))

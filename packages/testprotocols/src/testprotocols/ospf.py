@@ -50,11 +50,11 @@ class Ospf(Protocol):
         state is on no cited page, ``set_ospf_config(None)`` is refused per value
         (``NotSupportedError``) and the read never returns ``None``; the family's driver states the
         gap, naming the page or device check that closes it. A setting the family's documentation
-        says is shared beyond the managed object is read and never written:
-        ``set_ospf_config(None)`` leaves it, a write whose value differs from the held one is
-        refused per value naming the effect, and a write whose value equals it is sent without it.
-        A write equal to the held state sends nothing, also where the family refuses its value per
-        value.
+        says is shared beyond the managed object is written like any other field, and the driver's
+        docstring states its reach (``docs/archetypes/README.md``, "Shared-object scope");
+        ``set_ospf_config(None)`` leaves it, and a write whose value equals the held one is sent
+        without it. A write equal to the held state sends nothing, also where the family refuses its
+        value per value.
 
         ``router_id`` is the configured router ID of the OSPF context (``OspfConfig``); a write of
         ``""`` where the context holds none writes none. On a family whose BGP and OSPF read one

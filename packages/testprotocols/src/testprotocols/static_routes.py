@@ -157,26 +157,28 @@ class StaticRoutes(Protocol):
         state still raises naming it: a discard or blackhole entry, a next hop learned from DHCP, a
         next hop in another routing instance. So does an entry of which a reported field would be
         false: one that holds a second ranking beside the distance, or one that follows a health
-        check the record cannot name, where ``probe`` ``None`` would say that it follows none. The
-        error names the entry and the setting (``docs/archetypes/README.md``, "Error text"). Any
-        other setting the record has no field for is no obstacle: the entry is reported with the
-        fields the record has, the driver's docstring states which settings it knows it does not
-        report, and a write that keeps the entry keeps them (``docs/archetypes/README.md``, "Read
-        and write reach"; ``GAPS.md``, 2026-12-15). A numeric route tag and the entry's own
-        administrative state are reported (``StaticRoute.tag``, ``enabled``). A driver that does not
-        yet state the tag raises over an entry that holds one, as does every driver over an entry
-        that takes its tag from a setting held above the route, the error naming that setting. Two
-        cases keep a raise for now: a family whose reference prints no default for the entry's state
-        raises over an entry that prints no state until the default is established; a family whose
-        configuration groups can hold static-route statements raises over the routes of a static
-        block where an applied group holds them, or where the driver cannot tell what an applied
-        group holds. On a family whose entry holds a preference per route and one per next hop, a
-        held per-route preference is such an entry (``StaticRoute.distance``), on a released switch
-        family as on the router family. The two raises named above do not extend to ``distance`` or
-        the interface next hop; no other released read newly raises for them, save in the one case
-        the next paragraph states. A route the device installs itself, with no configured entry
-        behind it (a route a DHCP client installs, say), is no static entry: it is not listed, and
-        no write of this capability touches it.
+        check the record cannot name, where ``probe`` ``None`` would say that it follows none. So
+        does an entry that holds a second tag, or a tag with a type qualifier, which ``tag`` cannot
+        state (``StaticRoute``). The error names the entry and the setting
+        (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no field for
+        is no obstacle: the entry is reported with the fields the record has, the driver's docstring
+        states which settings it knows it does not report, and a write that keeps the entry keeps
+        them (``docs/archetypes/README.md``, "Read and write reach"; ``GAPS.md``, 2026-12-15). A
+        numeric route tag and the entry's own administrative state are reported
+        (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over an
+        entry that holds one, as does every driver over an entry that takes its tag from a setting
+        held above the route, the error naming that setting. Two cases keep a raise for now: a
+        family whose reference prints no default for the entry's state raises over an entry that
+        prints no state until the default is established; a family whose configuration groups can
+        hold static-route statements raises over the routes of a static block where an applied group
+        holds them, or where the driver cannot tell what an applied group holds. On a family whose
+        entry holds a preference per route and one per next hop, a held per-route preference is such
+        an entry (``StaticRoute.distance``), on a released switch family as on the router family.
+        The two raises named above do not extend to ``distance`` or the interface next hop; no other
+        released read newly raises for them, save in the one case the next paragraph states. A route
+        the device installs itself, with no configured entry behind it (a route a DHCP client
+        installs, say), is no static entry: it is not listed, and no write of this capability
+        touches it.
 
         Where the family's cited pages do not show the distance or the interface next hop but the
         driver's parse carries it, the read reports it, with an ``unverified:`` mark on the driver's
