@@ -174,7 +174,7 @@ P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
    its own (`docs/proposals/README.md`, question 12, "Omission"). The 2026-12-11 decision on
    `RedundancyGroup` stands: its three fields have no on value to default to. *Consumer action*:
    build a write from the read (`dataclasses.replace`), or state the field. The departure is
-   the maintainer's, recorded in the proposal's "Open points for the maintainer", point 1.
+   the maintainer's, accepted with P1 on 2026-12-22 (the proposal's "Outcome").
 2. **`admin_enabled: bool | None` as an instance of "cannot tell"; the ACS client switch as a
    request and a result.** `None` on these fields means the driver cannot say whether the
    object's own setting is on: the family publishes no state for it, or its form is not yet

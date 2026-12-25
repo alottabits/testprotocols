@@ -426,7 +426,8 @@ def test_p4_sentences() -> None:
         "``None`` removes the overlay participation (``get_vpn_config``, the current form): the"
         " role, the hub entries, and what a write of this member put inside the participation."
         " A removed entry goes whole, the settings no read reports included; a setting outside"
-        " those entries stays as held. A family on which a device always holds a role refuses it"
+        " those entries stays as held. Writing back ``None`` where none is held sends nothing."
+        " A family on which a device always holds a role refuses it"
         " per value." in write
     )
     assert "neither this capability's read nor another member's read reports" not in write

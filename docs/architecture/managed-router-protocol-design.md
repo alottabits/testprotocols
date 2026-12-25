@@ -5484,8 +5484,8 @@ after the table).
 | M113 | contract change (unreleased) | `testprotocols:AccessLists.get_bound_list`, `set_bound_list`, the caller names the slot (binding, direction, address family); `set_acl` with an empty list refused per value while the slot holds a list without the driver's mark; the open-binding sentence | extend | core (6 of 8 router families; 3 of 3 trigger families; on the 2 rule-block families each member is a documented per-method unsupported case, `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P13 |
 | M114 | new field | `testprotocols.models:StaticRoute.tag` (`int \| None = None`), the numeric route tag, `1` to `4294967295`, `None` the entry carries none; not part of the key | defaulted field | core (6 of 8 router families; 3 of 3 trigger families) | no | accepted with conditions (C1, C3), 2026-12-17; proposal 2026-12-17 P1 |
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
-| M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | proposal 2026-12-18 P16 (own-state proposal, PR #132) |
-| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | core (6 of 8 router families; 14 of the 18 families that implement `NtpConfig`); on the 2 router trigger families whose cited pages neither show the switch nor establish its absence, a documented per-method unsupported case (`GAPS.md` 2026-12-20) | yes (driver authors) | proposal 2026-12-18 P15 (own-state proposal, PR #132) |
+| M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
+| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | documented per-method unsupported case (6 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5581,9 +5581,10 @@ prerequisite refusals that rows M53, M98, M101, M102, M107, M111 and M112 record
 refusal is a rejection error; those rows say so in their Outcome column. Two members new in this
 cycle get rows: M116, `PortLink.set_port_enabled`, which all 8 router families implement (6
 page-cited, 2 driver-cited), core; and M117, the NTP client's switch pair
-`NtpConfig.get_ntp_enabled` and `set_ntp_enabled`, implemented on 6 of the 8 and, on the 2 router
-trigger families whose cited pages neither show the switch nor establish its absence, a documented
-per-method unsupported case (`GAPS.md`, 2026-12-20; a device check settles it). The `INIT`
+`NtpConfig.get_ntp_enabled` and `set_ntp_enabled`, implemented on 6 of the 8 and on 1 of
+the 3 trigger families, below the core threshold: a documented per-method unsupported case on the
+2 trigger families whose cited pages neither show the switch nor establish its absence (`GAPS.md`,
+2026-12-20; a device check settles it). The `INIT`
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
 `NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
@@ -5602,10 +5603,10 @@ or a trigger other than "now", which the field cannot state, makes `get_probe` a
 raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
 time or the trigger; the schedule settings are a proposal of their own before this release,
 after which such a probe is reported and the raise goes. A delay after the probe or the device
-starts is not a start time and is not reported; a delay held as the start itself is one. An
-access list's closing element that is on is returned where the lists the binding holds have no
+starts is not a start time and is not reported; a delay held as the start itself is one
+(the proposal's Design delta of 2026-12-25, (c)). An access list's closing element that is on is returned where the lists the binding holds have no
 other rule, so that a binding that denies everything does not read as one without a filter
-(P10; the proposal strips it there too). Counts rest on the reference corpus;
+(the same delta, (d), in place of P10's strip). Counts rest on the reference corpus;
 the proposal's device checks stay open, each with the behaviour it states until it is made.
 
 ## Review record

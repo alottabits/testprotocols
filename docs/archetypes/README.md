@@ -515,6 +515,8 @@ Design delta (2026-12-03) (e) measured.
   record does not report binds only the removals P2 to P14 of
   `docs/proposals/2026-12-11-reversible-writes.md` add or change, as P1 of that
   proposal states (the maintainer's decision of 2026-12-11).
+  `SiteToSiteVpn.set_vpn_config(None)` is outside it: a removed entry goes whole
+  (`docs/proposals/2026-12-18-own-state-per-object.md`, Design delta of 2026-12-25, (a)).
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does

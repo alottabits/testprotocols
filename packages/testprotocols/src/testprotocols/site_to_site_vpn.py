@@ -88,9 +88,10 @@ class SiteToSiteVpn(Protocol):
         setting, which ``RoutedInterfaces.set_interface`` does not write. ``None`` removes the
         overlay participation (``get_vpn_config``, the current form): the role, the hub entries,
         and what a write of this member put inside the participation. A removed entry goes whole,
-        the settings no read reports included; a setting outside those entries stays as held. A
-        family on which a device always holds a role refuses it per value. The sentence that removes
-        an absent reported object holds for ``hubs``; the subnets follow the paragraphs below.
+        the settings no read reports included; a setting outside those entries stays as held.
+        Writing back ``None`` where none is held sends nothing. A family on which a device always
+        holds a role refuses it per value. The sentence that removes an absent reported object
+        holds for ``hubs``; the subnets follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
         whether it is advertised. The read reports every such subnet, advertised or not. The

@@ -1591,7 +1591,8 @@ their tags and PR history.
   migration); `set_vpn_config`, implement `None`, or `raise NotSupportedError("no overlay
   participation")`. `None` removes the overlay participation: the role, the hub entries, and
   what a write of this member put inside the participation, a removed entry whole, the settings
-  no read reports included. A released driver keeps working through the legacy form.
+  no read reports included (the proposal's Design delta of 2026-12-25, (a)). Writing back `None`
+  where none is held sends nothing. A released driver keeps working through the legacy form.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
 - **enum member** `testprotocols.models:ProbeVerdict.PENDING` — renamed `ProbeVerdict.NO_RESULT`
   (value `"no_result"`): the device reports no current result for the probe, whether it has not
@@ -4289,9 +4290,9 @@ their tags and PR history.
 #### Changed
 
 - **operation** `testoperations.segmentation:find_matching_deny` — a rule whose `enabled` is
-  `False` is not a match: it is held and matches nothing. The signature and the result on every
-  family stay as they are, as the rules it now skips were left out of the read before.
-  Migration: none.
+  `False` is not a match: it is held and matches nothing. The signature stays. The result stays
+  where the read left such a rule out before; on a family whose read reported it as in use, the
+  rule is no longer a match (see the *Consumer action* entry on released reads). Migration: none.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11; PR #132.
 - **operation** `testoperations.device_management:wait_for_reboot_completion` — its parameter
   accepts any `testprotocols.device_health:DeviceHealth`, so a host's `DeviceManagement` and a
@@ -4371,15 +4372,12 @@ their tags and PR history.
 - **operation** `testoperations.segmentation:SpokeCandidate` — `dataclasses.replace(c, model=...)`
   raises `ValueError` during the period. Migration: replace through `mx_model` until the removal.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
-- **operation** `testoperations.homing:_set_advertise` — reads `get_vpn_config(form="current")`
-  and the legacy form where a driver refuses it; reads `None` (no overlay participation) as "no
+- **operation** `testoperations.homing:set_subnet_advertised` — reads
+  `get_vpn_config(form="current")` and the legacy form where a driver refuses it; reads `None` (no overlay participation) as "no
   local subnet": a withdrawal writes nothing, an advertisement is refused (`NotSupportedError`,
   naming the absent participation); rebuilds the record with `dataclasses.replace`, so
-  `enabled` and the hubs' `default_route_enabled` pass through. Not breaking.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
-- **operation** `testoperations.homing:set_subnet_advertised` — as `_set_advertise`: the
-  current form with the legacy fallback, `None` read as "no local subnet", the record rebuilt
-  with `dataclasses.replace` (a converged state still performs no write). Not breaking.
+  `enabled` and the hubs' `default_route_enabled` pass through (a converged state still performs
+  no write). Not breaking.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
 - **operation** `testoperations.homing:verify_home` — reads `get_vpn_config(form="current")`
   and the legacy form where a driver refuses it; a device with no overlay participation

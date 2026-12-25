@@ -5107,6 +5107,76 @@ no condition. Every item is accepted; each row names what binds the `feat!:` PR.
 | P17 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
 | P18 | accepted | 2026-12-22 | every reference driver its capability reaches implemented before merge (Release and migration, *Reference drivers*); the device checks the item and "Device checks" state for it; the third review's notes N1–N4, folded in this revision |
 
+## Design delta (2026-12-25)
+
+The maintainer's decisions of 2026-12-23 and 2026-12-24, taken while the reference drivers were
+built, and carried by the `feat!:` PR of this proposal (PR #132). No signature, model or
+placement changes. The text of the items above stands as the record of what was accepted and is
+not edited; where it differs from a section below, the section holds.
+
+| Item | Decision | Date |
+| --- | --- | --- |
+| P4, `set_vpn_config(None)` | reach changed, section (a) | 2026-12-23 |
+| P4, `VpnRole.DISABLED` in a write | sentence corrected, section (b) | 2026-12-23 |
+| P9, a start delay | reading narrowed, section (c) | 2026-12-23 |
+| P10, the closing element | read changed, section (d) | 2026-12-24 |
+
+### (a) `set_vpn_config(None)` takes its entries whole (P4)
+
+**What was accepted.** The removal "is refused per value while the participation holds settings
+that neither this capability's read nor another member's read reports, naming them" (P4, *No
+participation*; condition C4 of the first review).
+
+**What holds.** `None` removes the role, the hub entries, and what a write of this member put
+inside the participation. A removed entry goes whole, the settings no read reports included; a
+setting outside those entries stays as held. The refusal on a family whose device always holds a
+role stays. Writing back `None` where none is held sends nothing, as accepted.
+
+**Why.** The caller asks for the participation to go. A setting inside an entry has no meaning
+once the entry is gone, and the refusal left a caller no member to clear it with, so a
+participation holding one such setting could not be removed at all.
+
+**Against "Undo".** Writing back the configuration read before the removal restores the role, the
+hubs and the subnets' flags, not a removed entry's unreported settings. That loss is accepted for
+this member and lies inside the member's own object. "Removing a reported object removes it whole,
+its neutral parameters included" ("Read and write reach") already says so for an entry left out
+of a list. The refusal of a removal over unreported settings binds the removals P2 to P14 of
+`docs/proposals/2026-12-11-reversible-writes.md` add or change ("No side effects"); this member
+is none of them, and the rule now names it as outside.
+
+### (b) `VpnRole.DISABLED` in a write is not said to act as `None` (P4)
+
+P4 says that on a family without the overlay's switch `DISABLED` "removes the participation, as
+`None` does". The words "as `None` does" are dropped. `DISABLED` keeps the 0.13.0 request of the
+family, which need not be the request `None` sends.
+
+### (c) A delay after the probe or the device starts is not a start time (P9)
+
+The third round makes `get_probe` and `list_probes` raise for a probe whose schedule holds a start
+time or a trigger other than "now". A delay counted from the moment the probe is added or
+switched on, or from the start of the device, is neither: the probe is held to run from now on.
+Such a probe is reported, its delay is not, and a write keeps the delay as held. A delay the
+schedule holds as its start, in place of "now", is a start time, and the raise stands. The delay
+is one more schedule setting no read reports; `packages/testprotocols/GAPS.md` (2026-12-22) lists
+it for the schedule-settings proposal.
+
+### (d) The closing element is returned where it is the only rule (P10)
+
+P10 strips the driver's closing element from the read while it is on. It is now returned where the
+lists the binding holds have no other rule. A binding that denies everything read as `[]`, the
+reading of a binding with no filter, and writing that read back removed the filter ("Undo",
+"Values carry their meaning").
+
+### (e) The counts of the P1 sweep
+
+Tracing every reference family gives other counts for two rows of the sweep's table. All are
+corrected in the drivers.
+
+| What the write did | Counted in P1 | Found |
+| --- | --- | --- |
+| A write of `enabled=False` is ignored and acknowledged | 1 | 5 |
+| A rewrite of a rule list creates a switched-off rule as in use | 3 | 9 (4 switch, 4 router, 1 appliance) |
+
 ---
 
 <!-- reviewer: reviewing-change-proposals sha: f9ccc1408581756c04ab7db806cc0a35fab0e42e kind: proposal -->
