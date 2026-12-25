@@ -241,7 +241,7 @@ driver does. A driver is a claim, not evidence.
   *Arista.* The defaults are cited from the driver only; the vendor's manual has not been read for them.
   By the rule of item 4 and of the port, an entry that prints no transport, or no port, makes the read
   raise until the manual or a device shows the default. The VRF command is cited from the driver only as
-  well, so a *vrf* is refused per value until then.
+  well: a held entry is read with its *vrf*, and a write of one is refused per value until then.
 
   *Host substrate.* The Linux host implementation read for this proposal forwards with rsyslog and writes
   UDP in the main table only, so it refuses every other value. Its read also accepts a TCP line, which it
@@ -672,8 +672,8 @@ condition its row binds to the `feat:` PR.
 
 | Item | Decision | Date | Binds the `feat:` PR |
 | --- | --- | --- | --- |
-| P1 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the five checks marked "Before the merge"; the latest review's notes N1 (the check of the default TLS port on three families is now one of the five) and N2 (a *vrf* is refused on the two switch families until a page or a device shows its form), folded in this revision |
-| P2 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the check marked "Before the merge" that names P2; the latest review's note N3, folded in this revision |
+| P1 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the five checks marked "Before the merge"; the b5fe686 review's notes N1 (the check of the default TLS port on three families is now one of the five) and N2 (a *vrf* is refused on the two switch families until a page or a device shows its form), folded in this revision |
+| P2 | accepted with conditions | 2026-12-25 | every reference driver it reaches implemented before merge, in the shape C1 names (Release and migration, *Reference drivers*); the check marked "Before the merge" that names P2; the b5fe686 review's note N3, folded in this revision |
 | P3 | accepted with conditions | 2026-12-25 | the 7 families that hold the switch implemented and the others with the `NotSupportedError` stubs before merge, in the shape C1 names |
 
 The open points for the maintainer are accepted as recommended.
@@ -1022,3 +1022,158 @@ No finding.
 - **N2 (P1):** The Arista rows are unclear on whether a *vrf* is written. *Corpus impact* says a *vrf* is written by page on 5 of 11 switches and refused elsewhere (`:300-301`), which leaves the two Arista families refusing. The device check at `:613` says the VRF command is used "as the driver cites them" until the check. The "Written" cell (`:207`) names no VRF. Say which applies, so the `feat:` code review has one reading.
 - **N3 (P2):** In the P2 table, the VRP cell "the SSL policy, required for TCP" (`:366`) reads as if plain TCP needed the policy. "Required for TLS (its TCP form with an SSL policy)" would match the P1 row at `:200`.
 - **N4:** The header still says Round 2, and the contributor's section calls the last push a status refresh. The runner sent this as a full review. It raises no new design finding, so the push is consistent with a refresh. Whether it counts as a round is the maintainer's call (CONTRIBUTING.md, "A PR's life", step 4).
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on b5fe686; not a round.
+
+The delta changes one file, `docs/proposals/2026-12-25-syslog-transport.md`. It does five things:
+- folds in notes N1 to N3 of the b5fe686 review;
+- appends that review;
+- marks the open points accepted;
+- adds an **Outcome**;
+- sets the Status to `accepted`.
+
+It adds no member, field, signature or placement. The two behaviour changes narrow what a driver does until a check is made: a *vrf* on two switch families is refused per value, and one existing device check now comes before the `feat:` PR merges. No item escalates. The one new condition (C2) concerns the wording of the Outcome and the Status that this delta adds, not the design.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Delta checked: the Arista *vrf* is now refused per value until a page or a device shows the form (`:243-244`, `:617-618`). The Junos TLS-port check is now a before-the-merge check, so five checks come before the merge (`:520`, `:607-608`). Companion condition still deferred (C1); the Outcome word goes past the review decision (C2) |
+| P2 | accept with conditions | yes | Delta checked: the VRP cell now reads "required for TLS" (`:367`), matching the P1 row at `:200`. C1 deferred; C2 as P1 |
+| P3 | accept with conditions | yes | The design is unchanged and carried from b5fe686. Only the Outcome row is new (`:677`). C1 deferred; C2 as P1 |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | It binds the `feat:` PR, and the document says so. "Release and migration", *Reference drivers*, commits the 28 drivers to P1 and P2 and the 7 to P3, with five before-the-merge checks (`pr-head/docs/proposals/2026-12-25-syslog-transport.md:518-522`). The five rows are marked at `:608`, `:609`, `:612`, `:616` and `:619`. The Outcome binds each item to "the shape the latest review's C1 names" (`:675-677`) |
+
+### 0. Neutrality
+The changed lines name a vendor only in the P1 Neutrality evidence (*Arista*, `:241-244`) and in the appended review response. The new Device checks rows (`:607-608`, `:617-618`), the open-points line (`:569`) and the Outcome (`:667-679`) name no family. **Met.**
+
+### 1. Recorded decisions
+The delta reopens nothing. "Decisions reopened" (`:524-530`) is unchanged. Carried from b5fe686.
+
+### 2. Vendor and tool neutrality
+The counts did not change.
+- *Corpus impact* already counted a writable *vrf* on 5 of 11 switches, with the two Arista families refusing (`:301-302`). The P1 text (`:243-244`) and the Device checks row (`:618`) now say the same.
+- There are five before-the-merge rows, and "Five checks" at `:520` matches them.
+- The router family that documents a default port for UDP only stays an ordinary check (`:607`), in line with open point 1 (`:571-578`).
+
+### 3–6. Placement, home, overlaps
+The delta does not touch these. Carried from b5fe686: rung 3 for P1 and P2, rung 5 `extend` for P3, `testprotocols`, no overlap.
+
+### 7. One consumer, and why now
+The substitute (neutrality evidence across the four ratified lists) is unchanged. The corpus counts for P1 and P2 are unchanged: the Arista *vrf* was already counted as a refusal. The new fifth before-the-merge check makes the companion condition stricter, not looser. C1 is repeated below with the new count.
+
+### 8. Every write verifiable
+- **`set_syslog_servers`.** On the two Arista families it now refuses a *vrf* per value. A refusal raises and sends nothing, so it needs no new paired read.
+- **`set_syslog_enabled`.** Not touched.
+
+No finding.
+
+### 9. Precise types
+The delta adds no type. **No finding.**
+
+### 10. Proportionality
+There is no typing or contract change in the delta. **yes** for all three items, carried.
+
+### 11. Method grain
+The delta adds no member and changes no member's transition. No finding.
+
+### 12. Unambiguous members
+- **(d) Key** and **(e) Forms.** No change.
+- **(f) Omission** and **(g) Partial reads.** The new Arista row speaks of the write only (`:618`). See N1.
+
+No other finding on the changed lines.
+
+### Conditions
+- **C1 [was C1] (P1, P2, P3):** This is the companion condition. It binds the `feat:` PR and stays deferred until then.
+  - Every reference driver of the 28 implementing families implements P1 and P2 before the `feat:` PR merges. So do the 7 that hold syslog's own switch for P3, while the rest add the `NotSupportedError` stubs.
+  - The **five** checks marked "Before the merge" (`:608`, `:609`, `:612`, `:616`, `:619`) are made, by a document or on a device.
+  - The implementations keep the plugin driver shape and acknowledge every call: they check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write.
+- **C2 (P1, P2, P3):** The Outcome records each item as `accepted` (`:675-677`), and the header Status is `accepted` (`:8`). The b5fe686 review decided `accept with conditions` for every item, with C1 binding the `feat:` PR. The Outcome's own first sentence says so (`:669-670`).
+  - `docs/proposals/README.md` keeps `accepted with conditions` as its own Status (`:40`). The merged `2026-12-17-static-route-base-fields.md` uses it for the same kind of reference-driver condition.
+  - As written, the header and the decision column upgrade the items past their review decision. A reader of either would take it that nothing binds the `feat:` PR.
+  - Fix: write `accepted with conditions` in the Status and in the three Decision cells. The *Binds the `feat:` PR* column can stay as it is.
+
+### Notes
+- **N1 (P1):** The new Arista row (`:618`) and the sentence at `:243-244` say what the driver does with a *vrf* on a write. They do not say what the read does with an entry the device holds under its separate VRF command. That entry could be reported with *vrf* (from the driver's citation), or it could make the read raise. Open point 4 (`:587-589`) rules out leaving it out. Also say that a list write which would have to keep or remove such an entry is refused per value: the write cannot express it, and leaving it out of the request has no meaning of its own (question 12, *Omission*). One sentence in the row gives the `feat:` code review a single reading.
+- **N2 (P1, P2, P3):** The Outcome cites "the latest review's C1" (`:675-677`). Every review response in the document is dated 2026-12-25, and this refresh appends another. This review keeps the condition as C1, so the reference still holds. Naming the review by its commit (b5fe686, or this one) would make the reference stable.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 9a0b4ae; not a round.
+
+The delta changes one file, `docs/proposals/2026-12-25-syslog-transport.md`, in 14 lines. It does three things:
+- it sets the header Status and the three Outcome decisions to `accepted with conditions` (prior C2);
+- it names the review that C1 comes from by its commit, b5fe686 (`:670`);
+- it rewrites the Arista VRF row of the Device checks (`:618`) to cover the read as well as the write.
+
+It adds no member, field, signature or placement, and it reopens no decision. No item escalates. The one new condition (C2) asks for the fold-back's own record: appending the 9a0b4ae review, as the README requires. It raises nothing about the design, so this push still counts as a refresh.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C2 met: the Status is `:8` and the Outcome row is `:675`. The new Arista row (`:618`) gives the read and the write one reading each and adds no design. C1 deferred; the 9a0b4ae review is not appended (C2) |
+| P2 | accept with conditions | yes | Prior C2 met (`:676`); the item text is unchanged and carried from 9a0b4ae. C1 deferred; C2 as P1 |
+| P3 | accept with conditions | yes | Prior C2 met (`:677`); the design is unchanged and carried from 9a0b4ae. C1 deferred; C2 as P1 |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | It binds the `feat:` PR, and the document says so. *Reference drivers* commits the 28 families to P1 and P2 and the 7 to P3, with five checks before the merge (`pr-head/docs/proposals/2026-12-25-syslog-transport.md:518-522`). Those five are the rows at `:608`, `:609`, `:612`, `:616` and `:619`. The Outcome now ties each item to "C1 of the review of b5fe686" (`:669-671`, `:675-677`) |
+| C2 | met | The header Status reads `accepted with conditions` (`:8`), and so do the three Decision cells (`:675-677`). The Outcome's first sentence agrees with them (`:670-671`). This is a Status in `public-main/docs/proposals/README.md:40` |
+
+### 0. Neutrality
+The changed lines name no vendor, organisation, site, address or person. The new row (`:618`) says "those two families", and the Outcome names the review by its commit. **Met.**
+
+### 1. Recorded decisions
+The delta reopens nothing, and "Decisions reopened" (`:524-530`) is unchanged. Carried from 9a0b4ae.
+
+### 2. Vendor and tool neutrality
+The counts are unchanged.
+- *Corpus impact* still counts a writable *vrf* on 5 of 11 switches (`:301-302`), so the two Arista families refuse a write. The new row agrees: a write that would add, change or remove an entry there is refused (`:618`).
+- On the read, the row reports a held entry with its *vrf* from the command the driver cites. That matches the transport row just above it ("as the driver cites it", `:617`) and open point 4 (`:587-588`), which reads and writes these entries rather than leaving them out.
+
+### 3–6. Placement, home, overlaps
+The delta does not touch these. Carried from 9a0b4ae: rung 3 for P1 and P2, rung 5 `extend` for P3, home `testprotocols`, no overlap.
+
+### 7. One consumer, and why now
+The substitute (neutrality evidence across the four ratified lists) is unchanged, as are the corpus counts. C1 is repeated below as it stands.
+
+### 8. Every write verifiable
+- **`set_syslog_servers`.** On the two Arista families, a write that adds, changes or removes an entry held under the separate VRF command is refused per value and names the entry (`:618`). A refusal sends nothing, so it needs no paired read. The entry stays visible through `get_syslog_servers` with its *vrf*.
+- **`set_syslog_enabled`.** Not touched.
+
+No finding.
+
+### 9. Precise types
+The delta adds no type. **No finding.**
+
+### 10. Proportionality
+The delta makes no typing or contract change. **yes** for all three items, carried.
+
+### 11. Method grain
+The delta adds no member and changes no member's transition. **No finding.**
+
+### 12. Unambiguous members
+Checked on the new row (`:618`):
+- **(f) Omission.** A list write that leaves out a held Arista VRF entry would remove it, so it is refused per value. An entry listed unchanged needs no VRF command and is kept. A missing entry has no meaning of its own. No finding.
+- **(g) Partial reads.** A held entry is now reported with its *vrf* instead of being left out, so the list does not look complete when it is not. No finding.
+- **(d) Key** and **(e) Forms.** No change.
+
+### Conditions
+- **C1 [was C1] (P1, P2, P3):** This is the companion condition. It binds the `feat:` PR and stays deferred until then.
+  - Every reference driver of the 28 implementing families implements P1 and P2 before the `feat:` PR merges. So do the 7 that hold syslog's own switch for P3, and the rest add the `NotSupportedError` stubs.
+  - The five checks marked "Before the merge" (`:608`, `:609`, `:612`, `:616`, `:619`) are made, by a document or on a device.
+  - The implementations keep the plugin driver shape and acknowledge every call. They check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write.
+- **C2 (P1, P2, P3):** The review of 9a0b4ae is not in the document. The last appended response is the b5fe686 review (`:890-1024`). The README requires each review block to be appended verbatim, after a `---` rule, in the next push, because "The document, not the PR conversation, is the record" (`public-main/docs/proposals/README.md:479-482`).
+  - The 9a0b4ae review raised C2, which changed the header Status (`:8`) and the Outcome decisions (`:675-677`). Without it, the document does not show why its Status changed.
+  - Fix: append the 9a0b4ae review block verbatim after a `---` rule, then this one, in the next push. No other text needs to change.
+
+### Notes
+- **N1 (P1, P2):** The Outcome's P1 and P2 cells still cite "the latest review's notes N1 … N2" and "N3" (`:675-676`). Those are the notes of b5fe686. Once the 9a0b4ae review is appended, it becomes the latest review, and its N1 and N2 say different things. The parentheses keep the meaning clear, but "the b5fe686 review's notes" would match how `:670` already names C1.
+- **N2 (P1):** The P1 sentence on Arista (`:243-244`) still speaks only of refusing a *vrf*. One clause, "a held entry is read with its *vrf*", would match it to the Device checks row (`:618`).
