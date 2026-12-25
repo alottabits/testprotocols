@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `router-and-switch-records` — maintainer-originated: a test reads ports, pools, routes, login and flow export on a router or switch and is never told something untrue, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -579,6 +579,10 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   > discard route (a setting of the null interface, say), a value other than the one in effect is written there,
   > and every other discard route reads the new value too; the driver states that reach in a ``lossy:`` line
   > ("Shared-object scope"). A value equal to the one in effect leaves the setting alone.
+  >
+  > Writing that setting is one of the steps the failure outcome covers. After a rejection the setting and the
+  > entry are as found where the family commits atomically; otherwise the steps applied before the rejection stay,
+  > the setting included where it was written first.
 
   *Added to `remove_static_route`, key form:*
 
@@ -605,14 +609,18 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | The null interface's own name in `interface` | refused, naming `discard` |
   | A removal with both `None` and no discard route held | `KeyError` |
 
-  **Why `UNSTATED` in a request.** The record is read and written, so what a read gives must be a value a write
-  takes. `UNSTATED` has one meaning in both: the record makes no statement. It is not "leave as held" by omission,
-  since the caller passes it, and `None` keeps its own single meaning.
+  **Why `UNSTATED` in a request.** The rule on the cannot-tell member says "An enum a caller passes has no
+  cannot-tell member" (`docs/architecture/precise-types-design.md`). This item asks for an exception to it (open
+  point 7). The reason is the one recorded for `SecretForm`: one record is read and written, and a read must be
+  able to be written back unchanged. The difference: `SecretForm.UNREADABLE` is rejected on a write, while
+  `UNSTATED` is taken and means that the driver touches no setting that decides the notice. A family takes it only
+  where its read can give nothing else. The `feat:` PR records the exception in that section, beside `SecretForm`.
 
   *Alternatives.* A flag that does not speak of the notice was rejected: the read would hide what the device does,
   and a removed route could come back as the other kind. A `bool | None` was rejected: `None` would mean both "no
   discard route" and "cannot tell". A refusal of `UNSTATED` was rejected: on the families that read it, no discard
-  route could be put back.
+  route could be put back. Two enums, one for requests with an `AS_HELD` and one for results, were rejected: one
+  record serves the read and the write, so every test would have to translate a route before putting it back.
 - **Mechanism**: `defaulted field`
   Two fields. No existing value is free: both `None` is an error today.
 - **Placement**: promote to `testprotocols`.
@@ -623,7 +631,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   | Family | Form of the route | What decides the notice | Reads and takes |
   | --- | --- | --- | --- |
-  | Cisco IOS XE (router, Catalyst) | `ip route … Null0` | the null interface, one for the device: "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message Protocol (ICMP) unreachable message"; `no ip unreachables` stops it | IPv4: `SENT`, `SILENT`; a change reaches every null route. IPv6: `UNSTATED`, until the check below |
+  | Cisco IOS XE (router, Catalyst) | `ip route … Null0` | the null interface, one for the device (IP Routing Configuration Guide, Cisco IOS XE 17.x, "Configuring Virtual Interfaces", section "Null Interfaces"): "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message Protocol (ICMP) unreachable message"; `no ip unreachables` stops it | IPv4: `SENT`, `SILENT`; a change reaches every null route. IPv6: `UNSTATED`, until the check below |
   | Juniper Junos (router, EX) | `discard` or `reject`, one per route | the statement: `discard` "do not send ICMP (or ICMPv6) unreachable messages", `reject` "send ICMP (or ICMPv6) unreachable messages" | `SENT`, `SILENT`, per route |
   | Nokia SR OS | a `blackhole` entry | its own `generate-icmp`: "Send ICMP unreachable messages when received packets match a static route with black-hole next-hop", default false | `SENT`, `SILENT`, per route |
   | Aruba AOS-CX | next hop `type` `nullroute` or `reject` | the type: `reject` "discarded and corresponding ICMP unreachable messages sent to the sender", `nullroute` "silently discarded" | `SENT`, `SILENT`, per route |
@@ -1253,7 +1261,8 @@ deprecation row that names `gateway` is reworded (P6); it is itself unreleased.
 **Reference drivers.** Every reference driver of the two switch archetypes implements `get_port_rules`, or refuses
 it whole with a `source:` line where the family has no such read, before the `feat:` PR merges. The refusal in
 `set_rules` is decided before anything is sent. A write that is sent follows the rules for every write: the driver
-checks the device's immediate response, raises on a rejection, and reads no state back.
+checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and
+reads no state back.
 
 **For tests written against 0.13.0.** The changelog lists the rows for P1, P3, P4 and P14 under *Changed*, and the
 new values and fields also under *Added*:
@@ -1320,6 +1329,7 @@ updated in the same `feat:` change.
 | An empty *interfaces* is a caller error | the record and the write on `main` | devices hold the state, so the read needs a value a write takes (P13) |
 | One pool gateway | the record on `main` | six families document several (P6) |
 | A read leaves no object out | driver rules, P4 | kept, with one stated exception: the key cannot name an IPv6 group (P14) |
+| "An enum a caller passes has no cannot-tell member" | `docs/architecture/precise-types-design.md`, "The cannot-tell member", rule 2 | kept, with one more exception beside `SecretForm`: `DiscardNotice.UNSTATED`, so that a route read can be written back unchanged. Unlike `SecretForm.UNREADABLE` it is taken on a write. The maintainer decided on 2026-12-25 that a second field says yes, no or not known; the exception is this proposal's (P8, open point 7) |
 | `AaaProtocol` is a `StrEnum` | `docs/architecture/managed-router-protocol-design.md` | it now stands beside server names in one list (P9) |
 
 ## Reviewer questions
@@ -1371,7 +1381,10 @@ Each has a recommendation, which the text above follows.
    error for 0.14.0, and the read raises as today. Allowing it later breaks nobody.
 6. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
    *Recommendation:* remove and add the server, or write the same secret twice. No marker value.
-7. **`UNSTATED` on a family whose read always knows** (P8). Refuse it, or write the family's default kind?
+7. **`UNSTATED` in a request** (P8). It needs an exception to the rule that an enum a caller passes has no
+   cannot-tell member. *Recommendation:* make the exception, for this enum only. The alternative is a request enum
+   and a result enum, with a translation between them.
+8. **`UNSTATED` on a family whose read always knows** (P8). Refuse it, or write the family's default kind?
    *Recommendation:* refuse. The route would read back as another value than written, and the caller can name one.
 
 ## Settled with the maintainer (2026-12-25)
@@ -1382,32 +1395,6 @@ Each has a recommendation, which the text above follows.
 2. A discard route says in a second field whether the device tells the sender: yes, no, or not known. This was
    chosen over a flag that leaves the point open: a read hides nothing, and a removed route can be put back as it
    was (P8).
-
-## Round 2 — response to conditions
-
-| Condition | Resolution | Where |
-| --- | --- | --- |
-| C1 (P1) | Applied: the write keeps the order held; for none, the driver states what it writes, with its source. | P1, `set_access_policy` |
-| C2 (P1) | Applied with the sentence given. | P1, `set_access_policy` |
-| C3 (P1, P2, P4) | Applied: both design documents are named, and the two families have rows. They publish no interface for these settings, so their members are refused whole. The count of P4 is stated per list. | Neutrality evidence of P1, P2, P4; question 7 |
-| C4 (P4) | Applied. No member reads rules bound to a VLAN or a routed interface, so `GAPS.md` gets an entry. | P4; open point 4 |
-| C5 (P4) | Applied: the read returns `PortQosRule`, the rule and `managed`. | P4; Release and migration |
-| C6 (P4) | Applied. | Release and migration, *Reference drivers* |
-| C7 (P8) | Resolved by a second field, as the maintainer decided. `discard` means on every family that the device drops the traffic; `discard_notice` says whether the sender is told: `SENT`, `SILENT` or `UNSTATED`. No family reads as silent before that is established, and an ordinary null route does not make the whole list raise. The default the review could not confirm is documented: the null interface answers. | P8; "Settled with the maintainer", 2; open point 7 |
-| C8 (P10) | Not applied: it contradicts the driver rules, P1, item 5. "A setting several objects share is written, never refused for its reach." and "Where two functions share a *value*, the write is sent, both reads report the new value, and the driver states the shared place. It is no longer refused." One server list for two scopes is such a value: the other scope's read reports the new list, and no object is displaced. | P10, unchanged |
-| C9 (P15) | Applied: the key is (*interface*, *area*), the area compared by value. | P15 |
-
-| Note | Resolution | Where |
-| --- | --- | --- |
-| N1 | Taken: the rows go under *Changed*. A cannot-tell value is not part of this item, as the note says. | Release and migration |
-| N2 | Taken. | P2, device checks |
-| N3 | Taken: `frozenset[int]`, so that equal sets compare equal without a rule on order. | P5 |
-| N4 | Declined. `None` is defined as the widest range the device's own form holds. On a family that always stores a range, a held range equal to it is that state, and a written `None` would otherwise not read back. | P6, unchanged |
-| N5 | Taken. | P12, Neutrality evidence |
-| N6 | Taken: the read raises, and a write of `None` is refused, until the check. | P13, device checks |
-| N7 | Taken: `ValueError`. | P14 |
-| N8 | Taken: `GAPS.md` gets an entry for the save member and the read of unsaved changes. The sentence on a community held twice is dropped, with its open point; the general rule for a repeated key applies. | P15; Out of scope |
-| N9 | Declined: the mechanism names are those of the ladder. "What is new and what is released" says which items change unreleased text. | Summary |
 
 ## Review response (testprotocols review team, 2026-12-25)
 
@@ -1619,3 +1606,199 @@ The cost is two small enums, one member, one keyword, and fields on unreleased r
 - N7 (P14): an IPv6 address in `virtual_ip` is wrong on every family under the stated scope. By the driver rules' error test (P7) that is a `ValueError`, not a per-value refusal.
 - N8 (P15): no member reads whether unsaved changes exist, so a reset's outcome differs between save-based and commit-based families in a way a test cannot see beforehand. Point to the out-of-scope save member in `GAPS.md`. For `SnmpCommunity`, the evidence names no family that holds one string twice; add one, or drop the sentence.
 - N9: question 3 lists P5, P6, P9, P10, P11 and P13 as `extend`. "Amends an unreleased *Added* row" would be more exact, and matches the changelog's own wording for `OperatorLogin`.
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | Applied: the write keeps the order held; for none, the driver states what it writes, with its source. | P1, `set_access_policy` |
+| C2 (P1) | Applied with the sentence given. | P1, `set_access_policy` |
+| C3 (P1, P2, P4) | Applied: both design documents are named, and the two families have rows. They publish no interface for these settings, so their members are refused whole. The count of P4 is stated per list. | Neutrality evidence of P1, P2, P4; question 7 |
+| C4 (P4) | Applied. No member reads rules bound to a VLAN or a routed interface, so `GAPS.md` gets an entry. | P4; open point 4 |
+| C5 (P4) | Applied: the read returns `PortQosRule`, the rule and `managed`. | P4; Release and migration |
+| C6 (P4) | Applied. | Release and migration, *Reference drivers* |
+| C7 (P8) | Resolved by a second field, as the maintainer decided. `discard` means on every family that the device drops the traffic; `discard_notice` says whether the sender is told: `SENT`, `SILENT` or `UNSTATED`. No family reads as silent before that is established, and an ordinary null route does not make the whole list raise. The default the review could not confirm is documented: the null interface answers. | P8; "Settled with the maintainer", 2; open points 7 and 8 |
+| C8 (P10) | Not applied: it contradicts the driver rules, P1, item 5. "A setting several objects share is written, never refused for its reach." and "Where two functions share a *value*, the write is sent, both reads report the new value, and the driver states the shared place. It is no longer refused." One server list for two scopes is such a value: the other scope's read reports the new list, and no object is displaced. | P10, unchanged |
+| C9 (P15) | Applied: the key is (*interface*, *area*), the area compared by value. | P15 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken: the rows go under *Changed*. A cannot-tell value is not part of this item, as the note says. | Release and migration |
+| N2 | Taken. | P2, device checks |
+| N3 | Taken: `frozenset[int]`, so that equal sets compare equal without a rule on order. | P5 |
+| N4 | Declined. `None` is defined as the widest range the device's own form holds. On a family that always stores a range, a held range equal to it is that state, and a written `None` would otherwise not read back. | P6, unchanged |
+| N5 | Taken. | P12, Neutrality evidence |
+| N6 | Taken: the read raises, and a write of `None` is refused, until the check. | P13, device checks |
+| N7 | Taken: `ValueError`. | P14 |
+| N8 | Taken: `GAPS.md` gets an entry for the save member and the read of unsaved changes. The sentence on a community held twice is dropped, with its open point; the general rule for a repeated key applies. | P15; Out of scope |
+| N9 | Declined: the mechanism names are those of the ladder. "What is new and what is released" says which items change unreleased text. | Summary |
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh: the delta adds design to P8 beyond what C7 asked for (a new enum `DiscardNotice` and a new field `StaticRoute.discard_notice`), and this review raises a new condition on it. This review counts as a round (round 2).
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1, C2 and C3 met: the write keeps the held method order, the failure outcome is stated, and both switch lists are cited |
+| P2 | accept | yes | C3 met: UniFi and Aruba Instant On 1960 have rows and a consequence |
+| P3 | accept | yes | carried from 7e248ad |
+| P4 | accept | yes | C3 to C6 met: the first sentence says what the read returns, `PortQosRule.managed` makes the managed list readable, a `GAPS.md` entry is planned, and the reference-driver condition is in Release and migration |
+| P5 | accept | yes | N3 taken: `frozenset[int]` gives `read == written` with no rule on order |
+| P6 | accept | yes | carried from 7e248ad |
+| P7 | accept | yes | carried from 7e248ad |
+| P8 | accept with conditions | yes (N2) | C7 is met by a redesign. Escalated: `DiscardNotice.UNSTATED` is a cannot-tell member on an enum the caller passes, an exception to a recorded rule that the proposal does not name (C1) |
+| P9 | accept | yes | carried from 7e248ad |
+| P10 | accept | yes | prior C8 withdrawn: it contradicted the accepted driver rules, P1 item 5, which the text follows |
+| P11 | accept | yes | carried from 7e248ad |
+| P12 | accept | yes | N5 taken; no new finding |
+| P13 | accept | yes | N6 taken: the SR OS read raises and a `None` write is refused until the device check |
+| P14 | accept | yes | N7 taken: an IPv6 address is a `ValueError` |
+| P15 | accept | yes | C9 met: the key is (*interface*, *area*); the sentence on a community held twice is dropped |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:92-93` |
+| C2 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:95-96` |
+| C3 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:116-117`, `:128-132`, `:185-188`, `:321-326` (the count per list: 6 of 7 routing-switch families, 5 of 7 access-switch families), and in reviewer question 7 |
+| C4 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:259-266`, `:309-310`, `:1242-1243`, `:1368-1369` |
+| C5 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:238-252`, `:291-295`, `:1289`, `:1295` |
+| C6 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:1253-1256` (N1 on the wording) |
+| C7 | met, by a redesign (escalated, see P8 below) | `docs/proposals/2026-12-25-router-and-switch-records.md:550-564`, `:624-643` |
+| C8 | withdrawn (the condition contradicted an accepted rule) | `docs/proposals/2026-12-24-driver-rules.md:93-107` on `main`; P10 at `docs/proposals/2026-12-25-router-and-switch-records.md:852-855` |
+| C9 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:1186-1188`, `:1231` |
+
+**C8, withdrawn.** The contributor is right. The driver rules proposal (`docs/proposals/2026-12-24-driver-rules.md`, status `accepted`, Outcome of 2026-12-24) replaces "Shared-object scope" in P1, item 5. A setting several objects share is now written, "never refused for its reach". Where two functions share a *value*, "the write is sent, both reads report the new value, and the driver states the shared place" (`:93-107`). The same item amends question 12 *One device list*, which the prior condition relied on. Only two exceptions keep a refusal:
+- a slot that holds one object at a time, where one write would displace the other;
+- one management service on a shared list.
+
+Junos's single destination list for both accounting scopes is neither of these. After a write, the other scope's read reports the new list; nothing is displaced. P10 sends the write and states the reach in a `lossy:` line, which is what the accepted rule asks. P10 therefore keeps no condition.
+
+### 0. Neutrality
+
+The delta adds vendor and product names only inside the evidence tables and the device-check lines under them (P1, P2, P4, P8, P12, P13). These are quoted documentation phrases about Cisco, Juniper, Nokia, Aruba, Ekinops, Huawei, Arista, Fortinet, H3C and MikroTik. The delta adds no organisation, site, host, address, person or ticket identifier. The PR still changes only the one proposal file. No violation.
+
+### 1. Recorded decisions
+
+- P10 now agrees with the accepted driver rules, P1 item 5 (see C8 above).
+- P8 calls on "Shared-object scope" for the IOS XE null-interface setting (`:577-581`). As amended, the rule allows that: a shared value is written and its reach stated.
+- P8's `UNSTATED` in a request departs from rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md:328-331`): "An enum a caller passes has no cannot-tell member". The item argues the choice ("Why `UNSTATED` in a request", `:608-610`), and "Settled with the maintainer", 2, records the three-valued field. But "Decisions reopened" (`:1314-1323`) does not name the rule, and the argument does not cite it. The only recorded exception to date is `SecretForm`, by the maintainer's decision of 2026-12-11 (`precise-types-design.md:380-386`). Because the item argues its choice, this is a condition, not a decline (C1).
+
+### 2. Vendor and tool neutrality
+
+- The switch items now cite both recorded lists, and every family has a row (C3).
+- P8's table covers the reviewed families of `StaticRoutes` across the managed router, the switches and the SD-WAN appliance. Each row names what decides the notice and which values the family reads and takes.
+
+I could not open Cisco's null-interface page to confirm the quoted IOS XE default ("By default, a packet sent to the null interface causes the router to respond by sending … an ICMP unreachable message"). Two URLs for the IOS XE interface configuration guide returned 404. The quote matches the wording of Cisco's IOS interface guide as I know it, and the IOS XE IPv4 read depends on it (N3).
+
+### 3. Placement ladder walked
+
+- **P8: rung 3, two defaulted fields.** No cheaper rung fits. A driver cannot state the notice without a field, and "a flag that does not speak of the notice" was rejected for a stated reason: a removed route could come back as the other kind.
+- **P4:** `PortQosRule` is a new read-only record beside the new member. It is part of the rung-5 `extend` already accepted, and no existing record carries `managed`.
+- **P5:** `frozenset[int]` changes an unreleased field, so no period applies.
+
+The delta adds no other contract change.
+
+### 4. Correct home
+
+Unchanged: `testprotocols`. `PortQosRule` and `DiscardNotice` are records and enums with no logic.
+
+### 5. Overlap with capability protocols
+
+- `PortQosRule.managed` makes the overlap between `get_rules` and `get_port_rules` readable, which was the aim of C5.
+- No other member writes a null interface's ICMP setting: I searched `testprotocols` on public `main` for an unreachable-message setting and found none.
+- No new overlap.
+
+### 6. Overlap with operations
+
+None. No `testoperations` operation takes a `StaticRoute` or reads `SwitchQos` (`:1335`, checked against the index).
+
+### 7. One consumer, and why now
+
+The substitute is unchanged: the neutrality evidence across the reviewed-family lists, plus question 12's *One meaning* clause.
+
+Corpus impact, reference corpus (commit 82152e3):
+- **P8:** `StaticRoutes` reaches 8 of 8 managed-router families, 6 of 7 switch families and the SD-WAN appliance. That is consistent with the proposal's fifteen drivers, eight of which read `UNSTATED` only. Every driver either fills the field or refuses a value, as the driver-author table says (`:1292`).
+- **P4:** the count per list stands: 6 of 7 on the routing-switch list, 5 of 7 on the access-switch list. Both are majorities, so the member is core, with the reference-driver condition now in the text (`:1253-1256`).
+
+### 8. Every write verifiable
+
+- **`add_static_route` with `discard_notice`:** shown by `list_static_routes`. Every value a family takes is one its read gives (`:563-564`), so a write reads back as written.
+- **Multi-step write.** On IOS XE IPv4, a notice other than the one in effect is two device steps: the route, then the null interface's setting. The released failure outcome of `add_static_route` (`static_routes.py:84-86`) already covers a write rejected at any step. Its text speaks of "the as-found entry of `route`'s key", though, while the shared setting lies outside the entry (N4).
+- **`remove_static_route`:** leaves the shared setting as held (`:585-586`). That is stated.
+
+### 9. Precise types
+
+- `DiscardNotice` is an `Enum` over a closed set. Its `StrEnum` base matches `AccountingScope` and the other new enums in this proposal.
+- `discard_notice: DiscardNotice | None` gives `None` one stated meaning: "no discard route".
+- `PortQosRule` is a frozen dataclass with two typed fields.
+- `speeds_mbps: frozenset[int]` is precise.
+
+No imprecise member is added.
+
+### 10. Proportionality
+
+- No runtime code enters `testprotocols`. The new `ValueError` combinations in P8 are docstring-stated checks for the driver (C1, C5 of "The contract model").
+- `PortQosRule` is a plain record (C5).
+- `DiscardNotice` is a closed set the contract defines. It is not an open vocabulary, and `UNSTATED` is a cannot-tell member, not an `OTHER`.
+- **What a type checker catches afterwards:** a driver that returns a bare `QosRule` from `get_port_rules`, and a `PortLinkConfig` built with a positional tuple.
+- **Heavier than needed (note).** `discard` and `discard_notice` encode one bit twice: `discard` is `True` exactly when `discard_notice` is not `None`, and the mismatch needs a `ValueError` row of its own (N2).
+
+### 11. Method grain
+
+- **P8, Orthogonal.** The IOS XE null-interface setting is shared by every null route. Under the accepted driver rules (P1, item 5) it is written, and its reach is stated in a `lossy:` line. That is a shared value, not a displacement. No other member writes the setting. No finding.
+- **P8, Atomic.** On IOS XE the route and the interface setting are two commands with no candidate commit. The short window between them is the family's own sequence, and the setting's reach is stated. See N4 on the failure text.
+- **P4.** No change in grain. `get_port_rules` is still a read only.
+- **Orchestration.** None.
+
+### 12. Unambiguous members
+
+**(a) Nothing-values.**
+- `discard_notice=None`: one meaning, no discard route.
+- `PortQosRule.managed=False`: one meaning, an entry of another list.
+- `speeds_mbps` empty: no restriction.
+
+**(b) Driver-filled enums.**
+- `DiscardNotice` has its cannot-tell member, `UNSTATED`, defined narrowly (`:560-561`).
+- It is also the enum the caller passes in `StaticRoute` to `add_static_route`. In a request, `UNSTATED` means "the driver touches no setting that decides the notice" (`:561-563`). That is the keep-as-held meaning the recorded design gives to an explicit request member (`AS_HELD`, `precise-types-design.md:189`, `:388-389`), next to the cannot-tell meaning on a read.
+- The proposal argues that the two meanings are one ("the record makes no statement"), and its round-trip rule keeps a read written back exact. Within one family, a family takes `UNSTATED` only where its read gives nothing else. Even so, this is the case rule 2 excludes, and the record must either name the exception or split the enum (C1).
+
+**(d) Keys.**
+- `discard_notice` is a non-key field, and an update in place follows the released `add_static_route` upsert of non-key fields (`static_routes.py:38-45`). No finding.
+- `OspfInterfaceSettings` by (*interface*, *area*): C9 met.
+
+**(e) One meaning.**
+- `discard=True` now means "drops the traffic" on every family. Whether the sender is told is a field of its own, filled from held configuration or documentation, or else `UNSTATED`. This closes prior C7.
+- `DOT1X_OR_MAC_AUTH` on a write keeps the held order: C1 met.
+
+**(g) Partial reads.** `get_port_rules` now names what it leaves out and points to `GAPS.md`. No finding.
+
+**(h) One device list.**
+- `managed` gives the position of the managed list's entries in `get_port_rules`. No finding.
+- P10: the shared destination list is a shared value under the accepted driver rules. No finding.
+
+### Conditions
+- C1 (P8): Settle `UNSTATED` in a request against rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md:328-331`) in one of two ways:
+  - **(a) Keep one enum.** Add a row to "Decisions reopened" naming that rule and the maintainer's decision of 2026-12-25. Give the reason, which is the `SecretForm` reason: a read written back unchanged. State how it differs from `SecretForm`: `UNREADABLE` is rejected on a write, but `UNSTATED` is taken, and means the driver touches no setting that decides the notice. Say that the `feat:` PR records the exception in that section beside `SecretForm`.
+  - **(b) Split the enum.** Use a request enum (`SENT`, `SILENT`, and an explicit `AS_HELD`) and a result enum (`SENT`, `SILENT`, `UNSTATED`). The read-to-write mapping is then a `testoperations` transition (rule C6), as for `RemoteLoginAuth` and `RemoteLoginAuthKind`.
+
+### Notes
+- N1 (P4): The *Reference drivers* paragraph (`:1253-1256`) lists three of the four reference-corpus rules for a write that is sent. Add "requires a published positive acknowledgement", so the paragraph matches prior C6 and `docs/archetypes/README.md`, "The reference corpus".
+- N2 (P8): `discard` is `discard_notice is not None`. A single `discard_notice: DiscardNotice | None` would carry the same fact without the extra `ValueError` combination. Keeping both is heavier than needed, not wrong.
+- N3 (P8): The IOS XE row quotes Cisco's null-interface default without a document title or section. Cite the guide and the section, since the IOS XE IPv4 read of `SENT` for a Null0 with no `no ip unreachables` rests on it. This review could not open the page.
+- N4 (P8): On a family where one setting decides the notice, say that the released failure outcome of `add_static_route` covers the shared setting as one of the steps. After a rejection the state is the steps applied, the setting included where it was written first, or the as-found state where the family commits atomically.
+- N5: The round-1 review response sits after the round-2 response to conditions (`:1386`, `:1412`). Moving it before the response keeps the rounds in order for a reader.
+
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P8) | Applied, way (a): one enum, with the exception named as reopened. The maintainer decided on the second field and its three answers; the exception is this proposal's and is put to the maintainer. | P8, *Why `UNSTATED` in a request*; "Decisions reopened"; open point 7 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken. | Release and migration, *Reference drivers* |
+| N2 | Declined, both fields stay. The maintainer decided on a second field beside the flag, and `discard` alone answers the common question, whether the route drops traffic. | P8, unchanged |
+| N3 | Taken: the guide, its chapter and section are cited. | P8, Neutrality evidence |
+| N4 | Taken: the shared setting is one of the steps of the failure outcome. | P8, `add_static_route` |
+| N5 | Taken: each review stands before the response to it. | the rounds below "Settled with the maintainer" |
