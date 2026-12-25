@@ -91,8 +91,9 @@ driver does. A driver is a claim, not evidence.
      after 0.14.0. Until then a write leaves them as held.
   7. **Format.** Some families can send a format that is not a syslog format. The collector then receives
      something else, but host, port, transport and VRF stay true, so the destination is reported (the
-     driver rules, P4, items 3 and 4). The driver's docstring names the setting, and says so where the
-     family's default for a new destination is not a syslog format.
+     driver rules, P4, items 3 and 4). A new destination is sent in a syslog format, also where the
+     family's own default is another: the caller asks for a syslog destination. The driver's docstring
+     names the setting and the format it sends.
 
   *Docstring of `SyslogServer`.* The paragraph on the key is **replaced** (unreleased). Today:
 
@@ -149,7 +150,8 @@ driver does. A driver is a claim, not evidence.
 
   > A destination the write keeps, keeps the settings the record has no field for: its facility,
   > severity, source and message format. A new destination takes the family's default for each; where
-  > the family's form requires a value, the driver's docstring states the one it sends. The write does
+  > the family's form requires a value, or its default message format is not a syslog format, the
+  > driver sends a value, a syslog format for the latter, and its docstring states which. The write does
   > not touch such a setting where the family holds it once for the device.
 
   > Where the family's removal names less than the key, and would also take a destination the request
@@ -181,9 +183,8 @@ driver does. A driver is a claim, not evidence.
 - **Affected**: `SyslogServer`, and `SyslogConfig` on the managed router, the managed switch, the SD-WAN
   appliance, the CPE gateway, the traffic controller and the QoE client. All 28 implementing drivers fill
   *transport*, refuse the values they cannot write, and stop hiding or flattening a destination. The
-  traffic controller and the QoE client are Linux hosts and not among the 32 families. The
-  host implementation read for this round forwards with rsyslog and writes UDP in the main table only, so
-  it refuses every other value. Its read also accepts a TCP line, which it must report as `TCP`. No
+  traffic controller and the QoE client are host-substrate implementations and not among the 32
+  families; what they write is in the neutrality evidence. No
   `testoperations` operation reads the record. The design documents of the L2 switch and the SD-WAN
   appliance get a dated note on the new key.
 - **Neutrality evidence**: "Page" is the family's own document; "driver" is the reference driver's
@@ -197,13 +198,13 @@ driver does. A driver is a claim, not evidence.
   | OneOS6 | page: `udp`, `tcp`, `tls` | page: 514, 601, 6514 | page | UDP, TCP, TLS |
   | Comware 7 | page: UDP; `tcp`; `tcp` with an SSL client policy, which encrypts | page: 514 | page | UDP, TCP, TLS |
   | VRP | page: `udp`; `tcp`, only with an SSL policy | page: 514 UDP, 6514 TCP | page | UDP, TLS; TCP refused |
-  | Junos, EX2300, EX4400 | page: `transport` and `tlsdetails`; the words of `transport` are not printed; driver: UDP by default | driver: 514 | page | UDP; others once the words are found |
+  | Junos, EX2300, EX4400 | page: `tcp`, `tls`, `udp`; UDP by default | page: 514; with `tls` n.e. | page | UDP, TCP, TLS |
   | SR OS | page: UDP; TLS when a client profile is set | page: 514 for UDP; TLS n.e. | page: a second list, under the VPRN | UDP, TLS |
   | FortiOS (router), FortiGate | page: `udp`, `reliable` (RFC 6587), `legacy-reliable` (RFC 3195); `enc-algorithm` encrypts | page: 514 | n.e. | UDP, TCP, TLS, BEEP |
   | FortiSwitch 400 | page: the same three modes; `enc-algorithm` | page: 514 in the table, other figures per mode in the text | n.e. | UDP, TCP, TLS, BEEP |
   | RouterOS (router, CPE gateway) | page: `udp`, `tcp`, `tls` | page: 514 for all | n.e. | UDP, TCP, TLS |
   | CX 6300 | page: `udp`, `tcp`, `tls`; the transport where none is set is n.e. | page: may be empty, no default printed | page | UDP, TCP, TLS |
-  | Arista 720D, 720XP | driver: UDP, TCP | driver: 514 | driver: a separate command | UDP, TCP |
+  | Arista 720D, 720XP | driver: UDP, TCP; UDP by default | driver: 514 | driver: a separate command | UDP, TCP |
   | Meraki MX, MS225, MS355 | page, newer call only: UDP, TCP, and encryption on or off | page: the port is required | n.e. | on the newer call: MX UDP, TCP, TLS; MS225 and MS355 UDP |
   | Catalyst SD-WAN | page: TLS on or off; the transport with TLS off is n.e. | page: no port field; the port used is n.e. | driver | none until the transport and port are established |
   | VeloCloud | page: TCP, UDP | n.e. | n.e.: the setting is held per segment; a segment has its own static routes, BGP and OSPF settings, but no page read calls it a routing instance or gives it a routing table | UDP, TCP, in the segment the driver manages |
@@ -228,7 +229,22 @@ driver does. A driver is a claim, not evidence.
   IOS XE 3SE, and Configuration Guide, IOS XE 16.12; "SDWAN Cisco IOS XE TLS Syslog Configuration on
   syslog-ng Server" (17.9.4); "Configure System Logging", IOS XE Catalyst SD-WAN 17.x; Meraki "Syslog
   Server Overview and Configuration"; "How to Export System Logs from Omada Devices"; Omada Controller
-  User Guide 6.0, "Configure Remote Logging".
+  User Guide 6.0, "Configure Remote Logging". Read for the status refresh: Junos OS CLI reference,
+  `transport (System Syslog)` and `port (Syslog)`.
+
+  *Defaults on Junos.* Under `system syslog host`, the `transport` page prints "Transport protocol is UDP
+  by default." and the `port` page "Default: 514". An entry that prints no transport reads `UDP`, and one
+  over UDP or TCP that prints no port reads 514. The `port` page does not speak of TLS. The 6514 that
+  another page prints for TLS belongs to another hierarchy, `security log stream`, and is not carried
+  over. A TLS entry that prints no port therefore makes the read raise until a check settles it.
+
+  *Arista.* The defaults are cited from the driver only; the vendor's manual has not been read for them.
+  By the rule of item 4 and of the port, an entry that prints no transport, or no port, makes the read
+  raise until the manual or a device shows the default.
+
+  *Host substrate.* The Linux host implementation read for this proposal forwards with rsyslog and writes
+  UDP in the main table only, so it refuses every other value. Its read also accepts a TCP line, which it
+  must report as `TCP`.
 
   *TLS on IOS XE.* The form and the default ports are printed in the Catalyst SD-WAN Command Reference,
   for the same operating system from release 17.2: `transport [ tcp [port port-no] | tls [port port-no |
@@ -241,7 +257,8 @@ driver does. A driver is a claim, not evidence.
   held line that prints both as it stands.
 
   *Formats that are not syslog.* RouterOS sends by default the topics and the message, without time or
-  host name; `syslog` and `cef` are the other two values of `remote-log-format`.
+  host name; `syslog` and `cef` are the other two values of `remote-log-format`. Its drivers send
+  `syslog` for a new destination. A held one keeps its format.
 
   *Encryption over UDP.* The Dashboard API's example for the newer call shows `transportProtocol` "UDP"
   with `encryption` enabled. The Meraki article says the opposite: "TLS encryption is only supported over
@@ -279,8 +296,9 @@ driver does. A driver is a claim, not evidence.
 
   *Corpus impact*: 26 of the 28 families can fill *transport* and *vrf*, with a fixed value where the
   documents state one. On the other 2, Catalyst SD-WAN and Omada SG3452P, the read of a held destination
-  raises until the transport is established. Writing a *vrf* is possible by page on 6 of 8 routers and 5
-  of 11 switches. Elsewhere it is a per-value refusal.
+  raises until the transport is established. On the two Arista families it raises over an entry that
+  prints no transport or no port, until the defaults are. Writing a *vrf* is possible by page on 6 of 8
+  routers and 5 of 11 switches. Elsewhere it is a per-value refusal.
 
 ### P2 — model `SyslogServer`: the name of the TLS object
 
@@ -316,11 +334,11 @@ driver does. A driver is a claim, not evidence.
   > ``KeyError`` before anything is sent, and no member of this capability creates it. With another
   > *transport* than ``TLS`` it is a ``ValueError``. A family whose TLS form requires a name refuses
   > ``None`` with ``TLS`` per value; a family whose TLS form takes none refuses a name per value. A
-  > family whose TLS form takes a name or a port, not both, refuses a name with another *port* than
-  > its documented default per value. A certificate the device presents for itself is not this field:
-  > the driver's docstring names it, and a write that keeps the destination keeps it. Where an entry names an object and the family's
-  > documents do not establish whether it verifies the server, the read raises the no-acknowledgement
-  > error, naming the entry.
+  > family whose TLS form takes a name or a port, not both, refuses a name with another *port* than its
+  > documented default per value. A certificate the device presents for itself is not this field: the
+  > driver's docstring names it, and a write that keeps the destination keeps it. Where an entry names an
+  > object and the family's documents do not establish whether it verifies the server, the read raises
+  > the no-acknowledgement error, naming the entry.
 
   *Errors*, by the accepted driver rules (P7 there):
 
@@ -359,11 +377,10 @@ driver does. A driver is a claim, not evidence.
   Comware 7's reference says that with a policy that is not configured, the connection cannot be
   established and logs are not sent.
 
-  *Corpus impact*: 8 families can write a name by page. 3 more follow once the words of their transport
-  setting are found, 1 once its transport and port are established, and Meraki MX once the meaning of
-  the identifier is settled. Until then the read raises on all three Meraki families over an
-  entry that holds an identifier, and on Prisma SD-WAN over one that holds a CA certificate. The others
-  refuse a name per value.
+  *Corpus impact*: 11 families can write a name by page. 1 more follows once its transport and port are
+  established, and Meraki MX once the meaning of the identifier is settled. Until then the read raises on
+  all three Meraki families over an entry that holds an identifier, and on Prisma SD-WAN over one that
+  holds a CA certificate. The others refuse a name per value.
 
 ### P3 — capability protocol `SyslogConfig`: syslog's own switch
 
@@ -499,7 +516,7 @@ driver does. A driver is a claim, not evidence.
 
 *Reference drivers.* All 28 implement P1 and P2, and the 7 of P3 the switch, before the `feat:` PR merges.
 The three whose current call states no transport move to the newer call, which does. Where a device
-check below is still open, the driver refuses the value or raises, as the item states. Three checks decide
+check below is still open, the driver refuses the value or raises, as the item states. Four checks decide
 whether a destination in common use can be read at all, and are made before the `feat:` PR merges, by a
 document or on a device: they are marked "before the merge" below.
 
@@ -549,11 +566,13 @@ document or on a device: they are marked "before the merge" below.
 ## Open points for the maintainer
 
 1. **A destination that prints no port, on a family with no documented default for its transport** (P1).
-   The read raises for the whole list, where drivers today leave the entry out or assume a port. Three
-   families are known to be affected: one router family for TLS, one switch family whose text and table disagree, and
-   one switch family whose document prints no default for any transport, UDP included. The router under
-   test is no longer among them: a document prints its default. *Recommendation*: accept the raise. The
-   check on the last family is made before the `feat:` PR merges ("Release and migration").
+   The read raises for the whole list, where drivers today leave the entry out or assume a port. These
+   families are known to be affected: one router family for TLS, one switch family whose text and table
+   disagree, and one switch family whose document prints no default for any transport, UDP included. The
+   router under test is no longer among them: a document prints its default. Three families of one
+   operating system are affected for TLS only, and two switch families until their manual is read.
+   *Recommendation*: accept the raise. The checks that decide over an entry in common use are made before
+   the `feat:` PR merges ("Release and migration").
 2. **A TLS object the device does not hold** (P2). `KeyError` needs the driver to read the names of the
    objects, and it is not established that every family can list them. *Recommendation*: keep `KeyError`.
    If the driver work finds a family that cannot list them, the docstring gains that case in the `feat:`
@@ -582,16 +601,16 @@ until then.
 | The TLS form and its default port on the three families of one operating system where they are cited from another book of that system | P1, P2 | as the book prints them: a TLS destination that prints no port reads 6514, and TLS is written |
 | Whether the TLS line of those families takes a port and a profile together | P1, P2 | a profile with another port than 6514 is refused per value; a held line that prints both is reported |
 | What a removal by host takes on those families, where the host is held over two transports. The document says all logging to the host | P1 | removing one of the two is refused, removing both is sent |
-| The default port for TLS on the family that documents it for UDP only | P1 | a TLS destination that prints no port makes the read raise |
+| The default port for TLS on the four families that do not document one: one router family, and three families of one operating system | P1 | a TLS destination that prints no port makes the read raise |
 | Before the merge: the default port and the default transport on the switch family that prints neither | P1 | an entry that prints no port, or no transport, makes the read raise |
 | The default port on the switch family whose text and table disagree | P1 | an entry that prints no port makes the read raise |
-| The words of the transport setting on the three families of one operating system, and on the one appliance family | P1 | a word that is not established makes the read raise; only UDP is written |
+| The words of the transport setting on the one appliance family whose server field lists none | P1 | a word that is not established makes the read raise; only UDP is written |
 | Before the merge: the transport of the switch family with no transport setting | P1 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the part of the network by which one appliance family holds its destinations is a routing instance | P1 | the destinations of the one part the driver manages are reported; the others are left as held, as the docstring of `get_syslog_servers` says. Once a document shows it, they are reported with *vrf* |
 | What a device does with encryption over UDP, which one document shows and another of the same family excludes | P1 | the read raises; a write cannot ask for it |
 | Whether the two switch families of that vendor send over TCP | P1 | a write of TCP is refused per value; a held one is reported |
-| The transports, the default port and the VRF command on the two switch families cited from the driver only | P1 | as the driver cites them |
-| The default transport and port on the three families of one operating system, cited from the driver only | P1 | as the driver cites them |
+| Before the merge: the default transport and the default port on the two switch families cited from the driver only | P1 | an entry that prints no transport, or no port, makes the read raise |
+| The form of the transport and of the VRF command on those two families | P1 | as the driver cites them |
 | Before the merge: the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the certificate identifier of three families, and the CA certificate of one more, names what verifies the server | P2 | a name is refused per value; an entry that holds the identifier makes the read raise |
 | Syslog's own switch on the families where it is not established | P3 | both members raise `NotSupportedError` |
@@ -623,6 +642,22 @@ Each condition was checked against the documents and drivers it speaks of. All t
   over an entry with UDP and encryption, and no `DTLS` member is added.
 - C3: a further document points to a CA bundle, but does not say that the identifier names it. The read
   still raises.
+
+## Status refresh after round 2 — response to conditions
+
+The delta answers one condition and four notes; it is not a round. The condition holds, and every note is
+taken.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | The first form is taken. The family's own reference pages for the two settings print both defaults, and both cells are marked "page". The first page also prints the words of the setting, so TCP and TLS are written on the three families, and P2 counts them. No page gives a default port for TLS there: such an entry makes the read raise, and a check is listed. | P1 and P2 Neutrality evidence and *Corpus impact*; Open points, 1; Device checks |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1) | *Affected* says "host-substrate implementations", and the sentences on what they write moved to the neutrality evidence. | P1 *Affected*; Neutrality evidence |
+| N2 (P1) | Taken. A new destination is sent in a syslog format on every family, and the driver's docstring states it. A held one keeps its format. | P1, item 7 and the docstring of `set_syslog_servers` |
+| N3 (P1) | No document could be cited yet, so the item's rule is applied: an entry that prints no transport or no port makes the read raise. The check joins those made before the `feat:` PR merges, now four. | P1 Neutrality evidence and *Corpus impact*; Release and migration; Device checks |
+| N4 (P2) | Rewrapped. | P2 docstring |
 
 ---
 
@@ -719,3 +754,114 @@ No operation reads or rebuilds a syslog destination field by field. No overlap.
 - **N3 (P1):** With the raise of open point 1, every `get_syslog_servers` call on the switch family that prints no default port raises for any entry without an explicit port, UDP included. Today that read works. Consider doing the device check for that family before the `feat:` PR merges, as the proposal recommends.
 - **N4 (P1, P2):** Affected names the traffic controller and the QoE client, which also compose `SyslogConfig`, but they have no neutrality row. One line saying what their host substrate writes (UDP only, or which transports) would close the gap.
 - **N5 (P1):** A message format that changes what the collector receives (one router family offers a non-syslog format) may be a meaning-changing parameter rather than a neutral one. Consider saying how a driver treats it under "Read and write reach".
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh: the delta closes the three conditions of the approve-with-conditions review on a6a63e0, but it also changes the Junos rows in a way that raises a new condition on P1 (C1). This review counts as the round-2 response.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C1 and C2 are met. But the new Junos row and its device check read a default transport and port that no document states, which the item's own new rule forbids (C1) |
+| P2 | accept | yes | Prior C3 is met: a held object whose role is not established makes the read raise. The new name-or-port refusal has one meaning and round-trips with the read |
+| P3 | accept | yes | Placement now rests on driver-rules P1 item 9 and "No side effects" item 2. The docstring now ties the switch to the destinations `get_syslog_servers` reports, which is consistent with prior C1 |
+
+Scope: the delta from a6a63e0 to bbcd0ec (one file, `docs/proposals/2026-12-25-syslog-transport.md`) and the three prior conditions. All three items are touched, so no row is carried.
+
+### 0. Neutrality
+The PR still adds only the one proposal file. The changed hunks add no organisation, customer, site, host, person or ticket identifier. The new paragraphs in Neutrality evidence (*TLS on IOS XE*, *Formats that are not syslog*, *Encryption over UDP*, *No transport stated*) carry the vendor names. The Round 2 response, Open points and Device checks stay family-anonymous.
+
+One exception: the *Affected* field of P1 (`pr-head/docs/proposals/2026-12-25-syslog-transport.md:184-185`) names "Linux" and "rsyslog". That field is outside Neutrality evidence. The own-state round treated the same slip as a note, so this review does the same (N1). **Met**, with N1.
+
+### 1. Recorded decisions
+- **P1.** The "Decisions reopened" row for driver-rules P3 now says the left-out case stays in the contract's docstring for a family whose network parts are not established as routing instances (`:145-148`, `:511`). That matches the prior C1 fix and is named. **In line.**
+- **P3.** The row now argues from driver-rules P1 item 9, "The evidence bar" and "No side effects" item 2, not only from the family count. **In line.**
+
+### 2. Vendor and tool neutrality
+These are the same four ratified lists as before.
+
+The delta moves evidence from driver to page on four families:
+- the IOS XE TLS form, cited from the Catalyst SD-WAN command reference for the same operating system;
+- Catalyst SD-WAN's TLS switch and profile;
+- the meaning of the VeloCloud segment.
+
+It narrows the writes in three places:
+- the MS225 and MS355 write UDP only;
+- Catalyst SD-WAN and Omada SG3452P write no destination until their transport is established.
+
+It adds a row for the host substrate, as N4 asked; see N1 on where that row sits.
+
+The recounts agree with the table:
+- a transport setting by page: 25 of 28;
+- TLS by page: 22;
+- a P2 name writable by page: 8.
+
+### 3. Placement ladder walked
+- **P1 and P2.** Unchanged: rung 3. **Met.**
+- **P3.** Unchanged: rung 5 `extend`. The Placement now names the grounds it stands on. **Met.**
+- **No escalation.** The delta adds no member, signature or placement. The new per-value refusal in the P2 docstring (`:319`) is a refusal case, not a design change.
+
+### 7. One consumer, and why now
+**Corpus impact (P1).** It is now 26 of 28 fill *transport* and *vrf*. On Catalyst SD-WAN and Omada SG3452P, a held destination makes the read raise until the before-merge checks settle the transport.
+
+Per archetype, the families that fill are:
+- routers: 8 of 8;
+- switches: 10 of 11;
+- appliances: 4 of 5;
+- CPE gateways: 4 of 4.
+
+That is still a majority of each ratified list.
+
+The "Before the merge" commitment (`:501-504`) is the right companion to the round-1 condition that all 28 reference drivers implement P1 and P2. So is the move of the three Meraki drivers to the newer call. That condition stands unchanged: plugin driver shape, every call acknowledged, no read-back after a write.
+
+If C1 is met by making the read raise, three more families raise on any entry with no explicit transport (2 switches, 1 router). That would still leave 8 of 11 switches. This is why C1 asks for that check to join the before-merge list.
+
+### 8. Every write verifiable
+- **`set_syslog_servers`.** The new refusal (a profile with a port other than the documented default, on a family whose TLS form takes one or the other) is stated per value in the docstring and the errors table. The normalisation on the read is stated: a held line with a profile and no port reads 6514. The write and the read round-trip. **Met.**
+- **`set_syslog_enabled`.** Unchanged. **Met.**
+
+### 9. Precise types
+The delta adds no type. **No finding.**
+
+### 10. Proportionality
+- **Enum.** No member is added. The delta keeps DTLS out until a document shows it, which is proportionate.
+- **Runtime code.** None.
+- **Result:** all three items are `yes`.
+
+### 11. Method grain
+- **`get_syslog_enabled`.** Its docstring now names "the one switch above all the destinations `get_syslog_servers` reports" (`:386-387`). This adds no concern and moves no writer. No finding.
+- **Format sentence (P1 item 7).** It adds driver docstring text, not a member. No finding.
+
+### 12. Unambiguous members
+- **(a) Nothing-values.** *tls_profile* `None` now has one meaning. Where an entry names an object whose role is not established, the read raises (`:307-308`, `:321-323`, error row `:332`). No finding.
+- **(b) Driver-filled enum.** P1 item 4 and the *transport* docstring now say:
+  - an entry that prints no transport reads what the family's documents state;
+  - where they state none, the read raises (`:83-85`, `:121-124`).
+
+  The Junos row (`:200`) and its device check (`:594`) fill both the transport and the port from the driver ("driver: UDP by default", "driver: 514", "as the driver cites them"). The document's own line says "A driver is a claim, not evidence". The Junos CLI pages I could reach state neither default: "Directing System Log Messages to a Remote Destination", and the `syslog (System)` statement page, whose syntax section is empty. **C1**.
+- **(c) Defaults.** The new refusal at `:319` is the result of the released 514 default meeting a family whose TLS form takes a name or a port. It is a refusal, not a silent choice. No finding.
+- **(g) Partial reads.** The case is now in the contract (`:139-143`), with the matching write rule (`:145-148`). The unconditional promise is gone. No finding.
+- **(d), (e), (f), (h).** The delta does not change them.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-25-syslog-transport.md:139-143` (left-out case in the `get_syslog_servers` docstring, "whatever its … routing instance" dropped); `:145-148` (left as held on write); `:86-89`; `:209` (segment evidence); Device checks `:590` |
+| C2 | met | `:83-85` and `:121-124` (documents state the transport, otherwise raise); Omada row `:214`; `:501` (the older-call families move to the newer call); Device checks `:589` |
+| C3 | met | `:307-308` and `:321-323` (held object whose role is not established makes the read raise); errors row `:332`; *Corpus impact* `:362-366`; Device checks `:596` |
+
+### Conditions
+- **C1 (P1):** The Junos, EX2300 and EX4400 row (`:200`) and the device check at `:594` read an unprinted transport as UDP and an unprinted port as 514 "as the driver cites them". The item's own rule says otherwise:
+  - P1 item 4 and the *transport* docstring (`:83-85`, `:121-124`): an entry that prints no transport reads what the family's *documents* state; otherwise the read raises.
+  - The *port* paragraph (`:116-119`) applies the same rule to the port.
+
+  Round 1 had the port at "n.e.". Moving it to a driver figure is the guess that prior C2 and "Nothing derived" exclude. Do one of these:
+  - Cite the Junos document that states the default transport and the default port (the `transport` and `port` statement pages under `system syslog host` would do), and mark both cells "page".
+  - Or apply the rule: an entry that prints no transport or no port makes the read raise on those three families until the check settles it, and change the interim at `:594` to say so. That makes the common case unreadable on three families, so move that check into the "Before the merge" set (`:501-504`), like the other three.
+
+### Notes
+- **N1 (P1):** *Affected* (`:184-185`) names "Linux" and "rsyslog" outside Neutrality evidence. Say "host-substrate implementations" there, and move the sentence on what the host implementation writes into the Neutrality evidence block, as the own-state proposal did for its host-substrate twin.
+- **N2 (P1):** Item 7 and the *Formats that are not syslog* paragraph (`:243-244`) show that one router and CPE family's default format for a new destination is not syslog. `set_syslog_servers` already has the driver state "the one it sends" where a family's form requires a value (`:151-152`). Consider letting such a family send its `syslog` format for a new destination and say so in the docstring. Then "a new destination" means a syslog destination on every family.
+- **N3 (P1):** The Arista 720D and 720XP row reads its default port "as the driver cites them" (`:206`, Device checks `:593`). That text is on unchanged lines and was accepted in round 1, so it is not raised here. If C1 is met by citing documents, the same citation for that row would make the table consistent.
+- **N4 (P2):** In the quoted P2 docstring, the line at `:321` runs past the wrap width of its neighbours. This is cosmetic.
