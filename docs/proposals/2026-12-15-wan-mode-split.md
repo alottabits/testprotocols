@@ -8,7 +8,7 @@
 | Status | `under review` |
 
 Revised 2026-12-25, before the first review: read again against the own-state change and the accepted
-driver rules. The IPv6 part, the PPPoE password, the unknown connection name and the uplink name were added.
+driver rules. The IPv6 part, the PPPoE password, the unknown connection name, the removal of a connection and the uplink name were added.
 
 ## Summary
 
@@ -16,14 +16,15 @@ driver rules. The IPv6 part, the PPPoE password, the unknown connection name and
 member, `UNKNOWN`. That breaks rule 2 of "The cannot-tell member". The IPv6 part has the opposite
 fault: it has no such member, so one driver reports a method the device never stated. The PPPoE
 password reads `None` everywhere, also where the device gives it. This proposal corrects the record
-while no release carries it, and settles two sentences on names.
+while no release carries it, says what an unknown connection name does, adds the removal of a
+connection, and settles the uplink name.
 
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
 | P1 | The addressing mode: a request enum with `AS_HELD`, a result enum with `UNKNOWN`; a request record and a read record; a restore helper in `testoperations` | no | extend |
 | P2 | The IPv6 part: the same split | no | extend |
 | P3 | The PPPoE password is a `Secret` | no | extend |
-| P4 | `set_wan_connection` with a name the device does not hold | no | extend |
+| P4 | `set_wan_connection` creates a connection where the family can; `remove_wan_connection` takes it away | no | extend |
 | P5 | The uplink name where one interface carries several uplinks (wording) | the reads; not the naming rule | extend |
 
 **Release status.** `WanMode`, `WanIpv6Mode`, `PppoeCredentials`, `WanConnectionConfig` and
@@ -186,8 +187,9 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
       Each ``WanModeKind`` member becomes the ``WanMode`` member of the same name, and ``UNKNOWN``
       becomes ``AS_HELD``; the IPv6 part likewise, where ``STATIC`` with no address also becomes
-      ``AS_HELD``. ``AS_HELD`` puts nothing back: no write of the contract can have changed such a
-      method, and a change made by other means stays.
+      ``AS_HELD``. ``AS_HELD`` puts nothing back: ``set_wan_connection`` refuses to change such a
+      method, and a change made by other means stays. After ``remove_wan_connection`` the request
+      cannot be written (``KeyError``): the found method is gone.
 
       *pppoe_password* is written where the read gave the PPPoE password as ``UNREADABLE``, and is
       not used otherwise: a password the read gave is written back as read. Where it is needed and
@@ -240,11 +242,12 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | A mode the family has no selector for | `NotSupportedError`, naming the mode |
   | Under `AS_HELD`, a `vlan` or `ipv6` part the family cannot write without restating the mode, or cannot hold beside the held mode | `NotSupportedError`, naming the part and the way out: state the mode |
   | A mode other than `AS_HELD` on a connection that reads `UNKNOWN` | `NotSupportedError`: the ground is "no way back" |
-  | Any write, `AS_HELD` included, on a connection whose read raises | the no-acknowledgement error, naming what the read could not state |
+  | Any `set_wan_connection`, `AS_HELD` included, on a connection whose read raises | the no-acknowledgement error, naming what the read could not state |
 
   The fifth row: once such a mode is changed, no request restores it, since `AS_HELD` would keep the new
-  mode. There is no way out through the contract, and the message says so.
-  In every row nothing is sent.
+  mode. Removing the connection and creating it again (P4) is no way back either: a request cannot name the
+  held method. It is a way out where the family can do both: the caller gets the mode asked for and gives up
+  the held one knowingly. Elsewhere there is none. The message says which. In every row nothing is sent.
 
   *Nothing to send.* "Writing back what the read returned (`set(get())`) sends no write"
   (`docs/archetypes/README.md`, "Read and write reach") now holds through the helper. A driver that
@@ -268,7 +271,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   - `set_wan_connection`, added: "``WanMode.AS_HELD`` keeps the addressing method and its parts, and is
     accepted on every connection the device holds. Any other mode on a connection that reads
     ``WanModeKind.UNKNOWN`` is refused per value (``NotSupportedError``): no request could restore the
-    held method. There is no way out through the contract."
+    held method. The way out, where the family can create a connection, is ``remove_wan_connection`` and
+    a new write, which gives up the held method and what no read reports; elsewhere there is none."
 - **Mechanism**: `extend`
   A driver alone cannot take `UNKNOWN` out of a request enum, and a defaulted field would leave the enum
   as it is. `WanConnection` owns the concern, so no new capability. No period, since nothing is released.
@@ -377,7 +381,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | --- | --- |
   | `AS_HELD` with a length or an address; `STATIC` without an address | `ValueError`, from the arguments alone |
   | `AS_HELD` for a name the device does not hold | `KeyError` |
-  | Anything but `AS_HELD`, `None` and `DISABLED` included, over a part that reads `UNKNOWN`, or `STATIC` with no address | `NotSupportedError`: no way back, and no way out through the contract |
+  | Anything but `AS_HELD`, `None` and `DISABLED` included, over a part that reads `UNKNOWN`, or `STATIC` with no address | `NotSupportedError`: no way back; the way out is that of P1 |
   | `AS_HELD` where the held part cannot stand beside the requested mode | `NotSupportedError`, naming both |
 
   *Settled scope.* Methods a device names and the enum lacks (IPv6 in a tunnel, a DHCPv6 address
@@ -387,7 +391,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
   *Docstring sentences*: as in the block. `set_wan_connection`, added: "``WanIpv6Mode.AS_HELD`` keeps
   the IPv6 part. Any other IPv6 part, ``None`` included, over one that reads ``UNKNOWN``, or ``STATIC``
-  with no address, is refused per value (``NotSupportedError``): no request could restore it."
+  with no address, is refused per value (``NotSupportedError``): no request could restore it. The way
+  out is the same as for the mode."
 - **Mechanism**: `extend`
   The same reasons as P1. An `UNKNOWN` in the present enum would repeat the breach P1 removes.
 - **Placement**: promote, beside `WanIpv6Mode`.
@@ -474,36 +479,98 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   *Device checks.* RouterOS: does the REST read return the password when asked to? prplOS and RDK-B: what
   does a read of the parameter return?
 
-### P4 — capability protocol `WanConnection`: a name the device does not hold
+### P4 — capability protocol `WanConnection`: creating and removing a connection
 
-- **Item**: P4, capability protocol (`WanConnection.set_wan_connection`, docstring).
+- **Item**: P4, capability protocol (`WanConnection.set_wan_connection`, docstring;
+  `WanConnection.remove_wan_connection`, new).
 - **Need**: "Write the connection *config* under its ``name``" does not say what an unknown name does. Two
   reference drivers create the connection and three raise `KeyError`. A misspelt name is found by one
-  test and makes a second connection in another.
+  test and makes a second connection in another. And no member takes a connection away, so what such a test
+  created stays on the device, against the "Undo" rule.
 - **Proposed design**: added to `set_wan_connection`:
 
-  > A name ``list_wan_connections`` does not report is created where the family can create a connection
-  > under it, and raises ``KeyError`` otherwise. ``AS_HELD``, for the mode or the IPv6 part, raises
-  > ``KeyError`` for such a name in every family: nothing is held to keep. No member removes a connection:
-  > one that a write created stays on the device.
+  > A name the device does not hold is created where the family can create a connection under it, and raises
+  > ``KeyError`` otherwise; ``remove_wan_connection`` takes a created connection away. ``AS_HELD``, for the
+  > mode or the IPv6 part, raises ``KeyError`` for such a name in every family: nothing is held to keep.
 
   A created connection is one the reads then report. The driver's docstring states what a name must meet
-  (on one family, an entry in the WAN zone).
+  (on one family, an entry in the WAN zone). The new member:
 
-  *A departure.* The driver rules name "no way back" as a ground to refuse a write, and "Undo" asks that
-  what a test creates can be removed. A created connection cannot be removed through the contract. The
-  maintainer accepts this, and the docstring says it. Refusing would take a working way to set up a
-  connection from two families, and a remove member can be added later without breaking a caller. The
-  `feat:` PR records `remove_wan_connection(name)` in `GAPS.md`; its trigger is a test that creates a
-  connection.
+  ```python
+  class WanConnection(Protocol):  # the member added
+      def remove_wan_connection(self, name: str) -> None:
+          """Remove the connection *name*; paired read ``list_wan_connections``.
+
+          The removal takes the connection whole, settings no read reports included: its PPPoE
+          client with the credentials, its DHCP client, its static address, default route and
+          resolvers, its IPv6 part, and the tagged interface that carries its ``vlan``. It is
+          refused only where the family cannot remove the connection, or where the result would
+          not read back. Every object that answers to *name* is removed.
+
+          What is not the connection's own stays: the interface beneath it, a tagged interface
+          something else uses, the entry of the connection's name in a firewall zone or an
+          interface list, and every route, rule or service that names the connection. None of them
+          blocks the removal; what the device then does with them is its reaction.
+
+          A connection whose read raises is removed all the same: the removal needs its name only.
+          Writing a found record back (``set_wan_connection``) creates the connection with what
+          the record states. The interface beneath it and the other settings no read reports are
+          not restored.
+
+          The driver does not check what runs over the connection. Removing the one the test itself
+          reaches the device over can cut off that access, and the acknowledgement with it.
+
+          Raises ``KeyError`` if the device holds no connection *name*. A family that cannot create
+          a connection refuses the member whole (``NotSupportedError``, nothing sent).
+
+          A removal rejected at any step raises naming the step; the driver puts nothing back. The
+          state is then the as-found connection where the family commits atomically, otherwise the
+          steps applied before the rejection: parts of the connection may be left that no read
+          reports. The driver's docstring states the order of its steps."""
+          ...
+  ```
+
+  *Why the zone entry stays.* The list belongs to another function, and creating a connection does not write
+  it. On the family that creates only names the WAN zone lists, taking the entry away would also make it
+  impossible to create the connection again.
+
+  *What the way back does not cover.* The record does not say which interface a connection sits on. After a
+  removal, one family creates it with no interface beneath it, and the other on the first port of its WAN
+  list. That is the stated loss of a removal (driver rules, P1, items 3 and 7), and no ground to refuse. A
+  test that wants its found connection back changes it with `set_wan_connection`, and removes only what it
+  created. See open point 5.
 - **Mechanism**: `extend`
-  The sentence is a promise of the member, so a driver cannot make it alone. No signature changes.
-- **Placement**: promote.
-- **Affected**: the docstring. The reference drivers already behave so, apart from the `KeyError` for
-  `AS_HELD`. No released consumer.
-- **Neutrality evidence**: creates: RouterOS (the connection's objects), OpenWrt (where the WAN firewall
-  zone lists the name). `KeyError`: prplOS, RDK-B, FRITZ!OS. All as the reference drivers do it. Whether
-  each family documents the removal of a connection was not established; that belongs to the later member.
+  The sentence is a promise of the member, so a driver cannot make it alone. The removal needs a member: no
+  value of the record means "no such connection", and `WanLinkAdmin` only switches a connection off.
+- **Placement**: promote, on the core protocol, as a documented unsupported case where a family lacks it. 2 of 5
+  reviewed families support it, below the core threshold ("The evidence bar",
+  `docs/archetypes/README.md`). A tier of one member would put the removal apart from the write that creates.
+- **Affected**: `WanConnection`, composed by `CpeGatewayDevice`. No released consumer.
+  - *Driver authors*: every implementer of `WanConnection` adds the member. A family that cannot create a
+    connection adds the stub, with its framework's own error:
+
+    ```python
+    class StubWanConnection:
+        def remove_wan_connection(self, name: str) -> None:
+            raise NotSupportedError("remove_wan_connection: this family creates no WAN connection")
+    ```
+
+  - *Reference drivers*: 2 of 5 implement the removal, 3 add the refusal. The writes already create or raise as
+    above, apart from the `KeyError` for `AS_HELD`.
+  - *Tests*: `test_cpe_gateway_templates.py` (l.18 and l.71) lists the member; a test pins its docstring.
+- **Neutrality evidence**:
+
+  | Family | An unknown name | Removal |
+  | --- | --- | --- |
+  | OpenWrt | created where the WAN firewall zone lists it | deletes the interface section, its IPv6 companion and its own tag section, in one commit; `uci delete` takes a whole section (`cli.c` l.526, `list.c` l.550) |
+  | RouterOS | the connection's objects are created | deletes each object, one request each: `DELETE` on a record's URL is the console's `remove` (RouterOS Manual, REST API, "Change the configuration") |
+  | prplOS, RDK-B, FRITZ!OS | `KeyError` | refused whole: the reference drivers create no connection, and no reviewed page was found that shows a removal |
+
+  A rejected removal leaves the found connection on OpenWrt, whose steps are staged and committed once. On
+  RouterOS the requests before the rejection stand.
+
+  *Device checks.* OpenWrt: does the reload after the commit take the removed interface down? RouterOS: what
+  becomes of a tagged interface's entry in the WAN interface list when the tagged interface is removed?
 
 ### P5 — capability protocols `WanUplinks`, `WanLinkAdmin`: the uplink name
 
@@ -570,14 +637,15 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   `WanIpv6ModeKind` are further instances of rule 2, as `AcsClientSwitch` / `AcsClientSwitchKind` (l.189).
 - `docs/architecture/cpe-gateway-protocol-design.md`: a dated delta after the one of 2026-12-20. It
   supersedes the write sentence of the 2026-12-09 delta (l.3223), and the password and mode sentences of §6
-  (l.779 and l.1472), of §8 (l.1992, l.2069, l.2070 and l.2103) and of row M6 (l.2660).
+  (l.779 and l.1472), of the table of writes (l.1429, where the removal gets a row), of §8 (l.1992, l.2069, l.2070 and l.2103) and of row M6 (l.2660).
 - `packages/testprotocols/GAPS.md`: the entry "2026-12-13 — `WanMode`: split into a request enum and a
   result enum" is closed. In "2026-12-13 — reversible writes", the CPE gateway pass no longer lists
   `PppoeCredentials.password`. The PPP session entry (l.2104) cites the new form. Two entries are added
-  (P4, P5). No `SPLITS.md` entry: no member moves between capabilities.
+  (P5, and the interface beneath a WAN connection, open point 5). No `SPLITS.md` entry: no member moves between capabilities.
 - `CHANGELOG.md`, all under `[Unreleased]`. *Breaking for driver authors*: the row on `WanMode.UNKNOWN`
   (l.1060) is replaced by rows for P1 to P4 with the migration lines above; it says that no released
-  version carries the earlier shape. *Added*: the models row (l.1797) gains the four new names and its
+  version carries the earlier shape, and gives the stub of P4. *Added*: the `WanConnection` row (l.1734) gains
+  `remove_wan_connection`; the models row (l.1797) gains the four new names and its
   sentence on the password; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
   temporary row at l.4099 only `WanMode.UNKNOWN` is rewritten; `USB`, `XPON` and `THREAD` stay.
 
@@ -598,19 +666,21 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
    value.
 3. **Placement ladder.** Rung 5. No period for P1 to P4, because nothing is released; P5 keeps every name.
 4. **Correct home.** The types in `testprotocols`; the restore mapping in `testoperations`.
-5. **Overlap with capability protocols.** None. No protocol gains a member.
+5. **Overlap with capability protocols.** None. `WanConnection` gains its removal; `WanLinkAdmin` switches a
+   connection off and keeps it.
 6. **Overlap with operations.** No existing operation restores a WAN connection.
 7. **One consumer, and why now.** Maintainer-originated, before the archetype's first release. After it, P1
    to P3 each cost a deprecation period. All 5 reference drivers implement P1 to P4 before the `feat:` PR
    merges.
 8. **Every write verifiable.** The paired read shows each part. Under `AS_HELD` it shows the held method. A
-   password that reads `UNREADABLE` is confirmed by the session state. The failure-outcome paragraph of
-   `set_wan_connection` stays.
+   password that reads `UNREADABLE` is confirmed by the session state. A removal is shown by
+   `list_wan_connections`. The failure-outcome paragraph of `set_wan_connection` stays, and the removal has
+   its own.
 9. **Precise types.** Closed enums, frozen records, `Secret`; no `Any`.
-10. **Proportionality.** Two enums, two records and one helper are added. No runtime code in
+10. **Proportionality.** Two enums, two records, one member and one helper are added. No runtime code in
     `testprotocols`. No `OTHER` member.
-11. **Method grain.** One write and two reads, as before. *Granularity*: the connection stays one object
-    with one pair.
+11. **Method grain.** One write and two reads, as before, and one removal. *Granularity*: the connection stays
+    one object, and its removal belongs to one function. *Orthogonal*: the removal leaves the zone's list alone.
 12. **Unambiguous members.** Each value has one meaning; `AS_HELD` is an explicit choice and `UNKNOWN` is
     read only. *Omission*: no `None` means "leave as is". *Kinds of state*: the modes are settings; the
     administrative state stays in `WanConnectionState.admin_enabled`. *Visibility*: the reads leave no
@@ -633,7 +703,8 @@ Of 2026-12-25:
 
 6. The PPPoE password becomes a `Secret` in this change (P3).
 7. The IPv6 mode gets a result enum with `UNKNOWN` and a request member `AS_HELD` (P2).
-8. An unknown name is created where the family can, else `KeyError` (P4).
+8. An unknown name is created where the family can, else `KeyError` (P4). `remove_wan_connection` comes in
+   0.14.0 with it; a family that cannot create a connection refuses it.
 9. An uplink's name may be the uplink's own key; wording only (P5).
 10. Modes a device names and the enums lack read `UNKNOWN` until after the release.
 
@@ -650,6 +721,9 @@ Each is written above as recommended.
 4. **Uplinks that share an interface** (P5): only these take their own key; one alone keeps the interface's
    name. Recommended, since no name reported today changes. The alternative, the own key for every uplink of
    such a family, renames them all.
+5. **The interface beneath a connection** (P4): no read reports it, so a removed connection is not created
+   again where it was. Recommended: a `GAPS.md` entry for a defaulted, keyword-only field after 0.14.0, with
+   a test that restores a removed connection as its trigger. Both families that create connections hold it.
 
 ## Out of scope
 
@@ -657,6 +731,6 @@ Each is written above as recommended.
   takes the deprecation path in its own proposal.
 - New members for the modes that read `UNKNOWN` (decision 10).
 - The two passwords of `AcsConfig`, and the Wi-Fi passphrase: other proposals.
-- `remove_wan_connection` (P4), and the driver work for several uplinks on one interface (P5).
+- The driver work for several uplinks on one interface (P5).
 - The WAN MTU: an unreported setting, which the driver names.
 - The restore mapping of the remote-login modes: the reversible-writes follow-up.
