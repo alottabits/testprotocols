@@ -8,7 +8,8 @@
 | Status | `under review` |
 
 Revised 2026-12-25, before the first review: read again against the own-state change and the accepted
-driver rules. The IPv6 part, the PPPoE password, the unknown connection name, the removal of a connection and the uplink name were added.
+driver rules. The IPv6 part, the PPPoE password, the unknown connection name, the
+removal of a connection, the interface beneath it and the uplink name were added.
 
 ## Summary
 
@@ -17,7 +18,7 @@ member, `UNKNOWN`. That breaks rule 2 of "The cannot-tell member". The IPv6 part
 fault: it has no such member, so one driver reports a method the device never stated. The PPPoE
 password reads `None` everywhere, also where the device gives it. This proposal corrects the record
 while no release carries it, says what an unknown connection name does, adds the removal of a
-connection, and settles the uplink name.
+connection and a field for the interface beneath it, and settles the uplink name.
 
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
@@ -26,10 +27,11 @@ connection, and settles the uplink name.
 | P3 | The PPPoE password is a `Secret` | no | extend |
 | P4 | `set_wan_connection` creates a connection where the family can; `remove_wan_connection` takes it away | no | extend |
 | P5 | The uplink name where one interface carries several uplinks (wording) | the reads; not the naming rule | extend |
+| P6 | The interface beneath a WAN connection: a field in the request and in the read | no | extend |
 
 **Release status.** `WanMode`, `WanIpv6Mode`, `PppoeCredentials`, `WanConnectionConfig` and
 `WanConnection` came with the CPE gateway archetype, which is new in 0.14.0: a search of the tag
-`v0.13.0` finds none of them. P1 to P4 therefore need no deprecation period, no `@deprecated` marker
+`v0.13.0` finds none of them. P1 to P4 and P6 therefore need no deprecation period, no `@deprecated` marker
 and no row in `DEPRECATIONS.md`. The reversible-writes proposal calls `WanMode` a released member (its
 "Out of scope" and its note N4). That is not correct; the `GAPS.md` entry of 2026-12-13 already says so.
 
@@ -73,8 +75,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   ```python
   from __future__ import annotations
 
-  from dataclasses import dataclass
-  from enum import StrEnum
+  from dataclasses import dataclass, field
+  from enum import Enum, StrEnum
 
   from testprotocols.models.cpe_gateway import StaticAddressing, WanVlan
 
@@ -107,13 +109,26 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       UNKNOWN = "unknown"  # not stated, or a word with no member
 
 
+  class WanLowerInterface(Enum):  # P6
+      """What a write asks for the interface beneath a connection where it names none.
+
+      A plain ``Enum``, not a ``StrEnum``: it never compares equal to an interface name.
+      ``AS_HELD`` keeps the connection on the interface it is on; nothing is sent for it. For a
+      connection the device does not hold it is a ``KeyError``: a new connection names its
+      interface."""
+
+      AS_HELD = "as_held"  # keep the interface the connection is on
+
+
   @dataclass(frozen=True)
   class WanConnectionConfig:
       """One WAN connection as a write takes it: its *name* (the uplink name ``wan_admin`` takes
       too), its *mode* and the mode-specific parts. A part that does not apply to the mode is
       ``None``, and under ``WanMode.AS_HELD`` both ``pppoe`` and ``static`` are; a configuration
       whose parts contradict its mode is rejected before any write. *vlan* ``None`` is an untagged
-      uplink. *ipv6* ``None`` is a connection with no IPv6 part: IPv6 is off."""
+      uplink. *ipv6* ``None`` is a connection with no IPv6 part: IPv6 is off. *lower_interface* is
+      the interface the connection is to run over, by the device's own name: beneath the tag of
+      *vlan*, and beneath the PPPoE client."""
 
       name: str
       mode: WanMode
@@ -121,13 +136,18 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       static: StaticAddressing | None = None
       vlan: WanVlan | None = None
       ipv6: WanIpv6 | None = None
+      lower_interface: str | WanLowerInterface = field(
+          default=WanLowerInterface.AS_HELD, kw_only=True
+      )
 
 
   @dataclass(frozen=True)
   class HeldWanConnection:
       """One WAN connection as the reads return it. *pppoe* is filled exactly when *mode* is
       ``PPPOE``, *static* exactly when it is ``STATIC``. *vlan* ``None`` is an untagged uplink.
-      *ipv6* ``None`` is a connection with no IPv6 part: IPv6 is off.
+      *ipv6* ``None`` is a connection with no IPv6 part: IPv6 is off. *lower_interface* is the
+      interface the connection runs over, by the device's own name: beneath the tag of *vlan*, and
+      beneath the PPPoE client. ``None``: not reported, the device states no such interface.
       ``testoperations.wan_connection.restore_request`` gives the request that writes it back."""
 
       name: str
@@ -136,6 +156,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       static: StaticAddressing | None = None
       vlan: WanVlan | None = None
       ipv6: HeldWanIpv6 | None = None
+      lower_interface: str | None = field(default=None, kw_only=True)
   ```
 
   The write keeps its signature. The reads change their return type:
@@ -172,7 +193,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   device states the mode.
 
   *Restore.* The mapping belongs in `testoperations` (rule C6 of the precise-types design). This is the
-  helper with P2 and P3 included:
+  helper with P2, P3 and P6 included:
 
   ```python
   from dataclasses import replace
@@ -187,9 +208,10 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
       Each ``WanModeKind`` member becomes the ``WanMode`` member of the same name, and ``UNKNOWN``
       becomes ``AS_HELD``; the IPv6 part likewise, where ``STATIC`` with no address also becomes
-      ``AS_HELD``. ``AS_HELD`` puts nothing back: ``set_wan_connection`` refuses to change such a
-      method, and a change made by other means stays. After ``remove_wan_connection`` the request
-      cannot be written (``KeyError``): the found method is gone.
+      ``AS_HELD``. A *lower_interface* the read did not report becomes ``AS_HELD`` too. ``AS_HELD``
+      puts nothing back: ``set_wan_connection`` refuses to change what is so read, and a change
+      made by other means stays. After ``remove_wan_connection`` a request that holds ``AS_HELD``
+      cannot be written (``KeyError``): what it would keep is gone.
 
       *pppoe_password* is written where the read gave the PPPoE password as ``UNREADABLE``, and is
       not used otherwise: a password the read gave is written back as read. Where it is needed and
@@ -203,8 +225,15 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       mode = (
           WanMode.AS_HELD if held.mode is WanModeKind.UNKNOWN else WanMode(held.mode.value)
       )
+      lower = held.lower_interface
       return WanConnectionConfig(
-          held.name, mode, pppoe, held.static, held.vlan, _ipv6_request(held.ipv6)
+          held.name,
+          mode,
+          pppoe,
+          held.static,
+          held.vlan,
+          _ipv6_request(held.ipv6),
+          lower_interface=WanLowerInterface.AS_HELD if lower is None else lower,
       )
 
 
@@ -260,6 +289,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | the password in `pppoe` | both sides are `CLEAR`, or both are `DEVICE_STORED`, with the same text; in every other case the driver cannot compare and sends it |
   | `vlan` | the two are equal |
   | `ipv6` | the request says `AS_HELD`; or both are `None`; or the two modes have the same name and the fields are equal |
+  | `lower_interface` | the request says `AS_HELD`; or both hold the same name |
 
   *Docstring sentences.*
   - `WanMode`, `WanModeKind`, `WanConnectionConfig`, `HeldWanConnection`: as in the block above. The
@@ -288,9 +318,11 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
     held address or client object, and takes its values from the device, not from the request.
   - *Exports and tests*: `models/__init__.py` exports `WanModeKind` and `HeldWanConnection`.
     `test_cpe_gateway_models.py`: the `WanMode` row (l.21) changes and a `WanModeKind` row is added;
-    `HeldWanConnection` joins the frozen-record list (l.76), the field-order test (l.106) and the re-export
+    `HeldWanConnection` joins the frozen-record list (l.76), the field-order test (l.106, where
+    `WanConnectionConfig` gains `lower_interface` at the end) and the re-export
     list (l.155). `test_unambiguous_members.py` l.2884: the pin of the removed sentence is replaced by pins
-    of the new ones. New tests cover `restore_request`: every member, both password cases, `UNKNOWN`.
+    of the new ones. New tests cover `restore_request`: every member, both password cases, `UNKNOWN`, an
+    interface reported and not reported.
 - **Neutrality evidence**: the reviewed-family list of the CPE gateway
   (`docs/architecture/cpe-gateway-protocol-design.md`). The cells are what the reference drivers do.
 
@@ -490,11 +522,13 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 - **Proposed design**: added to `set_wan_connection`:
 
   > A name the device does not hold is created where the family can create a connection under it, and raises
-  > ``KeyError`` otherwise; ``remove_wan_connection`` takes a created connection away. ``AS_HELD``, for the
-  > mode or the IPv6 part, raises ``KeyError`` for such a name in every family: nothing is held to keep.
+  > ``KeyError`` otherwise; ``remove_wan_connection`` takes a created connection away. A write that creates
+  > names the interface beneath (``lower_interface``). ``AS_HELD``, for the mode, the IPv6 part or that
+  > interface, raises ``KeyError`` for such a name in every family: nothing is held to keep.
 
-  A created connection is one the reads then report. The driver's docstring states what a name must meet
-  (on one family, an entry in the WAN zone). The new member:
+  Since `AS_HELD` is the default of `lower_interface` (P6), a misspelt name in a write that names no interface
+  creates nothing, on any family. A created connection is one the reads then report. The driver's
+  docstring states what a name must meet (on one family, an entry in the WAN zone). The new member:
 
   ```python
   class WanConnection(Protocol):  # the member added
@@ -513,9 +547,10 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
           blocks the removal; what the device then does with them is its reaction.
 
           A connection whose read raises is removed all the same: the removal needs its name only.
-          Writing a found record back (``set_wan_connection``) creates the connection with what
-          the record states. The interface beneath it and the other settings no read reports are
-          not restored.
+          Writing a found record back (``set_wan_connection``) creates the connection again, over
+          the interface it was on, with what the record states. Settings no read reports are not
+          restored. A connection whose read did not state its method, its IPv6 method or the
+          interface beneath it cannot be created again from that read.
 
           The driver does not check what runs over the connection. Removing the one the test itself
           reaches the device over can cut off that access, and the acknowledgement with it.
@@ -534,11 +569,21 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   it. On the family that creates only names the WAN zone lists, taking the entry away would also make it
   impossible to create the connection again.
 
-  *What the way back does not cover.* The record does not say which interface a connection sits on. After a
-  removal, one family creates it with no interface beneath it, and the other on the first port of its WAN
-  list. That is the stated loss of a removal (driver rules, P1, items 3 and 7), and no ground to refuse. A
-  test that wants its found connection back changes it with `set_wan_connection`, and removes only what it
-  created. See open point 5.
+  *What the way back covers.* The record names the interface beneath the connection (P6), so a removed
+  connection written back from its earlier read returns where it was, with its tag, method, addresses and
+  IPv6 part. What still does not come back:
+
+  | Lost | What the caller can do |
+  | --- | --- |
+  | Settings no read reports: the MTU, further options of the client or of the tagged interface, an IPv6 part's place on another interface than the connection's | nothing through the contract |
+  | The name of a tagged interface that the driver did not name | nothing; the driver makes one under its own name, and a rule that named the old one does not find it |
+  | The PPPoE password, where the read gave `UNREADABLE` | pass it to `restore_request` |
+  | The administrative state, which this record does not hold | `WanLinkAdmin` |
+  | The whole connection, where the read gave a method as `UNKNOWN`, a `STATIC` IPv6 part with no address, or no interface | do not remove it: the write back raises `KeyError` |
+
+  That is the stated loss of a removal (driver rules, P1, items 3 and 7), and no ground to refuse. A test
+  that wants its found connection back unchanged changes it with `set_wan_connection`, and removes only
+  what it created.
 - **Mechanism**: `extend`
   The sentence is a promise of the member, so a driver cannot make it alone. The removal needs a member: no
   value of the record means "no such connection", and `WanLinkAdmin` only switches a connection off.
@@ -556,7 +601,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
     ```
 
   - *Reference drivers*: 2 of 5 implement the removal, 3 add the refusal. The writes already create or raise as
-    above, apart from the `KeyError` for `AS_HELD`.
+    above, apart from the `KeyError` for `AS_HELD` and the interface, which the 2 now take from the request (P6).
   - *Tests*: `test_cpe_gateway_templates.py` (l.18 and l.71) lists the member; a test pins its docstring.
 - **Neutrality evidence**:
 
@@ -630,6 +675,97 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   *Device checks.* VeloCloud: does the API list a second overlay as a second link on the same interface?
   Which of the two keys stays the same when the overlay is edited? Does a link have a switch of its own?
 
+### P6 — models `WanConnectionConfig`, `HeldWanConnection`: the interface beneath the connection
+
+- **Item**: P6, model (`lower_interface` in both records; `WanLowerInterface`, new).
+- **Need**: no record says which interface a WAN connection runs over. A test that removes a connection
+  cannot create it again where it was. And a write that creates one leaves the place to the driver: one
+  reference driver takes the first Ethernet port of the WAN list, the other creates a connection over no
+  interface at all, which cannot carry a tag. Neither tells the caller. "Nothing picked"
+  (`docs/archetypes/README.md`) asks for the opposite.
+
+  *What was checked.* `port_status` reports ports, not which one a connection uses. `WanUplinks` and
+  `WanLinkAdmin` name the connection, not what is beneath it.
+- **Proposed design**: the field and the enum are in the blocks of P1. The place is a setting of the
+  connection, so it is read and written with it.
+
+  | | In the read | In the request |
+  | --- | --- | --- |
+  | a name | the connection runs over this interface | put the connection on this interface |
+  | the default | `None`: not reported, the device states no such interface | `AS_HELD`: keep the interface the connection is on |
+
+  The two defaults are two different values, and each has one meaning. `AS_HELD` does not mean "the device
+  chooses" for a new connection: it is a `KeyError` there, as for the mode. So a caller who creates names the
+  place, and no driver picks one.
+
+  *Which name.* The device's own name of the interface, never a label or a description. For a port it is
+  the name `port_status` gives.
+
+  | The connection | What `lower_interface` names |
+  | --- | --- |
+  | untagged | the interface it runs over |
+  | with `vlan` | the interface beneath the tag; the tagged interface itself is not named, `vlan` states it |
+  | `PPPOE` | the interface the PPPoE client runs over, not the PPP interface; with `vlan`, the one beneath the tag |
+  | over a bridge or a bond | the bridge or the bond, one interface with one name; its members are not listed (`L2Bridge` reads those of a bridge) |
+  | over several interfaces that no single interface joins | none: the read raises naming them ("Ambiguous object") |
+
+  *A write that changes it* moves the connection, with its tag and its IPv6 part. Its administrative state
+  goes with it, as on a change of the tag. The interface it leaves stays as it is, and so does a tagged
+  interface something else uses.
+
+  *Errors*, beside those of P1. In every row nothing is sent.
+
+  | Request | Error |
+  | --- | --- |
+  | An empty name | `ValueError` |
+  | `AS_HELD`, the default, for a connection the device does not hold | `KeyError`, naming the connection |
+  | An interface the device does not hold | `KeyError`, naming the interface. A family whose configuration may name an absent interface takes the name, and its driver says so |
+  | Any name, on a family that states no such interface or has no documented form to write it | `NotSupportedError`: no documented form |
+  | A name, over a held connection whose read gives `None` on a family that can write it | `NotSupportedError`: no way back; the way out is to remove the connection and create it |
+  | The name of a tagged interface | `NotSupportedError`: it would read back as another name and a tag; the way out is to name the interface beneath and state the tag in `vlan` |
+  | An interface on which the reads would not report the connection | `NotSupportedError`: it would not read back; the message says which interfaces qualify |
+
+  *Docstring sentences.* `WanLowerInterface` and the two records: as in the blocks of P1.
+  `set_wan_connection`, added: "``lower_interface`` moves the connection to the named interface, its tag
+  and IPv6 part included; ``WanLowerInterface.AS_HELD``, the default, keeps the one it is on. A family that
+  states no such interface refuses any name (``NotSupportedError``)." In the module docstring, the "In
+  scope" list "(mode, credentials, static addressing, tag, IPv6 part)" becomes "(mode, credentials, static
+  addressing, tag, IPv6 part, the interface beneath)".
+
+  *The alternatives.*
+
+  | Alternative | Why not |
+  | --- | --- |
+  | `str \| None` in the request, `None` = keep, or the driver's choice for a new one | Two meanings in one value |
+  | A member "the device chooses" | No reviewed family has such a setting; the choice would be the driver's |
+  | The name in `WanVlan` | An untagged connection has a place too |
+  | The path of interfaces, tag and PPP included | Repeats `vlan` and `mode`, and can contradict them |
+- **Mechanism**: `extend`
+  A driver has no place to report the name. The record owns the concern, so no new capability.
+- **Placement**: promote, on the core records. 2 of 5 reviewed families state and write it, which is what
+  "Visibility" (question 12) asks of a field; the others report `None` and refuse a name.
+- **Affected**: `WanConnection`, composed by `CpeGatewayDevice`. Both records are new after 0.13.0: a
+  0.13.0 user changes nothing.
+  - *Driver authors*: "report the interface beneath in `HeldWanConnection.lower_interface`, or `None`; write
+    a name or refuse it; for a new connection take the interface from the request, and raise `KeyError` for
+    `AS_HELD`".
+  - *Reference drivers*: 2 of 5 read and write it, and stop choosing a place. The other 3 refuse a name.
+  - *Exports and tests*: `models/__init__.py` exports `WanLowerInterface`. `test_cpe_gateway_models.py`
+    pins that it is a plain `Enum`, both defaults, and that the field is keyword-only.
+- **Neutrality evidence**:
+
+  | Family | What the device holds | Read | Written |
+  | --- | --- | --- | --- |
+  | OpenWrt | the interface section's `device`, one name, or the older `ifname` (netifd `interface.c`, l.65, l.67 and l.966 to l.970); beneath a tag, the `ifname` of the `8021q` device | the name; `None` where the section holds neither | yes, as `device` |
+  | RouterOS | the `interface` of the DHCP client ("Interface the DHCP client runs on."), of the address or of the PPPoE client; beneath a tag, the `interface` of the VLAN interface | the name; a PPPoE client can hold several: raises | yes; for `DHCP` and `STATIC` only an interface in the WAN interface list, since the reads report no other |
+  | RDK-B | the WAN manager's interface has two writable strings, `Name` and `BaseInterface` (`RdkWanManager_v2.xml`, l.219 and l.231); the page does not say which one names the port | `None` until checked | refused until checked |
+  | prplOS | an IP interface refers to the one beneath by a path, `LowerLayers`, which is writable; how the WAN manager's own interface refers to it is not established | `None` until checked | refused until checked |
+  | FRITZ!OS | no interface name; `WANAccessType` states the medium (`DSL`, `Ethernet`) | `None` | refused |
+
+  *Device checks.* RDK-B: what do `Name` and `BaseInterface` hold on a running device, and does a write of
+  one move the connection? prplOS: which object ties a WAN mode to its port, and can it be written?
+  RouterOS: how does a read print a PPPoE client over two interfaces?
+
 ## Records the `feat:` PR updates
 
 - `docs/architecture/precise-types-design.md`, "The cannot-tell member": the sentence "`WanMode` breaks
@@ -640,13 +776,13 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   (l.779 and l.1472), of the table of writes (l.1429, where the removal gets a row), of §8 (l.1992, l.2069, l.2070 and l.2103) and of row M6 (l.2660).
 - `packages/testprotocols/GAPS.md`: the entry "2026-12-13 — `WanMode`: split into a request enum and a
   result enum" is closed. In "2026-12-13 — reversible writes", the CPE gateway pass no longer lists
-  `PppoeCredentials.password`. The PPP session entry (l.2104) cites the new form. Two entries are added
-  (P5, and the interface beneath a WAN connection, open point 5). No `SPLITS.md` entry: no member moves between capabilities.
+  `PppoeCredentials.password`. The PPP session entry (l.2104) cites the new form. One entry is added
+  (P5). No `SPLITS.md` entry: no member moves between capabilities.
 - `CHANGELOG.md`, all under `[Unreleased]`. *Breaking for driver authors*: the row on `WanMode.UNKNOWN`
-  (l.1060) is replaced by rows for P1 to P4 with the migration lines above; it says that no released
+  (l.1060) is replaced by rows for P1 to P4 and P6 with the migration lines above; it says that no released
   version carries the earlier shape, and gives the stub of P4. *Added*: the `WanConnection` row (l.1734) gains
-  `remove_wan_connection`; the models row (l.1797) gains the four new names and its
-  sentence on the password; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
+  `remove_wan_connection`; the models row (l.1797) gains the five new names, the field
+  `lower_interface` and its sentence on the password; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
   temporary row at l.4099 only `WanMode.UNKNOWN` is rewritten; `USB`, `XPON` and `THREAD` stay.
 
 ## Decisions reopened
@@ -664,27 +800,30 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 1. **Recorded decisions.** See "Decisions reopened". P1 closes the `GAPS.md` entry of 2026-12-13.
 2. **Vendor neutrality.** A table per item. Every reviewed family can implement each item, or refuses per
    value.
-3. **Placement ladder.** Rung 5. No period for P1 to P4, because nothing is released; P5 keeps every name.
+3. **Placement ladder.** Rung 5. No period for P1 to P4 and P6, because nothing is released; P5 keeps every name.
 4. **Correct home.** The types in `testprotocols`; the restore mapping in `testoperations`.
 5. **Overlap with capability protocols.** None. `WanConnection` gains its removal; `WanLinkAdmin` switches a
    connection off and keeps it.
 6. **Overlap with operations.** No existing operation restores a WAN connection.
 7. **One consumer, and why now.** Maintainer-originated, before the archetype's first release. After it, P1
-   to P3 each cost a deprecation period. All 5 reference drivers implement P1 to P4 before the `feat:` PR
+   to P3 each cost a deprecation period, and the default of P6 could no longer change. All 5 reference
+   drivers implement P1 to P4 and P6, or refuse, before the `feat:` PR
    merges.
 8. **Every write verifiable.** The paired read shows each part. Under `AS_HELD` it shows the held method. A
    password that reads `UNREADABLE` is confirmed by the session state. A removal is shown by
    `list_wan_connections`. The failure-outcome paragraph of `set_wan_connection` stays, and the removal has
    its own.
 9. **Precise types.** Closed enums, frozen records, `Secret`; no `Any`.
-10. **Proportionality.** Two enums, two records, one member and one helper are added. No runtime code in
+10. **Proportionality.** Three enums (one with a single member), two records, one field in each
+    connection record, one member and one helper are added. No runtime code in
     `testprotocols`. No `OTHER` member.
 11. **Method grain.** One write and two reads, as before, and one removal. *Granularity*: the connection stays
     one object, and its removal belongs to one function. *Orthogonal*: the removal leaves the zone's list alone.
 12. **Unambiguous members.** Each value has one meaning; `AS_HELD` is an explicit choice and `UNKNOWN` is
     read only. *Omission*: no `None` means "leave as is". *Kinds of state*: the modes are settings; the
     administrative state stays in `WanConnectionState.admin_enabled`. *Visibility*: the reads leave no
-    connection out for what they cannot state. *Identity*: P5. For the helper, *Cannot-tell values*: it names
+    connection out for what they cannot state. *Identity*: P5; P6 takes the device's own
+    name. The default `AS_HELD` of P6 is open point 5. For the helper, *Cannot-tell values*: it names
     how it treats `UNKNOWN`; *The caller's choice*: it raises for a missing password and never chooses one.
 
 ## Maintainer decisions
@@ -707,6 +846,8 @@ Of 2026-12-25:
    0.14.0 with it; a family that cannot create a connection refuses it.
 9. An uplink's name may be the uplink's own key; wording only (P5).
 10. Modes a device names and the enums lack read `UNKNOWN` until after the release.
+11. The interface beneath a WAN connection gets a field in 0.14.0, so that a removed connection can be
+    created again where it was (P6).
 
 ## Open points
 
@@ -721,9 +862,15 @@ Each is written above as recommended.
 4. **Uplinks that share an interface** (P5): only these take their own key; one alone keeps the interface's
    name. Recommended, since no name reported today changes. The alternative, the own key for every uplink of
    such a family, renames them all.
-5. **The interface beneath a connection** (P4): no read reports it, so a removed connection is not created
-   again where it was. Recommended: a `GAPS.md` entry for a defaulted, keyword-only field after 0.14.0, with
-   a test that restores a removed connection as its trigger. Both families that create connections hold it.
+5. **The default `AS_HELD` of `lower_interface`** (P6): a write that names no interface keeps the held one,
+   and raises for a new connection. Recommended: most tests change something else, only 2 of 5 families state
+   the interface, and a forgotten name can then neither move nor create a connection. Against it: "Omission"
+   says that a missing entry never means "leave as is", and `Tr069Client.set_acs` takes its `AS_HELD` with no
+   default for that reason. The alternative is the same field, keyword-only and required: every request then
+   says `AS_HELD` or a name.
+6. **A connection over no interface**, which one reviewed family can hold (P6): it reads `None`, as "not reported", and
+   once removed it is not created again. Recommended, since only one family shows it. The alternative is a
+   value of its own in both records.
 
 ## Out of scope
 
