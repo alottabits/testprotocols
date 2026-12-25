@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `filter-and-nat-rules` — maintainer-originated: a test can rely on what a filter, NAT, shaping or exclusion rule says, and can write back the list it read, on every family, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -199,14 +199,26 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > Where the device holds one list per address family, a rule belongs to the family that its addresses or its
   > protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order between an IPv4 rule and an IPv6
   > rule decides no packet, so any is accepted. A rule that names neither family is written into both lists, at
-  > its place among the rules of each.
+  > its place among the rules of each. A protocol of one family with an address of the other is a caller error
+  > (``ValueError``).
   >
   > ``get_acl`` reports a rule that both lists hold once, where these shared rules stand in the same order in
-  > both. Between two of them it returns the IPv4 rules first. Any other held rule that names no address is
-  > reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source.
+  > both. Between two of them it returns the IPv4 rules first. Any other held rule that names neither family,
+  > by its addresses or its protocol, is reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source.
+  >
+  > On every device, ``0.0.0.0/0`` and ``::/0`` only name the address family. Where the protocol or the other
+  > address names it already, that side reads ``"any"``; where nothing else does, the prefix is reported as
+  > source. The two spellings are one rule.
 
   Every request fits: one list always gives two lists in which the shared rules have the same order. So nothing
   is refused here, and the request reads back, apart from the order that decides no packet.
+
+  A rule that names its family by its protocol only reads the same from one list and from two:
+
+  | Written | Held in one list | Held in the IPv6 list of two | Read, both |
+  | --- | --- | --- | --- |
+  | `ICMP6`, source `"any"` | ICMPv6, any source | ICMPv6, any source | `ICMP6`, source `"any"` |
+  | `ICMP6`, source `"::/0"` | ICMPv6, any IPv6 source | ICMPv6, any source | `ICMP6`, source `"any"` |
 
   A test that needs neighbours writes:
 
@@ -267,8 +279,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > equal. The empty tuple means that the reported fields are the whole match. A protocol that
   > ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol in this field. When a
   > later release gives a condition a field of its own, its word also stays here for the deprecation period, 6
-  > months, beside the new field. A rule that takes only what a rule of another list leaves names that rule
-  > here, where the member says so.
+  > months, beside the new field. Where the member says so, a rule also names here another rule, of this
+  > list or another, that decides part of its traffic.
 
   The last sentence replaces "each one added there leaves the tuple" in driver rules P4. During that period a
   writer may give the field, the word, or both; where they disagree, the call is a `ValueError`.
@@ -351,8 +363,9 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > exclusion that does not apply on all of them names, as words, the interfaces it does apply on.
   >
   > On a family that does not evaluate its exclusions in list order, two held exclusions with different exits
-  > and overlapping matches each name the other in ``unreported_matches``: the list cannot say which of them
-  > decides.
+  > and overlapping matches each name the other in ``unreported_matches``, by its match in the device's own
+  > words: the list cannot say which of them decides. This word is not part of the key, so a request that gives
+  > the pair back is paired by the matches and the other words.
 
   In `set_vpn_exclusions`:
 
@@ -794,7 +807,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
   It holds a set because four families match several values in one class. With one value per record, such a
   class could be neither stated nor written, and widening a released record later would need a deprecation. A
-  family that matches one value per rule refuses several per value.
+  family that matches one value per rule refuses several per value, and one that matches by a value and a mask
+  refuses a set the mask cannot express.
 
   The released pair *match_type* / *value* has no spelling for this
   kind: both are `None`. `L7MatchType` gets no member, since it goes at the end of its period. A family that
@@ -1165,6 +1179,18 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 | N8 | The row is split. With C7, `None` means any address in every record. | P7 |
 | N9 | The driver shape is part of the sentence. | Release and migration |
 
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P2) | The prefix is limited to rules that name neither family. A second gap in the same text is closed: `::/0` beside `ICMP6` is the same rule as `"any"`, and reads `"any"` on a device with one list and on one with two. | P2 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | The sentence covers a rule of this list or another. | P3 |
+| N2 | The word is the other exclusion's match. It is not part of the key. | P4 |
+| N3 | A set the mask cannot express is refused per value. | P8 |
+
 ## Review response (testprotocols review team, 2026-12-25)
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -1390,3 +1416,84 @@ No finding.
 - N7 (P8): Comware, VRP and OneOS6 match up to eight DSCP values in one class, and IOS XE several. `DscpMatch(dscp: int)` sends them all to `unreported_matches`. A `frozenset[int]` before release would avoid a retype of a released union member later. The L7 side has no evidence: say that every `L7Firewall` family refuses the kind, or cite one that holds it.
 - N8 (P7): The `DEPRECATIONS.md` row for `L3Rule.src_cidr`/`dst_cidr` also carries `UplinkStatus` and `NetworkAttachment` fields. "The row … is replaced" should split it, not drop those. `SwitchAclRule` and `FlowMatch` keep "`None` any address" in their own row, so the same field name will mean two things across records until they follow.
 - N9 (all): The reference-driver binding in "Release and migration" should also carry the driver shape: each changed write checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads nothing back (`docs/archetypes/README.md`, "The reference corpus").
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh: the text that answers the prior C1 (P2) raises a new condition (C1 below), so this review counts as a round. It is an incremental review of the delta from e7c1d0f to 10b326c, and of the nine prior conditions.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | The delta adds the two switch families and the `get_bound_list` sentence; nothing else changes (rest carried from e7c1d0f) |
+| P2 | accept with conditions | yes | Prior C1 is met. The new read rule gives a one-family rule that names no address a family prefix as source, so `SwitchAclRule(ALLOW, ICMP6)`, the item's own example, does not read back |
+| P3 | accept | yes | The added sentence on another list's rule and the two `GAPS.md` entries are sound; a wording point is a note |
+| P4 | accept | yes | Prior C2, C3 and C4 are met: the bound interfaces are stated and are no condition, the twelve families are in the table, and an unordered family refuses the overlap |
+| P5 | accept | yes | Prior C5 and C6 are met: the place among other members' rules is fixed and readable, and the exemption's steps are one commit or a `lossy:` line |
+| P6 | accept | yes | The delta adds one sentence (no split, since these lists have no order); carried from e7c1d0f |
+| P7 | accept | yes | Prior C7 is met: the text holds comma-joined prefixes, and `None` keeps its announced meaning, any address |
+| P8 | accept | yes | Prior C8 is met: a plain frozen dataclass, and the write member raises; `frozenset[int]` is precise |
+| P9 | accept | yes | The delta adds only a `GAPS.md` entry; carried from e7c1d0f |
+| P10 | accept | yes | Refuses what would not read back; carried from e7c1d0f |
+| P11 | accept | yes | Prior C9 is met: replies are promised only where the opposite pair accepts, and `DefaultAction.ACCEPT` has one meaning in all three members |
+| P12 | accept | yes | One error where `False` had two meanings; carried from e7c1d0f |
+
+### 0. Neutrality
+Met. The delta adds vendor names only to Neutrality evidence tables and to the device checks under them (P1, P4, P5, P8). It adds no organisation, site, host, address, person or ticket identifier. The PR still adds one file under `docs/proposals/`, which matches `proposal:`.
+
+### 1. Recorded decisions
+In "Decisions reopened", the P7 row now reads "narrow to `str | None` (announced) … `None` keeps its announced meaning until then" (`docs/proposals/2026-12-25-filter-and-nat-rules.md:1085`). That matches the item text at `:675-678`. The `DEPRECATIONS.md` row is now split, not replaced (`:754-756`), so the `UplinkStatus` and `NetworkAttachment` parts stay. There is no silent reopening.
+
+### 2. Vendor and tool neutrality
+- **P4** now covers the twelve families that implement `set_vpn_exclusions` (`:395-405`). FortiOS (router) moves to the policy-route row, because its exclusion is a policy route that binds to no interface. RouterOS (router) is cited by page. For Catalyst SD-WAN, the conditions come from the reference driver, as the other router rows do, and the order is named as a device check (`:410`).
+- I tried to check the RouterOS quote ("Policy order is important", `ip/ipsec/policy`) with `WebFetch`. The manual site redirected to a shell page with no content, so the quote is not verified here. It decides nothing: under the new refusal (C4 of e7c1d0f), a family without list order is covered either way.
+- **P1** adds FortiSwitch 400 and Omada SG3452P (`:175`).
+
+### 3–6.
+The delta adds no member, signature or placement beyond what the prior conditions asked. `DscpMatch.dscp` widening from `int` to `frozenset[int]` (prior N7) changes an unreleased union member, so no deprecation applies. No escalation.
+
+### 7. One consumer, and why now
+Unchanged from e7c1d0f: neutrality evidence across the recorded family lists is the substitute. The corpus counts (reference corpus, commit 82152e3) are unchanged. "Release and migration" now binds every reference driver, in the driver shape of `docs/archetypes/README.md`, before the `feat:` PR merges (`:1074-1076`).
+
+### 8. Every write verifiable
+- `set_vpn_exclusions` → `get_vpn_exclusions(form="current")`. An exclusion written with the empty tuple now reads back with the empty tuple (`:366-368`). An unordered family refuses the overlapping pair, so the order of a list that reads back decides as stated (`:370-372`). Met.
+- `set_outbound_rules` → `get_outbound_rules`. A request that moves only some of the per-uplink entries splits the device rule (`:491-492`), and each part reads back as its own entry. The failure outcome of the list write stays as stated. Met.
+- `set_acl` → `get_acl` (P2). A rule that names neither family is written into both lists and reported once (`:201-205`). But the last sentence of the new text, "Any other held rule that names no address is reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source" (`:205-206`), also catches a rule that names its family by protocol alone. `SwitchAclRule(RuleAction.ALLOW, RuleProtocol.ICMP6)` (`:215`) names IPv6 by its protocol, so it goes into the IPv6 list only (`:199-200`). It is then not a shared rule and names no address, so it reads back with `src_cidr="::/0"`, where it was written with the released default `"any"` (`models/switch.py:428`). The claim "the request reads back" (`:208-209`) then fails for the item's own example (C1).
+
+### 9. Precise types
+`DscpMatch.dscp: frozenset[int]`: precise, fits a frozen record, and is compared by value in the `ShapingRule` key. Met.
+
+### 10. Proportionality
+`DscpMatch` checks nothing in the record (rules C1 and C5). The write member raises for an empty set or a value outside 0–63 (`:792-793`). The P7 transition stays in `testoperations` (rule C6). Every change is proportionate.
+
+### 11. Method grain
+- **P5, exemption lines.** Written in one commit where the family has one; elsewhere the driver states the moment between the steps as a `lossy:` line with its source (`:515-517`). The evidence names IOS XE, Comware and VRP as the families that change the lines in steps (`:592-594`). Met.
+- **P5, split of a device rule over several uplinks** (`:491-492`): one list write of one member, with its stated failure outcome. No finding.
+
+### 12. Unambiguous members
+- (a) `L3Rule.src_cidr=None` now has one meaning, any address. A side that holds prefixes always fills the text (`:664-666`). No finding.
+- (a) `OutboundNatRule.translated_address=None` is now limited to a translating rule (`:439`). No finding.
+- (e) **P4, order.** One meaning: an unordered family refuses the overlap on a write, and the read names each pair (`:353-355`, `:370-372`). No finding. N2 asks which word names an exclusion.
+- (e) **P11, replies.** One meaning across families (`:931-935`). No finding.
+- (h) **P5, one device table.** The place is fixed (behind the 1:1 and 1:many source side, ahead of every zone's masquerade), and any other place reads as a word (`:463-468`). An exemption that a mapping ahead would defeat is refused per value, naming the mapping. No finding.
+- (g) The three cases that still make a list unreadable get `GAPS.md` entries (`:278-279`, `:1068-1070`). No finding.
+- (a) **P2.** `0.0.0.0/0` and `::/0` stand for "this family only" on a rule held in one list. On a rule whose protocol already names the family, they add a value the request did not have (C1).
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:199-209`; a new defect in the same text is C1 below |
+| C2 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:350-351`, `:366-368`, `:381-382` |
+| C3 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:395-405`, `:410` |
+| C4 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:353-355`, `:370-372` |
+| C5 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:461-472` |
+| C6 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:512-517`, `:592-594` |
+| C7 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:663-685`, `:1085` |
+| C8 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:781-797` |
+| C9 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:928-940` |
+
+### Conditions
+- C1 (P2): In the `get_acl` text, limit the family prefix to rules that name neither family. For example: "Any other held rule that names neither family, by its addresses or its protocol, is reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source." A rule whose protocol names its family (`RuleProtocol.ICMP`, `RuleProtocol.ICMP6`) is then reported as written, and `SwitchAclRule(RuleAction.ALLOW, RuleProtocol.ICMP6)` reads back with `src_cidr` `"any"`. Without this, the neighbour-discovery rule the item tells callers to write never reads back on a device with one list per family, and the claim at `:208-209` is false.
+
+### Notes
+- N1 (P3, P4): P3's new sentence covers "a rule of another list" (`:270-271`). P4 has two exclusions of the same list name each other (`:353-355`). Widen P3's sentence to "another rule, of this list or another, where the member says so", so the field text covers both uses.
+- N2 (P4): An exclusion has no name; its key is `(match, unreported_matches)`. Say which word names the other exclusion of an overlapping pair, for example its match in the device's words. Because each word is part of the other's key, also say that the pair is paired by its matches when a request gives it back as read.
+- N3 (P8): FortiGate matches a set through `tos`/`tos-mask` (`:838`), so it can hold only the sets that one value and mask express. Say that such a family refuses per value a set its mask cannot express, beside the sentence on one-value families (`:797`).
