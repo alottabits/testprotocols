@@ -477,7 +477,7 @@ def test_p6_set_acl() -> None:
         "is the way back",
         "the driver gives *binding* a list of its own, under a free name",
         "it writes the shared list, and its docstring states who else uses it",
-        "This does not reach a list a ``ManagementBinding`` also uses",
+        "It never writes a shared list that a ``ManagementBinding`` also uses",
         "the way out is to write the list through the ``ManagementBinding``, with every rule the"
         " list needs.",
         "naming ``ManagementBinding()`` with rules that select the service by protocol and port",

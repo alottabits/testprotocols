@@ -66,15 +66,16 @@ class AccessLists(Protocol):
         where the driver cannot unbind the list, or where the result would not read back empty.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
-        under a free name. Where the family cannot, it writes the shared list, and its docstring
-        states who else uses it (``docs/archetypes/README.md``, "Shared-object scope"). This does
-        not reach a list a ``ManagementBinding`` also uses: the write is refused per value
-        (``NotSupportedError``), since it could cut off the test's own connection, and the way out
-        is to write the list through the ``ManagementBinding``, with every rule the list needs. The
-        deprecated ``SwitchAcl`` keeps its released behaviour for its period. A slot found holding a
-        shared list (its name from ``get_bound_list``) is given a list of its own by this member;
-        the caller restores each such slot with ``set_bound_list(binding, direction, family,
-        found_name)``, which binds the shared list again and deletes the driver's own copy.
+        under a free name, and the shared list stays as held. Where the family cannot, it writes
+        the shared list, and its docstring states who else uses it (``docs/archetypes/README.md``,
+        "Shared-object scope"). It never writes a shared list that a ``ManagementBinding`` also
+        uses: that write is refused per value (``NotSupportedError``), since it could cut off the
+        test's own connection, and the way out is to write the list through the
+        ``ManagementBinding``, with every rule the list needs. The deprecated ``SwitchAcl`` keeps
+        its released behaviour for its period. A slot found holding a shared list (its name from
+        ``get_bound_list``) is given a list of its own by this member; the caller restores each
+        such slot with ``set_bound_list(binding, direction, family, found_name)``, which binds the
+        shared list again and deletes the driver's own copy.
 
         Each rule is written with its own state (``SwitchAclRule.enabled``) at its place in the
         order; the state is part of the rule's record, not of its key or its place. A family whose
