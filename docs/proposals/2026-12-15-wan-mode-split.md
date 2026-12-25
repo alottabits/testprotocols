@@ -128,7 +128,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       whose parts contradict its mode is rejected before any write. *vlan* ``None`` is an untagged
       uplink. *ipv6* ``None`` is a connection with no IPv6 part: IPv6 is off. *lower_interface* is
       the interface the connection is to run over, by the device's own name: beneath the tag of
-      *vlan*, and beneath the PPPoE client."""
+      *vlan*, and beneath the PPPoE client. Every request states it: a name, or
+      ``WanLowerInterface.AS_HELD``."""
 
       name: str
       mode: WanMode
@@ -136,9 +137,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       static: StaticAddressing | None = None
       vlan: WanVlan | None = None
       ipv6: WanIpv6 | None = None
-      lower_interface: str | WanLowerInterface = field(
-          default=WanLowerInterface.AS_HELD, kw_only=True
-      )
+      lower_interface: str | WanLowerInterface = field(kw_only=True)  # always stated
 
 
   @dataclass(frozen=True)
@@ -255,7 +254,11 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       held = wan.get_wan_connection("wan")
       wan.set_wan_connection(
           WanConnectionConfig(
-              "wan", WanMode.AS_HELD, vlan=WanVlan(100), ipv6=WanIpv6(WanIpv6Mode.AS_HELD)
+              "wan",
+              WanMode.AS_HELD,
+              vlan=WanVlan(100),
+              ipv6=WanIpv6(WanIpv6Mode.AS_HELD),
+              lower_interface=WanLowerInterface.AS_HELD,
           )
       )
       # ... the test checks the tagged uplink ...
@@ -319,7 +322,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   - *Exports and tests*: `models/__init__.py` exports `WanModeKind` and `HeldWanConnection`.
     `test_cpe_gateway_models.py`: the `WanMode` row (l.21) changes and a `WanModeKind` row is added;
     `HeldWanConnection` joins the frozen-record list (l.76), the field-order test (l.106, where
-    `WanConnectionConfig` gains `lower_interface` at the end) and the re-export
+    `WanConnectionConfig` gains `lower_interface` at the end, with no default) and the re-export
     list (l.155). `test_unambiguous_members.py` l.2884: the pin of the removed sentence is replaced by pins
     of the new ones. New tests cover `restore_request`: every member, both password cases, `UNKNOWN`, an
     interface reported and not reported.
@@ -526,8 +529,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   > names the interface beneath (``lower_interface``). ``AS_HELD``, for the mode, the IPv6 part or that
   > interface, raises ``KeyError`` for such a name in every family: nothing is held to keep.
 
-  Since `AS_HELD` is the default of `lower_interface` (P6), a misspelt name in a write that names no interface
-  creates nothing, on any family. A created connection is one the reads then report. The driver's
+  Every write states `lower_interface` (P6), so a misspelt name in a write that says `AS_HELD` for it creates
+  nothing, on any family. A created connection is one the reads then report. The driver's
   docstring states what a name must meet (on one family, an entry in the WAN zone). The new member:
 
   ```python
@@ -692,11 +695,25 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | | In the read | In the request |
   | --- | --- | --- |
   | a name | the connection runs over this interface | put the connection on this interface |
-  | the default | `None`: not reported, the device states no such interface | `AS_HELD`: keep the interface the connection is on |
+  | no name | `None`, the default: not reported, the device states no such interface | `AS_HELD`: keep the interface the connection is on |
 
-  The two defaults are two different values, and each has one meaning. `AS_HELD` does not mean "the device
+  The request has no default: the caller states a name or `AS_HELD`, as with the switch of
+  `Tr069Client.set_acs`. "Omission" (question 12) forbids that a missing value means "leave as is".
+  `AS_HELD` does not mean "the device
   chooses" for a new connection: it is a `KeyError` there, as for the mode. So a caller who creates names the
   place, and no driver picks one.
+
+  A plain change, and a new connection:
+
+  ```python
+  def to_dhcp_and_second_connection(wan: WanConnection) -> None:
+      wan.set_wan_connection(
+          WanConnectionConfig("wan", WanMode.DHCP, lower_interface=WanLowerInterface.AS_HELD)
+      )
+      wan.set_wan_connection(WanConnectionConfig("wan2", WanMode.DHCP, lower_interface="eth2"))
+  ```
+
+  As before, a request that leaves out `vlan` and `ipv6` asks for an untagged connection with IPv6 off.
 
   *Which name.* The device's own name of the interface, never a label or a description. For a port it is
   the name `port_status` gives.
@@ -718,7 +735,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   | Request | Error |
   | --- | --- |
   | An empty name | `ValueError` |
-  | `AS_HELD`, the default, for a connection the device does not hold | `KeyError`, naming the connection |
+  | `AS_HELD` for a connection the device does not hold | `KeyError`, naming the connection |
   | An interface the device does not hold | `KeyError`, naming the interface. A family whose configuration may name an absent interface takes the name, and its driver says so |
   | Any name, on a family that states no such interface or has no documented form to write it | `NotSupportedError`: no documented form |
   | A name, over a held connection whose read gives `None` on a family that can write it | `NotSupportedError`: no way back; the way out is to remove the connection and create it |
@@ -727,7 +744,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
   *Docstring sentences.* `WanLowerInterface` and the two records: as in the blocks of P1.
   `set_wan_connection`, added: "``lower_interface`` moves the connection to the named interface, its tag
-  and IPv6 part included; ``WanLowerInterface.AS_HELD``, the default, keeps the one it is on. A family that
+  and IPv6 part included; ``WanLowerInterface.AS_HELD`` keeps the one it is on. Every request states one of the two. A family that
   states no such interface refuses any name (``NotSupportedError``)." In the module docstring, the "In
   scope" list "(mode, credentials, static addressing, tag, IPv6 part)" becomes "(mode, credentials, static
   addressing, tag, IPv6 part, the interface beneath)".
@@ -748,10 +765,11 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   0.13.0 user changes nothing.
   - *Driver authors*: "report the interface beneath in `HeldWanConnection.lower_interface`, or `None`; write
     a name or refuse it; for a new connection take the interface from the request, and raise `KeyError` for
-    `AS_HELD`".
+    `AS_HELD`; every request you build states `lower_interface`, `AS_HELD` where nothing should move".
   - *Reference drivers*: 2 of 5 read and write it, and stop choosing a place. The other 3 refuse a name.
   - *Exports and tests*: `models/__init__.py` exports `WanLowerInterface`. `test_cpe_gateway_models.py`
-    pins that it is a plain `Enum`, both defaults, and that the field is keyword-only.
+    pins that it is a plain `Enum`, that the field is keyword-only in both
+    records, that the request has no default for it, and that the read's is `None`.
 - **Neutrality evidence**:
 
   | Family | What the device holds | Read | Written |
@@ -806,7 +824,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
    connection off and keeps it.
 6. **Overlap with operations.** No existing operation restores a WAN connection.
 7. **One consumer, and why now.** Maintainer-originated, before the archetype's first release. After it, P1
-   to P3 each cost a deprecation period, and the default of P6 could no longer change. All 5 reference
+   to P3 each cost a deprecation period, and a required field as in P6 would break every request. All 5 reference
    drivers implement P1 to P4 and P6, or refuse, before the `feat:` PR
    merges.
 8. **Every write verifiable.** The paired read shows each part. Under `AS_HELD` it shows the held method. A
@@ -820,10 +838,11 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 11. **Method grain.** One write and two reads, as before, and one removal. *Granularity*: the connection stays
     one object, and its removal belongs to one function. *Orthogonal*: the removal leaves the zone's list alone.
 12. **Unambiguous members.** Each value has one meaning; `AS_HELD` is an explicit choice and `UNKNOWN` is
-    read only. *Omission*: no `None` means "leave as is". *Kinds of state*: the modes are settings; the
+    read only. *Omission*: no `None` means "leave as is", and every request states
+    `lower_interface`. *Kinds of state*: the modes are settings; the
     administrative state stays in `WanConnectionState.admin_enabled`. *Visibility*: the reads leave no
     connection out for what they cannot state. *Identity*: P5; P6 takes the device's own
-    name. The default `AS_HELD` of P6 is open point 5. For the helper, *Cannot-tell values*: it names
+    name. For the helper, *Cannot-tell values*: it names
     how it treats `UNKNOWN`; *The caller's choice*: it raises for a missing password and never chooses one.
 
 ## Maintainer decisions
@@ -862,12 +881,11 @@ Each is written above as recommended.
 4. **Uplinks that share an interface** (P5): only these take their own key; one alone keeps the interface's
    name. Recommended, since no name reported today changes. The alternative, the own key for every uplink of
    such a family, renames them all.
-5. **The default `AS_HELD` of `lower_interface`** (P6): a write that names no interface keeps the held one,
-   and raises for a new connection. Recommended: most tests change something else, only 2 of 5 families state
-   the interface, and a forgotten name can then neither move nor create a connection. Against it: "Omission"
-   says that a missing entry never means "leave as is", and `Tr069Client.set_acs` takes its `AS_HELD` with no
-   default for that reason. The alternative is the same field, keyword-only and required: every request then
-   says `AS_HELD` or a name.
+5. **`lower_interface` is always stated in a request** (P6): a required keyword, a name or `AS_HELD`.
+   Recommended: "Omission" says that a missing entry never means "leave as is", and `Tr069Client.set_acs`
+   takes its `AS_HELD` with no default for that reason. The cost is one more argument in every request, also
+   on the 3 families that state no such interface. The alternative is a default of `AS_HELD`, which would need
+   an exception to "Omission".
 6. **A connection over no interface**, which one reviewed family can hold (P6): it reads `None`, as "not reported", and
    once removed it is not created again. Recommended, since only one family shows it. The alternative is a
    value of its own in both records.
