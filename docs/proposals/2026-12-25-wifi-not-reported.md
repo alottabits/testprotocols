@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `wifi-not-reported` — maintainer-originated: a test that reads a station or a Wi-Fi network can tell a value of the device from a value the device does not report, before 0.14.0 |
 | Round | 2 |
-| Status | `accepted` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -330,12 +330,12 @@ Each `None` in the last column is listed with its driver as a check still to mak
 ## Outcome
 
 Decided by the maintainer on 2026-12-25, after the second review, which accepted both items with one condition
-on the `feat:` PR. Both items are accepted; each row names what binds that PR.
+on the `feat:` PR. Each item is accepted with the condition its row binds.
 
 | Item | Decision | Date | Binds the `feat:` PR |
 | --- | --- | --- | --- |
-| P1 | accepted | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*), with each `None` for want of evidence listed as a check (Device checks); the second review's note N1, folded in this revision |
-| P2 | accepted | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*); the stated deviation of open point 4, listed in the PR |
+| P1 | accepted with conditions | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*), with each `None` for want of evidence listed as a check (Device checks); the second review's note N1, folded in this revision |
+| P2 | accepted with conditions | 2026-12-25 | condition C1 of the second review: every reference driver of the CPE gateway archetype (5 of 5) implements the item before merge (Release and migration, *Reference drivers*); the stated deviation of open point 4, listed in the PR |
 
 The open points for the maintainer are accepted as recommended.
 
