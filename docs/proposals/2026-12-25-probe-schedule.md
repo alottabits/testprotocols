@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `probe-schedule` — maintainer-originated: a test reads and sets when a configured probe starts, how long it runs and whether it repeats, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -107,16 +107,24 @@ composes `ReachabilityProbe`.
   schedule, the caller changes the record that was read (`dataclasses.replace`).
 
   *Switched off, with a schedule.* On some families the switch is the schedule entry itself: switching the
-  probe off deletes the entry, with the lifetime in it. There, `enabled=False` is refused while the probe
-  holds a schedule that would be lost, and when the record itself states one. On a family that holds the
-  switch apart from the schedule, both are kept and both are read. The test is per setting: an age-out
-  that a family holds outside the schedule entry is kept, and is no ground to refuse.
+  probe off deletes the entry, with the lifetime in it. What the record states decides:
+
+  - The record states a schedule the family cannot hold for a probe not scheduled: refused per value, and
+    nothing is sent. `replace(found, enabled=False)` over a probe with a lifetime is this case, so the
+    lifetime is never lost unseen.
+  - The record states the default schedule: sent. It takes a held schedule away, as every write of the
+    default does. The read then gives what was written, and the found record, written back, states the
+    schedule again.
+
+  The test is per setting. A family that holds the switch, or one setting, apart from the schedule entry
+  can hold it for a probe that is off; it accepts that setting and reads it back.
 
   *A family without a setting* reads the default for it and refuses any other value per value
   (`NotSupportedError`), before anything is sent.
 
   *Forms that still raise.* A start after a delay, a start at a random moment, and an end given as a
-  time of day or as a delay from now. For these the read raises the no-acknowledgement error, naming the
+  time of day or as a delay from now; and any other form of start or end the driver does not recognise. For
+  these the read raises the no-acknowledgement error, naming the
   probe. `set_probe` over such a probe raises the same error and sends nothing. Today that write raises
   `NotSupportedError`; the accepted rule on error classes changes it. `remove_probe` can still take the
   probe away.
@@ -127,7 +135,7 @@ composes `ReachabilityProbe`.
   | --- | --- |
   | `AT_TIME` without *start_time*; *start_time* or *start_date* with another start; a *start_time* with a time zone or a fraction of a second; a date no calendar holds; a *lifetime_s* or *age_out_s* below 1 | `ValueError` |
   | A start, date form, lifetime, daily repeat or age-out this family cannot hold | `NotSupportedError`, naming the value |
-  | `enabled=False` where the schedule would be lost | `NotSupportedError`, naming the settings and the way out |
+  | `enabled=False` in a record that states a schedule the family cannot hold for a probe not scheduled | `NotSupportedError`, naming the settings and the way out |
   | A held schedule the record cannot state, on a read or on a write to that probe | the no-acknowledgement error, naming the probe |
   | The device rejects the schedule | a rejection error |
 
@@ -153,7 +161,8 @@ composes `ReachabilityProbe`.
   > time of day on the device's own clock, set exactly with `ProbeStart.AT_TIME`. *start_date* belongs to
   > `AT_TIME` too; `None` means that no date is named, and a device that fills one in reads back with it.
   > *lifetime_s* is how long the probe runs from its start; `None` means that no end is set. *daily* `True`
-  > means that it starts again every day. *age_out_s* is how long the device keeps the probe while it does
+  > means that it starts again every day: at *start_time* with `AT_TIME`, and with another start at a time
+  > of day that is the device's own. *age_out_s* is how long the device keeps the probe while it does
   > not run before deleting it; `None` means that it never does. After that deletion the probe is an
   > unknown name. On a write these are caller errors (`ValueError`, before any request): `AT_TIME` without
   > *start_time*; *start_time* or *start_date* with another start; a *start_time* with a time zone or a
@@ -181,11 +190,10 @@ composes `ReachabilityProbe`.
   are replaced by:
 
   > It writes the whole of `probe.schedule`: a setting left at its default is written as the default, also
-  > over a held value. `enabled=False` is refused per value, naming the settings, where switching the probe
-  > off would lose a schedule the probe holds, or where the family cannot hold the schedule the record
-  > states for a probe not scheduled; removing the probe and writing it not scheduled is the way out. A
-  > family that cannot hold a probe not scheduled refuses `enabled=False` per value. A write to a held
-  > probe whose schedule the record cannot state (`list_probes`) raises the no-acknowledgement error,
+  > over a held value. So `enabled=False` with the default schedule takes a held schedule away.
+  > `enabled=False` with a schedule the family cannot hold for a probe not scheduled is refused per value,
+  > naming the settings; stating the default schedule is the way out. A family that
+  > cannot hold a probe not scheduled refuses `enabled=False` per value. A write to a held probe whose schedule the record cannot state (`list_probes`) raises the no-acknowledgement error,
   > naming the probe, and nothing is sent. A write of exactly what the device holds sends nothing, and
   > starts no new run.
 
@@ -199,8 +207,9 @@ composes `ReachabilityProbe`.
 
   > A probe held not scheduled is listed, with `enabled=False`. A probe that waits for its start time or its
   > trigger is listed with `enabled=True` and its schedule. A schedule `ProbeSchedule` cannot state makes
-  > the read raise the no-acknowledgement error, naming the probe (`get_probe` likewise), such as a start
-  > after a delay, a start at a random moment, or an end given as a time or as a delay. A delay after the probe or the
+  > the read raise the no-acknowledgement error, naming the probe (`get_probe` likewise): a start after a
+  > delay, a start at a random moment, an end given as a time or as a delay, and any other form of start or
+  > end the driver does not recognise. It is never read as the nearest value. A delay after the probe or the
   > device starts is not a start time: such a probe is listed, and the delay is not reported.
 
   `ProbeVerdict` (twice), `ProbeState` and `get_probe_state`: "does not run (``ProbeConfig.enabled``)"
@@ -249,14 +258,14 @@ composes `ReachabilityProbe`.
 
   How each family implements the record:
 
-  | Family | `AT_TIME` | `ON_TRIGGER` | *lifetime_s* | *daily* | *age_out_s* | `enabled=False` with a schedule |
+  | Family | `AT_TIME` | `ON_TRIGGER` | *lifetime_s* | *daily* | *age_out_s* | `enabled=False` in a record that states the setting |
   | --- | --- | --- | --- | --- | --- | --- |
   | IOS XE | yes; a date with a year refused | a held schedule that is pending | yes | yes | yes | refused: the schedule entry is the switch |
   | OneOS6 | yes; any date refused | a held schedule that is pending | yes | refused | yes | refused: the same |
   | Comware 7 | yes; a date without a year refused | refused | yes | yes, see *Device checks* | refused | refused: the same |
-  | VRP | yes; a date without a year refused | refused | 6 to 86399 | refused | yes, up to 86399 | refused for a start or an end; an age-out alone is kept |
+  | VRP | yes; a date without a year refused | refused | 6 to 86399 | refused | yes, up to 86399 | refused for a start or a lifetime; accepted for an age-out |
   | Junos OS | refused | refused | refused | refused | refused | no schedule to hold |
-  | SR OS | refused | a test not `continuous` | refused | refused | refused | both held: `admin-state` and `continuous` are two settings |
+  | SR OS | refused | a test not `continuous` | refused | refused | refused | accepted for `ON_TRIGGER`: `admin-state` and `continuous` are two settings |
   | FortiOS, RouterOS | refused | refused | refused | refused | refused | no schedule to hold |
 
   On IOS XE and OneOS6 a probe with no schedule entry reads `enabled=False`, and one with a pending entry
@@ -275,7 +284,7 @@ composes `ReachabilityProbe`.
   A start other than "now" is held by 5 of 8 families: IOS XE, OneOS6, Comware 7, VRP and SR OS. The
   `GAPS.md` entry and P9 of the own-state proposal count 4. They leave out SR OS, whose reference driver
   raises too. Reference drivers today: 5 raise over another start; 1 (OneOS6) loses a held lifetime and
-  age-out when it switches a probe off, and does not refuse.
+  age-out when it switches a probe off, although no read has shown them.
 
   *Device checks.* Not established from the documents. Until each check is made, the driver acts as stated.
 
@@ -286,11 +295,12 @@ composes `ReachabilityProbe`.
   | Whether a default `life` is printed | IOS XE | a schedule without `life` reads 3600, the documented default |
   | What `life 0` means | OneOS6 | a held 0 makes the read raise; it cannot be written |
   | Whether `recurring` repeats every day | Comware 7 | read and written as *daily*, marked `unverified:` |
+  | At what time of day `recurring` starts the probe again when its start is not a time | IOS XE, Comware 7 | sent and read as it stands |
   | What is held after `start delay` | VRP | the words raise |
   | Whether `start now` with a `frequency` and no `end` runs until it is stopped | VRP | read as no end, marked `unverified:` |
   | What a write does when its start time has passed | IOS XE, OneOS6, Comware 7, VRP | sent; the device's answer is the outcome. VRP's document says that the time must be later than the device's own |
   | What is held for a probe whose lifetime has ended | IOS XE, OneOS6, Comware 7, VRP | read from the configuration as it stands |
-  | Which result is shown after a single run | Comware 7, VRP, Junos OS, SR OS | what the device reports, otherwise `NO_RESULT` |
+  | Which result is shown after a single run | Comware 7, VRP, Junos OS, SR OS | what the device reports, otherwise `NO_RESULT`; once settled, the docstring of a driver whose device keeps no result says so |
 
 ### P2 — model `ProbeConfig` and `get_probe_state`: a probe that runs once
 
@@ -318,7 +328,9 @@ composes `ReachabilityProbe`.
   > `NO_RESULT` before the first run ends, and also afterwards where the device reports no result of it. The
   > driver keeps no result of its own.
 
-  So a test waits for the first verdict of such a probe, and does not wait for it to change.
+  So a test waits for the first verdict of such a probe, and does not wait for it to change. On a device that
+  keeps no result of a finished run, that wait can run out its budget; the driver's docstring says so where
+  it is known.
 
   Choice of the author: the alternative is a separate flag. The interval beside it would then mean nothing.
 - **Mechanism**: `extend`
@@ -360,7 +372,12 @@ Nothing of `ReachabilityProbe`, `ProbeConfig` or `ProbeState` is in 0.13.0. Ther
 migration and no breaking entry. All of it ships in 0.14.0, and the `[Unreleased]` changelog entries are
 edited in place.
 
-- **Reference drivers.** All 8 router drivers implement both items before the `feat:` PR merges.
+- **Reference drivers.** All 8 router drivers implement both items before the `feat:` PR merges. Each has the
+  plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a
+  rejection, and requires a published positive acknowledgement. None reads state back after a write
+  (`docs/archetypes/README.md`, "The reference corpus"). Each driver's docstring states its per-value
+  refusals and what it does until a device check is made (the tables of P1 and P2), and the `unverified:`
+  marks are carried into the matrix.
 - **`GAPS.md`.** The entry of 2026-12-22 is replaced by one for the forms that still raise, by family count.
   *Trigger to act:* a page or a device that shows what is held for a delayed start, or a test that needs one
   of the forms.
@@ -410,20 +427,26 @@ edited in place.
 3. `interval_s=None` means one run.
 4. The year of a start date may be left out.
 5. A delay after the start waits until after 0.14.0.
-6. Switching off a probe that holds a schedule of its own is refused.
+
+Awaiting the maintainer's confirmation:
+
+6. Switching off a probe that holds a schedule is refused only where the record itself states a schedule the
+   family cannot hold for a probe not scheduled. Round 1 recorded a wider refusal here, also for a record
+   with the default schedule. The first review found no ground for that part in the driver-rules proposal
+   (P1, item 3), and the text now leaves it out.
 
 ## Open points for the maintainer
 
-1. **Switching off with the default schedule in the record.** The text follows point 6 above: the write is
-   refused while the device holds a schedule that would be lost, also where the record states the default. But
-   a write states the whole schedule, so that caller did ask for it to go, and the driver-rules proposal (P1,
-   item 3) gives no ground to refuse. *Recommendation*: refuse only where the record itself states a schedule
-   the family cannot keep. `replace(found, enabled=False)` is then still refused.
+1. **Switching off with the default schedule in the record.** The text now sends that write (condition C1 of
+   the first review). It narrows what round 1 recorded as settled, so it needs the maintainer's word.
+   *Recommendation*: confirm it.
 2. **The schedule of a probe that is off.** Where the device holds none, it reads as the default record.
    The alternative is `ProbeSchedule | None`, which every reader of a running probe would have to handle.
    *Recommendation*: keep the default; `enabled` already says that nothing is scheduled.
 3. **The daily repeat on the second family.** Two families document a repeat. One says "every day"; the
-   document of the other does not state the period. *Recommendation*: map it to *daily*, marked
+   documents of the other, its command reference and its configuration guide, do not state the period. The
+   first review could not check it either, and names the alternative: refuse *daily* there until the device
+   check. *Recommendation*: map it to *daily*, marked
    `unverified:`. If the device check shows another period, the field rests on one family and
    is taken up again.
 4. **A write of exactly what is held sends nothing.** Otherwise writing back a probe that runs once would run
@@ -434,4 +457,132 @@ edited in place.
 The checks are listed with their families under Neutrality evidence of P1. None is a condition of the
 proposal. Each states what the driver does until it is made. They ask what a device holds after a delayed or
 random start, after a time without a date and after a lifetime has ended, whether one family's repeat is
-daily, and which result is shown after a single run.
+daily and at what time a repeat starts, and which result is shown after a single run.
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | The first way is taken. `enabled=False` is refused only where the record states a schedule the family cannot hold for a probe not scheduled. A record with the default schedule is sent and takes the held schedule away, which the docstring says. The two cases are listed apart. The settled point is reworded and awaits the maintainer's confirmation. | P1, *Switched off, with a schedule*, *Errors*, `set_probe`, the table of families; "Settled with the maintainer", point 6; open point 1 |
+| C2 (P1, P2) | The driver shape, the acknowledgement, no read-back, and where refusals and interim behaviour are stated are now part of the text. | Release and migration, *Reference drivers* |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | The mapping stays, marked `unverified:`, with its device check. The command reference and the configuration guide were read again; neither states the period. The alternative is named. | Open point 3 |
+| N2 | Any other start or end form the driver does not recognise raises the same error, and is never read as the nearest value. | P1, `list_probes`, *Forms that still raise* |
+| N3 | A test's wait can run out its budget on a device that keeps no result. The driver's docstring names it once the check settles it. | P2; P1, *Device checks* |
+| N4 | One clause: at *start_time* with `AT_TIME`, otherwise at a time of day that is the device's own. No document states that time, so it is a device check. | P1, `ProbeSchedule`, *Device checks* |
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Sound record. The design text refuses `enabled=False` over a held schedule even when the record states the default, a refusal with no ground under accepted driver-rules P1 item 3 (C1). Companion drivers need their stated shape (C2). |
+| P2 | accept with conditions | yes | `None` has one stated meaning and the evidence clears the two-family field bar. The companion-driver condition applies (C2). |
+
+### 0. Neutrality
+Met. Vendor and product names appear only under Neutrality evidence and in the device-check table that Neutrality evidence points to. The use-case id is `probe-schedule`. The document names no organisation, customer, site, host, address, person or ticket. `192.0.2.1` is a documentation address (RFC 5737) inside an example call. The diff adds one file under `docs/proposals/`, which fits `KIND=proposal`.
+
+### 1. Recorded decisions
+- **P1.** Four decisions are reopened, and each is named under "Decisions reopened" with its reason: the stopgap raise of own-state P9 (round 3, 2026-12-22) and `GAPS.md` 2026-12-22; `enabled=True` as "starting now"; `set_probe` never setting schedule settings; the start delay listed for this follow-up. The evidence is new: the settings now have fields, which is the condition the stopgap named. The proposal keeps the GAPS design note that `enabled` stays "the caller's choice read from the configuration", and that whether the probe runs now stays `get_probe_state`. The forms that still raise follow driver-rules P3 item 4: a start after a delay, a random start, or an end at a time would otherwise make `start` or `lifetime_s` false. A write to one of those probes follows P7: it raises the no-acknowledgement error and sends nothing.
+  One recorded rule is in tension and is not named: driver-rules P1 item 3 ("Refusal grounds"), accepted 2026-12-24. The design text (`*Switched off, with a schedule.*`, the `set_probe` docstring, the error table, "Settled" point 6) refuses `enabled=False` "while the probe holds a schedule that would be lost", also when the record states the default schedule. The document's own Open point 1 says item 3 gives no ground for this. That is not a silent reopening, since the document raises it, but the normative text and the accepted rule disagree. → C1.
+- **P2.** Reopens `interval_s: int` (managed-router-scope P12) and names it. No finding.
+
+### 2. Vendor and tool neutrality
+The managed-router design records the reviewed-family list, ratified at eight (§ "Reviewed-family list"; review record). The proposal grades all eight families for every setting, cites a source for each family, and gives a per-family implementation table. The design holds against the list:
+- Each setting is either a field the family maps, or a default the family reads truthfully and refuses per value otherwise. On Junos OS, FortiOS and RouterOS, "start now, no end, not daily, never aged out" is a true statement about the probe.
+- Families that keep the switch apart from the schedule (SR OS, and VRP's age-out) read both. Families whose switch is the schedule entry refuse the loss, subject to C1.
+
+Factual crux (the daily repeat on Comware 7): the proposal says the `nqa schedule` page does not state the period of `recurring`. I tried to check the published Comware 7 NQA command reference with `WebFetch`. The vendor's pages returned 404 and the search engines refused automated fetches, so the claim is not verified either way. The proposal already treats it as a device check with an `unverified:` marking and lists it as Open point 3 (see N1).
+
+### 3. Placement ladder walked
+- **Rungs 1 and 2.** They do not fit. The driver cannot report a start, a lifetime, an age-out or a single run that has no field. `NetworkProbe` is a one-shot check the device does not hold. `WeeklySchedule` is a window with an end, and no reviewed probe schedule has that shape. No `testoperations` operation reads a probe (checked against the index).
+- **P1.** The named Mechanism, `extend`, matches the design. Nothing in `ReachabilityProbe` or `ProbeConfig` is released (0.13.0 holds neither), so the edit is made in place. Measured as if released, `ProbeConfig.schedule` would be rung 3 (a defaulted keyword-only field), as the item says. No member and no capability is added.
+- **P2.** Widens an unreleased field in place. Measured as if released, it would be rung-5 `deprecate` (a retype), as the item says. No cheaper rung was missed.
+
+### 4. Correct home
+`testprotocols`: configuration the device holds, read and written through the existing members. The proposal adds no logic to the contract. The caller errors are stated in docstrings, and the drivers check them. Waiting for a scheduled probe is correctly left to a future `testoperations` operation.
+
+### 5. Overlap with capability protocols
+None. No other capability writes a probe's schedule. `WeeklySchedule` (`testprotocols.models.cpe_gateway`) is a weekly window with start and end. `ProbeSchedule` has no end time (that form stays out) and repeats daily, not weekly, so the two are not siblings. `NetworkProbe` holds no state.
+
+### 6. Overlap with operations
+None. No operation in the index reads `ProbeConfig` or `ProbeState`, and no consumer rebuilds the record field by field.
+
+### 7. One consumer, and why now
+- **Substitute accepted.** For a capability protocol, it is neutrality evidence across the ratified eight-family list, which both items give. The maintainer originated the item. "Why now" holds: after 0.14.0 a new defaulted field would make an existing call rewrite a held lifetime.
+- **Corpus impact.** The reference corpus (commit 82152e3) reaches `ReachabilityProbe` from the managed-router archetype only, all five members on 8 of 8 families. The member stays core.
+- **Per setting:** a start time on 4 of 8 families (3 of 3 trigger families); a trigger on 3 of 8 (2 of 3); a lifetime on 4 of 8 (3 of 3); an age-out on 3 of 8 (3 of 3); a daily repeat on 2 of 8 (1 of 3); a single run on 4 of 8 (1 of 3). These match the proposal's counts.
+- **Placement.** No setting reaches the core threshold for a member of its own, and none asks to be one. Each is a field of a core member, documented on at least two families: the field bar of driver-rules P1 item 9. Every family reads it, and a value a family cannot hold is a documented per-value refusal (the `StaticRoute.enabled` placement). So "all 8 reference drivers implement both items" is the right scope. The companion implementations also need the driver shape and acknowledgement rules (C2).
+
+### 8. Every write verifiable
+- **`set_probe`** (the only write; P1 and P2). Its paired reads `get_probe` and `list_probes` return every field the write now sets: `schedule.start`, `start_time`, `start_date`, `lifetime_s`, `daily`, `age_out_s`, `enabled`, and `interval_s` including `None`. Met.
+- **Normalisation is stated.** A date the device fills in reads back with it. A device's own 0 for "once" reads as `None`. A write equal to what is held sends nothing and starts no run.
+- **Multi-step realisation.** Families that lock a scheduled probe stop it to change it. The existing failure-outcome text covers this: rejected at any step, the write raises naming the step, puts nothing back, and leaves the as-found state or the steps applied. The amended `lossy:` sentence ("or stops it to change it") records the window.
+- **Acknowledgement.** The member text promises an acknowledgement, not a resulting state, and asks for no read-back. Deciding whether `enabled=False` is refused needs a read before the write, as `remove_probe` already does; that is not a read-back.
+- **`remove_probe`.** Unchanged.
+- **Lever.** P2's single run is started by the trigger or by the daily repeat, not by a member. No lever is added.
+
+### 9. Precise types
+Met.
+- `ProbeStart` is an `Enum` over a closed set the contract defines.
+- `ProbeStartDate` and `ProbeSchedule` are frozen keyword-only dataclasses.
+- `start_time` is `datetime.time`; a time zone or a fraction of a second is a stated caller error.
+- `int | None` is used only where `None` has one stated meaning (`year`, `lifetime_s`, `age_out_s`, `interval_s`).
+- No `Any`, `object`, `dict`, bare tuple or text grammar. No imprecise member was found in the touched modules.
+
+### 10. Proportionality
+`yes` for both items.
+- **What a type checker now catches:** a driver returning text or a tuple for the start or the date; a caller passing a start outside the three forms; a schedule passed where it is not a `ProbeSchedule`.
+- **Cost:** three small types and one field, no deprecation period, no `testoperations` transition code.
+- **C1/C5 (contract model):** no `__post_init__` and no validator; the caller errors are docstring-stated and driver-checked.
+- **No enumerated open vocabulary:** `ProbeStart` has no `OTHER`, and the forms with no member raise instead.
+- The own date type is justified: `datetime.date` would make a driver invent a year that IOS XE does not hold.
+- **P2:** widening to `int | None` is the lightest form. A separate flag would leave `interval_s` meaningless beside it.
+
+### 11. Method grain
+- **`set_probe`, Orthogonal.** No finding. No other member of the capabilities that the managed-router archetype composes writes a probe's start, lifetime, repeat, age-out or interval. `StaticRoute.probe` refers to a probe by name and writes none of these.
+- **Atomic.** A family that locks a scheduled probe must remove the schedule, change it and schedule it again. The cited documents show no mechanism that avoids this, so it is an unavoidable window. The proposal requires a `lossy:` line with its source for it. No finding.
+- **Covered.** Families without a setting read the default and refuse others per value; no family is left without a route to the default schedule. No finding.
+- **Orchestration.** Waiting for a scheduled or triggered probe is left out, for a `testoperations` operation when a test needs it. No member orchestrates. No finding.
+
+### 12. Unambiguous members
+Method (a) to (h), applied to `ProbeStart`, `ProbeStartDate`, `ProbeSchedule`, `ProbeConfig.enabled`, `ProbeConfig.interval_s` and the `get_probe_state` paragraph:
+- **(a) Values for "nothing".**
+  - `start_time None`: only with a start other than `AT_TIME`.
+  - `start_date None`: no date named.
+  - `year None`: the date names no year.
+  - `lifetime_s None`: no end is set. IOS XE `life forever`; VRP "start now, no end" stays `unverified:`.
+  - `age_out_s None`: never aged out. IOS XE and OneOS6 `ageout 0`; VRP `agetime 0`.
+  - `daily False`: no repeat.
+  - `interval_s None`: one run per start.
+  Each has one situation on every graded family. A family without the setting reads the default, and the default is true there. `enabled=False` with the default record means "not scheduled, no setting held", and the `ProbeConfig` text states it. No finding.
+- **(b) `ProbeStart` has no cannot-tell member.** Correct: the caller passes it ("The cannot-tell member", rule 2). A held form the record cannot state raises the no-acknowledgement error (P7) and is not mapped to a near value. See N2 on wording.
+- **(c) Defaults.** `start=NOW`, `daily=False` and the `None` defaults are values of a configuration record that is written whole, each with a stated meaning. They follow the convention for keyword-only on-value defaults in record fields (`enabled`; the own-state design notes in `GAPS.md`). They are not a request parameter that chooses between quantities. No finding.
+- **(d) Key.** `name`, unchanged. No finding.
+- **(e) Forms.** `ON_TRIGGER` has one meaning across IOS XE and OneOS6 (`pending`) and SR OS (a test that is not `continuous`): the probe is held ready and is started from outside the record. A start after a delay, a random start and an end at a time are different forms. They are kept out and raise, rather than being stretched over `AT_TIME` or `lifetime_s`. No finding.
+- **(f) Whole-record write.** An omitted setting is its stated default, never "as held". A delay after the probe or device starts has no field, and the write keeps it (driver-rules P3 item 1). No finding.
+- **(g) Visibility.** The forms the record cannot state raise, naming the probe. The read does not look complete when it is not. No finding.
+- **(h) One device list.** Not applicable.
+- **P2.** `NO_RESULT` after a single run keeps its released meaning ("the device reports no current result"). See N3.
+
+### Conditions
+- C1 (P1): Bring the `enabled=False` refusal in line with driver-rules P1 item 3, or name item 3 as reopened. Today the design text, the `set_probe` docstring, the error table and "Settled with the maintainer" point 6 refuse `enabled=False` whenever the device holds a schedule that switching off would lose, even when the record states the default schedule. That write is exact and round-trips: afterwards the read gives `enabled=False` with the default record, which is what was written. Under item 3 there is no ground to refuse it, as Open point 1 itself says. Either:
+  - adopt Open point 1's recommendation in all four places: refuse per value only where the record itself states a schedule the family cannot hold for a probe not scheduled, which `replace(found, enabled=False)` still is on IOS XE, OneOS6 and Comware 7; or
+  - add driver-rules P1 item 3 to "Decisions reopened" with the evidence for the exception.
+
+  Also make the sentence "refused while the probe holds a schedule that would be lost, and when the record itself states one" say which of the two conditions applies.
+- C2 (P1, P2): Every one of the 8 managed-router reference drivers implements both items before the `feat:` PR merges, as "Release and migration" states. Each implementation:
+  - has the plugin driver shape;
+  - acknowledges every call: it checks the device's immediate response, raises on a rejection, and requires a published positive acknowledgement;
+  - reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+  The per-family refusals and the device-check interim behaviours in P1's tables are stated in each driver's docstring, and the `unverified:` markings are carried into the matrix.
+
+### Notes
+- N1 (P1): The Comware 7 `recurring` period could not be checked here (the vendor reference returned 404). Under question 12, a refusal is found on the first run, while a plausible wrong value is not. So if the maintainer takes Open point 3, consider refusing `daily=True` per value on that family, and raising on a held `recurring`, until the device check. The cost is that the field then rests on one documented family until the check. Keeping the `unverified:` mapping is consistent with how the own-state proposal's device checks were accepted.
+- N2 (P1): `list_probes` names three forms that raise: a start after a delay, a random start, and an end at a time or after a delay. Add that any other start or end form the driver does not recognise raises the same no-acknowledgement error, naming the probe, so `ProbeStart` is never filled with the nearest value.
+- N3 (P2): For a single-run probe on a family that does not keep the result of a finished run, `NO_RESULT` stays forever. A test waiting for "the first verdict" then waits until its budget runs out. The device-check row "Which result is shown after a single run" covers it. Once it is settled, consider naming such families in the driver docstrings, so a test designer knows before waiting.
+- N4 (P1): `daily=True` "starts again every day" does not say at what time when `start` is `NOW` or `ON_TRIGGER`, which two families' syntax allows. One clause would close it, such as "at the time of day it first started, as the device holds it", or "the device's own".
