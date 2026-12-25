@@ -1005,8 +1005,9 @@ precedent), and **both have an existing contract**:
   the `AccessLists` docstring, M6). A list is ordered, the first matching
   rule decides, and **traffic no rule matches is denied**. Every non-empty
   list is closed, in each address family the binding filters, by an explicit
-  deny-all closing element the driver writes and the read strips — never by
-  leaving a list empty. An empty rule list removes the filter: every slot the
+  deny-all closing element the driver writes and the read strips (unless the
+  lists the binding holds have no other rule: it is then returned as the
+  deny-all rule it is) — never by leaving a list empty. An empty rule list removes the filter: every slot the
   driver owns for the binding is unbound and the driver's objects are
   deleted, while objects it did not write survive. `get_acl` on any
   fail-open state — an unbound address family, a missing or empty list, a
@@ -5600,7 +5601,11 @@ run, starting now (P9); round 3 (2026-12-22) adds that a probe whose schedule ho
 or a trigger other than "now", which the field cannot state, makes `get_probe` and `list_probes`
 raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
 time or the trigger; the schedule settings are a proposal of their own before this release,
-after which such a probe is reported and the raise goes. Counts rest on the reference corpus;
+after which such a probe is reported and the raise goes. A delay after the probe or the device
+starts is not a start time and is not reported; a delay held as the start itself is one. An
+access list's closing element that is on is returned where the lists the binding holds have no
+other rule, so that a binding that denies everything does not read as one without a filter
+(P10; the proposal strips it there too). Counts rest on the reference corpus;
 the proposal's device checks stay open, each with the behaviour it states until it is made.
 
 ## Review record

@@ -58,7 +58,8 @@ class ReachabilityProbe(Protocol):
         schedule holds a start time or a trigger other than "now" cannot be stated by
         ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the time
         has passed or the trigger has fired. A delay after the probe or the device starts is not a
-        start time: such a probe is listed, and the delay is not reported.
+        start time: such a probe is listed, and the delay is not reported. A delay the schedule
+        holds as its start, in place of "now", is one: the read raises.
         """
         ...
 

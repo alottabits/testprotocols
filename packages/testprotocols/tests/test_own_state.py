@@ -914,7 +914,8 @@ def test_p9_sentences() -> None:
         ' schedule holds a start time or a trigger other than "now" cannot be stated by'
         " ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the"
         " time has passed or the trigger has fired. A delay after the probe or the device starts"
-        " is not a start time: such a probe is listed, and the delay is not reported."
+        " is not a start time: such a probe is listed, and the delay is not reported. A delay"
+        ' the schedule holds as its start, in place of "now", is one: the read raises.'
         in _doc(ReachabilityProbe.list_probes)
     )
     for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
@@ -930,7 +931,8 @@ def test_p9_sentences() -> None:
         " ``list_probes`` raise naming it, and ``set_probe`` of that name is refused per value. A"
         " lifetime, a single run and an age-out are settings of their own, which this record does"
         " not report and ``ReachabilityProbe.set_probe`` never sets; so is a delay after the"
-        " probe or the device starts, which is not a start time. Whether the device is running"
+        " probe or the device starts, which is not a start time (a delay the schedule holds as"
+        ' its start, in place of "now", is one). Whether the device is running'
         " the probe now, and what it found, are read through"
         " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
     )
