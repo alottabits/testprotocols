@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `probe-schedule` — maintainer-originated: a test reads and sets when a configured probe starts, how long it runs and whether it repeats, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -295,7 +295,7 @@ composes `ReachabilityProbe`.
   | Whether a default `life` is printed | IOS XE | a schedule without `life` reads 3600, the documented default |
   | What `life 0` means | OneOS6 | a held 0 makes the read raise; it cannot be written |
   | Whether `recurring` repeats every day | Comware 7 | read and written as *daily*, marked `unverified:` |
-  | At what time of day `recurring` starts the probe again when its start is not a time | IOS XE, Comware 7 | sent and read as it stands |
+  | At what time of day `recurring` starts the probe again when its start is not a time | IOS XE, Comware 7 | sent, and read as the device holds it. A device that stores a time of day reads back as `AT_TIME` with that time, not as the start written; once the check shows this, the driver's docstring says so |
   | What is held after `start delay` | VRP | the words raise |
   | Whether `start now` with a `frequency` and no `end` runs until it is stopped | VRP | read as no end, marked `unverified:` |
   | What a write does when its start time has passed | IOS XE, OneOS6, Comware 7, VRP | sent; the device's answer is the outcome. VRP's document says that the time must be later than the device's own |
@@ -376,8 +376,8 @@ edited in place.
   plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a
   rejection, and requires a published positive acknowledgement. None reads state back after a write
   (`docs/archetypes/README.md`, "The reference corpus"). Each driver's docstring states its per-value
-  refusals and what it does until a device check is made (the tables of P1 and P2), and the `unverified:`
-  marks are carried into the matrix.
+  refusals, those of `enabled=False` as revised in round 2 included, and what it does until a device check is
+  made (the tables of P1 and P2). The `unverified:` marks are carried into the matrix.
 - **`GAPS.md`.** The entry of 2026-12-22 is replaced by one for the forms that still raise, by family count.
   *Trigger to act:* a page or a device that shows what is held for a delayed start, or a test that needs one
   of the forms.
@@ -466,6 +466,16 @@ daily and at what time a repeat starts, and which result is shown after a single
 | N2 | Any other start or end form the driver does not recognise raises the same error, and is never read as the nearest value. | P1, `list_probes`, *Forms that still raise* |
 | N3 | A test's wait can run out its budget on a device that keeps no result. The driver's docstring names it once the check settles it. | P2; P1, *Device checks* |
 | N4 | One clause: at *start_time* with `AT_TIME`, otherwise at a time of day that is the device's own. No document states that time, so it is a device check. | P1, `ProbeSchedule`, *Device checks* |
+
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1, P2) | It binds the `feat:` PR. The text already stated the driver shape, the acknowledgement, no read-back and the `unverified:` marks. It now also names the refusals of `enabled=False` as revised in round 2. | Release and migration, *Reference drivers* |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | The row says what the read reports where a device stores the repeat as a time of day, and that the driver's docstring says so once the check shows it. | P1, *Device checks* |
 
 ---
 
@@ -580,3 +590,82 @@ Method (a) to (h), applied to `ProbeStart`, `ProbeStartDate`, `ProbeSchedule`, `
 - N2 (P1): `list_probes` names three forms that raise: a start after a delay, a random start, and an end at a time or after a delay. Add that any other start or end form the driver does not recognise raises the same no-acknowledgement error, naming the probe, so `ProbeStart` is never filled with the nearest value.
 - N3 (P2): For a single-run probe on a family that does not keep the result of a finished run, `NO_RESULT` stays forever. A test waiting for "the first verdict" then waits until its budget runs out. The device-check row "Which result is shown after a single run" covers it. Once it is settled, consider naming such families in the driver docstrings, so a test designer knows before waiting.
 - N4 (P1): `daily=True` "starts again every day" does not say at what time when `start` is `NOW` or `ON_TRIGGER`, which two families' syntax allows. One clause would close it, such as "at the time of day it first started, as the device holds it", or "the device's own".
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 4704438; not a round.
+
+The delta only folds back the earlier review. It applies C1 in each place C1 named, writes C2's text into "Release and migration", and answers notes N1 to N4 in the wording those notes suggested. It adds no member, no field, no type and no placement. The two changed cells in the family table follow from C1. The document keeps the round-one response below its round-2 revision, as `docs/proposals/README.md` ("Rounds") requires.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | The `enabled=False` refusal now follows driver-rules P1 item 3 in every place (prior C1 met). The companion-driver condition binds the `feat:` PR (C1 [was C2]). |
+| P2 | accept with conditions | yes | The only change is one sentence on a wait that can run out its budget, which answers prior N3. The companion-driver condition still applies (C1 [was C2]). |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-25-probe-schedule.md:109-120` (two cases listed apart: a record that states a schedule the family cannot hold for a probe not scheduled is refused per value; the default schedule is sent and takes the held schedule away), `:138` (error table), `:192-196` (`set_probe` docstring; the way out is now "stating the default schedule"), `:261-268` (family table column), `:430-433` ("Settled" point 6, with the round-1 wording and the reason it changed). The old Open point 1 is removed. The sentence that tied two conditions together is gone. |
+| C2 | deferred | `pr-head/docs/proposals/2026-12-25-probe-schedule.md:375-380`. The text now states every part of the condition: driver shape, acknowledgement, no read-back, refusals and interim behaviour in each driver's docstring, and `unverified:` carried into the matrix. Only the 8 implementations can discharge it, in the `feat:` PR. It is carried below as C1. |
+
+### 0. Neutrality
+Met, as before. The delta adds no names outside Neutrality evidence and the device-check table. The new device-check row (`:298`) names only families.
+
+### 1. Recorded decisions
+- **P1.** The conflict with driver-rules P1 item 3 is resolved by following item 3, not by reopening it. Item 3 therefore does not belong under "Decisions reopened", and the document correctly leaves it out. "Settled" point 6 now records the narrower refusal and why it changed (`:430-433`). No other recorded decision is touched.
+- **P2.** Unchanged; carried from 4704438.
+
+### 2. Vendor and tool neutrality
+The two changed cells in the family table (`:266`, `:268`) apply the per-setting test of `:119-120`:
+- VRP holds `agetime` apart from `start`, so it accepts `enabled=False` with an age-out and refuses it with a start or a lifetime.
+- SR OS holds `admin-state` apart from `continuous`, so it accepts `enabled=False` with `ON_TRIGGER`.
+
+Neither cell changes a grade in the Neutrality-evidence table. The rest is carried from 4704438. The Comware 7 `recurring` period is still a device check marked `unverified:`. Open point 2 (`:440-445`) now names the alternative.
+
+### 3. Placement ladder walked
+Unchanged; carried from 4704438. The delta adds nothing that moves either item to another rung.
+
+### 4. Correct home
+Unchanged; carried from 4704438.
+
+### 5. Overlap with capability protocols
+Unchanged; carried from 4704438.
+
+### 6. Overlap with operations
+Unchanged; carried from 4704438.
+
+### 7. One consumer, and why now
+The substitute and the corpus counts are unchanged; carried from 4704438. The companion-driver rules are now in the document (`:375-380`) and bind the `feat:` PR (C1).
+
+### 8. Every write verifiable
+- **`set_probe`.** `enabled=False` with the default schedule is now sent. The paired reads `get_probe` and `list_probes` then return `enabled=False` and the default record, which is exactly what was written (`:115-117`), so the write is verifiable. A refused `enabled=False` sends nothing (`:112-113`). Deciding to refuse still depends only on the record written, plus a read before the write where the family needs one, never a read-back. Met.
+- **`ProbeSchedule.daily` (`:164-165`).** With `AT_TIME` the repeat time is `start_time`, which the read returns. With another start the time is the device's own and the record does not hold it. The new device-check row (`:298`) states what the driver does until the check is made. See N1.
+
+### 9. Precise types
+Unchanged; carried from 4704438. The delta adds no type.
+
+### 10. Proportionality
+`yes` for both items; carried from 4704438. The delta adds no type, member or runtime code.
+
+### 11. Method grain
+- **`set_probe`, Orthogonal.** No finding. The new per-setting test (`:119-120`) keeps each setting with the one member that writes it.
+- **Atomic.** No new finding. Where a family's switch is the schedule entry, `enabled=False` with the default schedule deletes that entry in one step. This is the same window the existing `lossy:` sentence covers.
+- **Covered and Orchestration.** Unchanged; carried from 4704438.
+
+### 12. Unambiguous members
+- **(a) Values for "nothing".** `enabled=False` with the default record now means one thing in two situations: the device never held a schedule, or a caller sent the default and so removed it. Both leave the device holding no schedule, so the record is true in both. No finding.
+- **(f) Omission.** `enabled=False` with the default schedule takes a held schedule away (`:193`). This follows the whole-record rule that the default is never "as held". No finding.
+- **(g) Visibility.** An unrecognised start or end form now raises and is never read as the nearest value (`:126`, `:211-212`). No finding.
+- **`daily` with a start that is not a time.** One stated meaning: the probe starts again every day at a time the device chooses. Whether a device stores that time as a resolved time of day is the open device check (`:298`). See N1.
+- The rest is carried from 4704438.
+
+### Conditions
+- C1 [was C2] (P1, P2): Every one of the 8 managed-router reference drivers implements both items before the `feat:` PR merges, as "Release and migration" (`:375-380`) states. Each implementation:
+  - has the plugin driver shape;
+  - acknowledges every call: it checks the device's immediate response, raises on a rejection, and requires a published positive acknowledgement;
+  - reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+  Each driver's docstring states the per-family refusals and the interim device-check behaviours in P1's and P2's tables, including the `enabled=False` column as revised in round 2. The `unverified:` marks are carried into the matrix.
+
+### Notes
+- N1 (P1): The device check at `:298` asks at what time `recurring` repeats when the start is not a time. It does not say what the read reports if the device stores the repeat as a resolved time of day. In that case a written `start=NOW, daily=True` would read back as `AT_TIME` with that time: a normalisation, which `set_probe`'s docstring must state. Once the check is made, name that outcome in the row's "Until then" cell and in the driver docstring, so a test does not read the changed `start` as a failed write.
