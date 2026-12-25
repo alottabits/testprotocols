@@ -4,13 +4,13 @@
 | --- | --- |
 | Date | 2026-12-15 |
 | Use case | `wan-mode-split` — maintainer-originated: a test reads a gateway's WAN connection, changes one part of it and puts it back, on every family, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 Revised 2026-12-25, before the first review: read again against the own-state change and the accepted
 driver rules. The IPv6 part, the PPPoE password, the unknown connection name, the
 removal of a connection, the interface beneath it and the uplink name were added. Round 2, of the same day, answers the first review ("Round 2 — response to
-conditions").
+conditions"), and round 3 the second.
 
 ## Summary
 
@@ -25,7 +25,7 @@ connection and a field for the interface beneath it, and settles the uplink name
 | --- | --- | --- | --- |
 | P1 | The addressing mode: a request enum with `AS_HELD`, a result enum with `UNKNOWN`; a request record and a read record; a restore helper in `testoperations` | no | extend |
 | P2 | The IPv6 part: the same split; "no IPv6 part" and "a part held switched off" are two values | no | extend |
-| P3 | The PPPoE password is a `Secret`; a service name that is not reported says so | no | extend |
+| P3 | The PPPoE password is a `Secret`; the credentials are split into a request record and a read record | no | extend |
 | P4 | `set_wan_connection` creates a connection where the family can; `remove_wan_connection` takes it away | no | extend |
 | P5 | The uplink name where one interface carries several uplinks (wording) | the reads; not the naming rule | extend |
 | P6 | The interface beneath a WAN connection: a field in the request and in the read | no | extend |
@@ -168,7 +168,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
       name: str
       mode: WanModeKind
-      pppoe: PppoeCredentials | None = None
+      pppoe: HeldPppoeCredentials | None = None
       static: StaticAddressing | None = None
       vlan: WanVlan | WanUnreported | None = None
       ipv6: HeldWanIpv6 | None = None
@@ -219,8 +219,6 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   helper with P2, P3 and P6 included:
 
   ```python
-  from dataclasses import replace
-
   from testprotocols.models.networking import Secret, SecretForm
 
 
@@ -235,20 +233,28 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
       ``WanKeep.AS_HELD``, never ``None``, which would ask for another state. ``AS_HELD`` puts
       nothing back: ``set_wan_connection`` refuses to change what is so read, and a change made by
       other means stays. An IPv6 part of ``None`` stays ``None``, and one that reads ``DISABLED``
-      is written as ``DISABLED``: it is off again, with the method it has by then. After ``remove_wan_connection`` a request that holds ``AS_HELD``
-      cannot be written (``KeyError``): what it would keep is gone.
+      is written as ``DISABLED``: it is off again, with the method it has by then. After
+      ``remove_wan_connection`` a request that holds ``AS_HELD`` or ``DISABLED`` cannot be written
+      (``KeyError``): what it would keep or switch off is gone.
 
       *pppoe_password* is written where the read gave the PPPoE password as ``UNREADABLE``, and is
       not used otherwise: a password the read gave is written back as read. Where it is needed and
       is ``None`` or itself ``UNREADABLE``, ``ValueError``. The helper never writes ``AS_HELD`` in
       place of a missing password, since changed credentials would then stay."""
-      pppoe = held.pppoe
-      if pppoe is not None and pppoe.password.form is SecretForm.UNREADABLE:
-          if pppoe_password is None or pppoe_password.form is SecretForm.UNREADABLE:
-              raise ValueError(f"{held.name}: the read gave no PPPoE password: pass pppoe_password")
-          pppoe = replace(pppoe, password=pppoe_password)
-      if pppoe is not None and pppoe.service_name is WanUnreported.NOT_REPORTED:
-          pppoe = replace(pppoe, service_name=WanKeep.AS_HELD)
+      pppoe = None
+      if held.pppoe is not None:
+          password, service = held.pppoe.password, held.pppoe.service_name
+          if password.form is SecretForm.UNREADABLE:
+              if pppoe_password is None or pppoe_password.form is SecretForm.UNREADABLE:
+                  raise ValueError(
+                      f"{held.name}: the read gave no PPPoE password: pass pppoe_password"
+                  )
+              password = pppoe_password
+          pppoe = PppoeCredentials(
+              held.pppoe.username,
+              password,
+              WanKeep.AS_HELD if service is WanUnreported.NOT_REPORTED else service,
+          )
       mode = (
           WanMode.AS_HELD if held.mode is WanModeKind.UNKNOWN else WanMode(held.mode.value)
       )
@@ -317,7 +323,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   password as `UNREADABLE`, the restore of an unchanged connection sends the credentials again, because the
   driver cannot compare them. The device may then end the session and dial again. A driver that
   compares the held record with the request must compare part by part: two different dataclasses are
-  never equal, so the old comparison would send every restore.
+  never equal, so the old comparison would send every restore. That holds for the credentials too (P3).
 
   | Part | Nothing is sent where |
   | --- | --- |
@@ -358,7 +364,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
     keeps the mode as a separate device object has the most work: on a tag change under `AS_HELD` it moves the
     held address or client object, and takes its values from the device, not from the request.
   - *Exports and tests*: `models/__init__.py` exports `WanModeKind`, `WanKeep`, `WanUnreported` and
-    `HeldWanConnection`.
+    `HeldWanConnection`; P2 and P3 add theirs.
     `test_cpe_gateway_models.py`: the `WanMode` row (l.21) changes and a `WanModeKind` row is added;
     `HeldWanConnection` joins the frozen-record list (l.76), the field-order test (l.106, where
     `WanConnectionConfig` gains `lower_interface` at the end, with no default) and the re-export
@@ -559,7 +565,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
 ### P3 — model `PppoeCredentials`: the password is a `Secret`
 
-- **Item**: P3, model (`PppoeCredentials.password`).
+- **Item**: P3, model (`PppoeCredentials.password`; `HeldPppoeCredentials`, new).
 - **Need**: the docstring says that the password is ``None`` on every read because "no family returns a
   stored secret". That is not true: one reviewed family keeps it as a plain option, and its driver reads
   it and drops it. So a test cannot put back a PPPoE connection it changed, even where the device gave
@@ -573,26 +579,40 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 
   @dataclass(frozen=True)
   class PppoeCredentials:
-      """The PPPoE session's credentials. *password* is a ``Secret``: on a read in the form the
-      family gives it (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), on a write ``CLEAR`` or
-      ``DEVICE_STORED``. A family with no input form for stored text refuses ``DEVICE_STORED`` per
-      value (``NotSupportedError``); ``UNREADABLE`` is malformed on a write (``ValueError``). Where
-      the read gave ``UNREADABLE``, the caller supplies the password, or keeps the held
-      credentials with ``WanMode.AS_HELD``. *password* is left out of ``repr``. *service_name* is
-      ``None`` when the session accepts any access concentrator's service. A read of a family that
-      does not publish it gives ``WanUnreported.NOT_REPORTED``, malformed on a write
-      (``ValueError``); a write keeps the held one with ``WanKeep.AS_HELD``, which no read
-      gives."""
+      """The PPPoE session's credentials as a write takes them. *password* is a ``Secret`` in the
+      form ``CLEAR`` or ``DEVICE_STORED``. A family with no input form for stored text refuses
+      ``DEVICE_STORED`` per value (``NotSupportedError``); ``UNREADABLE`` is malformed
+      (``ValueError``). A caller who does not have the password keeps the held credentials with
+      ``WanMode.AS_HELD``. *password* is left out of ``repr``. *service_name* is ``None`` when the
+      session accepts any access concentrator's service; ``WanKeep.AS_HELD`` keeps the held
+      one."""
 
       username: str
       password: Secret = field(repr=False)
-      service_name: str | WanKeep | WanUnreported | None = None
+      service_name: str | WanKeep | None = None
+
+
+  @dataclass(frozen=True)
+  class HeldPppoeCredentials:
+      """The PPPoE session's credentials as the reads return them. *password* is a ``Secret`` in
+      the form the family gives it (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), and is left
+      out of ``repr``. *service_name* is ``None`` when the session accepts any access
+      concentrator's service, and ``WanUnreported.NOT_REPORTED`` where the family does not publish
+      it. ``testoperations.wan_connection.restore_request`` gives the credentials that write them
+      back."""
+
+      username: str
+      password: Secret = field(repr=False)
+      service_name: str | WanUnreported | None = field(kw_only=True)  # always stated
   ```
 
-  The field keeps its place and stays required. The class serves both records: like `Secret`, it is one
-  type for the request and the read. *service_name* follows the same pattern: `NOT_REPORTED` is to it what
-  `UNREADABLE` is to the password. A second credentials record would let a type checker catch the mix, at the
-  cost of one more class.
+  *Two records.* A type checker now rejects `NOT_REPORTED` in a write and `AS_HELD` in a read, as for `vlan`
+  and `lower_interface`. The restore converts the service name in any case, so one record would save nothing.
+
+  *The password means the same in both.* `Secret` stays one type for the request and the read, the recorded
+  exception to rule 2 ("The cannot-tell member", 2026-12-11): a password the read gave as `CLEAR` or
+  `DEVICE_STORED` is the very value the request takes, with nothing converted. `UNREADABLE` appears on a read
+  only and is malformed on a write.
 
   *A write away from `PPPOE`* is sent whatever form the password has. The way back is the `PPPOE` write,
   with the password as read or as the caller supplies it, as for a removed AAA server
@@ -607,13 +627,15 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
   secrets (a Wi-Fi passphrase, a PPPoE password) take it" becomes "the PPPoE password among them, and a
   Wi-Fi passphrase later".
 - **Mechanism**: `extend`
-  A retype of an unreleased field. A second, optional field beside the text would give two places for one
+  A retype of an unreleased field, and the split that P1 makes for the connection. A second, optional field beside the text would give two places for one
   password.
-- **Placement**: promote. The type exists.
+- **Placement**: promote. `Secret` exists; the read record sits beside `PppoeCredentials`.
 - **Affected**: 5 of 5 reference drivers, in the read and the write; no released consumer. Migration:
   "pass `Secret(SecretForm.CLEAR, text)`; fill the password from the read, `UNREADABLE` where the read
-  gives no form a write can take". `test_secret_fields_repr.py` (l.44 and l.89 to l.96) builds the record
-  with a `Secret`.
+  gives no form a write can take; return `HeldPppoeCredentials` from the reads, with `service_name` stated".
+  `test_secret_fields_repr.py` (l.44 and l.89 to l.96) builds the record with a `Secret`, and covers
+  `HeldPppoeCredentials` too. `models/__init__.py` exports it, and the frozen-record list of
+  `test_cpe_gateway_models.py` gains it.
 - **Neutrality evidence**:
 
   | Family | What a read gives | Form |
@@ -916,8 +938,8 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 - `docs/architecture/precise-types-design.md`, "The cannot-tell member": the sentence "`WanMode` breaks
   rule 2 as `StpMode` does" (l.392) gets a dated replacement: `WanMode` / `WanModeKind` and `WanIpv6Mode` /
   `WanIpv6ModeKind` are further instances of rule 2, as `AcsClientSwitch` / `AcsClientSwitchKind` (l.189),
-  and so are `WanKeep` / `WanUnreported`. `PppoeCredentials.service_name` admits both, as `Secret` does
-  `UNREADABLE`. The section also gets a dated exception to rule 1: until a proposal after 0.14.0, four
+  and so are `WanKeep` / `WanUnreported`. No field admits both: the credentials are split into
+  `PppoeCredentials` and `HeldPppoeCredentials`, and the `SecretForm` exception is not extended. The section also gets a dated exception to rule 1: until a proposal after 0.14.0, four
   states a device reports read `UNKNOWN` (IPv4 switched off, DS-Lite, IPv6 in a tunnel, a DHCPv6 address
   without a prefix), and the `GAPS.md` entry below carries them.
 - `docs/architecture/cpe-gateway-protocol-design.md`: a dated delta after the one of 2026-12-20. It
@@ -936,7 +958,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
 - `CHANGELOG.md`, all under `[Unreleased]`. *Breaking for driver authors*: the row on `WanMode.UNKNOWN`
   (l.1060) is replaced by rows for P1 to P4 and P6 with the migration lines above; it says that no released
   version carries the earlier shape, and gives the stub of P4. *Added*: the `WanConnection` row (l.1734) gains
-  `remove_wan_connection`; the models row (l.1797) gains the six new names, the field
+  `remove_wan_connection`; the models row (l.1797) gains the seven new names, the field
   `lower_interface` and its sentence on the password; `testoperations.wan_connection:restore_request`. *Consumer action*: in the
   temporary row at l.4099 only `WanMode.UNKNOWN` is rewritten; `USB`, `XPON` and `THREAD` stay.
 
@@ -980,7 +1002,7 @@ except `wan_link_admin.py`, where P5 below applies P1, item 5 of that proposal.
    `list_wan_connections`. The failure-outcome paragraph of `set_wan_connection` stays, and the removal has
    its own.
 9. **Precise types.** Closed enums, tagged unions for a name or a tag, frozen records, `Secret`; no `Any`.
-10. **Proportionality.** Four enums (two with a single member, each serving three fields), two records, one
+10. **Proportionality.** Four enums (two with a single member, each serving three fields), three records, one
     field in each connection record, one member and one helper are added. No runtime code in
     `testprotocols`. No `OTHER` member.
 11. **Method grain.** One write and two reads, as before, and one removal. *Granularity*: the connection stays
@@ -1036,7 +1058,9 @@ Each is written above as recommended.
    Recommended: "Omission" says that a missing entry never means "leave as is", and `Tr069Client.set_acs`
    takes its `AS_HELD` with no default for that reason. The cost is one more argument in every request, also
    on the 3 families that state no such interface. The alternative is a default of `AS_HELD`, which would need
-   an exception to "Omission".
+   an exception to "Omission". `vlan` keeps its default, because `None` there is a value of its own,
+   "untagged", which most connections are: leaving it out asks for that and never for "leave as is".
+   `None` for the interface asks for a connection over none, which few callers mean, so it is not a default.
 6. **A plain request on a family that publishes no tag** (P1): `vlan` left out asks for an untagged
    connection, and that family refuses it; the caller says `AS_HELD`. Recommended: the driver cannot confirm
    "untagged". The alternative, to accept `None` there without effect, would let a test believe it.
@@ -1077,6 +1101,17 @@ Each is written above as recommended.
 | N5 | Taken. | P4, *Need* |
 | N6 | Taken. | P4, *Neutrality evidence* |
 | N7 | Taken, for both plain enums. | P1, *Exports and tests* |
+
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1–P4, P6) | Deferred: it binds the `feat:` PR. | "Release and migration" |
+| C2 (P3) | The first way, the split. The reads return `HeldPppoeCredentials`, the request keeps `PppoeCredentials`, and `restore_request` converts. The password keeps one meaning in both, under the recorded `SecretForm` exception, which is not extended. The Records sentence is corrected. | P3; the blocks of P1; Records |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken. | Open point 5 |
 
 <!-- reviewer: reviewing-change-proposals sha: a982f2e9fee636ddcf983f5d43436771106d945c kind: proposal -->
 ## Review response (testprotocols review team, 2026-12-25)
@@ -1202,3 +1237,108 @@ Each finding:
 - N5 (P4): A misspelt name in a request that names `lower_interface` still creates a second connection on the 2 creating families. Only the `AS_HELD` case is protected. The need statement could say that this half of the problem stays.
 - N6 (P4, P6): RouterOS moves and removes a connection one request at a time, with no commit, as its mode change already does (gateway design §8, l.2102). Its driver should record the step order and the in-between state as a `lossy:` line, as it does for the mode change.
 - N7 (P6): `WanLowerInterface` is a plain `Enum`. The `feat:` PR adds it to the module docstring's exception beside `Weekday`, and keeps it out of `test_closed_sets` (typed `type[StrEnum]`).
+
+<!-- reviewer: reviewing-change-proposals sha: 51f6de7330f366641104a92171aa516524fa8512 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh: the delta answers C1 to C4 of the approve-with-conditions review on a982f2e, and C5 is deferred to the `feat:` PR. But the P3 fold-back of C3 lets one shared record type carry a request-only enum and a read-only enum in the same field, and that raises a new condition (C2). So this review counts as a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C1 and C3 met: the rule-1 exception is recorded, and the tag reads `NOT_REPORTED` apart from "untagged". Reference drivers (C1, was C5) |
+| P2 | accept with conditions | yes | C2 met: `None` is "no IPv6 part" and `DISABLED` is "a part held off", in both records, and a family refuses the state it lacks. C1 deferral recorded. Reference drivers (C1) |
+| P3 | accept with conditions | yes | C3 met for the read. But `PppoeCredentials.service_name` is one type for the request and the read, and it admits both `WanKeep` and `WanUnreported`. That stretches the `SecretForm` exception to rule 2 with no maintainer decision behind it (C2). C1 |
+| P4 | accept with conditions | yes | Carried from a982f2e. The loss table and the RouterOS `lossy:` line follow the fold-backs. C1 |
+| P5 | accept | yes | Carried from a982f2e. Wording-only change; N2 and N3 of the prior round taken |
+| P6 | accept with conditions | yes | C4 met: `None` is "over no interface" in both records, and "not reported" is `WanUnreported.NOT_REPORTED`. C1 |
+
+Scope: the delta is the one proposal file. The PR still adds only `docs/proposals/2026-12-15-wan-mode-split.md`, as `KIND=proposal` expects. It does not escalate to a full review. `WanKeep` (which replaces `WanLowerInterface`) and `WanUnreported` are the values C3 and C4 asked for. The `DISABLED` write semantics are the second option C2 offered.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | Reopened: `pr-head/docs/proposals/2026-12-15-wan-mode-split.md:959`. Dated exception and `GAPS.md` entry (states, families, trigger, supersedes the 2026-10-20 DS-Lite lines): `:916-922`, `:926-935`. Docstrings: `:105-107`, `:428-430`. Families per state: `:387-388`, `:550-551` |
+| C2 | met | Request and read docstrings: `:411-415`, `:432-437`. Semantics table and refusals: `:468-488`, `:502-508`. Per-family table: `:542-548`. Restore: `:237-238`. Loss row: `:699`. Maintainer decision 12: `:1019`. Open point 8: `:1046-1049` |
+| C3 | met (read side; the request side raises C2 below) | `WanUnreported`: `:126-134`. Read fields: `:173`, `:583-589`. Rationale: `:206-211`. `restore_request` maps it to `WanKeep.AS_HELD`: `:234-235`, `:250-251`, `:261`. `set_wan_connection` errors and docstring: `:305-307`, `:343-345`. Evidence: `:382-385` |
+| C4 | met | `:146`, `:164-166`, `:175`, `:816-826`. Errors: `:863-866`. Evidence (`NOT_REPORTED` on 3): `:906-908`. Loss table: `:700` |
+| C5 | deferred | Stated as binding the `feat:` PR: `:947-950` |
+
+### 0. Neutrality
+Passed on the changed lines. The new product, tool and file names all sit inside **Neutrality evidence** bullets: the P1 tag and service-name table (`:382-388`), the P2 table (`:542-551`) and the P6 table (`:904-908`). `TR-064_WAN_PPP_Connection`, `ip-manager-ipv6addr.odl`, `RdkWanManager_v2.xml` and netifd `config.c` are among them. The appended prior review and the response table add no identifiers.
+
+### 1. Recorded decisions
+- **P1, P2:** the rule-1 exception is listed in "Decisions reopened" (`:959`) with its argument, and it goes into the precise-types design as a dated exception.
+- **P2:** the gateway design's "`DISABLED` is never read" (§8, l.2102) is listed and argued (`:960`).
+- **P3 (C2):** the Records section (`:919-920`) would write that "`PppoeCredentials.service_name` admits both, as `Secret` does `UNREADABLE`".
+  - Rule 2 of "The cannot-tell member" has one recorded exception: `SecretForm`, "by the maintainer's decision of 2026-12-11" (`public-main/docs/architecture/precise-types-design.md:380-386`).
+  - Its reason is that "one `Secret` type lets a value that was read be written back unchanged… two types would make every restore convert".
+  - For the service name the restore converts anyway: `restore_request` maps `NOT_REPORTED` to `WanKeep.AS_HELD` (`:250-251`). So the recorded reason does not carry over.
+  - No maintainer decision and no "Decisions reopened" row covers the extension.
+  - The proposal argues the choice (`:593-595`), so this is not a silent reopening, and it is not a `decline`. But as worded, the record would cite a precedent that does not apply.
+
+### 2. Vendor and tool neutrality
+The ratified CPE gateway list (gateway design §2) is used, with a row for each of the five families in every new table.
+
+Spot checks against the reference corpus (commit `82152e3`) agree with the new P2 evidence: on two reference families, `None` and `DISABLED` both write one device value, and on one of them a static address held off makes the read raise. The FRITZ!OS service-name citation ("Not supported, returns “”") matches the prior review's reading of the design's R3.
+
+### 7. One consumer, and why now
+Unchanged. Substitute accepted: the ratified list plus the reference corpus.
+
+Corpus impact (CPE gateway, 5 families):
+- `lower_interface`: written by 2 of 5. The other 3 now read `NOT_REPORTED` and take `AS_HELD` only.
+- The tag and the service name: `NOT_REPORTED` on 1 of 5.
+- IPv6 off: both values on 2 of 5. 1 of 5 has `DISABLED` only, 1 writes `DISABLED` only over a static part, and 1 reads `UNKNOWN`.
+
+C1 carries the reference-driver condition.
+
+### 8. Every write verifiable
+- **`ipv6` `None` / `DISABLED`:** the paired read `get_wan_connection` returns each as written. A family that cannot hold one refuses it rather than writing the other (`:478-482`), so the read never disagrees with the write. The removal of a part states its loss (`:474`).
+- **`lower_interface` `None`:** reads back `None`.
+- **`WanKeep.AS_HELD`:** sends nothing. The read shows the held value, or `NOT_REPORTED` where the family cannot state it.
+- **RouterOS:** the move to another interface and the removal now have their `lossy:` line (`:733-735`).
+
+Met.
+
+### 9. Precise types
+Met for `vlan` and `lower_interface`. `str | WanKeep | None` and `str | WanUnreported | None` put a plain one-member `Enum` in a `str` union, as `VpnExclusion.exit` / `ExclusionExit` and `LoginSource` do (`precise-types-design.md:283-287`). The module-docstring exception and the separate test cover both plain enums (`:368-370`). For `service_name`, see Q12 (C2).
+
+### 10. Proportionality
+`yes` for every item.
+- **Two single-member enums, each serving three fields:** a type checker now rejects `None` where a driver meant "not reported", and an untyped "keep" in a request. The cost is two names.
+- **`DISABLED` beside `None`:** two closed values with one meaning each.
+- No runtime code goes into `testprotocols`. The mapping stays in `testoperations` (C6).
+
+### 11. Method grain
+- **`set_wan_connection`:** the new parts (the IPv6 off state, an interface move, a tag kept as held) are still parts no other member of `CpeGatewayDevice` writes. No finding.
+- **Atomic:** the RouterOS step order is now a `lossy:` line (prior N6 taken).
+
+### 12. Unambiguous members
+Method, for the changed models:
+- **(a) "Nothing" values.**
+  - `ipv6` `None` and `DISABLED` now have one meaning each, in both records (`:162`, `:432-435`).
+  - `vlan` `None` is "untagged", `lower_interface` `None` is "over no interface", and `service_name` `None` is "any service". "Not published" is `NOT_REPORTED` in each case (`:130-132`, `:166`).
+  - `WanVlan.priority` `None` on the two families that document no priority (open point 7) has one meaning, since no priority can be set there. No finding.
+- **(b) Driver-filled enums.** `WanUnreported` is the cannot-tell value for the three parts, and reads only. `WanKeep` is a request choice. In `WanConnectionConfig` and `HeldWanConnection` the two never share a field type (`:152-154`, `:173-175`). In `PppoeCredentials.service_name` they do (`:589`), because the record serves both the request and the read. A type checker therefore accepts `WanUnreported.NOT_REPORTED` in a write, and `WanKeep.AS_HELD` from a driver's read. Only a runtime `ValueError` and the docstring stand in the way (C2).
+- **(c) Defaults.** `lower_interface` stays required in both records.
+- **(d) Keys.** Unchanged.
+- **(e)–(h)** No new finding. A family that refuses `None` (RDK-B for `ipv6`; RouterOS for `lower_interface`; FRITZ!OS for `vlan`) refuses per value, which is never a finding under this question.
+
+Operation checks on `restore_request`:
+- It names how it treats `NOT_REPORTED` (to `WanKeep.AS_HELD`, never `None`), `UNKNOWN` (to `AS_HELD`) and `DISABLED` (to `DISABLED`, with the method that is no longer known stated).
+- It counts no cannot-tell value as a state and chooses nothing for the caller.
+
+Met.
+
+### Conditions
+- C1 [was C5] (P1–P4, P6): deferred, as `:947-950` states. The 5 CPE gateway reference drivers implement the changed members, or refuse per value or whole as the evidence tables state, before the `feat:` PR merges. This includes:
+  - `NOT_REPORTED` and `AS_HELD`-only on the families that do not publish a part;
+  - both IPv6 off values where the family holds them;
+  - `remove_wan_connection` on 2 families, with the stub on 3.
+
+  Each implementation has the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+- C2 (P3): `PppoeCredentials.service_name: str | WanKeep | WanUnreported | None` gives one field both a request-only member and a read-only member (rule 2 of "The cannot-tell member"). Do one of these:
+  - **Split it as `vlan` and `lower_interface` are split.** The request takes `str | WanKeep | None` and the read takes `str | WanUnreported | None`. That means a read-side credentials record (for example `HeldPppoeCredentials`, keeping `password: Secret`) in `HeldWanConnection.pppoe`, with `restore_request` converting it.
+  - **Keep the one record as a stated exception.** Add a row to "Decisions reopened" and a maintainer decision with a reason of its own, and change the Records sentence at `:919-920` so that it does not call this an instance of the `SecretForm` exception, whose reason (no conversion on restore) does not hold here.
+
+### Notes
+- N1 (P1): `vlan` keeps a default of `None` ("untagged") while `lower_interface` is required. With open point 6, a request that omits `vlan` is refused on the family that publishes no tag. That is consistent with "Omission", since the default means a value, not "keep". Open point 5 could say why the tag keeps its default when the interface does not, so the asymmetry reads as chosen.
