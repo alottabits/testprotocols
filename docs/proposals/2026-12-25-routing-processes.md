@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `routing-processes` — maintainer-originated: a test says which OSPF or BGP process it reads or writes, and sees which ones the device holds, before 0.14.0 |
-| Round | 2 |
+| Round | 3 |
 | Status | `under review` |
 
 ## Summary
@@ -66,6 +66,7 @@ the one `docs/archetypes/README.md` names.
       IPV6_UNICAST = "ipv6_unicast"
       IPV4_MULTICAST = "ipv4_multicast"
       IPV6_MULTICAST = "ipv6_multicast"
+      UNSTATED = "unstated"
 
 
   @dataclass(frozen=True, kw_only=True)
@@ -144,9 +145,7 @@ the one `docs/archetypes/README.md` names.
   > ``device_id``. An OSPFv3 entry whose ``address_family`` is not ``IPV6_UNICAST`` is held, and no other
   > member reaches it. On a family whose OSPFv3 has no address family setting, every OSPFv3 entry is
   > ``IPV6_UNICAST``. The listing does not raise because a process holds something ``OspfConfig`` cannot
-  > state. It raises the no-acknowledgement error, naming the process, where the family derives the address
-  > family from the instance ID and the ID held is one RFC 5838 leaves unassigned: no entry could state it,
-  > and an entry left out would hide it. An empty list means the device holds no OSPF process.
+  > state. An empty list means the device holds no OSPF process.
 
   *`OspfProcess`, docstring:*
 
@@ -159,7 +158,8 @@ the one `docs/archetypes/README.md` names.
   > the family gives its processes none.
 
   *`OspfAddressFamily`, docstring:* "The address family an OSPF process carries: the four for which RFC 5838
-  assigns OSPFv3 instance IDs."
+  assigns OSPFv3 instance IDs. ``UNSTATED``: the device does not say which one, for example because it tells the family by
+  an instance ID that RFC 5838 leaves unassigned."
 
   *`get_ospf_config`: the first sentence is replaced by*
 
@@ -223,7 +223,7 @@ the one `docs/archetypes/README.md` names.
   | `vrf=""`; `version` differs from `config.version`; `set_ospf_config(None)` without `version` | `ValueError` |
   | The family's own name for the main table; an instance or version this family or driver cannot reach; a write that would remove an OSPFv3 part for another address family | `NotSupportedError` |
   | An instance the device does not hold | `KeyError` |
-  | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state; an OSPFv3 instance ID whose address family the listing cannot state | the no-acknowledgement error |
+  | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state | the no-acknowledgement error |
 
   **The deprecated form.** In 0.13.0 `Ospf` has two members, `set_ospf_config(config)` and `get_ospf_config()`. The
   period is for what they already accept:
@@ -430,7 +430,7 @@ the one `docs/archetypes/README.md` names.
   | | VRP | `ipv4-family vpn-instance <name>`; one AS per device |
   | | Comware | a VPN-instance view inside a BGP instance; several BGP instances allowed, a VPN instance in one only |
   | | Arista 720XP | `vrf <name>`; "The switch supports one BGP instance" |
-  | | Meraki MX | a `vrf` on each neighbour |
+  | | Meraki MX | a `vrf` on each neighbour, in the replies only |
   | | Prisma SD-WAN | a VRF context on each peer; router IDs per VRF |
   | No instance scope | FortiOS, FortiGate, FortiSwitch 400 | `config vrf` in FortiOS `router bgp` is a route-leaking table; none found on FortiSwitch |
 
@@ -438,9 +438,12 @@ the one `docs/archetypes/README.md` names.
   SR OS MD-CLI Command Reference, the Prisma SD-WAN API and the VeloCloud API Developer Guide. The Catalyst
   SD-WAN row rests on its API path and on the reference driver.
 
-  *How each reference driver takes `vrf`.* 12 of the 18 can take it: IOS XE, Catalyst 9300, VRP, Comware, Junos,
-  EX4400, OneOS6, SR OS, Arista 720XP, CX 6300, Meraki MX and Prisma SD-WAN. That is 6 of the 8 managed
-  routers, with all three trigger families. RouterOS refuses it for now, as in P1. Catalyst SD-WAN and
+  *How each reference driver takes `vrf`.* 11 of the 18 can take it: IOS XE, Catalyst 9300, VRP, Comware, Junos,
+  EX4400, OneOS6, SR OS, Arista 720XP, CX 6300 and Prisma SD-WAN. That is 6 of the 8 managed
+  routers, with all three trigger families. Prisma SD-WAN lists its instances with "Get VRF segments" (`GET
+  /sdwan/v2.0/api/vrfcontexts`), so `KeyError` can be raised truthfully. RouterOS refuses `vrf` for now, as in P1, and so
+  does Meraki MX: its API description (Dashboard API 1.77.0) shows an instance on a VLAN, a route or a neighbour, and no
+  list of those held. Its listing shows each instance that has a neighbour. Catalyst SD-WAN and
   VeloCloud refuse it for now: the drivers are bound to one service VPN and to the Global Segment. FortiOS,
   FortiGate and FortiSwitch 400 refuse it by design.
 
@@ -585,6 +588,9 @@ the one `docs/archetypes/README.md` names.
   >   is held while there is one, and ``None`` removes them. A configuration with no neighbour would read back
   >   ``None``, so it is refused per value. A field the section has no setting for reads empty, and a value for
   >   it is refused per value.
+  > - Where such a family's write replaces the whole neighbour list and cannot name an instance, a write whose list
+  >   would have to hold a neighbour of a section is refused per value, naming the instances. Nothing is sent: the
+  >   driver could not keep those neighbours in theirs.
   >
   > On a family with a process of its own for each instance, none of this applies: each is written and removed
   > alone.
@@ -611,14 +617,25 @@ the one `docs/archetypes/README.md` names.
   - *One AS number:* VRP, "each device can be specified with only one local AS number". On Meraki MX the number
     applies to the whole overlay, and the driver never writes it. The VRP driver changes the number by removing
     and rebuilding the process.
-  - *The instance is on the neighbour:* Meraki MX, "VRF ID for the eBGP neighbor. Use 0 for the default VRF.";
-    Prisma SD-WAN, a VRF context ID on each peer.
+  - *The instance is on the neighbour:* Prisma SD-WAN, a VRF context ID on each peer, read and written. The bullet rests
+    on this family.
+  - *On the neighbour, and read only:* Meraki MX. The replies of the BGP read and the BGP update hold a `vrf` on each
+    neighbour ("VRF ID for the eBGP neighbor. Use 0 for the default VRF."). The request body of the update has none
+    (Dashboard API 1.77.0), and its `neighbors` "replaces the existing set of neighbors. When absent, this field is not
+    updated." So the driver:
+    - refuses every section write per value, as it refuses `vrf` (P2), and names the missing write form;
+    - refuses a main-table write that changes the neighbours while another instance has one. A write that leaves them as
+      they are sends no list, and is sent;
+    - refuses `set_bgp_config(None)` while another instance has a neighbour, with no way out through the contract.
+
+    Today it sends each held neighbour back as read, `vrf` included, which the request body does not document.
   - *Never removed:* Prisma SD-WAN has no removal form for its BGP configuration, so `None` without `vrf` stays
     refused there on the ground it has today.
   - Not affected: the 8 families with a process per instance, and FortiOS, FortiGate and FortiSwitch 400.
 
   *Not established (device checks):* whether Arista accepts an AS number per VRF; whether a section has a switch
-  of its own on each of the five command-line families.
+  of its own on each of the five command-line families; whether the Meraki MX update keeps the instance of a neighbour
+  its list holds.
 
 ### P5 — capability protocol `Bgp`: the device-wide router ID has one writer
 
@@ -649,7 +666,8 @@ the one `docs/archetypes/README.md` names.
   > holds one such setting for the whole device, or where no cited page shows one per instance.
   >
   > A protocol that holds no router ID of its own can fall back to this one. Its own members then read none
-  > (``get_configured_bgp_router_id`` ``None``, ``OspfConfig.router_id`` ``""``), so this member is where the
+  > (``get_configured_bgp_router_id`` ``None``, ``OspfConfig.router_id`` ``""`` until its announced retype to
+  > ``None``), so this member is where the
   > fallback is read. Which ID a process runs with is read by ``get_bgp_router_id`` and
   > ``Ospf.get_ospf_router_id``.
   >
@@ -685,7 +703,7 @@ the one `docs/archetypes/README.md` names.
 
   *`OspfConfig`.* "On a family that holds the router ID in neither protocol's context, the field reports the
   device-wide setting, the only one there is." becomes "On a family whose OSPF holds no router ID of its own, the
-  field reads ``""`` and any other value is refused per value, naming ``Bgp.set_device_router_id``." The sentence
+  field reads none configured (``""`` until the announced retype) and any other value is refused per value, naming ``Bgp.set_device_router_id``." The sentence
   before it stays: the field reports the instance's own setting only, and the device-wide one is read through
   ``get_device_router_id``.
 
@@ -820,7 +838,7 @@ cannot both stand behind one call, or the old result was silently wrong ("Change
 | --- | --- |
 | Writing an OSPFv3 configuration leaves a held OSPFv2 process alone. 0.13.0 said "Replace the OSPF configuration." | A test that relied on the replacement removes the other version itself: `set_ospf_config(None, version=OspfVersion.V2)` |
 | With both versions held, the deprecated read without `version` returns OSPFv2 on every family; some drivers raised | A test that wants OSPFv3 asks: `get_ospf_config(version=OspfVersion.V3)` |
-| On a family whose OSPF has no router ID of its own, `OspfConfig.router_id` reads `""` and a value is refused. A driver could only report and write the device's ID there | Read and write it with `get_device_router_id()` and `set_device_router_id()` |
+| On a family whose OSPF has no router ID of its own, `OspfConfig.router_id` reads none configured (`""` until the announced retype) and a value is refused. A driver could only report and write the device's ID there | Read and write it with `get_device_router_id()` and `set_device_router_id()` |
 | Neighbours, learned routes and BGP configuration no longer include another instance's | Ask for that instance: `get_bgp_neighbors(vrf="blue")` |
 
 **Consumer check.** The known consumer repositories were searched for every member of P1 to P5. Three call them.
@@ -951,12 +969,13 @@ work falls to the families on which one OSPFv3 process and one BGP process each 
    the setting. That is below the core threshold, so the write is a documented per-method unsupported case, as the
    read is.
    *Corpus impact:* 14 of 15 `Ospf` drivers and all 18 `Bgp` drivers are expected to implement the listing; 11
-   and 12 can take `vrf`. 6 of 18 can read the device-wide router ID, and 5 can write it.
+   of each can take `vrf`. 6 of 18 can read the device-wide router ID, and 5 can write it.
 8. **Every write verifiable.** Each write is read back with the same `vrf` and `version`; `set_device_router_id` by
    `get_device_router_id`. The listing shows a
    removal. `reset_session` is a lever, confirmed by the neighbour read (P3). The outcome of a rejected step is
    unchanged and is about the selected process.
-9. **Precise types.** `OspfVersion` is the released enum. `OspfAddressFamily` is a closed set, fixed by RFC 5838. `vrf` and `device_id` are open names. "None" is never an
+9. **Precise types.** `OspfVersion` is the released enum. `OspfAddressFamily` is a closed set, fixed by RFC 5838, with the
+   cannot-tell member of a tag (`docs/architecture/precise-types-design.md`, "The cannot-tell member"). `vrf` and `device_id` are open names. "None" is never an
    empty string.
 10. **Proportionality.** Two small records and one enum, two listings, one writer, and one or two arguments per member. No
     runtime code in `testprotocols`.
@@ -981,7 +1000,8 @@ Each has a recommendation, which the text above follows.
    *Recommendation:* refuse, naming the instances, on the ground of the removal.
 4. **Families that hold the instance on the neighbour** (P4). Is a section without a
    neighbour a section? *Recommendation:* no, as P4 states. A device check confirms what is held after the last
-   neighbour of an instance is removed.
+   neighbour of an instance is removed. On the family whose update has no instance on a neighbour (P4, evidence), a second
+   one asks whether the update keeps it. If it does, the refusals of whole-list writes there are lifted.
 5. **`device_id` for BGP where the device tells processes apart by AS number.** *Recommendation:* the number as
    text. Otherwise the error for two processes of one VRF could not name them.
 6. **Listing an OSPFv3 process on a family whose driver refuses OSPFv3.** Three drivers do (P1,
@@ -1044,8 +1064,21 @@ Each has a recommendation, which the text above follows.
 | --- | --- | --- |
 | N1 | Taken. | Release and migration, the router ID example |
 | N2 | Both taken. | P1, class docstring and *Affected* |
-| N3 | The listing raises, naming the process. Leaving the entry out would hide it. No reviewed family is known to reach the case. | P1, `list_ospf_processes`, *Errors* and evidence |
+| N3 | Replaced in round 3 by a tag. The listing raised, naming the process. Leaving the entry out would hide it. No reviewed family is known to reach the case. | P1, `list_ospf_processes`, *Errors* and evidence |
 | N4 | Taken, for a setting the process holds once for all its address families. | P1, `set_ospf_config` |
+
+## Round 3 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (all) | Carried; it binds the `feat:` PR. | Release and migration, *Reference drivers* |
+| C2 (P2, P4) | Applied, and confirmed in the published API description. One case needs no refusal: a write that leaves the neighbours as they are omits the list. The count goes further than the condition: the family refuses `vrf` on the read as well (N3). | P2 and P4, evidence; P4, last bullet; Open point 4; question 7 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken, as `UNSTATED` and not `UNKNOWN`: the field is a tag, and "The cannot-tell member" gives `UNKNOWN` to a state or status. "Ambiguous object" asks for the tag where nothing in the key is unknown, and the address family is no part of the key. | P1, `OspfAddressFamily`, `list_ospf_processes` |
+| N2 | Taken. | P5; Release and migration |
+| N3 | Checked. Prisma SD-WAN has the read, and it is named. No page of the Meraki MX description lists the instances held, so by the same bar the family refuses `vrf` for now, as RouterOS does. | P2, evidence |
 
 ---
 
@@ -1283,3 +1316,185 @@ A write to the IPv6 part no longer touches an OSPFv3 part for another address fa
 - N2 (P1): "``OspfVersion.V2`` selects the process that carries IPv4 unicast" (`:128`) could be read as selecting an OSPFv3 IPv4-unicast instance on a device with no OSPFv2. The sentence at `:135-136` settles it, but "the OSPFv2 process" would say it at once. "Affected" (`:257`) could also name `OspfProcess` and `OspfAddressFamily`, as the Item line does.
 - N3 (P1): RFC 5838 leaves instance IDs 128–255 unassigned. Where a family accepts one, say in the listing docstring what the driver reports for it, or that it leaves the entry out and its docstring says so.
 - N4 (P1): Where one `router ospfv3` process holds both address-family blocks (IOS XE, Arista EOS in the evidence), some settings sit at process level above the blocks, such as the router ID and the process shutdown. A V3 write of `router_id` or `enabled=False` then also affects the IPv4 part. The driver rules allow writing a shared setting, but a docstring sentence would help the test designer, as N2 of the prior round did for BGP sections.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Selection by `(vrf, version)` with the deprecated read and the IPv6-unicast rule for V3 is sound; only the `feat:` condition C1 binds it |
+| P2 | accept with conditions | yes | Sound; the evidence counts Meraki MX as writing an instance, which its published write cannot carry (C2) |
+| P3 | accept with conditions | yes | One selection per read, `version` required on the new OSPF reads, lever confirmation named; C1 |
+| P4 | accept with conditions | yes | The two refusals and the AS-number exception are argued against the accepted driver rules; on Meraki MX the main-table write cannot keep the sections as the text promises (C2) |
+| P5 | accept with conditions | yes | One writer for the device-wide router ID, the L3Switch gap recorded, consumer check stated; C1 |
+
+The diff adds one file, `docs/proposals/2026-12-25-routing-processes.md`. That matches `KIND=proposal`. This is a full review of the document. It holds the round-2 revision, the status refresh on it, and the contributor's answer to that refresh. That answer takes refresh notes N1 to N4: `pr-head/docs/proposals/2026-12-25-routing-processes.md:860`, `:128`, `:263`, `:146-149` and `:197-200`. The answer adds no member, signature or placement.
+
+### 0. Neutrality
+
+Met. Product names appear only inside the five Neutrality evidence blocks and in the reviewer-facing references to them ("Open points" names no product). The examples use RFC 5737 addresses and the placeholder VRF `"blue"`. The document names no organisation, site, host, person or ticket.
+
+### 1. Recorded decisions
+
+"Decisions reopened" (`:921-933`) names each recorded decision the items replace, each with its ground:
+- the `Vrf` trigger and design notes in `GAPS.md` (2026-06-14);
+- l3-switch "Scope — default VRF only", and managed-router M21, M42 and M105;
+- reversible-writes P7;
+- driver-rules P1 items 3, 4 and 5, and P5.
+
+P5 takes the decision that driver-rules P5 left for "the contract review before the 0.14.0 release, which must decide each row, since a pair can only be merged without a period while it is unreleased". The BGP router-ID members are under `[Unreleased]` in the public `CHANGELOG.md`, so that condition holds.
+
+I checked the claim that only `get_ospf_config` among the OSPF members concerned is released. `get_ospf_neighbors`, `get_ospf_router_id`, the `None` of `set_ospf_config` and `BgpWhiteBox.reset_session` are all listed under `[Unreleased]`. So requiring `version` on the new OSPF members from the start breaks no released call, and the count "wider signatures on thirteen existing ones" (`:868`) is right: 4 on `Ospf`, 8 on `Bgp`, plus `reset_session`.
+
+The P4 exception for a section's AS number is named as an exception and argued (`:929`). No silent reopening.
+
+### 2. Vendor and tool neutrality
+
+Each domain records its own list: the managed-router design (8 families, 3 trigger families), the L3-switch design, and the SD-WAN appliance design. The evidence covers the union of their reference families. At the reference corpus (commit 82152e3), 15 drivers implement `Ospf` and 18 implement `Bgp`, 20 in all, as the proposal states. The tables account for each:
+- P1: 12 of the 14 non-refusing `Ospf` families document a process per instance.
+- P2: 8 families hold a process per instance, 7 one shared process, and 3 have no instance scope.
+
+One family is misstated: Meraki MX, in P2 and P4. Cisco's published API reference for `PUT /networks/{networkId}/appliance/vpn/bgp` ("Update Network Appliance Vpn Bgp", Meraki Dashboard API v1) lists 18 properties for a neighbour in the request body: the addresses, the remote AS, timers, the source interface, filters and attributes. There is no `vrf` among them.
+
+The neighbour's `vrf` object ("VRF ID for the eBGP neighbor. Use 0 for the default VRF.", the sentence P4 quotes at `:614`) appears only in the response schemas of that PUT and of `GET /networks/{networkId}/appliance/vpn/bgp`. So the documented plane reads a neighbour's instance and does not write it.
+
+That decides three things the document asserts for this family:
+- It is counted among the 12 that "can take" `vrf` on the configuration pair (`:441-443`).
+- It is one of the two families on which a section "is the neighbours of that instance" and `None` removes them (`:584-587`).
+- On a shared process, the main table's write "leaves the neighbours and networks of every section as they are" (`:571`). With a neighbour list written whole and no `vrf` in the request, the published write cannot restate other instances' neighbours.
+
+This is C2. The other half of that shape, Prisma SD-WAN's VRF context on each peer, is not affected.
+
+### 3. Placement ladder walked
+
+Each item is rung 5 `extend`, correctly:
+- A defaulted field (rung 3) reaches neither a read with no record, nor `None`, nor the neighbour reads, nor `reset_session` (`:258-261`, `:533-535`). The rejected alternative of a `vrf` field with a list read is argued (`:253-257`).
+- No new capability is proposed; `Ospf` and `Bgp` own the concern.
+- `set_device_router_id` extends `Bgp` beside its released-in-0.14.0 read.
+
+The call without `version` runs out through rung 5 `deprecate` as an opt-in selector: the marker with `category=None` on the overload (precedent `SiteToSiteVpn.get_vpn_config`), the warning in the driver (precedent `GatewayRedundancy.get_group`), a `DEPRECATIONS.md` row and a migration line (`:228-247`, `:805-814`). No `testoperations` operation calls `Ospf` or `Bgp` (index searched), so no fallback is needed.
+
+### 4. Correct home
+
+`testprotocols`, for every item. No item adds logic that combines calls.
+
+### 5. Overlap with capability protocols
+
+- `RoutingRead` already tags each entry, and `StaticRoutes` already takes the instance in its key. Neither is touched, which is correct.
+- P5 removes a real overlap: two writers for one router-ID setting.
+- `OspfProcess` and `BgpProcess` duplicate nothing; no member listed processes before.
+
+### 6. Overlap with operations
+
+None. The budgeted BGP waits in `GAPS.md` (2026-09-04) get a pass-through note (`:538-539`), which matches "The caller's choice".
+
+### 7. One consumer, and why now
+
+The item is maintainer-originated. For a capability protocol, the accepted substitute is neutrality evidence across the reviewed families:
+- OSPF: 12 of 14 families document a process per instance.
+- BGP: 15 of 18 document an instance scope.
+
+The arguments make existing members unambiguous (question 12, *One meaning*), so question 7 does not bar them. Why now: 0.14.0 fixes what `None` means.
+
+Corpus impact:
+- **Managed router.** 8 families, 3 trigger families.
+  - `vrf` can be taken on 6 of 8 for both `Ospf` and `Bgp`, every trigger family among them. That is at the core threshold.
+  - The listings reach all 8.
+  - `set_device_router_id` reaches 5 of 8 with 1 of 3 trigger families. That is below the threshold, so it is a documented per-method unsupported case, as the read already is.
+- **Managed switch.**
+  - `vrf` on `Ospf`: 5 of 7.
+  - The listings reach every family that does not refuse the capability (6 of 7 for `Ospf`, 5 of 5 for `Bgp`).
+- **SD-WAN appliance.** `vrf` on the BGP read: 2 of 5 (Meraki MX and Prisma SD-WAN). The section write reaches 1 of 5, Prisma SD-WAN alone, once C2 corrects Meraki MX. That is a tier figure, and the refusal per value the item already allows covers it.
+
+C1 binds the companion implementations, with the plugin driver shape and the acknowledgement rules.
+
+### 8. Every write verifiable
+
+Members judged:
+- `set_ospf_config(config, vrf=, version=)`: read back by `get_ospf_config` with the same `vrf` and `version`. The listing shows a removal.
+- `set_ospf_config(None, version=)`: shown by the same read returning `None`, and by the listing.
+- `set_bgp_config(config | None, vrf=)`: read back by `get_bgp_config(vrf=)`, and by the listing.
+- `set_configured_bgp_router_id(…, vrf=)`: read back by `get_configured_bgp_router_id(vrf=)`.
+- `set_device_router_id(…, vrf=)`: read back by `get_device_router_id(vrf=)`.
+- `reset_session(peer, vrf=)`: a lever. It is confirmed by `get_bgp_neighbors(vrf=)`, through `uptime_seconds` restarting or `state` leaving `ESTABLISHED`, and the limit for a session that comes back before the next poll is stated (`:529-532`).
+
+Every member promises its acknowledgement; none asks for a read-back.
+- **Normalisations stated:** the process number a new process gets (`:202-204`), and a V3 write changing a setting shared across address families (`:197-200`).
+- **Multi-step failure outcome:** stated for `set_device_router_id` (`:673-674`). The existing outcomes of the configuration pairs stand and now concern the selected process.
+- **When a running process takes up a new ID:** left to the device and stated per driver, with no promise in the member, which is correct.
+
+### 9. Precise types
+
+- `OspfProcess` and `BgpProcess` are frozen, keyword-only dataclasses with no checks.
+- `vrf` and `device_id` are `str | None`, with `None` stated: the main table, and "the family gives none".
+- `version` is the released `OspfVersion`. `OspfAddressFamily` is a closed `StrEnum` of the four families RFC 5838 §2.1 assigns ranges to.
+- No `Any`, no `object`, and no new empty-string sentinel.
+
+The `""` in `OspfConfig.router_id` is the released form, already on its announced retype to `str | None` (`DEPRECATIONS.md`); see N2.
+
+### 10. Proportionality
+
+Yes, for every item. The proposal adds two small records, one closed enum with no `OTHER`, two listings, one write, keyword arguments, and two overloads. There is no runtime code in `testprotocols` (precise-types C1, C5). The deprecation uses the C2 marker only, and the warning sits in the driver (C6).
+
+What a type checker catches afterwards that it did not catch before:
+- a driver without a listing or the selection arguments;
+- a call of `get_ospf_config` without `version` (reported);
+- a removal, running-ID read or neighbour read without `version` (rejected);
+- a version outside `OspfVersion`.
+
+The cost is one deprecation period and three mandatory members, stated with stubs (`:868-894`).
+
+### 11. Method grain
+
+- **Orthogonal.**
+  - An OSPFv3 write no longer removes OSPFv2. The driver-rules P1 item 4 example is withdrawn, and the withdrawal is recorded.
+  - The router ID has one writer (P5).
+  - An OSPFv3 part for another address family is never written or removed; a family that could only remove one refuses per value (`:195-197`). That is the displacement rule, correctly applied.
+- **Atomic.** P4's two refusals keep a section write from creating the main process, and a removal or renumbering from destroying sections the caller did not name. That is the displacement case of driver-rules P1 item 5.
+- **Covered.** On a family whose OSPF holds no router ID of its own, the end state "OSPF runs with ID X" is reachable through `Bgp` only. For L3Switch that leaves the family without a route. This is stated, with a `GAPS.md` pointer and an archetype-level trigger (`:713-719`, `:908-912`).
+
+No orchestration is kept whole. Beyond C2's Meraki MX case, no member was found to overlap another member without a split.
+
+### 12. Unambiguous members
+
+- **(a) Values that mean "nothing".** No finding.
+  - `None` from a configuration read means "no process of this selection".
+  - The empty listing means "no process at all".
+  - `device_id` `None` means "the family names none".
+  - `get_device_router_id` `None` means "none configured".
+  - An empty neighbour list means "no neighbour in that selection".
+- **(b) Driver-filled enums.** No finding. `OspfAddressFamily` is a classification the device states by keyword or by instance-ID range, and a family without the setting reports a fixed `IPV6_UNICAST`. The listing raises on an unassigned instance ID instead of carrying a cannot-tell member; see N1.
+- **(c) Defaults.** No finding.
+  - `vrf=None` names one object, the main table, as in `StaticRoute.vrf` and `RouteEntry.vrf`.
+  - The only call that may omit `version` is the released, deprecated read, and its result shows the pick in `OspfConfig.version`.
+- **(d) Keys.** No finding. `(vrf, version)` for OSPF and `vrf` for BGP are the device's instance, in the vocabulary of `RouteEntry.vrf` (`None` the main table, which has no name in this contract). Two held processes of one key are listed and refused, never picked. A removal takes every one, as driver-rules P2 says. A write of a configuration raises the no-acknowledgement error, as driver-rules P7 says.
+- **(e) One meaning.** On a shared process, the main table's record holds only its own neighbours and networks, with the process's `as_number` and `enabled` (`:380-382`, `:569-571`). That gives one meaning across both shapes, except where Meraki MX cannot keep it (C2).
+- **(f) Omission.** No finding.
+- **(g) Partial reads.** No finding. The listing shows every process and address-family part that a selection leaves out.
+- **(h) One device list.** No finding. P5 ends the shared router ID's two writers. On a neighbour-scoped shared process, the section is part of one neighbour list, and P4 states it.
+
+### Conditions
+
+- C1 [carried from the refresh, was C7 of round 1] (all): Before the `feat:` PR merges, every reference driver implements the following, or the refusal per value or per member that the item states:
+  - the signatures and the listings;
+  - P1's version and address-family rules;
+  - single-selection reads (P3);
+  - the P5 members.
+
+  Each refusal is stated in the driver's docstring and listed in the PR. Each driver keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The instance lookup that raises `KeyError` happens before the write, never as a read-back.
+- C2 (P2, P4): Correct the Meraki MX evidence. The published `PUT /networks/{networkId}/appliance/vpn/bgp` request body carries no `vrf` on a neighbour; the neighbour's `vrf` is in the response schemas only. Make these changes:
+  - **P2's count (`:441-443`):** count Meraki MX as reading `vrf` and refusing a section write per value.
+  - **P4's neighbour-scoped bullet and evidence (`:584-587`, `:614-615`):** say that the bullet rests on Prisma SD-WAN. On Meraki MX, state what the driver does:
+    - a configuration for a non-`None` `vrf` is refused per value, naming the missing write form;
+    - a main-table write while another instance's neighbours are held is refused per value, because the whole-list write cannot restate their instance and "leaves the neighbours and networks of every section as they are" cannot be kept;
+    - the same holds for `set_bgp_config(None, vrf=…)` unless a page shows the remaining neighbours keep their instance.
+  - **Device checks:** add whether the PUT keeps the instance of neighbours it lists to "Not established", and to Open point 4.
+
+  Without this, the record states a write the family's published plane does not have, and C1's "refusal … that the item states" does not exist for this family.
+
+### Notes
+
+- N1 (P1): `list_ospf_processes` raises the no-acknowledgement error on an OSPFv3 instance ID that RFC 5838 leaves unassigned (`:146-149`). That hides every other process, which is the ground on which the document rejects a `vrf` field with a list read (`:253-257`). An `UNKNOWN` member on `OspfAddressFamily` would let the entry be listed truthfully ("Unrecognised word"; `precise-types-design.md`, "The cannot-tell member"), and no other member reaches such an entry anyway. Not blocking: no reviewed family is known to reach the case.
+- N2 (P5): The new sentences on `OspfConfig`, `get_device_router_id` and the migration table say `OspfConfig.router_id` "reads `""`" (`:651-652`, `:687-688`, `:823`). `DEPRECATIONS.md` announces the retype to `str | None`, with `None` meaning none configured. Writing "reads none configured (`""` until the announced retype)" saves a second edit of these sentences at the retype.
+- N3 (P2): RouterOS refuses `vrf` because "no reviewed page shows a read of the instances held, so `KeyError` could not be raised truthfully" (`:293`). Name the page that gives Meraki MX and Prisma SD-WAN that read, so the same bar is visibly met for them. The Dashboard API lists a `vrfs` tag; Prisma SD-WAN has VRF contexts.
