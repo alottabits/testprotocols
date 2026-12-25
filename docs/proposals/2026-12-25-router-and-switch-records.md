@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-25 |
 | Use case | `router-and-switch-records` — maintainer-originated: a test reads ports, pools, routes, login and flow export on a router or switch and is never told something untrue, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -88,6 +88,12 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   > Writing a type takes away every form of access control the type does not name, so the port reads back as
   > written: ``DOT1X`` switches MAC authentication off, and ``OPEN`` removes 802.1X, MAC authentication, the
   > allow list and address learning. *max_macs* is a field of its own and is written as given.
+  >
+  > Writing ``DOT1X_OR_MAC_AUTH`` keeps the order the port holds between the two methods. For a port that holds
+  > none, the driver's docstring states the order it writes, with its source.
+  >
+  > A write rejected at any step raises naming the step; the driver puts nothing back. The state is then the
+  > as-found policy where the family commits atomically, otherwise the steps applied before the rejection.
 
   *Added to `PortSecurity.get_access_policy`:*
 
@@ -107,7 +113,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   neither a driver change nor `reuse` is enough. No signature changes.
 - **Placement**: promote to `testprotocols`.
 - **Affected**: seven switch drivers map the new values. Users of 0.13.0: see "Release and migration".
-- **Neutrality evidence**: the ratified switch list.
+- **Neutrality evidence**: the two recorded switch lists, in `docs/architecture/l2-switch-protocol-design.md`
+  and `docs/architecture/l3-switch-protocol-design.md` ("the switch lists" below).
 
   | Family | MAC authentication, alone or beside 802.1X | A port that admits nobody |
   | --- | --- | --- |
@@ -118,6 +125,11 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Juniper Junos (EX) | `mac-radius` under the authenticator interface | not established |
   | TP-Link Omada | Open API, switch 802.1X port information `authType`: 0 none, 1 802.1X, 2 MAC authentication, 3 both | `dot1x` "0: Force unauthorized" |
   | Arista EOS | not established | held by the driver's own reading; page not opened |
+  | UniFi | not established; the application has an 802.1X control | not established |
+  | Aruba Instant On 1960 | not established; the guide shows 802.1X per port | not established |
+
+  The last two publish no interface for a port's policy. Their drivers refuse both members whole, so the new
+  values change nothing there.
 
   *Device checks:* whether "both" on Omada and Junos means either method admits. Until then those two raise for
   it rather than read `DOT1X_OR_MAC_AUTH`.
@@ -161,7 +173,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   A driver cannot say it alone: no value of `allowed_vlans` is free.
 - **Placement**: promote to `testprotocols`.
 - **Affected**: the drivers of the three families below. The others keep `False`.
-- **Neutrality evidence**: the ratified switch list.
+- **Neutrality evidence**: the switch lists.
 
   | Family | Every VLAN | No VLAN |
   | --- | --- | --- |
@@ -170,8 +182,13 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Cisco Catalyst (IOS XE) | the default | `none`, by the driver's own reading; page not opened |
   | FortiSwitchOS | no trunk switch: a port with an open list and no VLAN tagged reads as an access port | not established |
   | Meraki MS, AOS-CX, Junos (EX) | as their drivers read it | not established |
+  | UniFi | "Allow All", by the driver's citation | "Block All", by the driver's citation |
+  | Aruba Instant On 1960 | not established | not established |
+
+  The last two publish no interface for port settings: their drivers refuse the members of `SwitchPorts` whole.
 
   *Device checks:* whether the native VLAN passes on an Arista, Omada and Catalyst trunk with an empty list.
+  The outcome is recorded in the two switch designs.
 
 ### P3 — model `AggregationMode`: PAgP
 
@@ -212,27 +229,40 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
 - **Item**: P4, capability protocol `SwitchQos` (`switch_qos.py`).
 - **Need**: the text promises that "The switch holds one rule list and one port set". Most switches hold several
-  lists, each on ports of its own. Six of seven reference drivers read one list and leave the others out. So a
-  test asks which QoS rules act on a port, reads an empty list, and the port marks traffic all the same. A write
-  can also displace a list someone else put on the port.
+  lists, each on ports of its own. Six of the seven reference drivers that read QoS rules read one list and
+  leave the others out. So a test asks which rules the lists on a port hold, reads an empty list, and the port
+  marks traffic all the same. A write can also displace a list someone else put on the port.
 - **Proposed design**:
 
   ```python
+  @dataclass(frozen=True)
+  class PortQosRule:                      # models/switch.py
+      rule: QosRule
+      managed: bool
+
+
   @runtime_checkable
   class SwitchQos(Protocol):              # switch_qos.py; other members unchanged
-      def get_port_rules(self, port: str) -> list[QosRule]: ...
+      def get_port_rules(self, port: str) -> list[PortQosRule]: ...
   ```
+
+  *`PortQosRule`, docstring:*
+
+  > A QoS rule as it applies to one port. ``managed`` is ``True`` where the rule is an entry of the list
+  > ``SwitchQos.set_rules`` manages, and ``False`` where it is in another list. The record is read only; no member
+  > takes it.
 
   *`get_port_rules`, whole docstring:*
 
-  > Return every QoS rule that applies to traffic received on *port*, whoever made it, in the order in which the
-  > device evaluates them.
+  > Return the rules of every list bound to *port*, or to the whole switch, that act on the port, whoever made
+  > them, in the order in which the device evaluates them.
   >
   > The rules come from any list the device applies to the port: its own, one several ports share, or one for the
   > whole switch. A rule held switched off is returned in its place, with ``enabled=False``. Where a list on the
   > port takes the place of a switch-wide one, only the list that acts is returned. ``[]`` means
-  > that no rule applies. Rules bound to a VLAN or a routed interface are not the port's and are not returned; the
-  > driver's docstring says where the family has such rules.
+  > that no such rule applies. Rules bound to a VLAN or a routed interface can also mark the port's traffic. They are
+  > not the port's and are not returned, and no member reads them (``GAPS.md``); the driver's docstring says where
+  > the family has them.
   >
   > The read raises the no-acknowledgement error, naming the port and the rule or lists, where a rule that
   > applies cannot be stated by ``QosRule``, or where two lists apply and the family's documentation does not
@@ -242,7 +272,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   *`get_rules`: the sentence "Return the QoS classification rules." is replaced by*
 
   > Return the one rule list ``set_rules`` manages. Other lists the switch holds are not in it; the driver's
-  > docstring says how it knows the managed list. ``get_port_rules`` reports every rule that applies to a port.
+  > docstring says how it knows the managed list. ``get_port_rules`` reports the rules of every list on a port.
 
   *`get_rule_ports`: the sentence "Return the scope the classification rules take effect on, as ``set_rules``
   sets it." is replaced by*
@@ -259,10 +289,10 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   > contract. ``PortScope.ALL`` covers every port, so one such port is enough.
 
   **How the three reads relate.** On a port in `get_rule_ports()`, `get_port_rules(port)` contains the rules of
-  `get_rules()`, unless a list of the port's own takes their place. It holds more where another list applies
-  too. A rule can therefore be seen in two reads. The driver rules (P4, item 5) say that every rule is visible
-  in exactly one place, so this is a stated exception: the two members answer different questions, and
-  `get_port_rules` has no write.
+  `get_rules()`, marked `managed=True`, unless a list of the port's own takes their place. It holds more where
+  another list applies too, marked `managed=False`. A rule can therefore be seen in two reads. The
+  driver rules (P4, item 5) say that every rule is visible in exactly one place, so this is a stated exception:
+  the two members answer different questions, `managed` says which entries are the same, and `get_port_rules` has no write.
 
   | Situation | Error |
   | --- | --- |
@@ -276,8 +306,9 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   The managed list cannot say what applies to a port, and widening `get_rules` would
   break its pairing with `set_rules`.
 - **Placement**: promote to `testprotocols`.
-- **Affected**: every `SwitchQos` driver gains a member. `set_rules` newly refuses a displacement.
-- **Neutrality evidence**: the ratified switch list.
+- **Affected**: every `SwitchQos` driver gains a member. `set_rules` newly refuses a displacement. An entry in
+  `GAPS.md` records the rules bound to a VLAN or a routed interface, which no member reads.
+- **Neutrality evidence**: the switch lists.
 
   | Family | Lists held, and what the driver reads today |
   | --- | --- |
@@ -287,8 +318,11 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Juniper Junos (EX) | a filter per interface; the driver reads its own |
   | TP-Link Omada | rules bound to ports or aggregates; the driver leaves these out |
   | Cisco Meraki MS | one rule list for the network, with no port field: it applies to every port |
+  | UniFi | rules per port or port profile, by the driver's citation; no published interface, so every member is refused whole |
+  | Aruba Instant On 1960 | an ACL bound to an interface assigns a queue; a rule that marks is not established; no published interface, so every member is refused whole |
 
-  All seven are expected to implement the read. *Device checks:* the order in which FortiSwitch evaluates two
+  Expected to implement the read: six of seven families on the routing-switch list, and five of seven on the
+  access-switch list. That is a majority of both. *Device checks:* the order in which FortiSwitch evaluates two
   policies that name one port, and in which Omada evaluates port rules beside its general ones.
 
 ### P5 — model `PortLinkConfig`: several advertised speeds
@@ -303,7 +337,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   @dataclass(frozen=True)
   class PortLinkConfig:                   # models/router.py
       auto_negotiate: bool
-      speeds_mbps: tuple[int, ...] = ()
+      speeds_mbps: frozenset[int] = frozenset()
       duplex: Duplex | None = None
   ```
 
@@ -312,10 +346,9 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   *`PortLinkConfig`: the sentences from "With ``auto_negotiate=True``" to "both are then required
   (``ValueError``)." are replaced by*
 
-  > *speeds_mbps* are speeds in Mbit/s, compared as a set; the same speed twice is malformed (``ValueError``).
-  > With ``auto_negotiate=True`` they are the speeds the port advertises, ``()`` meaning no restriction, and
-  > *duplex* is the only duplex mode advertised, ``None`` meaning no restriction. With ``auto_negotiate=False``
-  > the port is forced: exactly one speed and a *duplex* are required (``ValueError`` otherwise).
+  > *speeds_mbps* are speeds in Mbit/s, a set without an order. With ``auto_negotiate=True`` they are the
+  > speeds the port advertises, an empty set meaning no restriction, and *duplex* is the only duplex mode
+  > advertised, ``None`` meaning no restriction. With ``auto_negotiate=False`` the port is forced: exactly one speed and a *duplex* are required (``ValueError`` otherwise).
 
   *`PortLink.set_port_link`: the sentences from "With ``auto_negotiate=True``" to "both are then required
   (``ValueError``)." are replaced by*
@@ -325,15 +358,15 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   *`PortLink.get_port_link`: "with both values ``None``" becomes*
 
-  > with ``speeds_mbps=()`` and ``duplex=None``
+  > with an empty ``speeds_mbps`` and ``duplex=None``
 
   | `auto_negotiate` | `speeds_mbps` | `duplex` | Meaning |
   | --- | --- | --- | --- |
-  | `True` | `()` | `None` | negotiates freely |
-  | `True` | `(1000,)` | `None` | advertises 1000 only |
-  | `True` | `(100, 1000)` | `None` | advertises both |
-  | `False` | `(1000,)` | `FULL` | forced |
-  | `False` | `()` or several, or `duplex=None` | any | `ValueError` |
+  | `True` | empty | `None` | negotiates freely |
+  | `True` | `{1000}` | `None` | advertises 1000 only |
+  | `True` | `{100, 1000}` | `None` | advertises both |
+  | `False` | `{1000}` | `FULL` | forced |
+  | `False` | empty or several, or `duplex=None` | any | `ValueError` |
 
   A list that names every speed the port supports is a restriction as held. Whether a family stores it so, or
   stores nothing, is a normalisation the driver states.
@@ -499,12 +532,16 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   *`StaticRoute`: "At least one of the two is given: both ``None`` is malformed (``ValueError``) in every
   family." is replaced by*
 
-  > ``discard=True`` is a route with no next hop: the device drops the traffic and sends no answer. ``gateway``
-  > and ``interface`` are then both ``None``; one given with ``discard=True``, or both ``None`` with
-  > ``discard=False``, is malformed (``ValueError``) in every family. A family that writes the route as a next hop
-  > through a null interface reads it as ``discard=True`` and refuses that interface's name in ``interface`` per
-  > value, naming ``discard``. A family that has no such route refuses ``True`` per value. A route that drops the
-  > traffic and answers the sender is another form, which the record does not state.
+  > ``discard=True`` is a route with no next hop: the device drops the traffic. Whether it tells the sender is not
+  > part of the field. ``gateway`` and ``interface`` are then both ``None``; one given with
+  > ``discard=True``, or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every family. A
+  > family that writes the route as a next hop through a null interface reads it as ``discard=True`` and refuses
+  > that interface's name in ``interface`` per value, naming ``discard``. A family that has no such route refuses
+  > ``True`` per value.
+  >
+  > A family with one form that stays silent and one that answers the sender reads both as ``discard=True``. An
+  > equal write keeps the form held; a new entry takes the silent form. The driver's docstring names the forms. A
+  > test that needs to know whether the sender is told observes it on the wire.
 
   *Added to the paragraph on identity:*
 
@@ -521,9 +558,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   > ``gateway=None`` with ``interface=None`` names the discard route of the destination.
 
-  *`list_static_routes`: "a discard or blackhole entry" becomes*
-
-  > an entry that drops the traffic and answers the sender
+  *`list_static_routes`: "a discard or blackhole entry," is deleted from the entries that raise.*
 
   **The key.** The flag belongs to the identity: a discard route and a routed entry for one destination are two
   entries. It needs no place in the tuple, because the two `None` values already say it. So changing a route
@@ -537,11 +572,14 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | --- | --- |
   | `discard=True` with a next hop; `False` without one | `ValueError` |
   | The null interface's own name in `interface` | refused, naming `discard` |
-  | A route that drops and answers, on a read | no-acknowledgement error, as today |
   | A removal with both `None` and no discard route held | `KeyError` |
 
-  *Alternatives.* A `RouteAction` enum was considered for the answering form too. That form's kinds differ per
-  family and no test asks for them. A later field can add them.
+  **Why the answer is not in the field.** Where the route goes through a null interface, it is one line, and
+  whether the sender is told can be a setting of that interface. On one family the default is to answer. A field that promised silence would be false there, or would make an ordinary null route unreadable, and with it
+  the whole list.
+
+  *Alternatives.* A `RouteAction` enum that also names the answering form was considered. Not every family holds
+  that in the route, and no test asks for it. A later field can add it.
 - **Mechanism**: `defaulted field`
   No existing value is free: both `None` is an error today.
 - **Placement**: promote to `testprotocols`.
@@ -551,17 +589,16 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   | Family | Form |
   | --- | --- |
-  | Cisco IOS XE | `ip route … Null0` |
+  | Cisco IOS XE | `ip route … Null0`. "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message Protocol (ICMP) unreachable message"; the interface's `no ip unreachables` stops that |
   | Ekinops OneOS6 | `null 0` as the next hop |
   | Huawei VRP | `ip route-static … NULL 0` |
   | FortiOS, FortiSwitchOS | `set blackhole [enable \| disable]` |
-  | Juniper Junos | `discard`: drops without an ICMP message; `reject` answers |
+  | Juniper Junos | `discard`: drops without an ICMP message; `reject` answers. Both read as `discard=True` |
   | Arista EOS | route table prints "directly connected, Null0" |
   | Nokia SR OS, H3C Comware 7, MikroTik RouterOS, Cisco Catalyst SD-WAN | by their drivers' reading |
 
-  *Device checks:* whether a packet to the null interface is dropped without an ICMP message on IOS XE, OneOS6 and
-  VRP by default. Some devices answer unless told not to. If one does, that is a setting of the interface, and the
-  driver states it.
+  *Device checks:* whether a packet to the null interface is answered on OneOS6 and VRP by default. The driver's
+  docstring states it; the meaning of the field does not depend on it.
 
 ### P9 — capability protocol `OperatorLogin`: a whole protocol, and no check, as a source
 
@@ -963,6 +1000,9 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | TP-Link Omada | `radiusPwd` and `accountingServerPwd` |
   | Other families | one secret in their drivers: `None` is read, a value refused |
 
+  An accounting entry of FortiOS also has an address of its own. The driver fills `acct_secret` only where that
+  address is the registered server's; another address raises, as today.
+
   Comware's TACACS+ scheme has a third key, for authorization. One family shows it, so it gets no field; the
   driver names it in a `lossy:` line. *Port:* Cisco IOS XE uses 1645 and 1646 where a RADIUS server line names no
   port, not 1812 and 1813.
@@ -1035,7 +1075,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Nokia SR OS | a sample profile's rate; default not established | a collector list apart from the interfaces |
   | MikroTik RouterOS | sampling off: every packet | `interfaces` defaults to `all`; an empty value is not established: refused |
 
-  *Device checks:* the SR OS rate when an interface names no profile.
+  *Device checks:* the SR OS rate when an interface names no profile. Until it is known, the SR OS read raises for
+  such an export and a write of `None` is refused; the driver never assumes "every packet".
 
 ### P14 — capability protocol `GatewayRedundancy`: IPv4 groups only, for now
 
@@ -1057,7 +1098,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   *Added to `RedundancyGroup`:*
 
-  > An IPv6 address in *virtual_ip* or *secondary_virtual_ips* is refused per value.
+  > An IPv6 address in *virtual_ip* or *secondary_virtual_ips* is malformed (``ValueError``) in every family.
 
   **Why this is an exception to the driver rules, P4.** That item says a read leaves nothing out. Here the
   reported record would be false: its key would name two groups, and `get_group` and `remove_group` could act on
@@ -1100,11 +1141,9 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   *`OspfInterfaceSettings`:*
 
-  > A statement is identified by *interface* within the configuration. The same interface twice in one request is a
-  > caller error (``ValueError``).
-
-  An interface a device holds in two areas has two entries of one key. The read reports both, and a write that
-  keeps the key is refused (driver rules, P3).
+  > A statement is identified by *interface* and *area* within the configuration, the area compared by value. The
+  > same pair twice in one request is a caller error (``ValueError``). One interface in two areas is two
+  > statements; a family that holds an interface in one area only refuses the second per value.
 
   *`OspfConfig`, on *areas* and *disabled_areas*, and `OspfInterfaceSettings.area`:*
 
@@ -1129,9 +1168,6 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   > (``ValueError``). Two ``DEVICE_STORED`` forms of one string may differ, and the driver's docstring says whether
   > it can tell; where it cannot, the device decides.
 
-  For a string a device holds twice, `SnmpAgent.set_communities` takes the sentence of the driver rules, P3: the
-  read reports both, and a list without the string removes both.
-
   *`Ospf.set_ospf_config`: "There the removal takes two steps, the process and then each interface's OSPF lines; a
   step rejected raises naming it," is replaced by*
 
@@ -1150,7 +1186,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   | Point | Evidence |
   | --- | --- |
-  | An interface in two areas | Juniper Junos: the drivers of both its families meet the case |
+  | An interface in two areas | Juniper Junos: the drivers of both its families meet the case and raise today. With the area in the key they report both statements |
   | Area spelling | H3C Comware 7 and Juniper Junos print the dotted form |
   | Community keyed by its string | H3C Comware 7 removes one by its name alone, `undo snmp-agent community … community-name`; all eight router drivers pair by the string, though FortiOS numbers its entries |
   | Unsaved changes at a reset | Comware 7: "Current configuration will be lost after the reboot"; SR OS: "Changes are lost unless the configuration is saved"; OneOS6 asks "Do you want to save current configuration ? (Y/N)"; VRP and IOS XE, by their drivers |
@@ -1159,8 +1195,10 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
 - The router ID and its writers, and the choice of an OSPF or BGP process: the proposal `routing-processes`.
 - Syslog, reachability probes and their records: proposals of their own.
-- A member that saves the running configuration, after 0.14.0. P15 states what happens without it.
-- IPv6 redundancy groups (P14); a QoS write per port (P4); a route that drops and answers (P8).
+- A member that saves the running configuration, and a read of whether unsaved changes exist, after 0.14.0. The
+  `feat:` PR records both in `GAPS.md`. P15 states what happens without them.
+- IPv6 redundancy groups (P14); a QoS write per port, and QoS rules bound to a VLAN or a routed
+  interface (P4); whether a discard route tells the sender (P8).
 - A line password as a login source (P9), and the authorization key of a TACACS+ scheme (P12).
 - Reserved ranges that cross a pool bound, and an infinite lease: known limits of the DHCP record, unchanged.
 - A port held with negotiation off and no speed or duplex: its read is unchanged (P5).
@@ -1170,7 +1208,13 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 All items ship in 0.14.0, before the unreleased members get users. No item deprecates anything. The one
 deprecation row that names `gateway` is reworded (P6); it is itself unreleased.
 
-**For tests written against 0.13.0** (changelog, *Changed* and *Added*):
+**Reference drivers.** Every reference driver of the two switch archetypes implements `get_port_rules`, or refuses
+it whole with a `source:` line where the family has no such read, before the `feat:` PR merges. The refusal in
+`set_rules` is decided before anything is sent. A write that is sent follows the rules for every write: the driver
+checks the device's immediate response, raises on a rejection, and reads no state back.
+
+**For tests written against 0.13.0.** The changelog lists the rows for P1, P3, P4 and P14 under *Changed*, and the
+new values and fields also under *Added*:
 
 | Item | What changes | Migration |
 | --- | --- | --- |
@@ -1179,7 +1223,7 @@ deprecation row that names `gateway` is reworded (P6); it is itself unreleased.
 | P1, P3 | new enum values | give a `match` over the enum a branch for them |
 | P2 | a trunk that carries no VLAN no longer reads as `[]` alone | test `allows_no_vlan` before `allowed_vlans` |
 | P3 | a PAgP group reads `PAGP`, not `STATIC` | expect `PAGP` |
-| P4 | `set_rules` refuses to replace another list on a port; `get_rules` is stated to be the managed list | read `get_port_rules(port)` for what applies |
+| P4 | `set_rules` refuses to replace another list on a port; `get_rules` is stated to be the managed list | read `get_port_rules(port)` for the lists on a port |
 | P7 | a switched-off reservation or option is listed instead of raising | filter on `enabled` |
 | P8 | a discard route is listed instead of raising | filter on `discard` before using `gateway` |
 | P12 | a new field and keyword, both defaulted | pass `acct_secret=found.acct_secret` when putting a server back |
@@ -1200,12 +1244,12 @@ assert (
 
 | Item | Change | Migration |
 | --- | --- | --- |
-| P4 | new member `SwitchQos.get_port_rules` | the stub below |
+| P4 | new member `SwitchQos.get_port_rules`, new record `PortQosRule` | the stub below |
 | P12 | `add_server` and `update_server` take `acct_secret` | accept it; refuse any value but `None` where one secret is held |
 | P1, P2, P3, P7, P8 | new values | refuse on a write what the family cannot hold |
 
 ```python
-def get_port_rules(self, port: str) -> list[QosRule]:
+def get_port_rules(self, port: str) -> list[PortQosRule]:
     raise NotSupportedError("SwitchQos.get_port_rules")
 ```
 
@@ -1213,7 +1257,7 @@ def get_port_rules(self, port: str) -> list[QosRule]:
 
 | Before | After |
 | --- | --- |
-| `PortLinkConfig(True, speed_mbps=1000)` | `PortLinkConfig(True, speeds_mbps=(1000,))` |
+| `PortLinkConfig(True, speed_mbps=1000)` | `PortLinkConfig(True, speeds_mbps=frozenset({1000}))` |
 | `InterfaceDhcpConfig(..., gateway="192.0.2.1")` | `InterfaceDhcpConfig(..., gateways=["192.0.2.1"])` |
 | `get_accounting(level=None)` | `get_accounting(scope=AccountingScope.COMMANDS, level=None)` |
 | `AaaProtocol.RADIUS` used as text | `AaaProtocol.RADIUS.value` |
@@ -1228,7 +1272,7 @@ updated in the same `feat:` change.
 
 | Decision | Where recorded | Why |
 | --- | --- | --- |
-| "The switch holds one rule list and one port set." | `docs/proposals/2026-12-05-unambiguous-members.md` | six of seven drivers leave lists out; the sentence was the reason nobody saw it (P4) |
+| "The switch holds one rule list and one port set." | `docs/proposals/2026-12-05-unambiguous-members.md` | six of the seven drivers that read rules leave lists out; the sentence was the reason nobody saw it (P4) |
 | Every rule is visible in exactly one place | driver rules, P4, item 5 | kept, with one stated exception for a read that has no write (P4) |
 | An empty *interfaces* is a caller error | the record and the write on `main` | devices hold the state, so the read needs a value a write takes (P13) |
 | One pool gateway | the record on `main` | six families document several (P6) |
@@ -1249,7 +1293,8 @@ updated in the same `feat:` change.
 7. **One consumer, and why now.** Maintainer-originated. The evidence tables stand in for a second consumer. Each
    item makes an existing member unambiguous (question 12, *One meaning*). Seven items are free now and would need
    a deprecation period after 0.14.0; the rest end untrue reads.
-   *Corpus impact:* P4 7 of 7 switch families; P10 8 of 8 routers, 7 of them for both scopes; P9 6 of 8 take at least
+   *Corpus impact:* P4 6 of 7 families on the routing-switch list and 5 of 7 on the
+   access-switch list; P10 8 of 8 routers, 7 of them for both scopes; P9 6 of 8 take at least
    one new source; P13 7 of 8; P8 13 drivers; P12 4 fill the field. Every other driver refuses the value or reads
    the default.
 8. **Every write verifiable.** Each changed write has its paired read. A port's rules can be seen but not written
@@ -1257,13 +1302,15 @@ updated in the same `feat:` change.
    Failure outcomes of writes in several steps are unchanged; two texts lose a fixed order of steps, not the
    promise to name the step (P6, P15).
 9. **Precise types.** Closed sets are enums. The source types are unions of a name and plain enums that never equal
-   a name. No bare tuple with a meaning by position: `speeds_mbps` is a set of like values.
-10. **Proportionality.** Two small enums, seven fields (two of them replacements), one member, two arguments. No
+   a name. No tuple with a meaning by position: `speeds_mbps` is a `frozenset`.
+10. **Proportionality.** Two small enums, one small record, seven fields (two of them replacements), one
+    member, two arguments. No
     runtime code in `testprotocols`.
 11. **Method grain.** Accounting is written per scope, so one write no longer moves two settings (*Orthogonal*). On
     the family that shares the destination list, the driver states it.
 12. **Unambiguous members.** *Values:* `[]`, `None` and `()` each get one meaning per field (P2, P5, P10, P13).
-    *Identity:* P8 and P15. *Partial reads:* P4 shows what the managed list leaves out; P14 states its scope.
+    *Identity:* P8 and P15. *Partial reads:* P4 shows what the managed list leaves out and marks its
+    entries; P14 states its scope.
     *Ask or tag:* `scope` is required and has no default.
 
 ## Open points
@@ -1275,19 +1322,254 @@ Each has a recommendation, which the text above follows.
 2. **`level` with `SESSIONS`** (P10). Required and `None`, or left out? *Recommendation:* required. One signature
    for both scopes, and no default a caller of `COMMANDS` could forget.
 3. **Which side a new PAgP group takes** (P3). *Recommendation:* the driver states it, as for LACP today.
-4. **Rules bound to a VLAN or a routed interface** (P4). They can act on a port's traffic. *Recommendation:* leave
-   them out and say so. They are not the port's, and which apply depends on the packet.
+4. **Rules bound to a VLAN or a routed interface** (P4). They can mark a port's traffic. *Recommendation:* leave
+   them out, say so, and record them in `GAPS.md`. They are not the port's, and which apply depends on the packet.
 5. **A pool that hands out no gateway** (P6). `network` with `gateways=[]` could state it. *Recommendation:* keep the
    error for 0.14.0, and the read raises as today. Allowing it later breaks nobody.
 6. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
    *Recommendation:* remove and add the server, or write the same secret twice. No marker value.
-7. **A community string held twice** (P15). Report both, or raise? *Recommendation:* report both, the general rule
-   for a repeated key.
-8. **Answering at the null interface** (P8). *Recommendation:* read the null route as `discard` on every family that
-   writes it so, and let the device checks decide what the drivers state.
+7. **Whether a discard route tells the sender** (P8). *Recommendation:* leave it out of the field. Not every
+   family holds it in the route. The device checks decide what the drivers state.
 
 ## Settled with the maintainer (2026-12-25)
 
 1. A family whose login order names protocols only reports the protocol, as the device stores it. A server name is
    refused there, with a message that names the protocol form (P9). Command authorization and accounting follow the
    same rule, each by the form the device stores for it (P9, P10).
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | Applied: the write keeps the order held; for none, the driver states what it writes, with its source. | P1, `set_access_policy` |
+| C2 (P1) | Applied with the sentence given. | P1, `set_access_policy` |
+| C3 (P1, P2, P4) | Applied: both design documents are named, and the two families have rows. They publish no interface for these settings, so their members are refused whole. The count of P4 is stated per list. | Neutrality evidence of P1, P2, P4; question 7 |
+| C4 (P4) | Applied. No member reads rules bound to a VLAN or a routed interface, so `GAPS.md` gets an entry. | P4; open point 4 |
+| C5 (P4) | Applied: the read returns `PortQosRule`, the rule and `managed`. | P4; Release and migration |
+| C6 (P4) | Applied. | Release and migration, *Reference drivers* |
+| C7 (P8) | Resolved by a meaning every family can state, not by either form proposed. `discard` says that the device drops the traffic, and not whether it tells the sender. One family's guide says that the null interface answers by default, so "sends no answer" was false for an ordinary null route. Raising there would hide the whole list, which is the defect this item corrects. | P8; open point 7 |
+| C8 (P10) | Not applied: it contradicts the driver rules, P1, item 5. "A setting several objects share is written, never refused for its reach." and "Where two functions share a *value*, the write is sent, both reads report the new value, and the driver states the shared place. It is no longer refused." One server list for two scopes is such a value: the other scope's read reports the new list, and no object is displaced. | P10, unchanged |
+| C9 (P15) | Applied: the key is (*interface*, *area*), the area compared by value. | P15 |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 | Taken: the rows go under *Changed*. A cannot-tell value is not part of this item, as the note says. | Release and migration |
+| N2 | Taken. | P2, device checks |
+| N3 | Taken: `frozenset[int]`, so that equal sets compare equal without a rule on order. | P5 |
+| N4 | Declined. `None` is defined as the widest range the device's own form holds. On a family that always stores a range, a held range equal to it is that state, and a written `None` would otherwise not read back. | P6, unchanged |
+| N5 | Taken. | P12, Neutrality evidence |
+| N6 | Taken: the read raises, and a write of `None` is refused, until the check. | P13, device checks |
+| N7 | Taken: `ValueError`. | P14 |
+| N8 | Taken: `GAPS.md` gets an entry for the save member and the read of unsaved changes. The sentence on a community held twice is dropped, with its open point; the general rule for a repeated key applies. | P15; Out of scope |
+| N9 | Declined: the mechanism names are those of the ladder. "What is new and what is released" says which items change unreleased text. | Summary |
+
+## Review response (testprotocols review team, 2026-12-25)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | the two new values are sound; the method order a `DOT1X_OR_MAC_AUTH` write leaves is left to the driver, the now multi-step write has no failure outcome, and two reviewed switch families are missing (C1, C2, C3) |
+| P2 | accept with conditions | yes | a defaulted flag beside a released field is the cheapest truthful form; the switch evidence is missing two reviewed families (C3) |
+| P3 | accept | yes | one enum value, one documenting family, which is enough under the driver rules (P1, item 9) |
+| P4 | accept with conditions | yes | the read is earned and placed correctly; its first sentence promises more than it returns, its entries do not say which list they come from, and the evidence and corpus conditions apply (C3, C4, C5, C6) |
+| P5 | accept | yes | an unreleased field replaced before release; one meaning per value |
+| P6 | accept | yes | unreleased field replaced; the bounds text is honest about what the families do |
+| P7 | accept | yes | the own-state shape of `2026-12-18-own-state-per-object.md`; two families per record |
+| P8 | accept with conditions | yes | `discard=True` promises "sends no answer", but the null-interface families are read as discard before that is established (C7) |
+| P9 | accept | yes | the plain-`Enum` change keeps sources distinct; `AaaProtocol` is unreleased (changelog *Unreleased*, PR #66) |
+| P10 | accept with conditions | yes | the scope split is right; on the family with one destination list, a write of one scope changes the other scope's read and must be refused (C8) |
+| P11 | accept | yes | one closed result value; the request enum rightly has none |
+| P12 | accept | yes | defaulted field plus keyword, with the restore path stated |
+| P13 | accept | yes | each `None` and `()` gets one meaning; the write-`None` normalisation is stated |
+| P14 | accept | yes | the scope is stated in the contract, not hidden in a driver; the end condition is named |
+| P15 | accept with conditions | yes | `OspfInterfaceSettings` gets a key the proposal itself shows is not unique on Junos (C9) |
+
+### 0. Neutrality
+
+No organisation, customer, site, host, address, person or ticket identifiers. The only addresses are documentation ones (`192.0.2.1`) in the migration table. Vendor and product names appear in the Neutrality evidence tables. They also appear in a few explanatory sentences directly under those tables (the P9 note on VRP, Comware and RouterOS; the P12 note on Comware and IOS XE ports; the device checks), which read as part of the evidence. The diff adds one file under `docs/proposals/` and nothing else, which matches `KIND=proposal`. No violation.
+
+### 1. Recorded decisions
+
+The "Decisions reopened" table names each reopening and argues it with evidence:
+- the one-list sentence of `SwitchQos.set_rules` (from `2026-12-05-unambiguous-members.md`);
+- the empty-`interfaces` error of `FlowExportConfig`;
+- the single pool gateway;
+- `AaaProtocol` as a `StrEnum` (managed-router design, the `AaaProtocol` block);
+- two stated exceptions to driver rules P4: item 5, and the "a read leaves nothing out" rule.
+
+I checked that every "unreleased" claim the free changes rest on holds against the public changelog. `AaaProtocol` and `AaaServerConfig`, `OperatorLogin`, `RemoteLoginAuth`/`RemoteLoginAuthKind`, `FlowExport`/`FlowExportConfig`, `PortLink`/`PortLinkConfig`, `InterfaceDhcpConfig.pool_start`/`pool_end` and the reshaped `StaticRoute` all sit under *[Unreleased]*, above `## [0.13.0]`. `AccessPolicyType`, `SwitchPort.allowed_vlans`, `AggregationMode` and `DhcpReservation`/`DhcpOption` are released and only gain values or defaulted fields, as the proposal says. No silent reopening.
+
+### 2. Vendor and tool neutrality
+
+The managed-router items (P5, P6, P8–P13, P15) use the managed-router design's list, ratified at eight families, and every item has a row for each of them. That is correct.
+
+The switch items (P1, P2, P4) cite "the ratified switch list", but no single such list exists. `PortSecurity`, `SwitchPorts` and `SwitchQos` are composed by `L2Switch` and `L3Switch`, and each design records its own reviewed families:
+- `l2-switch-protocol-design.md`: Meraki MS225, Aruba Instant On 1960, UniFi Pro 48, Catalyst 9200L, Juniper EX2300, Omada SG3452P, Arista 720D.
+- `l3-switch-protocol-design.md`: Meraki MS355, Aruba CX 6300, Juniper EX4400, Catalyst 9300, UniFi Pro Max, FortiSwitch 400, Arista 720XP.
+
+The proposal's seven columns are the union of these minus UniFi and Aruba Instant On. Both are on a ratified list, and both could change P4's count, which places the member in the core or a tier (C3).
+
+### 3. Placement ladder walked
+
+- **Rung 3, defaulted field:** P2, P7, P8. P8 sits correctly on rung 3: both-`None` is an error today, so no existing value is free.
+- **Rung 5, extend, released members:** P1, P3, P4, P12.
+- **Unreleased reshapes:** P5, P6, P9, P10, P11, P13. They are named `extend`. Strictly they are amendments of unreleased *Added* rows, as the changelog's own wording for `OperatorLogin` has it, which costs nothing and needs no deprecation. The naming misleads no one.
+- **Docstring-only rung-5 corrections:** P14, P15.
+
+For each item I looked for a cheaper rung:
+- P4 cannot be met by widening `get_rules`, because that would break its pairing with `set_rules`, as the proposal says.
+- P9 cannot be met driver-side: expanding a protocol into server names is the false read the item removes.
+- P12 needs the keyword as well as the field, otherwise a read value could not be written back.
+
+No new capability is proposed, and no rename or retype of a released member is hidden. The `AaaProtocol` retype from `StrEnum` to `Enum` is unreleased, and the migration table gives `main` users the `.value` line. No `testoperations` operation in the index calls the changed members (`OperatorLogin`, `AaaClient`, `PortLink`, `FlowExport`, `SwitchQos`, `PortSecurity`, `GatewayRedundancy`), so no fallback is owed.
+
+### 4. Correct home
+
+All items are contract text and models in `testprotocols`. No logic is added, and no operation is needed.
+
+### 5. Overlap with capability protocols
+
+- `get_port_rules` overlaps `get_rules` in part. The proposal sees this and states it as an exception to driver rules P4, item 5 (C5 makes the overlap readable).
+- `BLOCKED` is kept distinct from `SwitchPort.enabled`.
+- `NO_CHECK` is kept distinct from `RemoteLoginAuth.NONE`.
+- `OWN_ORDER` is kept distinct from `UNKNOWN`.
+- No unseen overlap.
+
+### 6. Overlap with operations
+
+None. No operation reads the changed members or rebuilds these records field by field.
+
+### 7. One consumer, and why now
+
+The item is maintainer-originated. The accepted substitute is the neutrality evidence across the reviewed-family lists, plus the *One meaning* clause of question 12: most items make an existing member unambiguous and add no concern. P4 is the one new member, so it meets question 7 in full.
+
+**Corpus impact** (reference corpus, commit 82152e3):
+- **Managed router:**
+  - `OperatorLogin` (P9, P10), `PortLink` (P5), `StaticRoutes` (P8), `AaaClient` (P12), `GatewayRedundancy` (P14) and `InterfaceDhcp` (P6): 8 of 8 families.
+  - `FlowExport` (P13): 7 of 8. The proposal's "Junos has no driver for this member" matches.
+  - `get_remote_login_auth` (P11): 5 of 8.
+- **Switch:**
+  - `SwitchQos` and `PortSecurity`: 7 switch families. The Aruba Instant On and UniFi families have no reference driver for these capabilities.
+  - `StaticRoutes` and `GatewayRedundancy` on the L3 archetypes: 6 of 7 L3-switch families, and every family of the routed-switch tier.
+
+P4 adds a member to a capability in the switch matrix. On the L3 list it reaches 6 of 7 families; on the L2 list it reaches 5 of 7, with the design target (Meraki) among them. Both are majorities, so it may be core with the corpus condition (C6), once C3 settles the two missing families. The other items change values of members every corpus driver already implements. Each driver either maps the new value or refuses it per value.
+
+### 8. Every write verifiable
+
+Each write and the read that shows it:
+- `PortSecurity.set_access_policy`: shown by `get_access_policy`.
+- `SwitchPorts.set_port` (`allows_no_vlan`): `get_port`.
+- `LinkAggregation.set_group` (`PAGP`): `list_groups`.
+- `SwitchQos.set_rules`: `get_rules` and `get_rule_ports`, and now also `get_port_rules`.
+- `PortLink.set_port_link`: `get_port_link`.
+- `InterfaceDhcp.set_interface_dhcp` (`gateways`, `enabled` of entries): `get_interface_dhcp`.
+- `StaticRoutes.add_static_route` / `remove_static_route` (`discard`): `list_static_routes`.
+- `OperatorLogin.set_login_order` / `set_command_authorization`: their gets.
+- `OperatorLogin.set_accounting`: `get_accounting` per scope.
+- `OperatorLogin.set_remote_login_auth`: `get_remote_login_auth`.
+- `AaaClient.add_server` / `update_server` (`acct_secret`): `get_server` and `list_servers`.
+- `FlowExport.set_flow_export`: `get_flow_export`.
+- `GatewayRedundancy.set_group`: `list_groups` and `get_group`.
+- `Ospf.set_ospf_config`: `get_ospf_config`.
+- `SnmpAgent.set_communities`: `get_communities`.
+
+`DeviceLifecycle.reset` is a lever. The observation that confirms it is the paired reads after `wait_for_boot`, which the P15 sentence makes predictable on save-based families (N8).
+
+The normalisations are stated:
+- `None` sampling reads back as the default's number (P13).
+- `PAGP` keeps the side the group holds (P3).
+- A list of every speed is a restriction as held (P5).
+
+**Finding.** P1 makes `set_access_policy` take away every form of access control the type does not name. On most families that is several device steps: MAB off, 802.1X off, allow list and learning cleared. The released docstring states no failure outcome, and the item adds none (C2). Writes that P6 and P15 already describe in several steps keep the "raises naming the step" promise. They lose only the fixed order of steps, which is correct.
+
+### 9. Precise types
+
+- **Closed sets are enums:** `AccessPolicyType`, `AggregationMode`, `AccountingScope`, `RemoteLoginAuthKind`, `NoCheck`.
+- **Source unions** (`LoginSource`, `AccountingServer`) are a name plus plain enums that never equal a name. This is the precedent of `LocalAccounts`.
+- **No `Any`, `object`, bare `dict` or positional tuple.** `speeds_mbps` is a homogeneous tuple (N3).
+- **Absence is stated** wherever it appears: `acct_secret: Secret | None`, `sampling_rate: int | None`, `source: str | None`.
+
+No imprecise member is added or changed.
+
+A note on a released member (not blocking): `AccessPolicyType` is both the request and the result enum of `PortSecurity`, and it has no cannot-tell member. The proposal handles an unnamed combination by raising, which is consistent with the driver rules (N1).
+
+### 10. Proportionality
+
+C1–C6 of `precise-types-design.md`, "The contract model":
+- No runtime code enters `testprotocols`. The `ValueError`s of P2, P5, P6, P8 and P10 are driver-raised, docstring-stated checks (C1, C5).
+- The new records are plain dataclasses with no `__post_init__` (C5).
+- New closed sets are enums from the start (C4).
+- No enum has an open-vocabulary `OTHER` (no finding).
+
+What a type checker catches afterwards:
+- A driver returning a server name where the device stores a protocol (P9): no; that is a runtime refusal. But a caller passing `"radius"` can no longer be mistaken for `AaaProtocol.RADIUS`, which was undetectable before.
+- A caller of `get_accounting` that omits `scope` (P10).
+- A driver without `get_port_rules` (P4).
+- A `PortLinkConfig` built with the removed `speed_mbps` (P5).
+
+The cost is two small enums, one member, one keyword, and fields on unreleased records. Proportionate throughout.
+
+### 11. Method grain
+
+- **P10.** Orthogonal, found. Per-scope accounting is the right split. But the text keeps a write on the one-destination-list family (Junos) that changes the other scope's held servers, "sent and stated in a `lossy:` line". The rule is that a family which cannot write one concern without displacing another refuses per value; it never disturbs the other concern (C8).
+- **P4.** Orthogonal, no finding. The new `set_rules` refusal, where the managed list would displace another list on a port, applies that rule correctly.
+- **P1.** Atomic, no finding. The window would sit between the steps of the new take-away-the-rest behaviour, and C2 covers its failure outcome. A family whose port-access configuration commits in one step should use that, under the existing "Reads back" rule.
+- **Orchestration.** None in any item.
+
+### 12. Unambiguous members
+
+**(a) Nothing-values.**
+- P2: `allowed_vlans=[]` with `allows_no_vlan` is one meaning each.
+- P5: `()` is one meaning, `None` duplex one meaning.
+- P6: `gateways=[]` only outside server mode.
+- P7: `enabled=True` also on families without the switch, the own-state shape.
+- P10: `[]` per scope. The proposal argues that "nothing configured" and "off" have one effect (no record is sent), which is a stated single meaning. No finding.
+- P12: `acct_secret=None` means "*secret* serves both". Two family situations produce it with one effect, so no finding.
+- P13: `None` rate only where no interface feeds an interface-held rate; `None` source only where the device chooses.
+
+**(b) Driver-filled enums.**
+- `RemoteLoginAuthKind` keeps `UNKNOWN`, and `OWN_ORDER` is not an `OTHER`.
+- `AccessPolicyType` and `AggregationMode` are shared request/result enums without a cannot-tell member. They are released; N1.
+
+**(c) Defaulted choices.**
+- `scope` has no default.
+- `level` stays required.
+- `acct_secret=None` on `add_server` is a convenience with a stated meaning.
+
+**(d) Keys.**
+- P8's discard key, both `None`, is sound.
+- `BgpNeighbor` by `peer_ip` and `SnmpCommunity` by string are sound (N8 on the duplicate-string evidence).
+- `OspfInterfaceSettings` by `interface` alone is a key the proposal's own evidence shows is not unique on Junos (C9).
+
+**(e) One meaning.**
+- **P1.** `DOT1X_OR_MAC_AUTH` folds MAB-first and 802.1X-first, which FortiSwitchOS and AOS-CX hold as distinct settings. Folding them on the read is acceptable because no reviewed need asks for the order. On the write, though, the order is left for the driver to choose, and `set(get())` could change a port's order unseen (C1).
+- **P8.** `discard=True` is defined as "drops and sends no answer". Yet Open point 8 reads every null-interface route as discard before the device checks establish that the null interface stays silent. If one family answers, the value means one thing on Junos and another there (C7).
+
+**(g) Partial reads.**
+- P4's `get_port_rules` opens with "every QoS rule that applies to traffic received on *port*" and then leaves out rules bound to a VLAN or a routed interface, which also apply to that traffic. A test that asks "what marks this port's traffic" can read `[]` and still see marking, the very defect the item fixes (C4).
+- P14 states its IPv4 scope in the contract itself, so the read does not look complete while being partial. No finding.
+
+**(h) One device list.**
+- P4's `get_rules` and `get_port_rules` report overlapping entries. The position of the managed list's entries inside `get_port_rules` cannot be read, because an entry does not say which list it comes from, and equal rules in two lists cannot be told apart (C5).
+- P10's shared destination list: C8.
+
+### Conditions
+- C1 (P1): state the write of `DOT1X_OR_MAC_AUTH` as P3 states `PAGP`. On a family that holds an order between the two methods, the write keeps the order the port holds. For a port that holds none, the driver's docstring states the order it writes, with its source. Then `set(get())` never changes the order.
+- C2 (P1): add the failure outcome to `PortSecurity.set_access_policy`, now that a write takes away the forms the type does not name: "A write rejected at any step raises naming the step; the driver puts nothing back. The state is then the as-found policy where the family commits atomically, otherwise the steps applied before the rejection."
+- C3 (P1, P2, P4): replace "the ratified switch list" with the two recorded lists (`l2-switch-protocol-design.md`, `l3-switch-protocol-design.md`). Add rows for UniFi and Aruba Instant On 1960 to the P1, P2 and P4 evidence tables, with their form, or "not established" and the consequence (refused per value, or the member refused whole). Restate P4's "All seven" count against those lists.
+- C4 (P4): make the first sentence of `get_port_rules` say what it returns: the rules of every list bound to *port*, or to the whole switch, that act on the port. Drop "every QoS rule that applies to traffic received on *port*". Keep the sentence that leaves out rules bound to a VLAN or a routed interface. Add that a test needing those reads them through the capability that binds them, or that they are a GAPS pointer if no member reads them.
+- C5 (P4): make the managed list's place in `get_port_rules` readable. Each returned entry says whether it is from the list `set_rules` manages, for example a small result record with the `QosRule` and a `managed: bool`, or the device's list name, in place of a bare `list[QosRule]`. The stated exception to driver rules P4, item 5 then holds without guesswork.
+- C6 (P4): every reference driver of the composing switch archetypes implements `get_port_rules`, or refuses it whole with a `source:` line where the family has no such read, before the `feat:` PR merges. The `set_rules` displacement refusal follows the reference-corpus rules: check the device's immediate response, raise on a rejection, require a published positive acknowledgement, and read no state back after a write.
+- C7 (P8): make `discard=True` mean the same on every family before any family reads it. Either the drivers of the null-interface families (IOS XE, OneOS6, VRP, and the families read "by their drivers' reading") read a null route as `discard=True` only where the null interface's answer setting shows it stays silent, and raise the no-acknowledgement error otherwise, as for the drop-and-answer form; or, until the device checks settle it, those families refuse `discard=True` per value and their read raises. Revise Open point 8 to match. (I could not confirm the IOS XE null-interface default from Cisco's published pages in this review; the device check stays the deciding evidence.)
+- C8 (P10): on a family that holds one server list for both scopes, `set_accounting` for one scope with a list other than the one the other scope holds is refused per value (`NotSupportedError`), naming the other scope. It is never sent with a `lossy:` line. A request equal to the held shared list, and `[]` for one scope (which the text says switches that scope off alone), stay accepted.
+- C9 (P15): key `OspfInterfaceSettings` by (*interface*, *area*), not *interface* alone. The P15 evidence shows Junos holding one interface in two areas, so a key of *interface* alone is unique only on some families. The same pair twice in one request is the `ValueError`, and a family that holds an interface in one area only refuses a second area for it per value.
+
+### Notes
+- N1 (P1): `DOT1X` narrows a released value's meaning, and `OPEN`/`DOT1X` writes now switch MAB off. The migration table covers both, but put them under *Changed* in the changelog, not only *Added*. `AccessPolicyType` is a shared request/result enum with no cannot-tell member: a released defect, and a future rung-5 split, not this item's.
+- N2 (P2): once the device checks on native-VLAN behaviour with an empty trunk list are done, record their outcome in the switch design. A test that reads `allows_no_vlan=True` as "carries nothing" is otherwise one docstring away from a wrong conclusion.
+- N3 (P5): `speeds_mbps` is "compared as a set", but dataclass `==` compares tuples in order. State that the read returns ascending order, or use `frozenset[int]`, so that `read == written` holds.
+- N4 (P6): the RDK-B row suggests the device always holds explicit bounds. Say that a driver reports the bounds the device holds, and `None` only where it holds none, so `None` is never a driver's rendering of a held range.
+- N5 (P12): FortiOS `accounting-server` entries carry an address of their own. State that the driver maps an entry to `acct_secret` only where its address is the registered server's, and raises otherwise.
+- N6 (P13): for SR OS, whose default rate is not established, say that the read raises (or the member is refused) until the device check settles it. The driver never assumes "every packet".
+- N7 (P14): an IPv6 address in `virtual_ip` is wrong on every family under the stated scope. By the driver rules' error test (P7) that is a `ValueError`, not a per-value refusal.
+- N8 (P15): no member reads whether unsaved changes exist, so a reset's outcome differs between save-based and commit-based families in a way a test cannot see beforehand. Point to the out-of-scope save member in `GAPS.md`. For `SnmpCommunity`, the evidence names no family that holds one string twice; add one, or drop the sentence.
+- N9: question 3 lists P5, P6, P9, P10, P11 and P13 as `extend`. "Amends an unreleased *Added* row" would be more exact, and matches the changelog's own wording for `OperatorLogin`.
