@@ -23,7 +23,7 @@ as well. The contract speaks of "the" process, and no argument says which one. T
 process of this instance and version". Released first without the selection, its meaning would change twice.
 
 This proposal adds two keyword-only arguments, `vrf` and `version`, to the members concerned, and one listing
-to each capability.
+to each capability. It also gives the device-wide router ID, which two members write today, a writer of its own.
 
 | Item | Subject | Mechanism |
 | --- | --- | --- |
@@ -31,12 +31,15 @@ to each capability.
 | P2 | `Bgp`: a listing, and `vrf` on the configuration pair and the configured router ID pair | extend |
 | P3 | Neighbours, running router ID, learned routes and `reset_session` take the same selection | extend |
 | P4 | `Bgp` on a family with one process for all instances: what a VRF section is, and two refusals | extend |
+| P5 | The device-wide router ID: one writer, `set_device_router_id`; the protocol members report their own ID only | extend |
 
-P1 and P2 stand alone. P3 needs the vocabulary of P1 and P2. P4 needs P2.
+P1 and P2 stand alone. P3 needs the vocabulary of P1 and P2. P4 needs P2. P5 needs
+the vocabulary of P2 and is otherwise independent.
 
 **Order of work.** The accepted proposal `docs/proposals/2026-12-24-driver-rules.md` rewrites some paragraphs
 of the same docstrings. This proposal is implemented after it. The sentences quoted below are those on `main`
-today; none of them is a sentence that proposal withdraws.
+today. P1 to P4 quote none that proposal withdraws. P5 replaces the sentences on a shared router ID, whose refusals
+that proposal already drops; the end state is the text given here.
 
 **Terms.** *Instance* is a routing instance or VRF. The *main table* is the one that `vrf=None` names. A
 *section* is the part of a shared BGP process that serves one instance (P4). The *no-acknowledgement error* is
@@ -171,8 +174,9 @@ the one `docs/archetypes/README.md` names.
   | Two processes of the key, on a read or on a write of a configuration; a held process the read cannot state | the no-acknowledgement error |
 
   **Alternatives.** (a) Select by the device's process ID: seven of the reviewed families have no such name,
-  and a section of a shared BGP process has none either. (b) A `vrf` field in the record with a list read, as `StaticRoute` has:
-  one process the record cannot state would then make the whole list raise and hide the others, and the
+  and a section of a shared BGP process has none either. (b) A `vrf` field in the record with a list
+  read, as `StaticRoute` has: one process the record cannot state would
+  then make the whole list raise and hide the others, and the
   neighbour reads would need the arguments anyway.
 - **Mechanism**: `extend`
   No lower rung fits. A driver cannot tell which process the caller means, and a defaulted field on
@@ -244,7 +248,6 @@ the one `docs/archetypes/README.md` names.
       def set_configured_bgp_router_id(
           self, router_id: str | None, *, vrf: str | None = None
       ) -> None: ...
-      def get_device_router_id(self) -> str | None: ...        # unchanged
   ```
 
   *Added to the class docstring of `Bgp`:*
@@ -308,9 +311,8 @@ the one `docs/archetypes/README.md` names.
   > *vrf* selects the process, as for ``get_bgp_config``. A family that holds no router ID for BGP in that
   > instance reads ``None`` and refuses a value per value.
 
-  *`get_device_router_id`* does not change and takes no *vrf*: it reads the one ID outside any protocol. A
-  router ID that belongs to one instance is read by the configured pair with that *vrf*. A proposal of its own
-  on the device-wide router ID may follow; this one does not decide it.
+  The configured pair is about BGP's own router ID. One configured for an instance outside any protocol is read and
+  written by the device-wide pair with that *vrf* (P5).
 
   **Errors**: as P1, without the version rows.
 - **Mechanism**: `extend`
@@ -348,8 +350,7 @@ the one `docs/archetypes/README.md` names.
   FortiGate and FortiSwitch 400 refuse it by design.
 
   *Not established (device checks):* a page that says IOS XE runs one BGP process only; how many BGP routers
-  CX 6300 accepts under one VRF; what EX4400 answers when only a routing instance holds BGP; whether SR OS has
-  a router ID on the VPRN itself, outside its protocols.
+  CX 6300 accepts under one VRF; what EX4400 answers when only a routing instance holds BGP.
 
 ### P3 — capability protocols `Ospf`, `Bgp`, `BgpWhiteBox`: operational reads and reset take the selection
 
@@ -400,7 +401,8 @@ the one `docs/archetypes/README.md` names.
   > never in the list. An empty list means the device reports no neighbour for that selection.
 
   *`get_bgp_router_id`:* "``None`` where no BGP process runs." becomes "*vrf* selects the process, as for
-  ``get_bgp_config``; ``None`` where no such process runs."
+  ``get_bgp_config``; ``None`` where no such process runs." Both running-ID reads report the ID in use, also where the
+  process fell back to the device-wide one (P5).
 
   *`get_bgp_neighbors`:* the first two sentences become
 
@@ -515,11 +517,160 @@ the one `docs/archetypes/README.md` names.
   *Not established (device checks):* whether Arista accepts an AS number per VRF; whether a section has a switch
   of its own on each of the five command-line families.
 
+### P5 — capability protocol `Bgp`: the device-wide router ID has one writer
+
+- **Item**: P5, capability protocol `Bgp`: the new member `set_device_router_id`, and `vrf` on
+  `get_device_router_id`; the text of `Ospf`, `OspfConfig` and `BgpConfig` that speaks of a shared router ID.
+- **Need**: a router ID can be set for the device, outside any protocol, and protocols without one of their own
+  use it. The contract reads that setting and has no plain way to write it:
+  - Where a protocol can also hold its own ID, no member writes the device-wide one.
+  - Where the device has only the shared one, `set_ospf_config` and `set_configured_bgp_router_id` both write
+    it. Each changes what the other's read reports. `OspfConfig.router_id` then means "OSPF's own ID" on most
+    families and "the device's ID" on these.
+- **Proposed design**:
+
+  ```python
+  class Bgp(Protocol):
+      def get_device_router_id(self, *, vrf: str | None = None) -> str | None: ...
+      def set_device_router_id(
+          self, router_id: str | None, *, vrf: str | None = None
+      ) -> None: ...
+  ```
+
+  *`get_device_router_id`, whole docstring:*
+
+  > Return the router ID configured for *vrf* outside any one protocol; ``None`` where none is configured.
+  >
+  > The ID as configured, never one the device chose. *vrf* is in the vocabulary the class docstring states;
+  > ``None`` is the main table, whose setting is the device-wide one. It is refused per value where the family
+  > holds one such setting for the whole device, or where no cited page shows one per instance.
+  >
+  > A protocol that holds no router ID of its own can fall back to this one. Its own members then read none
+  > (``get_configured_bgp_router_id`` ``None``, ``OspfConfig.router_id`` ``""``), so this member is where the
+  > fallback is read. Which ID a process runs with is read by ``get_bgp_router_id`` and
+  > ``Ospf.get_ospf_router_id``.
+  >
+  > The member is implemented on every family whose cited pages show the setting, and refused
+  > (``NotSupportedError``) where they show none, until a page shows one.
+
+  *`set_device_router_id`, whole docstring:*
+
+  > Write the router ID configured for *vrf* outside any one protocol; ``None`` removes the configured one.
+  >
+  > The only member of this contract that writes this setting. After ``None`` none is configured, and what the
+  > device then chooses is its own. Where none is configured, ``None`` sends nothing. The write needs no BGP or
+  > OSPF process. *vrf* is as for ``get_device_router_id``. An address that is not an IPv4 dotted quad is
+  > malformed (``ValueError``).
+  >
+  > Protocols without a router ID of their own may use the new one. When a running process takes it over is the
+  > device's; the driver's docstring states what its pages say, and the driver resets nothing. A family that
+  > refuses ``get_device_router_id`` refuses this member too; so does one whose cited pages do not show how the
+  > setting is written, which its docstring states.
+  >
+  > A write rejected at any step raises naming the step; the driver puts nothing back. The state is then the
+  > as-found router ID where the family commits atomically, otherwise the steps applied before the rejection.
+
+  *`ospf.py`, `set_ospf_config`.* Two passages change:
+  - "Where the family holds the router ID outside the process (the shared router ID, see ``router_id`` below),
+    ``set_ospf_config(None)`` does not remove it, and the shared ID stays for the other protocol." becomes "A
+    router ID configured outside the process (``Bgp.get_device_router_id``) stays."
+  - Removed: "On a family whose BGP and OSPF read one device setting, a write that would change what
+    ``Bgp.get_configured_bgp_router_id`` reports is refused per value while the other protocol's process is held,
+    naming ``set_configured_bgp_router_id``. With the other process absent, the write is sent, and the driver's
+    docstring states that the setting is shared." In its place: "On a family whose OSPF holds no router ID of its
+    own, any other value is refused per value, naming ``Bgp.set_device_router_id``."
+
+  *`OspfConfig`.* "On a family that holds the router ID in neither protocol's context, the field reports the
+  device-wide setting, the only one there is." becomes "On a family whose OSPF holds no router ID of its own, the
+  field reads ``""`` and any other value is refused per value, naming ``Bgp.set_device_router_id``." The sentence
+  before it stays: the field reports the instance's own setting only, and the device-wide one is read through
+  ``get_device_router_id``.
+
+  *`BgpConfig`.* After "it is read and written by ``Bgp.get_configured_bgp_router_id`` and
+  ``Bgp.set_configured_bgp_router_id``." is added: "The router ID configured outside any protocol is read and
+  written by ``Bgp.get_device_router_id`` and ``Bgp.set_device_router_id``."
+
+  *`bgp.py`, `set_bgp_config`.* "where the family holds the router ID outside the process (the shared router ID,
+  see ``set_configured_bgp_router_id``), neither ``set_bgp_config(None)`` nor ``set_ospf_config(None)`` removes it,
+  and the shared ID stays for the other protocol." becomes "a router ID configured outside the process
+  (``get_device_router_id``) stays."
+
+  *`bgp.py`, `get_configured_bgp_router_id`.* "On a family whose BGP and OSPF read one device setting,
+  ``OspfConfig.router_id`` and ``get_configured_bgp_router_id()`` both report it, and the read reports the held ID
+  with or without a BGP process." becomes "On a family whose BGP holds no router ID of its own, the read is
+  ``None``."
+
+  *`bgp.py`, `set_configured_bgp_router_id`.* Two passages are removed:
+  - "On a family that holds the router ID outside the process, the write is sent with no BGP process held, and
+    ``None`` removes it there too."
+  - The paragraph that starts "On a family whose BGP and OSPF read one device setting" and ends "neither holds one
+    of its own." In its place: "On a family whose BGP holds no router ID of its own, a value is refused per value,
+    naming ``set_device_router_id``, and ``None`` sends nothing."
+
+  **How a fallback is read.** The order is the family's and stands in the driver's docstring. A test asks the
+  protocol's own member first, then the device-wide one, and reads the ID in use from the running-ID member:
+
+  | Own ID | Device-wide ID | What it says |
+  | --- | --- | --- |
+  | a value | any | the protocol has its own ID |
+  | none | a value | the protocol can fall back to the device-wide one |
+  | none | `None` | nothing is configured; the device chooses |
+
+  A section of a shared BGP process (P4) without an ID of its own reads `None`, also where it inherits the
+  process's.
+
+  **Errors** (driver rules, P7): a malformed address or `vrf=""`, `ValueError`; an instance the device does not
+  hold, `KeyError`; an instance the family has no such setting for, or a protocol ID on a family without one,
+  `NotSupportedError`; a family without the setting, `NotSupportedError` for both members, nothing sent; a held
+  value the read cannot state, the no-acknowledgement error.
+- **Mechanism**: `extend`
+  No lower rung fits. The setting belongs to neither protocol's record, so a defaulted field would again give it
+  two writers.
+- **Placement**: promote. `testprotocols`. It stays on `Bgp`, beside its read.
+- **Affected**: `Bgp`, `BgpConfig`, `Ospf.set_ospf_config`, `OspfConfig.router_id`. Every `Bgp` driver has one more
+  member. The two drivers with a shared ID only stop reporting it in the protocol members. No `testoperations`
+  operation. `test_reversible_writes.py` pins the signature of the read and parts of the text.
+- **Neutrality evidence**: 6 of the 18 `Bgp` drivers are of a family with such a setting: 5 managed routers and 1
+  switch.
+
+  | Family | The setting | Do the protocols have an ID of their own | One per instance |
+  | --- | --- | --- | --- |
+  | Junos | `routing-options router-id` | no; both read this one | yes: `router-id` is listed under `[edit routing-instances <name> routing-options]` |
+  | EX4400 | the same | no | on the same Junos OS page; not confirmed for this model |
+  | SR OS | `configure router "Base" router-id`; the ID "is used by both OSPF and BGP routing protocols" | yes, both | yes: `configure service vprn <name> router-id` |
+  | VRP | `router id` in the system view; "If no router ID is specified when these protocols are started on a device, the router ID in RM is used by default" | yes, both | not established; the command has no instance word, and each VPN instance selects an ID from its own interfaces |
+  | Comware | `router id` in the system view, "used by routing protocols that have no router ID configured" | yes, both | not established; the command has no instance word |
+  | RouterOS | the `main` entry of `/routing/id`, argument `id`: "Router ID to set explicitly" | yes, both; either can name an entry instead | not established; the device adds a dynamic entry for each VRF, and no page shows one with a configured `id` |
+
+  Sources: Junos OS, *[edit routing-instances] hierarchy*, and the `router-id` statement; SR OS 24.10.R1, *MD-CLI
+  Command Reference Guide* and *Router Configuration Guide*; the VRP command reference, "router id"; the Comware 7
+  OSPF and BGP command references, "router id"; the RouterOS Manual 7.26, `routing/id`.
+
+  *How each reference driver takes it.* `vrf` is taken on Junos, SR OS and, with a device check, EX4400. VRP,
+  Comware and RouterOS refuse it per value. The write: Junos, EX4400, SR OS, VRP and Comware. RouterOS refuses the
+  write for now: the documented print shows `main` as a dynamic entry, and no page shows `id` set on it. The other
+  12 refuse both members, since no reviewed page shows such a setting: IOS XE, OneOS6, FortiOS, Catalyst 9300,
+  Arista 720XP, CX 6300, FortiSwitch 400, Meraki MX, FortiGate, Prisma SD-WAN, Catalyst SD-WAN and VeloCloud.
+
+  *Fallback of a section.* On VRP a VPN instance of BGP without an ID uses the BGP router ID. On Comware it uses
+  the BGP instance's, and then the global one.
+
+  *When a new ID takes effect.* VRP: "manually run the reset command for each routing protocol to make the new
+  router ID take effect". Comware: a BGP instance that uses the global ID does not take a changed one, even after
+  its sessions are reset.
+
+  *Not established (device checks):* whether RouterOS accepts `id` on the `main` entry, and whether its protocols
+  then use it (its OSPF page says that `main` stands for the entry's *dynamic* ID); the per-instance setting on
+  EX4400; what a VPRN on SR OS falls back to when it holds no ID; how the setting is printed in the configuration
+  of Comware.
+
 ## Out of scope
 
 - **A process chosen by its device number.** Two processes of one instance and version are listed, and cannot be
   read one by one. A selector can be added later without breaking a caller.
-- **The device-wide router ID.** `get_device_router_id` stays as it is. A proposal on it may follow.
+- **Another home for the device-wide router ID.** The pair sits on `Bgp`. The trigger in `GAPS.md` (2026-12-13) stays:
+  a family that composes `Ospf` without `Bgp` and whose pages show the setting.
+- **A router ID chosen by a rule.** Some families can pick one automatically or by a named entry. No member writes that.
 - **The VRF of an interface.** `RoutedInterface` does not say which instance an interface is in, so a test
   knows this from its own design. The `GAPS.md` entry stays open for it.
 - **`RoutingRead`, `StaticRoutes`, `GatewayRedundancy`.** The first two already tag or take the instance. A
@@ -544,6 +695,7 @@ cannot both stand behind one call, or the old result was silently wrong ("Change
 | --- | --- |
 | Writing an OSPFv3 configuration leaves a held OSPFv2 process alone. 0.13.0 said "Replace the OSPF configuration." | A test that relied on the replacement removes the other version itself: `set_ospf_config(None, version=OspfVersion.V2)` |
 | With both versions held, a plain read returns OSPFv2 on every family | A test that wants OSPFv3 asks: `get_ospf_config(version=OspfVersion.V3)` |
+| On a family whose OSPF has no router ID of its own, `OspfConfig.router_id` reads `""` and a value is refused. A driver could only report and write the device's ID there | Read and write it with `get_device_router_id()` and `set_device_router_id()` |
 | Neighbours, learned routes and BGP configuration no longer include another instance's | Ask for that instance: `get_bgp_neighbors(vrf="blue")` |
 
 ```python
@@ -557,9 +709,28 @@ found = device.ospf.get_ospf_config(version=OspfVersion.V3)
 others = device.ospf.list_ospf_processes()                          # what else the device holds
 ```
 
-**Driver authors** (*Breaking for driver authors*). Two new mandatory members, and wider signatures on twelve
+The router ID, on a family whose protocols share the device's:
+
+```python
+# 0.13.0
+device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="192.0.2.1", areas=["0.0.0.0"]))
+assert device.ospf.get_ospf_config().router_id == "192.0.2.1"
+
+# 0.14.0
+device.bgp.set_device_router_id("192.0.2.1")
+device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="", areas=["0.0.0.0"]))
+assert device.bgp.get_device_router_id() == "192.0.2.1"
+assert device.ospf.get_ospf_config().router_id == ""                 # OSPF holds none of its own
+```
+
+0.13.0 gave `OspfConfig.router_id` no stated meaning. One field cannot report the device's ID and OSPF's own under one
+meaning, so there is no period. On every other family this item does not change the field. The BGP members are new in 0.14.0
+and are edited in place.
+
+**Driver authors** (*Breaking for driver authors*). Three new mandatory members, and wider signatures on thirteen
 existing ones, counting `reset_session`. A run-time `isinstance` check looks at member names
-only: a driver without the listing fails it, and a driver without the arguments passes it until a test names one. A type checker reports both.
+only: a driver without the new members fails it, and a driver without the arguments passes it until a test names
+one. A type checker reports both.
 
 ```python
 def list_ospf_processes(self) -> list[OspfProcess]:
@@ -568,6 +739,9 @@ def list_ospf_processes(self) -> list[OspfProcess]:
 def list_bgp_processes(self) -> list[BgpProcess]:
     raise NotSupportedError("BGP process list")
 
+def set_device_router_id(self, router_id: str | None, *, vrf: str | None = None) -> None:
+    raise NotSupportedError("device router ID")
+
 def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
     if vrf is not None:
         raise NotSupportedError(f"BGP process of vrf {vrf!r}")
@@ -575,14 +749,16 @@ def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
 ```
 
 **Reference drivers.** Before the `feat:` PR merges, every reference driver has the signatures, the listing, the
-version rule of P1, and reads that keep to one selection (P3). A driver may refuse a non-`None` `vrf` per value
-for now, and its docstring says so; the pull request lists those drivers. Lifting such a refusal later breaks
-nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
+version rule of P1, reads that keep to one selection (P3), and the router ID members of P5. A driver may
+refuse a non-`None` `vrf` per value for now, and its docstring says so; the pull request lists those
+drivers. Lifting such a refusal later breaks nobody. The estimate is that all 20 drivers that implement `Ospf` or `Bgp` are touched. Most
 work falls to the families on which one OSPFv3 process and one BGP process each serve several instances.
 
 **Records the `feat:` PR updates.** `GAPS.md` 2026-06-14 (`Vrf`): closed for `Ospf` and `Bgp`, and for
 `RoutingRead`, whose entries are tagged; it stays open for `RoutedInterfaces`. The BGP, L3 switch and managed
-router design documents, where they state the default-VRF scope.
+router design documents, where they state the default-VRF scope and where they describe the shared router ID and the
+read without a write (M105). `GAPS.md` 2026-12-13: the device-wide read gains its write. In the entry the driver rules
+add on settings two functions reach, the router ID is closed.
 
 ## Decisions reopened
 
@@ -594,6 +770,9 @@ router design documents, where they state the default-VRF scope.
 | An OSPFv2 and an OSPFv3 process are an example of a change of kind: the write removes the old one | `docs/proposals/2026-12-24-driver-rules.md`, P1, item 4 | P1 | They are two processes, and a dual-stack device runs both. The rule stays; the example goes, and the DHCP pool and relay remain |
 | What happens outside the named object is no ground to refuse, and a shared setting is written | the same, P1, items 3 and 5 | P4 | Two named exceptions. Removing a shared process destroys sections. The AS number of a section belongs to the process, which has its own write; a section's write would renumber every instance |
 | What the caller can choose is a required parameter with no default, and nothing is picked | `docs/proposals/README.md`, question 12, *Ask or tag* and *Identity* | P1, P3 | Released calls name no version, and a required one would break each of them. The default is one fixed rule on every family, `OspfConfig.version` shows the result, and the listing shows whether there was a choice. A removal is not defaulted: with both held it is refused |
+| Two functions write one router ID, and both reads report it, for the time being | `docs/proposals/2026-12-24-driver-rules.md`, P5 | P5 | That item asks the contract review before 0.14.0 to decide each such pair. One writer ends this one, while the BGP members are still unreleased |
+| On a family with one router ID for both protocols, `OspfConfig.router_id` and the configured BGP router ID report it | `docs/proposals/2026-12-11-reversible-writes.md`, P7 | P5 | The field then meant the protocol's ID on one family and the device's on another. The device's has members of its own |
+| The device-wide router ID gets no write | the same, P7; managed-router design, M105 | P5 | The reason was that no write of the contract depends on it. A test of the fallback does, and the shared families need the writer |
 | `RouteEntry`: a driver returns every table's entries | `RouteEntry` docstring; design M21 | P3 | It holds for the routing table. The BGP read is about one process, like the neighbours beside it |
 
 ## Reviewer questions
@@ -604,26 +783,32 @@ router design documents, where they state the default-VRF scope.
    process per instance refuses the value; the members keep their released use there.
 3. **Placement ladder.** Rung 5. No field reaches a read or a removal, and no new capability is added.
 4. **Correct home.** `testprotocols`. Nothing here combines calls.
-5. **Overlap with capability protocols.** None. `RoutingRead` keeps every table; `StaticRoutes` keeps its key.
+5. **Overlap with capability protocols.** P5 ends one, the router ID in `Ospf` and `Bgp`. `RoutingRead` keeps every
+   table; `StaticRoutes` keeps its key.
 6. **Overlap with operations.** None uses these members.
 7. **One consumer, and why now.** Maintainer-originated. In place of a second consumer stands the evidence across
    the reviewed lists: 12 of 14 families document an OSPF process per instance, and 15 of 18 a BGP scope. The
    arguments make existing members unambiguous and add no concern (question 12, *One meaning*). Before 0.14.0,
    because `None` gets its meaning there.
+   P5 adds a write beside a read the contract has. 5 of 8 managed routers, with one of three trigger families, show
+   the setting. That is below the core threshold, so the write is a documented per-method unsupported case, as the
+   read is.
    *Corpus impact:* 14 of 15 `Ospf` drivers and all 18 `Bgp` drivers are expected to implement the listing; 11
-   and 12 can take `vrf`.
-8. **Every write verifiable.** Each write is read back with the same `vrf` and `version`. The listing shows a
+   and 12 can take `vrf`. 6 of 18 can read the device-wide router ID, and 5 can write it.
+8. **Every write verifiable.** Each write is read back with the same `vrf` and `version`; `set_device_router_id` by
+   `get_device_router_id`. The listing shows a
    removal. `reset_session` is a lever, confirmed by the neighbour read (P3). The outcome of a rejected step is
    unchanged and is about the selected process.
 9. **Precise types.** `OspfVersion` is the released enum. `vrf` and `device_id` are open names. "None" is never an
    empty string.
-10. **Proportionality.** Two small records, two listings, and one or two arguments per member. No runtime code in
-    `testprotocols`.
+10. **Proportionality.** Two small records, two listings, one writer, and one or two arguments per member. No
+    runtime code in `testprotocols`.
 11. **Method grain.** Each write now touches one process, where an OSPFv3 write could mean two. P4 keeps the
-    shared process and its sections apart.
+    shared process and its sections apart. P5 leaves one writer for the router ID (*Orthogonal*).
 12. **Unambiguous members.** *Identity:* the key is the instance, and for OSPF the version. It is not unique on
     every family, so two held processes of one key are both listed, and nothing is picked. *Partial reads:* the
     listing shows what a read leaves out. *Values:* `None` means no such process.
+    *One meaning:* a protocol's router ID is its own on every family (P5).
 
 ## Open points
 
@@ -652,6 +837,13 @@ Each has a recommendation, which the text above follows.
 9. **How much `vrf` support the release needs.** *Recommendation:* the meanings and the listing on every
    reference driver, and `vrf` on as many as time allows. A refusal is visible the first time a test runs, and
    lifting it breaks nobody.
+10. **A protocol router ID that equals the shared one**, written on a family whose protocols have none of their own.
+    A record saved earlier can hold it. *Recommendation:* refuse it like any other value. Accepting it would keep the
+    old meaning alive in one case.
+11. **The device-wide write on the family where the setting is an entry the device itself created** (P5, evidence).
+    *Recommendation:* refuse the write until a page or a device check shows it, and keep the read.
+12. **`vrf` on the switch that shares its operating system with a router family** (P5, evidence). *Recommendation:*
+    accept the page of the same operating system, with a device check.
 
 ## Settled with the maintainer (2026-12-25)
 
@@ -661,3 +853,7 @@ Each has a recommendation, which the text above follows.
 4. On a family with one BGP process for all instances, removing the main table's process is refused while sections
    are held, and a section is refused while no process is held.
 5. Two processes of one instance and version are both listed, and the configuration read raises naming both.
+6. The device-wide router ID has one writer, `set_device_router_id`.
+7. Where the device holds only that ID, the protocol members read none of their own and refuse a value, naming the new
+   member.
+8. Both members of the device-wide pair take `vrf`.
