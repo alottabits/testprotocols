@@ -22,7 +22,7 @@ drivers answer it differently. This proposal corrects them one subject at a time
 | P5 | Port link: several advertised speeds | extend |
 | P6 | DHCP pool: several gateways, and what open bounds mean | extend |
 | P7 | DHCP reservation and option: their own switch | defaulted field |
-| P8 | Static route: a route that discards traffic | defaulted field |
+| P8 | Static route: a route that discards traffic, and whether the sender is told | defaulted field |
 | P9 | Login and authorization sources: a whole protocol, and no check | extend |
 | P10 | Accounting: sessions and commands apart | extend |
 | P11 | Remote-login lines: an order of their own | extend |
@@ -516,10 +516,18 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
 - **Item**: P8, model `StaticRoute` (`models/sdwan_appliance.py`) and capability protocol `StaticRoutes`.
 - **Need**: a route that drops its traffic is ordinary beside summaries and BGP. The record cannot state it, so
-  `list_static_routes` raises, and one such route hides every other. A test cannot create one either.
+  `list_static_routes` raises, and one such route hides every other. A test cannot create one either. Devices
+  differ in one more point: some tell the sender with an ICMP unreachable message, some stay silent, and several
+  can do both. A test that removes such a route must be able to put the same one back.
 - **Proposed design**:
 
   ```python
+  class DiscardNotice(StrEnum):           # models/sdwan_appliance.py
+      SENT = "sent"
+      SILENT = "silent"
+      UNSTATED = "unstated"
+
+
   @dataclass(kw_only=True)
   class StaticRoute:                      # models/sdwan_appliance.py; other fields unchanged
       destination_cidr: str
@@ -527,21 +535,33 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       interface: str | None
       vrf: str | None = None
       discard: bool = False
+      discard_notice: DiscardNotice | None = None
   ```
+
+  *`DiscardNotice`, docstring:*
+
+  > Whether the device tells the sender that a discard route dropped its packet. ``SENT``: it is set to send an
+  > ICMP unreachable message; it may limit their rate. ``SILENT``: it sends none. ``UNSTATED``: the record does not
+  > say which.
 
   *`StaticRoute`: "At least one of the two is given: both ``None`` is malformed (``ValueError``) in every
   family." is replaced by*
 
-  > ``discard=True`` is a route with no next hop: the device drops the traffic. Whether it tells the sender is not
-  > part of the field. ``gateway`` and ``interface`` are then both ``None``; one given with
-  > ``discard=True``, or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every family. A
-  > family that writes the route as a next hop through a null interface reads it as ``discard=True`` and refuses
-  > that interface's name in ``interface`` per value, naming ``discard``. A family that has no such route refuses
-  > ``True`` per value.
+  > ``discard=True`` is a route with no next hop: the device drops the traffic. ``gateway`` and ``interface`` are
+  > then both ``None``; one given with ``discard=True``, or both ``None`` with ``discard=False``, is malformed
+  > (``ValueError``) in every family. A family that writes the route as a next hop through a null interface reads
+  > it as ``discard=True`` and refuses that interface's name in ``interface`` per value, naming ``discard``. A
+  > family that has no such route refuses ``True`` per value.
   >
-  > A family with one form that stays silent and one that answers the sender reads both as ``discard=True``. An
-  > equal write keeps the form held; a new entry takes the silent form. The driver's docstring names the forms. A
-  > test that needs to know whether the sender is told observes it on the wire.
+  > ``discard_notice`` says whether the sender is told. It is given exactly when ``discard`` is ``True``: ``None``
+  > means that the entry is no discard route, and any other combination is malformed (``ValueError``) in every
+  > family. It is not part of the key.
+  >
+  > A read gives ``UNSTATED`` only where neither the held configuration nor the family's documentation shows
+  > which applies; the driver's docstring says so and names the open question. In a request ``UNSTATED`` has the
+  > same meaning: the caller makes no statement. The driver writes the route and touches no setting that decides
+  > the notice. A family takes exactly the values its read can give for such a route and refuses the others
+  > per value, so every entry a read returned can be written again and reads the same.
 
   *Added to the paragraph on identity:*
 
@@ -553,17 +573,26 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   > An entry whose ``gateway`` and ``interface`` are both ``None`` is malformed (``ValueError``) unless
   > ``discard`` is ``True``.
+  >
+  > ``discard_notice`` is a non-key field: where the destination already holds a discard route, writing the other
+  > value changes that route and adds no second one. On a family where one setting decides the notice for every
+  > discard route (a setting of the null interface, say), a value other than the one in effect is written there,
+  > and every other discard route reads the new value too; the driver states that reach in a ``lossy:`` line
+  > ("Shared-object scope"). A value equal to the one in effect leaves the setting alone.
 
   *Added to `remove_static_route`, key form:*
 
-  > ``gateway=None`` with ``interface=None`` names the discard route of the destination.
+  > ``gateway=None`` with ``interface=None`` names the discard route of the destination, whatever its
+  > ``discard_notice``. A setting that decides the notice for every discard route stays as held.
 
   *`list_static_routes`: "a discard or blackhole entry," is deleted from the entries that raise.*
 
   **The key.** The flag belongs to the identity: a discard route and a routed entry for one destination are two
   entries. It needs no place in the tuple, because the two `None` values already say it. So changing a route
   between the two is a removal and an add, as for any next hop. A family that holds one entry per destination
-  cannot hold both; there the add is refused while the other is held, naming it (driver rules, P1).
+  cannot hold both; there the add is refused while the other is held, naming it (driver rules, P1). The notice is
+  no part of the key: it is a property of the route, or of the device. Should a device hold two discard entries
+  for one destination, they are two entries of one key, and the present rule for those applies.
 
   `distance`, `tag`, `name`, `enabled` and `probe` apply as on any entry, and are refused where the family's
   discard route cannot hold them.
@@ -571,34 +600,47 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Situation | Error |
   | --- | --- |
   | `discard=True` with a next hop; `False` without one | `ValueError` |
+  | `discard=True` without `discard_notice`; `discard_notice` with `discard=False` | `ValueError` |
+  | A `discard_notice` the family's read cannot give | refused, naming the values it takes |
   | The null interface's own name in `interface` | refused, naming `discard` |
   | A removal with both `None` and no discard route held | `KeyError` |
 
-  **Why the answer is not in the field.** Where the route goes through a null interface, it is one line, and
-  whether the sender is told can be a setting of that interface. On one family the default is to answer. A field that promised silence would be false there, or would make an ordinary null route unreadable, and with it
-  the whole list.
+  **Why `UNSTATED` in a request.** The record is read and written, so what a read gives must be a value a write
+  takes. `UNSTATED` has one meaning in both: the record makes no statement. It is not "leave as held" by omission,
+  since the caller passes it, and `None` keeps its own single meaning.
 
-  *Alternatives.* A `RouteAction` enum that also names the answering form was considered. Not every family holds
-  that in the route, and no test asks for it. A later field can add it.
+  *Alternatives.* A flag that does not speak of the notice was rejected: the read would hide what the device does,
+  and a removed route could come back as the other kind. A `bool | None` was rejected: `None` would mean both "no
+  discard route" and "cannot tell". A refusal of `UNSTATED` was rejected: on the families that read it, no discard
+  route could be put back.
 - **Mechanism**: `defaulted field`
-  No existing value is free: both `None` is an error today.
+  Two fields. No existing value is free: both `None` is an error today.
 - **Placement**: promote to `testprotocols`.
-- **Affected**: thirteen drivers stop raising and gain the write. The entries of 2026-12-09 and 2026-12-15 in
-  `GAPS.md` lose this case.
+- **Affected**: fifteen drivers stop raising and gain the write. Code that builds or compares other routes is
+  unaffected: both fields have a default and read it there. The entries of 2026-12-09 and 2026-12-15 in `GAPS.md`
+  lose this case.
 - **Neutrality evidence**: the reviewed families of `StaticRoutes`.
 
-  | Family | Form |
-  | --- | --- |
-  | Cisco IOS XE | `ip route … Null0`. "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message Protocol (ICMP) unreachable message"; the interface's `no ip unreachables` stops that |
-  | Ekinops OneOS6 | `null 0` as the next hop |
-  | Huawei VRP | `ip route-static … NULL 0` |
-  | FortiOS, FortiSwitchOS | `set blackhole [enable \| disable]` |
-  | Juniper Junos | `discard`: drops without an ICMP message; `reject` answers. Both read as `discard=True` |
-  | Arista EOS | route table prints "directly connected, Null0" |
-  | Nokia SR OS, H3C Comware 7, MikroTik RouterOS, Cisco Catalyst SD-WAN | by their drivers' reading |
+  | Family | Form of the route | What decides the notice | Reads and takes |
+  | --- | --- | --- | --- |
+  | Cisco IOS XE (router, Catalyst) | `ip route … Null0` | the null interface, one for the device: "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message Protocol (ICMP) unreachable message"; `no ip unreachables` stops it | IPv4: `SENT`, `SILENT`; a change reaches every null route. IPv6: `UNSTATED`, until the check below |
+  | Juniper Junos (router, EX) | `discard` or `reject`, one per route | the statement: `discard` "do not send ICMP (or ICMPv6) unreachable messages", `reject` "send ICMP (or ICMPv6) unreachable messages" | `SENT`, `SILENT`, per route |
+  | Nokia SR OS | a `blackhole` entry | its own `generate-icmp`: "Send ICMP unreachable messages when received packets match a static route with black-hole next-hop", default false | `SENT`, `SILENT`, per route |
+  | Aruba AOS-CX | next hop `type` `nullroute` or `reject` | the type: `reject` "discarded and corresponding ICMP unreachable messages sent to the sender", `nullroute` "silently discarded" | `SENT`, `SILENT`, per route |
+  | Cisco Catalyst SD-WAN | the choice "Null 0" | fixed: "All packets sent to this interface are dropped without sending any ICMP messages" | `SILENT`; the others refused |
+  | Ekinops OneOS6 | `null 0` as the next hop | not established. `ip unreachables` is an interface setting, on by default; no page says that it holds for the null interface | `UNSTATED`; the others refused |
+  | Huawei VRP | `ip route-static … NULL 0` | not established. `icmp blackhole unreachable send`, off by default, is documented "when a tracert packet matches an IPv4 blackhole route" only | `UNSTATED`; the others refused |
+  | Arista EOS | route table prints "directly connected, Null0" | not established: "drops all inbound packets" | `UNSTATED`; the others refused |
+  | FortiOS (router, appliance), FortiSwitchOS | `set blackhole [enable \| disable]` | not established: "dropping all packets that match this route" (FortiSwitchOS) | `UNSTATED`; the others refused |
+  | H3C Comware 7, MikroTik RouterOS | a null interface; a `blackhole` flag, by their drivers' reading | not established | `UNSTATED`; the others refused |
 
-  *Device checks:* whether a packet to the null interface is answered on OneOS6 and VRP by default. The driver's
-  docstring states it; the meaning of the field does not depend on it.
+  Four operating systems document both kinds. On none of their pages does one destination hold both at once. The
+  remaining families of `StaticRoutes` show no discard route and refuse `discard=True`.
+
+  *Device checks:* whether a packet to a discard route is answered on OneOS6, VRP, Arista, FortiOS, FortiSwitchOS,
+  Comware and RouterOS, and which setting decides it; whether Catalyst SD-WAN stays silent as its guide says; and
+  whether IOS XE follows the same setting for IPv6, whose null routes read `UNSTATED` until then. A check that
+  settles a family replaces its `UNSTATED` by the value or the setting found.
 
 ### P9 — capability protocol `OperatorLogin`: a whole protocol, and no check, as a source
 
@@ -1198,7 +1240,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 - A member that saves the running configuration, and a read of whether unsaved changes exist, after 0.14.0. The
   `feat:` PR records both in `GAPS.md`. P15 states what happens without them.
 - IPv6 redundancy groups (P14); a QoS write per port, and QoS rules bound to a VLAN or a routed
-  interface (P4); whether a discard route tells the sender (P8).
+  interface (P4).
 - A line password as a login source (P9), and the authorization key of a TACACS+ scheme (P12).
 - Reserved ranges that cross a pool bound, and an infinite lease: known limits of the DHCP record, unchanged.
 - A port held with negotiation off and no speed or duplex: its read is unchanged (P5).
@@ -1225,7 +1267,7 @@ new values and fields also under *Added*:
 | P3 | a PAgP group reads `PAGP`, not `STATIC` | expect `PAGP` |
 | P4 | `set_rules` refuses to replace another list on a port; `get_rules` is stated to be the managed list | read `get_port_rules(port)` for the lists on a port |
 | P7 | a switched-off reservation or option is listed instead of raising | filter on `enabled` |
-| P8 | a discard route is listed instead of raising | filter on `discard` before using `gateway` |
+| P8 | a discard route is listed instead of raising | filter on `discard` before using `gateway`; write such a route back as it was read, `discard_notice` included |
 | P12 | a new field and keyword, both defaulted | pass `acct_secret=found.acct_secret` when putting a server back |
 | P14 | IPv6 groups are not listed on two families that did | none until the key names the family |
 
@@ -1247,6 +1289,7 @@ assert (
 | P4 | new member `SwitchQos.get_port_rules`, new record `PortQosRule` | the stub below |
 | P12 | `add_server` and `update_server` take `acct_secret` | accept it; refuse any value but `None` where one secret is held |
 | P1, P2, P3, P7, P8 | new values | refuse on a write what the family cannot hold |
+| P8 | `StaticRoute.discard` and `discard_notice` | fill both on a read, `UNSTATED` where the notice cannot be established; take on a write the values the read can give |
 
 ```python
 def get_port_rules(self, port: str) -> list[PortQosRule]:
@@ -1289,13 +1332,13 @@ updated in the same `feat:` change.
 4. **Correct home.** `testprotocols`. Nothing combines calls.
 5. **Overlap with capability protocols.** `get_port_rules` overlaps `get_rules` in part, and P4 says why.
    `BLOCKED` is not `SwitchPort.enabled` (P1).
-6. **Overlap with operations.** No `testoperations` operation uses the changed members.
+6. **Overlap with operations.** No `testoperations` operation uses the changed members or takes a `StaticRoute`.
 7. **One consumer, and why now.** Maintainer-originated. The evidence tables stand in for a second consumer. Each
    item makes an existing member unambiguous (question 12, *One meaning*). Seven items are free now and would need
    a deprecation period after 0.14.0; the rest end untrue reads.
    *Corpus impact:* P4 6 of 7 families on the routing-switch list and 5 of 7 on the
    access-switch list; P10 8 of 8 routers, 7 of them for both scopes; P9 6 of 8 take at least
-   one new source; P13 7 of 8; P8 13 drivers; P12 4 fill the field. Every other driver refuses the value or reads
+   one new source; P13 7 of 8; P8 15 drivers, of which 8 read `UNSTATED` only; P12 4 fill the field. Every other driver refuses the value or reads
    the default.
 8. **Every write verifiable.** Each changed write has its paired read. A port's rules can be seen but not written
    per port, and `get_port_rules` is a read only. `reset` stays a lever.
@@ -1303,12 +1346,12 @@ updated in the same `feat:` change.
    promise to name the step (P6, P15).
 9. **Precise types.** Closed sets are enums. The source types are unions of a name and plain enums that never equal
    a name. No tuple with a meaning by position: `speeds_mbps` is a `frozenset`.
-10. **Proportionality.** Two small enums, one small record, seven fields (two of them replacements), one
-    member, two arguments. No
-    runtime code in `testprotocols`.
+10. **Proportionality.** Three small enums, one small record, eight fields (two of them replacements), one
+    member, two arguments. No runtime code in `testprotocols`.
 11. **Method grain.** Accounting is written per scope, so one write no longer moves two settings (*Orthogonal*). On
     the family that shares the destination list, the driver states it.
 12. **Unambiguous members.** *Values:* `[]`, `None` and `()` each get one meaning per field (P2, P5, P10, P13).
+    `DiscardNotice.UNSTATED` is the cannot-tell member, with one meaning in a read and in a request (P8).
     *Identity:* P8 and P15. *Partial reads:* P4 shows what the managed list leaves out and marks its
     entries; P14 states its scope.
     *Ask or tag:* `scope` is required and has no default.
@@ -1328,14 +1371,17 @@ Each has a recommendation, which the text above follows.
    error for 0.14.0, and the read raises as today. Allowing it later breaks nobody.
 6. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
    *Recommendation:* remove and add the server, or write the same secret twice. No marker value.
-7. **Whether a discard route tells the sender** (P8). *Recommendation:* leave it out of the field. Not every
-   family holds it in the route. The device checks decide what the drivers state.
+7. **`UNSTATED` on a family whose read always knows** (P8). Refuse it, or write the family's default kind?
+   *Recommendation:* refuse. The route would read back as another value than written, and the caller can name one.
 
 ## Settled with the maintainer (2026-12-25)
 
 1. A family whose login order names protocols only reports the protocol, as the device stores it. A server name is
    refused there, with a message that names the protocol form (P9). Command authorization and accounting follow the
    same rule, each by the form the device stores for it (P9, P10).
+2. A discard route says in a second field whether the device tells the sender: yes, no, or not known. This was
+   chosen over a flag that leaves the point open: a read hides nothing, and a removed route can be put back as it
+   was (P8).
 
 ## Round 2 — response to conditions
 
@@ -1347,7 +1393,7 @@ Each has a recommendation, which the text above follows.
 | C4 (P4) | Applied. No member reads rules bound to a VLAN or a routed interface, so `GAPS.md` gets an entry. | P4; open point 4 |
 | C5 (P4) | Applied: the read returns `PortQosRule`, the rule and `managed`. | P4; Release and migration |
 | C6 (P4) | Applied. | Release and migration, *Reference drivers* |
-| C7 (P8) | Resolved by a meaning every family can state, not by either form proposed. `discard` says that the device drops the traffic, and not whether it tells the sender. One family's guide says that the null interface answers by default, so "sends no answer" was false for an ordinary null route. Raising there would hide the whole list, which is the defect this item corrects. | P8; open point 7 |
+| C7 (P8) | Resolved by a second field, as the maintainer decided. `discard` means on every family that the device drops the traffic; `discard_notice` says whether the sender is told: `SENT`, `SILENT` or `UNSTATED`. No family reads as silent before that is established, and an ordinary null route does not make the whole list raise. The default the review could not confirm is documented: the null interface answers. | P8; "Settled with the maintainer", 2; open point 7 |
 | C8 (P10) | Not applied: it contradicts the driver rules, P1, item 5. "A setting several objects share is written, never refused for its reach." and "Where two functions share a *value*, the write is sent, both reads report the new value, and the driver states the shared place. It is no longer refused." One server list for two scopes is such a value: the other scope's read reports the new list, and no object is displaced. | P10, unchanged |
 | C9 (P15) | Applied: the key is (*interface*, *area*), the area compared by value. | P15 |
 
