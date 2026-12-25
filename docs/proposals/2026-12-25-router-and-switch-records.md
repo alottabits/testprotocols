@@ -611,17 +611,49 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   *Added to the class docstring of `OperatorLogin`:*
 
-  > An ``AaaProtocol`` in an order means every server the device holds for that protocol, in the order the device
-  > tries them, a server registered later included. It is accepted with no server registered. ``NO_CHECK`` means
+  > An ``AaaProtocol`` in an order means every server of that protocol the device holds switched on, in the order
+  > the device tries them, a server registered later included. It is read and accepted with no server registered.
+  > ``AaaClient.set_server_order`` sets which of them is asked first. ``NO_CHECK`` means
   > that an operator, or a command, that reaches this entry is admitted without a check; nothing after it is
   > tried. It is not ``None`` (nothing configured), and it is not ``RemoteLoginAuth.NONE``, the mode of one line.
   > A family whose form takes it as the last entry only refuses another place per value.
   >
-  > One held order has one reading. On a family whose order names protocols and never servers, the read reports
-  > the names of the servers instead, and an ``AaaProtocol`` is refused per value, naming them. On a family that
-  > holds both forms, each is reported as held.
+  > One held order has one reading: each entry is reported in the form the device stores. A protocol the device
+  > stores reads as its ``AaaProtocol``, never as the names of the servers behind it. On a family whose order names
+  > protocols and never servers, a server name is refused per value (``NotSupportedError``), registered or not,
+  > and the message names the ``AaaProtocol`` to write. On a family whose order names servers, or a scheme,
+  > template or group that stands for one registered server, the read reports the server's name, and an
+  > ``AaaProtocol`` is refused per value, the message asking for server names. A family that stores both forms
+  > takes both. This holds for each order by itself: the login order, command authorization and accounting of one
+  > family can differ in form.
 
-  The last paragraph keeps four families on what their drivers do today. See open point 1.
+  **Which families this reaches.** Two of the eight store protocols only in the login order. Their drivers turn
+  the protocol into server names today, and read the names back as if the device held them. They now report the
+  protocol. Four others name a server, or an object that stands for one, and keep names. Two store both forms.
+  The evidence lists them for each order. `OperatorLogin` is not in 0.13.0, so no released caller migrates; users
+  of `main` find a line under "Release and migration".
+
+  **Which server is asked first.** On the two families the caller writes `[AaaProtocol.RADIUS, LOCAL_ACCOUNTS]`
+  and sets the order inside the protocol with `AaaClient.set_server_order(AaaProtocol.RADIUS, ["r2", "r1"])`;
+  `get_server_order` reads it. The order cannot take some servers of a protocol and leave others out. A test that
+  needs that registers only the servers it wants, or switches the others off.
+
+  *`get_login_order`: the sentence that begins "Where the family holds one order for the servers of a protocol"
+  is replaced by*
+
+  > Where the order names servers and the family tries them in its one order for the protocol
+  > (``AaaClient.get_server_order(protocol)`` returns a list), it reports them in that order, so the two members
+  > read one device list. An ``AaaProtocol`` entry says nothing of the order among its servers.
+
+  *`set_login_order`: the paragraph on that same order, in the wording the driver rules (P5) give it, begins*
+
+  > Where the login order names servers and the family holds one order for the servers of a protocol
+
+  *Module docstring of `operator_login.py`: "each expressed as an ordered list of server names registered on the
+  device's ``AaaClient`` registry" becomes*
+
+  > each expressed as an ordered list of sources: server names registered on the device's ``AaaClient`` registry,
+  > or a whole protocol
 
   *`set_login_order`: "Each entry is a server name registered on ``AaaClient`` or ``LOCAL_ACCOUNTS``;" becomes*
 
@@ -635,29 +667,50 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Situation | Error |
   | --- | --- |
   | `[]` | `ValueError`, as today |
-  | A server name that is not registered | `KeyError` |
-  | A source the family's order cannot hold; `NO_CHECK` where the form does not exist, or in a place the form does not take | refused |
+  | A server name, on a family whose order names protocols only | refused, the message naming the `AaaProtocol` |
+  | An `AaaProtocol`, on a family whose order names servers only | refused, the message asking for server names |
+  | A server name that is not registered, on any other family | `KeyError` |
+  | Another source the family's order cannot hold; `NO_CHECK` where the form does not exist, or in a place the form does not take | refused |
   | A held entry that is none of the four (a line password as a source, say), on a read | no-acknowledgement error |
 
   A password held outside the accounts, as an entry of an order, stays such a held entry: this proposal does
   not add a source for it.
 
-  *Alternatives.* A member `EVERY_RADIUS_SERVER` in an enum of its own would leave `AaaProtocol` alone, but would
-  name each protocol twice.
+  *Alternatives.* Reading server names on the families that store the protocol only was rejected. The test would
+  see a list the device does not hold, a server registered later would join it unannounced, and an order over a
+  protocol with no server could not be read. A member `EVERY_RADIUS_SERVER` in an enum of its own would leave
+  `AaaProtocol` alone, but would name each protocol twice.
 - **Mechanism**: `extend`
   The closed set of sources grows. A driver cannot state either entry with a name.
 - **Placement**: promote to `testprotocols`.
 - **Affected**: eight router drivers; every use of `AaaProtocol` as text.
 - **Neutrality evidence**: the ratified managed-router list.
 
-  | Family | Whole protocol in an order | No check |
+  | Family | Login order | Reads as | No check |
+  | --- | --- | --- | --- |
+  | Juniper Junos | `authentication-order [method1 method2...]`: `radius`, `tacplus`, `password` | the protocol only | not established |
+  | Nokia SR OS | `authentication-order`: "The default order is [radius tacplus ldap local]" | the protocol only | not established |
+  | Cisco IOS XE | `group radius`, `group tacacs+`, or a named group | both forms | `none` as the final method |
+  | Ekinops OneOS6 | "If the radius keyword is added, all the RADIUS servers are used in the order they are configured", or a named group | both forms | not established |
+  | Huawei VRP | the method `radius` or `hwtacacs`, with the one server template the domain binds for it | the server's name: the template stands for it | `authentication-mode … none`; `authorization-cmd … [none]` |
+  | H3C Comware 7 | `radius-scheme` or `hwtacacs-scheme` with the scheme's name | the server's name: the scheme stands for it | `authentication login … [ none ]` |
+  | FortiOS | a user group whose members are the servers | server names | not established |
+  | MikroTik RouterOS | a switch for RADIUS logins, and the service `login` on each server entry that takes part | server names: the entries are chosen one by one | not established |
+
+  VRP and Comware hold several real servers in one template or scheme. A registered server of this contract is the
+  whole template or scheme there, so its name is what the device stores in the order. RouterOS has a protocol-wide
+  switch, but it reaches only the entries marked for logins, so "every RADIUS server" would be untrue.
+
+  Command authorization, by the drivers' reading except where the forms above are quoted:
+
+  | Family | Command authorization | Reads as |
   | --- | --- | --- |
-  | Cisco IOS XE | `group radius`, `group tacacs+`, beside named groups | `none` as the final method |
-  | Ekinops OneOS6 | "If the radius keyword is added, all the RADIUS servers are used in the order they are configured" | not established |
-  | Huawei VRP | the scheme names a template of servers: refused | `authentication-mode … none`; `authorization-cmd … [none]` |
-  | H3C Comware 7 | the domain names a scheme of servers: refused | `authentication login … [ none ]` |
-  | Juniper Junos, Nokia SR OS | the order names protocols only: server names are read, the protocol refused | not established |
-  | FortiOS, MikroTik RouterOS | no form apart from the servers: refused | not established |
+  | Juniper Junos | the profile of the TACACS+ servers, switched on for all of them | the protocol only |
+  | Nokia SR OS | a switch per protocol: "Enable RADIUS authorization" | the protocol only |
+  | Cisco IOS XE, Ekinops OneOS6 | a method list per level, as for the login; OneOS6 with TACACS+ only | both forms |
+  | Huawei VRP, H3C Comware 7 | HWTACACS, through the bound template or the named scheme | the server's name |
+  | FortiOS | a switch on each TACACS+ server entry | server names |
+  | MikroTik RouterOS | follows the login order | server names |
 
   Each value has two families, and an enum value needs one (driver rules, P1).
   *Device check:* whether IOS XE takes a method after `none`; its reference names it as the final one.
@@ -699,8 +752,9 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   none." is replaced by*
 
   > Return the servers *scope* is accounted to. ``[]`` means that it is accounted to no server, whether nothing
-  > is configured or accounting is explicitly off. A whole protocol reads as its ``AaaProtocol``, as in the login
-  > order; that is not ``[]``, also while no server of the protocol is registered.
+  > is configured or accounting is explicitly off. Each entry is reported in the form the device stores, as in the
+  > login order (class docstring): a whole protocol reads as its ``AaaProtocol``, which is not ``[]``, also while
+  > no server of the protocol is registered.
   >
   > *level* belongs to ``COMMANDS``. With ``SESSIONS`` it is ``None``, a session having no level; a number is a
   > caller error (``ValueError``). It stays required in both.
@@ -709,7 +763,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   account the commands of every privilege level the family accounts separately; ``level=None`` writes every such
   level. ``[]`` means "no accounting" and is the way to take the servers away; it stays valid." are replaced by*
 
-  > Replace the servers *scope* is accounted to: registered server names, or a whole protocol. With ``COMMANDS``,
+  > Replace the servers *scope* is accounted to: registered server names, or a whole protocol. A family that
+  > stores one form only refuses the other per value, naming the form it takes. With ``COMMANDS``,
   > ``level=None`` writes every privilege level the family accounts separately. ``[]`` ends the accounting of
   > *scope* and leaves the other scope as held. ``LOCAL_ACCOUNTS`` and ``NO_CHECK`` are no accounting servers and
   > are malformed (``ValueError``). Which of several servers get a record, the first that answers or each, is the
@@ -732,7 +787,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | Situation | Error |
   | --- | --- |
   | A number as `level` with `SESSIONS`; `LOCAL_ACCOUNTS` or `NO_CHECK` | `ValueError` |
-  | A server name that is not registered | `KeyError` |
+  | A server name where the family accounts per protocol; an `AaaProtocol` where it names servers | refused, naming the other form |
+  | A server name that is not registered, on any other family | `KeyError` |
   | A scope or a level the family does not account | refused |
   | Levels that hold different servers, read with `level=None` | no-acknowledgement error, as today |
   | The pages do not show whether the family accounts the scope | refused (`NotSupportedError`), read and write, saying so |
@@ -756,7 +812,18 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | FortiOS | RADIUS `accounting-server`; TACACS+ filter `login-audit`, by the driver's reading | TACACS+ filter `cli-cmd-audit`, by the driver's reading |
   | MikroTik RouterOS | the user service's `accounting` switch, by the driver's reading | none: refused |
 
-  Seven of eight hold both. *Device check:* what an SR OS router with TACACS+ accounting sends at a login.
+  Seven of eight hold both scopes. The form of an entry is not always that of the login order:
+
+  | Family | Accounting names | Reads as |
+  | --- | --- | --- |
+  | Nokia SR OS | a protocol: "Enable RADIUS command accounting", and a switch for TACACS+ | the protocol only |
+  | Juniper Junos | a destination per protocol, with or without a list of servers | both forms, unlike its login order |
+  | Cisco IOS XE, Ekinops OneOS6 | a named group, or every server of the protocol | both forms |
+  | Huawei VRP, H3C Comware 7 | the bound template or the named scheme | the server's name |
+  | FortiOS | server entries, by the driver's reading | server names |
+  | MikroTik RouterOS | one switch, for the entries marked for logins | server names, all of them or none |
+
+  *Device check:* what an SR OS router with TACACS+ accounting sends at a login.
 
 ### P11 — model `RemoteLoginAuthKind`: a line with an order of its own
 
@@ -1150,6 +1217,7 @@ def get_port_rules(self, port: str) -> list[QosRule]:
 | `InterfaceDhcpConfig(..., gateway="192.0.2.1")` | `InterfaceDhcpConfig(..., gateways=["192.0.2.1"])` |
 | `get_accounting(level=None)` | `get_accounting(scope=AccountingScope.COMMANDS, level=None)` |
 | `AaaProtocol.RADIUS` used as text | `AaaProtocol.RADIUS.value` |
+| `set_login_order(["r1", "r2", LOCAL_ACCOUNTS])`, on a family whose order names protocols only (P9) | `set_server_order(AaaProtocol.RADIUS, ["r1", "r2"])`, then `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])` |
 | `sampling_rate is None` read as "every packet" | `sampling_rate == 1` |
 
 Tests of this repository that build these records or name the members change with them. The design documents of
@@ -1181,7 +1249,7 @@ updated in the same `feat:` change.
 7. **One consumer, and why now.** Maintainer-originated. The evidence tables stand in for a second consumer. Each
    item makes an existing member unambiguous (question 12, *One meaning*). Seven items are free now and would need
    a deprecation period after 0.14.0; the rest end untrue reads.
-   *Corpus impact:* P4 7 of 7 switch families; P10 8 of 8 routers, 7 of them for both scopes; P9 4 of 8 take at least
+   *Corpus impact:* P4 7 of 7 switch families; P10 8 of 8 routers, 7 of them for both scopes; P9 6 of 8 take at least
    one new source; P13 7 of 8; P8 13 drivers; P12 4 fill the field. Every other driver refuses the value or reads
    the default.
 8. **Every write verifiable.** Each changed write has its paired read. A port's rules can be seen but not written
@@ -1202,21 +1270,24 @@ updated in the same `feat:` change.
 
 Each has a recommendation, which the text above follows.
 
-1. **Families whose order names protocols only** (P9). The read could report `AaaProtocol` there, which is what the
-   device holds. *Recommendation:* keep server names now. Tests and drivers use them, and the server order is
-   readable. The price: on those families a server registered later joins the order unannounced.
-2. **`AaaProtocol` as a plain `Enum`** (P9). *Recommendation:* yes. A separate enum for "every server of" would name
+1. **`AaaProtocol` as a plain `Enum`** (P9). *Recommendation:* yes. A separate enum for "every server of" would name
    each protocol twice.
-3. **`level` with `SESSIONS`** (P10). Required and `None`, or left out? *Recommendation:* required. One signature
+2. **`level` with `SESSIONS`** (P10). Required and `None`, or left out? *Recommendation:* required. One signature
    for both scopes, and no default a caller of `COMMANDS` could forget.
-4. **Which side a new PAgP group takes** (P3). *Recommendation:* the driver states it, as for LACP today.
-5. **Rules bound to a VLAN or a routed interface** (P4). They can act on a port's traffic. *Recommendation:* leave
+3. **Which side a new PAgP group takes** (P3). *Recommendation:* the driver states it, as for LACP today.
+4. **Rules bound to a VLAN or a routed interface** (P4). They can act on a port's traffic. *Recommendation:* leave
    them out and say so. They are not the port's, and which apply depends on the packet.
-6. **A pool that hands out no gateway** (P6). `network` with `gateways=[]` could state it. *Recommendation:* keep the
+5. **A pool that hands out no gateway** (P6). `network` with `gateways=[]` could state it. *Recommendation:* keep the
    error for 0.14.0, and the read raises as today. Allowing it later breaks nobody.
-7. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
+6. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
    *Recommendation:* remove and add the server, or write the same secret twice. No marker value.
-8. **A community string held twice** (P15). Report both, or raise? *Recommendation:* report both, the general rule
+7. **A community string held twice** (P15). Report both, or raise? *Recommendation:* report both, the general rule
    for a repeated key.
-9. **Answering at the null interface** (P8). *Recommendation:* read the null route as `discard` on every family that
+8. **Answering at the null interface** (P8). *Recommendation:* read the null route as `discard` on every family that
    writes it so, and let the device checks decide what the drivers state.
+
+## Settled with the maintainer (2026-12-25)
+
+1. A family whose login order names protocols only reports the protocol, as the device stores it. A server name is
+   refused there, with a message that names the protocol form (P9). Command authorization and accounting follow the
+   same rule, each by the form the device stores for it (P9, P10).
