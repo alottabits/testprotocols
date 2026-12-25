@@ -289,3 +289,15 @@ and the enum `AdminStopBasis` of the delta of 2026-12-07 are not shipped, since 
 state no longer share a field and the basis has nothing left to name. A neighbour held stopped keeps its
 configuration, and the found record written back restores it; a hand-built record without the
 fields states the on value (rule (d) of the proposal).
+
+**2026-12-25 — a removal is sent; a shared router ID and a shared network list.** The
+driver-rules proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2 and P5; its `feat:` PR)
+replaces two statements above, which stand as first written. `set_bgp_config(None)` takes the
+process whole, settings no read reports included: the refusal "while the process holds a setting
+no read reports" (2026-12-13) is withdrawn, and the removal is refused only where the family
+cannot remove the process or where the result would not read back. Where BGP and OSPF read one
+router ID setting, `set_configured_bgp_router_id` is sent whether or not the other protocol's
+process is held; both reads report the new value, and the driver's docstring states the shared
+place. So is a write of `BgpConfig.advertised_networks` whose list the overlay's advertisement
+also reads. Kept: a configured router ID on a family that holds it inside a process that does
+not exist.

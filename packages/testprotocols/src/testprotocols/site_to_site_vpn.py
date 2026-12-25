@@ -95,22 +95,20 @@ class SiteToSiteVpn(Protocol):
         follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
-        whether it is advertised. The read reports every such subnet, advertised or not. The
-        write sets the flag of each; it neither creates nor removes a subnet: a subnet is local
-        through the member that owns the local network (``ApplianceVlans``,
-        ``RoutedInterfaces``, ``StaticRoutes``). The local subnets are the prefixes those
-        members' reads report on the unit that the family can advertise into the overlay (the
-        driver's docstring states which, with its source); on a router that is every such
-        prefix ``RoutedInterfaces`` and ``StaticRoutes`` report, never a subset the driver
-        picks, so the set is the same on every driver of the family. A source's own state plays
-        no part: a static route or an interface switched off is a source like any other. An
-        omitted subnet is
-        refused per value (proposal question 12, "Omission"), and so is a requested subnet the
-        read does not report (``NotSupportedError``, naming the subnet), before any write. To
-        stop advertising a subnet, list it with ``advertise=False``. A requested subnet the read
-        does not report is a per-value refusal and not a ``KeyError``: it is an entry of a list
-        write that the write cannot make read back (the write never creates a subnet), not a
-        selector naming an absent object.
+        whether it is advertised. The read reports every such subnet, advertised or not. The write
+        sets the flag of each; it neither creates nor removes a subnet: a subnet is local through
+        the member that owns the local network (``ApplianceVlans``, ``RoutedInterfaces``,
+        ``StaticRoutes``). The local subnets are the prefixes those members' reads report on the
+        unit that the family can advertise into the overlay (the driver's docstring states which,
+        with its source); on a router that is every such prefix ``RoutedInterfaces`` and
+        ``StaticRoutes`` report, never a subset the driver picks, so the set is the same on every
+        driver of the family. A source's own state plays no part: a static route or an interface
+        switched off is a source like any other. An omitted subnet is refused per value (proposal
+        question 12, "Omission"), and so is a requested subnet the read does not report
+        (``NotSupportedError``, naming the subnet), before any write. To stop advertising a subnet,
+        list it with ``advertise=False``. A requested subnet the read does not report is a per-value
+        refusal and not a ``KeyError``: it is an entry of a list write that the write cannot make
+        read back (the write never creates a subnet), not a selector naming an absent object.
 
         On a family whose overlay advertises from a prefix list of the device's own, a subnet's
         flag is that list's evaluation of the subnet's exact prefix: ``True`` where the list

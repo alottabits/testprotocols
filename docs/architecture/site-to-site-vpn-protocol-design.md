@@ -307,3 +307,15 @@ statements no read reported (2 router families) and the removal of held hub entr
 of a switched-off participation (1). The owner of the tunnel's administrative state is as the
 delta of 2026-10-18 in `SPLITS.md` has it, now with a field to write it; `RoutedInterfaces` carries
 the matching sentence.
+
+**2026-12-25 — an advertisement whose list BGP also writes; the tunnel's own state; error
+classes.** The driver-rules proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P3, P5
+and P7; its `feat:` PR) replaces these statements above, which stand as first written. Where
+`BgpConfig.advertised_networks` writes the object the overlay's advertisement reads,
+`set_bgp_config` no longer owns it alone: a flag change is sent, both reads agree afterwards,
+and the driver's docstring states the shared place. A flag that would not read back, because
+another entry decides it, stays refused. On a family that switches the overlay off on its tunnel
+interface, `RoutedInterfaces.set_interface` writes that state too. `set_vpn_config(None)` is
+refused only where the family cannot remove the participation. An exclusion key the device holds
+twice is removed by a list that leaves it out; `set_vpn_exclusions` over an exclusion whose exit
+cannot be stated raises the no-acknowledgement error the read raises over it.

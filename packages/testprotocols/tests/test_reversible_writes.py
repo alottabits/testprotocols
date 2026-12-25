@@ -1492,7 +1492,7 @@ def test_p13_slot_records() -> None:
         "`set_bound_list(binding, direction, found_name)`",
     ):
         assert old not in changelog, old
-    assert "`set_bound_list(binding, direction, family, None)`" in changelog
+    assert "`set_bound_list` with the name read before is the way back" in changelog
     row = changelog[changelog.index("`testprotocols.access_lists:AccessLists.get_bound_list`") :]
     row = row[: row.index(" - **")]
     assert "`get_bound_list(binding, direction, family)`" in row
@@ -1673,7 +1673,7 @@ def test_static_route_base_fields_records() -> None:
         "Two new raises. First, on the 1 router family whose reference prints no default for the"
         " administrative state" in changelog
     )
-    assert "a write of an affected key or into that block is refused per value" in changelog
+    assert "a write of an affected key or into that block raises the same error" in changelog
     assert (
         "Migration: a driver that does not implement a field refuses a non-default value per"
         " value (`NotSupportedError`) and keeps raising over an entry that holds the setting;"

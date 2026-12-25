@@ -5485,7 +5485,7 @@ after the table).
 | M114 | new field | `testprotocols.models:StaticRoute.tag` (`int \| None = None`), the numeric route tag, `1` to `4294967295`, `None` the entry carries none; not part of the key | defaulted field | core (6 of 8 router families; 3 of 3 trigger families) | no | accepted with conditions (C1, C3), 2026-12-17; proposal 2026-12-17 P1 |
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
 | M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
-| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | documented per-method unsupported case (6 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
+| M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | below the core threshold on the router set: a documented per-method unsupported case on the 2 router families that do not implement it (6 of 8 router families do; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6629,6 +6629,48 @@ the proposal's device checks stay open, each with the behaviour it states until 
   maintainer's decision of 2026-12-15 (a further one) any one service of a
   shared management slot names it for this pair, unlike `set_acl`, whose
   rules select a service by protocol and port.
+
+- **2026-12-25 — delta: the driver-facing rules, one consistent set.** The
+  driver-rules proposal (`docs/proposals/2026-12-24-driver-rules.md`, P1 to
+  P7; its `feat:` PR) changes these records; the records above and their
+  deltas stand as written, and where they say otherwise this delta replaces
+  them. Counts are of the eight router families, from the proposal. No row
+  of §12 changes its placement. P2: a removal takes the object whole,
+  settings no read reports included; the refusal "while the object holds a
+  setting no read reports" (the 2026-12-13 delta, P1) is withdrawn, and an
+  object that only names the removed one does not block it: `remove_probe`
+  is sent while a static route follows the probe, `remove_interface` while
+  an OSPF area or a DHCP server names the interface. A family that cannot
+  remove the object keeps its refusal. P3: a write whose list leaves out a
+  key the device holds twice is sent and removes both entries; a list that
+  keeps the key is refused per value ("a device holding two entries of one
+  key refuses every write of the list", the 2026-12-09 delta, is replaced).
+  P4: every rule record of the archetype gains `unreported_matches`, the
+  match conditions the record has no field for in the device's own words; a
+  read reports such a rule instead of leaving it out or raising. P5: "one
+  writer covers both pairs" (2026-12-06) is reopened: where
+  `FirewallZones.set_zone_defaults` and a `NatRules` pair reach one outbound
+  translation, both are sent, both reads agree afterwards, and the driver
+  states the shared place. The same holds for a router ID BGP and OSPF read
+  as one setting, the login order and the server order (refused over each
+  other on 6 of 8 before), an accounting port while login accounting is one
+  switch for every server, a port's administrative state, an overlay
+  tunnel's, the overlay flag whose list `BgpConfig.advertised_networks`
+  writes, and a static-route field held per route. Which function each such
+  setting should have is decided per row by the contract review before
+  0.14.0 (`GAPS.md`, 2026-12-25). P6, `AccessLists`: `set_acl` with an empty
+  list unbinds whatever list the binding holds, and a list without the
+  driver's mark stays on the device; where another binding shares the list,
+  the driver writes a list of the binding's own, or, where the family
+  cannot, the shared one, save for a list a management binding also uses; a
+  rule tied to a time range is read with the time range named in
+  `unreported_matches`; `set_bound_list(…, None)` also unbinds a slot that
+  holds several lists. An open binding reads as its rules followed by an
+  allow rule for each part left open, allow-any only where everything is
+  open; the per-family lines above that say "an allow-any rule" or "an
+  allow-any tail" are read so. P7: a write that would keep or change an
+  object its read raises over raises the same no-acknowledgement error,
+  where these records say "refused per value".
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
