@@ -38,10 +38,10 @@ from testprotocols.models.firewall import DefaultAction, Zone, ZonePolicy
 class FirewallZones(Protocol):
     """Abstract contract for zone-based firewall administration.
 
-    A family that holds the rules of all interfaces in one table may hold an accept rule for replies
-    that its driver writes because the zone pairs need it. The rule belongs to this capability: no
-    read reports it, ``AccessLists`` neither reports nor removes it, and it stands behind every
-    access-list rule, the closing elements included. The driver's docstring states the rule.
+    A family that holds the rules of all interfaces in one table may hold a rule that its driver
+    writes to let replies pass. The rule belongs to this capability: no read reports it,
+    ``AccessLists`` neither reports nor removes it, and it takes no part in the placement of the
+    other rules. The driver's docstring states the rule.
     """
 
     # --- Zone lifecycle ---

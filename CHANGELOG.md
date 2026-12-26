@@ -1174,18 +1174,18 @@ their tags and PR history.
   place and is read and written with its state (`SwitchAclRule.enabled`). A family with one rule
   table lists every rule that applies to the interface, marks a rule that reaches other bindings
   with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
-  there. A rule between two interfaces, a zone's default and the accept rule for replies that
-  `FirewallZones` writes for its pairs belong to `FirewallZones` and stay as held; an own rule
-  behind an accepting pair that can decide its traffic first names that pair in
-  `unreported_matches`; a block of either list goes ahead of an allow of the other, and an order
-  that cannot give this, or two bindings' lists the table cannot both apply, is refused per value.
-  The closing element denies IPv6 neighbour discovery as well: a driver that let it through stops
-  doing so. Migration: write a list of the binding's own where the family can, else the shared list;
-  implement the two new members, or stub each as `raise NotSupportedError("<what the family
-  lacks>")` where the filter is a block of rules or policies of the binding's own; send an empty
-  `set_acl` whoever bound the list, and delete only a list that carries the mark. Design
-  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  there. A rule between two interfaces, a zone's default and the rule that lets replies pass belong
+  to `FirewallZones` and stay as held; the list judges the opening of a connection, and replies pass
+  it; an own rule behind an accepting pair or zone default that can decide its traffic first names
+  it in `unreported_matches`, and a closing element there counts as an open end; a block of either
+  list goes ahead of an allow of the other, and an order that cannot give this, or two bindings'
+  lists the table cannot both apply, is refused per value. The closing element denies IPv6 neighbour
+  discovery as well: a driver that let it through stops doing so. Migration: write a list of the
+  binding's own where the family can, else the shared list; implement the two new members, or stub
+  each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules
+  or policies of the binding's own; send an empty `set_acl` whoever bound the list, and delete only
+  a list that carries the mark. Design `docs/architecture/managed-router-protocol-design.md`
+  (2026-12-09 delta); Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #122, #124, #132, #141, #NNN.
