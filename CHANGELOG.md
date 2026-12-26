@@ -2912,7 +2912,7 @@ their tags and PR history.
   switch reads `True` and refuses `False` per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P5, P14; PR #132.
 - **behaviour** driver-facing rules, "Own state" and "Kinds of state" — `docs/archetypes/README.md`,
-  "Driver-facing rules" (now seventeen rules), gains two rules and amends four. "Own state": every
+  "Driver-facing rules" (seventeen rules after this change), gains two rules and amends four. "Own state": every
   object a capability manages has its own state, read and written through its own member; a read
   reports an object whatever its own state; a member concerns only its own object and never looks
   at, depends on or changes another, whatever that object's state; a family that cannot hold a state

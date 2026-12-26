@@ -69,8 +69,10 @@ class InterfaceDhcp(Protocol):
         Where a held option differs from the field that states its code (``DhcpOption``: the subnet
         mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in
         server mode is sent all the same: it sets the field and removes every held option of that
-        code. This is a stated exception to "Which error" (``docs/archetypes/README.md``): the
-        request states the field, so nothing is unclear about what to write.
+        code. The same holds where a held range bound, mask, gateway or DNS server list is one the
+        record cannot state: the write sets it to the value asked for. This is a stated exception to
+        "Which error" (``docs/archetypes/README.md``): the request states the field, so nothing is
+        unclear about what to write.
 
         A range the device holds that excludes addresses of the interface's pool is reported in
         ``reserved_ranges`` (``InterfaceDhcpConfig``). It is written only when the caller lists

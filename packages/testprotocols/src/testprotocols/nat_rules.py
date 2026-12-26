@@ -96,7 +96,11 @@ class NatRules(Protocol):
         ...
 
     def get_one_to_one_rules(self) -> list[OneToOneNatRule]:
-        """Return the 1:1 NAT mappings."""
+        """Return the 1:1 NAT mappings.
+
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``OneToOneNatRule``).
+        """
         ...
 
     def set_one_to_many_rules(self, rules: list[OneToManyNatRule]) -> None:
@@ -142,7 +146,11 @@ class NatRules(Protocol):
         ...
 
     def get_one_to_many_rules(self) -> list[OneToManyNatRule]:
-        """Return the 1:Many (PAT) mappings."""
+        """Return the 1:Many (PAT) mappings.
+
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``OneToManyNatRule``).
+        """
         ...
 
     def set_port_forwarding_rules(self, rules: list[PortForwardRule]) -> None:
@@ -187,7 +195,11 @@ class NatRules(Protocol):
         ...
 
     def get_port_forwarding_rules(self) -> list[PortForwardRule]:
-        """Return the port-forwarding rules."""
+        """Return the port-forwarding rules.
+
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``PortForwardRule``).
+        """
         ...
 
     def set_outbound_rules(self, rules: list[OutboundNatRule]) -> None:

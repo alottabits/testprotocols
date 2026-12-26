@@ -824,4 +824,9 @@ The rule and NAT records gain `unreported_matches`, since every one of the 5 app
 holds a match condition the records do not state: such a rule is reported with the condition
 named, where it was left out. A list that leaves out a key the device holds twice is sent and
 removes both entries. `ApplianceVlans.delete_vlan` is sent for every VLAN, the last LAN VLAN
-included; what the device refuses is reported as a rejection.
+included; what the device refuses is reported as a rejection. On a family whose outbound address
+rules, application rules and URL rules, or two of these, are one first-match list, a block of one
+list goes ahead of an allow of another, where the write was refused before (the proposal's Design
+delta; accepted 2026-12-26). `ApplianceVlans.set_vlan`: where a held DHCP option differs from the
+field that states its code, the read raises, and a write in server mode sets the field and removes
+the option (accepted 2026-12-26).

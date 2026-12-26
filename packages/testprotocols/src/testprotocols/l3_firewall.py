@@ -40,6 +40,12 @@ class L3Firewall(Protocol):
         another function of the same device list is left as held (``docs/archetypes/README.md``,
         "Read and write reach").
 
+        On a family whose outbound address rules and application rules are one device list in which
+        the first match decides, this member and ``L7Firewall.set_rules`` share it. Each
+        reports and writes its own rules and leaves the other's as held, and between the two a rule
+        that blocks goes ahead of one that allows, whichever list is written first
+        (``docs/archetypes/README.md``, "Matched by key").
+
         On a family whose URL rules sit in this outbound rule list
         (``ContentFiltering.set_url_patterns``), a rule carrying the URL members' mark (the name
         mark the driver writes, which its docstring states) is neither reported nor written, and its
@@ -68,6 +74,10 @@ class L3Firewall(Protocol):
 
         Every rule is reported; a match condition the record has no field for is named in the rule's
         ``unreported_matches`` (``L3Rule``).
+
+        On a family whose outbound address rules and application rules are one device list in which
+        the first match decides, this read reports its own rules in their order; no read shows their
+        place among the rules of ``L7Firewall.get_rules`` (``GAPS.md``, 2026-12-26).
 
         On a family whose URL rules sit in this outbound rule list
         (``ContentFiltering.get_url_patterns``), a rule carrying the URL members' mark (the name

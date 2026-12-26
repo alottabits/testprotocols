@@ -117,8 +117,8 @@ def test_p3_p4_rules() -> None:
         "the empty tuple means that the reported fields are the whole match.",
         "A rule that names a condition no held rule carries is refused per value",
         "A read-only operational list leaves out a row it cannot attribute and says so.",
-        "so every rule is visible in exactly one place. Interim, for the `NatRules` outbound rules"
-        " alone:",
+        "so every rule is visible in exactly one place. Interim, for the lists `GAPS.md`"
+        " (2026-12-26, rules that no function reports) names, and for no other:",
         "the empty list is sent and removes it.",
         "who created an object plays no part: an object the record describes is reported and"
         " managed whoever wrote it.",
@@ -159,6 +159,53 @@ def test_p3_a_position_the_two_lists_fix_is_determined(path: str) -> None:
         "Where what the two lists mean fixes the order, the position counts as determined"
         ' (``docs/archetypes/README.md``, "Matched by key").' in _doc(_member(path))
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "content_filtering:ContentFiltering:set_url_patterns",
+        "l3_firewall:L3Firewall:set_outbound_rules",
+        "l7_firewall:L7Firewall:set_rules",
+    ],
+)
+def test_p3_two_blocks_of_two_lists_have_no_fixed_order(path: str) -> None:
+    assert "whether the sender gets an answer is not promised" in _doc(_member(path))
+    assert "have no fixed order" in _rule("Matched by key", "Ambiguous object")
+
+
+@pytest.mark.parametrize(
+    ("path", "sentence"),
+    [
+        ("l3_firewall:L3Firewall:set_outbound_rules", "``L7Firewall.set_rules`` share it."),
+        ("l7_firewall:L7Firewall:set_rules", "``L3Firewall.set_outbound_rules`` share it."),
+        (
+            "l3_firewall:L3Firewall:get_outbound_rules",
+            "among the rules of ``L7Firewall.get_rules``",
+        ),
+        (
+            "l7_firewall:L7Firewall:get_rules",
+            "among the rules of ``L3Firewall.get_outbound_rules``",
+        ),
+    ],
+)
+def test_p3_the_address_and_the_application_rules_can_share_one_list(
+    path: str, sentence: str
+) -> None:
+    assert sentence in _doc(_member(path))
+
+
+def test_p4_a_rule_with_a_condition_is_another_rule() -> None:
+    models = importlib.import_module("testprotocols.models.sdwan_appliance")
+    held = models.PortForwardRule(
+        name="r",
+        protocol=models.RuleProtocol.TCP,
+        public_port="80",
+        lan_ip="192.0.2.10",
+        local_port="80",
+        unreported_matches=("a",),
+    )
+    assert held != dataclasses.replace(held, unreported_matches=())
 
 
 def test_p1_a_state_written_with_nothing_held() -> None:
@@ -400,6 +447,9 @@ def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> No
         "switch_qos:SwitchQos:get_rules",
         "packet_filter:PacketFilter:list_rules",
         "packet_filter:PacketFilter:get_rule",
+        "nat_rules:NatRules:get_one_to_one_rules",
+        "nat_rules:NatRules:get_one_to_many_rules",
+        "nat_rules:NatRules:get_port_forwarding_rules",
         "nat_rules:NatRules:get_outbound_rules",
         "access_lists:AccessLists:get_acl",
     ],

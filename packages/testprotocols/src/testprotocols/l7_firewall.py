@@ -38,6 +38,12 @@ class L7Firewall(Protocol):
         *match_type* / *value*; a match kind the product cannot classify on is refused per
         value, before any change.
 
+        On a family whose outbound address rules and application rules are one device list in which
+        the first match decides, this member and ``L3Firewall.set_outbound_rules`` share it. Each
+        reports and writes its own rules and leaves the other's as held, and between the two a rule
+        that blocks goes ahead of one that allows, whichever list is written first
+        (``docs/archetypes/README.md``, "Matched by key").
+
         On a family whose URL rules sit in the firewall rule list this member writes
         (``ContentFiltering.set_url_patterns``), a rule carrying the URL members' mark (the name
         mark the driver writes, which its docstring states) is neither reported nor written, and the
@@ -65,6 +71,10 @@ class L7Firewall(Protocol):
 
         Every rule is reported; a match condition the record has no field for is named in the rule's
         ``unreported_matches`` (``L7Rule``).
+
+        On a family whose outbound address rules and application rules are one device list in which
+        the first match decides, this read reports its own rules in their order; no read shows their
+        place among the rules of ``L3Firewall.get_outbound_rules`` (``GAPS.md``, 2026-12-26).
 
         On a family whose URL rules sit in the firewall rule list this member reads
         (``ContentFiltering.get_url_patterns``), a rule carrying the URL members' mark (the name
