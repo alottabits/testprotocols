@@ -23,6 +23,8 @@ class NetworkProbe(Protocol):
         route, filtered, timed out). The probe is read-only — no data is
         sent on the connection — so it is safe to call against arbitrary
         targets without side effects on the destination.
+
+        A host name the device cannot resolve raises, as ``icmp_can_reach`` states.
         """
         ...
 
@@ -43,6 +45,12 @@ class NetworkProbe(Protocol):
         within *timeout* seconds, ``False`` otherwise (no route, filtered,
         timed out). Read-only — echo requests have no side effect on the
         destination.
+
+        *host* is an address or a host name. A name the device cannot resolve is not an unreachable
+        host, since no echo was sent: the call raises the rejection error, naming *host*, and never
+        returns ``False``. A driver tells the two apart by what the device reports, never by the
+        absence of replies. A family whose output does not show the difference refuses a host name
+        per value and takes addresses only.
 
         *size* is the length of the IP packet in bytes, header included.
         A *size* too small to hold the IP and ICMP echo headers (below 28
@@ -85,5 +93,7 @@ class NetworkProbe(Protocol):
         from a UDP responder at the target within *timeout* seconds — callers
         that need a definitive verdict must ensure a responder is present. A
         missing reply (no responder, no route, or filtered) is ``False``.
+
+        A host name the device cannot resolve raises, as ``icmp_can_reach`` states.
         """
         ...

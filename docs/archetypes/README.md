@@ -508,7 +508,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   the family has no such object. The refusal names the ground and the way out.
   What happens outside the named object is not a ground: it is the device's
   reaction ("No side effects", 1) or another object's state ("Own state").
-  "Shared-object scope" names the only two exceptions. Nor is it a ground that
+  "Shared-object scope" names the only three exceptions. Nor is it a ground that
   another function can do the same. A documented form whose effect is not
   documented is sent, and the open question is listed with the driver as a
   check still to make. *Why:* each refusal takes a lever away from a test, and
@@ -539,7 +539,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   digest (`ImageSource.checksum_sha256`) is one even on a family that
   verifies no digest. A family without the member refuses the member whole.
 - **Shared-object scope.** A setting several objects share is written, never
-  refused for its reach, and never graded unsupported for it; two exceptions
+  refused for its reach, and never graded unsupported for it; three exceptions
   stay refused (below). Three steps. (1) Where the device can change the named
   object alone, the driver does that. (2) Where the device holds the setting
   in one place for several objects (a list several interfaces use, a profile
@@ -566,7 +566,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   place. A refusal would not give the setting one writer: both functions still
   exist and both read it.
 
-  *Two exceptions stay refused.* First, a slot that holds one object at a time
+  *Three exceptions stay refused.* First, a slot that holds one object at a time
   and that two functions need, such as one filter slot for an access list and
   a QoS classifier: writing one object displaces the other, and the other
   function's read loses its object instead of reporting a new value. The write
@@ -576,7 +576,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
-  connection.
+  connection. Third, a filter rule that several bindings share
+  (`SwitchAclRule.beyond_binding`), on a family that holds the rules of all
+  interfaces in one table: `AccessLists.set_acl` for one binding keeps it as
+  held, and a request that changes, moves or leaves out such a rule is refused.
+  *Why:* the caller named one binding, and the read shows the rule, so the
+  caller can send it back.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -607,15 +612,20 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   *Match conditions.* A rule that also matches on something the record has no
   field for (an application, a DSCP value), or that only applies in a time
   range, is reported, and its *unreported_matches* names the condition in the
-  device's own words; the empty tuple means that the reported fields are the
-  whole match. On a write, a rule equal to a held one keeps that rule and its
-  conditions. A rule that names a condition no held rule carries is refused
-  per value, since the record cannot say what the condition is. A rule given
-  without the held rule's conditions is another rule: it is written as asked,
-  without them. *Why:* without the field, a rule that blocks one application
-  reads as a rule that blocks everything between two networks. A setting that
-  is not a match condition and has no field is named in the driver's docstring
-  only.
+  device's own words, with its value (`dscp=46`, not `dscp`), the words sorted;
+  the empty tuple means that the reported fields are the whole match. A
+  protocol that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with
+  the protocol among the words. When a later release gives a condition a field
+  of its own, its word also stays in the tuple for the deprecation period, 6
+  months. During that period a writer may give the field, the word, or both;
+  where they disagree, the call is a `ValueError`. On a write, a rule equal to
+  a held one keeps that rule and its conditions. A rule that names a condition
+  no held rule carries is refused per value, since the record cannot say what
+  the condition is. A rule given without the held rule's conditions is another
+  rule: it is written as asked, without them. *Why:* without the field, a rule
+  that blocks one application reads as a rule that blocks everything between
+  two networks. A setting that is not a match condition and has no field is
+  named in the driver's docstring only.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An

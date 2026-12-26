@@ -2044,7 +2044,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 ## 2026-12-04 — cross-family meaning: known divergences left for after 0.14.0 [priority: medium]
 
 **Signal:** the review before the 0.14.0 release compared the reference drivers member by member. On three capabilities the same call does not mean the same thing on every reference family: the docstring does not decide the meaning, or not every reference driver follows it.
-- `TrafficShaping`: `set_uplink_bandwidth` is an enforced limit on some families and a declared link capacity on others; a `ShapingRule` limit applies per client on some and to the class as a whole on others.
+- `TrafficShaping`: `set_uplink_bandwidth` is an enforced limit on some families and a declared link capacity on others.
 - `RoutingRead.get_routing_table`: some families return every routing instance, each entry tagged, as `RouteEntry` says, and some the default instance only.
 - The health reads: `CpuLoad.percent` is averaged over a different window per family (*Update 2026-12-05*: settled by tags, not one window: `read_cpu_load(scope)` takes the scope the caller asks for, and `CpuLoad.percent_scope` / `percent_window_s` say what the figure covers, and the kernel's load average is its own read, the white-box `DeviceHealthWhiteBox.read_load_average` (2026-12-06); maintainer decision 2026-12-05); `MemoryUtilization.used_bytes` includes the page cache on some families and not on others; a `PortStatusEntry` counter of `0` stands for "not published" on some (already announced as `None`, `DEPRECATIONS.md`).
 **Trigger to act:** a cross-family test of the member.
@@ -2054,7 +2054,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A family that cannot give the chosen meaning refuses per value or states the loss.
 **Cross-references:** `traffic_shaping.py`, `routing_read.py`, `models/wan_edge.py` (`RouteEntry.vrf`), `device_health.py`, `models/device_management.py` (`CpuLoad`, `MemoryUtilization`), `models/switch.py` (`PortStatusEntry`); `docs/proposals/2026-12-02-harmonisation.md`, Design delta (2026-12-04) (f).
 **Update 2026-12-07** (`docs/proposals/2026-12-05-unambiguous-members.md`):
-- `set_uplink_bandwidth` is settled by P1: the limit pair holds enforced limits only, and a declared capacity has a pair of its own (`set_uplink_declared_capacity`, `get_uplink_declared_capacities`; `SPLITS.md` 2026-12-07). The `ShapingRule` limit stays recorded here.
+- `set_uplink_bandwidth` is settled by P1: the limit pair holds enforced limits only, and a declared capacity has a pair of its own (`set_uplink_declared_capacity`, `get_uplink_declared_capacities`; `SPLITS.md` 2026-12-07). The `ShapingRule` limit is settled by `ShapingRule.limit_scope` (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P9, 2026-12-26).
 - The "Shared-object scope" rule (`docs/archetypes/README.md`) is to be reviewed against question 12 across every member it touches, a review the maintainer schedules separately; P5 follows the rule as it stands ("Out of scope").
 
 ---
@@ -2533,7 +2533,7 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 
 ## 2026-12-26 — an order across two rule lists that share one device list [priority: medium]
 
-**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement), accepted by the maintainer on 2026-12-26. On 2 reviewed families the outbound firewall rules, the application rules and, on 1 of them, the URL patterns are rules of one device list in which the first match decides. The contract writes them through `L3Firewall.set_outbound_rules`, `L7Firewall.set_rules` and `ContentFiltering.set_url_patterns`. Each call states the order inside its own list and none states an order across them, so the driver puts a block of either list ahead of an allow of the other ("Matched by key", `docs/archetypes/README.md`), and no read shows the place of a rule of one list among those of another. A test that wants, say, an address rule that allows ahead of an application rule that blocks the same traffic cannot ask for it. The same holds for a rule of each list that blocks the same traffic, one with `DENY` and one with `REJECT` (or a `BLOCK` URL pattern beside a rule that rejects): the traffic is blocked, and no call says whether the sender gets an answer. Overlapping entries inside one list can be tested in any order: that order is never changed.
+**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement), accepted by the maintainer on 2026-12-26. On 2 reviewed families the outbound firewall rules, the application rules and, on 1 of them, the URL patterns are rules of one device list in which the first match decides. The contract writes them through `L3Firewall.set_outbound_rules`, `L7Firewall.set_rules` and `ContentFiltering.set_url_patterns`. Each call states the order inside its own list and none states an order across them, so the driver puts a block of either list ahead of an allow of the other ("Matched by key", `docs/archetypes/README.md`), and no read shows the place of a rule of one list among those of another. A test that wants, say, an address rule that allows ahead of an application rule that blocks the same traffic cannot ask for it. The same holds for a rule of each list that blocks the same traffic, one with `DENY` and one with `REJECT` (or a `BLOCK` URL pattern beside a rule that rejects): the traffic is blocked, and no call says whether the sender gets an answer. Overlapping entries inside one list can be tested in any order: that order is never changed. *Update 2026-12-26* (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P1): the same holds on the 2 router families with one rule table, for the rules of an interface (`AccessLists.set_acl`) beside the rules between two zones (`FirewallZones.set_forwarding`).
 **Trigger to act:** a test that needs a chosen order across two of these lists.
 **Out of scope right now because:** no such test exists yet, and only a change of the contract can give a caller this order.
 **Design notes (when picked up):**
@@ -2546,16 +2546,15 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 ## 2026-12-26 — rules without the driver's mark that no function reports [priority: high]
 
 **Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P4 item 5. In some device lists a driver recognises the rules of a function by a mark it writes or by the name of the container it writes them into, because the rule's content does not show which function it belongs to. A rule another hand wrote there is reported by no function, and the driver's docstring says so. These lists are the one exception to "every rule is visible in exactly one place" (`docs/archetypes/README.md`, "Read and write reach"):
-- `NatRules.get_outbound_rules`: on 9 of the 13 reviewed families of the two archetypes that compose it. `docs/proposals/2026-12-25-filter-and-nat-rules.md` (PR #139), P5, ends it.
-- `AccessLists.get_acl`, on 2 router families that keep the rules of all bindings in one table: the same proposal, P1.
-- `SiteToSiteVpn.get_vpn_exclusions`, a policy entry that lets traffic past a tunnel, on 5 router families and 1 appliance family: a bypass of another tunnel, or another policy, reads alike. The same proposal covers the record (P4), not this case.
+- `SiteToSiteVpn.get_vpn_exclusions`, a policy entry that lets traffic past a tunnel, on 5 router families and 1 appliance family: a bypass of another tunnel, or another policy, reads alike. `docs/proposals/2026-12-25-filter-and-nat-rules.md` covers the record (P4), not this case.
 - `NatRules.get_port_forwarding_rules`, on 1 router family: a rule that sends traffic to the router itself, naming no inside host. No proposal covers it.
 - `TrafficShaping.get_shaping_rules`, on 1 router family: a packet mark and its queue, where one queue can serve several rules. No proposal covers it.
 - `FirewallZones.list_zones` and `list_forwarding`, on 1 router family: an interface list or a zone pair the driver did not write, which need not be a zone. No proposal covers it.
 - `L3Firewall`, `L7Firewall`, `TrafficShaping`, `SdwanPolicyManager` and the exclusions, on 1 appliance family: a rule in a policy container of another name, since nothing in the container tells its direction or function. No proposal covers it.
-**Trigger to act:** PR #139 for the first two; for the rest, the next change to the member named, or a test that needs to see another hand's rule there. The maintainer accepted these lists on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes; what misses that release ships as released behaviour, and this entry tracks the follow-up.
+**Update 2026-12-26:** the same proposal ends two lists this entry named: the outbound NAT rules (P5) and the access lists of the 2 router families with one rule table (P1). Both reads now report every rule, whoever made it. On the 1 router family named for `FirewallZones`, a rule between two interfaces that `AccessLists.get_acl` leaves to `list_forwarding` is reported by neither while the driver did not write it.
+**Trigger to act:** the next change to the member named, or a test that needs to see another hand's rule there. The maintainer accepted these lists on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes; what misses that release ships as released behaviour, and this entry tracks the follow-up.
 **Out of scope right now because:** reporting them changes the record or its key, which a proposal has to carry.
-**Cross-references:** `nat_rules.py`, `access_lists.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Read and write reach").
+**Cross-references:** `nat_rules.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Read and write reach").
 
 ---
 
@@ -2589,3 +2588,32 @@ The three inbound lists of `NatRules` share one list on the same family. There a
 **Trigger to act:** a test that needs steering and application shaping, or an exclusion, together on such a family; for the inbound lists, the result of the device check.
 **Out of scope right now because:** only an order stated in the contract can give a caller these states, and no test needs one yet.
 **Cross-references:** `sdwan_policy_manager.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `nat_rules.py`; the entry "an order across two rule lists that share one device list" of 2026-12-26.
+
+---
+
+## 2026-12-26 — a 1:1 NAT rule that allows a protocol outside `RuleProtocol` [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-filter-and-nat-rules.md`, P3. A rule record names a protocol that `RuleProtocol` has no member for (GRE, ESP, OSPF, a protocol number) in `unreported_matches`. `NatInboundAllow` has no such field, and a 1:1 rule can hold several allowances, so there is no single rule to put the word on. `NatRules.get_one_to_one_rules` raises over the rule, and the whole list cannot be read while it is held.
+**Trigger to act:** a device or a test that holds such an allowance.
+**Out of scope right now because:** the proposal records the case and does not decide it; the empty list still removes such a rule.
+**Design notes (when picked up):** `unreported_matches` on `NatInboundAllow`, or a protocol number beside `RuleProtocol`, decided for every rule record at once.
+**Cross-references:** `models/sdwan_appliance.py` (`NatInboundAllow`, `OneToOneNatRule`), `nat_rules.py`.
+
+---
+
+## 2026-12-26 — a port mapping of a protocol outside `PortMappingProtocol` [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-filter-and-nat-rules.md`, P3. `PortMappingProtocol` has TCP, UDP and both, and no `ANY`, so a mapping of another protocol has no true value for `PortMapping.protocol`. The read raises over it, and the whole list cannot be read while it is held.
+**Trigger to act:** a gateway that holds such a mapping, or a test that needs one.
+**Out of scope right now because:** a new member of a released enum changes what every reader of the record has to handle, and no test needs it yet.
+**Cross-references:** `models/firewall.py` (`PortMapping`, `PortMappingProtocol`), `firewall.py`.
+
+---
+
+## 2026-12-26 — a shaping rule with a limit of each scope [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-filter-and-nat-rules.md`, P9. `ShapingRule` holds one limit and one `limit_scope`. On 1 of the 13 reviewed shaping families a rule can hold two: one that all matched traffic shares and one for each client. `TrafficShaping.get_shaping_rules` raises over such a rule, and the whole list cannot be read while it is held.
+**Trigger to act:** a test that needs both limits on one rule, or a device found holding them.
+**Out of scope right now because:** no test needs both yet.
+**Design notes (when picked up):** a second limit field, or a list of limits with a scope each; the first keeps the released field.
+**Cross-references:** `models/sdwan_appliance.py` (`ShapingRule`, `LimitScope`), `traffic_shaping.py`.

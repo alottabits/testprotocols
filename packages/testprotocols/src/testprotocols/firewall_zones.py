@@ -55,6 +55,9 @@ class FirewallZones(Protocol):
         duplicate *name*. A family whose zones cannot hold a default-action value refuses it per
         value, before any change.
 
+        ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that
+        cannot accept every protocol there refuses it per value.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found zones where the family commits atomically, otherwise the steps applied
         before the rejection.
@@ -186,6 +189,9 @@ class FirewallZones(Protocol):
         Only fields passed (non-None) are changed. Action values must be
         one of ``"accept"``, ``"drop"``, ``"reject"``.
 
+        ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that
+        cannot accept every protocol there refuses it per value.
+
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
 
@@ -219,6 +225,12 @@ class FirewallZones(Protocol):
 
         *action* is one of ``"accept"``, ``"drop"``, ``"reject"``.
 
+        ``ACCEPT`` lets the traffic from *src_zone* to *dst_zone* pass whatever its protocol, never
+        a selection of protocols. A family that cannot accept every protocol refuses ``ACCEPT`` per
+        value (``NotSupportedError``), naming the protocols it can accept, before anything is sent.
+        It promises the traffic from *src_zone* to *dst_zone* only. Replies are promised only where
+        the pair from *dst_zone* to *src_zone* accepts too.
+
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
         ``False`` per value. On a family that holds one switch for both directions of a pair,
@@ -251,6 +263,10 @@ class FirewallZones(Protocol):
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
         reports") counts for this member, a policy of a zone pair without the driver's mark is
         reported by no function, for now; the driver's docstring says so and names the mark.
+
+        ``ACCEPT`` is reported only for a pair that accepts every protocol. A pair that accepts some
+        and drops the rest is neither ``ACCEPT`` nor ``DROP``: the read raises the
+        no-acknowledgement error, naming the pair.
         """
         ...
 

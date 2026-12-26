@@ -137,10 +137,11 @@ class SiteToSiteVpn(Protocol):
         neither form refuses the subnet part.
 
         Reading the configuration back (``get_vpn_config``) reports the hubs the device holds
-        entries for, under any role. A write carrying hubs is accepted under ``VpnRole.SPOKE``,
-        and under ``VpnRole.HUB`` on a family whose hub-role form for an entry for another hub is
-        cited; otherwise it is refused per value (``NotSupportedError``, naming the role). An
-        empty hub list is accepted under every role.
+        entries for, under any role. A write carrying hubs is accepted under ``VpnRole.SPOKE``, and
+        under ``VpnRole.HUB`` on a family whose hub-role form for an entry for another hub is cited;
+        otherwise it is refused per value (``NotSupportedError``, naming the role). An empty hub
+        list is accepted under every role that then reads back; otherwise it is refused per value
+        (``NotSupportedError``), naming the role.
 
         On a family whose advertisement is a prefix list evaluated in order, a write of
         ``advertise=False`` is refused per value, naming the entry, where a later held entry
@@ -255,22 +256,36 @@ class SiteToSiteVpn(Protocol):
         from a routing protocol — covers the destination. Empty list when every flow is
         eligible for overlay routing, but for the case below.
 
+        The list is in evaluation order; the first match decides. A condition the match does not
+        state is reported in ``VpnExclusion.unreported_matches``. ``form="legacy"`` has no place for
+        it and raises the no-acknowledgement error, naming the exclusion.
+
+        The LAN interfaces a write binds an exclusion to are the device's form of it and no
+        condition. Only an exclusion that does not apply on all of them names, as words, the
+        interfaces it does apply on.
+
+        On a family that does not evaluate its exclusions in list order, two held exclusions with
+        different exits and overlapping matches each name the other in ``unreported_matches``, by
+        its match in the device's own words: the list cannot say which of them decides. This word is
+        not part of the key, so a request that gives the pair back is paired by the matches and the
+        other words.
+
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
         reports") counts for this member, a policy entry that lets traffic past a tunnel without the
         driver's mark is reported by no function, for now; the driver's docstring says so and names
         the mark.
 
-        ``form="current"`` returns one ``VpnExclusion`` per held exclusion, its match and its
-        exit as the device holds it: an uplink name, an ``UplinkClass`` with the device's own
-        labels (never resolved to uplink names, whatever the number of uplinks that carry
-        them today), or ``ExclusionExit.DEVICE_CHOICE``. An exclusion whose exit the driver
-        cannot state, or whose exit the record does not state (backup paths, failure paths, a
-        wildcard other than the family's documented whole-category form, a mix of a direct and
-        an overlay path), makes the current-form read raise, naming the exclusion and what its
-        exit holds (``docs/archetypes/README.md``, "Ambiguous object"). Two held exclusions of
-        one match are both reported. ``form="legacy"`` returns each exclusion's ``FlowMatch``,
-        its exit not stated; a caller that needs the exit opts into ``form="current"``, the
-        paired read of ``set_vpn_exclusions``.
+        ``form="current"`` returns one ``VpnExclusion`` per held exclusion, its match and its exit
+        as the device holds it: an uplink name, an ``UplinkClass`` with the device's own labels
+        (never resolved to uplink names, whatever the number of uplinks that carry them today), or
+        ``ExclusionExit.DEVICE_CHOICE``. An exclusion whose exit the driver cannot state, or whose
+        exit the record does not state (backup paths, failure paths, a wildcard other than the
+        family's documented whole-category form, a mix of a direct and an overlay path), makes the
+        current-form read raise, naming the exclusion and what its exit holds
+        (``docs/archetypes/README.md``, "Ambiguous object"). Two held exclusions of one key are both
+        reported. ``form="legacy"`` returns each exclusion's ``FlowMatch``, its exit not stated; a
+        caller that needs the exit opts into ``form="current"``, the paired read of
+        ``set_vpn_exclusions``.
 
         *form* is the opt-in selector of the placement ladder's retype, declared by two
         overloads: ``form: Literal["legacy"] = "legacy"`` returning ``list[FlowMatch]``, marked
@@ -294,15 +309,13 @@ class SiteToSiteVpn(Protocol):
         ...
 
     def set_vpn_exclusions(self, rules: Sequence[FlowMatch | VpnExclusion]) -> None:
-        """Replace the overlay-exclusion rule set with *rules*.
+        """Replace the ordered list of overlay exclusions with *rules*.
 
         The write replaces and removes the exclusions its read (``get_vpn_exclusions``) reports, a
         reported entry the list leaves out whole. A rule of another function of the same device list
-        is left as held. So is a vendor rule kind outside this contract (e.g. an application-based
-        exclusion), which the driver's docstring names as left out by design
-        (``docs/archetypes/README.md``, "Read and write reach"). Read-modify-write is the caller's
-        responsibility. Products that cannot express a constrained field (e.g. source-side matches)
-        raise rather than approximate.
+        is left as held. Read-modify-write is the caller's responsibility
+        (``docs/archetypes/README.md``, "Read and write reach"). Products that cannot express a
+        constrained field (e.g. source-side matches) raise rather than approximate.
 
         *The exit.* ``VpnExclusion.exit`` is required: an uplink name
         (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
@@ -326,38 +339,49 @@ class SiteToSiteVpn(Protocol):
         "Shared-object scope" (``docs/archetypes/README.md``) gives the unit, and the read
         reports the form the device holds.
 
-        *The key.* An exclusion is identified by its match, and its exit is not part of the key. Two
+        *The key.* An exclusion is identified by ``(match, unreported_matches)``, the words compared
+        as a set, and its exit is not part of the key. The word by which two overlapping exclusions
+        name each other (``get_vpn_exclusions``) is not part of the key either. The position is not
+        part of the key. A request that holds the same exclusions in another order is sent. Two
         matches are the same where they agree on ``protocol``, on ``src_cidr`` and ``dst_cidr``
         (each by value, whatever its spelling, as "Reads back" states; ``"any"`` and ``None`` being
         one value, "any address", during the fields' announced narrowing) and on the ports as
         ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them (the
         typed form when filled, else the text parsed, so ``"any"`` and ``()`` are one value)
         (``docs/archetypes/README.md``, "Matched by key"). Where the device holds two exclusions of
-        one match, the read reports both. A write whose list leaves that match out is sent and
-        removes both, the empty list included. A write whose list keeps it is refused per value
+        one key, the read reports both. A write whose list leaves that key out is sent and removes
+        both, the empty list included. A write whose list keeps it is refused per value
         (``NotSupportedError``), naming the entries, and nothing is sent, since the driver cannot
-        tell which of the two to keep; writing the list without that match first is the way out.
-        What a cut-off write of the same function left, two entries of one key or one object the
-        record cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by key").
-        A request holding two entries of one match is refused per value (``NotSupportedError``,
-        naming the match), whatever their exits. Where an exclusion is held whose exit cannot be
-        stated (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error,
-        naming it, and nothing is sent; the empty list is sent and removes it
+        tell which of the two to keep; writing the list without that key first is the way out. What
+        a cut-off write of the same function left, two entries of one key or one object the record
+        cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by key"). A
+        request holding two entries of one key is refused per value (``NotSupportedError``, naming
+        the match), whatever their exits. Where an exclusion is held whose exit cannot be stated
+        (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error, naming
+        it, and nothing is sent; the empty list is sent and removes it
         (``docs/archetypes/README.md``, "Which error").
 
-        *A released call during the period.* A ``FlowMatch`` entry states no exit. By "Reads
-        back" and "Read and write reach" (``docs/archetypes/README.md``), an entry whose match
-        the device already holds keeps that exclusion's exit, so
-        ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family. An entry
-        whose match the device does not hold is created as follows: a family that holds an
-        exit per exclusion creates it with the device's own selection where it can leave the
-        exit to it, the created exclusion then reading back as ``DEVICE_CHOICE`` in the current
-        form, and refuses it per value otherwise (``NotSupportedError``, naming the match and
-        asking for a ``VpnExclusion``); a family whose exclusions leave by the device's choice
-        creates it as released; a family whose exclusions must name an exit refuses it
-        (``NotSupportedError``, naming the match and asking for a ``VpnExclusion`` with a named
-        uplink), nothing sent: on that family a released call that adds an exclusion fails,
-        during the period and after it.
+        A family that binds its exclusions to interfaces binds each new one to every LAN interface
+        of the overlay: those whose network the overlay advertises (``get_vpn_config``). An
+        exclusion written with the empty tuple therefore reads back with the empty tuple.
+
+        A family that does not evaluate its exclusions in list order refuses per value a request in
+        which two exclusions with different exits overlap in their match, naming both, unless both
+        are held and given back as read. Where no such pair exists, the order decides no packet.
+
+        *A released call during the period.* A ``FlowMatch`` entry states no exit and no conditions.
+        It is the exclusion with that match and the empty tuple. By "Reads back" and "Read and write
+        reach" (``docs/archetypes/README.md``), an entry whose key the device already holds keeps
+        that exclusion's exit, so ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on
+        every family where that read answers. An entry whose key the device does not hold is created
+        as follows: a family that holds an exit per exclusion creates it with the device's own
+        selection where it can leave the exit to it, the created exclusion then reading back as
+        ``DEVICE_CHOICE`` in the current form, and refuses it per value otherwise
+        (``NotSupportedError``, naming the match and asking for a ``VpnExclusion``); a family whose
+        exclusions leave by the device's choice creates it as released; a family whose exclusions
+        must name an exit refuses it (``NotSupportedError``, naming the match and asking for a
+        ``VpnExclusion`` with a named uplink), nothing sent: on that family a released call that
+        adds an exclusion fails, during the period and after it.
 
         *One device list.* On a family whose exclusion is a rule of the policy list
         ``SdwanPolicyManager.set_uplink_selection`` writes, the two members write one device list
@@ -371,9 +395,8 @@ class SiteToSiteVpn(Protocol):
         rules cannot carry the mark, the member refuses (``NotSupportedError``, naming the rule).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
-        is then the as-found overlay-exclusion rule set where the family commits atomically,
-        otherwise the steps applied before the rejection, the vendor rule kinds outside this
-        contract included.
+        is then the as-found list of overlay exclusions where the family commits atomically,
+        otherwise the steps applied before the rejection.
 
         Deprecated: ``FlowMatch`` entries in *rules*; pass ``VpnExclusion`` entries. At removal
         *rules* narrows to ``Sequence[VpnExclusion]``. Removal not before the first release 6

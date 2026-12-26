@@ -419,13 +419,24 @@ class SwitchAclRule:
     have no switch refuses ``False`` per value. The state is not part of the rule's key, nor of
     its place in the order. It is not whether the rule takes effect.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
+
+    ``beyond_binding`` says how far the rule reaches. ``True`` means that the device holds the rule
+    once, in a table that all interfaces share, and that it filters other bindings too;
+    ``AccessLists.set_acl`` keeps such a rule and never changes it. ``False`` means that the rule
+    belongs to the binding it was read through, or to a list bound to it as a whole. A family that
+    binds lists reads ``False`` for every rule and refuses ``True`` per value. Which bindings share
+    a bound list is read with ``get_bound_list``. The field says nothing about who made the rule.
     """
 
     action: RuleAction
@@ -442,6 +453,7 @@ class SwitchAclRule:
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
+    beyond_binding: bool = field(default=False, kw_only=True)  # the rule filters other bindings too
 
 
 @dataclass
@@ -530,15 +542,16 @@ class QosRule:
     ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
     per value (``docs/archetypes/README.md``, "Per-value refusal").
 
-    Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads it; where that
-    reads ``None`` (every frame, or a selection a classifier cannot express), the ``match`` text is
-    a key part as well (``None`` read as ``""``), so an every-frame rule and an inexpressible
-    selection are two keys. Where a field has a text and a typed form, the key compares the value
-    the ``testoperations.pairs`` reader gives, never the raw fields (``docs/proposals/README.md``,
-    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Its position is its
-    place in the evaluation order and not part of its key, so a write pairs requested entries with
-    held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
-    and two rules may share it.
+    Its key is its selection and *unreported_matches*, the words compared as a set. The selection is
+    what ``testoperations.pairs.qos_rule_classifier`` reads; where that reads ``None`` (every frame,
+    or a selection a classifier cannot express), the ``match`` text is a key part as well (``None``
+    read as ``""``), so an every-frame rule and an inexpressible selection are two keys. Where a
+    field has a text and a typed form, the key compares the value the ``testoperations.pairs``
+    reader gives, never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
+    order and not part of its key, so a write pairs requested entries with held ones by the key
+    ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
+    it.
 
     ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
     rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
@@ -550,13 +563,17 @@ class QosRule:
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str

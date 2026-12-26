@@ -57,13 +57,67 @@ class AccessLists(Protocol):
 
         The first matching rule decides and traffic no rule matches is denied: a non-empty *rules*
         is closed in each address family the binding filters by the driver's own deny-all closing
-        element. An empty *rules* removes the filter: whatever list *binding* holds is unbound,
-        whoever bound it, and the objects that carry the driver's name mark (a name the driver gives
-        every object it creates, stated by the driver) are deleted, whoever created them; an object
-        without the mark stays, whoever created it (``docs/archetypes/README.md``, "Read and write
-        reach"). A list without the mark is thus unbound and kept, and ``set_bound_list`` with the
-        name ``get_bound_list`` gave before is the way back. The empty *rules* are refused only
-        where the driver cannot unbind the list, or where the result would not read back empty.
+        element. The closing element denies IPv6 neighbour discovery as well. A caller whose list
+        filters IPv6 and needs neighbours lists a rule that allows it (``RuleProtocol.ICMP6``). A
+        driver adds no such rule of its own.
+
+        An empty *rules* removes the filter: whatever list *binding* holds is unbound, whoever bound
+        it, and the objects that carry the driver's name mark (a name the driver gives every object
+        it creates, stated by the driver) are deleted, whoever created them; an object without the
+        mark stays, whoever created it (``docs/archetypes/README.md``, "Read and write reach"). On a
+        family with one rule table the mark plays no part. A list without the mark is thus unbound
+        and kept, and ``set_bound_list`` with the name ``get_bound_list`` gave before is the way
+        back. The empty *rules* are refused only where the driver cannot unbind the list, or where
+        the result would not read back empty.
+
+        Where the device holds one list per address family, a rule belongs to the family that its
+        addresses or its protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order
+        between an IPv4 rule and an IPv6 rule decides no packet, so any is accepted. A rule that
+        names neither family is written into both lists, at its place among the rules of each.
+
+        ``get_acl`` reports a rule that both lists hold once, where these shared rules stand in the
+        same order in both. Between two of them it returns the IPv4 rules first. Any other held rule
+        that names neither family, by its addresses or its protocol, is reported for its own list,
+        with ``0.0.0.0/0`` or ``::/0`` as source.
+
+        On every device, a protocol of one family with an address of the other is a caller error
+        (``ValueError``), and ``0.0.0.0/0`` and ``::/0`` only name the address family. Where the
+        protocol or the other address names it already, that side reads as any address (``"any"``
+        during the deprecation period). Where nothing else names it, one such prefix is reported, as
+        source: a rule written with it on both sides, or as destination only, reads back with it as
+        source and any address as destination. The spellings are one rule.
+
+        On a family that holds the rules of all interfaces in one table, the list of an
+        ``InterfaceBinding`` is the rules that name its interface and no other, whoever made them,
+        and the rules that also filter other bindings (``SwitchAclRule.beyond_binding``). This
+        member replaces and removes the first kind. It never changes, moves or removes the second
+        kind: *rules* holds each of them, equal to the held rule, its state included, and in the
+        held order. A request that leaves one out, changes one or reorders them is refused per value
+        (``NotSupportedError``), naming the rule, and nothing is sent (a stated exception to
+        "Shared-object scope", ``docs/archetypes/README.md``). A requested rule with
+        ``beyond_binding=True`` that equals no held one is refused per value: this member never
+        creates one. The other rules are written at the place the request gives them among these.
+
+        An empty *rules* is refused in the same way while such a rule is held, since the read would
+        not be empty. To remove the binding's own filter, write the ``beyond_binding`` rules alone:
+        every other rule of the binding is removed, and no closing element is written. An empty
+        *rules* removes a held rule of the binding's own that the read raises over; one that reaches
+        other bindings is never removed.
+
+        The closing element denies the traffic of this binding only. It stands behind the last rule
+        of the request.
+
+        A rule that names an interface on each side is not part of the list (``FirewallZones``) and
+        stays as held. Traffic passes only if each list lets it through, so a rule of either that
+        blocks goes ahead of a rule of the other that allows (``docs/archetypes/README.md``,
+        "Matched by key"): the binding's own rules stand ahead of every such rule that lets the
+        binding's traffic through, and its allow rules stand behind every such rule that blocks it.
+        An order that cannot give this is refused per value, naming the rule. The closing element
+        stands ahead of every such rule that lets the binding's traffic through. Where one of those
+        stands ahead of a ``beyond_binding`` rule, it would decide before the rules the request
+        places behind that one. The closing element then stands ahead of it, provided that every
+        rule of the request from there on has ``RuleAction.DENY``: the same traffic is dropped.
+        Otherwise the write is refused per value, naming the rule that stands in the way.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
         under a free name, and the shared list stays as held. Where the family cannot, it writes
@@ -98,19 +152,21 @@ class AccessLists(Protocol):
     def get_acl(self, binding: AclBinding, direction: AclDirection) -> list[SwitchAclRule]:
         """Return the ordered ACL for *binding* / *direction*.
 
-        Every rule the list holds but those named below is returned in its place in the order, with
-        its own state (``SwitchAclRule.enabled``); a rule that is off is returned, never left out.
-        The driver's closing element is not returned while it is on, unless the lists the binding
-        holds have no other rule: it is then returned as the deny-all rule it is, since the binding
-        denies traffic and an empty read would say that it holds no filter. Held off, it is returned
-        in its place as the deny-all rule it is, with ``enabled=False``. When the binding holds
-        rules but lets unmatched traffic through anywhere — an address family left unbound, a
-        missing or empty list, a list that no deny-all rule that is on closes where the device does
-        not discard what reaches the end of a list, or a device default that passes unmatched
-        traffic — the rules are followed by an allow rule for each part left open: for an address
-        family left open, a rule for that family alone (``0.0.0.0/0`` or ``::/0``); for a management
-        service left open, a rule for its protocol and port; an allow-any rule only where everything
-        is open. A single allow-any rule would be false for a closed part, and writing it back would
+        Every rule the list holds is returned in its place in the order, with its own state
+        (``SwitchAclRule.enabled``); a rule that is off is returned, never left out. The driver's
+        closing element is not returned while it is on, unless the lists the binding holds have no
+        other rule: it is then returned as the deny-all rule it is, since the binding denies traffic
+        and an empty read would say that it holds no filter. Held off, it is returned in its place
+        as the deny-all rule it is, with ``enabled=False``. When the binding holds rules but lets
+        unmatched traffic through anywhere — an address family left unbound, a missing or empty
+        list, a list that no deny-all rule that is on closes where the device does not discard what
+        reaches the end of a list, or a device default that passes unmatched traffic — the rules are
+        followed by an allow rule for each part left open: for an address family left open, a rule
+        for that family alone (``0.0.0.0/0`` or ``::/0``); for a management service left open, a
+        rule for its protocol and port; for IPv6 neighbour discovery that the device lets through at
+        the end of a list without a deny-all rule, a rule for ``RuleProtocol.ICMP6`` whose
+        ``unreported_matches`` name the ICMPv6 types; an allow-any rule only where everything is
+        open. A single allow-any rule would be false for a closed part, and writing it back would
         open that part. So a read after a write that left a part open does not match the rules
         written. Only the rules that are on count for this: a rule that is off neither opens nor
         closes the binding, and no allow rule is appended because of it. A rule tied to a time
@@ -118,9 +174,24 @@ class AccessLists(Protocol):
         condition named in ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``,
         "Read and write reach"). A binding with no filter reads back empty.
 
-        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a rule without the driver's mark is reported by no
-        function, for now; the driver's docstring says so and names the mark.
+        On a family that holds the rules of all interfaces in one table, the read reports every rule
+        that names the binding's interface and no other, whoever made it, and every rule that names
+        no interface, or names this one together with others, with ``beyond_binding=True``. A rule
+        that names an interface on each side is not reported: it decides the traffic between those
+        two, and ``FirewallZones`` reads it, within what ``list_forwarding`` states. A list that
+        holds ``beyond_binding`` rules only means that the binding has no filter of its own; no
+        allow rule is appended to it.
+
+        Where the binding has rules of its own and no closing element, and rules between two
+        interfaces can decide the traffic none of them matches, the allow rule that is appended
+        names those rules in ``unreported_matches``. Written back unchanged, it leaves the open end
+        as held.
+
+        On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
+        rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is
+        a word in ``unreported_matches``, since there it narrows the rule. A held rule whose action
+        or addresses the record cannot state makes the read raise the no-acknowledgement error, and
+        so does a non-empty write.
         """
         ...
 

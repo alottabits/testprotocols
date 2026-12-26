@@ -1196,7 +1196,7 @@ def test_p9_sentences() -> None:
         " accepted under ``VpnRole.SPOKE``, and under ``VpnRole.HUB`` on a family whose hub-role"
         " form for an entry for another hub is cited; otherwise it is refused per value"
         " (``NotSupportedError``, naming the role). An empty hub list is accepted under every"
-        " role." in write
+        " role that then reads back; otherwise it is refused per value" in write
     )
     assert "reports no hubs for any role but" not in write
     assert "whatever hubs were written" not in write
@@ -1234,7 +1234,7 @@ def test_p12_sentences() -> None:
 
 
 def test_p9_p12_signatures_unchanged() -> None:
-    from testprotocols.models.sdwan_appliance import ShapingRule, SiteToSiteVpnConfig
+    from testprotocols.models.sdwan_appliance import LimitScope, ShapingRule, SiteToSiteVpnConfig
     from testprotocols.site_to_site_vpn import SiteToSiteVpn
     from testprotocols.traffic_shaping import TrafficShaping
 
@@ -1266,6 +1266,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
         ("enabled", "bool", True),  # own state per object, P13
+        ("limit_scope", "LimitScope", LimitScope.CLASS),  # filter and NAT rules, P9
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 

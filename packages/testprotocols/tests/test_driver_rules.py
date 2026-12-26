@@ -64,7 +64,7 @@ def test_p1_refusal_grounds() -> None:
     for word in ("*exact*", "*round trip*", "*way back*"):
         assert word in grounds
     assert "The refusal names the ground and the way out." in grounds
-    assert '"Shared-object scope" names the only two exceptions.' in grounds
+    assert '"Shared-object scope" names the only three exceptions.' in grounds
     assert (
         "*A removal* is judged differently, because the caller asked for the object to be gone."
         in grounds
@@ -377,10 +377,11 @@ def test_p3_server_lists() -> None:
 
 def test_p3_exclusions() -> None:
     doc = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
-    assert "A write whose list leaves that match out is sent and removes both" in doc
+    assert "A write whose list leaves that key out is sent and removes both" in doc
     assert "or one object the record cannot state, is completed instead" in doc
     assert "A rule of another function of the same device list is left as held." in doc
-    assert "names as left out by design" in doc
+    # Filter and NAT rules, P4: the read reports every exclusion, so no rule kind is left out.
+    assert "left out by design" not in doc
     assert "is left alone" not in doc
 
 
@@ -403,26 +404,34 @@ _RULE_RECORDS = {
         "PortForwardRule",
         "OneToOneNatRule",
         "OneToManyNatRule",
+        "VpnExclusion",  # filter and NAT rules, P4
     ),
-    "models.firewall": ("FirewallRule", "NatRule"),
+    "models.firewall": ("FirewallRule", "NatRule", "PortMapping"),  # PortMapping: the same, P3
     "models.switch": ("SwitchAclRule", "QosRule"),
     "models.router": ("OutboundNatRule",),
 }
 
 
-def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> None:
+def test_p4_the_field_is_last_on_the_rule_records_and_on_no_other() -> None:
     named = {name for names in _RULE_RECORDS.values() for name in names}
-    assert len(named) == 12
+    assert len(named) == 14
     for module, names in _RULE_RECORDS.items():
         for name in names:
             record = getattr(importlib.import_module(f"testprotocols.{module}"), name)
-            field = dataclasses.fields(record)[-1]
+            # ``beyond_binding`` (filter and NAT rules, P1) stands behind it on one record.
+            field = dataclasses.fields(record)[-2 if name == "SwitchAclRule" else -1]
             assert field.name == "unreported_matches", name
             assert (str(field.type), field.default, field.kw_only) == ("tuple[str, ...]", (), True)
             doc = _doc(record)
             for sentence in (
-                "``unreported_matches`` names, in the device's own words, each further condition",
-                "``()`` means that the reported fields are the whole match.",
+                "names each match condition that no field of the record states, in the device's own"
+                " words, with its value",
+                "The empty tuple means that the reported fields are the whole match.",
+            ):
+                assert sentence in doc, (name, sentence)
+            if name == "PortMapping":  # no list write; ``add_port_mapping`` refuses the words
+                continue
+            for sentence in (
                 "a rule equal to a held one keeps that rule and its conditions",
                 "a rule that names a condition no held rule carries is refused per value",
                 "is another rule, written as asked, without them",
@@ -433,7 +442,7 @@ def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> No
         path.read_text(encoding="utf-8").count("\n    unreported_matches: ")
         for path in source.rglob("*.py")
     )
-    assert declared == 12
+    assert declared == 14
 
 
 @pytest.mark.parametrize(
@@ -473,10 +482,8 @@ def test_p4_the_other_reads() -> None:
     for name in ("UrlMatch", "WebAction"):
         assert "makes the read raise, naming the pattern" in _doc(_record(name)), name
     outbound = _doc(_member("nat_rules:NatRules:set_outbound_rules"))
-    assert (
-        "or, until the proposal on filter and NAT rules decides how those are reported, says that"
-        " none does"
-    ) in outbound
+    # Filter and NAT rules, P5: every rule is reported, whoever made it.
+    assert "every outbound source-NAT rule the device holds, whoever made it" in outbound
 
 
 # --- P5: no refusal over another function ---
@@ -683,7 +690,6 @@ def test_p7_the_exceptions_to_which_error() -> None:
     "member",
     [
         "nat_rules:NatRules:get_port_forwarding_rules",
-        "access_lists:AccessLists:get_acl",
         "site_to_site_vpn:SiteToSiteVpn:get_vpn_exclusions",
         "traffic_shaping:TrafficShaping:get_shaping_rules",
         "firewall_zones:FirewallZones:list_zones",
