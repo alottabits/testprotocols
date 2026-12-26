@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `routing-processes` — maintainer-originated: a test says which OSPF or BGP process it reads or writes, and sees which ones the device holds, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -192,8 +192,8 @@ the one `docs/archetypes/README.md` names.
   > only the part selected is removed. A configuration for a key two held processes answer to raises the
   > no-acknowledgement error, naming both, and nothing is sent.
   >
-  > An OSPFv3 instance or block for another address family than IPv6 unicast is not written, created or
-  > removed. A write or a removal that the family could only send by removing one is refused per value
+  > An OSPFv3 instance or block for another address family than IPv6 unicast, or for an unstated one, is not
+  > written, created or removed. A write or a removal that the family could only send by removing one is refused per value
   > (``NotSupportedError``), naming it, and nothing is sent. Where one OSPFv3 process serves several address
   > families, a setting it holds once for all of them (the router ID or the switch, where the family holds it
   > there) is shared: a write for ``V3`` that changes it changes it for the others too, and the driver's
@@ -443,7 +443,8 @@ the one `docs/archetypes/README.md` names.
   routers, with all three trigger families. Prisma SD-WAN lists its instances with "Get VRF segments" (`GET
   /sdwan/v2.0/api/vrfcontexts`), so `KeyError` can be raised truthfully. RouterOS refuses `vrf` for now, as in P1, and so
   does Meraki MX: its API description (Dashboard API 1.77.0) shows an instance on a VLAN, a route or a neighbour, and no
-  list of those held. Its listing shows each instance that has a neighbour. Catalyst SD-WAN and
+  list of those held. Its listing shows each instance that has a neighbour, so it names instances that the read
+  refuses, and the driver's docstring says so. Catalyst SD-WAN and
   VeloCloud refuse it for now: the drivers are bound to one service VPN and to the Global Segment. FortiOS,
   FortiGate and FortiSwitch 400 refuse it by design.
 
@@ -990,7 +991,8 @@ work falls to the families on which one OSPFv3 process and one BGP process each 
 
 ## Open points
 
-Each has a recommendation, which the text above follows.
+Accepted as recommended by the maintainer on 2026-12-26. Each has a recommendation, which the text above
+follows.
 
 1. **Neighbours when two processes share one key.** The configuration read raises. The neighbour reads could
    return both processes' neighbours. *Recommendation:* raise as well, so that one selection has one answer.
@@ -1079,6 +1081,21 @@ Each has a recommendation, which the text above follows.
 | N1 | Taken, as `UNSTATED` and not `UNKNOWN`: the field is a tag, and "The cannot-tell member" gives `UNKNOWN` to a state or status. "Ambiguous object" asks for the tag where nothing in the key is unknown, and the address family is no part of the key. | P1, `OspfAddressFamily`, `list_ospf_processes` |
 | N2 | Taken. | P5; Release and migration |
 | N3 | Checked. Prisma SD-WAN has the read, and it is named. No page of the Meraki MX description lists the instances held, so by the same bar the family refuses `vrf` for now, as RouterOS does. | P2, evidence |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-26, after the third review (at be08aeb), which accepted all five items with one
+condition on the `feat:` PR. Each item is accepted with the condition its row binds.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*), `OspfAddressFamily.UNSTATED` included; the third review's note N1, folded in this revision |
+| P2 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*); the third review's note N2, folded in this revision |
+| P3 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*) |
+| P4 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*), the refusals on the family that reads the instance of a neighbour and cannot write it included. The refusal of another AS number for a section is lifted on a family where a page or a device check shows a number per instance |
+| P5 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*) |
+
+The open points are accepted as recommended.
 
 ---
 
@@ -1321,6 +1338,12 @@ A write to the IPv6 part no longer touches an OSPFv3 part for another address fa
 
 ## Review response (testprotocols review team, 2026-12-25)
 
+No file this reviewer reviews changed since f58222c55b199d7054d1ed474440dd9993013b46; the previous verdict (`approve-with-conditions`) stands, and its conditions (and any notes) are as stated in [that review](https://github.com/alottabits/testprotocols/pull/133#pullrequestreview-6507901353).
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
 | Item | Decision | Proportionate (Q10) | Reason |
 | --- | --- | --- | --- |
 | P1 | accept with conditions | yes | Selection by `(vrf, version)` with the deprecated read and the IPv6-unicast rule for V3 is sound; only the `feat:` condition C1 binds it |
@@ -1498,3 +1521,108 @@ No orchestration is kept whole. Beyond C2's Meraki MX case, no member was found 
 - N1 (P1): `list_ospf_processes` raises the no-acknowledgement error on an OSPFv3 instance ID that RFC 5838 leaves unassigned (`:146-149`). That hides every other process, which is the ground on which the document rejects a `vrf` field with a list read (`:253-257`). An `UNKNOWN` member on `OspfAddressFamily` would let the entry be listed truthfully ("Unrecognised word"; `precise-types-design.md`, "The cannot-tell member"), and no other member reaches such an entry anyway. Not blocking: no reviewed family is known to reach the case.
 - N2 (P5): The new sentences on `OspfConfig`, `get_device_router_id` and the migration table say `OspfConfig.router_id` "reads `""`" (`:651-652`, `:687-688`, `:823`). `DEPRECATIONS.md` announces the retype to `str | None`, with `None` meaning none configured. Writing "reads none configured (`""` until the announced retype)" saves a second edit of these sentences at the retype.
 - N3 (P2): RouterOS refuses `vrf` because "no reviewed page shows a read of the instances held, so `KeyError` could not be raised truthfully" (`:293`). Name the page that gives Meraki MX and Prisma SD-WAN that read, so the same bar is visibly met for them. The Dashboard API lists a `vrfs` tag; Prisma SD-WAN has VRF contexts.
+
+---
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Not a status refresh. The delta adds `OspfAddressFamily.UNSTATED`, a new enum member. It comes from note N1 of the approve-with-conditions review on 2af235e, so it is design beyond the fold-back of C2. This review therefore counts as a round: round 3, as the document's header now says (`pr-head/docs/proposals/2026-12-25-routing-processes.md:7`).
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | `UNSTATED` is a correct cannot-tell member of a result tag and replaces a listing that raised; only the `feat:` condition C1 binds it |
+| P2 | accept with conditions | yes | Meraki MX now reads instances but neither writes nor selects them. Prisma SD-WAN's instance list is named and checked (prior C2 met). C1 |
+| P3 | accept with conditions | yes | One selection per read, `version` required on the new OSPF reads, lever confirmation named; C1 (carried from 2af235e) |
+| P4 | accept with conditions | yes | A generic refusal for whole-list writes that cannot carry an instance; the Meraki MX refusals are stated and match the published API (prior C2 met). C1 |
+| P5 | accept with conditions | yes | One writer for the device-wide router ID, the L3Switch gap recorded, consumer check stated; C1 (carried from 2af235e) |
+
+Scope: the delta from 2af235e touches one file, the proposal. It contains these changes:
+- the C2 fold-back in P2, P4, Open point 4 and question 7;
+- `UNSTATED` replacing the listing's error on an unassigned OSPFv3 instance ID (prior N1);
+- the router-ID wording (prior N2);
+- the Prisma SD-WAN instance-list citation (prior N3);
+- the "Round 3 — response to conditions" table.
+
+The delta adds no protocol member, signature or placement, so no item escalates to a full review. The new enum member is reviewed under questions 9, 10 and 12 for P1.
+
+### 0. Neutrality
+
+Met. The new product names (Meraki MX, Prisma SD-WAN) and the API paths sit inside P2's and P4's Neutrality evidence blocks. The response table refers to them only by condition and note number. Open point 4 says "the family whose update has no instance on a neighbour", with no product name.
+
+### 2. Vendor and tool neutrality
+
+I checked the two published claims the delta rests on.
+
+- **Meraki MX** (`:433`, `:444-446`, `:622-631`). Cisco's reference for "Update Network Appliance Vpn Bgp" (Dashboard API v1) says the following:
+  - The request body's `neighbors` is a "List of BGP neighbors. This list replaces the existing set of neighbors. When absent, this field is not updated." That matches the quote at `:624-625` word for word.
+  - The neighbour properties in the request carry no `vrf`.
+  - The 200 response gives each neighbour a `vrf` object.
+
+  The P4 exception, "a write that leaves them as they are sends no list, and is sent" (`:627-628`), therefore rests on a published sentence.
+- **Prisma SD-WAN** (`:443-444`). The Prisma SD-WAN API reference lists "Get VRF segments (v2.0)" in its Routing section, beside "Get VRF segment", "Query VRF Contexts" and the create, update and delete forms. That is the read of the instances held that the RouterOS bar asks for (`:293`).
+
+P2's table and count now agree with that plane (`:441-448`). 11 of 18 drivers take `vrf`, and the managed-router figure of 6 of 8 with all three trigger families is unchanged, because Meraki MX belongs to the SD-WAN appliance list.
+
+### 7. One consumer, and why now
+
+The substitute (neutrality evidence across the reviewed lists) is unchanged. Corpus impact moves for one archetype only:
+- **SD-WAN appliance:** `vrf` on the BGP pair now reaches 1 of 5 families (Prisma SD-WAN), down from 2 for the read and unchanged for the write. That is a tier figure, covered by the refusal per value that P2's class docstring already allows (`:350-352`).
+- **Managed router and managed switch:** counts unchanged (`:971-972`).
+
+C1 still binds the companion implementations, with the plugin driver shape and the acknowledgement rules (`:914-920`).
+
+### 8. Every write verifiable
+
+There is no new write member. The P4 bullet added at `:591-593` is a refusal: a whole-list write that would have to carry another section's neighbour is refused per value and nothing is sent. The refusal needs no read. The main-table write that omits the list is still confirmed by `get_bgp_config()` like any other write. The member promises only the acknowledgement. The text describes today's driver behaviour (`:631`) and leaves the companion driver to the refusals above it, which C1 checks.
+
+### 9. Precise types
+
+`OspfAddressFamily` gains `UNSTATED` (`:69`), with its meaning in the docstring (`:160-162`). It is the cannot-tell member of an enum that tags a result: the device lists the process and does not say the property the tag names. That is the `UNSTATED` case of `precise-types-design.md`, "The cannot-tell member", and not `UNKNOWN`, the member for a state word the driver does not recognise. The contributor's reasoning (`:1079`) holds. The two rules are kept:
+- **Rule 1.** The member stands for no address family a device reports. The four RFC 5838 families remain members of their own.
+- **Rule 2.** The enum is a result only. `OspfProcess.address_family` "is reported and is no argument" (`:155-156`), and no member takes an `OspfAddressFamily`.
+
+### 10. Proportionality
+
+Yes. One enum member with no runtime code, and it is not the `OTHER` that question 10 rejects. The change removes a row from the error table (`:226`). It also removes the one case in which the listing raised and hid every other process. A type checker now sees the member a driver reports for that case, where before it saw nothing.
+
+### 12. Unambiguous members
+
+- **(b) Driver-filled enums.** No finding. `OspfAddressFamily` now has its cannot-tell member, and the docstring names when a driver reports it (`:161-162`).
+- **(g) Partial reads.** Improved. The listing no longer raises on an unassigned instance ID (`:147-148`), so no process is hidden.
+- **(d) Keys and (h) One device list (P4, Meraki MX).** No finding. The family reads the instance on each neighbour and cannot write it. So the driver acts as follows:
+  - It refuses `vrf` per value.
+  - It refuses a main-table write that would have to restate another instance's neighbours.
+  - It refuses the removal while another instance has a neighbour (`:626-629`).
+
+  No write changes what another selection reads. A refusal is never a finding under this question.
+- **(a) Values.** No finding. The new wording "reads none configured (`""` until the announced retype)" (`:669-670`, `:706`, `:841`) gives `OspfConfig.router_id` one meaning.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | It binds the `feat:` PR, as the response says (`:1074`). The text is at `pr-head/docs/proposals/2026-12-25-routing-processes.md:914-920` |
+| C2 | met | P2 count and table: `:433`, `:441-448`. P4 generic bullet: `:591-593`. P4 evidence, with the bullet resting on Prisma SD-WAN and the three Meraki MX refusals: `:620-631`. Device check: `:637-638`. Open point 4: `:1003-1004`. Question 7: `:971-972` |
+
+On C2: the condition asked for Meraki MX to be counted as *reading* `vrf`. The document instead refuses `vrf` on the read as well (`:444-446`), on the same ground as RouterOS. A refusal is a stricter statement than the condition required, and the record now claims no write the published plane lacks, which was the point of C2. See N2.
+
+### Conditions
+
+- C1 [was C1] (all): Before the `feat:` PR merges, every reference driver implements the following, or the refusal per value or per member that the item states:
+  - the signatures and the listings;
+  - P1's version and address-family rules, `OspfAddressFamily.UNSTATED` included;
+  - single-selection reads (P3);
+  - the P5 members;
+  - the Meraki MX refusals of P4.
+
+  Each refusal is stated in the driver's docstring and listed in the PR. Each driver keeps the plugin driver shape and acknowledges every call:
+  - it checks the device's immediate response and raises on a rejection;
+  - it requires a published positive acknowledgement;
+  - it reads no state back after a write.
+
+  The instance lookup that raises `KeyError` happens before the write, never as a read-back.
+
+### Notes
+
+- N1 (P1): The read side already covers an `UNSTATED` OSPFv3 entry: no member other than the listing reaches an entry that is not `IPV6_UNICAST` (`:145-146`). The write rule speaks only of "another address family than IPv6 unicast" (`:195-197`), and an unstated one may or may not be that. Writing "for another address family than IPv6 unicast, or an unstated one" there would tell the driver that a V3 write or removal that would remove such a part is refused per value. No reviewed family is known to reach the case.
+- N2 (P2): P4 defines a neighbour-scoped section as "the neighbours of that instance", held while there is one (`:587-588`). The Meraki MX listing already uses the BGP read's neighbours as the list of sections held (`:446`). By that definition the family does have a read of its held sections, and `get_bgp_config(vrf=…)` could raise `KeyError` truthfully. The refusal is allowed and safe. If a later delta lifts the read refusal, this is the ground for it. Until then, the listing names instances that the read refuses, which the driver's docstring should say.
