@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `probe-schedule` — maintainer-originated: a test reads and sets when a configured probe starts, how long it runs and whether it repeats, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -423,6 +423,8 @@ migration and no breaking entry. The sentences P1 edits in `StaticRoute` and `St
 field *probe*, which is not in 0.13.0 either. All of it ships in 0.14.0, and the `[Unreleased]` changelog entries are
 edited in place.
 
+- **Order.** This lands with or after the driver rules. The text of `StaticRoute.probe` says that a caller may
+  delete a probe a route follows, which is true once that proposal's P2 has withdrawn the refusal of `remove_probe`.
 - **Reference drivers.** All 8 router drivers implement both items before the `feat:` PR merges. Each has the
   plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a
   rejection, and requires a published positive acknowledgement. None reads state back after a write
@@ -489,6 +491,8 @@ edited in place.
 
 ## Open points for the maintainer
 
+Accepted as recommended by the maintainer on 2026-12-26.
+
 1. **The schedule of a probe that is off.** Where the device holds none, it reads as the default record.
    The alternative is `ProbeSchedule | None`, which every reader of a running probe would have to handle.
    *Recommendation*: keep the default; `enabled` already says that nothing is scheduled.
@@ -545,6 +549,22 @@ daily and at what time a repeat starts, and which result is shown after a single
 | N1 | The mapping stays as written. The choice is the maintainer's. | Open point 2 |
 | N2 | The sentence says that *daily* meets the bar provisionally. | P1, *Placement* |
 | N3 | One place names the rung both items claim, and says that the other is a comparison. | "Reviewer questions", question 3 |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-26, after the status refresh of the final round (at df9614a), which accepted both
+items with one condition on the `feat:` PR. Each item is accepted with the condition its row binds.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-26 | condition C1 of the last review (all 8 reference drivers of the managed router implement the item before merge; Release and migration, *Reference drivers*); the last review's note N1, folded in this revision (Release and migration, *Order*) |
+| P2 | accepted with conditions | 2026-12-26 | condition C1 of the last review (all 8 reference drivers of the managed router implement the item before merge; Release and migration, *Reference drivers*) |
+
+The open points for the maintainer are accepted as recommended. The maintainer also accepted that a read of the static
+routes raises where a route follows a deleted probe whose name can no longer be read (P1).
+
+The review responses follow in order. They were given on the commits 4704438, bf5b10e (two, the second for the
+records), 602c785 and df9614a.
 
 ---
 
@@ -741,6 +761,10 @@ Unchanged; carried from 4704438. The delta adds no type.
 
 ## Review response (testprotocols review team, 2026-12-25)
 
+No file this reviewer reviews changed since bf5b10ea99694e9296731020c41599d83ce8443b; the previous verdict (`approve-with-conditions`) stands, and its conditions (and any notes) are as stated in [that review](https://github.com/alottabits/testprotocols/pull/135#pullrequestreview-6507894580).
+
+## Review response (testprotocols review team, 2026-12-25)
+
 This is a full review of the document at `602c785`, round 2 of 3. The document already carries two review responses: the round-one response and the status refresh after it. Their conditions and notes are answered in the document's two response tables, and this review checks the whole document against the questions again. It raises one new condition, on age-out and the static routes that follow a probe. The companion-driver condition stands.
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -875,3 +899,83 @@ Method (a) to (h), applied to `ProbeStart`, `ProbeStartDate`, `ProbeSchedule`, `
 - N1 (P1): `daily` on Comware 7 is a driver interpreting an unstated period. If the period is not daily, the read reports a plausible wrong value (`daily=True`), and a test is not told: the `unverified:` mark lives in a docstring and the matrix, not in the result. A refusal would be found on the first run instead. This is the alternative Open point 2 names: refuse `daily=True` per value on that family, and raise on a held `recurring`, until the device check. The cost is that the field then rests on IOS XE alone until the check. That is the maintainer's choice under Open point 2. It is not a condition, because the document states the risk and the interim behaviour openly.
 - N2 (P1): *Placement* says "Each setting is documented on at least two families, the bar for a field" (`:235-236`). For `daily`, the second family documents a recurrence whose period is not stated (the table at `:282` says so). Qualify the sentence there, e.g. "`daily` provisionally, pending the Comware 7 device check", so it does not read as a met bar.
 - N3 (P1): "Reviewer questions" item 3 says "Rung 5, on unreleased text", while P1's *Mechanism* says that measured as if released, `schedule` alone is rung 3. Both are defensible (the `set_probe` and `list_probes` promises change too). Say in one place which rung the item claims and why, so the two do not read as a contradiction.
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 602c785; not a round.
+
+The delta answers the prior C1 by its first option and records C2 as binding the `feat:` PR. It also edits `StaticRoute.probe` and `StaticRoutes.list_static_routes`. C1 asked for those docstrings by name, so they are part of the fold-back and not new design. The delta adds no member, signature or placement beyond what C1 asked for, so nothing escalates.
+
+One correction to the prior review. C1 relied on `remove_probe`'s refusal while a route follows the probe being kept this cycle. The accepted driver-rules proposal (P2, `docs/proposals/2026-12-24-driver-rules.md:170-175`, Outcome `:570`, "Decisions reopened" `:484`) already withdrew that refusal. The contributor's answer is right: the state C1 worried about can already be reached without an age-out.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C1 met: a route that follows an aged-out probe reads its held name, or raises naming the route; "must exist" now applies only to writes. The companion-driver condition is carried to the `feat:` PR (C1 [was C2]). |
+| P2 | accept with conditions | yes | carried from 602c785. The delta does not touch P2 except the companion-driver condition (C1 [was C2]). |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-25-probe-schedule.md:132-145` (an age-out is accepted while a route follows the probe; the read reports the held name, or raises the no-acknowledgement error naming the route; `None` is never reported for a held binding; "must exist" applies to writes), `:155-156` (two rows in the error table), `:183-184` (`ProbeSchedule.age_out_s`), `:213-214` (`set_probe`), `:237-252` (`StaticRoute.probe`, `list_static_routes`, `add_static_route` unchanged), `:273-282` (*Affected* adds `models/sdwan_appliance.py`, `static_routes.py` and the `StaticRoutes` drivers of the three age-out families), `:329-335` (how each age-out family's route names its probe, with sources), `:351-352` (device checks for whether the binding is kept and whether the route is installed), `:445` (row in "Decisions reopened") |
+| C2 | deferred | `docs/proposals/2026-12-25-probe-schedule.md:426-432`. This binds the `feat:` PR, which is now also bound to whatever C1 decided for the age-out families' drivers. |
+
+### 0. Neutrality
+Met. The delta places the new vendor material (the route-binding table and the two device-check rows, `:329-335`, `:351-352`) inside P1's Neutrality evidence. The prose it adds to the design, the docstrings and "Decisions reopened" names no family. No organisation, site, person or ticket is named.
+
+### 1. Recorded decisions
+- **P1.** The delta reopens "The probe must exist" of `StaticRoute.probe` (managed-router-scope P12) and names it at `:445`, with its reason. That reason holds against the record:
+  - Driver-rules P2 withdrew `remove_probe`'s refusal (`2026-12-24-driver-rules.md:174`).
+  - Driver-rules P2/P7 also withdrew `remove_static_route`'s refusal over an entry the read cannot state ("A removal by key needs nothing the read could not state", `:483`). So "removing the route by its key is the way out" (`:140-141`) is true under the accepted rules.
+  - Accepting the age-out rather than refusing it fits driver-rules P1 item 3, which excludes effects outside the named object as a ground for refusal.
+- The raise over a route whose probe name can no longer be read is the case driver-rules P4 item 4 keeps explicitly ("`probe=None` on a route that follows a health check the record cannot name", `:286-288`). Raising as a whole matches P4's retained raise for `list_static_routes`.
+- No silent reopening. No finding.
+
+### 2. Vendor and tool neutrality
+The new route-binding table grades the three families that hold an age-out, each with a cited command reference:
+- **IOS XE and OneOS6** bind the route through a numbered track object.
+- **VRP** names the test on the route itself.
+
+This agrees with the recorded route-binding forms (`2026-12-11-reversible-writes.md:521-524`). It also agrees with managed-router-scope P12, which says a family that numbers its probes keeps the name in the probe's free label (`2026-12-04-managed-router-scope.md:618-619`). Once that probe is deleted, IOS XE and OneOS6 have no name left to read, so the raise there is a consequence of the recorded keying, not a guess. The other five families have no age-out and refuse a non-`None` `age_out_s` per value. No finding.
+
+### 3. Placement ladder walked
+- The delta's changes to "Reviewer questions" item 3 (`:453-455`) now agree with both items' *Mechanism* (`:261-264`, `:386-389`): `extend` on unreleased text, with the as-if-released rung given only as a comparison.
+- The `StaticRoute.probe` and `list_static_routes` sentences it edits are unreleased: `StaticRoute.probe` and its sentences sit under `[Unreleased]` in `CHANGELOG.md`, not under 0.13.0. So the docstring edits are in place, as `:280-282` and `:421-423` say.
+
+No finding.
+
+### 7. One consumer, and why now
+Unchanged; carried from 602c785. Corpus impact for the delta: the route-binding behaviour falls on the `StaticRoutes` drivers of the same three managed-router families that hold an age-out. The proposal brings them into the companion-driver scope (`:279-280`, `:431-432`).
+
+### 8. Every write verifiable
+- **`set_probe`.** Unchanged. The delta adds no write. Accepting an age-out while a route follows the probe is a write to the probe only. The device's later deletion is shown by `get_probe` raising `KeyError` (`:183-184`).
+- **`add_static_route`.** It keeps its `KeyError` for a probe the device does not hold (`:252`). The delta states that this applies also where the held route still names the deleted probe, and gives the way out (`:143-145`).
+- The paired read `list_static_routes` reports the name or raises. In neither case does it report a false `None`.
+
+Met.
+
+### 9. Precise types
+No type changes in the delta. Carried from 602c785.
+
+### 10. Proportionality
+`yes`. The delta adds docstring sentences only: no type, no member, no runtime code in `testprotocols`.
+
+### 11. Method grain
+- **Orthogonal.** The delta adds no member. The age-out is still written only by `set_probe`, and the route binding only by `add_static_route`. Each family's device reaction afterwards is recorded as a device check. No finding.
+- **Atomic.** No window is added. No finding.
+
+### 12. Unambiguous members
+`StaticRoute.probe` after the delta:
+- **(a) Values for "nothing".** `None` keeps one meaning: the route follows no probe. It is explicitly never reported for a binding the device holds (`:243-244`). The interim device-check behaviour reads `None` only where the route holds no binding any more (`:351`), which is the same meaning.
+- **(d) Key.** A reported name of a deleted probe (on VRP) is the name the route's configuration holds. That meaning is stated. A write of it raises `KeyError`, also stated. No finding.
+- **(g) Visibility.** A route whose binding cannot be named makes the read raise, naming the route. It is not left out, and it is not reported as unbound. No finding.
+
+### Conditions
+- C1 [was C2] (P1, P2): Every one of the 8 managed-router reference drivers implements both items before the `feat:` PR merges, as "Release and migration" (`:426-432`) states. Each implementation:
+  - has the plugin driver shape;
+  - acknowledges every call: it checks the device's immediate response, raises on a rejection, and requires a published positive acknowledgement;
+  - reads no state back after a write (`docs/archetypes/README.md`, "The reference corpus").
+
+  Each driver's docstring states its per-family refusals (including the `enabled=False` column as revised in round 2) and the interim behaviour of every device check in P1's and P2's tables. The `unverified:` marks are carried into the matrix. The `StaticRoutes` drivers of IOS XE, OneOS6 and VRP implement and state what a route that follows a deleted probe reads (`:132-145`, `:329-335`, `:351-352`).
+
+### Notes
+- N1 (P1): The new `StaticRoute.probe` text says a caller may delete the probe (`ReachabilityProbe.remove_probe`, `:241`). That is true only once the driver-rules P2 `feat:` PR has removed the refusal that `reachability_probe.py` still carries on main. Both changes ship in 0.14.0. Either mention this ordering in "Release and migration", or land the sentence together with or after the driver-rules change, so the released docstrings never contradict each other.
