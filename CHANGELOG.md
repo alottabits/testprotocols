@@ -1244,11 +1244,11 @@ their tags and PR history.
   in place, and no released symbol changes. The two order reads return `list[LoginSource] |
   None` (`None` for "nothing configured"); the four per-level members take a required
   keyword-only `level: int | None`, and the two accounting members a required keyword-only
-  `scope: AccountingScope` beside it (a scope whose accounting the cited pages do not show is
-  refused, read and write); the four members `get_aaa_model_enabled`, `set_aaa_model_enabled`,
-  `get_remote_login_auth` and `set_remote_login_auth` are new mandatory members. Migration:
-  implement them, or stub each as `raise NotSupportedError("<what the family lacks>")`, the AAA
-  model read returning `None` where the family has no such switch. Proposal
+  `scope: AccountingScope` beside it (a scope for which the cited pages do not show whether the
+  family accounts it is refused, read and write); the four members `get_aaa_model_enabled`,
+  `set_aaa_model_enabled`, `get_remote_login_auth` and `set_remote_login_auth` are new mandatory
+  members. Migration: implement them, or stub each as `raise NotSupportedError("<what the family
+  lacks>")`, the AAA model read returning `None` where the family has no such switch. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PRs #124, #000.
 - **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
@@ -1882,8 +1882,9 @@ their tags and PR history.
   both on a read, `DiscardNotice.UNSTATED` where neither the configuration nor the documentation
   shows whether the sender is told; take on a write exactly the values the read can give, and
   refuse the others per value; refuse `discard=True` where the family has no such route, and,
-  where it holds one entry per destination, the add of a discard route beside a next hop or the
-  reverse. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
+  where it cannot hold a discard route beside a next hop for one destination (one route object,
+  or one entry, per destination), the add of either while the other is held. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
 - **docstrings** `testprotocols.models:BgpNeighbor`, `OspfInterfaceSettings`, `SnmpCommunity`,
   `OspfConfig` — the key of each list record is stated (*peer_ip*; *interface* and *area*; the
   community string), and one key twice in one request is a caller error (`ValueError`); area IDs

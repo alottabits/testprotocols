@@ -2132,8 +2132,10 @@ After an independent review of the implementation:
   `set_rules([], PortScope.ALL)`, which the same docstring accepts with any scope; an empty list displaces nothing.
 - **P4, `SwitchQos.set_rules`, the held scope.** Added: a scope the managed list already holds is sent again. Otherwise
   writing back what was read is refused where a port later got a list of its own beside a switch-wide one.
-- **P8, `StaticRoutes.add_static_route`.** Added: a family that holds one entry per destination refuses the add of a
-  discard route while a next hop is held, or the reverse. "The key" above decides it, but no docstring text carried it.
+- **P8, `StaticRoutes.add_static_route`.** Added: a family that cannot hold a discard route beside a next hop for one
+  destination (one route object, or one entry, per destination) refuses the add of either while the other is held.
+  "The key" above decides it, but no docstring text carried it; the sentence goes by the result, since "one entry per
+  destination" could be read as leaving out a route object with a list of next hops.
 - **P10, `OperatorLogin.set_accounting`.** Added: both members are refused where the pages do not show whether the family accounts
   the scope. The error table above decides it; without the sentence the read could give `[]`, "accounted to no server".
 - **Smaller additions.** P2: the driver's docstring states whether the native VLAN still passes. P9, `set_login_order`:

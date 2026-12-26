@@ -727,9 +727,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P8",
         "static_routes",
         "StaticRoutes.add_static_route",
-        "A family that holds one entry per destination cannot hold a discard route beside a "
-        "next hop: the add of either is refused per value (``NotSupportedError``) while the "
-        "other is held, naming it.",
+        "A family that cannot hold a discard route beside a next hop for one destination (one"
+        " route object, or one entry, per destination) refuses the add of either per value "
+        "(``NotSupportedError``) while the other is held, naming it.",
     ),
     (
         "P10",
@@ -1187,6 +1187,7 @@ def test_the_documents_state_the_change(path: str, texts: tuple[str, ...]) -> No
 def test_the_replaced_register_texts_are_gone() -> None:
     gaps = _flat("packages/testprotocols/GAPS.md")
     assert "discard or blackhole entry" not in gaps
+    assert "the name form of `remove_static_route` are refused per value" not in gaps
     assert "`SwitchQos.get_rules`, on 5 switch families" not in gaps
     assert "`InterfaceDhcpConfig.network` and `gateway` absent" not in _flat(
         "packages/testprotocols/DEPRECATIONS.md"
