@@ -865,10 +865,10 @@ None.
 
 ## Design delta (2026-12-25)
 
-New since acceptance, and for the maintainer to accept:
+New since acceptance, and accepted by the maintainer on 2026-12-26:
 
 - P3, "Matched by key": what a cut-off write of the same function leaves, in exactly that form, is completed by the next write in favour of the entry asked for, instead of refused or raised over. It covers two held entries of one key, and one held object the record cannot state; the same form made by another hand is treated alike. "Which error" points to it.
-- P3, "Matched by key" (placement): against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused.
+- P3, "Matched by key" (placement): against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused. The maintainer accepted it with three statements added there: the order inside one requested list is never changed; between two lists a block goes first, whatever the order of the calls; an order of the caller's choice across two lists cannot be asked for, which `GAPS.md` (2026-12-26) records.
 
 Clarified while the drivers were built; where a line differs from the text above, the line holds:
 

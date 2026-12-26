@@ -730,8 +730,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   contract in the same device list, and what the two lists mean fixes the
   order, the position counts as determined and the write is sent: where
   traffic passes only if each list lets it through, a block of either list
-  goes ahead of an allow of the other. What must be clear is the target of
-  each entry. Where the contract states the key (in the record or in the
+  goes ahead of an allow of the other, whatever the order of the calls, and
+  an order that cannot give this is refused per value. The order inside one
+  requested list is never changed: where the order is the list's meaning and
+  the device cannot hold it, the write is refused per value, save between
+  entries that no traffic can match both of. An order of its own choice
+  across two lists is something a caller cannot ask for (`GAPS.md`,
+  2026-12-26); a test of overlapping entries puts them in one list. What must
+  be clear is the target of each entry. Where the contract states the key (in the record or in the
   function's docstring), a request holding two entries of one key is a caller
   error, naming the key, and nothing is sent: the request is wrong on every
   family. Until the contract review brings every function under this, a

@@ -3418,7 +3418,9 @@ their tags and PR history.
   written; a request whose rules' position relative to a held marked URL rule is not
   determined by the request, and every request where the family's rule names cannot carry the
   mark, is refused per value, naming the rule (where what the two lists mean fixes the order,
-  the position counts as determined). Migration: read and write URL rules through
+  the position counts as determined: a rule that blocks goes ahead of one of the other list that
+  allows, whatever the order of the calls; the order inside one requested list is never
+  changed). Migration: read and write URL rules through
   `ContentFiltering`; give each firewall rule a position the request determines. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md`, "Driver-facing rules", gains

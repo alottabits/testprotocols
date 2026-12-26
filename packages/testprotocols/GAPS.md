@@ -2527,3 +2527,15 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 - Decide per row: one function for the setting, with the other member's field dropped or read only, or both kept with the reason stated. Count first on how many reviewed families the setting is held once.
 - `PortLink`, `AaaClient.set_server_order`, `OperatorLogin`, the `NatRules` outbound pairs and the configured BGP router ID pair are new in 0.14.0; `SwitchPorts.set_port`, `set_interface`, `set_zone_defaults`, `set_bgp_config`, `set_ospf_config` and `set_vpn_config` are released, so a released field dropped there takes a period (`RoutedInterface.enabled`, `SiteToSiteVpnConfig.enabled`, `StaticRoute.tag` and `enabled` are new).
 **Cross-references:** `bgp.py`, `ospf.py`, `site_to_site_vpn.py`, `operator_login.py`, `aaa_client.py`, `port_link.py`, `switch_ports.py`, `routed_interfaces.py`, `firewall_zones.py`, `nat_rules.py`, `static_routes.py`; `docs/archetypes/README.md` ("Shared-object scope"); `docs/architecture/managed-router-protocol-design.md` (2026-12-25 delta).
+
+---
+
+## 2026-12-26 — an order across two rule lists that share one device list [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement), accepted by the maintainer on 2026-12-26. On 2 reviewed families the outbound firewall rules, the application rules and, on 1 of them, the URL patterns are rules of one device list in which the first match decides. The contract writes them through `L3Firewall.set_outbound_rules`, `L7Firewall.set_rules` and `ContentFiltering.set_url_patterns`. Each call states the order inside its own list and none states an order across them, so the driver puts a block of either list ahead of an allow of the other ("Matched by key", `docs/archetypes/README.md`), and no read shows the place of a rule of one list among those of another. A test that wants, say, an address rule that allows ahead of an application rule that blocks the same traffic cannot ask for it. Overlapping entries inside one list can be tested in any order: that order is never changed.
+**Trigger to act:** a test that needs a chosen order across two of these lists.
+**Out of scope right now because:** no such test exists yet, and only a change of the contract can give a caller this order.
+**Design notes (when picked up):**
+- State the order in the contract, never through the order of the calls: the result would then depend on earlier calls, and no read would show it.
+- The read must report the same order, so that what was written reads back.
+**Cross-references:** `l3_firewall.py`, `l7_firewall.py`, `content_filtering.py`; `docs/archetypes/README.md` ("Matched by key"); `docs/proposals/README.md` (question 12, *One device list*).

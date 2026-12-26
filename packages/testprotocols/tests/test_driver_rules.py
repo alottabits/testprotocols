@@ -133,7 +133,11 @@ def test_p3_p4_rules() -> None:
     assert "exactly the form a cut-off write of the same function leaves" in key
     assert "or one held object the record cannot state" in key
     assert "in favour of the entry the request asks for" in key
-    assert "a block of either list goes ahead of an allow of the other" in key
+    assert (
+        "a block of either list goes ahead of an allow of the other, whatever the order of"
+        " the calls" in key
+    )
+    assert "The order inside one requested list is never changed" in key
     assert "save where the function's docstring says that the read raises over them" in key
     undo = _rule("Undo", "Secrets")
     assert "Settings outside the record play no part." in undo
