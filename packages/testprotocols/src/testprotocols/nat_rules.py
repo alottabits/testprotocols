@@ -98,8 +98,12 @@ class NatRules(Protocol):
     def get_one_to_one_rules(self) -> list[OneToOneNatRule]:
         """Return the 1:1 NAT mappings.
 
-        Every rule is reported; a match condition the record has no field for is named in the rule's
-        ``unreported_matches`` (``OneToOneNatRule``).
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``OneToOneNatRule``).
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a rule of a network segment other than the one the driver's
+        inventory names is left out of this read, for now; the driver's docstring says so.
         """
         ...
 
@@ -148,8 +152,12 @@ class NatRules(Protocol):
     def get_one_to_many_rules(self) -> list[OneToManyNatRule]:
         """Return the 1:Many (PAT) mappings.
 
-        Every rule is reported; a match condition the record has no field for is named in the rule's
-        ``unreported_matches`` (``OneToManyNatRule``).
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``OneToManyNatRule``).
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a rule of a network segment other than the one the driver's
+        inventory names is left out of this read, for now; the driver's docstring says so.
         """
         ...
 
@@ -204,6 +212,10 @@ class NatRules(Protocol):
         reports") counts for this member, a rule that sends traffic to the device itself, naming no
         inside host, without the driver's mark is reported by no function, for now; the driver's
         docstring says so and names the mark.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a rule of a network segment other than the one the driver's
+        inventory names is left out of this read, for now; the driver's docstring says so.
         """
         ...
 

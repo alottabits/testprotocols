@@ -1044,8 +1044,9 @@ def test_p10_sentences() -> None:
     )
     get = _doc(AccessLists.get_acl)
     for sentence in (
-        "Every rule the list holds is returned in its place in the order, with its own state"
-        " (``SwitchAclRule.enabled``); a rule that is off is returned, never left out.",
+        "Every rule the list holds but those named below is returned in its place in the order,"
+        " with its own state (``SwitchAclRule.enabled``); a rule that is off is returned, never"
+        " left out.",
         "The driver's closing element is not returned while it is on, unless the lists the"
         " binding holds have no other rule: it is then returned as the deny-all rule it is, since"
         " the binding denies traffic and an empty read would say that it holds no filter.",

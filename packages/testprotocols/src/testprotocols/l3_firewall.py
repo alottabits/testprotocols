@@ -92,6 +92,10 @@ class L3Firewall(Protocol):
         reports") counts for this member, a rule in a policy container of another name than the
         driver's is reported by no function, for now; the driver's docstring says so and names the
         container.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a rule of a network segment other than the one the driver's
+        inventory names is left out of this read, for now; the driver's docstring says so.
         """
         ...
 

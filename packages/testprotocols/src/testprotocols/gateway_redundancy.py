@@ -27,9 +27,13 @@ class GatewayRedundancy(Protocol):
     """
 
     def list_groups(self) -> list[RedundancyGroup]:
-        """Return every redundancy group.
+        """Return every redundancy group but those named below.
 
         A group held switched off is listed, with ``enabled=False``.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a group of IPv6 addresses, or of a protocol the driver does not
+        write, is left out of this read, for now; the driver's docstring says so.
         """
         ...
 

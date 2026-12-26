@@ -129,8 +129,12 @@ class SwitchQos(Protocol):
         """Return the QoS classification rules.
 
         Each rule is returned with its own state (``QosRule.enabled``); a rule held switched off is
-        returned in its place. Every rule is reported; a match condition the record has no field for
-        is named in the rule's ``unreported_matches``.
+        returned in its place. Every rule is reported but those named below; a match condition the
+        record has no field for is named in the rule's ``unreported_matches``.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a rule in a policy of another name than the driver's is left out of
+        this read, for now; the driver's docstring says so.
         """
         ...
 

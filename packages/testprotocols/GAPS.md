@@ -2556,3 +2556,18 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 **Trigger to act:** PR #139 for the first two; for the rest, the next change to the member named, or a test that needs to see another hand's rule there. The maintainer accepted these lists on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes; what misses that release ships as released behaviour, and this entry tracks the follow-up.
 **Out of scope right now because:** reporting them changes the record or its key, which a proposal has to carry.
 **Cross-references:** `nat_rules.py`, `access_lists.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Read and write reach").
+
+---
+
+## 2026-12-26 — objects that a read leaves out on some families [priority: high]
+
+**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P4. The reading of the 32 reference drivers found six kinds of object that a read leaves out although its docstring promised every one. The record cannot name the object, or the driver reaches only a part of the device. The docstrings now say so, and each driver states it:
+- `ReachabilityProbe.list_probes`, on 7 router families: a probe of another owner, or without the driver's tag. The device names a probe by two parts or by none, the record by one name. No proposal covers it.
+- `GatewayRedundancy.list_groups`, on 4 families a group of IPv6 addresses, on 1 a group of a second redundancy protocol: the key has neither an address family nor a protocol. `docs/proposals/2026-12-25-router-and-switch-records.md` (PR #137), P14, states the address family; no proposal covers the protocol.
+- `LinkAggregation.list_groups`, on 6 switch families: a group without a member port, since the record needs the mode, which the device holds on the members. No proposal covers it.
+- `SwitchQos.get_rules`, on 5 switch families: a rule in a policy of another name than the driver's. The same proposal, P4, ends it.
+- `StaticRoutes.list_static_routes`, on 2 appliance families: a route of another service network or segment than the one the driver's inventory names. No proposal covers it.
+- `ApplianceVlans.list_vlans`, `L3Firewall.get_outbound_rules`, `L7Firewall.get_rules` and the three inbound reads of `NatRules`, on 1 appliance family: an entry of another segment. No proposal covers it.
+**Trigger to act:** PR #137 for the two cases it covers; for the rest, the next change to the member named, or a test that needs to see such an object. The maintainer accepted these cases on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes.
+**Out of scope right now because:** reporting them changes a record or its key, or what a driver's inventory names, which a proposal has to carry.
+**Cross-references:** `reachability_probe.py`, `gateway_redundancy.py`, `link_aggregation.py`, `switch_qos.py`, `static_routes.py`, `appliance_vlans.py`, `nat_rules.py`, `l3_firewall.py`, `l7_firewall.py`; `docs/archetypes/README.md` ("Read and write reach").

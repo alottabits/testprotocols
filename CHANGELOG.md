@@ -3082,7 +3082,14 @@ their tags and PR history.
   keeps the setting), a match condition with no field is named on the rule
   (`unreported_matches`), and a removal takes the object whole; `set(get())` sends no write, a
   replace-style write replaces only reported objects, and who created an object plays no part
-  unless a member defines ownership by a mark. Each driver states in a `lossy:` line, per
+  unless a member defines ownership by a mark. Interim: the lists and the objects two
+  `GAPS.md` entries of 2026-12-26 name are not reported on some families; each read concerned
+  says so in its docstring (among them
+  `testprotocols.access_lists:AccessLists.get_acl`,
+  `testprotocols.reachability_probe:ReachabilityProbe.list_probes`,
+  `testprotocols.link_aggregation:LinkAggregation.list_groups` and
+  `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a
+  test does not take the list as complete. Each driver states in a `lossy:` line, per
   member, the settings it knows it does not report. The rule binds the members this release
   adds and the unreleased ones, whose drivers follow it; released members are brought under it
   by the released-members proposal announced in PR #115, not by this change. No signature

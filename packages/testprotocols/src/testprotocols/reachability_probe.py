@@ -52,7 +52,9 @@ class ReachabilityProbe(Protocol):
         ...
 
     def list_probes(self) -> list[ProbeConfig]:
-        """Return every probe the device holds; ``[]`` = none. Reports ICMP-echo probes only.
+        """Return every probe the device holds but those named below; ``[]`` = none.
+
+        Reports ICMP-echo probes only.
 
         A probe held not scheduled to run is listed, with ``enabled=False``. A probe whose
         schedule holds a start time or a trigger other than "now" cannot be stated by
@@ -60,6 +62,10 @@ class ReachabilityProbe(Protocol):
         has passed or the trigger has fired. A delay after the probe or the device starts is not a
         start time: such a probe is listed, and the delay is not reported. A delay the schedule
         holds as its start, in place of "now", is one: the read raises.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a probe that another owner holds, or that lacks the driver's tag, is
+        left out of this read, for now; the driver's docstring says so.
         """
         ...
 

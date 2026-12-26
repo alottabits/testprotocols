@@ -697,3 +697,25 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
     doc = _doc(_member(member))
     assert "rules without the driver's mark that no function reports" in doc
     assert "is reported by no function, for now" in doc
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "reachability_probe:ReachabilityProbe:list_probes",
+        "gateway_redundancy:GatewayRedundancy:list_groups",
+        "link_aggregation:LinkAggregation:list_groups",
+        "switch_qos:SwitchQos:get_rules",
+        "static_routes:StaticRoutes:list_static_routes",
+        "appliance_vlans:ApplianceVlans:list_vlans",
+        "nat_rules:NatRules:get_one_to_one_rules",
+        "nat_rules:NatRules:get_one_to_many_rules",
+        "nat_rules:NatRules:get_port_forwarding_rules",
+        "l3_firewall:L3Firewall:get_outbound_rules",
+        "l7_firewall:L7Firewall:get_rules",
+    ],
+)
+def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> None:
+    doc = _doc(_member(member))
+    assert "objects that a read leaves out on some families" in doc
+    assert "is left out of this read, for now" in doc

@@ -633,9 +633,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   the driver writes decides only which of two functions a rule of one device list
   belongs to, where its content does not show it. The driver's docstring names the
   one function that reports the unmarked rules, so every rule is visible in exactly
-  one place. Interim, for the lists `GAPS.md` (2026-12-26, rules without the driver's mark
-  that no function reports) names, and for no other: until a proposal decides how such rules are
-  reported, a driver may say that no function reports them. A member's docstring that
+  one place. Interim, for the lists `GAPS.md` (2026-12-26, rules without the
+  driver's mark that no function reports) names, and for no other: until a
+  proposal decides how such rules are reported, a driver may say that no function
+  reports them. The same holds for the objects `GAPS.md` (2026-12-26, objects that
+  a read leaves out on some families) names, and for no other: the docstring of
+  the read says what may be missing. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 

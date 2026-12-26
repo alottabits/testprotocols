@@ -33,7 +33,7 @@ class ApplianceVlans(Protocol):
     """
 
     def list_vlans(self) -> list[VlanConfig]:
-        """Return every configured LAN VLAN.
+        """Return every configured LAN VLAN but those named below.
 
         A VLAN held switched off is reported, with ``VlanConfig.enabled`` ``False``; no VLAN is
         left out for its state.
@@ -41,6 +41,10 @@ class ApplianceVlans(Protocol):
         A device that holds one VLAN id on two parent interfaces makes the read fail with the
         no-acknowledgement error, naming the id and the interfaces ("Ambiguous object"; the class
         docstring).
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a VLAN of a network segment other than the one the driver's
+        inventory names is left out of this read, for now; the driver's docstring says so.
         """
         ...
 

@@ -545,7 +545,10 @@ def test_static_route_is_identified_within_its_instance() -> None:
     ):
         assert phrase in remove, phrase
     listing = _doc(StaticRoutes.list_static_routes)
-    assert "every entry the device holds, of every instance, each with its ``vrf``" in listing
+    assert (
+        "every entry the device holds but those named below, of every instance, each with its"
+        " ``vrf``" in listing
+    )
     assert "``(vrf, name)``" not in listing
     record = _doc(StaticRoute)
     assert "An entry is identified by ``(vrf, destination_cidr, gateway, interface)``" in record
