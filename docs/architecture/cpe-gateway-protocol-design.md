@@ -3298,10 +3298,10 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   turns this off or refuses it per value. `None` bounds mean the widest range
   the device holds, the driver stating whether the gateway's address is in it
   (on 1 family the device refuses a start at or below it). P7:
-  `DhcpReservation.enabled` is read and written on 3 families and
-  `DhcpOption.enabled` on 2; on 1 of them an entry created without a statement
-  is off, so its driver sends the switch with every new entry; the others read
-  `True` and refuse `False` per value. P5: `PortLinkConfig.speeds_mbps` is a
-  set of advertised speeds. P15: `DeviceLifecycle.reset` never saves: what was
-  written and not saved is lost on a family that boots from a saved
-  configuration.
+  `DhcpReservation.enabled` is read and written on 4 families and
+  `DhcpOption.enabled` on 3 (2 of them by their drivers' reading); on 1 family
+  an entry created without a statement is off, so its driver sends the switch
+  with every new entry; the others read `True` and refuse `False` per value.
+  P5: `PortLinkConfig.speeds_mbps` is a set of advertised speeds. P15:
+  `DeviceLifecycle.reset` never saves: what was written and not saved is lost
+  on a family that boots from a saved configuration.

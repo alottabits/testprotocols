@@ -307,7 +307,7 @@ configuration nor the documentation shows it. The key is unchanged: no other ent
 parts `None`. The notice is a non-key field; on 1 operating system one setting of the null
 interface decides it for every discard route, so a change reaches them all and the driver states
 that reach. Of the 20 reference drivers of the capability 15 hold such a route (8 of 8 router, 5
-of 6 routing-switch and 2 of 5 appliance families): 7
+of 7 routing-switch, of which 1 refuses the capability whole, and 2 of 5 appliance families): 7
 establish the notice and 8 read and take `UNSTATED` only until a page or a device settles it;
 the others refuse `discard=True` per value. A next hop learned from DHCP and a next hop in
 another routing instance keep raising.

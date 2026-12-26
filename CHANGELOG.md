@@ -4612,6 +4612,7 @@ their tags and PR history.
   `OPEN` was read; write `DOT1X_OR_MAC_AUTH` to keep MAC authentication, which a write of
   `DOT1X` or `OPEN` switches off; expect `PAGP` on a PAgP group; give an exhaustive `match` a
   branch for each new value.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
   ```python
   # Before (0.13.0): also passed on a port that accepts MAC authentication
   assert switch.port_security.get_access_policy(port).policy_type is AccessPolicyType.DOT1X
@@ -4622,7 +4623,6 @@ their tags and PR history.
       is AccessPolicyType.DOT1X_OR_MAC_AUTH
   )
   ```
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
 - **fields** `testprotocols.models:SwitchPort.allows_no_vlan`, `DhcpReservation.enabled`,
   `DhcpOption.enabled`, `StaticRoute.discard` — test `allows_no_vlan` before `allowed_vlans`;
   filter reservations and options on `enabled`, and routes on `discard` before using `gateway`,
