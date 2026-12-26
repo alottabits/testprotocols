@@ -282,17 +282,18 @@ their tags and PR history.
   leaves out is removed. An `OutboundNatRule` is identified by its uplink (`None`: every uplink),
   its source and destination prefixes and its `unreported_matches`; it translates (ports always
   rewritten, the translated address a pool of one, `None` the uplink's own) or leaves the traffic
-  untranslated (`leaves_untranslated`). Where one table also holds the rules of other members, the
-  rules are written behind the source side of the 1:1 and 1:many mappings and ahead of every zone's
-  masquerade rule. For a device whose outbound source translation is a setting of each uplink, one
-  `UplinkTranslation` per uplink (every uplink the device holds listed with its
-  `UplinkTranslationState`, a default the device holds included, `None` where the device does not
-  publish it), set one uplink at a time, an uplink whose state is `OTHER`, `UNKNOWN` (a translation
-  word the driver does not recognise) or `None` refused per value before any write. A device of the
-  other kind refuses a pair whole with `NotSupportedError`. On a device where
-  `FirewallZones.set_zone_defaults` reaches the same translation, both members are sent, both reads
-  agree afterwards, and the driver states the shared place. `set_outbound_rules` never sets the NAT
-  interface marks, and is not refused over them: a mark is a setting of its own
+  untranslated (`leaves_untranslated`; an exemption held as a line of a translation rule's list
+  reads as a rule of its own, and one with no later rule is refused per value). Where one table also
+  holds the rules of other members, the rules are written behind the source side of the 1:1 and
+  1:many mappings and ahead of every zone's masquerade rule. For a device whose outbound source
+  translation is a setting of each uplink, one `UplinkTranslation` per uplink (every uplink the
+  device holds listed with its `UplinkTranslationState`, a default the device holds included, `None`
+  where the device does not publish it), set one uplink at a time, an uplink whose state is `OTHER`,
+  `UNKNOWN` (a translation word the driver does not recognise) or `None` refused per value before
+  any write. A device of the other kind refuses a pair whole with `NotSupportedError`. On a device
+  where `FirewallZones.set_zone_defaults` reaches the same translation, both members are sent, both
+  reads agree afterwards, and the driver states the shared place. `set_outbound_rules` never sets
+  the NAT interface marks, and is not refused over them: a mark is a setting of its own
   (`set_nat_interface_marks`), and the device's reply decides. Migration: implement the pair that
   fits the device and the stub `raise NotSupportedError("outbound NAT rules")` in each member of the
   other, or the stub in all four; list every outbound rule, the name mark no longer limiting the
@@ -1173,11 +1174,14 @@ their tags and PR history.
   place and is read and written with its state (`SwitchAclRule.enabled`). A family with one rule
   table lists every rule that applies to the interface, marks a rule that reaches other bindings
   with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
-  there. The closing element denies IPv6 neighbour discovery as well: a driver that let it through
-  stops doing so. Migration: write a list of the binding's own where the family can, else the shared
-  list; implement the two new members, or stub each as `raise NotSupportedError("<what the family
-  lacks>")` where the filter is a block of rules or policies of the binding's own; send an empty
-  `set_acl` whoever bound the list, and delete only a list that carries the mark. Design
+  there. A rule between two interfaces and a zone's default belong to `FirewallZones` and stay as
+  held; a block of either list goes ahead of an allow of the other, and an order that cannot give
+  this, or two bindings' lists the table cannot both apply, is refused per value. The closing
+  element denies IPv6 neighbour discovery as well: a driver that let it through stops doing so.
+  Migration: write a list of the binding's own where the family can, else the shared list; implement
+  the two new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where
+  the filter is a block of rules or policies of the binding's own; send an empty `set_acl` whoever
+  bound the list, and delete only a list that carries the mark. Design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
@@ -1426,20 +1430,22 @@ their tags and PR history.
   NotSupportedError("zone firewall switch")` where they neither show the switch nor establish
   its absence. A released driver without them no longer passes `isinstance`. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P5; PR #124.
-- **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
-  `delete_zone`, `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and
-  `set_forwarding` no longer switch the zone firewall on, and none is refused over it: the
-  device-wide switch is written by `set_zone_firewall_enabled` alone, and no other member of
-  the capability reads it or depends on it; a `DROP` that the family holds as "no pair" is
-  refused per value naming `remove_forwarding`; on a family that holds a pair as one object
-  for both directions, `set_forwarding` on a pair that holds no policy also writes the other
-  direction's action and `list_forwarding` lists both directions; `delete_zone` takes the zone
-  whole, settings no read reports included, and a pair that names the zone does not block it;
-  `set_zone_defaults` writes *masquerade* also where `NatRules` reaches the same translation.
-  Migration: as *Consumer action* states. Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+- **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`, `delete_zone`,
+  `add_zone`, `set_zone_defaults` — `add_zone`, `set_zone_defaults` and `set_forwarding` no longer
+  switch the zone firewall on, and none is refused over it: the device-wide switch is written by
+  `set_zone_firewall_enabled` alone, and no other member of the capability reads it or depends on
+  it; a `DROP` that the family holds as "no pair" is refused per value naming `remove_forwarding`;
+  on a family that holds a pair as one object for both directions, `set_forwarding` on a pair that
+  holds no policy also writes the other direction's action and `list_forwarding` lists both
+  directions; on a family with one rule table `set_forwarding` writes a pair that blocks ahead of
+  every access-list rule that allows and every pair that accepts, and a pair that accepts behind
+  every access-list rule and every pair that blocks; `delete_zone` takes the zone whole, settings no
+  read reports included, and a pair that names the zone does not block it; `set_zone_defaults`
+  writes *masquerade* also where `NatRules` reaches the same translation. Migration: as *Consumer
+  action* states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P11; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P5; PRs #124, #132, #141.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P5; Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #124, #132, #141, #NNN.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
@@ -3589,18 +3595,18 @@ their tags and PR history.
   is sent. "Shared-object scope": a setting several objects share is written, never refused for its
   reach; three exceptions stay refused, a slot that holds one object at a time, one management
   service on a shared list, and a filter rule that several bindings share
-  (`SwitchAclRule.beyond_binding`). "Read and write reach": an object is reported with the fields
-  the record has, a rule names its further match conditions, each with its value, in
-  *unreported_matches*, and a read raises only where a reported field would be false or two objects
-  differ only in something unreported; an object is no longer left out over a further match
-  condition. "Matched by key": while two entries of one key are held, a list that leaves the key out
-  is sent, and one that keeps it is refused per value. "Undo" restores what the record states.
-  "Which error" orders the six cases; a write that would keep or change an object its read raises
-  over raises the same no-acknowledgement error. `docs/proposals/README.md`: rung 5 states when a
-  released function changes at once; question 11 keeps the refusal of a write that would displace
-  another member's object, has a write to a shared value sent, and gains "Granularity"; question 12
-  has "Visibility" in place of "Partial reads". Text only; no signature changes. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
+  (`SwitchAclRule.beyond_binding`), which a write for one binding neither changes nor adds. "Read
+  and write reach": an object is reported with the fields the record has, a rule names its further
+  match conditions, each with its value, in *unreported_matches*, and a read raises only where a
+  reported field would be false or two objects differ only in something unreported; an object is no
+  longer left out over a further match condition. "Matched by key": while two entries of one key are
+  held, a list that leaves the key out is sent, and one that keeps it is refused per value. "Undo"
+  restores what the record states. "Which error" orders the six cases; a write that would keep or
+  change an object its read raises over raises the same no-acknowledgement error.
+  `docs/proposals/README.md`: rung 5 states when a released function changes at once; question 11
+  keeps the refusal of a write that would displace another member's object, has a write to a shared
+  value sent, and gains "Granularity"; question 12 has "Visibility" in place of "Partial reads".
+  Text only; no signature changes. Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P3; PRs #141, #NNN.
 - **protocol members** `testprotocols.static_routes:StaticRoutes.list_static_routes`,
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (the rule

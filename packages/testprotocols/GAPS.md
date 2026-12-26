@@ -2539,7 +2539,7 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 **Design notes (when picked up):**
 - State the order in the contract, never through the order of the calls: the result would then depend on earlier calls, and no read would show it.
 - The read must report the same order, so that what was written reads back.
-**Cross-references:** `l3_firewall.py`, `l7_firewall.py`, `content_filtering.py`; `docs/archetypes/README.md` ("Matched by key"); `docs/proposals/README.md` (question 12, *One device list*).
+**Cross-references:** `l3_firewall.py`, `l7_firewall.py`, `content_filtering.py`, `access_lists.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Matched by key"); `docs/proposals/README.md` (question 12, *One device list*).
 
 ---
 
@@ -2551,10 +2551,10 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 - `TrafficShaping.get_shaping_rules`, on 1 router family: a packet mark and its queue, where one queue can serve several rules. No proposal covers it.
 - `FirewallZones.list_zones` and `list_forwarding`, on 1 router family: an interface list or a zone pair the driver did not write, which need not be a zone. No proposal covers it.
 - `L3Firewall`, `L7Firewall`, `TrafficShaping`, `SdwanPolicyManager` and the exclusions, on 1 appliance family: a rule in a policy container of another name, since nothing in the container tells its direction or function. No proposal covers it.
-**Update 2026-12-26:** the same proposal ends two lists this entry named: the outbound NAT rules (P5) and the access lists of the 2 router families with one rule table (P1). Both reads now report every rule, whoever made it. On the 1 router family named for `FirewallZones`, a rule between two interfaces that `AccessLists.get_acl` leaves to `list_forwarding` is reported by neither while the driver did not write it.
+**Update 2026-12-26:** the same proposal ends two lists this entry named: the outbound NAT rules (P5) and the access lists of the 2 router families with one rule table (P1). Both reads now report every rule that belongs to their list, whoever made it. `AccessLists.get_acl` leaves a rule between two interfaces to `list_forwarding`, and on these 2 families some are reported by neither: on the 1 named for `FirewallZones`, a rule the driver did not write, and on the other, a rule between two interfaces that are not zones.
 **Trigger to act:** the next change to the member named, or a test that needs to see another hand's rule there. The maintainer accepted these lists on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes; what misses that release ships as released behaviour, and this entry tracks the follow-up.
 **Out of scope right now because:** reporting them changes the record or its key, which a proposal has to carry.
-**Cross-references:** `nat_rules.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Read and write reach").
+**Cross-references:** `nat_rules.py`, `access_lists.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `firewall_zones.py`; `docs/archetypes/README.md` ("Read and write reach").
 
 ---
 
@@ -2582,7 +2582,7 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 ## 2026-12-26 — policy rules of several functions in one list that cannot stand side by side [priority: medium]
 
 **Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement). On 1 reviewed appliance family the steering rules, the tunnel exclusions and the shaping rules are entries of one policy list in which the first match decides. Its documents print one such list per segment, each entry with its match and its action. No call states an order across the three, so the driver refuses a rule that may share traffic with an entry of another of them (`SdwanPolicyManager.set_uplink_selection`, `SiteToSiteVpn.set_vpn_exclusions`, `TrafficShaping.set_shaping_rules`; "Matched by key", `docs/archetypes/README.md`). The missing states on that family:
-- a shaping rule by application, application class or host name beside a steering rule or an exclusion made from a plain flow match: no field tells the two apart, so they may share traffic;
+- a shaping rule by application, application class, host name or DSCP value beside a steering rule or an exclusion made from a plain flow match: no field tells the two apart, so they may share traffic;
 - a held overlap (another hand's, say) once a write removed one of the two rules: writing it back is a new rule, and is refused.
 The three inbound lists of `NatRules` share one list on the same family. There a rule that overlaps only a part of another list's rule is sent as it falls, since a port forward names no outside address and refusing it would leave no port forward beside a 1:1 rule on one uplink. The driver states this as a deviation; which of the two then takes the traffic is an open device check.
 **Trigger to act:** a test that needs steering and application shaping, or an exclusion, together on such a family; for the inbound lists, the result of the device check.

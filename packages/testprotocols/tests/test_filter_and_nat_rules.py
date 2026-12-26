@@ -80,19 +80,83 @@ def test_p1_the_write() -> None:
     )
 
 
+def test_p1_the_rules_that_belong_to_neither_access_list() -> None:
+    write = _member("access_lists:AccessLists:set_acl")
+    _has(
+        write,
+        "A rule that names an interface on each side is not part of the list (``FirewallZones``)"
+        " and stays as held.",
+        "So is a rule that ``FirewallZones`` reads as a zone's default"
+        " (``Zone.default_input``, ``default_forward``, ``default_output``): it belongs neither to"
+        " this list nor to that of a ``ManagementBinding``, and stays as held.",
+        "does not count as a rule that blocks",
+    )
+    _has(
+        _member("access_lists:AccessLists:get_acl"),
+        "A rule that ``FirewallZones`` reads as a zone's default is not reported either, here or"
+        " for a ``ManagementBinding``",
+        "within what ``list_forwarding`` states",
+        "Where that read leaves the rule out, no function reports it, for now (``GAPS.md``,"
+        " 2026-12-26)",
+    )
+
+
 def test_p1_the_place_among_the_rules_between_two_interfaces() -> None:
     doc = _member("access_lists:AccessLists:set_acl")
-    _has(
-        doc,
-        "is not part of the list (``FirewallZones``) and stays as held.",
-        # The driver-facing rule ("Matched by key"): a block of either list goes first.
+    # The driver-facing rule ("Matched by key"): a block of either list goes first.
+    ordered = (
         "a rule of either that blocks goes ahead of a rule of the other that allows",
-        "The closing element stands ahead of every such rule that lets the binding's traffic"
-        " through",
-        "provided that every rule of the request from there on has ``RuleAction.DENY``",
-        "Otherwise the write is refused per value, naming the rule that stands in the way.",
+        "The binding's own rules and the closing element stand ahead of each such rule that lets"
+        " the binding's traffic through, and its allow rules stand behind each such rule that"
+        " blocks it.",
+        "The binding's own rules and the closing element also stand ahead of a zone's default",
+        "This placement binds the rules the write adds or moves. A rule kept at its place stays"
+        " there, and a list equal to what ``get_acl`` gives sends nothing.",
+        "provided that every rule of the request from there on has ``RuleAction.DENY``: the same"
+        " traffic is dropped.",
+        # Behind the exception for the closing element, so that the two do not contradict.
+        "An order that cannot give this placement, and that this exception does not cover, is"
+        " refused per value, naming the rules in the way, and nothing is sent.",
+        "The way out is to remove the pair with ``FirewallZones.remove_forwarding`` and to set it"
+        " again with ``set_forwarding``, which gives it its place; a pair that another hand made,"
+        " or another rule, that the contract cannot remove is put right on the device.",
     )
-    assert "stand ahead of every such rule that applies to the binding" not in doc
+    _has(doc, *ordered)
+    places = [doc.index(sentence) for sentence in ordered]
+    assert places == sorted(places)
+    assert "Traffic passes only if each list lets it through, so" not in doc
+    _has(doc, "each open part written as the explicit allow rule the read gave, save as")
+
+
+def test_p1_the_lists_of_two_bindings() -> None:
+    _has(
+        _member("access_lists:AccessLists:set_acl"),
+        "Where the table holds the lists of two bindings that the same traffic can match (ingress"
+        " of one interface, egress of another), traffic passes only if both lists let it through."
+        " Where the family's table has no form that gives this, the write is refused per value,"
+        " naming the other binding, and nothing is sent.",
+    )
+
+
+def test_p1_the_place_of_a_zone_pair() -> None:
+    _has(
+        _member("firewall_zones:FirewallZones:set_forwarding"),
+        "On a family that holds the rules of all interfaces in one table, a pair that blocks is"
+        " written ahead of every access-list rule that allows (``AccessLists.set_acl``) and of"
+        " every pair that accepts. A pair that accepts is written behind every access-list rule,"
+        " the closing elements included, and behind every pair that blocks. Both stand ahead of"
+        " the zones' defaults",
+        '(``docs/archetypes/README.md``, "Matched by key")',
+        "An order that cannot give this is refused per value, naming the rules in the way.",
+    )
+
+
+def test_p1_the_module_text_names_the_one_table_exception() -> None:
+    _has(
+        _doc(importlib.import_module("testprotocols.access_lists")),
+        "On a family with one rule table nothing is unbound and the mark plays no part"
+        " (``AccessLists.set_acl``).",
+    )
 
 
 def test_p1_the_read() -> None:
@@ -119,6 +183,7 @@ def test_p1_shared_object_scope_names_the_third_exception() -> None:
     assert "Third, a filter rule that several bindings share (`SwitchAclRule.beyond_binding`)" in (
         readme
     )
+    assert "a request that changes, moves, leaves out or adds one is refused" in readme
     assert "two exceptions" not in readme.lower()
 
 
@@ -255,7 +320,10 @@ def test_p3_port_mapping_and_the_nested_records() -> None:
         "A mapping with a non-empty ``unreported_matches`` is refused per value"
         " (``NotSupportedError``)",
     )
-    _has(_doc(_record("firewall:PortMapping")), "``PortMappingProtocol`` has no ``ANY``")
+    _has(
+        _doc(_record("firewall:PortMapping")),
+        "``PortMappingProtocol`` has no ``ANY``, so the read raises over a mapping of a protocol",
+    )
     _has(_doc(_record("sdwan_appliance:NatInboundAllow")), "makes the read raise")
     _has(
         _doc(_record("sdwan_appliance:FlowMatch")),
@@ -290,6 +358,7 @@ def test_p4_read() -> None:
         _member("site_to_site_vpn:SiteToSiteVpn:get_vpn_exclusions"),
         "The list is in evaluation order; the first match decides.",
         '``form="legacy"`` has no place for it and raises the no-acknowledgement error',
+        "It is no condition either: alone it does not make the legacy form raise.",
         "The LAN interfaces a write binds an exclusion to are the device's form of it and no"
         " condition.",
         "two held exclusions with different exits and overlapping matches each name the other",
@@ -375,6 +444,32 @@ def test_p5_write() -> None:
         " states the moment between the steps as a loss (``lossy:``), with its source.",
         "a request that gives them places one device rule cannot hold splits it",
         "is refused per value where a mapping that stands ahead would translate traffic it exempts",
+    )
+
+
+def test_p5_an_exemption_held_as_a_line_of_a_list() -> None:
+    _has(
+        _member("nat_rules:NatRules:get_outbound_rules"),
+        "On a device that holds an exemption as a line of a translation rule's list, and not as a"
+        " rule of its own, the line reads as a rule of its own, ahead of the rule it stands in;"
+        " the same line in the lists of several rules reads as one exemption.",
+        "Where a later rule could still translate the traffic, the read raises the"
+        " no-acknowledgement error, naming the list.",
+    )
+    _has(
+        _member("nat_rules:NatRules:set_outbound_rules"),
+        "On a device that holds an exemption as a line of a translation rule's list"
+        " (``get_outbound_rules``), a write puts the line in the list of every later rule of that"
+        " uplink. An exemption with no later rule has no list to stand in and is refused per"
+        " value.",
+    )
+
+
+def test_p5_a_repeated_key_is_a_caller_error() -> None:
+    _has(
+        _member("nat_rules:NatRules:set_outbound_rules"),
+        "A request holding two entries of one key is a caller error (``ValueError``), naming the"
+        " key",
     )
 
 
@@ -546,6 +641,14 @@ def test_gaps() -> None:
     # Not ended: P4 covers the record only.
     assert "- `SiteToSiteVpn.get_vpn_exclusions`" in unmarked
     assert "- `NatRules.get_port_forwarding_rules`" in unmarked
+    # On both one-table families a rule between two interfaces can be reported by neither read.
+    assert "and on the other, a rule between two interfaces that are not zones" in unmarked
+    assert "`access_lists.py`" in unmarked
+    assert "Both reads now report every rule that belongs to their list" in unmarked
+    across = gaps[gaps.index("an order across two rule lists that share one device list [") :]
+    across = across[: across.index("rules without the driver's mark that no function reports [")]
+    assert "`access_lists.py`, `firewall_zones.py`" in across
+    assert "a shaping rule by application, application class, host name or DSCP value" in gaps
     for title in (
         "a 1:1 NAT rule that allows a protocol outside `RuleProtocol`",
         "a port mapping of a protocol outside `PortMappingProtocol`",

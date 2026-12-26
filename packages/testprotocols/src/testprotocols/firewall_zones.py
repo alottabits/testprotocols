@@ -231,6 +231,13 @@ class FirewallZones(Protocol):
         It promises the traffic from *src_zone* to *dst_zone* only. Replies are promised only where
         the pair from *dst_zone* to *src_zone* accepts too.
 
+        On a family that holds the rules of all interfaces in one table, a pair that blocks is
+        written ahead of every access-list rule that allows (``AccessLists.set_acl``) and of every
+        pair that accepts. A pair that accepts is written behind every access-list rule, the closing
+        elements included, and behind every pair that blocks. Both stand ahead of the zones'
+        defaults (``docs/archetypes/README.md``, "Matched by key"). An order that cannot give this
+        is refused per value, naming the rules in the way.
+
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
         ``False`` per value. On a family that holds one switch for both directions of a pair,

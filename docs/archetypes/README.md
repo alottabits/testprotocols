@@ -579,7 +579,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   connection. Third, a filter rule that several bindings share
   (`SwitchAclRule.beyond_binding`), on a family that holds the rules of all
   interfaces in one table: `AccessLists.set_acl` for one binding keeps it as
-  held, and a request that changes, moves or leaves out such a rule is refused.
+  held, and a request that changes, moves, leaves out or adds one is refused.
   *Why:* the caller named one binding, and the read shows the rule, so the
   caller can send it back.
 - **Asynchronous read.** A read the plane computes asynchronously returns

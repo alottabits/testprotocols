@@ -17,12 +17,13 @@ unless the lists the binding holds have no other rule. An empty rule list remove
 driver unbinds whatever list the binding holds, whoever bound it, and the objects that carry the
 driver's name mark (a name the driver gives every object it creates, stated by the driver) are
 deleted, whoever created them; an object without the mark stays, whoever created it
-(``docs/archetypes/README.md``, "Read and write reach"). A binding left open to unmatched traffic
-reads back with a trailing allow rule for each part left open, so a read of the written rules does
-not match them. A rule held switched off keeps its place and is reported there with its state; it
-neither opens nor closes the binding. Which device list each slot of a binding holds (the slot named
-by the binding, the direction and the address family) is read by ``get_bound_list`` and written by
-``set_bound_list``, the way to bind again a list another hand made.
+(``docs/archetypes/README.md``, "Read and write reach"). On a family with one rule table nothing is
+unbound and the mark plays no part (``AccessLists.set_acl``). A binding left open to unmatched
+traffic reads back with a trailing allow rule for each part left open, so a read of the written
+rules does not match them. A rule held switched off keeps its place and is reported there with its
+state; it neither opens nor closes the binding. Which device list each slot of a binding holds (the
+slot named by the binding, the direction and the address family) is read by ``get_bound_list`` and
+written by ``set_bound_list``, the way to bind again a list another hand made.
 """
 
 from __future__ import annotations
@@ -108,16 +109,35 @@ class AccessLists(Protocol):
         of the request.
 
         A rule that names an interface on each side is not part of the list (``FirewallZones``) and
-        stays as held. Traffic passes only if each list lets it through, so a rule of either that
-        blocks goes ahead of a rule of the other that allows (``docs/archetypes/README.md``,
-        "Matched by key"): the binding's own rules stand ahead of every such rule that lets the
-        binding's traffic through, and its allow rules stand behind every such rule that blocks it.
-        An order that cannot give this is refused per value, naming the rule. The closing element
-        stands ahead of every such rule that lets the binding's traffic through. Where one of those
-        stands ahead of a ``beyond_binding`` rule, it would decide before the rules the request
-        places behind that one. The closing element then stands ahead of it, provided that every
-        rule of the request from there on has ``RuleAction.DENY``: the same traffic is dropped.
-        Otherwise the write is refused per value, naming the rule that stands in the way.
+        stays as held. So is a rule that ``FirewallZones`` reads as a zone's default
+        (``Zone.default_input``, ``default_forward``, ``default_output``): it belongs neither to
+        this list nor to that of a ``ManagementBinding``, and stays as held.
+
+        *Placement in the one table.* Between this list and the rules that name an interface on each
+        side, a rule of either that blocks goes ahead of a rule of the other that allows
+        (``docs/archetypes/README.md``, "Matched by key"). The binding's own rules and the closing
+        element stand ahead of each such rule that lets the binding's traffic through, and its allow
+        rules stand behind each such rule that blocks it. The binding's own rules and the closing
+        element also stand ahead of a zone's default, which decides only what no other rule does and
+        does not count as a rule that blocks. This placement binds the rules the write adds or
+        moves. A rule kept at its place stays there, and a list equal to what ``get_acl`` gives
+        sends nothing.
+
+        Where a rule that lets the binding's traffic through, or a zone's default, stands ahead of a
+        ``beyond_binding`` rule, it would decide before the rules the request places behind that
+        one. The closing element then stands ahead of it, provided that every rule of the request
+        from there on has ``RuleAction.DENY``: the same traffic is dropped.
+
+        An order that cannot give this placement, and that this exception does not cover, is refused
+        per value, naming the rules in the way, and nothing is sent. The way out is to remove the
+        pair with ``FirewallZones.remove_forwarding`` and to set it again with ``set_forwarding``,
+        which gives it its place; a pair that another hand made, or another rule, that the contract
+        cannot remove is put right on the device.
+
+        Where the table holds the lists of two bindings that the same traffic can match (ingress of
+        one interface, egress of another), traffic passes only if both lists let it through. Where
+        the family's table has no form that gives this, the write is refused per value, naming the
+        other binding, and nothing is sent.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
         under a free name, and the shared list stays as held. Where the family cannot, it writes
@@ -137,10 +157,11 @@ class AccessLists(Protocol):
         anything is sent. The driver's closing element is always written on. An open binding, one
         that lets unmatched traffic through, reads back as its rules followed by an allow rule for
         each part left open (``get_acl``). Writing that read back gives the same read and the same
-        traffic treatment, each open part written as the explicit allow rule the read gave (the
-        driver's closing deny-all then follows); a rule that is off is written back off, in its
-        place, and opens nothing. Writing back a deny-all list the binding holds, as ``get_acl``
-        returned it, sends nothing. A rule tied to a time range is read with the time range named in
+        traffic treatment, each open part written as the explicit allow rule the read gave, save as
+        ``get_acl`` states for a family with one rule table (the driver's closing deny-all then
+        follows); a rule that is off is written back off, in its place, and opens nothing. Writing
+        back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing. A rule
+        tied to a time range is read with the time range named in
         ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps its time range.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
@@ -178,14 +199,16 @@ class AccessLists(Protocol):
         that names the binding's interface and no other, whoever made it, and every rule that names
         no interface, or names this one together with others, with ``beyond_binding=True``. A rule
         that names an interface on each side is not reported: it decides the traffic between those
-        two, and ``FirewallZones`` reads it, within what ``list_forwarding`` states. A list that
-        holds ``beyond_binding`` rules only means that the binding has no filter of its own; no
-        allow rule is appended to it.
+        two, and ``FirewallZones`` reads it, within what ``list_forwarding`` states. Where that read
+        leaves the rule out, no function reports it, for now (``GAPS.md``, 2026-12-26). A rule that
+        ``FirewallZones`` reads as a zone's default is not reported either, here or for a
+        ``ManagementBinding``. A list that holds ``beyond_binding`` rules only means that the
+        binding has no filter of its own; no allow rule is appended to it.
 
         Where the binding has rules of its own and no closing element, and rules between two
-        interfaces can decide the traffic none of them matches, the allow rule that is appended
-        names those rules in ``unreported_matches``. Written back unchanged, it leaves the open end
-        as held.
+        interfaces, or a zone's default, can decide the traffic none of them matches, the allow rule
+        that is appended names those rules in ``unreported_matches``. Written back unchanged, it
+        leaves the open end as held.
 
         On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
         rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is

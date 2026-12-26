@@ -254,7 +254,10 @@ class NatRules(Protocol):
         request that gives them places one device rule cannot hold splits it into one device rule
         for each uplink, each with the settings of the held one.
 
-        An exemption that the device holds as a line in several lists is written in one commit where
+        On a device that holds an exemption as a line of a translation rule's list
+        (``get_outbound_rules``), a write puts the line in the list of every later rule of that
+        uplink. An exemption with no later rule has no list to stand in and is refused per value. An
+        exemption that the device holds as a line in several lists is written in one commit where
         the family has one. Elsewhere the driver's docstring states the moment between the steps as
         a loss (``lossy:``), with its source.
 
@@ -313,6 +316,11 @@ class NatRules(Protocol):
         list that takes only what an earlier rule of another list leaves names that rule in
         ``unreported_matches``. A request with ``leaves_untranslated=True`` is refused per value
         where a mapping that stands ahead would translate traffic it exempts, naming the mapping.
+
+        On a device that holds an exemption as a line of a translation rule's list, and not as a
+        rule of its own, the line reads as a rule of its own, ahead of the rule it stands in; the
+        same line in the lists of several rules reads as one exemption. Where a later rule could
+        still translate the traffic, the read raises the no-acknowledgement error, naming the list.
 
         A device whose outbound source translation is a setting of each uplink refuses both members,
         this one and ``set_outbound_rules``, with ``NotSupportedError``, and carries

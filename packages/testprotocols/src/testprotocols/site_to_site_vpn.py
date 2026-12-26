@@ -268,7 +268,7 @@ class SiteToSiteVpn(Protocol):
         different exits and overlapping matches each name the other in ``unreported_matches``, by
         its match in the device's own words: the list cannot say which of them decides. This word is
         not part of the key, so a request that gives the pair back is paired by the matches and the
-        other words.
+        other words. It is no condition either: alone it does not make the legacy form raise.
 
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
         reports") counts for this member, a policy entry that lets traffic past a tunnel without the
