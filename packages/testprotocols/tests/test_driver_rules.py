@@ -726,11 +726,17 @@ def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> No
 
 
 @pytest.mark.parametrize("member", ["ospf:Ospf:get_ospf_config", "bgp:Bgp:get_bgp_config"])
-def test_p4_none_never_stands_for_a_process_the_read_leaves_out(member: str) -> None:
+def test_p4_none_never_stands_for_a_shown_process_the_read_leaves_out(member: str) -> None:
     doc = _doc(_member(member))
-    assert "Where the device holds only such a process, the read raises" in doc
-    assert "``None`` always says that the device holds none" in doc
-    assert "fails there too: it never returns as if the device held none" in doc
+    assert "holds only such a process and its management interface shows it, the read" in doc
+    assert "raises the no-acknowledgement error naming it, never returning ``None``" in doc
+    assert "fails there too" in doc
+    assert "neither ``None`` nor a removal that returns rules such a process out" in doc
+
+
+def test_p4_bgp_says_a_wider_filter_is_left_out() -> None:
+    doc = _doc(_member("bgp:Bgp:get_bgp_config"))
+    assert "the device holds as a filter that covers more than that network" in doc
 
 
 def test_p3_gaps_names_the_policy_rules_that_cannot_stand_side_by_side() -> None:

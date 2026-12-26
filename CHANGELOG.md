@@ -3091,8 +3091,10 @@ their tags and PR history.
   `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a
   test does not take the list as complete. `testprotocols.ospf:Ospf.get_ospf_config` and
   `testprotocols.bgp:Bgp.get_bgp_config` raise where the device holds only a process they
-  leave out, and never return `None` there; the removal (`None` to the paired write) fails
-  there too. Each driver states in a `lossy:` line, per
+  leave out and its management interface shows it, and never return `None` there; the removal
+  (`None` to the paired write) fails there too. On the 2 families whose interface does not show
+  a process of another virtual device, neither `None` nor a removal that returns rules such a
+  process out. Each driver states in a `lossy:` line, per
   member, the settings it knows it does not report. The rule binds the members this release
   adds and the unreleased ones, whose drivers follow it; released members are brought under it
   by the released-members proposal announced in PR #115, not by this change. No signature

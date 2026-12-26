@@ -82,9 +82,11 @@ class Ospf(Protocol):
         counts for this member, an OSPF process beside the one read (another number, version or
         routing instance), or an interface whose subnet the configuration does not state, is left
         out of this read, for now; the driver's docstring says so. Where the device holds only such
-        a process, the read raises the no-acknowledgement error naming it: ``None`` always says that
-        the device holds none. ``set_ospf_config(None)`` fails there too: it never returns as if the
-        device held none.
+        a process and its management interface shows it, the read raises the no-acknowledgement
+        error naming it, never returning ``None``, and ``set_ospf_config(None)`` fails there too. On
+        the families the same entry counts for a process of another virtual device that the
+        interface does not show, neither ``None`` nor a removal that returns rules such a process
+        out.
         """
         ...
 
