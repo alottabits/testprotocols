@@ -1281,8 +1281,8 @@ their tags and PR history.
   of 2026-12-11: two identities for one route cannot coexist, and a re-add by name would
   silently add a path). The record is keyword-only (`@dataclass(kw_only=True)`), its fields in order `destination_cidr`,
   `gateway` and `interface` (both `str | None`, required: the next-hop address and the exit
-  interface, at least one given, both `None` malformed), then `vrf`, `name`, `probe` and
-  `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
+  interface, at least one given, both `None` malformed unless
+  `discard` is `True`), then `vrf`, `name`, `probe` and `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
   configured), each defaulting to `None`. `next_hop` is renamed `gateway`, so a positional
   construction and one naming `next_hop` raise `TypeError`. An entry is identified by
   `(vrf, destination_cidr, gateway, interface)`; the name is a label, not a key (`None` the
@@ -1312,7 +1312,8 @@ their tags and PR history.
   `distance` where its cited pages show them or its parse carries them (with `unverified:`),
   implements the key form of `remove_static_route`, and keeps the name form for the period with
   its `DeprecationWarning`; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #124, #000.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
   form: `remove_static_route(name: str | None = None, vrf: str | None = None, *,
   destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
@@ -3693,7 +3694,7 @@ their tags and PR history.
   `docs/proposals/2026-12-24-driver-rules.md` P1, P2; PRs #124, #132, #141.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`, `probe`,
-  `distance`, `tag` and `enabled`, and a write of a field the family holds per route (a tag and the
+  `distance`, `tag`, `enabled` and `discard_notice`, and a write of a field the family holds per route (a tag and the
   administrative state among them) is sent and changes the route's sibling entries, which the read
   shows; a `tag` of `0` or out of range is a `ValueError`, and a tag or `enabled=False` the family's
   entry cannot hold is refused per value. A held tag or a switched-off entry is reported where the
@@ -3713,7 +3714,9 @@ their tags and PR history.
   router family. Both raises are stated in both docstrings. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2,
   `docs/proposals/2026-12-18-own-state-per-object.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #141.
+  `docs/proposals/2026-12-24-driver-rules.md` P5, P7,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #128, #132, #141,
+  #000.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a source's own state plays no part, so a static route or an interface
   the device holds switched off is a source like any other, and its prefix is listed. Before
