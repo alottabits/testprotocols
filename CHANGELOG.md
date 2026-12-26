@@ -1812,7 +1812,10 @@ their tags and PR history.
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` or
   `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` in server mode is sent over a held
   option that differs from the field that states its code, sets the field and removes the
-  option (the read raises). No signature changes. Migration, per capability: raise the
+  option (the read raises). For `set_interface_dhcp` the second exception also covers the
+  pool's own fields: over a held range bound, mask, gateway or DNS server list the read raises
+  over, a write in server mode is sent and sets the value asked for (migration: send it, do not
+  raise). No signature changes. Migration, per capability: raise the
   no-acknowledgement error where `NotSupportedError` or `KeyError` was raised:
   `testprotocols.static_routes:StaticRoutes.add_static_route` and `remove_static_route`,
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,

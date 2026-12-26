@@ -98,25 +98,29 @@ class AccessLists(Protocol):
     def get_acl(self, binding: AclBinding, direction: AclDirection) -> list[SwitchAclRule]:
         """Return the ordered ACL for *binding* / *direction*.
 
-        Every rule the list holds is returned in its place in the order, with its own state
-        (``SwitchAclRule.enabled``); a rule that is off is returned, never left out. The driver's
-        closing element is not returned while it is on, unless the lists the binding holds have no
-        other rule: it is then returned as the deny-all rule it is, since the binding denies traffic
-        and an empty read would say that it holds no filter. Held off, it is returned in its place
-        as the deny-all rule it is, with ``enabled=False``. When the binding holds rules but lets
-        unmatched traffic through anywhere — an address family left unbound, a missing or empty
-        list, a list that no deny-all rule that is on closes where the device does not discard what
-        reaches the end of a list, or a device default that passes unmatched traffic — the rules are
-        followed by an allow rule for each part left open: for an address family left open, a rule
-        for that family alone (``0.0.0.0/0`` or ``::/0``); for a management service left open, a
-        rule for its protocol and port; an allow-any rule only where everything is open. A single
-        allow-any rule would be false for a closed part, and writing it back would open that part.
-        So a read after a write that left a part open does not match the rules written. Only the
-        rules that are on count for this: a rule that is off neither opens nor closes the binding,
-        and no allow rule is appended because of it. A rule tied to a time range, or that matches on
-        anything else the record has no field for, is returned with that condition named in
-        ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``, "Read and write
-        reach"). A binding with no filter reads back empty.
+        Every rule the list holds but those named below is returned in its place in the order, with
+        its own state (``SwitchAclRule.enabled``); a rule that is off is returned, never left out.
+        The driver's closing element is not returned while it is on, unless the lists the binding
+        holds have no other rule: it is then returned as the deny-all rule it is, since the binding
+        denies traffic and an empty read would say that it holds no filter. Held off, it is returned
+        in its place as the deny-all rule it is, with ``enabled=False``. When the binding holds
+        rules but lets unmatched traffic through anywhere — an address family left unbound, a
+        missing or empty list, a list that no deny-all rule that is on closes where the device does
+        not discard what reaches the end of a list, or a device default that passes unmatched
+        traffic — the rules are followed by an allow rule for each part left open: for an address
+        family left open, a rule for that family alone (``0.0.0.0/0`` or ``::/0``); for a management
+        service left open, a rule for its protocol and port; an allow-any rule only where everything
+        is open. A single allow-any rule would be false for a closed part, and writing it back would
+        open that part. So a read after a write that left a part open does not match the rules
+        written. Only the rules that are on count for this: a rule that is off neither opens nor
+        closes the binding, and no allow rule is appended because of it. A rule tied to a time
+        range, or that matches on anything else the record has no field for, is returned with that
+        condition named in ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``,
+        "Read and write reach"). A binding with no filter reads back empty.
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule without the driver's mark is reported by no
+        function, for now; the driver's docstring says so and names the mark.
         """
         ...
 

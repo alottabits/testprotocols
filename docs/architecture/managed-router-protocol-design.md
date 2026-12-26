@@ -6674,8 +6674,9 @@ the proposal's device checks stay open, each with the behaviour it states until 
   where these records say "refused per value".
   `InterfaceDhcp.set_interface_dhcp`: where a held DHCP option differs from
   the field that states its code, the read raises (the 2026-12-09 delta),
-  and a write in server mode sets the field and removes the option (accepted
-  by the maintainer on 2026-12-26).
+  and a write in server mode sets the field and removes the option; the same
+  holds for a held range bound, mask, gateway or DNS server list the record
+  cannot state (both accepted by the maintainer on 2026-12-26).
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

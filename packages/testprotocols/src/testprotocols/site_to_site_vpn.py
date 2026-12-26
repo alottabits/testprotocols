@@ -253,7 +253,12 @@ class SiteToSiteVpn(Protocol):
         Flows matching an exclusion bypass the site-to-site overlay and leave by the
         exclusion's exit, even when an overlay route — including an overlay default learned
         from a routing protocol — covers the destination. Empty list when every flow is
-        eligible for overlay routing.
+        eligible for overlay routing, but for the case below.
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a policy entry that lets traffic past a tunnel without the
+        driver's mark is reported by no function, for now; the driver's docstring says so and names
+        the mark.
 
         ``form="current"`` returns one ``VpnExclusion`` per held exclusion, its match and its
         exit as the device holds it: an uplink name, an ``UplinkClass`` with the device's own

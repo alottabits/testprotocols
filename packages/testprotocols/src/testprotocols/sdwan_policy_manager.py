@@ -217,8 +217,8 @@ class SdwanPolicyManager(Protocol):
     def get_uplink_selection(self) -> list[UplinkSelectionRule]:
         """Return the uplink-selection rules in evaluation order.
 
-        Every rule is reported; a match condition the record has no field for is named in the rule's
-        ``unreported_matches`` (``UplinkSelectionRule``).
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``UplinkSelectionRule``).
 
         On a family whose overlay exclusions are rules of this policy list
         (``SiteToSiteVpn.get_vpn_exclusions``), a rule carrying the exclusion members' mark (the
@@ -226,6 +226,11 @@ class SdwanPolicyManager(Protocol):
         an exclusion, read through ``SiteToSiteVpn``; a rule without the mark is a steering
         rule. Where the family's rules cannot carry the mark, the member refuses
         (``NotSupportedError``, naming the rule).
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule in a policy container of another name than the
+        driver's is reported by no function, for now; the driver's docstring says so and names the
+        container.
         """
         ...
 

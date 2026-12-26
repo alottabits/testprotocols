@@ -72,8 +72,8 @@ class L3Firewall(Protocol):
     def get_outbound_rules(self) -> list[L3Rule]:
         """Return the outbound (LAN→WAN) rules in evaluation order.
 
-        Every rule is reported; a match condition the record has no field for is named in the rule's
-        ``unreported_matches`` (``L3Rule``).
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``L3Rule``).
 
         On a family whose outbound address rules and application rules are one device list in which
         the first match decides, this read reports its own rules in their order; no read shows their
@@ -87,6 +87,11 @@ class L3Firewall(Protocol):
         (``NotSupportedError``, naming the rule). Where the device holds two rules of one marked
         name, it raises the no-acknowledgement error, naming them (``docs/archetypes/README.md``,
         "Which error").
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule in a policy container of another name than the
+        driver's is reported by no function, for now; the driver's docstring says so and names the
+        container.
         """
         ...
 

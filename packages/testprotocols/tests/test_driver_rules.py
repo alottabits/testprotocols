@@ -118,7 +118,8 @@ def test_p3_p4_rules() -> None:
         "A rule that names a condition no held rule carries is refused per value",
         "A read-only operational list leaves out a row it cannot attribute and says so.",
         "so every rule is visible in exactly one place. Interim, for the lists `GAPS.md`"
-        " (2026-12-26, rules that no function reports) names, and for no other:",
+        " (2026-12-26, rules without the driver's mark that no function reports) names, and for no"
+        " other:",
         "the empty list is sent and removes it.",
         "who created an object plays no part: an object the record describes is reported and"
         " managed whoever wrote it.",
@@ -672,3 +673,27 @@ def test_p7_the_exceptions_to_which_error() -> None:
         doc = _doc(_member(member))
         assert "it sets the field and removes every held option of that code" in doc, member
         assert "the read raises, and a write in server mode is sent all the same" in doc, member
+    doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
+    assert (
+        "a held range bound, mask, gateway or DNS server list is one the record cannot state" in doc
+    )
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "nat_rules:NatRules:get_port_forwarding_rules",
+        "access_lists:AccessLists:get_acl",
+        "site_to_site_vpn:SiteToSiteVpn:get_vpn_exclusions",
+        "traffic_shaping:TrafficShaping:get_shaping_rules",
+        "firewall_zones:FirewallZones:list_zones",
+        "firewall_zones:FirewallZones:list_forwarding",
+        "l3_firewall:L3Firewall:get_outbound_rules",
+        "l7_firewall:L7Firewall:get_rules",
+        "sdwan_policy_manager:SdwanPolicyManager:get_uplink_selection",
+    ],
+)
+def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
+    doc = _doc(_member(member))
+    assert "rules without the driver's mark that no function reports" in doc
+    assert "is reported by no function, for now" in doc

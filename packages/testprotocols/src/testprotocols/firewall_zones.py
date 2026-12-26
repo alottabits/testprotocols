@@ -117,7 +117,12 @@ class FirewallZones(Protocol):
         ...
 
     def list_zones(self) -> list[Zone]:
-        """Return all zones currently configured on the device."""
+        """Return all zones currently configured on the device but those named below.
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, an interface list or a zone without the driver's mark is
+        reported by no function, for now; the driver's docstring says so and names the mark.
+        """
         ...
 
     def get_zone(self, name: str) -> Zone:
@@ -241,7 +246,12 @@ class FirewallZones(Protocol):
         ...
 
     def list_forwarding(self) -> list[ZonePolicy]:
-        """Return every configured zone-pair forwarding policy."""
+        """Return every configured zone-pair forwarding policy but those named below.
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a policy of a zone pair without the driver's mark is
+        reported by no function, for now; the driver's docstring says so and names the mark.
+        """
         ...
 
     def remove_forwarding(self, src_zone: str, dst_zone: str) -> None:

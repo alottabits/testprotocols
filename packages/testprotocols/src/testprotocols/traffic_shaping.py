@@ -253,8 +253,13 @@ class TrafficShaping(Protocol):
         """Return the shaping rules in evaluation order.
 
         Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched off
-        is returned in its place. Every rule is reported; a match condition the record has no field
-        for is named in the rule's ``unreported_matches``.
+        is returned in its place. Every rule is reported but those named below; a match condition
+        the record has no field for is named in the rule's ``unreported_matches``.
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule without the driver's mark, or in a policy container
+        of another name than the driver's, is reported by no function, for now; the driver's
+        docstring says which.
         """
         ...
 

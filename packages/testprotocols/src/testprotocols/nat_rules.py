@@ -197,8 +197,13 @@ class NatRules(Protocol):
     def get_port_forwarding_rules(self) -> list[PortForwardRule]:
         """Return the port-forwarding rules.
 
-        Every rule is reported; a match condition the record has no field for is named in the rule's
-        ``unreported_matches`` (``PortForwardRule``).
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``PortForwardRule``).
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule that sends traffic to the device itself, naming no
+        inside host, without the driver's mark is reported by no function, for now; the driver's
+        docstring says so and names the mark.
         """
         ...
 
