@@ -811,6 +811,7 @@ namespace publishes its in-namespace name); empty when it has no test leg.
 - Dynamic-addressing convention: a driver never writes an address it was not given when it flips `enabled`.
 - Per interface nature (amended at the method-grain review, design M67): `set_interface` writes `enabled` where the interface carries its own administrative leaf (every router interface; an SVI on a CLI-managed switch). Where the interface's administrative state is its port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch, whose routing-interface object has no administrative field), `set_interface` refuses per value an `enabled` that differs from what the device holds, and `SwitchPorts.set_port` is the lever, so the two writers never meet on one leaf. Overturned by a switch family whose routed port carries an administrative leaf separate from the port's.
 **Migration impact:** none (defaulted field).
+**Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P5):** the per-value refusal over the port's state is withdrawn. Where the administrative state is a routed port's, `set_interface`, `SwitchPorts.set_port` and `PortLink.set_port_enabled` are all sent, every read reports the new value, and the driver states the shared place; an interface with no administrative setting still refuses `False` per value. Which function the setting should have is a row of the `GAPS.md` entry of 2026-12-25.
 
 ---
 
@@ -887,6 +888,7 @@ namespace publishes its in-namespace name); empty when it has no test leg.
 - The overlay owns it: `set_interface` refuses per value an `enabled` that differs from the overlay's state on that interface. The other three families have no shared leaf.
 - Overturned if this design gives the tunnel's administrative state to `RoutedInterfaces`.
 **Migration impact:** none for a caller that sets the overlay state through `set_vpn_config`; a driver on a sharing family adds the per-value refusal.
+**Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P5):** the owner no longer refuses the other function. `set_interface` of `enabled` on the overlay's tunnel interface is sent, as `set_vpn_config` is; both reads report the new state and the driver states the shared place. Which function the setting should have is a row of the `GAPS.md` entry of 2026-12-25.
 
 ---
 

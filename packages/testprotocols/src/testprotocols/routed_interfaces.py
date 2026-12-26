@@ -31,11 +31,13 @@ class RoutedInterfaces(Protocol):
         parameter keeps its value; a family that can only recreate carries the other values
         across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
-        ``enabled`` follows the interface's nature (``RoutedInterface``). On a family whose
-        overlay is switched off on its tunnel interface, that setting is the overlay's own
-        (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it as its ``enabled``, and a
-        write of an ``enabled`` that differs from what the device holds is refused per value,
-        naming ``SiteToSiteVpn.set_vpn_config``.
+        ``enabled`` follows the interface's nature (``RoutedInterface``). On a family whose overlay
+        is switched off on its tunnel interface, that setting is the overlay's own
+        (``SiteToSiteVpnConfig.enabled``): the tunnel's record reports it as its ``enabled``, a
+        write of ``enabled`` is sent, ``SiteToSiteVpn.get_vpn_config`` then reports the new state
+        too, and the driver's docstring states the shared place (``docs/archetypes/README.md``,
+        "Shared-object scope"). So it is for a port whose administrative state ``PortLink`` or
+        ``SwitchPorts`` also reaches.
 
         Reading the interface back (``get_interface``): a device that does not print its default
         MTU reports it as ``None``, also when the write named it.
@@ -48,19 +50,20 @@ class RoutedInterfaces(Protocol):
         An empty address: ``ip_address=""`` and ``subnet=""`` together state that the interface
         holds no primary address, and the driver removes a held one; ``""`` means the same in both
         directions. One of the two empty and the other not is malformed (``ValueError``) in every
-        family. A non-empty ``secondary_addresses`` with an empty primary is refused per value
-        where the family cannot hold a secondary address without a primary. ``""`` is a
-        configured address only: an address the interface leases as a DHCP client
-        (``DhcpClient``) is not a configured primary address and reads ``""``; writing ``""``
-        does not stop the client. A write that only changes the administrative state or the MTU
-        passes the held address, as ``set(get())`` does; ``""`` never means "leave the
-        address". The removal of a held address is sent where the family's cited pages show the
-        form; elsewhere a write of ``""`` to an interface that holds an address is refused per
-        value (``NotSupportedError``), and a write of ``""`` to a bare interface is accepted
-        (nothing to send). The removal names the held primary address: a form that removes every
-        address of the interface at once is not used. Where the device requires the secondary
-        addresses to be deleted before the primary, a write of ``""`` with secondary addresses
-        still given is refused per value, naming them.
+        family. A non-empty ``secondary_addresses`` with an empty primary is refused per value where
+        the family cannot hold a secondary address without a primary. ``""`` is a configured address
+        only: an address the interface leases as a DHCP client (``DhcpClient``) is not a configured
+        primary address and reads ``""``; writing ``""`` does not stop the client. A write that only
+        changes the administrative state or the MTU passes the held address, as ``set(get())`` does;
+        ``""`` never means "leave the address". The removal of a held address is sent where the
+        family's cited pages show the form; elsewhere a write of ``""`` to an interface that holds
+        an address is refused per value (``NotSupportedError``), and a write of ``""`` to a bare
+        interface is accepted (nothing to send). The removal takes the address with its own
+        settings, those no read reports included; where a redundancy group is nested in the address,
+        it is refused per value, naming ``GatewayRedundancy.remove_group``. It names the held
+        primary address: a form that removes every address of the interface at once is not used.
+        Where the device requires the secondary addresses to be deleted before the primary, a write
+        of ``""`` with secondary addresses still given is refused per value, naming them.
 
         A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
@@ -84,17 +87,15 @@ class RoutedInterfaces(Protocol):
         its way back is the found record written back with ``set_interface``. Where the family
         builds an aggregate interface through ``LinkAggregation``, its removal is
         ``LinkAggregation.remove_group``'s: a family that refuses it here names that member. A
-        family may also remove an aggregate interface here. The removal is refused per value (the
-        "No side effects" rule) while the interface holds a setting no read reports, naming it, or
-        state the read cannot state; there is no way out through the contract
-        (``docs/archetypes/README.md``, "A device can hold such text all the same"). It is refused
-        per value while the interface holds a setting another member's read reports, naming that
-        member: a test takes those away first.
-        Objects elsewhere that only name the interface (a static route through it) are left to
-        the device: the device rejects the removal, which raises naming the step, or the object
-        goes inactive and its read still reports it. A family whose cited pages show no removal
-        form refuses the member (``NotSupportedError``); a family whose pages show it for some
-        kinds of interface only refuses the others per value, naming the kind.
+        family may also remove an aggregate interface here. The removal takes the object whole,
+        settings no read reports included. It is refused only where the family cannot remove the
+        object, or where the result would not read back. What another member put on the interface
+        goes with it. Something elsewhere that only names the interface (a static route through it,
+        an OSPF area, a DHCP server) does not block the removal: what the device then does is its
+        reaction. The device rejects the removal, which raises naming the step, or the object goes
+        inactive and its read still reports it. A family whose cited pages show no removal form
+        refuses the member (``NotSupportedError``); a family whose pages show it for some kinds of
+        interface only refuses the others per value, naming the kind.
 
         What the contract can put on an interface, and the member that takes it away:
 
@@ -109,8 +110,7 @@ class RoutedInterfaces(Protocol):
         - shaping rules: ``TrafficShaping.set_shaping_rules`` with ``[]``;
         - uplink limits: ``TrafficShaping.set_uplink_bandwidth`` with ``0``, which also takes
           away the binding once no shaping rule needs it;
-        - a filter the driver bound: ``AccessLists.set_acl`` with an empty list;
-        - a filter bound by another hand: the unbind form of ``AccessLists``;
+        - a filter, whoever bound it: ``AccessLists.set_acl`` with an empty list;
         - a redundancy group: ``GatewayRedundancy.remove_group``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state

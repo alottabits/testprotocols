@@ -26,12 +26,21 @@ class OutboundNatRule:
     off occupies its key, and a request of that key writes the state the request gives. A family
     whose entries have no switch refuses ``False`` per value. It is not whether the device
     translates by the entry (``NatRules.get_translations``).
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     uplink: str  # the WAN interface traffic leaves through; the key
     source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
     translated_address: str | None = None  # None = the uplink's own address; else one address
     enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 class UplinkTranslationState(StrEnum):
@@ -152,30 +161,28 @@ class ProbeConfig:
     """A probe the device holds, as ``ReachabilityProbe`` writes and reads it.
 
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
-    source address the device holds, in address form only. *interval_s* is the time between
-    probe runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default.
-    On a write these are caller errors (``ValueError``, before any request): a *name* that is
-    empty, blank or contains a line break; a *target* or *source* that is not an address; a
-    *source* of another address family than the *target*; a *source* of ``0.0.0.0`` or ``::``;
-    a *vrf* given as the empty string; an *interval_s* below 1; a negative *timeout_ms*. A
-    well-formed value a family cannot hold is refused per value (``NotSupportedError``) after
-    these checks; a *timeout_ms* of 0 is a value, refused per value where the family cannot
-    set it.
-    *vrf* is the routing instance the probe runs in, in the vocabulary of ``RouteEntry.vrf``;
-    ``None`` means no instance is named — the device's main table. The main table has no name
-    in this contract: a driver refuses the family's own name or number for it per value
-    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
-    the main table as ``None``, never by a name.
-    *enabled* is the caller's choice, read from the configuration: ``True`` means the device
-    holds the probe scheduled to run, starting now; ``False`` means it holds the probe not
-    scheduled to run (no schedule, or its own switch off). A probe whose schedule holds a start
-    time or a trigger other than "now" cannot be stated by it: ``get_probe`` and ``list_probes``
-    raise naming it, and ``set_probe`` of that name is refused per value. A lifetime, a single
-    run and an age-out are settings of their own, which this record does not report and
-    ``ReachabilityProbe.set_probe`` never sets; so is a delay after the probe or the device starts,
-    which is not a start time (a delay the schedule holds as its start, in place of "now", is
-    one). Whether the device is running the probe now, and what it found, are read through
-    ``ReachabilityProbe.get_probe_state``. It is not part of the key.
+    source address the device holds, in address form only. *interval_s* is the time between probe
+    runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default. On a
+    write these are caller errors (``ValueError``, before any request): a *name* that is empty,
+    blank or contains a line break; a *target* or *source* that is not an address; a *source* of
+    another address family than the *target*; a *source* of ``0.0.0.0`` or ``::``; a *vrf* given as
+    the empty string; an *interval_s* below 1; a negative *timeout_ms*. A well-formed value a family
+    cannot hold is refused per value (``NotSupportedError``) after these checks; a *timeout_ms* of 0
+    is a value, refused per value where the family cannot set it. *vrf* is the routing instance the
+    probe runs in, in the vocabulary of ``RouteEntry.vrf``; ``None`` means no instance is named —
+    the device's main table. The main table has no name in this contract: a driver refuses the
+    family's own name or number for it per value (``NotSupportedError``) before any write, the
+    message pointing to ``None``; a read reports the main table as ``None``, never by a name.
+    *enabled* is the caller's choice, read from the configuration: ``True`` means the device holds
+    the probe scheduled to run, starting now; ``False`` means it holds the probe not scheduled to
+    run (no schedule, or its own switch off). A probe whose schedule holds a start time or a trigger
+    other than "now" cannot be stated by it: ``get_probe`` and ``list_probes`` raise naming it, and
+    ``set_probe`` of that name raises the same error. A lifetime, a single run and an age-out are
+    settings of their own, which this record does not report and ``ReachabilityProbe.set_probe``
+    never sets; so is a delay after the probe or the device starts, which is not a start time (a
+    delay the schedule holds as its start, in place of "now", is one). Whether the device is running
+    the probe now, and what it found, are read through ``ReachabilityProbe.get_probe_state``. It is
+    not part of the key.
     """
 
     name: str  # the key

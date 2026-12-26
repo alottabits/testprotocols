@@ -20,9 +20,13 @@ class NtpConfig(Protocol):
     def set_ntp_servers(self, servers: list[NtpServer]) -> None:
         """Replace the NTP-server list.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
-        (``docs/archetypes/README.md``, "Read and write reach").
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry the driver's docstring leaves out by design is left as held: a server that is not the
+        caller's configuration (one learnt from DHCP), or one of another routing instance, which the
+        record cannot name (``docs/archetypes/README.md``, "Read and write reach"). Two held entries
+        of one key make the read raise, naming them, and the empty list is sent.
 
         Reading the list back (``get_ntp_servers``) reports the servers in no particular order.
 
@@ -33,7 +37,11 @@ class NtpConfig(Protocol):
         ...
 
     def get_ntp_servers(self) -> list[NtpServer]:
-        """Return every NTP server the device holds, one switched off with ``enabled=False``."""
+        """Return every NTP server the device holds, one switched off with ``enabled=False``.
+
+        A server that is not the caller's configuration (one learnt from DHCP), or one of another
+        routing instance, is not reported, and the driver's docstring says so (``set_ntp_servers``).
+        """
         ...
 
     def get_sync_state(self) -> NtpSyncState:

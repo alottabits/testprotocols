@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Seventeen named rules", section)
+    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -51,10 +51,11 @@ def test_p1_rules_are_in_the_readme() -> None:
         "valid for writing back to the device it was read from",
         "The driver never sets that setting itself",
         "can anything else on the device depend on it?",
-        "A removal the reversible-writes proposal "
-        "(`docs/proposals/2026-12-11-reversible-writes.md`) adds or changes",
+        "A removal is sent and takes the object whole, the settings no read reports included",
+        "The way back restores the named object, not the device.",
     ):
         assert sentence in section
+    assert "A removal the reversible-writes proposal" not in section
     assert "A removal this proposal" not in section
     assert (
         "An error may show a value the caller passed or the device returned, a secret among"
@@ -83,49 +84,39 @@ def test_p1_rules_are_in_the_readme() -> None:
     assert "The error names the parameter. With any other mode" in create_bss
     assert "never holds the passphrase" not in create_bss
     readme_rules = (
-        'The exception is a removal whose member\'s docstring states a refusal under "Undo" (the'
-        " maintainer's decisions of 2026-12-14, item 5, and 2026-12-15): there that refusal"
-        " governs, and nothing is sent while the object holds state no read reports"
-        " or state the read cannot state.",
-        "Such an object is then neither read nor removed through the contract; there is no way"
-        " out through the contract, and it is put right on the device by other means.",
-        "a write that has to read an object holding such malformed text to keep or change it"
-        " fails with the no-acknowledgement error, since the read it needs fails, while a removal"
-        " of it is refused per value (`NotSupportedError`), since the driver could send it but"
-        " could not put the object back.",
-        'The class of a write that would keep or change an "Ambiguous object" is the one its'
-        " member's docstring states.",
-        'except where the removal\'s docstring states a refusal under "Undo"',
+        "A write that would keep or change such an object fails with the no-acknowledgement error"
+        ' ("Which error").',
+        'the object can still be removed by its key ("Undo", on removals)',
     )
     for sentence in readme_rules:
         assert sentence in readme, sentence
+    for withdrawn in (
+        "The exception is a removal whose member's docstring states a refusal under",
+        "is then neither read nor removed through the contract",
+        "except where the removal's docstring states a refusal under",
+    ):
+        assert withdrawn not in readme, withdrawn
     assert "a write that has to read the object to keep or change it" not in readme
     whole_list = (
         "A whole-list write that would drop the object only by leaving it out is not such a"
-        " removal: over an object holding such malformed text it fails as above, and over an"
-        ' "Ambiguous object" its class is the one its member\'s docstring states.'
+        " removal: a non-empty list fails the same way, and nothing is sent, since the driver"
+        " cannot tell whether the caller meant to keep the object; the empty list is sent and"
+        " removes it."
     )
     assert whole_list in readme
     assert "is not such a removal and fails as above" not in readme
     changelog = _flat("CHANGELOG.md")
     assert "leaving it out fails as above" not in changelog
-    assert whole_list[0].lower() + whole_list[1:] in changelog
+    assert whole_list in changelog
     assert (
         "Migration: raise the no-acknowledgement error on such an object's reads and writes"
         not in (changelog)
     )
     assert (
         "Migration: raise the no-acknowledgement error on such an object's reads, and on a write"
-        " that would keep or change an object holding such malformed text; give a write that would"
-        ' keep or change an "Ambiguous object" the class its member\'s docstring states;'
-        in changelog
+        " that would keep or change it; and send its keyed removal" in changelog
     )
     assert "a write that has to read the object to keep or change it" not in changelog
-    assert (
-        "a write that has to read an object holding such malformed text to keep or change it"
-        " fails with the no-acknowledgement error; the class of a write that would keep or change"
-        ' an "Ambiguous object" is the one its member\'s docstring states.' in changelog
-    )
     from testprotocols.access_lists import AccessLists
     from testprotocols.bgp import Bgp
     from testprotocols.firewall_zones import FirewallZones
@@ -137,25 +128,20 @@ def test_p1_rules_are_in_the_readme() -> None:
     from testprotocols.traffic_shaping import TrafficShaping
 
     no_way = "there is no way out through the contract"
-    # the phrase follows the refusal it closes
-    for member, refusal in (
-        (InterfaceDhcp.set_interface_dhcp, "or state the read cannot state; "),
-        (TrafficShaping.set_shaping_rules, "or state the read cannot state; "),
-        (
-            StaticRoutes.remove_static_route,
-            "(an entry the record cannot state), and nothing is removed; ",
-        ),
-        (RoutedInterfaces.remove_interface, "naming it, or state the read cannot state; "),
-        (GatewayRedundancy.remove_group, "a name), naming it, or state the read cannot state; "),
-        (Bgp.set_bgp_config, "included, or state the read cannot state; "),
-        (Ospf.set_ospf_config, "included, or state the read cannot state; "),
-        (FirewallZones.delete_zone, "naming the pair, or state the read cannot state; "),
-        (FirewallZones.remove_forwarding, "or state the read cannot state; "),
+    # a removal is sent, so no member closes a refusal with the phrase (driver-rules P2, P6)
+    for member in (
+        InterfaceDhcp.set_interface_dhcp,
+        TrafficShaping.set_shaping_rules,
+        StaticRoutes.remove_static_route,
+        RoutedInterfaces.remove_interface,
+        GatewayRedundancy.remove_group,
+        Bgp.set_bgp_config,
+        Ospf.set_ospf_config,
+        FirewallZones.delete_zone,
+        FirewallZones.remove_forwarding,
+        AccessLists.set_bound_list,
     ):
-        assert refusal + no_way in _doc(member), member
-    bound = _doc(AccessLists.set_bound_list)
-    assert '"No side effects"), or state the read cannot state.' in bound
-    assert "as ``get_bound_list`` states. In both cases " + no_way in bound
+        assert no_way not in _doc(member), member
     # every place that lists the rule names after "Named statistic" names the three
     listings = list(re.finditer(r'"Named statistic"', readme))
     assert len(listings) >= 2
@@ -255,8 +241,8 @@ def test_p10_aaa_client_members() -> None:
     assert "a name given twice is malformed (``ValueError``)" in setter
     assert "a name the device does not hold raises ``KeyError``" in setter
     assert "a name held as a server of the other protocol" in setter
-    assert "``OperatorLogin.set_login_order``" in setter
-    assert "first writes a login order without those servers" in setter
+    assert "the write is sent whatever login order is held" in setter  # driver rules, P5
+    assert "first writes a login order without those servers" not in setter
     getter = _doc(AaaClient.get_server_order)
     assert "the family holds one order for this protocol" in getter
     assert "``[]`` where the family holds such an order and no server of this protocol" in getter
@@ -363,28 +349,27 @@ def test_p2_docstrings() -> None:
         "Deprecated: *name*; pass the key (*destination_cidr*, *gateway*, *interface* and *vrf*)."
         " At removal *name* goes and the member takes the key alone, keyword-only. Removal not"
         " before the first release 6 months after the release that deprecates it.",
-        "The key form is also refused per value (``NotSupportedError``), naming the entry, where"
-        " ``list_static_routes`` would raise over the entry that answers",
+        "It is sent too where ``list_static_routes`` raises over the entry that answers",
         '("Nothing picked"), since a name is a label: the key form removes each of them by its'
         " key.",
-        "The name form too is refused per value (``NotSupportedError``), naming the entry, where"
-        " ``list_static_routes`` would raise over the entry that answers, and nothing is removed",
+        "The name form too is sent where ``list_static_routes`` raises over the entry that answers",
     ):
         assert phrase in remove, phrase
     add = _doc(StaticRoutes.add_static_route)
     assert "Changing a next hop is a removal and an add" in add
-    assert "naming the siblings" in add
+    assert "it changes the field for the sibling entries of the same route too" in add
     listing = _doc(StaticRoutes.list_static_routes)
     assert "one record per next hop" in listing
     assert "several next hops" not in listing
     assert "share one ``(vrf, name)``" not in listing
     assert (
-        "So does an entry holding a setting off its documented default that the record cannot"
-        " state (a second ranking beside the distance, or a liveness check bound to the route,"
-        " say), the error naming the entry and the setting (``GAPS.md``, 2026-12-15;"
-        ' ``docs/archetypes/README.md``, "Error text");'
-        ' such an entry is never left out of the read (the leaving out "Read and write reach"'
-        " allows for a meaning-changing parameter does not apply here)." in listing
+        "So does an entry of which a reported field would be false: one that holds a second"
+        " ranking beside the distance, or one that follows a health check the record cannot"
+        " name, where ``probe`` ``None`` would say that it follows none. So does an entry"
+        " that holds a second tag, or a tag with a type qualifier, which ``tag`` cannot state"
+        " (``StaticRoute``). The error names the entry and the setting"
+        ' (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no'
+        " field for is no obstacle: the entry is reported with the fields the record has" in listing
     )
     assert "never its value" not in listing
     gaps = _flat("packages/testprotocols/GAPS.md")
@@ -412,7 +397,7 @@ def test_static_route_base_fields_record_docstring() -> None:
         "It is not part of the key",
         "a record holding both is one the read cannot state",
         "A tag held above the route",
-        "a list of string labels are not this field",
+        "A list of string labels is another setting: the entry is reported without it",
     ):
         assert phrase in tag, phrase
     enabled = doc[doc.index("``enabled`` is the entry's own administrative state") :]
@@ -451,9 +436,9 @@ def test_static_route_base_fields_member_docstrings() -> None:
     listing = _doc(StaticRoutes.list_static_routes)
     assert "(a route tag, or the entry switched off" not in listing
     assert (
-        "(a second ranking beside the distance, or a liveness check bound to the route, say)"
-        in listing
-    )
+        "one that holds a second ranking beside the distance, or one that follows a health"
+        " check the record cannot name"
+    ) in listing
     assert (
         "A numeric route tag and the entry's own administrative state are reported"
         " (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over"
@@ -461,10 +446,7 @@ def test_static_route_base_fields_member_docstrings() -> None:
         " setting held above the route, the error naming that setting." in listing
     )
     remove = _doc(StaticRoutes.remove_static_route)
-    assert (
-        "The removal is refused per value (``NotSupportedError``) while the entry holds a setting"
-        " the record does not report" in remove
-    )
+    assert "The removal takes the object whole, settings no read reports included." in remove
 
 
 # --- P3: RoutedInterfaces: remove_interface, the empty address, the interface service state ---
@@ -521,7 +503,7 @@ def test_p3_docstrings() -> None:
     remove = _doc(RoutedInterfaces.remove_interface)
     for phrase in (
         "A physical port",
-        "naming that member",
+        "What another member put on the interface goes with it.",
         "the driver puts nothing back",
         "a physical port is not removed through the contract, and its way back is the found record"
         " written back with ``set_interface``",
@@ -644,7 +626,7 @@ def test_p4_docstrings() -> None:
     assert "sets neither" not in _doc(GatewayRedundancy.get_group_status)
     remove = _doc(GatewayRedundancy.remove_group)
     assert "the full key" in remove
-    assert "(authentication, timers, a tracked object, a name)" in remove
+    assert "The removal takes the object whole, settings no read reports included." in remove
 
 
 def test_p4_a_group_no_member_removes_is_not_created() -> None:
@@ -762,9 +744,8 @@ def test_p5_docstrings() -> None:
     forwarding = _doc(FirewallZones.set_forwarding)
     assert "names ``remove_forwarding``" in forwarding
     assert "also writes the other direction's action" in forwarding
-    assert (
-        "refused per value while a pair naming the zone holds a policy the read does not report"
-        in _doc(FirewallZones.delete_zone)
+    assert "The removal takes the object whole, settings no read reports included." in _doc(
+        FirewallZones.delete_zone
     )
     read = _doc(FirewallZones.get_zone_firewall_enabled)
     assert "never raises for want of a switch" not in read
@@ -780,7 +761,7 @@ def test_p5_docstrings() -> None:
         assert "set_zone_firewall_enabled" not in _doc(getattr(FirewallZones, name)), name
     defaults = _doc(FirewallZones.set_zone_defaults)
     assert "``masquerade=False``" in defaults
-    assert "``NatRules.set_outbound_rules``" in defaults
+    assert "``NatRules``" in defaults
 
 
 # --- P6: InterfaceDhcp: the DHCP service switch, reserved ranges and DISABLED ---
@@ -813,10 +794,7 @@ def test_p6_docstrings() -> None:
         "then each global excluded range inside the pool's subnet",
     ):
         assert phrase in write, phrase
-    assert (
-        "The pool's removal is refused per value, nothing sent, naming the pool and the setting,"
-        " while the pool holds a setting no read reports or state the read cannot state" in write
-    )
+    assert "The removal takes the object whole, settings no read reports included." in write
     assert "wherever the family keeps it" in _doc(InterfaceDhcpConfig)
     assert "refused per value while the device holds any, naming what is held" not in _doc(
         InterfaceDhcp.set_dhcp_service_enabled
@@ -940,8 +918,11 @@ def test_p7_docstrings() -> None:
             " per value (``NotSupportedError``)" in doc
         ), name
         assert "the family's driver states the gap, naming the page or device check" in doc
-        assert "shared beyond the managed object is read and never written" in doc, name
-        assert "a write whose value differs from the held one is refused per value" in doc, name
+        assert (
+            "shared beyond the managed object is written like any other field, and the"
+            " driver's docstring states its reach"
+        ) in doc, name
+        assert "a write whose value differs from the held one is refused" not in doc, name
         assert "A write equal to the held state sends nothing" in doc, name
         assert "the read never returns ``None``" in _doc(read), name
     assert "on every family" not in _doc(Bgp.get_bgp_config)
@@ -993,7 +974,7 @@ def test_p7_docstrings() -> None:
     )
     configured = _doc(Bgp.set_configured_bgp_router_id)
     assert "naming ``set_bgp_config``" in configured
-    assert "refused per value while the other protocol's process is held" in configured
+    assert "the write is sent whether or not the other protocol's process is held" in configured
     device = _doc(Bgp.get_device_router_id)
     assert "outside any one protocol's context" in device
     assert "is stated on ``OspfConfig``" in device
@@ -1148,9 +1129,9 @@ def test_p8_docstrings() -> None:
     assert "a held object left out is refused per value" in remote
     assert "sends nothing for that line" in remote
     login = _doc(O.set_login_order)
-    assert "naming ``AaaClient.set_server_order``" in login
+    assert "``AaaClient.get_server_order`` reports the new order too" in login
     assert "takes them away from that server" in login
-    assert "first writes a login order without those servers" in login
+    assert "first writes a login order without those servers" not in login
     # The own-state proposal, round 2 (C2): the remote-login-lines refusal went.
     assert "naming the lines and ``set_remote_login_auth``" not in login
     assert "The write does not switch the remote-login lines." in login
@@ -1247,9 +1228,8 @@ def test_p12_sentences() -> None:
     assert "removed when neither holds anything that needs it" in rules
     assert "``set_uplink_bandwidth``" in rules
     assert (
-        "``set_shaping_rules([])`` is refused per value, nothing sent, naming the rule and the"
-        " setting, while what it would remove holds a setting no read reports or state the read"
-        " cannot state" in rules
+        "``set_shaping_rules([])`` is sent whatever the rules hold: the removal takes each"
+        " rule whole, settings no read reports included." in rules
     )
 
 
@@ -1286,6 +1266,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
         ("enabled", "bool", True),  # own state per object, P13
+        ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
 
@@ -1456,9 +1437,9 @@ def test_p13_docstrings() -> None:
         "Where the slot holds more than one list in *direction*, the read raises the"
         " no-acknowledgement error naming them" in get
     )
-    assert "``set_bound_list`` refuses the slot per value" in get
     assert (
-        "``set_bound_list`` refuses the slot per value (``NotSupportedError``), naming them." in get
+        "``set_bound_list`` of a name raises the same error over such a slot, nothing sent,"
+        " and unbinds it with ``None``." in get
     )
     assert "a write onto" not in get
     assert "an exception to that rule's sentence" not in get
@@ -1493,16 +1474,17 @@ def test_p13_docstrings() -> None:
     )
     assert "The member writes no rule" in put
     assert (
-        "While the slot holds more than one list in *direction*, the member is refused per value"
-        " (``NotSupportedError``), naming them" in put
+        "Binding a name to such a slot raises the no-acknowledgement error"
+        " ``get_bound_list`` raises over it, naming what it holds, and nothing is sent" in put
     )
     assert "the as-found list of the slot where the family commits atomically" in put
 
     acl = _doc(AccessLists.set_acl)
-    assert "naming the list and ``set_bound_list(binding, direction, family, None)``" in acl
+    assert "whatever list *binding* holds is unbound, whoever bound it" in acl
+    assert "``set_bound_list(binding, direction, family, None)``" not in acl
     assert "``set_bound_list(binding, direction, family, found_name)``" in acl
     assert "set_bound_list(binding, direction, None)" not in acl
-    assert "followed by an allow-any rule" in acl
+    assert "followed by an allow rule for each part left open" in acl
     module = _doc(importlib.import_module("testprotocols.access_lists"))
     assert "Which device list each slot of a binding holds" in module
 
@@ -1514,7 +1496,7 @@ def test_p13_slot_records() -> None:
         "`set_bound_list(binding, direction, found_name)`",
     ):
         assert old not in changelog, old
-    assert "`set_bound_list(binding, direction, family, None)`" in changelog
+    assert "`set_bound_list` with the name read before is the way back" in changelog
     row = changelog[changelog.index("`testprotocols.access_lists:AccessLists.get_bound_list`") :]
     row = row[: row.index(" - **")]
     assert "`get_bound_list(binding, direction, family)`" in row
@@ -1695,7 +1677,7 @@ def test_static_route_base_fields_records() -> None:
         "Two new raises. First, on the 1 router family whose reference prints no default for the"
         " administrative state" in changelog
     )
-    assert "a write of an affected key or into that block is refused per value" in changelog
+    assert "a write of an affected key or into that block raises the same error" in changelog
     assert (
         "Migration: a driver that does not implement a field refuses a non-default value per"
         " value (`NotSupportedError`) and keeps raising over an entry that holds the setting;"
@@ -1805,8 +1787,7 @@ def test_wording_states_the_present_rule() -> None:
     )
     assert "no longer" not in _doc(RoutedInterfaces.set_interface)
     shaping = _doc(TrafficShaping)
-    assert "with a burst size other than its documented default" in shaping
-    assert "the read that reports it raises naming it" in shaping
+    assert "A burst size held with a rate limit does not make the limit unreadable" in shaping
     gaps = _flat("packages/testprotocols/GAPS.md")
     assert "and a write that would change it is refused per value, since the record" not in gaps
     assert "count the 7 switch reference families that compose the routing capabilities" in gaps

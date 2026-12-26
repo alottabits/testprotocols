@@ -1002,3 +1002,15 @@ deprecated, and an updated driver reports a port switched off as `DOWN` (or the 
 one whose PoE is switched off as `OFF`; `SwitchPorts.set_port(enabled)` is read back by
 `get_port`. P18: `FirstHopSecurity.get_dhcp_snooping` and `get_dai` read the setting the write
 sends, on 7 of the 9 families (2 refuse them as they refuse every member).
+
+**2026-12-25 — the removal of a VLAN still named; conditions without a field.** The driver-rules
+proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P3, P4 and P6; its `feat:` PR)
+replaces these statements above, which stand as first written. `SwitchVlans.delete_vlan` is sent
+also while a port, a routed interface or a binding names the VLAN (2026-12-09 refused it); the
+device answers for what it then does, and a rejection is reported as one. `SwitchAclRule` and
+`QosRule` gain `unreported_matches`: the 1 family of the 2026-12-20 count that raises over an
+entry tied to a time range returns the rule with the time range named there, and
+`SwitchQos.get_rules` reports a rule with a condition the record has no field for, which 4 of
+the families left out. A QoS list that leaves out a selection the device holds twice is sent and
+removes both rules; one that keeps it is refused per value. For `NtpConfig` and `SyslogConfig`
+two held entries of one key still make the read raise, and the empty list is sent.

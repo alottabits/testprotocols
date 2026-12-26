@@ -108,6 +108,14 @@ class FirewallRule:
     ``True`` otherwise, also on a family whose rules have no such switch. ``add_rule`` writes it,
     and ``PacketFilter.set_rule_enabled`` switches a held rule; a family whose rules have no
     switch refuses ``False`` per value. It is not part of the rule's key, its name in the chain.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -121,6 +129,7 @@ class FirewallRule:
     log: bool = True
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -167,6 +176,14 @@ class NatRule:
     Match criteria default to ``""`` meaning "any". *interface* is the
     egress interface for snat / 1to1, the ingress interface for dnat;
     drivers may also accept a logical name resolved via ``IpInterface``.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -182,6 +199,7 @@ class NatRule:
     enabled: bool = True
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     translated_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass

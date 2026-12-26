@@ -136,6 +136,14 @@ class L3Rule:
     switch refuses ``False`` per value. The state is not part of the rule's place in the order.
     It is not whether the rule takes effect.
 
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
+
     Deprecated: *syslog_enabled*; use *traffic_logging*, read through
     ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
     *traffic_logging* defaults to ``TrafficLogging.OFF``, the typed form of the released default
@@ -160,6 +168,7 @@ class L3Rule:
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 class L7MatchType(StrEnum):
@@ -191,6 +200,14 @@ class L7Rule:
     whose ``ApplicationCategory`` the family has no counterpart for is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
+
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
@@ -206,6 +223,7 @@ class L7Rule:
     value: str | None
     comment: str = ""
     match: TrafficMatch | None = field(default=None, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 class ContentCategory(StrEnum):
@@ -284,12 +302,11 @@ class WebAction(StrEnum):  # request and result
     (``docs/archetypes/README.md``, "Ambiguous object"), until a device check settles it: the
     meaning is never guessed.
 
-    A pattern held under an action the family has and this enum does not name (a warning page
-    the user may pass, and its password-gated variant, are such actions) is not reported
-    (``ContentFiltering.get_url_patterns`` states what follows). A pattern under an action word
-    the driver does not recognise makes the read raise, naming the pattern: the enum is passed
-    and returned, so it has no cannot-tell member, and "Ambiguous object" applies. No ``OTHER``
-    member.
+    A pattern held under an action the family has and this enum does not name (a warning page the
+    user may pass, and its password-gated variant, are such actions) makes the read raise, naming
+    the pattern (``ContentFiltering.get_url_patterns``), as does a pattern under an action word the
+    driver does not recognise: the enum is passed and returned, so it has no cannot-tell member, and
+    "Ambiguous object" applies. No ``OTHER`` member.
     """
 
     ALLOW = "allow"  # the list's verdict: not blocked by the URL list or by a category;
@@ -304,11 +321,11 @@ class UrlMatch(StrEnum):  # request and result: how one pattern matches
     """How one URL pattern matches (``UrlPattern.match``).
 
     Where the family holds the match per pattern, it is the caller's choice, asked per pattern;
-    where the family fixes one match for every pattern, ``UrlPatternList.match_kind`` names it
-    and no pattern carries one. The driver never picks a match (``docs/archetypes/README.md``,
-    "Nothing picked"). A pattern the device holds with a match the family has and this enum does
-    not name is not reported (``ContentFiltering.get_url_patterns``). A test that compares match
-    results across families requires the same match on both. No ``OTHER`` member.
+    where the family fixes one match for every pattern, ``UrlPatternList.match_kind`` names it and
+    no pattern carries one. The driver never picks a match (``docs/archetypes/README.md``, "Nothing
+    picked"). A pattern the device holds with a match the family has and this enum does not name
+    makes the read raise, naming the pattern (``ContentFiltering.get_url_patterns``). A test that
+    compares match results across families requires the same match on both. No ``OTHER`` member.
     """
 
     EXACT_HOST = "exact_host"  # the URL's host equals the pattern's; a path in it is a prefix
@@ -595,6 +612,14 @@ class ShapingRule:
 
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -606,6 +631,7 @@ class ShapingRule:
     match: TrafficMatch | None = field(default=None, kw_only=True)
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 # --- NAT (1:1 / 1:Many / port-forwarding) ---
@@ -665,6 +691,14 @@ class PortForwardRule:
     ``OneToManyNatRule.port_forwards`` states its own. It is not whether the device translates by
     the entry (``NatRules.get_translations``).
 
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
+
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
     become required. Removal not before the first release 6 months after the release that
@@ -688,6 +722,7 @@ class PortForwardRule:
     public_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     local_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -717,6 +752,14 @@ class OneToOneNatRule:
     whose entries have no switch refuses ``False`` per value. It is not whether the device
     translates by the entry (``NatRules.get_translations``).
 
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -729,6 +772,7 @@ class OneToOneNatRule:
     uplink: str = "any"
     allowed_inbound: list[NatInboundAllow] = field(default_factory=list[NatInboundAllow])
     enabled: bool = field(default=True, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -752,6 +796,14 @@ class OneToManyNatRule:
     own. Where the rule exists on the device only through its forwards, a rule with none
     cannot read back and is refused per value (``docs/archetypes/README.md``, "Reads back").
 
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
+
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
     then. Removal not before the first release 6 months after the release that deprecates
@@ -761,6 +813,7 @@ class OneToManyNatRule:
     public_ip: str
     uplink: str = "any"
     port_forwards: list[PortForwardRule] = field(default_factory=list[PortForwardRule])
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 # --- WAN uplinks ---
@@ -1211,16 +1264,15 @@ class VpnHub:
 class VpnSubnet:
     """A local subnet and whether it is advertised into the overlay.
 
-    ``advertise`` is the subnet's advertisement setting as configured: ``True`` where the
-    device holds an advertisement for the subnet, ``False`` where it holds none, on every
-    family. It is not whether the prefix is being advertised now. On a family whose advertisement
-    object has a switch of its own, an object held switched off cannot be stated by
-    ``advertise``: the read raises naming it ("Ambiguous object"), and a write that would change
-    it is refused per value. On a family that keeps a statement in its configuration without
-    applying it, an advertisement so held reads as none held: the device itself treats such a
-    statement as absent from its active configuration. A request states each
-    subnet's flag, and ``advertise=False`` is the only withdrawal
-    (``SiteToSiteVpn.set_vpn_config``).
+    ``advertise`` is the subnet's advertisement setting as configured: ``True`` where the device
+    holds an advertisement for the subnet, ``False`` where it holds none, on every family. It is not
+    whether the prefix is being advertised now. On a family whose advertisement object has a switch
+    of its own, an object held switched off cannot be stated by ``advertise``: the read raises
+    naming it ("Ambiguous object"), and a write that would change it raises the same error. On a
+    family that keeps a statement in its configuration without applying it, an advertisement so held
+    reads as none held: the device itself treats such a statement as absent from its active
+    configuration. A request states each subnet's flag, and ``advertise=False`` is the only
+    withdrawal (``SiteToSiteVpn.set_vpn_config``).
 
     Deprecated: the default ``True`` of *advertise*; pass ``advertise`` explicitly. At removal
     the field is required. Removal not before the first release 6 months after the release that
@@ -1246,14 +1298,13 @@ class SiteToSiteVpnConfig:
     (``SiteToSiteVpn.set_vpn_config``, which states the prefix-list form and the subnets shared
     with ``Bgp.set_bgp_config``).
 
-    ``enabled`` is the overlay participation's own administrative state. ``False`` means the
-    device holds the participation switched off by a setting of its own; ``True`` otherwise,
-    also on a family with no such setting. The role and the hubs are reported whatever
-    ``enabled`` holds. Where the family switches the overlay off on its tunnel interface, the
-    setting is that interface's and is written only here (``RoutedInterfaces`` reports it on
-    the tunnel's record); where the overlay rides several tunnel interfaces held in different
-    states, the read fails with the no-acknowledgement error, naming them. A family without
-    the setting refuses ``False`` per value.
+    ``enabled`` is the overlay participation's own administrative state. ``False`` means the device
+    holds the participation switched off by a setting of its own; ``True`` otherwise, also on a
+    family with no such setting. The role and the hubs are reported whatever ``enabled`` holds.
+    Where the family switches the overlay off on its tunnel interface, the setting is that
+    interface's, and ``RoutedInterfaces`` reports and writes it too, on the tunnel's record; where
+    the overlay rides several tunnel interfaces held in different states, the read fails with the
+    no-acknowledgement error, naming them. A family without the setting refuses ``False`` per value.
 
     Deprecated: ``VpnRole.DISABLED`` in *role*. During the period ``get_vpn_config()`` still
     reads it, with its released meaning (no participation, or one switched off); a reader
@@ -1600,6 +1651,14 @@ class UplinkSelectionRule:
 
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -1607,6 +1666,7 @@ class UplinkSelectionRule:
     match: FlowMatch
     preferred_uplink: str
     performance_class: str | None = None
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass(frozen=True)
@@ -1691,15 +1751,15 @@ class StaticRoute:
     as its documentation states it (the driver's docstring names the scale and the source). ``None``
     means none is configured on the entry and the device default applies, or that the family's entry
     holds no distance; it never means that the value was not read or cannot be stated. It is never
-    scaled to a neutral range. A family whose entry holds no distance reads ``None`` and
-    refuses a non-``None`` one per value. Where a family holds two such settings (a distance and a
-    priority, or a cost and a preference flag), ``distance`` is the one its documentation names the
+    scaled to a neutral range. A family whose entry holds no distance reads ``None`` and refuses a
+    non-``None`` one per value. Where a family holds two such settings (a distance and a priority,
+    or a cost and a preference flag), ``distance`` is the one its documentation names the
     administrative distance; the other is a ``GAPS.md`` entry for that family. Where a family holds
     a preference per route and one per next hop, both named so by its documentation, ``distance`` is
     the per-next-hop one, the only one a record per next hop states: the driver never picks between
     them. On every family of that kind a held per-route preference is an entry the read cannot
     state, so the read raises naming it (``StaticRoutes.list_static_routes``) and a write onto that
-    route is refused per value; the write never writes one.
+    route raises the same error; the write never writes one.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
     ``None`` means no instance is named — the device's main table. The main table has no name
@@ -1722,29 +1782,30 @@ class StaticRoute:
     value.
 
     ``tag`` is the numeric route tag configured for this next hop, the value routing policy and
-    redistribution match on, ``1`` to ``4294967295``. ``None`` means the entry carries none: none
-    is configured, or the family's entry holds no tag; it never means that the tag was not read. A
-    read never reports ``0``: a family whose form states ``0`` for no tag reads ``None``. ``0`` or a
+    redistribution match on, ``1`` to ``4294967295``. ``None`` means the entry carries none: none is
+    configured, or the family's entry holds no tag; it never means that the tag was not read. A read
+    never reports ``0``: a family whose form states ``0`` for no tag reads ``None``. ``0`` or a
     value outside the range is malformed (``ValueError``) on every family. A write of ``None``
     removes a held tag. A family whose entry holds no tag refuses any other value per value. It is
-    not part of the key. Where a family holds the tag per route, every record of the route reads
-    it; where a family can hold one per route and one per next hop, a record holding both is one
-    the read cannot state. A tag held above the route (a default for every static route below it)
-    is no property of the entry: the read raises over the entries it applies to, naming it, and a
-    write of such an entry's key is refused per value. A second tag on the entry, a tag with a type
-    qualifier and a list of string labels are not this field: an entry holding one is an entry the
-    read cannot state.
+    not part of the key. Where a family holds the tag per route, every record of the route reads it;
+    where a family can hold one per route and one per next hop, a record holding both is one the
+    read cannot state. A tag held above the route (a default for every static route below it) is no
+    property of the entry: the read raises over the entries it applies to, naming it, and a write of
+    such an entry's key raises the same error. A second tag on the entry and a tag with a type
+    qualifier are not this field: an entry holding one is an entry the read cannot state. A list of
+    string labels is another setting: the entry is reported without it.
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the entry
     in its configuration switched off; ``True`` otherwise, also on a family whose entry has no such
     setting. It is not whether the route is installed (``RoutingRead``): an entry whose next hop or
     interface is down, or which a probe withdrew, reads ``True``. A family that cannot switch an
-    entry off refuses ``False`` per value. Where a family holds the state per route, every record
-    of the route reads it. A setting that keeps the entry when its interface goes down, one that
-    holds the entry back from the forwarding table, and a passive or active option are settings of
-    their own, never ``enabled=False``: an entry holding one is an entry the read cannot state.
-    Where a family can switch off both the route and a next hop's own statement, a record reads
-    ``False`` where either is switched off.
+    entry off refuses ``False`` per value. Where a family holds the state per route, every record of
+    the route reads it. A setting that keeps the entry when its interface goes down, one that holds
+    the entry back from the forwarding table, and a passive or active option are settings of their
+    own, never ``enabled=False``: an entry holding one is reported with its fields, and the driver's
+    docstring states that the setting is not (``StaticRoutes.list_static_routes``). Where a family
+    can switch off both the route and a next hop's own statement, a record reads ``False`` where
+    either is switched off.
 
     Where a family changes ``tag`` or ``enabled`` of a held entry only by removing the entry and
     adding it again, the driver carries the entry's other values across and states the window in
