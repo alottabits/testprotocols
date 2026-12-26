@@ -108,36 +108,51 @@ class AccessLists(Protocol):
         The closing element denies the traffic of this binding only. It stands behind the last rule
         of the request.
 
-        A rule that names an interface on each side is not part of the list (``FirewallZones``) and
-        stays as held. So is a rule that ``FirewallZones`` reads as a zone's default
-        (``Zone.default_input``, ``default_forward``, ``default_output``): it belongs neither to
-        this list nor to that of a ``ManagementBinding``, and stays as held.
+        Three kinds of rule belong to ``FirewallZones``. None is part of this list or of that of a
+        ``ManagementBinding``, and each stays as held:
 
-        *Placement in the one table.* Between this list and the rules that name an interface on each
-        side, a rule of either that blocks goes ahead of a rule of the other that allows
-        (``docs/archetypes/README.md``, "Matched by key"). The binding's own rules and the closing
-        element stand ahead of each such rule that lets the binding's traffic through, and its allow
-        rules stand behind each such rule that blocks it. The binding's own rules and the closing
-        element also stand ahead of a zone's default, which decides only what no other rule does and
-        does not count as a rule that blocks. A list equal to what ``get_acl`` gives sends nothing,
-        and its rules keep their places. Any other list is placed as a whole: every rule of the
-        binding in the request, one it already held included, follows this placement.
+        - a rule that names an interface on each side;
+        - a rule that ``FirewallZones`` reads as a zone's default (``Zone.default_input``,
+          ``default_forward``, ``default_output``);
+        - the accept rule for replies that ``FirewallZones`` writes for its pairs.
 
-        Where a rule that lets the binding's traffic through, or a zone's default, stands ahead of a
-        ``beyond_binding`` rule, it would decide before the rules the request places behind that
-        one. The closing element then stands ahead of it, provided that every rule of the request
-        from there on has ``RuleAction.DENY``: the same traffic is dropped.
+        *Placement in the one table.* Only the binding's own rules and the closing element are
+        placed. A ``beyond_binding`` rule stays where it is, and its place alone is no ground to
+        refuse. A request that holds the ``beyond_binding`` rules alone, as held, is always sent.
+        The placement follows one rule: a block of either list goes ahead of an allow of the other
+        (``docs/archetypes/README.md``, "Matched by key").
+
+        - The own rules and the closing element stand ahead of each rule between two interfaces that
+          lets the binding's traffic through.
+        - The own allow rules stand behind each rule between two interfaces that blocks the
+          binding's traffic.
+        - The own rules and the closing element stand ahead of the accept rule for replies and of a
+          zone's default. A default decides only what no other rule does, and does not count as a
+          rule that blocks.
+
+        A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. Any
+        other list is placed as a whole: every own rule in the request, one the binding already held
+        included, follows this placement. In such a list a rule that names an accepting pair in
+        ``unreported_matches`` (``get_acl``) is refused per value: it would not read back with that
+        word.
+
+        One exception: a rule that the closing element has to stand ahead of can itself stand ahead
+        of a ``beyond_binding`` rule. It would then decide before the rules the request places
+        behind that one. The closing element then stands ahead of it, provided that every rule of
+        the request from there on has ``RuleAction.DENY``: the same traffic is dropped.
 
         An order that cannot give this placement, and that this exception does not cover, is refused
-        per value, naming the rules in the way, and nothing is sent. The way out is to remove the
-        pair with ``FirewallZones.remove_forwarding`` and to set it again with ``set_forwarding``,
-        which gives it its place; a pair that another hand made, or another rule, that the contract
-        cannot remove is put right on the device.
+        per value, naming the rules in the way, and nothing is sent. The way out for a pair is to
+        remove it with ``FirewallZones.remove_forwarding`` and to set it again with
+        ``set_forwarding``, which gives it its place. The way out for a zone's default is to set it
+        again with ``set_zone_defaults``. A rule that the contract can neither remove nor set again
+        is put right on the device.
 
         Where the table holds the lists of two bindings that the same traffic can match (ingress of
         one interface, egress of another), traffic passes only if both lists let it through. Where
         the family's table has no form that gives this, the write is refused per value, naming the
-        other binding, and nothing is sent.
+        other binding, and nothing is sent. The way out is to remove the other binding's own filter
+        first.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
         under a free name, and the shared list stays as held. Where the family cannot, it writes
@@ -157,9 +172,9 @@ class AccessLists(Protocol):
         anything is sent. The driver's closing element is always written on. An open binding, one
         that lets unmatched traffic through, reads back as its rules followed by an allow rule for
         each part left open (``get_acl``). Writing that read back gives the same read and the same
-        traffic treatment, each open part written as the explicit allow rule the read gave, save as
-        ``get_acl`` states for a family with one rule table (the driver's closing deny-all then
-        follows); a rule that is off is written back off, in its place, and opens nothing. Writing
+        traffic treatment, each open part written as the explicit allow rule the read gave (the
+        driver's closing deny-all then follows), save as ``get_acl`` states for a family with one
+        rule table; a rule that is off is written back off, in its place, and opens nothing. Writing
         back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing. A rule
         tied to a time range is read with the time range named in
         ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps its time range.
@@ -201,14 +216,19 @@ class AccessLists(Protocol):
         that names an interface on each side is not reported: it decides the traffic between those
         two, and ``FirewallZones`` reads it, within what ``list_forwarding`` states. Where that read
         leaves the rule out, no function reports it, for now (``GAPS.md``, 2026-12-26). A rule that
-        ``FirewallZones`` reads as a zone's default is not reported either, here or for a
-        ``ManagementBinding``. A list that holds ``beyond_binding`` rules only means that the
-        binding has no filter of its own; no allow rule is appended to it.
+        ``FirewallZones`` reads as a zone's default, and the accept rule for replies that it writes
+        for its pairs, are not reported either, here or for a ``ManagementBinding``. A list that
+        holds ``beyond_binding`` rules only means that the binding has no filter of its own; no
+        allow rule is appended to it.
 
         Where the binding has rules of its own and no closing element, and rules between two
         interfaces, or a zone's default, can decide the traffic none of them matches, the allow rule
         that is appended names those rules in ``unreported_matches``. Written back unchanged, it
         leaves the open end as held.
+
+        A rule of the binding's own that stands behind a rule between two interfaces that accepts
+        and can decide the same traffic first names that rule in ``unreported_matches``. The list
+        without that word differs from this read, and ``set_acl`` places it as a whole.
 
         On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
         rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is

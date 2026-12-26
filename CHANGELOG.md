@@ -1174,14 +1174,16 @@ their tags and PR history.
   place and is read and written with its state (`SwitchAclRule.enabled`). A family with one rule
   table lists every rule that applies to the interface, marks a rule that reaches other bindings
   with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
-  there. A rule between two interfaces and a zone's default belong to `FirewallZones` and stay as
-  held; a block of either list goes ahead of an allow of the other, and an order that cannot give
-  this, or two bindings' lists the table cannot both apply, is refused per value. The closing
-  element denies IPv6 neighbour discovery as well: a driver that let it through stops doing so.
-  Migration: write a list of the binding's own where the family can, else the shared list; implement
-  the two new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where
-  the filter is a block of rules or policies of the binding's own; send an empty `set_acl` whoever
-  bound the list, and delete only a list that carries the mark. Design
+  there. A rule between two interfaces, a zone's default and the accept rule for replies that
+  `FirewallZones` writes for its pairs belong to `FirewallZones` and stay as held; an own rule
+  behind an accepting pair that can decide its traffic first names that pair in
+  `unreported_matches`; a block of either list goes ahead of an allow of the other, and an order
+  that cannot give this, or two bindings' lists the table cannot both apply, is refused per value.
+  The closing element denies IPv6 neighbour discovery as well: a driver that let it through stops
+  doing so. Migration: write a list of the binding's own where the family can, else the shared list;
+  implement the two new members, or stub each as `raise NotSupportedError("<what the family
+  lacks>")` where the filter is a block of rules or policies of the binding's own; send an empty
+  `set_acl` whoever bound the list, and delete only a list that carries the mark. Design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
@@ -1438,11 +1440,12 @@ their tags and PR history.
   on a family that holds a pair as one object for both directions, `set_forwarding` on a pair that
   holds no policy also writes the other direction's action and `list_forwarding` lists both
   directions; on a family with one rule table `set_forwarding` writes a pair that blocks ahead of
-  every access-list rule that allows and every pair that accepts, and a pair that accepts behind
-  every access-list rule and every pair that blocks; `delete_zone` takes the zone whole, settings no
-  read reports included, and a pair that names the zone does not block it; `set_zone_defaults`
-  writes *masquerade* also where `NatRules` reaches the same translation. Migration: as *Consumer
-  action* states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  every access-list rule and every pair that accepts, and a pair that accepts behind every
+  access-list rule and every pair that blocks, and `add_zone` and `set_zone_defaults` write a zone's
+  default behind all of these; `delete_zone` takes the zone whole, settings no read reports
+  included, and a pair that names the zone does not block it; `set_zone_defaults` writes
+  *masquerade* also where `NatRules` reaches the same translation. Migration: as *Consumer action*
+  states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P11; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P5; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #124, #132, #141, #NNN.

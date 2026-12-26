@@ -36,7 +36,13 @@ from testprotocols.models.firewall import DefaultAction, Zone, ZonePolicy
 
 @runtime_checkable
 class FirewallZones(Protocol):
-    """Abstract contract for zone-based firewall administration."""
+    """Abstract contract for zone-based firewall administration.
+
+    A family that holds the rules of all interfaces in one table may hold an accept rule for replies
+    that its driver writes because the zone pairs need it. The rule belongs to this capability: no
+    read reports it, ``AccessLists`` neither reports nor removes it, and it stands behind every
+    access-list rule, the closing elements included. The driver's docstring states the rule.
+    """
 
     # --- Zone lifecycle ---
 
@@ -57,6 +63,10 @@ class FirewallZones(Protocol):
 
         ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that
         cannot accept every protocol there refuses it per value.
+
+        On a family that holds the rules of all interfaces in one table, a zone's default is written
+        behind every access-list rule (``AccessLists.set_acl``), the closing elements included, and
+        behind every zone pair, whatever its action.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found zones where the family commits atomically, otherwise the steps applied
@@ -192,6 +202,11 @@ class FirewallZones(Protocol):
         ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that
         cannot accept every protocol there refuses it per value.
 
+        On a family that holds the rules of all interfaces in one table, a zone's default is written
+        behind every access-list rule (``AccessLists.set_acl``), the closing elements included, and
+        behind every zone pair, whatever its action. A default that is set again with the action it
+        has is put in that place too.
+
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
 
@@ -232,11 +247,11 @@ class FirewallZones(Protocol):
         the pair from *dst_zone* to *src_zone* accepts too.
 
         On a family that holds the rules of all interfaces in one table, a pair that blocks is
-        written ahead of every access-list rule that allows (``AccessLists.set_acl``) and of every
-        pair that accepts. A pair that accepts is written behind every access-list rule, the closing
-        elements included, and behind every pair that blocks. Both stand ahead of the zones'
-        defaults (``docs/archetypes/README.md``, "Matched by key"). An order that cannot give this
-        is refused per value, naming the rules in the way.
+        written ahead of every access-list rule (``AccessLists.set_acl``) and of every pair that
+        accepts. A pair that accepts is written behind every access-list rule, the closing elements
+        included, and behind every pair that blocks. Both stand ahead of the zones' defaults
+        (``docs/archetypes/README.md``, "Matched by key"). An order that cannot give this is refused
+        per value, naming the rules in the way.
 
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
