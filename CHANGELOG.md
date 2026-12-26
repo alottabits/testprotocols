@@ -307,7 +307,7 @@ their tags and PR history.
   designated-router role, of the one process that `vrf` and `version` select (`version`
   required). Migration: implement it, or the stub `raise NotSupportedError("OSPF neighbour
   read")`. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; Proposal
-  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #115, #142.
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #115, #000.
 - **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
   — four defaulted keyword-only inputs: the IP packet length, header included; a source
   address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`
@@ -1481,7 +1481,7 @@ their tags and PR history.
   ```
   Migration: a driver returns `None` for no process; see *Consumer action*.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; Proposal
-  `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PRs #124, #142.
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PRs #124, #000.
 - **protocol members and models** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`, `testprotocols.models:BgpConfig`,
   `OspfConfig.router_id` — the write parameters widen to `BgpConfig | None` and `OspfConfig |
@@ -1506,7 +1506,7 @@ their tags and PR history.
   state its reach, report the configured OSPF router ID only. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P7,
   `docs/proposals/2026-12-24-driver-rules.md` P1, P2,
-  `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PRs #124, #141, #142.
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PRs #124, #141, #000.
 - **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
   `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
   `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
@@ -1525,7 +1525,7 @@ their tags and PR history.
   NotSupportedError("device router ID")`. A released driver without them no longer passes
   `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
   `docs/proposals/2026-12-24-driver-rules.md` P5,
-  `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PRs #124, #141, #142.
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PRs #124, #141, #000.
 - **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
   device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
@@ -1848,7 +1848,7 @@ their tags and PR history.
   `get_device_router_id`. Migration: implement them, or the stubs `raise
   NotSupportedError("OSPF process list")`, `raise NotSupportedError("BGP process list")` and
   `raise NotSupportedError("device router ID")`. A driver without them no longer passes
-  `isinstance`. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PR #142.
+  `isinstance`. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PR #000.
 - **parameters** `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config`,
   `Ospf.get_ospf_router_id`, `Ospf.get_ospf_neighbors`, `testprotocols.bgp:Bgp.get_bgp_config`,
   `Bgp.set_bgp_config`, `Bgp.get_bgp_router_id`, `Bgp.get_configured_bgp_router_id`,
@@ -1873,7 +1873,7 @@ their tags and PR history.
           raise NotSupportedError(f"BGP process of vrf {vrf!r}")
       ...
   ```
-  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #142.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
 - **behaviour** one process per call — `testprotocols.ospf:Ospf` and `testprotocols.bgp:Bgp`
   read, write and remove the one process their arguments select, effective at once: the old and
   the new behaviour cannot stand behind one call. Writing an OSPFv3 configuration leaves a held
@@ -1887,11 +1887,11 @@ their tags and PR history.
   `testprotocols.models:OspfConfig.router_id` reads `""` and the configured BGP router ID
   `None`, and a value is refused per value, naming `set_device_router_id`. Migration: as
   *Consumer action* states. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P5;
-  PR #142.
+  PR #000.
 - **field** `testprotocols.models:ProbeConfig.interval_s` — `int | None` where it was `int`
   (never released): `None` is a probe that runs once each time it is started. Migration: a
   driver reads its device's form of one run as `None`, and refuses `None` per value where the
-  family has none. Proposal `docs/proposals/2026-12-25-probe-schedule.md` P2; PR #142.
+  family has none. Proposal `docs/proposals/2026-12-25-probe-schedule.md` P2; PR #000.
 
 #### Added
 
@@ -2083,7 +2083,7 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M4–M6, M33–M35; PR #66.
 - **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer, *, vrf=None)`.
   Design `docs/architecture/managed-router-protocol-design.md` M25, M38; Proposal
-  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #66, #142.
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #66, #000.
 - **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
   `testprotocols.models:RouteEntry.vrf` (`None`, the main table, which has no name in this contract:
   a read never reports it by a name). `set_interface` writes `enabled` where the interface carries
@@ -2366,7 +2366,7 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P7; Proposal
-  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #132, #141, #142.
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #132, #141, #000.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeSchedule`, `ProbeStart`,
   `ProbeStartDate`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` — defined in
   `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
@@ -2400,7 +2400,7 @@ their tags and PR history.
   `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P7; Proposal
-  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #122, #132, #141, #142;
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #122, #132, #141, #000;
   *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
@@ -2933,7 +2933,7 @@ their tags and PR history.
   `IPV4_MULTICAST`, `IPV6_MULTICAST`, or `UNSTATED` where the device does not say;
   `BgpProcess(vrf, device_id)`, one entry of `Bgp.list_bgp_processes`. `device_id` is the
   device's own ID or name, a label and never an argument, `None` where the family gives none.
-  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PR #142.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PR #000.
 
 #### Changed
 
@@ -3653,7 +3653,7 @@ their tags and PR history.
 - **docstrings** `testprotocols.models:RouteEntry`, `testprotocols.bgp:Bgp.get_learned_routes`
   — `RoutingRead.get_routing_table` returns every table's entries, each tagged, where the
   device keeps several; `get_learned_routes` returns those of the one instance the caller
-  names. Proposal `docs/proposals/2026-12-25-routing-processes.md` P3; PR #142.
+  names. Proposal `docs/proposals/2026-12-25-routing-processes.md` P3; PR #000.
 
 #### Deprecated
 
@@ -4097,7 +4097,7 @@ their tags and PR history.
   found = device.ospf.get_ospf_config(version=OspfVersion.V2)
   ```
   Proposal `docs/proposals/2026-12-25-routing-processes.md` P1;
-  register `packages/testprotocols/DEPRECATIONS.md`; PR #142.
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #000.
 
 #### Fixed
 
@@ -4563,7 +4563,7 @@ their tags and PR history.
   assert found.router_id == ""   # OSPF holds none of its own
   others = device.ospf.list_ospf_processes()   # what else the device holds
   ```
-  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #142.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
 
 ### testoperations
 
