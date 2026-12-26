@@ -306,3 +306,28 @@ shared beyond the managed object is written like any other field, the driver sta
 so the AS number that 1 appliance family shares is written too; `set_bgp_config(None)` leaves
 it. Rules (a), (b) and (e) stand. Kept: a configured router ID on a family that holds it inside
 a process that does not exist.
+
+**2026-12-26 — one process per call, the listing, one writer for the device's router ID.** The
+routing-processes proposal (`docs/proposals/2026-12-25-routing-processes.md`, P2 to P5; its
+`feat:` PR) replaces three things above, which stand as first written: that the members speak
+of the device's one process, that `None` means the device holds no BGP process, and that a
+router ID both protocols read is written through either.
+
+Every member takes the keyword `vrf`, `None` the main table, in the vocabulary of
+`RouteEntry.vrf`. `list_bgp_processes` lists each process the device holds, one entry
+(`BgpProcess`) per instance and process; `None` from `get_bgp_config` means that the selected
+instance holds none. 15 of the 18 families that implement `Bgp` document an instance scope: 8 a
+process per instance, 7 one process for all, with a section, or the neighbours, of each
+instance in it. 11 of 18 can take a non-`None` `vrf`; the others refuse it per value.
+
+On the 7 with one process, the main table's process is the process itself. Its removal, and a
+new AS number the family can only write by removing it, are refused while a section is held; a
+section is refused while no process is held, and with an AS number other than the process's
+(`docs/archetypes/README.md`, "Shared-object scope", the exception for one routing process that
+serves several instances).
+
+`set_device_router_id` is the one writer of the router ID configured outside any protocol,
+beside its read; both take `vrf`. 6 of the 18 families hold the setting (5 router families, 1
+switch family) and 5 can write it; the other 12 refuse both members. On the 2 whose protocols
+hold no router ID of their own, the configured BGP router ID reads `None` and refuses a value.
+`BgpWhiteBox.reset_session` takes `vrf` and never resets the same address in another instance.

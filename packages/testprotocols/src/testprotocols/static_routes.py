@@ -171,11 +171,12 @@ class StaticRoutes(Protocol):
         Where the device holds two entries of one key (a family whose own key is a number it
         assigns), the read raises naming them (``docs/archetypes/README.md``, "Ambiguous object").
         An entry the record cannot state still raises naming it: a next hop learned from DHCP, a
-        next hop in another routing instance. So does an entry of which a reported field would be
-        false: one that holds a second ranking beside the distance, or one that follows a health
-        check the record cannot name, where ``probe`` ``None`` would say that it follows none. So
-        does an entry that holds a second tag, or a tag with a type qualifier, which ``tag`` cannot
-        state (``StaticRoute``). The error names the entry and the setting
+        next hop in another routing instance. So does an entry bound to a deleted probe whose name
+        can no longer be read (``StaticRoute.probe``). So does an entry of which a reported field
+        would be false: one that holds a second ranking beside the distance, or one that follows a
+        health check the record cannot name, where ``probe`` ``None`` would say that it follows
+        none. So does an entry that holds a second tag, or a tag with a type qualifier, which
+        ``tag`` cannot state (``StaticRoute``). The error names the entry and the setting
         (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no field for
         is no obstacle: the entry is reported with the fields the record has, the driver's docstring
         states which settings it knows it does not report, and a write that keeps the entry keeps

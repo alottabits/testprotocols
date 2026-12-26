@@ -1570,6 +1570,13 @@ in a VRF through the contract, because `RoutedInterfaces` stays scoped to the
 global table until the gap lands. The `GAPS.md` entry is updated at landing
 to record that the read field arrived first (§12 M42).
 
+**2026-12-26 — the selector lands for OSPF and BGP.** The members of `Ospf` and `Bgp` take the
+keyword `vrf`, and those of `Ospf` the version (`docs/proposals/2026-12-25-routing-processes.md`,
+P1 to P3). It is an argument and not the pre-designed field on the OSPF record, since `None`, the
+neighbours and the router IDs carry no record. The routing read keeps every table, each entry
+tagged; `Bgp.get_learned_routes` returns those of the one instance named. `RoutedInterfaces`
+still names no instance. The paragraph above stands as history.
+
 ### Voice gateway — a fourth optional tier
 Voice is 4/8 across the reviewed set (IOS-XE, VRP, Comware, OneOS6) — below
 the core bar — but **present on every trigger family**: analog and digital
@@ -5493,6 +5500,9 @@ after the table).
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
 | M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
 | M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | below the core threshold on the router set: a documented per-method unsupported case on the 2 router families that do not implement it (6 of 8 router families do; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
+| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
+| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
+| M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5571,50 +5581,51 @@ trigger family, and is a documented per-value unsupported case on the other
 statement on the families without the setting, so neither row becomes one.
 
 **2026-12-20 — rows placed by the own-state proposal**
-(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item
-the managed router composes gives each of the 8 router families the object's own state: the
-entry of a static route (P2), a routed interface and its service (P3), the overlay participation
-and its default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement
-and area (P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10),
-a zone and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14),
-a syslog destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an
-SNMP community (P15), a port's own setting (P16) and a connection's (P17, which reads `None`
-on the router until a driver's sources show a setting of the session's own). The manifest rows of
-the changed members keep their placement: each state field is a defaulted field of a record that
-the earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
-per-value unsupported case where the family has no switch, so no row becomes a tier and no row's Outcome changes beyond the amendment note. The
-prerequisite refusals that rows M53, M98, M101, M102, M107, M111 and M112 recorded are withdrawn by the proposal
-(P1, P3, P11, P12, P14, P15): a write is sent whatever the state of a setting it depends on and the device's
-refusal is a rejection error; those rows say so in their Outcome column. Two members new in this
-cycle get rows: M116, `PortLink.set_port_enabled`, which all 8 router families implement (6
-page-cited, 2 driver-cited), core; and M117, the NTP client's switch pair
-`NtpConfig.get_ntp_enabled` and `set_ntp_enabled`, implemented on 6 of the 8 and on 1 of
-the 3 trigger families, below the core threshold: a documented per-method unsupported case on the
-2 trigger families whose cited pages neither show the switch nor establish its absence (`GAPS.md`,
-2026-12-20; a device check settles it). The `INIT`
+(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item the
+managed router composes gives each of the 8 router families the object's own state: the entry of a
+static route (P2), a routed interface and its service (P3), the overlay participation and its
+default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement and area
+(P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10), a zone
+and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14), a syslog
+destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an SNMP
+community (P15), a port's own setting (P16) and a connection's (P17, which reads `None` on the
+router until a driver's sources show a setting of the session's own). The manifest rows of the
+changed members keep their placement: each state field is a defaulted field of a record that the
+earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
+per-value unsupported case where the family has no switch, so no row becomes a tier and no row's
+Outcome changes beyond the amendment note. The prerequisite refusals that rows M53, M98, M101,
+M102, M107, M111 and M112 recorded are withdrawn by the proposal (P1, P3, P11, P12, P14, P15): a
+write is sent whatever the state of a setting it depends on and the device's refusal is a rejection
+error; those rows say so in their Outcome column. Two members new in this cycle get rows: M116,
+`PortLink.set_port_enabled`, which all 8 router families implement (6 page-cited, 2 driver-cited),
+core; and M117, the NTP client's switch pair `NtpConfig.get_ntp_enabled` and `set_ntp_enabled`,
+implemented on 6 of the 8 and on 1 of the 3 trigger families, below the core threshold: a
+documented per-method unsupported case on the 2 trigger families whose cited pages neither show the
+switch nor establish its absence (`GAPS.md`, 2026-12-20; a device check settles it). The `INIT`
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
 `NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
-`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the
-proposal (2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
+`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the proposal
+(2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
 `FirewallZones.set_zone_enabled` and the keyword `enabled` of `FirewallZones.set_forwarding` write
 the states P11 adds, each placed as its field is (a write on the families that hold the switch,
 `False` a documented per-value unsupported case elsewhere), so no row is added and no Outcome
 changes; it also withdraws the last two refusals over another object's state, that of
-`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that
-of `OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15),
-and `OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is
-documented as unsupported, the member's own undo. A probe's `enabled` means held scheduled to
-run, starting now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time
-or a trigger other than "now", which the field cannot state, makes `get_probe` and `list_probes`
-raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
-time or the trigger; the schedule settings are a proposal of their own before this release,
-after which such a probe is reported and the raise goes. A delay after the probe or the device
-starts is not a start time and is not reported; a delay held as the start itself is one
-(the proposal's Design delta of 2026-12-25, (c)). An access list's closing element that is on is returned where the lists the binding holds have no
-other rule, so that a binding that denies everything does not read as one without a filter
-(the same delta, (d), in place of P10's strip). Counts rest on the reference corpus;
-the proposal's device checks stay open, each with the behaviour it states until it is made.
+`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that of
+`OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15), and
+`OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is documented
+as unsupported, the member's own undo. A probe's `enabled` means held scheduled to run, starting
+now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time or a trigger
+other than "now", which the field cannot state, makes `get_probe` and `list_probes` raise naming it
+and `set_probe` of that name refused per value, by configuration, whatever the time or the trigger;
+the schedule settings are a proposal of their own before this release, after which such a probe is
+reported and the raise goes (done on 2026-12-26: `ProbeConfig.schedule`, the delta of 2026-12-26 at
+the end). A delay after the probe or the device starts is not a start time and is not reported; a
+delay held as the start itself is one (the proposal's Design delta of 2026-12-25, (c)). An access
+list's closing element that is on is returned where the lists the binding holds have no other rule,
+so that a binding that denies everything does not read as one without a filter (the same delta,
+(d), in place of P10's strip). Counts rest on the reference corpus; the proposal's device checks
+stay open, each with the behaviour it states until it is made.
 
 ## Review record
 
@@ -6712,6 +6723,37 @@ the proposal's device checks stay open, each with the behaviour it states until 
   gives the rate in effect. P14: `GatewayRedundancy` covers the IPv4 groups.
   P15: `BgpNeighbor`, `OspfInterfaceSettings` and `SnmpCommunity` state their
   keys, area IDs read dotted, and `DeviceLifecycle.reset` never saves.
+
+- **2026-12-26 — delta: a probe's schedule, and a probe that runs once.** The
+  probe-schedule proposal (`docs/proposals/2026-12-25-probe-schedule.md`, P1, P2;
+  its `feat:` PR) replaces what §12 says of a probe's `enabled` ("starting now",
+  2026-12-20) and the raise over every other start. `ProbeConfig.schedule`, a
+  `ProbeSchedule`, holds the start (now, at a time, on a trigger), the lifetime,
+  the daily repeat and the age-out, read on every family, each a documented
+  per-value refusal where the family has no such setting: of the 8 router families
+  4 hold a start time, 3 a trigger, 4 a lifetime, 3 an age-out and 2 a daily
+  repeat, one of them with its period not stated in its documents. `interval_s`
+  `None` is one run (4 of 8). `set_probe` writes the whole schedule. A start after
+  a delay or at a random moment, and an end given as a time or as a delay, still
+  raise (`GAPS.md`, 2026-12-26). A route whose probe the device or a caller
+  deleted reads the name while the route's configuration holds it, and raises
+  where only the binding is left. No row of §12 changes its placement.
+
+- **2026-12-26 — delta: OSPF and BGP processes are listed and selected.** The
+  routing-processes proposal (`docs/proposals/2026-12-25-routing-processes.md`,
+  P1 to P5; its `feat:` PR) adds rows M118 to M120 and replaces what these
+  records say of the default VRF for `Ospf` and `Bgp` (M42 stays for
+  `RoutedInterfaces`), of `None` as "the device holds no process", of a router
+  ID two protocols share (the deltas of 2026-12-13 and 2026-12-25) and of the
+  device-wide router ID without a write (M105). Counts are of the eight router
+  families, from the proposal: 6 take a non-`None` `vrf`, with every trigger
+  family; 5 read the device-wide router ID and 4 write it. On the 1 whose
+  protocols hold no router ID of their own, the protocol members read none and
+  refuse a value. The configured BGP router ID pair (M104) is so written on 7
+  of 8, still core. Writing an OSPFv3 configuration leaves a held OSPFv2
+  process alone. A process of a logical system on 1 family is no routing
+  instance: no `vrf` names it, and the listing leaves it out (`GAPS.md`,
+  2026-12-26).
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

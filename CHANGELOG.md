@@ -302,11 +302,12 @@ their tags and PR history.
   records, `inside_address` always the inside host. Migration: implement it, or the stub
   `raise NotSupportedError("NAT translation read")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P2; PR #115.
-- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member:
-  the state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without
-  a designated-router role. Migration: implement it, or the stub
-  `raise NotSupportedError("OSPF neighbour read")`.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member: the
+  state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without a
+  designated-router role, of the one process that `vrf` and `version` select (`version`
+  required). Migration: implement it, or the stub `raise NotSupportedError("OSPF neighbour
+  read")`. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #115, #000.
 - **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
   — four defaulted keyword-only inputs: the IP packet length, header included; a source
   address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`
@@ -1101,23 +1102,24 @@ their tags and PR history.
   number it assigns), the read raises naming them ("Ambiguous object"), and a removal by the key
   removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
   device holding two reads). An entry the record cannot state still raises naming it: a next hop
-  learned from DHCP, a next hop in another routing instance, and an entry of which a reported
-  field would be false (a second ranking beside the distance, a health check the record cannot
-  name, or a second tag or one with a type qualifier), the error naming the entry and the
-  setting, a write of its key raising the same error; any other setting the record has no field
-  for is no obstacle: the entry is reported and the driver's docstring names the setting; a
-  route with several next hops, or with an interface as its next hop, is stated as one record
-  per next hop where the family's pages show the form; a distance or interface next hop that no
-  output the read fetches carries makes the read raise naming the entry and the field, never
-  `None` for a value not read; a route the device installs itself, with no configured entry
-  behind it, is not listed; on a family whose entry holds a preference per route and one per
-  next hop, a held per-route preference makes the read raise naming the route, and a write onto
-  that route raises the same error. Migration: raise for two entries of one key and for an entry
-  the record cannot state, and report every other entry. design
-  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-25 deltas);
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P4,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #122, #124, #141, #000.
+  learned from DHCP, a next hop in another routing instance, an entry bound to a deleted probe
+  whose name can no longer be read, and an entry of which a reported field would be false (a
+  second ranking beside the distance, a health check the record cannot name, or a second tag or
+  one with a type qualifier), the error naming the entry and the setting, a write of its key
+  raising the same error; any other setting the record has no field for is no obstacle: the
+  entry is reported and the driver's docstring names the setting; a route with several next
+  hops, or with an interface as its next hop, is stated as one record per next hop where the
+  family's pages show the form; a distance or interface next hop that no output the read fetches
+  carries makes the read raise naming the entry and the field, never `None` for a value not
+  read; a route the device installs itself, with no configured entry behind it, is not listed;
+  on a family whose entry holds a preference per route and one per next hop, a held per-route
+  preference makes the read raise naming the route, and a write onto that route raises the same
+  error. Migration: raise for two entries of one key and for an entry the record cannot state,
+  and report every other entry. design `docs/architecture/static-routes-protocol-design.md`
+  (2026-12-09 and 2026-12-25 deltas); Proposal `docs/proposals/2026-12-11-reversible-writes.md`
+  P2, `docs/proposals/2026-12-24-driver-rules.md` P4,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8,
+  `docs/proposals/2026-12-25-probe-schedule.md` P1; PRs #122, #124, #141, #000.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
@@ -1457,16 +1459,17 @@ their tags and PR history.
   states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6,
   `docs/proposals/2026-12-18-own-state-per-object.md` P14,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #124, #132, #000.
-- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
-  `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
-  where the device holds no process (on a family whose process is an object that always exists
-  and whose never-configured state is on no cited page, the read never returns `None`, a gap the
-  family's driver states; on a family whose only BGP off state carries AS 0, a record with AS 0
-  that holds neighbours or networks reads switched off), where the released reads returned
-  `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it. Effective at once
-  with no deprecation period (a stated departure, the maintainer's decision of 2026-12-11: the
-  opt-in selector's legacy form cannot tell "absent" from "switched off", so a caller that
-  writes its legacy read back keeps creating a switched-off process). Old shape:
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
+  `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
+  `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
+  instance (and, for OSPF, the version) selected (on a family whose process is an object that
+  always exists and whose never-configured state is on no cited page, the read never returns
+  `None`, a gap the family's driver states; on a family whose only BGP off state carries AS 0, a
+  record with AS 0 that holds neighbours or networks reads switched off), where the released
+  reads returned `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it.
+  Effective at once with no deprecation period (a stated departure, the maintainer's decision of
+  2026-12-11: the opt-in selector's legacy form cannot tell "absent" from "switched off", so a
+  caller that writes its legacy read back keeps creating a switched-off process). Old shape:
   `BgpConfig(False, 0)` for no process, `enabled=False` removing the process on most families;
   new shape:
   ```python
@@ -1484,47 +1487,52 @@ their tags and PR history.
   device.bgp.set_bgp_config(None)   # removes the process
   ```
   Migration: a driver returns `None` for no process; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PRs #124, #000.
 - **protocol members and models** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`, `testprotocols.models:BgpConfig`,
-  `OspfConfig.router_id` — the write parameters widen to `BgpConfig | None` and `OspfConfig | None`,
-  which every implementer takes: `None` removes the process (on a device that holds none it sends
-  nothing; the removal takes the process whole, settings no read reports included; refused per value
-  on a family whose process is an object that always exists and whose never-configured state is on
-  no cited page, and on a family on which no operation removes the BGP process; a driver that
-  removed the process on `enabled=False` in 0.13.0 and earlier sends that same form on `None`).
-  `enabled=False` means one thing on every family, effective at once (the released text did not
-  state it): the process is held and switched off, created switched off on a device with no process;
-  a family that cannot hold a switched-off process refuses it per value (`NotSupportedError`),
-  naming the removal; on a family whose only BGP off state carries AS 0, `enabled=False` is accepted
-  only with AS 0 and refused per value with any other AS. A setting the family's documentation says
-  is shared beyond the managed object is written like any other field, the driver's docstring
-  stating its reach, and `None` leaves it; a write equal to the held state sends nothing, also where
-  the family refuses its value per value. `OspfConfig.router_id` is the configured router ID only,
-  the OSPF context's own, `""` where none is configured: a driver no longer reports the ID the
-  device chose in it, nor (on a family whose OSPF instance falls back to a device-wide router ID)
-  the device-wide one. Migration: return `None` for no process, remove it on `None`, refuse
-  `enabled=False` where no switched-off process can be held, write a shared setting and state its
-  reach, report the configured OSPF router ID only. Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P7, `docs/proposals/2026-12-24-driver-rules.md`
-  P1, P2; PRs #124, #141.
+  `OspfConfig.router_id` — the write parameters widen to `BgpConfig | None` and `OspfConfig |
+  None`, which every implementer takes: `None` removes the process selected by `vrf` (and, for
+  OSPF, by `version`, which is required with `None`; where no such process is held it sends
+  nothing; the removal takes the process whole, settings no read reports included; refused per
+  value on a family whose process is an object that always exists and whose never-configured state
+  is on no cited page, and on a family on which no operation removes the BGP process; a driver
+  that removed the process on `enabled=False` in 0.13.0 and earlier sends that same form on
+  `None`). `enabled=False` means one thing on every family, effective at once (the released text
+  did not state it): the process is held and switched off, created switched off on a device with
+  no process; a family that cannot hold a switched-off process refuses it per value
+  (`NotSupportedError`), naming the removal; on a family whose only BGP off state carries AS 0,
+  `enabled=False` is accepted only with AS 0 and refused per value with any other AS. A setting
+  the family's documentation says is shared beyond the managed object is written like any other
+  field, the driver's docstring stating its reach, and `None` leaves it; a write equal to the held
+  state sends nothing, also where the family refuses its value per value. `OspfConfig.router_id`
+  is the configured router ID only, the OSPF context's own, `""` where none is configured: a
+  driver no longer reports the ID the device chose in it, nor the device-wide one, on any family
+  (`Bgp.get_device_router_id`). Migration: return `None` for no process, remove it on `None`,
+  refuse `enabled=False` where no switched-off process can be held, write a shared setting and
+  state its reach, report the configured OSPF router ID only. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P1, P2,
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PRs #124, #141, #000.
 - **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
   `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
   `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
-  `get_ospf_router_id() -> str | None` and `get_bgp_router_id() -> str | None` read the router ID
-  the process runs with, configured or chosen by the device (`None` where no such process runs);
-  `get_configured_bgp_router_id() -> str | None` and `set_configured_bgp_router_id(router_id: str |
-  None) -> None` read and write the router ID configured for BGP (`None` none configured, and on a
-  write the removal; on a family where it is a setting of the BGP process, a value refused per value
-  while no BGP process holds it, naming `set_bgp_config`; on a family whose BGP and OSPF read one
-  device setting, a write sent whether or not the other protocol's process is held,
-  `get_ospf_config` then reporting the new value too); `get_device_router_id() -> str | None` reads
-  the router ID configured device-wide, outside any one protocol's context (`None` none configured).
-  Migration: implement them, or stub the running-ID reads as `raise NotSupportedError("running
-  router ID")`, the configured pair as `raise NotSupportedError("configured BGP router ID")` and the
-  device-wide read as `raise NotSupportedError("device router ID")`. A released driver without them
-  no longer passes `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #124, #141.
+  `get_ospf_router_id(*, vrf=None, version) -> str | None` and `get_bgp_router_id(*, vrf=None) ->
+  str | None` read the router ID the selected process runs with, configured or chosen by the
+  device (`None` where no such process runs); `get_configured_bgp_router_id(*, vrf=None) -> str |
+  None` and `set_configured_bgp_router_id(router_id: str | None, *, vrf=None) -> None` read and
+  write the router ID configured for BGP (`None` none configured, and on a write the removal; on a
+  family where it is a setting of the BGP process, a value refused per value while no BGP process
+  holds it, naming `set_bgp_config`; on a family whose BGP holds no router ID of its own, the read
+  `None` and a value refused per value, naming `set_device_router_id`); `get_device_router_id(*,
+  vrf=None) -> str | None` reads the router ID configured outside any one protocol (`None` none
+  configured). Migration: implement them, or stub the running-ID reads as `raise
+  NotSupportedError("running router ID")`, the configured pair as `raise
+  NotSupportedError("configured BGP router ID")` and the device-wide read as `raise
+  NotSupportedError("device router ID")`. A released driver without them no longer passes
+  `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P5,
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PRs #124, #141, #000.
 - **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
   device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
@@ -1791,12 +1799,10 @@ their tags and PR history.
 - **behaviour** a setting two functions reach is sent by both, and a setting shared beyond the
   managed object is written — neither function is refused over the other; both reads agree
   afterwards, and the driver's docstring states the shared place. No signature changes.
-  Migration, per capability: drop the refusal and state the shared place: a router ID that BGP
-  and OSPF read as one setting (`testprotocols.bgp:Bgp.set_configured_bgp_router_id`,
-  `testprotocols.ospf:Ospf.set_ospf_config`); an overlay advertisement whose list is
-  `BgpConfig.advertised_networks`
-  (`testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`, `Bgp.set_bgp_config`); the
-  login order and the server order
+  Migration, per capability: drop the refusal and state the shared place: an overlay
+  advertisement whose list is `BgpConfig.advertised_networks`
+  (`testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `testprotocols.bgp:Bgp.set_bgp_config`); the login order and the server order
   (`testprotocols.operator_login:OperatorLogin.set_login_order`,
   `testprotocols.aaa_client:AaaClient.set_server_order`); an accounting port while login
   accounting is one switch for every server (`AaaClient.add_server`, `update_server`); the
@@ -1808,9 +1814,10 @@ their tags and PR history.
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation`); a
   static-route field the family holds per route
   (`testprotocols.static_routes:StaticRoutes.add_static_route`). `set_bgp_config` and
-  `set_ospf_config` write a setting whose reach goes beyond the managed object, where they
-  refused it. A flag that would not read back stays refused. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #141.
+  `testprotocols.ospf:Ospf.set_ospf_config` write a setting whose reach goes beyond the managed
+  object, where they refused it (a router ID that BGP and OSPF read as one setting has one
+  writer instead, `Bgp.set_device_router_id`). A flag that would not read back stays refused.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #141.
 - **behaviour** which error — a write that would keep or change an object its read raises over
   raises the same no-acknowledgement error; where a held entry cannot be read and may be the one
   named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off write
@@ -1827,7 +1834,7 @@ their tags and PR history.
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` over an exclusion whose exit
   cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a probe
-  with a start time or a trigger,
+  whose schedule `ProbeSchedule` cannot state,
   `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the read
   raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on two
   parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name over a
@@ -1909,6 +1916,62 @@ their tags and PR history.
   "every packet" becomes `sampling_rate == 1`. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P5, P6, P9, P10, P11, P13; PR #000.
   *Temporary row: the release PR removes it.*
+- **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
+  `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
+  members: `list_ospf_processes() -> list[OspfProcess]` and `list_bgp_processes() ->
+  list[BgpProcess]` list every process the device holds, of every routing instance, switched
+  off or not; `set_device_router_id(router_id: str | None, *, vrf: str | None = None) -> None`
+  is the one writer of the router ID configured outside any one protocol, read by
+  `get_device_router_id`. Migration: implement them, or the stubs `raise
+  NotSupportedError("OSPF process list")`, `raise NotSupportedError("BGP process list")` and
+  `raise NotSupportedError("device router ID")`. A driver without them no longer passes
+  `isinstance`. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PR #000.
+- **parameters** `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config`,
+  `Ospf.get_ospf_router_id`, `Ospf.get_ospf_neighbors`, `testprotocols.bgp:Bgp.get_bgp_config`,
+  `Bgp.set_bgp_config`, `Bgp.get_bgp_router_id`, `Bgp.get_configured_bgp_router_id`,
+  `Bgp.set_configured_bgp_router_id`, `Bgp.get_device_router_id`, `Bgp.get_bgp_neighbors`,
+  `Bgp.get_learned_routes`, `testprotocols.bgp:BgpWhiteBox.reset_session` — thirteen members
+  take the routing instance, `*, vrf: str | None = None` (`None` the main table, in the
+  vocabulary of `RouteEntry.vrf`), and the four of `Ospf` the version: `version: OspfVersion |
+  None = None` on the configuration pair, `version: OspfVersion`, required, on the two others
+  and with `set_ospf_config(None, ...)`. An `isinstance` check looks at member names only, so a
+  driver without the arguments passes it until a test names one; a type checker reports it.
+  Migration: one signature satisfies the overloads of the configuration pair; a driver that
+  does not reach another instance refuses it per value:
+  ```python
+  def get_ospf_config(
+      self, *, vrf: str | None = None, version: OspfVersion | None = None
+  ) -> OspfConfig | None:
+      if vrf is not None:
+          raise NotSupportedError(f"OSPF process of vrf {vrf!r}")
+      ...
+  def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
+      if vrf is not None:
+          raise NotSupportedError(f"BGP process of vrf {vrf!r}")
+      ...
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
+- **behaviour** one process per call — `testprotocols.ospf:Ospf` and `testprotocols.bgp:Bgp`
+  read, write and remove the one process their arguments select, effective at once: the old and
+  the new behaviour cannot stand behind one call. Writing an OSPFv3 configuration leaves a held
+  OSPFv2 process alone; with both held, `get_ospf_config` without `version` reads OSPFv2 on
+  every family; neighbours, learned routes and the BGP configuration never include another
+  instance's; two held processes of one key make every read of that key raise the
+  no-acknowledgement error naming both. On a family with one BGP process for all instances,
+  `set_bgp_config(None)` for the main table is refused while the section of an instance is
+  held, a section is refused while no process is held, and so are a section's write with
+  another AS number, a new `as_number` that could only be written by removing a process that
+  holds a section, and a main-table write whose whole neighbour list would have to hold a
+  neighbour of a section. A write or a removal of an OSPFv3 process that could only be sent by
+  removing the part for another address family is refused per value. On a family whose
+  protocols hold no router ID of their own, `testprotocols.models:OspfConfig.router_id` reads
+  `""` and the configured BGP router ID `None`, and a value is refused per value, naming
+  `set_device_router_id`. Migration: as *Consumer action* states. Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P5; PR #000.
+- **field** `testprotocols.models:ProbeConfig.interval_s` — `int | None` where it was `int`
+  (never released): `None` is a probe that runs once each time it is started. Migration: a
+  driver reads its device's form of one run as `None`, and refuses `None` per value where the
+  family has none. Proposal `docs/proposals/2026-12-25-probe-schedule.md` P2; PR #000.
 
 #### Added
 
@@ -2098,8 +2161,9 @@ their tags and PR history.
   `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
   RADIUS and TACACS+ servers.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M4–M6, M33–M35; PR #66.
-- **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer)`.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M25, M38; PR #66.
+- **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer, *, vrf=None)`.
+  Design `docs/architecture/managed-router-protocol-design.md` M25, M38; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #66, #000.
 - **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
   `testprotocols.models:RouteEntry.vrf` (`None`, the main table, which has no name in this contract:
   a read never reports it by a name). `set_interface` writes `enabled` where the interface carries
@@ -2378,53 +2442,66 @@ their tags and PR history.
   (one per session). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
-- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the device
-  holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe and
-  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and sets
-  no start time or trigger, lifetime, single run or age-out (a family that cannot hold a probe not
-  scheduled refuses `enabled=False` per value; a write to a held probe whose schedule holds a start
-  time or a trigger other than "now" raises the no-acknowledgement error the read raises over it,
-  naming the probe; the write is not refused while a static route follows the probe), `get_probe` /
-  `list_probes` read it back (ICMP-echo probes only; a probe held not scheduled to run is listed,
-  with `enabled=False`; a probe whose schedule holds a start time or a trigger other than "now"
-  makes the read raise naming it, whether or not the time has passed or the trigger has fired),
-  `remove_probe` takes the probe whole, also while a static route follows it, and `get_probe_state`
-  reads the plane's own current verdict; `KeyError` for an unknown name, and on `set_probe` for a
-  `vrf` the device does not hold. No time of the last change, and no general track object. Proposal
+- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
+  device holds, with its schedule, and its verdict: `set_probe` creates or replaces a probe and
+  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
+  writes the whole of `probe.schedule`, a setting left at its default written as the default
+  (`enabled=False` with a schedule the family cannot hold for a probe not scheduled is refused
+  per value, naming the settings, and so is `enabled=False` on a family that cannot hold a
+  probe not scheduled; a write to a held probe whose schedule the record cannot state raises
+  the no-acknowledgement error, naming the probe; a write of exactly what is held sends nothing
+  and starts no new run; the write is not refused while a static route follows the probe, also
+  with an age-out), `get_probe` / `list_probes` read it back (ICMP-echo probes only; a probe
+  held not scheduled is listed with `enabled=False`, one that waits for its start time or its
+  trigger with `enabled=True` and its schedule; a start after a delay or at a random moment, an
+  end given as a time or as a delay, and any form the driver does not recognise make the read
+  raise naming the probe), `remove_probe` takes the probe whole, also while a static route
+  follows it, and `get_probe_state` reads the plane's own current verdict, for a probe that
+  runs once that of its latest run; `KeyError` for an unknown name, and on `set_probe` for a
+  `vrf` the device does not hold. No time of the last change, and no general track object.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #132, #141, #000.
+- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeSchedule`, `ProbeStart`,
+  `ProbeStartDate`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` — defined in
+  `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
+  `None` one run each time it is started, `timeout_ms`, `vrf`, `None` the main table, which has
+  no name; `enabled: bool = True`, keyword-only, the caller's choice, read from the
+  configuration: `True` the device holds the probe scheduled, also while it waits for its start
+  time or its trigger and after its lifetime has passed, `False` it holds the probe not
+  scheduled (no schedule, or its own switch off); `schedule: ProbeSchedule = ProbeSchedule()`,
+  keyword-only, last, the schedule the device holds: `start`, a `ProbeStart` (`NOW`, `AT_TIME`,
+  `ON_TRIGGER`), `start_time`, `start_date`, a `ProbeStartDate` (`month`, `day`, `year` or
+  `None`), `lifetime_s`, `daily`, `age_out_s`, frozen and keyword-only, the default record
+  meaning start now, no end, not daily, never deleted; whether the probe runs now is read
+  through `get_probe_state`; neither field is part of the key) and its current result
+  (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which,
+  `NO_RESULT` where the device reports no current result for the probe, whether it has not
+  produced its first one or does not run (`ProbeVerdict.PENDING` was never released and is
+  renamed; a driver never derives the verdict from `enabled`), `UNKNOWN` a word the driver does
+  not recognise and nothing else — or `None` where the family publishes no verdict of its own,
+  never derived; `rtt_ms`; `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`,
+  `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both
+  figures of one read over the same span), both frozen; the result does not reuse
+  `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or blank
+  *name* or one with a line break, a *target* or *source* that is not an address, a *source* of
+  the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
+  *interval_s* below 1, a negative *timeout_ms*, `AT_TIME` without *start_time*, *start_time*
+  or *start_date* with another start, a *start_time* with a time zone or a fraction of a
+  second, a date no calendar holds, a *lifetime_s* or *age_out_s* below 1; a well-formed value
+  the family cannot hold is refused per value after them. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #115, #132, #141.
-- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan`
-  — defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
-  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, keyword-only, last, the caller's choice, read from the configuration: `True` the device
-  holds the probe scheduled to run, starting now, `False` it holds the probe not scheduled to run
-  (no schedule, or its own switch off); a probe whose schedule holds a start time or a trigger other
-  than "now" cannot be stated by it, so `get_probe` and `list_probes` raise naming it and
-  `set_probe` of that name raises the same error; a lifetime, a single run and an age-out are
-  settings of their own, not reported and never set by `set_probe`; whether the probe runs now is
-  read through `get_probe_state`; not part of the key) and its current result (`verdict`, a
-  `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran, `NOT_REACHED` where the
-  family's word covers both and the driver cannot tell which, `NO_RESULT` where the device reports
-  no current result for the probe, whether it has not produced its first one or does not run
-  (`ProbeVerdict.PENDING` was never released and is renamed; a driver never derives the verdict from
-  `enabled`), `UNKNOWN` a word the driver does not recognise and nothing else — or `None` where the
-  family publishes no verdict of its own, never derived; `rtt_ms`; `loss_percent`; `figures_span`, a
-  `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly
-  when a figure is set, both figures of one read over the same span), both frozen; the result does
-  not reuse `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
-  blank *name* or one with a line break, a *target* or *source* that is not an address, a *source*
-  of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
-  *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family cannot hold is
-  refused per value after them. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #115, #122, #132, #141; *proposed as*
-  `testprotocols.models:ProbeState.reachable`.
-- **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records to
-  one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads it
-  back (`None` when none is configured; an export held switched off is configured and reads as
-  its record with `enabled=False`, never `None`). `enabled=False` writes the export held
+  `docs/proposals/2026-12-24-driver-rules.md` P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #122, #132, #141, #000;
+  *proposed as* `testprotocols.models:ProbeState.reachable`.
+- **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
+  to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
+  it back (`None` when none is configured; an export held switched off is configured and reads
+  as its record with `enabled=False`, never `None`). `enabled=False` writes the export held
   switched off, and a family whose export has no such switch refuses it per value.
   `set_flow_export(None)` also takes away the collector port and source address an earlier write
   set and returns the device-wide record fields to the device's documented default. `interfaces`
@@ -2986,6 +3063,15 @@ their tags and PR history.
   keyword-only, left out of `repr`: the accounting secret where it is another one than `secret`;
   `None` means that `secret` serves both. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+- **enum and models** `testprotocols.models:OspfAddressFamily`, `OspfProcess`, `BgpProcess` —
+  the first two defined in `testprotocols.models.switch_routing`, the third in
+  `testprotocols.models.sdwan_appliance`, both records frozen and keyword-only:
+  `OspfProcess(vrf, version, address_family, device_id)`, one entry of
+  `Ospf.list_ospf_processes`, its `address_family` one of `IPV4_UNICAST`, `IPV6_UNICAST`,
+  `IPV4_MULTICAST`, `IPV6_MULTICAST`, or `UNSTATED` where the device does not say;
+  `BgpProcess(vrf, device_id)`, one entry of `Bgp.list_bgp_processes`. `device_id` is the
+  device's own ID or name, a label and never an argument, `None` where the family gives none.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PR #000.
 
 #### Changed
 
@@ -3221,24 +3307,26 @@ their tags and PR history.
   keeps the setting), a match condition with no field is named on the rule
   (`unreported_matches`), and a removal takes the object whole; `set(get())` sends no write, a
   replace-style write replaces only reported objects, and who created an object plays no part
-  unless a member defines ownership by a mark. Interim: the lists and the objects two
-  `GAPS.md` entries of 2026-12-26 name are not reported on some families; each read concerned
-  says so in its docstring (among them
-  `testprotocols.access_lists:AccessLists.get_acl`,
+  unless a member defines ownership by a mark. Interim: the lists and the objects two `GAPS.md`
+  entries of 2026-12-26 name are not reported on some families; each read concerned says so in
+  its docstring (among them `testprotocols.access_lists:AccessLists.get_acl`,
   `testprotocols.reachability_probe:ReachabilityProbe.list_probes`,
   `testprotocols.link_aggregation:LinkAggregation.list_groups` and
-  `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a
-  test does not take the list as complete. `testprotocols.ospf:Ospf.get_ospf_config` and
-  `testprotocols.bgp:Bgp.get_bgp_config` raise where the device holds only a process they
-  leave out and its management interface shows it, and never return `None` there; the removal
-  (`None` to the paired write) fails there too. On the 2 families whose interface does not show
-  a process of another virtual device, neither `None` nor a removal that returns rules such a
-  process out. Each driver states in a `lossy:` line, per
-  member, the settings it knows it does not report. The rule binds the members this release
-  adds and the unreleased ones, whose drivers follow it; released members are brought under it
-  by the released-members proposal announced in PR #115, not by this change. No signature
-  changes. The maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of
-  that date and in the body of PR #115), no proposal item id; Proposal
+  `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a test
+  does not take the list as complete. `testprotocols.ospf:Ospf.list_ospf_processes` and
+  `testprotocols.bgp:Bgp.list_bgp_processes` list every process but those of another device
+  context; they raise where the list would be empty and the management interface shows a
+  process left out. On the 2 families whose interface does not show a process of another
+  virtual device, an empty list does not rule one out. The configuration reads and writes
+  answer for the selected instance of the virtual device the driver manages: a process of
+  another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it the driver cannot name it, so neither `None` nor a
+  removal that returns rules one out. Each driver states in a `lossy:` line, per member, the
+  settings it knows it does not report. The rule binds the members this release adds and the
+  unreleased ones, whose drivers follow it; released members are brought under it by the
+  released-members proposal announced in PR #115, not by this change. No signature changes. The
+  maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
+  in the body of PR #115), no proposal item id; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #115, #141.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
@@ -3737,6 +3825,10 @@ their tags and PR history.
   are sets and *dns_servers* is ordered; the removal of an OSPF process takes several steps, in
   no fixed order. Text only; the signatures are unchanged. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+- **docstrings** `testprotocols.models:RouteEntry`, `testprotocols.bgp:Bgp.get_learned_routes`
+  — `RoutingRead.get_routing_table` returns every table's entries, each tagged, where the
+  device keeps several; `get_learned_routes` returns those of the one instance the caller
+  names. Proposal `docs/proposals/2026-12-25-routing-processes.md` P3; PR #000.
 
 #### Deprecated
 
@@ -4167,6 +4259,20 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **parameter** `testprotocols.ospf:Ospf.get_ospf_config` without `version` — deprecated.
+  Replacement: `version`, an `OspfVersion`; at removal `version` becomes required. During the
+  period the call reads the OSPFv2 process of the instance where one is held, otherwise the
+  OSPFv3 one, and `OspfConfig.version` says which; a type checker reports it, and a driver
+  warns (`DeprecationWarning`). Earliest removal: the first release 6 months after the release
+  that deprecates it. Migration:
+  ```python
+  # during the period: OSPFv2 where held, otherwise OSPFv3
+  found = device.ospf.get_ospf_config()
+  # the replacement, valid from 0.14.0
+  found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #000.
 
 #### Fixed
 
@@ -4520,17 +4626,17 @@ their tags and PR history.
   which neither does it nor refuses over it; list the gateway as a reserved range where the pool
   should not lease it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
-- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
-  a reader handles `None` (no process held), which no longer reads as a disabled record; remove
-  a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
-  holds it switched off (or is refused where none can be held); read the running OSPF router
-  ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
+  `testprotocols.ospf:Ospf.get_ospf_config` — a reader handles `None` (no process held), which
+  no longer reads as a disabled record; remove a process with `set_bgp_config(None)` or
+  `set_ospf_config(None, version=...)`, as `enabled=False` now holds it switched off (or is
+  refused where none can be held); read the running OSPF router ID with
+  `Ospf.get_ospf_router_id(version=...)`, as `OspfConfig.router_id` carries the configured one
   only. On the shared families that cannot hold a switched-off process (`Bgp` on 2 of the 5
   switch and 4 of the 5 SD-WAN appliance families that compose it, an acceptance only with AS 0
-  counted as a refusal; `Ospf` on 1 of the 7 switch
-  families), `enabled=False` is refused per value: a caller that used it to take a process away
-  passes `None`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+  counted as a refusal; `Ospf` on 1 of the 7 switch families), `enabled=False` is refused per
+  value: a caller that used it to take a process away passes `None`. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
 - **field and member** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
   device reads its held hubs on the families that hold them, where it read `[]`; a caller that
   writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
@@ -4644,6 +4750,33 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
 - **docstring** `testprotocols.models:BgpConfig` — compare *advertised_networks* as a set.
   Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+- **protocol members** `testprotocols.ospf:Ospf.set_ospf_config`, `Ospf.get_ospf_config`,
+  `testprotocols.bgp:Bgp.set_device_router_id`, `Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
+  `Bgp.get_learned_routes` — pass `version` to `get_ospf_config`; a test that relied on an
+  OSPFv3 write to remove OSPFv2 removes it itself, `set_ospf_config(None,
+  version=OspfVersion.V2)`; one that wants another instance's process, neighbours or routes
+  names it (`get_bgp_neighbors(vrf="blue")`), and finds what else is held in the listings;
+  where the device holds two processes of one key, the configuration, neighbour and route calls
+  raise the no-acknowledgement error naming both (remove them with `None`, or configure one
+  alone outside the test); a new `as_number` or a changed neighbour list is refused where the
+  family could only send it over the section of an instance (remove the section first,
+  `set_bgp_config(None, vrf=...)`, where the family writes sections; otherwise outside the
+  test); an OSPFv3 write is refused where it could only be sent by removing the part for
+  another address family, which the listing shows and no member removes; on a family whose OSPF
+  holds no router ID of its own, read and write the device's:
+  ```python
+  # 0.13.0
+  device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="192.0.2.1", areas=["0.0.0.0"]))
+  assert device.ospf.get_ospf_config().router_id == "192.0.2.1"
+  # 0.14.0
+  device.bgp.set_device_router_id("192.0.2.1")
+  device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="", areas=["0.0.0.0"]))
+  assert device.bgp.get_device_router_id() == "192.0.2.1"
+  found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+  assert found.router_id == ""   # OSPF holds none of its own
+  others = device.ospf.list_ospf_processes()   # what else the device holds
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
 
 ### testoperations
 
