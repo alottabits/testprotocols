@@ -1130,6 +1130,10 @@ P6 with one condition that binds the `feat:` PR.
 
 The open points are accepted as recommended.
 
+## Design delta (2026-12-26)
+
+- P1, P2, P3 and P6, clarified: the docstring of `set_wan_connection` gains one sentence, which states what the tables of P1 already say. "On a held connection, ``AS_HELD`` also keeps an untagged uplink, a connection over no interface and the absence of an IPv6 part, and sends nothing for them; for the service name of a connection that is not ``PPPOE`` it raises ``KeyError``." The errors of P6 stand: a request that would leave a tag over no interface is still refused per value.
+
 ## Review response (testprotocols review team, 2026-12-25)
 
 | Item | Decision | Proportionate (Q10) | Reason |

@@ -3296,10 +3296,12 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `remove_controller`, in place of `get_controller`), and `set_controller` leaves the other
   controllers as held; the `UspAgent` line of column 4 in §8, whose write grants every access
   right and deletes the other entries, is replaced: a new controller takes the device's own
-  default for each setting without a field. *Remote management, M22*: the two ACS passwords are
-  `Secret` values in the form each family gives them, where §6 has them `None` on every read.
-  *The DNS forwarder, M7*: a host override has its own state and states whether it answers the
-  names below it. *The host table, M10*: a host has every address the gateway knows, and
+  default for each setting without a field. In the table of writes, `UspAgent.set_controller`
+  and `UspAgent.remove_controller` pair with `list_controllers`; a removal rejected at any step
+  raises naming the step. *Remote management, M22*: the two ACS passwords are `Secret` values
+  in the form each family gives them, where §6 has them `None` on every read. *The DNS
+  forwarder, M7*: a host override has its own state and states whether it answers the names
+  below it. *The host table, M10*: a host has every address the gateway knows, and
   `ipv6_addresses` is `None` where the family publishes none for any host. *WPS onboarding,
   M24*: `WpsMethod.UNSTATED` is a session whose method the device does not state, and `None` is
   left for no session. All 5 reference families implement P1 and P3 to P6, or refuse per value
@@ -3334,9 +3336,14 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   table of writes, the confirmation of the password by `CONNECTED` alone, which now serves only
   where the read does not give it; in §8, the lines on a password that is never returned
   (columns 2 and 5), on an IP connection that reads `WanMode.UNKNOWN` and an IPv6 address that
-  reads `DHCPV6_PD` (column 4, now `WanModeKind.UNKNOWN` and `WanIpv6ModeKind.UNKNOWN`), and on
-  `DISABLED` that is never read (column 5); and the member and record lists of row M6, which
-  gain `remove_wan_connection`, `WanModeKind`, `WanIpv6ModeKind`, `WanKeep`, `WanUnreported`,
+  reads `DHCPV6_PD` (column 4, now `WanModeKind.UNKNOWN` and `WanIpv6ModeKind.UNKNOWN`), on
+  `DISABLED` that is never read (column 5), and on `ipv6=None` and `DISABLED` that write one
+  device value and both read back as `None` (columns 1 and 3): column 1 reads a static address
+  held switched off as `DISABLED` and writes `DISABLED` over a static address only, column 3
+  reads and writes `DISABLED` and refuses `None`, and column 1's `ppp6`, written for `SLAAC`,
+  reads `UNKNOWN` until a document names its method, so a write that would only read back as
+  `UNKNOWN` is refused; and the member and record lists of row M6, which gain
+  `remove_wan_connection`, `WanModeKind`, `WanIpv6ModeKind`, `WanKeep`, `WanUnreported`,
   `HeldWanConnection`, `HeldWanIpv6` and `HeldPppoeCredentials`. Four states a device reports
   read `UNKNOWN` until after 0.14.0 (`GAPS.md`, 2026-12-26). No manifest Outcome or placement
   changes.

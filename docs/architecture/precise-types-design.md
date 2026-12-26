@@ -119,16 +119,6 @@ their drivers filled a constant or a different quantity. A twin field would leav
 `bool` required and still unfillable. `None` is "the family has no such setting", never a
 constant.
 
-*Added 2026-12-26.* Two further instances, both proved by the CPE gateway's reviewed families
-(`cpe-gateway-protocol-design.md`), the only archetypes that compose the two records being the
-gateway's: `WifiStation.associated_since`, `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets`
-and `tx_retries`, and `WifiBssConfig.mfp`, `dtim_period` and `captive_portal`, each widened by
-`None` (proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway
-family reports no counter, no retry count and none of the three settings, and another no
-association time in a build without its optional mesh controller; their drivers filled `0`, the
-time of the read, a constant or a value worked out from another field. All nine are required,
-so a twin field would leave the released one unfillable.
-
 *Added 2026-12-10.* The three instances are not the whole record of released fields changed
 at once. Two more change in this release without a deprecation period, outside this
 exception: they are maintainer departures from the rule on released defaults and deprecation
@@ -212,6 +202,17 @@ P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
    a server held switched off). A closed enum that a driver fills from what the device says may
    still carry the cannot-tell member above; "Kinds of state" is what keeps the two
    kinds apart, and the cannot-tell member does not stand for a setting.
+
+*Added 2026-12-26.* Two further instances of the no-period exception, beside the three above,
+both proved by the CPE gateway's reviewed families (`cpe-gateway-protocol-design.md`), the only
+archetypes that compose the two records being the gateway's: `WifiStation.associated_since`,
+`tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` and `tx_retries`, and `WifiBssConfig.mfp`,
+`dtim_period` and `captive_portal`, each widened by `None` (proposal
+`docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway family reports
+no counter, no retry count and none of the three settings, and another no association time in a
+build without its optional mesh controller; their drivers filled `0`, the time of the read, a
+constant or a value worked out from another field. All nine are required, so a twin field would
+leave the released one unfillable.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a

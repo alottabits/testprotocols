@@ -55,7 +55,10 @@ class WanConnection(WanSession, Protocol):
         reports; elsewhere there is none. ``WanKeep.AS_HELD`` keeps the tag, the service name or the
         interface beneath. On a family that does not publish one of them (it reads
         ``WanUnreported.NOT_REPORTED``), any other value of it, ``None`` included, is refused per
-        value (``NotSupportedError``).
+        value (``NotSupportedError``). On a held connection, ``AS_HELD`` also keeps an untagged
+        uplink, a connection over no interface and the absence of an IPv6 part, and sends nothing
+        for them; for the service name of a connection that is not ``PPPOE`` it raises
+        ``KeyError``.
 
         ``WanIpv6Mode.AS_HELD`` keeps the IPv6 part. ``None`` removes it, and
         ``WanIpv6Mode.DISABLED`` switches it off and keeps it; a family that cannot hold the one or

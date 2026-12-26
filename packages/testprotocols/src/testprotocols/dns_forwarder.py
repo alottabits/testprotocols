@@ -65,7 +65,7 @@ class DnsForwarder(Protocol):
 
         The member takes the whole record, as ``add_host_override`` does: it removes the override
         with that name and address (``KeyError`` if none). Raises ``KeyError`` where an override
-        of that name is held with another address: the address is part of the key.
+        of that name is held only with another address: the address is part of the key.
 
         ``enabled`` and ``match_subdomains`` are not part of the key: the removal ignores them, and
         takes every held entry with that name and address.

@@ -773,6 +773,45 @@ def test_the_docstring_no_longer_says(path: str, sentence: str) -> None:
     assert sentence not in _doc(path)
 
 
+HELD_NOTHING = (
+    "On a held connection, ``AS_HELD`` also keeps an untagged uplink, a connection over no"
+    " interface and the absence of an IPv6 part, and sends nothing for them; for the service name"
+    " of a connection that is not ``PPPOE`` it raises ``KeyError``."
+)
+
+
+def test_as_held_keeps_a_part_that_is_none() -> None:
+    assert HELD_NOTHING in _doc("wan_connection:WanConnection.set_wan_connection")
+
+
+def test_a_removal_of_a_held_address_does_not_raise_over_another() -> None:
+    doc = _doc("dns_forwarder:DnsForwarder.remove_host_override")
+    assert (
+        "Raises ``KeyError`` where an override of that name is held only with another address:"
+        " the address is part of the key." in doc
+    )
+
+
+def test_the_usp_tier_names_the_agents_controllers() -> None:
+    doc = _doc("devices.cpe_gateway:CpeGatewayUspTier")
+    assert "Adds the USP agent: the agent's controllers, the agent's own endpoint" in doc
+    assert "controller endpoint" not in doc
+
+
+def test_the_readme_excepts_a_host_block_from_the_mixed_state_rule() -> None:
+    readme = " ".join((ROOT / "docs/archetypes/README.md").read_text(encoding="utf-8").split())
+    assert (
+        "while they differ the read raises naming them, and a write of the state sets every one."
+        " A function whose docstring reports each state in a record of its own is excepted, in"
+        " its list read and in its write (`HostFilter`)." in readme
+    )
+    assert (
+        "a case the function's docstring states as an exception"
+        " (`InterfaceDhcp.set_interface_dhcp`, `ApplianceVlans.set_vlan`,"
+        " `HostFilter.block_host`)." in readme
+    )
+
+
 def test_question_12_names_an_uplink_by_its_own_key() -> None:
     questions = " ".join((ROOT / "docs/proposals/README.md").read_text(encoding="utf-8").split())
     assert (
