@@ -6678,6 +6678,29 @@ the proposal's device checks stay open, each with the behaviour it states until 
   holds for a held range bound, mask, gateway or DNS server list the record
   cannot state (both accepted by the maintainer on 2026-12-26).
 
+- **2026-12-26 — delta: filter and NAT rules.** The filter and NAT rules
+  proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P1 to P3, P5,
+  P6, P8, P9, P11 and P12; its `feat:` PR) changes these records; the records
+  above and their deltas stand as written, and where they say otherwise this
+  delta replaces them. Counts are of the eight router families, from the
+  proposal. P1, `AccessLists`: on the 2 families with one rule table,
+  `get_acl` reports every rule that applies to the interface, whoever made it,
+  and a rule that also filters other bindings carries
+  `SwitchAclRule.beyond_binding`; `set_acl` keeps such a rule and refuses a
+  list that leaves it out, a third exception to "Shared-object scope". The
+  rules between two interfaces stay with `FirewallZones`, a block of either
+  list ahead of an allow of the other. P2: the closing element denies IPv6
+  neighbour discovery too. P3: `unreported_matches` names the value of each
+  condition and is part of the key of every rule that has a key. P5,
+  `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark
+  are replaced: the list is every outbound rule in evaluation order, `uplink`
+  `None` is every uplink, `destination_cidrs` limits the destinations, and
+  `leaves_untranslated` states an exemption. P6: a read gives `"any"` only
+  where the device's own entry names no uplink. P8: `TrafficMatch` gains
+  `DscpMatch`. P9: `ShapingRule.limit_scope` says who shares a limit. P11:
+  `ACCEPT` between two zones covers every protocol, or is refused. P12: a
+  probe of a host name that does not resolve raises.
+
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
 **2026-09-07 — approval-team review against the three-family context.

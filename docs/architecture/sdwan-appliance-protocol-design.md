@@ -830,3 +830,13 @@ list goes ahead of an allow of another, where the write was refused before (the 
 delta; accepted 2026-12-26). `ApplianceVlans.set_vlan`: where a held DHCP option differs from the
 field that states its code, the read raises, and a write in server mode sets the field and removes
 the option (accepted 2026-12-26).
+
+**2026-12-26 — several addresses per side; a DSCP match; the scope of a limit.** The filter and NAT
+rules proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P3, P6, P7, P8 and P9; its
+`feat:` PR) changes these records, which stand above as first written. `L3Rule` gains `src_cidrs`
+and `dst_cidrs` beside the deprecated texts, so that a rule with several addresses on a side no
+longer makes the read raise; 3 of the 5 appliance families can fill more than one.
+`unreported_matches` names the value of each condition and is part of the key. `TrafficMatch` gains
+`DscpMatch`, and a rule whose every condition is a word has no match. `ShapingRule.limit_scope` says
+whether all matched traffic shares the limit or each client has it for itself. On the inbound NAT
+records a read gives `"any"` only where the device's own entry names no uplink.

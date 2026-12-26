@@ -1219,6 +1219,16 @@ condition.
 The device checks in the evidence tables stay open checks of the reference drivers. The nine open points are
 accepted as recommended.
 
+## Design delta (2026-12-26)
+
+New since acceptance, found while the contract was written; where a line differs from the text above, the line holds:
+
+- P1, the rules between two interfaces: "The binding's own rules and the closing element stand ahead of every such rule" would put an allow rule of the access list ahead of a rule between two zones that blocks. The driver-facing rule "Matched by key" (its placement part, accepted 2026-12-26) says that a block of either list goes ahead of an allow of the other. So the binding's own rules and the closing element stand ahead of each such rule that lets the binding's traffic through, its allow rules stand behind each such rule that blocks it, and an order that cannot give this is refused per value, naming the rule.
+- P1, the refusal of a list that leaves out or changes a rule with `beyond_binding=True`: "Shared-object scope" named two exceptions that stay refused, and this is a third. The rule now names it.
+- P1, "`FirewallZones` reads it": the docstring adds "within what `list_forwarding` states", since on 1 router family a zone pair another hand wrote is reported by no function (`GAPS.md`, 2026-12-26).
+- P5, a request with two rules of one key: the item states the key and no class. "Matched by key" makes it a caller error (`ValueError`), and `set_outbound_rules` says so.
+- P3, `PortMapping`: the common text says that another protocol reads `ANY`. The record adds that `PortMappingProtocol` has none, so the read raises.
+
 ## Review response (testprotocols review team, 2026-12-25)
 
 | Item | Decision | Proportionate (Q10) | Reason |
