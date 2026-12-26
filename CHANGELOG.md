@@ -1176,15 +1176,16 @@ their tags and PR history.
   with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
   there. A rule between two interfaces, a zone's default and the rule that lets replies pass belong
   to `FirewallZones` and stay as held; the list judges the opening of a connection, and replies pass
-  it; an own rule behind an accepting pair or zone default that can decide its traffic first names
-  it in `unreported_matches`, and a closing element there counts as an open end; a block of either
-  list goes ahead of an allow of the other, and an order that cannot give this, or two bindings'
-  lists the table cannot both apply, is refused per value. The closing element denies IPv6 neighbour
-  discovery as well: a driver that let it through stops doing so. Migration: write a list of the
-  binding's own where the family can, else the shared list; implement the two new members, or stub
-  each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules
-  or policies of the binding's own; send an empty `set_acl` whoever bound the list, and delete only
-  a list that carries the mark. Design `docs/architecture/managed-router-protocol-design.md`
+  it, by a rule ahead of the access-list rules where the family needs one, written where it is
+  missing; an own rule behind an accepting pair or zone default that can decide its traffic first
+  names it in `unreported_matches`, and a closing element there counts as an open end; a block of
+  either list goes ahead of an allow of the other, and an order that cannot give this, or two
+  bindings' lists the table cannot both apply, is refused per value. The closing element denies IPv6
+  neighbour discovery as well: a driver that let it through stops doing so. Migration: write a list
+  of the binding's own where the family can, else the shared list; implement the two new members, or
+  stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of
+  rules or policies of the binding's own; send an empty `set_acl` whoever bound the list, and delete
+  only a list that carries the mark. Design `docs/architecture/managed-router-protocol-design.md`
   (2026-12-09 delta); Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
@@ -3602,10 +3603,11 @@ their tags and PR history.
   and write reach": an object is reported with the fields the record has, a rule names its further
   match conditions, each with its value, in *unreported_matches*, and a read raises only where a
   reported field would be false or two objects differ only in something unreported; an object is no
-  longer left out over a further match condition. "Matched by key": while two entries of one key are
-  held, a list that leaves the key out is sent, and one that keeps it is refused per value. "Undo"
-  restores what the record states. "Which error" orders the six cases; a write that would keep or
-  change an object its read raises over raises the same no-acknowledgement error.
+  longer left out over a further match condition. "Reads back" names one exception, the rule by
+  which a family with one rule table lets replies pass. "Matched by key": while two entries of one
+  key are held, a list that leaves the key out is sent, and one that keeps it is refused per value.
+  "Undo" restores what the record states. "Which error" orders the six cases; a write that would
+  keep or change an object its read raises over raises the same no-acknowledgement error.
   `docs/proposals/README.md`: rung 5 states when a released function changes at once; question 11
   keeps the refusal of a write that would displace another member's object, has a write to a shared
   value sent, and gains "Granularity"; question 12 has "Visibility" in place of "Partial reads".

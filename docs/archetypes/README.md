@@ -685,7 +685,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
-  device's own default there ("Read and write reach").
+  device's own default there ("Read and write reach"). One exception is named: a
+  family that holds the rules of all interfaces in one table may let replies
+  pass by a rule. The write that needs that rule first, of a zone pair
+  (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it
+  where it is missing, and no read reports it.
   An address or a prefix has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
@@ -895,7 +899,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not. It binds what the driver sends: what the
      device itself does to another object when this one changes is that family's behaviour, and
-     is not refused.
+     is not refused. One exception, the rule that lets replies pass, is named under "Reads
+     back".
   2. A setting that a write depends on is a thing of its own. It has its own read, its own
      write, and its own way to take it away again: a removal member, or writing the found value
      back where the setting only has values and cannot be absent.

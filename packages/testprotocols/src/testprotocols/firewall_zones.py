@@ -38,10 +38,11 @@ from testprotocols.models.firewall import DefaultAction, Zone, ZonePolicy
 class FirewallZones(Protocol):
     """Abstract contract for zone-based firewall administration.
 
-    A family that holds the rules of all interfaces in one table may hold a rule that its driver
-    writes to let replies pass. The rule belongs to this capability: no read reports it,
-    ``AccessLists`` neither reports nor removes it, and it takes no part in the placement of the
-    other rules. The driver's docstring states the rule.
+    A family that holds the rules of all interfaces in one table may need a rule that lets replies
+    pass. The rule belongs to this capability, stands ahead of the access-list rules, and is
+    reported by no read. The write that needs it first, of a zone pair or of an access list, writes
+    it where it is missing (a stated exception to "Reads back", ``docs/archetypes/README.md``).
+    ``AccessLists`` never moves or removes it. The driver's docstring states the rule.
     """
 
     # --- Zone lifecycle ---
@@ -251,7 +252,8 @@ class FirewallZones(Protocol):
         accepts. A pair that accepts is written behind every access-list rule, the closing elements
         included, and behind every pair that blocks. Both stand ahead of the zones' defaults
         (``docs/archetypes/README.md``, "Matched by key"). An order that cannot give this is refused
-        per value, naming the rules in the way.
+        per value, naming the rules in the way; for a zone's default in the way, the way out is
+        ``set_zone_defaults``.
 
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses

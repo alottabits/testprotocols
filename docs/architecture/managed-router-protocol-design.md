@@ -6689,29 +6689,30 @@ the proposal's device checks stay open, each with the behaviour it states until 
   `SwitchAclRule.beyond_binding`; `set_acl` keeps such a rule and refuses a
   list that leaves it out, a third exception to "Shared-object scope". The
   rules between two interfaces, the rules that hold a zone's default and the
-  rule its driver writes to let replies pass stay with `FirewallZones` and as
-  held; the list judges the opening of a connection, and replies pass it. A
-  block of either list goes ahead of an allow of the other, for every own rule
-  of a list that is sent (a list equal to the read sends nothing; a rule with
-  `beyond_binding` stays where it is), and `set_forwarding` places a pair the
-  same way; `add_zone` and `set_zone_defaults` write a zone's default behind
-  both; an own rule behind an accepting pair or zone default that can decide
-  its traffic first names it in `unreported_matches`, and a closing element
-  there counts as an open end; an order that cannot give this is refused,
-  naming the rules in the way. The lists of two bindings that the same traffic
-  can match both have to let it through, or the write is refused. P2: the
-  closing element denies IPv6 neighbour discovery too. P3:
-  `unreported_matches` names the value of each condition and is part of the
-  key of every rule that has a key. P5, `OutboundNatRule`: "one rule per
-  uplink" and the ownership by a name mark are replaced: the list is every
-  outbound rule in evaluation order, `uplink` `None` is every uplink,
-  `destination_cidrs` limits the destinations, and `leaves_untranslated`
-  states an exemption, also where the device holds it as a line of a
-  translation rule's list. P6: a read gives `"any"` only where the device's
-  own entry names no uplink. P8: `TrafficMatch` gains `DscpMatch`. P9:
-  `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between two
-  zones covers every protocol, or is refused. P12: a probe of a host name that
-  does not resolve raises.
+  rule that lets replies pass stay with `FirewallZones` and as held; the list
+  judges the opening of a connection, and replies pass it: where that takes a
+  rule, the write that needs it first writes it ahead of the access-list
+  rules, a named exception to "Reads back". A block of either list goes ahead
+  of an allow of the other, for every own rule of a list that is sent (a list
+  equal to the read sends nothing; a rule with `beyond_binding` stays where it
+  is), and `set_forwarding` places a pair the same way; `add_zone` and
+  `set_zone_defaults` write a zone's default behind both; an own rule behind
+  an accepting pair or zone default that can decide its traffic first names it
+  in `unreported_matches`, and a closing element there counts as an open end;
+  an order that cannot give this is refused, naming the rules in the way. The
+  lists of two bindings that the same traffic can match both have to let it
+  through, or the write is refused. P2: the closing element denies IPv6
+  neighbour discovery too. P3: `unreported_matches` names the value of each
+  condition and is part of the key of every rule that has a key. P5,
+  `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark
+  are replaced: the list is every outbound rule in evaluation order, `uplink`
+  `None` is every uplink, `destination_cidrs` limits the destinations, and
+  `leaves_untranslated` states an exemption, also where the device holds it as
+  a line of a translation rule's list. P6: a read gives `"any"` only where the
+  device's own entry names no uplink. P8: `TrafficMatch` gains `DscpMatch`.
+  P9: `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between
+  two zones covers every protocol, or is refused. P12: a probe of a host name
+  that does not resolve raises.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
