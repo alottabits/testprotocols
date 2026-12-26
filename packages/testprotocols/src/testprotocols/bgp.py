@@ -72,6 +72,11 @@ class Bgp(Protocol):
         holds processes of other instances. A configuration for an instance two held processes
         answer to raises the no-acknowledgement error, naming both, and nothing is sent.
 
+        The answer is for the selected instance of the virtual device the driver manages: a process
+        of another virtual device or logical system is neither reported nor removed, and where the
+        management interface does not show it the driver cannot name it, so neither ``None`` nor a
+        removal that returns rules one out.
+
         The reported fields are written; an object in the record is created or updated in place,
         one absent is removed only if the read reports it; unreported parameters keep their
         values (``docs/archetypes/README.md``, "Read and write reach").
@@ -127,7 +132,9 @@ class Bgp(Protocol):
           process.
         - A configuration for a section is refused (``NotSupportedError``) while no process is held,
           naming ``set_bgp_config`` without *vrf*, and nothing is sent: it would also create the
-          main table's process.
+          main table's process. A configuration for an instance no process holds a section for,
+          while the device holds two processes that could take it, raises the no-acknowledgement
+          error naming both, and nothing is sent.
         - ``set_bgp_config(None, vrf=...)`` removes the section alone.
         - ``as_number`` in a section's record is the shared process's. A write with another number
           is refused per value, naming ``set_bgp_config`` without *vrf*.
@@ -158,6 +165,11 @@ class Bgp(Protocol):
 
         ``None`` where the device holds no BGP process of *vrf*. Processes of other instances do not
         change the answer; ``list_bgp_processes`` shows them.
+
+        The answer is for the selected instance of the virtual device the driver manages: a process
+        of another virtual device or logical system is neither reported nor removed, and where the
+        management interface does not show it the driver cannot name it, so neither ``None`` nor a
+        removal that returns rules one out.
 
         The record holds the neighbours and advertised networks of *vrf* alone, on every family. On
         a family with one process for all instances, the main table's record therefore reports none
@@ -201,7 +213,8 @@ class Bgp(Protocol):
         the BGP context of its own, which BGP uses before a device-wide one that OSPF also falls
         back to, the configured BGP router ID is that one; the device-wide one is read through
         ``get_device_router_id``. On a family whose BGP holds no router ID of its own, the read is
-        ``None``.
+        ``None``. The section of an instance in a shared process that holds no router ID of its own
+        reads ``None``, also where it inherits the process's.
 
         *vrf* selects the process, as for ``get_bgp_config``. A family that holds no router ID for
         BGP in that instance reads ``None`` and refuses a value per value.

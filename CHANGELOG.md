@@ -1882,12 +1882,15 @@ their tags and PR history.
   instance's; two held processes of one key make every read of that key raise the
   no-acknowledgement error naming both. On a family with one BGP process for all instances,
   `set_bgp_config(None)` for the main table is refused while the section of an instance is
-  held, a section is refused while no process is held, and so is a section's write with another
-  AS number. On a family whose protocols hold no router ID of their own,
-  `testprotocols.models:OspfConfig.router_id` reads `""` and the configured BGP router ID
-  `None`, and a value is refused per value, naming `set_device_router_id`. Migration: as
-  *Consumer action* states. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P5;
-  PR #000.
+  held, a section is refused while no process is held, and so are a section's write with
+  another AS number, a new `as_number` that could only be written by removing a process that
+  holds a section, and a main-table write whose whole neighbour list would have to hold a
+  neighbour of a section. A write or a removal of an OSPFv3 process that could only be sent by
+  removing the part for another address family is refused per value. On a family whose
+  protocols hold no router ID of their own, `testprotocols.models:OspfConfig.router_id` reads
+  `""` and the configured BGP router ID `None`, and a value is refused per value, naming
+  `set_device_router_id`. Migration: as *Consumer action* states. Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P5; PR #000.
 - **field** `testprotocols.models:ProbeConfig.interval_s` — `int | None` where it was `int`
   (never released): `None` is a probe that runs once each time it is started. Migration: a
   driver reads its device's form of one run as `None`, and refuses `None` per value where the
@@ -3174,12 +3177,16 @@ their tags and PR history.
   `testprotocols.bgp:Bgp.list_bgp_processes` list every process but those of another device
   context; they raise where the list would be empty and the management interface shows a
   process left out. On the 2 families whose interface does not show a process of another
-  virtual device, an empty list does not rule one out. Each driver states in a `lossy:` line,
-  per member, the settings it knows it does not report. The rule binds the members this release
-  adds and the unreleased ones, whose drivers follow it; released members are brought under it
-  by the released-members proposal announced in PR #115, not by this change. No signature
-  changes. The maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of
-  that date and in the body of PR #115), no proposal item id; Proposal
+  virtual device, an empty list does not rule one out. The configuration reads and writes
+  answer for the selected instance of the virtual device the driver manages: a process of
+  another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it the driver cannot name it, so neither `None` nor a
+  removal that returns rules one out. Each driver states in a `lossy:` line, per member, the
+  settings it knows it does not report. The rule binds the members this release adds and the
+  unreleased ones, whose drivers follow it; released members are brought under it by the
+  released-members proposal announced in PR #115, not by this change. No signature changes. The
+  maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
+  in the body of PR #115), no proposal item id; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #115, #141.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
@@ -4549,8 +4556,15 @@ their tags and PR history.
   `Bgp.get_learned_routes` — pass `version` to `get_ospf_config`; a test that relied on an
   OSPFv3 write to remove OSPFv2 removes it itself, `set_ospf_config(None,
   version=OspfVersion.V2)`; one that wants another instance's process, neighbours or routes
-  names it (`get_bgp_neighbors(vrf="blue")`), and finds what else is held in the listings; on a
-  family whose OSPF holds no router ID of its own, read and write the device's:
+  names it (`get_bgp_neighbors(vrf="blue")`), and finds what else is held in the listings;
+  where the device holds two processes of one key, the configuration, neighbour and route calls
+  raise the no-acknowledgement error naming both (remove them with `None`, or configure one
+  alone outside the test); a new `as_number` or a changed neighbour list is refused where the
+  family could only send it over the section of an instance (remove the section first,
+  `set_bgp_config(None, vrf=...)`, where the family writes sections; otherwise outside the
+  test); an OSPFv3 write is refused where it could only be sent by removing the part for
+  another address family, which the listing shows and no member removes; on a family whose OSPF
+  holds no router ID of its own, read and write the device's:
   ```python
   # 0.13.0
   device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="192.0.2.1", areas=["0.0.0.0"]))

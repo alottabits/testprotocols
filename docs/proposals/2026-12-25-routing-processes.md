@@ -1753,5 +1753,30 @@ lead to.
   half in its table of errors only.
 - P5, `Ospf.set_ospf_config`: the sentence quoted for removal had already been replaced by the driver rules (the
   write was sent whether or not the other protocol's process was held). The text that replaces it is the accepted one.
-- P4, `docs/archetypes/README.md`: "Shared-object scope" named the only two exceptions. It now names three; the third
-  is the shared BGP process, with the AS number of a section.
+- P4 (and P1), `docs/archetypes/README.md`: "Shared-object scope" named "the only two exceptions", which the
+  accepted refusals contradict. It gains one, for a routing process that serves several instances or address
+  families. It names both members and every case: the removal of a shared BGP process or a new AS number by
+  rebuilding it, a whole neighbour list, a section without a process, a section's AS number, and an OSPFv3 part for
+  another address family. The rule no longer states how many exceptions there are.
+- P1, `get_ospf_config` without `version`: "Where the only process held is one the driver or this contract cannot
+  read" could mean held by the device. It now says "held for that instance", as "Settled with the maintainer",
+  point 2, has it: with processes only in other instances the read returns `None`.
+- P1, P2, the configuration reads and writes: one sentence states their reach, which the text accepted with the
+  driver rules (PR #141) said of the reads. They answer for the selected instance of the virtual device the driver
+  manages. A process of another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it, neither `None` nor a removal that returns rules one out. `GAPS.md` and the
+  changelog say the same.
+- P2, P4, `Bgp.set_bgp_config`: on a family that can hold several shared processes, a configuration for an instance
+  that none of two held processes has a section for raises the no-acknowledgement error naming both. The accepted
+  text has no case for it.
+- P1, `list_ospf_processes`: an OSPFv3 process with no address family configured yet is listed with `UNSTATED`. The
+  accepted text has no case for it; whether a device keeps such a process is a device check.
+- P2, `Bgp.get_configured_bgp_router_id`: that a section reads `None` where it inherits the process's ID stood in
+  the prose of P5 only, and is now in the docstring.
+- Release and migration, "results that change": three more results of released calls follow from the items and are
+  in no row. Two held processes of one key raise, on the configuration, neighbour and route calls. A new AS number
+  or a changed neighbour list is refused where it could only be sent over the section of an instance. An OSPFv3
+  write is refused where it could only be sent by removing the part for another address family. The changelog names
+  them, with the way out.
+- P1, "Affected": `devices/switch.py` does change, by one docstring sentence of `L3Switch`. "Scope is the default
+  VRF" was no longer true of `Ospf`.

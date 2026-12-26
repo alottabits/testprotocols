@@ -323,7 +323,8 @@ instance in it. 11 of 18 can take a non-`None` `vrf`; the others refuse it per v
 On the 7 with one process, the main table's process is the process itself. Its removal, and a
 new AS number the family can only write by removing it, are refused while a section is held; a
 section is refused while no process is held, and with an AS number other than the process's
-(`docs/archetypes/README.md`, "Shared-object scope", the third exception).
+(`docs/archetypes/README.md`, "Shared-object scope", the exception for one routing process that
+serves several instances).
 
 `set_device_router_id` is the one writer of the router ID configured outside any protocol,
 beside its read; both take `vrf`. 6 of the 18 families hold the setting (5 router families, 1

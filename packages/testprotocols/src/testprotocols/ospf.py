@@ -53,9 +53,10 @@ class Ospf(Protocol):
         two entries. Where one device process serves several instances or address families, each is
         an entry, with the same ``device_id``. An OSPFv3 entry whose ``address_family`` is not
         ``IPV6_UNICAST`` is held, and no other member reaches it. On a family whose OSPFv3 has no
-        address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. The listing does not raise
-        because a process holds something ``OspfConfig`` cannot state. An empty list means the
-        device holds no OSPF process.
+        address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. On a family whose OSPFv3
+        process holds a block for each address family, a process with no block yet is one entry,
+        with ``UNSTATED``. The listing does not raise because a process holds something
+        ``OspfConfig`` cannot state. An empty list means the device holds no OSPF process.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a process of another virtual device or logical system, which no
@@ -101,6 +102,11 @@ class Ospf(Protocol):
         device process serves several instances or address families, only the part selected is
         removed. A configuration for a key two held processes answer to raises the
         no-acknowledgement error, naming both, and nothing is sent.
+
+        The answer is for the selected instance of the virtual device the driver manages: a process
+        of another virtual device or logical system is neither reported nor removed, and where the
+        management interface does not show it the driver cannot name it, so neither ``None`` nor a
+        removal that returns rules one out.
 
         An OSPFv3 instance or block for another address family than IPv6 unicast, or for an unstated
         one, is not written, created or removed. A write or a removal that the family could only
@@ -186,8 +192,13 @@ class Ospf(Protocol):
 
         Without *version* the read takes the OSPFv2 process of the instance where one is held, and
         otherwise the OSPFv3 one, on every family; ``OspfConfig.version`` says which. Where the only
-        process held is one the driver or this contract cannot read, that call raises the
-        no-acknowledgement error naming it, never ``None``.
+        process held for that instance is one the driver or this contract cannot read, that call
+        raises the no-acknowledgement error naming it, never ``None``.
+
+        The answer is for the selected instance of the virtual device the driver manages: a process
+        of another virtual device or logical system is neither reported nor removed, and where the
+        management interface does not show it the driver cannot name it, so neither ``None`` nor a
+        removal that returns rules one out.
 
         Every interface statement and every area the process holds is reported, whatever its own
         state.

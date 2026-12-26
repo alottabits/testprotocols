@@ -508,8 +508,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   family has no such object. The refusal names the ground and the way out. What
   happens outside the named object is not a ground: it is the device's reaction
   ("No side effects", 1) or another object's state ("Own state").
-  "Shared-object scope" names the only three exceptions. Nor is it a ground
-  that another function can do the same. A documented form whose effect is not
+  "Shared-object scope" names the only exceptions. Nor is it a ground that
+  another function can do the same. A documented form whose effect is not
   documented is sent, and the open question is listed with the driver as a
   check still to make. *Why:* each refusal takes a lever away from a test, and
   the grounds say where a refusal stops.
@@ -538,11 +538,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   digest (`ImageSource.checksum_sha256`) is one even on a family that
   verifies no digest. A family without the member refuses the member whole.
 - **Shared-object scope.** A setting several objects share is written, never
-  refused for its reach, and never graded unsupported for it; three exceptions
-  stay refused (below). Three steps. (1) Where the device can change the named
-  object alone, the driver does that. (2) Where the device holds the setting in
-  one place for several objects (a list several interfaces use, a profile
-  several ports take, a network, a site or an organisation on a
+  refused for its reach, and never graded unsupported for it; only the
+  exceptions named below stay refused. Three steps. (1) Where the device can
+  change the named object alone, the driver does that. (2) Where the device
+  holds the setting in one place for several objects (a list several interfaces
+  use, a profile several ports take, a network, a site or an organisation on a
   controller-managed plane), the driver writes that place and states in its
   docstring (a `lossy:` line) which other objects share it; every read of that
   place agrees. (3) Where most reviewed families hold the setting in one shared
@@ -565,23 +565,31 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   place. A refusal would not give the setting one writer: both functions still
   exist and both read it.
 
-  *Three exceptions stay refused.* First, a slot that holds one object at a
-  time and that two functions need, such as one filter slot for an access list
-  and a QoS classifier: writing one object displaces the other, and the other
-  function's read loses its object instead of reporting a new value. The write
-  is refused with `NotSupportedError`, nothing is sent, and the message names
-  what occupies the slot, so that the caller can clear it first. *Why:* the
-  driver's own command would destroy an object the caller did not name. Second,
-  one management service on a list several services share
+  *The only exceptions, which stay refused.* First, a slot that holds one
+  object at a time and that two functions need, such as one filter slot for an
+  access list and a QoS classifier: writing one object displaces the other, and
+  the other function's read loses its object instead of reporting a new value.
+  The write is refused with `NotSupportedError`, nothing is sent, and the
+  message names what occupies the slot, so that the caller can clear it first.
+  *Why:* the driver's own command would destroy an object the caller did not
+  name. Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
-  connection. Third, one BGP process that serves every routing instance
-  (`Bgp.set_bgp_config`, *One process for all instances*): its removal, or a
-  new AS number the family can only write by removing it, is refused while the
-  section of an instance is held, on the ground of the first; and a section's
-  write with another AS number is refused, because the number belongs to the
-  process, which has a write of its own, and would renumber every instance
-  through a call that names one.
+  connection.
+
+  Third, one routing process that serves several instances or address families,
+  where the write would change a part the caller did not name.
+  `Bgp.set_bgp_config` (*One process for all instances*) refuses: the removal
+  of the process, and a new AS number the family can only write by removing it,
+  while the section of an instance is held; a main-table write whose whole
+  neighbour list would have to hold a neighbour of a section; a section written
+  while no process is held, which would create the main table's; and a
+  section's write with another AS number, which would renumber every instance
+  and has a write of its own. `Ospf.set_ospf_config` refuses a write or a
+  removal that the family could only send by removing the part for another
+  address family of an OSPFv3 process. *Why:* the ground of the first: the
+  driver's own command would destroy, create or renumber what the caller did
+  not name.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is

@@ -252,7 +252,8 @@ def test_p1_read_docstring() -> None:
         "do not change the answer; ``list_ospf_processes`` shows them.",
         "Without *version* the read takes the OSPFv2 process of the instance where one is held,"
         " and otherwise the OSPFv3 one, on every family; ``OspfConfig.version`` says which.",
-        "that call raises the no-acknowledgement error naming it, never ``None``.",
+        "Where the only process held for that instance is one the driver or this contract cannot"
+        " read, that call raises the no-acknowledgement error naming it, never ``None``.",
     ):
         assert sentence in doc, sentence
 
@@ -494,11 +495,26 @@ def test_p4_docstring(sentence: str) -> None:
 
 
 def test_p4_the_driver_rules_name_the_exceptions() -> None:
+    # No count: another exception is one more ordinal in the rule, and nothing else.
     readme = _flat("docs/archetypes/README.md")
-    assert '"Shared-object scope" names the only three exceptions.' in readme
-    assert "*Three exceptions stay refused.*" in readme
-    assert "Third, one BGP process that serves every routing instance" in readme
-    assert "two exceptions stay refused" not in readme.lower()
+    assert '"Shared-object scope" names the only exceptions.' in readme
+    assert "*The only exceptions, which stay refused.* First, a slot" in readme
+    for count in ("two", "three", "four"):
+        assert f"{count} exceptions" not in readme.lower()
+    third = readme.partition("Third, one routing process that serves several instances or")[2]
+    rule = third.partition("- **Asynchronous read.**")[0]
+    for case in (
+        "`Bgp.set_bgp_config` (*One process for all instances*)",
+        "the removal of the process, and a new AS number the family can only write by removing it,"
+        " while the section of an instance is held",
+        "a main-table write whose whole neighbour list would have to hold a neighbour of a section",
+        "a section written while no process is held",
+        "a section's write with another AS number",
+        "`Ospf.set_ospf_config`",
+        "a write or a removal that the family could only send by removing the part for another"
+        " address family",
+    ):
+        assert case in rule, case
 
 
 # --- P5: the device-wide router ID has one writer ---
@@ -629,3 +645,132 @@ def test_gaps_entries() -> None:
     splits = _flat("packages/testprotocols/SPLITS.md")
     assert "## 2026-12-26 — the instance selection on `Ospf` and `Bgp`" in splits
     assert "## 2026-12-26 — the write of the device-wide router ID moved" in splits
+
+
+# --- Fix round 1 of the review: one reading per state, and the sentences no test held ---
+
+
+@pytest.mark.parametrize(
+    "member",
+    [Ospf.get_ospf_config, Ospf.set_ospf_config, Bgp.get_bgp_config, Bgp.set_bgp_config],
+)
+def test_the_configuration_members_state_their_reach(member: object) -> None:
+    assert (
+        "The answer is for the selected instance of the virtual device the driver manages: a"
+        " process of another virtual device or logical system is neither reported nor removed, and"
+        " where the management interface does not show it the driver cannot name it, so neither"
+        " ``None`` nor a removal that returns rules one out."
+    ) in _doc(member)
+
+
+@pytest.mark.parametrize("record", ["packages/testprotocols/GAPS.md", "CHANGELOG.md"])
+def test_the_records_state_the_same_reach(record: str) -> None:
+    assert (
+        "answer for the selected instance of the virtual device the driver manages: a process of"
+        " another virtual device or logical system is neither reported nor removed, and where the"
+        " management interface does not show it the driver cannot name it, so neither `None` nor a"
+        " removal that returns rules one out"
+    ) in _flat(record)
+
+
+def test_gaps_the_router_id_is_no_open_pair() -> None:
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "outbound pairs and the configured BGP router ID pair are new in 0.14.0" not in gaps
+    assert "`set_bgp_config` and `set_vpn_config` are released" in gaps
+
+
+def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
+    unreleased = _flat("CHANGELOG.md").partition("## [0.13.0]")[0]
+    for case in (
+        "where the device holds two processes of one key, the configuration, neighbour and route"
+        " calls raise the no-acknowledgement error naming both",
+        "a new `as_number` or a changed neighbour list is refused where the family could only send"
+        " it over the section of an instance",
+        "an OSPFv3 write is refused where it could only be sent by removing the part for another"
+        " address family",
+    ):
+        assert case in unreleased, case
+
+
+@pytest.mark.parametrize(
+    ("owner", "sentence"),
+    [
+        # new with the fix round
+        (
+            Bgp.get_configured_bgp_router_id,
+            "The section of an instance in a shared process that holds no router ID of its own"
+            " reads ``None``, also where it inherits the process's.",
+        ),
+        (
+            Bgp.set_bgp_config,
+            "A configuration for an instance no process holds a section for, while the device holds"
+            " two processes that could take it, raises the no-acknowledgement error naming both,"
+            " and nothing is sent.",
+        ),
+        (
+            Ospf.list_ospf_processes,
+            "On a family whose OSPFv3 process holds a block for each address family, a process with"
+            " no block yet is one entry, with ``UNSTATED``.",
+        ),
+        (OspfAddressFamily, "or because the process has no address family configured yet"),
+        # accepted text no test held
+        (
+            Bgp,
+            "The family's own name or number for the main table is refused per value"
+            " (``NotSupportedError``), the message pointing to ``None``. The empty string is"
+            " malformed (``ValueError``). An instance the device does not hold raises"
+            " ``KeyError``, from the driver's own read before any write; no member creates one.",
+        ),
+        (
+            Bgp.set_bgp_config,
+            "A configuration for an instance two held processes answer to raises the"
+            " no-acknowledgement error, naming both, and nothing is sent.",
+        ),
+        (
+            Ospf.set_ospf_config,
+            "Where one device process serves several instances or address families, only the part"
+            " selected is removed.",
+        ),
+        (
+            Bgp.set_bgp_config,
+            "A stop of the whole process is read on the main table's record, not on the section's.",
+        ),
+        (
+            Bgp.set_bgp_config,
+            "the section is the neighbours of that instance: it is held while there is one, and"
+            " ``None`` removes them.",
+        ),
+        (
+            Ospf.set_ospf_config,
+            "A new process gets the family's usual process number where that is free, and otherwise"
+            " the lowest free one; the driver's docstring states it.",
+        ),
+        (
+            Ospf.get_ospf_config,
+            "Processes of other instances, of the other version and of another OSPFv3 address"
+            " family do not change the answer;",
+        ),
+        (Bgp.set_bgp_config, "Its ``as_number`` and ``enabled`` are the process's."),
+        (
+            Bgp.set_bgp_config,
+            "A field the section has no setting for reads empty, and a value for it is refused per"
+            " value.",
+        ),
+        (
+            Bgp.get_bgp_config,
+            "the main table's record therefore reports none that a section holds.",
+        ),
+        (
+            Bgp.set_device_router_id,
+            "A family that refuses ``get_device_router_id`` refuses this member too;",
+        ),
+        (BgpWhiteBox.reset_session, "*vrf* selects the process, as for ``get_bgp_config``."),
+        (
+            Ospf.list_ospf_processes,
+            "On a family whose OSPFv3 has no address family setting, every OSPFv3 entry is"
+            " ``IPV6_UNICAST``.",
+        ),
+    ],
+)
+def test_fix_round_1_sentences(owner: object, sentence: str) -> None:
+    assert sentence in _doc(owner)

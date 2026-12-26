@@ -238,3 +238,30 @@ def test_p2_what_the_state_read_reports() -> None:
         " again. The verdict is ``NO_RESULT`` before the first run ends, and also afterwards where"
         " the device reports no result of it. The driver keeps no result of its own."
     ) in _doc(ReachabilityProbe.get_probe_state)
+
+
+# --- Fix round 1 of the review: the sentences no test held ---
+
+
+@pytest.mark.parametrize(
+    ("owner", "sentence"),
+    [
+        (
+            StaticRoute,
+            "The read then reports the name where the route's configuration still holds it.",
+        ),
+        (
+            ProbeConfig,
+            "A delay after the probe or the device starts is not a start time: it is not reported,"
+            " and a write keeps it as held.",
+        ),
+        (
+            ProbeSchedule,
+            "After that deletion the probe is an unknown name, also where a static route follows"
+            " it;",
+        ),
+        (ProbeSchedule, "*start_date* belongs to ``AT_TIME`` too;"),
+    ],
+)
+def test_fix_round_1_sentences(owner: object, sentence: str) -> None:
+    assert sentence in _doc(owner)

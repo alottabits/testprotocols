@@ -65,7 +65,8 @@ class OspfAddressFamily(StrEnum):
     instance IDs.
 
     ``UNSTATED``: the device does not say which one, for example because it tells the family by an
-    instance ID that RFC 5838 leaves unassigned.
+    instance ID that RFC 5838 leaves unassigned, or because the process has no address family
+    configured yet.
     """
 
     IPV4_UNICAST = "ipv4_unicast"

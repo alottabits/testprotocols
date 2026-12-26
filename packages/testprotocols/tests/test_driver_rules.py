@@ -64,7 +64,7 @@ def test_p1_refusal_grounds() -> None:
     for word in ("*exact*", "*round trip*", "*way back*"):
         assert word in grounds
     assert "The refusal names the ground and the way out." in grounds
-    assert '"Shared-object scope" names the only three exceptions.' in grounds
+    assert '"Shared-object scope" names the only exceptions.' in grounds
     assert (
         "*A removal* is judged differently, because the caller asked for the object to be gone."
         in grounds
