@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `router-and-switch-records` — maintainer-originated: a test reads ports, pools, routes, login and flow export on a router or switch and is never told something untrue, before 0.14.0 |
 | Round | 3 |
-| Status | `accepted` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -428,11 +428,20 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   *"When they are absent the driver derives the pool from the interface's address." is replaced by*
 
-  > Without a *network* the driver derives the pool from the interface's address.
+  > Without a *network* the driver derives the pool from the interface's address: the interface's subnet, and
+  > the interface's own address as the gateway. ``gateways=[]`` does not mean "none" there.
 
   *The rule "Both or neither: one given without the other is invalid input" is replaced by*
 
   > Gateways without a *network* are invalid input, ``ValueError`` before any I/O.
+
+  *`set_interface_dhcp`: the sentences on the pool, from "the pool is the config's *network* and *gateway* when
+  both are given" to "One of the two given without the other is invalid input", are replaced by*
+
+  > In server mode with a *network*, the pool is that *network* with *gateways*, written as given; ``[]`` makes
+  > it a pool that hands out no gateway. Without a *network* (the deprecated form, ``InterfaceDhcpConfig``), the
+  > pool is the interface's subnet and hands out the interface's own address as the gateway. Gateways without a *network* are invalid input: ``ValueError``
+  > before any device I/O.
 
   In the other sentences of the record, of `set_interface_dhcp` and of `get_interface_dhcp`, "*gateway*" becomes
   "*gateways*". The deprecated form, in the record and in its row of `DEPRECATIONS.md`, is a server-mode config
@@ -478,8 +487,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | RDK-B | one | from the address after the gateway: the device refuses a start at or below it |
 
   *A pool that names no gateway.* Where the gateway is a setting of its own, the pool can be held without it: on
-  Cisco IOS XE `default-router` is an "(Optional)" step of the pool's configuration (IP Addressing: DHCP
-  Configuration Guide 17.x, "Configuring the Cisco IOS DHCP Server"). What the server then hands out is not
+  Cisco IOS XE `default-router` is an "(Optional)" step of the pool's configuration (IP Addressing Configuration
+  Guide, Cisco IOS XE 17.x, "Configuring the Cisco IOS XE DHCP Server", "Configuring a DHCP Address Pool", step 14). What the server then hands out is not
   established for every family.
 
   *Before the merge of the `feat:` PR:* for each family, a page of its documentation, or a device, shows what a
@@ -1326,7 +1335,7 @@ def get_port_rules(self, port: str) -> list[PortQosRule]:
 | --- | --- |
 | `PortLinkConfig(True, speed_mbps=1000)` | `PortLinkConfig(True, speeds_mbps=frozenset({1000}))` |
 | `InterfaceDhcpConfig(..., gateway="192.0.2.1")` | `InterfaceDhcpConfig(..., gateways=["192.0.2.1"])` |
-| a *network* without a *gateway* raises `ValueError` | `gateways=[]` beside a *network*: the pool hands out none |
+| a *network* without a *gateway* raises `ValueError` | `gateways=[]` beside a *network*: the pool hands out none. A test that forgot the gateway is no longer told |
 | `get_accounting(level=None)` | `get_accounting(scope=AccountingScope.COMMANDS, level=None)` |
 | `AaaProtocol.RADIUS` used as text | `AaaProtocol.RADIUS.value` |
 | `set_login_order(["r1", "r2", LOCAL_ACCOUNTS])`, on a family whose order names protocols only (P9) | `set_server_order(AaaProtocol.RADIUS, ["r1", "r2"])`, then `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])` |
@@ -1344,7 +1353,7 @@ updated in the same `feat:` change.
 | Every rule is visible in exactly one place | driver rules, P4, item 5 | kept, with one stated exception for a read that has no write (P4) |
 | An empty *interfaces* is a caller error | the record and the write on `main` | devices hold the state, so the read needs a value a write takes (P13) |
 | One pool gateway | the record on `main` | six families document several (P6) |
-| A pool's network and gateway: both or neither | the record on `main` | a device can hold a pool that hands out no gateway (P6) |
+| A pool's network and gateway: both or neither | the record on `main`; `docs/architecture/managed-router-protocol-design.md`, `InterfaceDhcp` [L1] and M69 (accepted on 2026-10-18), whose "both are required" becomes "*network* is required" | a device can hold a pool that hands out no gateway (P6) |
 | A read leaves no object out | driver rules, P4 | kept, with one stated exception: the key cannot name an IPv6 group (P14) |
 | "An enum a caller passes has no cannot-tell member" | `docs/architecture/precise-types-design.md`, "The cannot-tell member", rule 2 | kept, with one more exception beside `SecretForm`: `DiscardNotice.UNSTATED`, so that a route read can be written back unchanged. Unlike `SecretForm.UNREADABLE` it is taken on a write. The maintainer decided on 2026-12-25 that a second field says yes, no or not known; the exception is this proposal's (P8, open point 7) |
 | `AaaProtocol` is a `StrEnum` | `docs/architecture/managed-router-protocol-design.md` | it now stands beside server names in one list (P9) |
@@ -1421,7 +1430,8 @@ Each has a recommendation, which the text above follows, except in point 5.
 ## Outcome
 
 Decided by the maintainer on 2026-12-26, after the review of 9464889, which accepted every item without a
-condition. The change of P6 for open point 5 was made with this decision, after that review.
+condition. The change of P6 for open point 5 was made with this decision, after that review; the review of
+0b93e71 accepted it with condition C1, met in this revision.
 
 | Item | Decision | Date | Binds the `feat:` PR |
 | --- | --- | --- | --- |
@@ -1430,7 +1440,7 @@ condition. The change of P6 for open point 5 was made with this decision, after 
 | P3 | accepted | 2026-12-26 | the item as written |
 | P4 | accepted | 2026-12-26 | every reference driver of the two switch archetypes implements `get_port_rules` or refuses it whole before merge (Release and migration, *Reference drivers*) |
 | P5 | accepted | 2026-12-26 | the item as written |
-| P6 | accepted | 2026-12-26 | the check marked "Before the merge"; open point 5 decided the other way, a pool that hands out no gateway is covered (2026-12-26) |
+| P6 | accepted with conditions | 2026-12-26 | condition C1 of the review of 0b93e71: the docstrings of the record and of `set_interface_dhcp` carry the replacement texts; the check marked "Before the merge"; open point 5 decided the other way, a pool that hands out no gateway is covered (2026-12-26) |
 | P7 | accepted | 2026-12-26 | the item as written |
 | P8 | accepted | 2026-12-26 | open point 7 accepted on 2026-12-26: `UNSTATED` may be written, and `precise-types-design.md` records the exception beside `SecretForm`; note N2 of the review of 9464889 folded in: the `lossy:` line names the order of the two steps |
 | P9 | accepted | 2026-12-26 | the item as written |
@@ -1969,3 +1979,125 @@ None.
 ### Notes
 - N1 (P8): the "Decisions reopened" row (`:1332`) leaves the exception to rule 2 to the maintainer through open point 7. The Outcome that closes this proposal should record the maintainer's answer to open point 7 with its date. The `feat:` PR's entry in `precise-types-design.md` can then cite a decision, as the `SecretForm` entry cites the one of 2026-12-11.
 - N2 (P8): on IOS XE IPv4, the route and the null interface's setting are two device steps. Which one is written first decides the state after a rejection (`:583-585`). Name that order in the same `lossy:` line that states the setting's reach, so a test knows which step may remain.
+
+## Review response (testprotocols review team, 2026-12-26)
+
+Not a status refresh: besides folding back N1 and N2 of the approve review on 9464889, the delta changes P6. Open point 5 was decided the other way, so `gateways=[]` beside a *network* now means "hands out no gateway", and the recorded "both or neither" rule goes. P6 is escalated to a full review below, and it raises one condition. The review counts as a round under the runner's rule. Round 3 was the last the README allows, so the maintainer decides whether C1 is answered in this PR or carried to the `feat:` PR.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | carried from 9464889 |
+| P2 | accept | yes | carried from 9464889 |
+| P3 | accept | yes | carried from 9464889 |
+| P4 | accept | yes | carried from 9464889 |
+| P5 | accept | yes | carried from 9464889 |
+| P6 | accept with conditions | yes | escalated: a pool with no gateway is sound and argued, but the write's docstring keeps the dropped "one without the other" rule, and the derived form no longer says that it derives the gateway (C1) |
+| P7 | accept | yes | carried from 9464889 |
+| P8 | accept | yes | carried from 9464889. N1 is folded into the Outcome (open point 7 accepted, 2026-12-26) and N2 into the `lossy:` line (`:600`) |
+| P9 | accept | yes | carried from 9464889 |
+| P10 | accept | yes | carried from 9464889 |
+| P11 | accept | yes | carried from 9464889 |
+| P12 | accept | yes | carried from 9464889 |
+| P13 | accept | yes | carried from 9464889 |
+| P14 | accept | yes | carried from 9464889 |
+| P15 | accept | yes | carried from 9464889 |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| — | the review of 9464889 had no conditions | — |
+
+**The Outcome, checked as a final-round status refresh.**
+- Every item has a decision and a date (`:1426-1442`).
+- No item is raised above its review decision: 9464889 accepted all fifteen.
+- The answer to open point 7 is recorded with its date (`:1389`, `:1435`).
+- The header now reads `accepted` (`:8`).
+
+The one revision that adds design is P6, reviewed below. Its decision here becomes `accept` once C1 is met.
+
+### 0. Neutrality
+
+The delta adds one vendor citation, Cisco IOS XE's DHCP configuration guide, inside P6's Neutrality evidence (`:480-483`). It adds no organisation, site, host, address, person or ticket identifier. The PR still changes only the one proposal file. No violation.
+
+### 1. Recorded decisions
+
+**P6 (escalated).** "Both or neither" is recorded in two places:
+- `InterfaceDhcpConfig` (`models/switch_routing.py:163-164`) and `set_interface_dhcp` (`interface_dhcp.py:28-29`) on `main`;
+- `docs/architecture/managed-router-protocol-design.md`, `InterfaceDhcp` [L1] (`:1861-1872`) and M69 (`:5440`). M69 says "at removal both are required in server mode" and was accepted by the maintainer on 2026-10-18.
+
+The proposal names the reopening in "Decisions reopened" (`:1347`). It gives new evidence: a pool can name no gateway, as for a network meant to stay isolated, and IOS XE documents `default-router` as optional. It records the maintainer's decision on open point 5 (`:1402-1403`), and it rewords the deprecated form so that only *network* becomes required (`:438-439`). That is an argued reopening, not a silent one.
+
+The row cites only "the record on `main`", not the design document and M69 (N1). The general sentence that the managed-router design document is "updated in the same `feat:` change" (`:1335-1337`) covers rewriting [L1] and M69.
+
+### 2. Vendor and tool neutrality
+
+**The factual crux, verified.** I opened IP Addressing Configuration Guide, Cisco IOS XE 17.x, chapter "Configuring the Cisco IOS XE DHCP Server", task "Configuring a DHCP Address Pool". Step 14 reads "(Optional) Specifies the IP address of the default device for a DHCP client." The page does not say what the server sends without it. That matches the proposal's "not established for every family" (`:482-483`). The proposal cites the chapter as "Configuring the Cisco IOS DHCP Server" (N2).
+
+The clause for a server that "hands out an address of its own" (`:425-427`) describes real behaviour. The dnsmasq manual says the default router option is "set to the address of the machine running dnsmasq", and that defining the option with no data (`--dhcp-option=option:router`) means "no router option being sent". So on families built on dnsmasq the read reports that address, and `[]` has the form that turns it off.
+
+The other families have no published evidence yet. They are covered by the pre-merge check (`:485-487`): until a page or a device shows what such a pool hands out, the read raises and `[]` is refused per value, and "a driver never reports `[]` on an assumption". Under question 12 that refusal is not a finding. The design holds against the `InterfaceDhcp` reviewed families.
+
+### 3. Placement ladder walked
+
+P6 stays on `extend` of an unreleased field (`:458-460`). The change adds no field or member. It gives `[]` beside a *network* a meaning and replaces a `ValueError` with a per-family refusal (`:453-457`). No cheaper rung fits: no existing value can state "hands out none".
+
+### 4. Correct home
+
+Unchanged: `testprotocols`.
+
+### 5. Overlap with capability protocols
+
+No new overlap. `VlanConfig`'s gateway is still the appliance's own address (`:464`).
+
+### 6. Overlap with operations
+
+No change. The derivation operation recorded in [L1] (the address read, then the write) produces a *network* and a gateway. It never needs the new `[]` value.
+
+### 7. One consumer, and why now
+
+Unchanged. The substitute is the neutrality evidence over the `InterfaceDhcp` reviewed families. P6 adds no member, so the corpus impact recorded for this proposal is unchanged.
+
+### 8. Every write verifiable
+
+**`set_interface_dhcp` (P6).** `get_interface_dhcp` reports *network* and *gateways* of the pool the device holds (`interface_dhcp.py:76-78`), so `[]` written beside a *network* has its paired read. On a family whose server hands out its own address, `[]` is written as the form that turns this off, and the read then shows `[]`. Where no such form exists, `[]` is refused (`:425-427`, `:456`). Nothing is normalised without being stated.
+
+The failure outcome is unchanged. `get_interface_dhcp` is still the paired read.
+
+### 9. Precise types
+
+No change. `gateways: list[str]` is already part of P6.
+
+### 10. Proportionality
+
+No typing change in the delta. It adds no runtime code to `testprotocols`: the `ValueError` for gateways without a *network* is stated in the docstring, as before. `yes`.
+
+### 11. Method grain
+
+No change to P6's grain. Turning off the own-address router option is part of the same pool write and the same concern. No finding.
+
+### 12. Unambiguous members
+
+**(a) Values for "nothing", P6.** The record is clear:
+- In server mode with a *network*, `[]` means the pool hands out no gateway (`:421`).
+- In the other modes `[]` is not applicable, and *network* is `None` (`:422`).
+- In server mode without a *network*, `[]` is the deprecated derived form (`:431`, `:438`).
+
+The read always gives a *network* in server mode, so a read value has one meaning.
+
+Two texts the item leaves to the mechanical "*gateway* becomes *gateways*" substitution (`:437`) do not follow:
+- **The write keeps the dropped rule.** `set_interface_dhcp` says, on `main`, "the pool is the config's *network* and *gateway* when both are given … One of the two given without the other is invalid input: `ValueError` before any device I/O" (`interface_dhcp.py:26-29`). After the substitution, the write's docstring still makes a *network* with `gateways=[]` a caller error, while the record now gives it a meaning. One member gives two rules for one value, and a driver has to pick between them.
+- **The derived form no longer says what it hands out.** Today the derived form takes "the pool's network and router from the interface's address" ([L1], `:1862`). The record said "when *they* are absent", meaning both fields. The new sentence says only "Without a *network* the driver derives the pool from the interface's address" (`:431`), and `gateways` defaults to `[]`. A driver could read it either way: it derives the interface's address as the gateway, as 0.13.0 did, or it hands out none. A 0.13.0 test that writes a server config without a *network* would then lose its default router on some families and keep it on others.
+
+Both are conditions under question 12 (C1).
+
+**(d) Keys.** Unchanged.
+
+**(f) Omission.** `gateways` is a complete list. An empty list is stated to mean "none" beside a *network*, the same as `dns_servers`. It is not "leave as is". No finding.
+
+### Conditions
+- C1 (P6): give replacement text, in P6, for the pool sentences of `set_interface_dhcp` (`interface_dhcp.py:26-29` on `main`) instead of the mechanical rename. The text should match the record: *network* with *gateways* (`[]` included) is written as given; gateways without a *network* is `ValueError` before any I/O. In the record sentence that replaces "When they are absent …" (`:429-431`), also state what the deprecated derived form hands out. It derives the network and the gateway, the interface's own address, as on `main` today. `gateways=[]` without a *network* does not mean "none". The `feat:` PR's docstrings carry both texts.
+
+### Notes
+- N1 (P6): the "Decisions reopened" row for "both or neither" (`:1347`) could name where the decision is recorded: `docs/architecture/managed-router-protocol-design.md`, `InterfaceDhcp` [L1] and M69 (accepted by the maintainer, 2026-10-18). Then the `feat:` PR knows that M69's "at removal both are required" becomes "*network* is required".
+- N2 (P6): the Cisco chapter is now titled "Configuring the Cisco IOS XE DHCP Server" (IP Addressing Configuration Guide, Cisco IOS XE 17.x). The step is 14 of "Configuring a DHCP Address Pool". The citation at `:481-482` could use that title and step.
+- N3 (P6): the migration row for users of `main` (`:1329`) could add that a *network* given without gateways, which used to raise `ValueError`, now writes a pool that hands out no gateway. A test that forgot the gateway is no longer told.
