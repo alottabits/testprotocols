@@ -816,3 +816,12 @@ reverses that move for the appliance). The archetype gate asserts `wan_admin`. A
 device holds it, a whole-list write that omits it removes it and a request of its key writes the
 state the request gives. A hand-built record without the field states "on". The static routes, VPN,
 BGP and DHCP members of this archetype are in the deltas of 2026-12-20 of their own designs.
+
+**2026-12-25 — rules with a condition the record has no field for; removals.** The driver-rules
+proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P3 and P4; its `feat:` PR) changes
+these members on the appliance columns; the record above and its deltas stand as first written.
+The rule and NAT records gain `unreported_matches`, since every one of the 5 appliance families
+holds a match condition the records do not state: such a rule is reported with the condition
+named, where it was left out. A list that leaves out a key the device holds twice is sent and
+removes both entries. `ApplianceVlans.delete_vlan` is sent for every VLAN, the last LAN VLAN
+included; what the device refuses is reported as a rejection.

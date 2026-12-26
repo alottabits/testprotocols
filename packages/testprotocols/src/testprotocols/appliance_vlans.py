@@ -25,11 +25,11 @@ class ApplianceVlans(Protocol):
 
     A VLAN is identified by its id (*vlan_id*): the id is unique on the device
     (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
-    by key"). A device that holds the id on two parent interfaces is refused per value by every
-    write that keeps or changes one VLAN selected by it (``set_vlan``; ``NotSupportedError``,
-    naming the interfaces; "Nothing picked"), ``delete_vlan`` removes every VLAN held under the
-    id, and ``get_vlan`` and ``list_vlans`` fail with the no-acknowledgement error, naming the id
-    and the interfaces, since the record's key cannot be stated ("Ambiguous object").
+    by key"). Where a device holds the id on two parent interfaces, ``get_vlan`` and ``list_vlans``
+    fail with the no-acknowledgement error, naming the id and the interfaces, since the record's key
+    cannot be stated ("Ambiguous object"); ``set_vlan`` of that id raises the same error, and
+    nothing is sent ("Which error"); and ``delete_vlan`` removes every VLAN held under the id, which
+    is the way out.
     """
 
     def list_vlans(self) -> list[VlanConfig]:
@@ -70,11 +70,20 @@ class ApplianceVlans(Protocol):
         sent.
 
         The DHCP reservations of the VLAN are keyed by *mac* within it. Where the device holds two
-        entries of one key, the read reports both, and every write of the list is refused per value
-        (``NotSupportedError``, naming them), ``set(get())`` included: the list cannot be written
-        through this member until the device holds one entry per key. A request holding two entries
-        of one key is refused per value (``NotSupportedError``, naming the key), before any write.
-        This is not a caller error: a device can hold it.
+        entries of one key, the read reports both. A write whose list leaves that key out is sent
+        and removes both, the empty list included. A write whose list keeps the key is refused per
+        value (``NotSupportedError``), naming the entries, and nothing is sent, since the driver
+        cannot tell which of the two to keep; writing the list without that key first is the way
+        out. What a cut-off write of the same function left, two entries of one key or one object
+        the record cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by
+        key"). A request holding two entries of one key is refused per value (``NotSupportedError``,
+        naming the key), before any write. This is not a caller error: a device can hold it.
+
+        Where a held option differs from the field that states its code (``DhcpOption``: the subnet
+        mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in
+        server mode is sent all the same: it sets the field and removes every held option of that
+        code. This is a stated exception to "Which error" (``docs/archetypes/README.md``): the
+        request states the field, so nothing is unclear about what to write.
         """
         ...
 
@@ -82,15 +91,16 @@ class ApplianceVlans(Protocol):
         """Remove the LAN VLAN identified by *vlan_id*.
 
         Per-object remove, completing the VLAN CRUD surface (mirrors
-        ``StaticRoutes.remove_static_route``). On management planes that model the
-        LAN as one config blob, a driver implements this as read-modify-write of
-        that module. Deleting a missing VLAN may raise or succeed by plane;
-        callers needing idempotence should check first (``get_vlan`` raises
-        KeyError when absent). A plane that cannot remove a required / last LAN
-        VLAN raises unsupported-capability. Where the device holds *vlan_id* on two or more
-        parent interfaces, the call is sent and removes every VLAN held under the id, so one
-        call can remove several device objects (``docs/archetypes/README.md``, "Where two or
-        more held objects answer to the key itself").
+        ``StaticRoutes.remove_static_route``). On management planes that model the LAN as one config
+        blob, a driver implements this as read-modify-write of that module. Deleting a missing VLAN
+        may raise or succeed by plane; callers needing idempotence should check first (``get_vlan``
+        raises KeyError when absent). The removal takes the object whole, settings no read reports
+        included. It is refused only where the family cannot remove the object, or where the result
+        would not read back. Removing the last LAN VLAN is sent: the device decides, and its
+        rejection is reported as one. Where the device holds *vlan_id* on two or more parent
+        interfaces, the call is sent and removes every VLAN held under the id, so one call can
+        remove several device objects (``docs/archetypes/README.md``, "Where two or more held
+        objects answer to the key itself").
         """
         ...
 

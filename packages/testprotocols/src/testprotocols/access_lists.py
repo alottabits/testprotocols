@@ -9,21 +9,20 @@ whole-list replace. Distinct from ``PacketFilter`` (per-chain host rule
 administration). ``SwitchAcl`` keeps the released ``str`` binding
 (``testprotocols.switch_acl``).
 
-Unmatched traffic is denied. A list is ordered and the first matching rule
-decides; traffic no rule matches is dropped, whatever the device's own default
-for an unmatched packet. A driver closes every non-empty list, in each address
-family the binding filters, with an explicit deny-all closing element of its
-own, never by leaving a list empty, and the read strips that element while it is on, unless the
-lists the binding holds have no other rule. An empty rule list removes the filter: the driver
-unbinds every slot it owns for the binding, and the objects that carry the driver's name mark (a
-name the driver gives every object it creates, stated by the driver) are deleted, whoever
-created them; an object without the mark stays, whoever created it
-(``docs/archetypes/README.md``, "Read and write reach"). A binding left open to unmatched
-traffic reads back with a trailing allow-any rule, so a read of the written rules does not match
-them. A rule held switched off keeps its place and is reported there with its state; it neither
-opens nor closes the binding. Which device list each slot of a binding holds (the slot named by
-the binding, the direction and the address family) is read by ``get_bound_list`` and written by
-``set_bound_list``, the way to take away a list another hand bound.
+Unmatched traffic is denied. A list is ordered and the first matching rule decides; traffic no rule
+matches is dropped, whatever the device's own default for an unmatched packet. A driver closes every
+non-empty list, in each address family the binding filters, with an explicit deny-all closing
+element of its own, never by leaving a list empty, and the read strips that element while it is on,
+unless the lists the binding holds have no other rule. An empty rule list removes the filter: the
+driver unbinds whatever list the binding holds, whoever bound it, and the objects that carry the
+driver's name mark (a name the driver gives every object it creates, stated by the driver) are
+deleted, whoever created them; an object without the mark stays, whoever created it
+(``docs/archetypes/README.md``, "Read and write reach"). A binding left open to unmatched traffic
+reads back with a trailing allow rule for each part left open, so a read of the written rules does
+not match them. A rule held switched off keeps its place and is reported there with its state; it
+neither opens nor closes the binding. Which device list each slot of a binding holds (the slot named
+by the binding, the direction and the address family) is read by ``get_bound_list`` and written by
+``set_bound_list``, the way to bind again a list another hand made.
 """
 
 from __future__ import annotations
@@ -43,51 +42,52 @@ class AccessLists(Protocol):
     ) -> None:
         """Replace the ordered ACL bound to *binding* in *direction*.
 
-        *binding* is an ``InterfaceBinding`` (a port or an L3 interface), a
-        ``VlanBinding``, or a ``ManagementBinding`` for traffic to the device's
-        own management services. ``ManagementBinding()`` filters every service,
-        each rule's ``protocol`` and ``dst_port`` selecting the service it
-        matches; ``ManagementBinding(service)`` binds to one ``ManagementService``
-        alone where the device filters that service on its own. A device that
-        filters several services through one shared slot refuses a
-        single-service binding, as it refuses any binding it cannot express
-        (unsupported-capability). A *direction* the binding cannot take is
-        refused the same way (``docs/archetypes/README.md``, "Per-value
-        refusal").
+        *binding* is an ``InterfaceBinding`` (a port or an L3 interface), a ``VlanBinding``, or a
+        ``ManagementBinding`` for traffic to the device's own management services.
+        ``ManagementBinding()`` filters every service, each rule's ``protocol`` and ``dst_port``
+        selecting the service it matches; ``ManagementBinding(service)`` binds to one
+        ``ManagementService`` alone where the device filters that service on its own. A device that
+        filters several services through one shared list refuses a single-service binding
+        (``NotSupportedError``), naming ``ManagementBinding()`` with rules that select the service
+        by protocol and port: every list ends by denying everything else, so a list meant for one
+        service would cut off the others, possibly the test's own connection (a stated exception to
+        "Shared-object scope", ``docs/archetypes/README.md``). A binding the family cannot express
+        is refused per value too. A *direction* the binding cannot take is refused the same way
+        (``docs/archetypes/README.md``, "Per-value refusal").
 
-        The first matching rule decides and traffic no rule matches is denied:
-        a non-empty *rules* is closed in each address family the binding
-        filters by the driver's own deny-all closing element. An empty *rules*
-        removes the filter: every slot the driver owns for the binding is unbound, and
-        the objects that carry the driver's name mark (a name the driver gives every
-        object it creates, stated by the driver) are deleted, whoever created them; an
-        object without the mark stays, whoever created it
-        (``docs/archetypes/README.md``, "Read and write reach"). Where the slot holds a list
-        without the mark (bound by another hand), ``get_acl`` reports that list's rules, so an
-        empty *rules* could not read back empty: it is refused per value
-        (``NotSupportedError``), naming the list and ``set_bound_list(binding, direction,
-        family, None)``, which takes such a binding away from its slot.
+        The first matching rule decides and traffic no rule matches is denied: a non-empty *rules*
+        is closed in each address family the binding filters by the driver's own deny-all closing
+        element. An empty *rules* removes the filter: whatever list *binding* holds is unbound,
+        whoever bound it, and the objects that carry the driver's name mark (a name the driver gives
+        every object it creates, stated by the driver) are deleted, whoever created them; an object
+        without the mark stays, whoever created it (``docs/archetypes/README.md``, "Read and write
+        reach"). A list without the mark is thus unbound and kept, and ``set_bound_list`` with the
+        name ``get_bound_list`` gave before is the way back. The empty *rules* are refused only
+        where the driver cannot unbind the list, or where the result would not read back empty.
 
-        A list another binding also names is not rewritten in place, since the write would
-        change what that binding filters: the driver gives *binding* a list of its own where
-        the family can, and otherwise refuses the write per value, naming the other bindings
-        (``docs/archetypes/README.md``, "Per-value refusal"). The deprecated ``SwitchAcl``
-        keeps its released behaviour for its period. A slot found holding a shared list (its
-        name from ``get_bound_list``) is given a list of its own by this member; the caller
-        restores each such slot with ``set_bound_list(binding, direction, family, found_name)``,
-        which binds the shared list again and deletes the driver's own copy.
+        Where another binding also names the list, the driver gives *binding* a list of its own,
+        under a free name, and the shared list stays as held. Where the family cannot, it writes
+        the shared list, and its docstring states who else uses it (``docs/archetypes/README.md``,
+        "Shared-object scope"). It never writes a shared list that a ``ManagementBinding`` also
+        uses: that write is refused per value (``NotSupportedError``), since it could cut off the
+        test's own connection, and the way out is to write the list through the
+        ``ManagementBinding``, with every rule the list needs. The deprecated ``SwitchAcl`` keeps
+        its released behaviour for its period. A slot found holding a shared list (its name from
+        ``get_bound_list``) is given a list of its own by this member; the caller restores each
+        such slot with ``set_bound_list(binding, direction, family, found_name)``, which binds the
+        shared list again and deletes the driver's own copy.
 
         Each rule is written with its own state (``SwitchAclRule.enabled``) at its place in the
-        order; the state is part of the rule's record, not of its key or its place. A family
-        whose rules have no such switch refuses ``enabled=False`` per value
-        (``NotSupportedError``) before anything is sent. The driver's closing element is always
-        written on. An open binding, one that lets unmatched traffic through, reads back as its
-        rules followed by an allow-any rule. Writing that read back gives the same read and the
-        same traffic treatment, the open end written as an explicit allow-any rule (the
-        driver's closing deny-all then follows it and matches nothing); a rule that is off is
-        written back off, in its place, and opens nothing. While the list bound to *binding* in
-        *direction* holds an entry tied to a time range, the member is refused per value,
-        naming the entry.
+        order; the state is part of the rule's record, not of its key or its place. A family whose
+        rules have no such switch refuses ``enabled=False`` per value (``NotSupportedError``) before
+        anything is sent. The driver's closing element is always written on. An open binding, one
+        that lets unmatched traffic through, reads back as its rules followed by an allow rule for
+        each part left open (``get_acl``). Writing that read back gives the same read and the same
+        traffic treatment, each open part written as the explicit allow rule the read gave (the
+        driver's closing deny-all then follows); a rule that is off is written back off, in its
+        place, and opens nothing. Writing back a deny-all list the binding holds, as ``get_acl``
+        returned it, sends nothing. A rule tied to a time range is read with the time range named in
+        ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps its time range.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits
@@ -99,21 +99,24 @@ class AccessLists(Protocol):
         """Return the ordered ACL for *binding* / *direction*.
 
         Every rule the list holds is returned in its place in the order, with its own state
-        (``SwitchAclRule.enabled``); a rule that is off is returned, never left out. The
-        driver's closing element is not returned while it is on, unless the lists the binding
-        holds have no other rule: it is then returned as the deny-all rule it is, since the
-        binding denies traffic and an empty read would say that it holds no filter. Held off, it
-        is returned in its place as the deny-all rule it is, with ``enabled=False``. When the
-        binding holds rules but lets unmatched traffic through anywhere — an address family left
-        unbound, a missing or empty list, a list that no deny-all rule that is on closes where
-        the device does not discard what reaches the end of a list, or a device default that
-        passes unmatched traffic — the rules are followed by an allow-any rule, so a read after
-        a write does not match the rules written. Only the rules that are on count for this: a
-        rule that is off neither opens nor closes the binding, and no allow-any rule is appended
-        because of it. An entry tied to a time range holds a setting the record has no field
-        for, of the meaning-changing kind (``docs/archetypes/README.md``, "Read and write
-        reach"): the read raises over it, naming it ("Ambiguous object"). A binding with no
-        filter reads back empty.
+        (``SwitchAclRule.enabled``); a rule that is off is returned, never left out. The driver's
+        closing element is not returned while it is on, unless the lists the binding holds have no
+        other rule: it is then returned as the deny-all rule it is, since the binding denies traffic
+        and an empty read would say that it holds no filter. Held off, it is returned in its place
+        as the deny-all rule it is, with ``enabled=False``. When the binding holds rules but lets
+        unmatched traffic through anywhere — an address family left unbound, a missing or empty
+        list, a list that no deny-all rule that is on closes where the device does not discard what
+        reaches the end of a list, or a device default that passes unmatched traffic — the rules are
+        followed by an allow rule for each part left open: for an address family left open, a rule
+        for that family alone (``0.0.0.0/0`` or ``::/0``); for a management service left open, a
+        rule for its protocol and port; an allow-any rule only where everything is open. A single
+        allow-any rule would be false for a closed part, and writing it back would open that part.
+        So a read after a write that left a part open does not match the rules written. Only the
+        rules that are on count for this: a rule that is off neither opens nor closes the binding,
+        and no allow rule is appended because of it. A rule tied to a time range, or that matches on
+        anything else the record has no field for, is returned with that condition named in
+        ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``, "Read and write
+        reach"). A binding with no filter reads back empty.
         """
         ...
 
@@ -139,16 +142,15 @@ class AccessLists(Protocol):
         and port, so filtering the other services would be a side effect of a rule the caller
         did not write; this pair binds a whole existing list to a slot and writes no rule.
 
-        The name is that of the list the slot holds, whoever bound it; ``None`` where the slot
-        holds no list. Lists in different slots of one binding are separate answers, one call
-        each. Two slots that return one name share that list, and two services may address
-        one slot. A family with no list object a binding can name (its filter is a block of
-        rules or policies of the binding's own) refuses this member and ``set_bound_list``
-        (``NotSupportedError``), so that ``None`` keeps one meaning: no list is bound to the
-        slot. Where the slot holds more than one list in *direction*, the read raises the
-        no-acknowledgement error naming them (``docs/archetypes/README.md``, "Ambiguous
-        object"); ``set_bound_list`` refuses the slot per value (``NotSupportedError``),
-        naming them.
+        The name is that of the list the slot holds, whoever bound it; ``None`` where the slot holds
+        no list. Lists in different slots of one binding are separate answers, one call each. Two
+        slots that return one name share that list, and two services may address one slot. A family
+        with no list object a binding can name (its filter is a block of rules or policies of the
+        binding's own) refuses this member and ``set_bound_list`` (``NotSupportedError``), so that
+        ``None`` keeps one meaning: no list is bound to the slot. Where the slot holds more than one
+        list in *direction*, the read raises the no-acknowledgement error naming them
+        (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` of a name raises the
+        same error over such a slot, nothing sent, and unbinds it with ``None``.
 
         On a family whose file-transfer service over SSH (SCP, SFTP) has a filter slot of its
         own beside the SSH slot, ``ManagementBinding(service=ManagementService.SSH)`` names the
@@ -187,13 +189,12 @@ class AccessLists(Protocol):
         to its own slot.
 
         A family with no list object refuses the member (``NotSupportedError``). A family whose
-        cited pages do not show the unbind form refuses ``None`` per value. The member is
-        refused per value while the slot holds a setting no read reports, naming it
-        (``docs/archetypes/README.md``, "No side effects"), or state the read cannot state. While
-        the slot holds more than one list in *direction*, the member is refused per value
-        (``NotSupportedError``), naming them, as ``get_bound_list`` states. In both cases there
-        is no way out through the contract (``docs/archetypes/README.md``, "A device can hold
-        such text all the same").
+        cited pages do not show the unbind form refuses ``None`` per value. A *list_name* of
+        ``None`` also unbinds a slot that holds several lists, or a line the read cannot state: the
+        caller asked for the slot to be empty, which needs nothing the read could not state. Binding
+        a name to such a slot raises the no-acknowledgement error ``get_bound_list`` raises over it,
+        naming what it holds, and nothing is sent (``docs/archetypes/README.md``, "Which error");
+        the way out is to unbind the slot with ``None`` first.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found list of the slot where the family commits atomically,

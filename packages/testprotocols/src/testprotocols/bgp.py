@@ -43,11 +43,9 @@ class Bgp(Protocol):
         advertised networks in no particular order.
 
         ``set_bgp_config(None)`` removes the process; on a device that holds none it sends nothing.
-        The removal is refused per value while the process holds a setting no read reports, naming
-        it, a configured router ID that no member of the family reads included, or state the read
-        cannot state; there is no way out through the contract (``docs/archetypes/README.md``, "A
-        device can hold such text all the same"). A driver that
-        removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
+        The removal takes the object whole, settings no read reports included. It is refused only
+        where the family cannot remove the object, or where the result would not read back. A driver
+        that removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
         ``None``, so that no family loses its way to remove a process. Where the family holds the
         configured BGP router ID in the BGP process, ``set_bgp_config(None)`` removes it with the
         process, and ``get_configured_bgp_router_id()`` then reads ``None``; where the family holds
@@ -71,11 +69,14 @@ class Bgp(Protocol):
         gap, naming the page or device check that closes it. On a family on which no operation
         removes the BGP process (its pages describe an omitted part as following an inherited
         profile), ``set_bgp_config(None)`` is refused per value too. A setting the family's
-        documentation says is shared beyond the managed object is read and never written:
-        ``set_bgp_config(None)`` leaves it, a write whose value differs from the held one is
-        refused per value naming the effect, and a write whose value equals it is sent without it.
-        A write equal to the held state sends nothing, also where the family refuses its value per
-        value.
+        documentation says is shared beyond the managed object is written like any other field, and
+        the driver's docstring states its reach (``docs/archetypes/README.md``, "Shared-object
+        scope"); ``set_bgp_config(None)`` leaves it, and a write whose value equals the held one is
+        sent without it. A write equal to the held state sends nothing, also where the family
+        refuses its value per value. Where ``advertised_networks`` is the list the overlay's
+        advertisement also reads (``SiteToSiteVpn.set_vpn_config``), the write is sent,
+        ``get_vpn_config`` then reports the new flags too, and the driver's docstring states the
+        shared place.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the
@@ -132,11 +133,11 @@ class Bgp(Protocol):
         holds the router ID outside the process, the write is sent with no BGP process held, and
         ``None`` removes it there too.
 
-        On a family whose BGP and OSPF read one device setting, a write that would change what
-        ``get_ospf_config`` reports is refused per value while the other protocol's process is
-        held, naming ``set_ospf_config``. With the other process absent, the write is sent, and
-        the driver's docstring states that the setting is shared. This holds on a family whose one
-        device-wide router ID both protocols read and neither holds one of its own.
+        On a family whose BGP and OSPF read one device setting, the write is sent whether or not the
+        other protocol's process is held: ``get_ospf_config`` reports the new value too, and the
+        driver's docstring states that the setting is shared (``docs/archetypes/README.md``,
+        "Shared-object scope"). This holds on a family whose one device-wide router ID both
+        protocols read and neither holds one of its own.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found configured BGP router ID where the family commits atomically,

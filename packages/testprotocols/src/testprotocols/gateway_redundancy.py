@@ -105,14 +105,12 @@ class GatewayRedundancy(Protocol):
     def remove_group(self, group_id: int, interface: str | None) -> None:
         """Remove the redundancy group ``(interface, group_id)``, the full key.
 
-        *interface* is ``None`` for a group that holds none (as ``get_group_status``; ``""`` is
-        read alike while ``RedundancyGroup.interface`` keeps its announced narrowing). Raises
-        ``KeyError`` where none answers. Refused per value (the "No side effects" rule) while
-        the group holds a setting the record does not report (authentication, timers, a
-        tracked object, a name), naming it, or state the read cannot state; there is no way out
-        through the contract (``docs/archetypes/README.md``, "A device can hold such text all
-        the same"). A family whose cited pages show no group-removal form refuses the member
-        (``NotSupportedError``), and its ``set_group`` refuses to create a group ("Undo",
+        *interface* is ``None`` for a group that holds none (as ``get_group_status``; ``""`` is read
+        alike while ``RedundancyGroup.interface`` keeps its announced narrowing). Raises
+        ``KeyError`` where none answers. The removal takes the object whole, settings no read
+        reports included. It is refused only where the family cannot remove the object, or where the
+        result would not read back. A family whose cited pages show no group-removal form refuses
+        the member (``NotSupportedError``), and its ``set_group`` refuses to create a group ("Undo",
         ``docs/archetypes/README.md``), so that no group is created that no member removes; both
         refusals lift together, with a cited page or a device check showing the removal form.
 

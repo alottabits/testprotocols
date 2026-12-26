@@ -28,8 +28,10 @@ class L7Firewall(Protocol):
         """Replace the ordered L7 policy with *rules* (complete, in order, as the read
         reports it).
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
         Each rule's traffic class is its *match* when filled, else its released
@@ -38,13 +40,19 @@ class L7Firewall(Protocol):
 
         On a family whose URL rules sit in the firewall rule list this member writes
         (``ContentFiltering.set_url_patterns``), a rule carrying the URL members' mark (the name
-        mark the driver writes, which its docstring states) is neither reported nor written, and
-        the write leaves those rules alone; a request whose rules' position relative to a held
-        marked URL rule is not determined by the request is refused per value, naming the rule
-        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question
-        12, *One device list*). Where the family's rule names cannot carry the mark (a name the
-        device does not keep, or two rules holding one marked name), the member refuses
-        (``NotSupportedError``, naming the rule).
+        mark the driver writes, which its docstring states) is neither reported nor written, and the
+        write leaves those rules alone; a request whose rules' position relative to a held marked
+        URL rule is not determined by the request is refused per value, naming the rule
+        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
+        *One device list*). Where what the two lists mean fixes the order, the position counts as
+        determined (``docs/archetypes/README.md``, "Matched by key"). A rule that blocks then goes
+        ahead of one of the other list that allows, whichever list is written first; the order
+        inside *rules* is never changed. Where a rule of each list blocks the same traffic, one
+        with ``DENY`` and one with ``REJECT``, the traffic is blocked and whether the sender gets
+        an answer is not promised. Where the family's rule names cannot carry the mark (a name the
+        device does not keep), the member refuses (``NotSupportedError``, naming the rule). Where
+        the device holds two rules of one marked name, it raises the no-acknowledgement error,
+        naming them (``docs/archetypes/README.md``, "Which error").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found L7 policy where the family commits atomically, otherwise the steps
@@ -55,11 +63,16 @@ class L7Firewall(Protocol):
     def get_rules(self) -> list[L7Rule]:
         """Return the L7 rules in evaluation order.
 
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``L7Rule``).
+
         On a family whose URL rules sit in the firewall rule list this member reads
         (``ContentFiltering.get_url_patterns``), a rule carrying the URL members' mark (the name
-        mark the driver writes, which its docstring states) is not reported: it is a URL rule,
-        read through ``ContentFiltering``; a rule without the mark is a firewall rule. Where the
-        family's rule names cannot carry the mark (a name the device does not keep, or two rules
-        holding one marked name), the member refuses (``NotSupportedError``, naming the rule).
+        mark the driver writes, which its docstring states) is not reported: it is a URL rule, read
+        through ``ContentFiltering``; a rule without the mark is a firewall rule. Where the family's
+        rule names cannot carry the mark (a name the device does not keep), the member refuses
+        (``NotSupportedError``, naming the rule). Where the device holds two rules of one marked
+        name, it raises the no-acknowledgement error, naming them (``docs/archetypes/README.md``,
+        "Which error").
         """
         ...

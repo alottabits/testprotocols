@@ -713,11 +713,13 @@ _CONFIG = (
     "reported fields are written; an object in the record is created or updated in place, one"
     " absent is removed only if the read reports it; unreported parameters keep their values"
 )
+# driver rules, P3: the three cases of an entry the read does not simply report
 _LIST = (
-    "replaces and removes only what its read reports; an unreported entry is left alone, and a"
-    " write that would have to remove it is refused per value"
+    "replaces and removes what its read reports, a reported entry the list leaves out whole."
+    " Where the read raises over an entry, a non-empty list raises the same no-acknowledgement"
+    " error, and nothing is sent; the empty list is sent and removes it."
 )
-_HELD = "a held destination that no rule of the family selects any message for is left alone"
+_HELD = "So is a held destination that no rule of the family selects any message for"
 
 # P7's table, rows 1 to 5, in the item's order: (module, class, write member, fragments).
 REACH: list[tuple[str, str, str, tuple[str, ...]]] = [
@@ -1498,13 +1500,10 @@ def test_addendum_p3_set_vpn_config_subnet_sentences() -> None:
         " per value",
         "An entry for a prefix that is not a local subnet (an aggregate, a prefix no local"
         " network holds) is not reported and is left alone.",
-        "``set_bgp_config`` owns that object, since its record states the whole list:"
-        " ``set_vpn_config`` refuses per value a flag change that would change what"
-        " ``get_bgp_config`` reports (``NotSupportedError``, naming the object and"
-        " ``Bgp.set_bgp_config``), and its read still reports the flags.",
+        "Both are sent: a flag change also changes what ``get_bgp_config`` reports, and the"
+        " driver's docstring states the shared place",
         "A requested subnet the read does not report is a per-value refusal and not a ``KeyError``",
-        "its ``set_vpn_config`` refuses per value every flag change on a family that advertises"
-        " from a prefix list and composes ``Bgp``",
+        "A flag that would not read back stays refused, as above.",
         "The sentence that removes an absent reported object holds for ``hubs``",
     ):
         assert fragment in doc, fragment
@@ -1661,8 +1660,9 @@ def test_addendum_p4_exclusion_pair_docstrings() -> None:
         '"Shared-object scope"',
         "An exclusion is identified by its match, and its exit is not part of the key",
         "``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``",
-        "``set(get())`` included",
-        "a request holding two entries of one match is refused per value"
+        "A write whose list leaves that match out is sent and removes both",
+        "a non-empty list raises the same no-acknowledgement error, naming it, and nothing is sent",
+        "A request holding two entries of one match is refused per value"
         " (``NotSupportedError``, naming the match), whatever their exits",
         "an entry whose match the device already holds keeps that exclusion's exit, so"
         " ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family",
@@ -2146,11 +2146,15 @@ def test_addendum_p7_delete_route_keeps_its_key_and_removes_every_route() -> Non
 
 
 _P7_DUPLICATES = (
-    "Where the device holds two entries of one key, the read reports both, and every write of"
-    " the list is refused per value (``NotSupportedError``, naming them), ``set(get())``"
-    " included: the list cannot be written through this member until the device holds one"
-    " entry per key. A request holding two entries of one key is refused per value"
-    " (``NotSupportedError``, naming the key), before any write."
+    "Where the device holds two entries of one key, the read reports both. A write whose"
+    " list leaves that key out is sent and removes both, the empty list included. A write"
+    " whose list keeps the key is refused per value (``NotSupportedError``), naming the"
+    " entries, and nothing is sent, since the driver cannot tell which of the two to keep;"
+    " writing the list without that key first is the way out. What a cut-off write of the same"
+    " function left, two entries of one key or one object the record cannot state, is"
+    ' completed instead (``docs/archetypes/README.md``, "Matched by key"). A'
+    " request holding two entries of one key is refused per value (``NotSupportedError``,"
+    " naming the key), before any write."
 )
 _P7_SELECTION = (
     "two entries of one request that share a label are accepted where the family holds the"
@@ -2270,12 +2274,11 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     vlans = _doc(ApplianceVlans)
     for fragment in (
         "the id is unique on the device",
-        "A device that holds the id on two parent interfaces is refused per value by every"
-        " write that keeps or changes one VLAN selected by it (``set_vlan``;"
-        ' ``NotSupportedError``, naming the interfaces; "Nothing picked"), ``delete_vlan``'
-        " removes every VLAN held under the id, and ``get_vlan`` and ``list_vlans`` fail with"
-        " the no-acknowledgement error, naming the id and the interfaces, since the record's key"
-        ' cannot be stated ("Ambiguous object").',
+        "Where a device holds the id on two parent interfaces, ``get_vlan`` and"
+        " ``list_vlans`` fail with the no-acknowledgement error, naming the id and the"
+        ' interfaces, since the record\'s key cannot be stated ("Ambiguous object");'
+        ' ``set_vlan`` of that id raises the same error, and nothing is sent ("Which error");'
+        " and ``delete_vlan`` removes every VLAN held under the id",
     ):
         assert fragment in vlans, fragment
     assert (
@@ -2432,11 +2435,14 @@ def test_addendum_p11_records() -> None:
         ("dst_ports", "tuple[PortRange, ...] | None", None, True),
         ("traffic_logging", "TrafficLogging | None", None, True),
         ("enabled", "bool", True, True),
+        ("unreported_matches", "tuple[str, ...]", (), True),  # driver rules, P4
     ]
     rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
-    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][-2] == (  # own state, P13
+    assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][
+        -3
+    ] == (  # driver rules, P4
         "priority_level",
         "int | None",
         None,
@@ -2588,8 +2594,8 @@ def test_addendum_p10_web_action_and_the_match_enums() -> None:
         " (``NotSupportedError``; a family with allow and block lists only holds ``ALLOW`` and"
         " ``BLOCK``)",
         "refuses ``ALLOW`` per value, and its read raises on a held allow entry",
-        "A pattern under an action word the driver does not recognise makes the read raise,"
-        " naming the pattern",
+        "makes the read raise, naming the pattern (``ContentFiltering.get_url_patterns``),"
+        " as does a pattern under an action word the driver does not recognise",
     ):
         assert fragment in action, fragment
     match_kind = _doc(UrlMatchKind)
@@ -2668,12 +2674,14 @@ def test_addendum_p10_the_url_pattern_pair() -> None:
     assert write.return_annotation == "None"
     get = _doc(ContentFiltering.get_url_patterns)
     for fragment in (
-        "A pattern under an action ``WebAction`` does not name, a pattern held with a match"
-        " ``UrlMatch`` does not name, and a pattern held in a list this member does not own are"
-        " left out",
-        "the read refuses (``NotSupportedError``, naming the entries and why) on a unit where it"
-        " would leave an entry out",
-        "the read and the write refuse (``NotSupportedError``, naming the list)",
+        "A pattern under an action ``WebAction`` does not name and a pattern held with a"
+        " match ``UrlMatch`` does not name make the read raise the no-acknowledgement error,"
+        " naming the entry",
+        "no entry is left out",
+        (
+            "the read raises the no-acknowledgement error, naming the list, and so does a write"
+            " of a non-empty list"
+        ),
         "The driver never picks a match",
         "a rule carrying the URL members' mark",
         "``NotSupportedError``, naming the rule",
@@ -2689,8 +2697,8 @@ def test_addendum_p10_the_url_pattern_pair() -> None:
         "a request whose ``match`` disagrees with its text is refused per value",
         "a request that would need the setting changed is refused per value: the member does"
         " not write it",
-        "Where the device holds two entries of one key, the read reports both, and every write"
-        " of the list is refused per value",
+        "Where the device holds two entries of one key, the read reports both. A write whose"
+        " list leaves that key out is sent and removes both",
         "a request whose actions are in another precedence is refused per value",
         "``ALLOW`` is written as the exemption narrowed to the category filter only",
         "a write whose patterns' position relative to the firewall rules is not determined by"
@@ -2719,8 +2727,8 @@ def test_addendum_p10_released_url_members_deprecated_with_their_period() -> Non
     read = _doc(ContentFiltering.read_url_rules)  # type: ignore[deprecated]  # the deprecated member under test
     for fragment in (
         "reports the ``ALLOW`` and ``BLOCK`` patterns",
-        "refuses (``NotSupportedError``, naming the pattern) where one text is held with two"
-        " matches",
+        "raises the no-acknowledgement error, naming the pattern, where one text is held"
+        " with two matches",
         "Deprecated: use ``get_url_patterns``.",
     ):
         assert fragment in read, fragment
@@ -2859,9 +2867,10 @@ def test_addendum_p4_exclusion_write_reach_is_the_reads() -> None:
     write = _doc(SiteToSiteVpn.set_vpn_exclusions)
     assert "Whole-replace" not in write
     assert (
-        "The write replaces and removes only the exclusions its read (``get_vpn_exclusions``)"
-        " reports; an entry the read does not report is left alone"
-        ' (``docs/archetypes/README.md``, "Read and write reach")' in write
+        "The write replaces and removes the exclusions its read (``get_vpn_exclusions``)"
+        " reports, a reported entry the list leaves out whole. A rule of another function of"
+        " the same device list is left as held. So is a vendor rule kind outside this"
+        " contract" in write
     )
 
 
@@ -2950,24 +2959,11 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             " refused per value, naming the held mapping, and nothing is sent",
         ),
         (
-            "testprotocols.switch_vlans",
-            "SwitchVlans",
-            "delete_vlan",
-            "the delete is refused per value (``NotSupportedError`` naming the VLAN and the first"
-            " such referrer), from the driver's own read before any write",
-        ),
-        (
-            "testprotocols.switch_vlans",
-            "SwitchVlans",
-            "delete_vlan",
-            "A trunk with no allowed list names no VLAN and blocks no delete.",
-        ),
-        (
             "testprotocols.access_lists",
             "AccessLists",
             "set_acl",
-            "A list another binding also names is not rewritten in place, since the write would"
-            " change what that binding filters",
+            "Where another binding also names the list, the driver gives *binding* a list of"
+            " its own, under a free name, and the shared list stays as held.",
         ),
         (
             "testprotocols.static_routes",
@@ -3168,9 +3164,8 @@ def test_removal_by_key_removes_every_object_held_under_the_key() -> None:
         "It applies to the key alone: a name that is not the key (a description, a label) is a"
         " selector, and a removal by such a name that two held objects answer to stays under"
         ' "Nothing picked", refused per value and nothing removed.',
-        "A removal by key that removes some of the objects and not all (one is referenced"
-        " elsewhere and is not removed, or the device rejects a step) raises naming the step"
-        ' ("Write outcome"); the driver puts nothing back',
+        "A removal by key that removes some of the objects and not all (the device rejects a"
+        ' step) raises naming the step ("Write outcome"); the driver puts nothing back',
         'A selector two held objects answer to is refused (proposal question 12, "Identity"),'
         " except by a removal by key, which removes every object held under the key and so"
         " picks none",

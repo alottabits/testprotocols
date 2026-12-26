@@ -63,11 +63,10 @@ class AaaClient(Protocol):
         *enabled* ``False`` registers the server switched off; a family that cannot switch a
         server off refuses it per value.
 
-        A family whose login accounting is one switch of the login service for every server
-        refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first
-        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
-        that matches it.
+        On a family whose login accounting is one switch of the login service for every server, the
+        entry is sent whatever that switch's state, with or without an accounting port, and the
+        driver's docstring states the shared switch (``docs/archetypes/README.md``, "Shared-object
+        scope").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found registered servers where the family commits atomically, otherwise the
@@ -104,11 +103,10 @@ class AaaClient(Protocol):
         per value, before any write, an update given without *secret* where it cannot; pass
         *secret* with the change.
 
-        A family whose login accounting is one switch of the login service for every server
-        refuses per value an entry without an accounting port while it is on, and an entry
-        with one while it is off; set the switch first
-        (``OperatorLogin.set_accounting([], level=None)`` turns it off) or give the accounting port
-        that matches it.
+        On a family whose login accounting is one switch of the login service for every server, the
+        entry is sent whatever that switch's state, with or without an accounting port, and the
+        driver's docstring states the shared switch (``docs/archetypes/README.md``, "Shared-object
+        scope").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server *name* where the family commits atomically, otherwise the steps
@@ -162,22 +160,19 @@ class AaaClient(Protocol):
     def set_server_order(self, protocol: AaaProtocol, names: list[str]) -> None:
         """Write the order in which the device tries its held servers of *protocol*.
 
-        *names* holds every held server of *protocol* once: a held server of it left out is
-        refused per value (``NotSupportedError``, naming it), so an omission never carries a
-        meaning; a name given twice is malformed (``ValueError``); a name the device does not hold
-        raises ``KeyError`` from the driver's own read, before any write; a name held as a server
-        of the other protocol is held but is not in this order, and is refused per value
+        *names* holds every held server of *protocol* once: a held server of it left out is refused
+        per value (``NotSupportedError``, naming it), so an omission never carries a meaning; a name
+        given twice is malformed (``ValueError``); a name the device does not hold raises
+        ``KeyError`` from the driver's own read, before any write; a name held as a server of the
+        other protocol is held but is not in this order, and is refused per value
         (``NotSupportedError``, naming it), before any write. The way to take a change away is the
         found order written back. A family that cannot answer for this protocol refuses the write
         (``NotSupportedError``), as ``get_server_order`` states, the message saying which reason;
         the write is sent where the cited pages show its form, otherwise refused per value. On a
-        family where ``OperatorLogin.get_login_order`` reports its servers of this protocol in
-        this order, ``set_server_order`` is refused per value while the held login order names
-        servers of this protocol whose order the write would change, naming
-        ``OperatorLogin.set_login_order``, and ``OperatorLogin.set_login_order`` is refused while
-        the server order of this protocol does not hold its servers in the order given. A test
-        that changes both first writes a login order without those servers, then the server
-        order, then the login order.
+        family where ``OperatorLogin.get_login_order`` reports its servers of this protocol in this
+        order, the write is sent whatever login order is held: ``get_login_order`` reports the new
+        order too, and the driver's docstring states the shared place
+        (``docs/archetypes/README.md``, "Shared-object scope").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order of *protocol* where the family commits atomically,

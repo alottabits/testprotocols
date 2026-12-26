@@ -199,6 +199,8 @@ with its reason.
   `set_ospf_config` on 3, `remove_interface` on 2, `remove_group` on 1. UniFi Pro 48 and Pro Max, Instant On
   1960, Meraki MS225, RDK-B and FRITZ!OS are unaffected: each removal they have is refused whole, already
   sent, or refused on a ground the rule keeps.
+  *Corrected 2026-12-25:* CX 6300 does document both forms (AOS-CX REST API, DELETE
+  `/system/interfaces/{name}` and DELETE of a VRRP group under it), so its driver removes both.
 
 ### P3 — list writes: a whole-list write, and two held entries of one key
 
@@ -490,6 +492,8 @@ named.
 | `set_acl` refuses a list another binding shares, and an entry with a time range | `AccessLists.set_acl` (unreleased) | P6 | The filter would be unwritable where the family has one list; the time range is named on the rule |
 | One device setting has one writer, kept by a refusal | `docs/proposals/2026-12-05-unambiguous-members.md`, P1; its addendum of 2026-12-07, P12; the router design, "2026-12-06 — one writer covers both pairs"; questions 11 (*Orthogonal*, except its shared-slot sentence, which stays: P1, item 5) and 12 (*One device list*) | P1, P5 | Two functions that refuse over each other do not make one writer. For a declared capacity and an enforced limit (P1 and P12 there) the design stays as decided: each family implements the pair its setting is |
 | A port's and an overlay tunnel's state keep one writer by a refusal | `docs/proposals/2026-12-18-own-state-per-object.md`, P3, P4 and P16 | P5 | The same. Both reads already report the one setting |
+| A setting shared beyond the managed object is read and never written | `docs/proposals/2026-12-11-reversible-writes.md`, Ruling 10; the BGP and L3 switch designs, rule (d) of 2026-12-12 | P1, item 5 | A setting several objects share is written, whatever its reach; the driver states it (row added 2026-12-25) |
+| A setting outside the record can refuse `set(None)` | the BGP and L3 switch designs, rule (c) of 2026-12-12 | P1, item 7 | `None` is judged on the record's fields alone (row added 2026-12-25) |
 | The driver-facing rules are followed by every driver | README, "Driver-facing rules" | P1 | Docstrings and the three contract statements still bind; a stated deviation from another rule is graded in review |
 
 ## Reviewer questions
@@ -860,3 +864,30 @@ None.
 ### Notes
 - N1 (P1, "Decisions reopened"): The row at `:490` and reviewer question 11 at `:514` say that question 11 *Orthogonal* is reopened or amended, without saying that the shared-slot sentence stays. Adding "except its shared-slot sentence, which stays (P1, item 5)" would mean a reader of the table alone does not need item 5 to see this.
 - N2 (P6, item 2): "item 4 applies there" sends a write to a shared list that a `ManagementBinding` also uses to item 4's refusal. Item 4's way out (`ManagementBinding()` with rules per service) is written for a list meant for one service. It is not written for a data-plane binding that shares the management list. On a family that holds one list per network and also filters management traffic with it, that filter is then not writable through `set_acl`. One sentence would close this: name the way out for that caller, or state that no reviewed family holds such a list.
+
+## Design delta (2026-12-25)
+
+New since acceptance, and accepted by the maintainer on 2026-12-26:
+
+- P3, "Matched by key": what a cut-off write of the same function leaves, in exactly that form, is completed by the next write in favour of the entry asked for, instead of refused or raised over. It covers two held entries of one key, and one held object the record cannot state; the same form made by another hand is treated alike. "Which error" points to it.
+- P3, "Matched by key" (placement): against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused. The maintainer accepted it with three statements added there: the order inside one requested list is never changed; between two lists a block goes first, whatever the order of the calls; an order of the caller's choice across two lists cannot be asked for, which `GAPS.md` (2026-12-26) records. Two rules of different lists that both block, one with `DENY` and one with `REJECT`, have no fixed order: the write is sent, the traffic is blocked either way, and whether the sender gets an answer is not promised (condition C1 of the review of PR #141).
+
+Clarified while the drivers were built; where a line differs from the text above, the line holds:
+
+- P2, `InterfaceDhcp.set_interface_dhcp`: a family that cannot end one interface's service without ending another's cannot remove the object, and refuses `DISABLED`, naming those interfaces ("Undo": a removal takes no more than its key covers).
+- P2, `remove_static_route`: the name form too is sent over an entry the read raises over.
+- P2, evidence: one switch family counted as documenting no removal form for an interface and for a redundancy group does document one, and removes both (P2, *Neutrality evidence*, which names it).
+- P4, `list_static_routes`: a second tag, and a tag with a type qualifier, also make the read raise (several values where the field holds one).
+- P4, item 5, `NatRules` outbound rules: the driver's docstring names the function that reports the rules without the mark, or says that none does, until the proposal on filter and NAT rules decides how they are reported.
+- P5: an interface with no administrative setting of its own refuses `enabled=False` per value; earlier text refused any value that differed.
+- P5, question 12, *One device list*: a shared setting fails the question only "without the driver stating the shared place".
+- P6, item 2: a binding gets a list of its own also where a `ManagementBinding` uses the shared list, which stays as held. Only a write to that shared list is refused.
+- P6, `set_acl`: writing back a held deny-all list, as `get_acl` returned it, sends nothing.
+- P7: the no-acknowledgement error also applies in members the item does not name: `add_static_route`, `set_probe`, `RoutedInterfaces.set_interface` (an address row), `ApplianceVlans.set_vlan` (an id on two parent interfaces), `set_bound_list` (a name), the URL and firewall rule members, and `set_zone_firewall_enabled(True)` with several held profiles.
+- P7, `InterfaceDhcp.set_interface_dhcp` and `ApplianceVlans.set_vlan`, a stated exception (the maintainer's decision of 2026-12-08): where a held option differs from the field that states its code, the read raises, and a server write sets the field and removes the option.
+- "Decisions reopened" gains two rows, marked with this date.
+
+Carried by the same PR, and not from this proposal:
+
+- The maintainer's rule consolidation of 2026-12-24 added sentences to "Own state" (a write of a state with nothing held, an object stored as several items, the default of a missing statement), "Kinds of state" (the operator switch) and "Acknowledged calls" (a read before the first write).
+- Manifest row M117 of the managed-router design is reworded ("below the core threshold on the router set"), after a note of the review of PR #132 (code review, N3).

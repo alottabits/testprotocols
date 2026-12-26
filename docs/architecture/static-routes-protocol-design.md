@@ -282,3 +282,18 @@ without it, until the default is established. `add_static_route` and `list_stati
 docstrings. Device check 7 of the earlier proposal is superseded for `enabled` and stands for the
 tag only. A route held
 switched off is a local subnet of `SiteToSiteVpn` (the delta of 2026-12-20 in that design).
+
+**2026-12-25 — one unusual setting no longer hides the table.** The driver-rules proposal
+(`docs/proposals/2026-12-24-driver-rules.md`, P2, P4, P5 and P7; its `feat:` PR) replaces these
+statements above, which stand as first written. The read reports an entry that holds a setting
+the record has no field for, with the fields the record has, and the driver's docstring names
+the setting (the decision of 2026-12-15, "keeps raising", and rule (d) of 2026-12-17). The raise
+stays where a reported field would be false: a second ranking beside the distance, a health
+check the record cannot name, a tag held above the route, a second or typed tag, and the two
+interim raises of 2026-12-17. A write of a field the family holds per route is sent and changes
+the sibling entries, which the read shows (rule (a) refused it). `remove_static_route` takes the
+entry whole and is sent also over an entry the read raises over; a held entry that cannot be
+read and may be the one named raises the no-acknowledgement error, never `KeyError`. A write of
+a key whose entry the read raises over raises that same error, where the rules above say
+"refused per value". The settings an entry can hold and no field states stay listed in `GAPS.md`
+(2026-12-15) as input for new fields.

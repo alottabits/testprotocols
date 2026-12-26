@@ -418,6 +418,14 @@ class SwitchAclRule:
     (``AccessLists.set_acl``, and the deprecated ``SwitchAcl.set_acl``). A family whose rules
     have no switch refuses ``False`` per value. The state is not part of the rule's key, nor of
     its place in the order. It is not whether the rule takes effect.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     action: RuleAction
@@ -433,6 +441,7 @@ class SwitchAclRule:
     src_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -540,6 +549,14 @@ class QosRule:
 
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -548,6 +565,7 @@ class QosRule:
     cos: int | None = None
     classifier: QosClassifier | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass

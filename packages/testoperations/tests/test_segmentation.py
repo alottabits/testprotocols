@@ -567,3 +567,29 @@ def test_find_matching_deny_skips_a_rule_that_is_off() -> None:
     }
     assert find_matching_deny(deny(False), **kwargs) is None  # type: ignore[arg-type]
     assert find_matching_deny(deny(True), **kwargs) is not None  # type: ignore[arg-type]
+
+
+def test_find_matching_deny_skips_a_rule_that_carries_a_condition() -> None:
+    def deny(*conditions: str) -> L3Rule:
+        return L3Rule(
+            action=RuleAction.DENY,
+            protocol=RuleProtocol.ICMP,
+            src_cidr="10.1.40.50/32",
+            dst_cidr="10.1.41.50/32",
+            unreported_matches=conditions,
+        )
+
+    def find(rules: list[L3Rule]) -> L3Rule | None:
+        return find_matching_deny(
+            rules,
+            protocol=RuleProtocol.ICMP,
+            src_cidr="10.1.40.50/32",
+            dst_cidr="10.1.41.50/32",
+            action=RuleAction.DENY,
+        )
+
+    whole = deny()
+    assert find([deny("time-range night")]) is None
+    assert find([deny("time-range night"), whole]) is whole
+    doc = " ".join((find_matching_deny.__doc__ or "").split())
+    assert "A rule whose ``unreported_matches`` is not empty is skipped too" in doc

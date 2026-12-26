@@ -1116,3 +1116,18 @@ The routing-instance sentence of `set_interface_dhcp` goes too (round 2 of the p
 the 1 family with a DHCP switch per routing instance drops the refusal of a write for an
 interface in another instance. Bgp and the static routes of these families
 are in the delta of 2026-12-20 of their own designs.
+
+**2026-12-25 — removals, the shared router ID, a routed port's state.** The driver-rules
+proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P5 and P7; its `feat:` PR) changes
+these shared members on the switch columns; the record above and its deltas stand as first
+written. `set_ospf_config(None)`, `set_bgp_config(None)`, `RoutedInterfaces.remove_interface`,
+`GatewayRedundancy.remove_group` and `DhcpMode.DISABLED` take the object whole, settings no read
+reports included; a family whose documents show no removal form keeps its refusal on that
+ground. Where OSPF and BGP read one router ID, a write through either is sent and both reads
+agree. Of the rules of 2026-12-12 for an object that always exists, (c) and (d) are replaced
+(P1): `None` is judged on the record's fields alone, so nothing held outside the record refuses
+`set(None)`, and a setting shared beyond the managed object is written, the driver stating its
+reach. A routed port's administrative state is written by `RoutedInterfaces.set_interface` as
+well as by `SwitchPorts.set_port`, the driver stating the shared place. A write onto a route
+whose entry the read raises over raises the same no-acknowledgement error, where the delta of
+2026-12-13 says "refused per value".

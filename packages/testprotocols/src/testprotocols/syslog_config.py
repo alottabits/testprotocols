@@ -26,10 +26,15 @@ class SyslogConfig(Protocol):
     def set_syslog_servers(self, servers: list[SyslogServer]) -> None:
         """Replace the configured syslog-destination list with *servers*.
 
-        The write replaces and removes only what its read reports; an unreported entry is left
-        alone, and a write that would have to remove it is refused per value
-        (``docs/archetypes/README.md``, "Read and write reach"): a held destination that no rule
-        of the family selects any message for is left alone.
+        The write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry the driver's docstring leaves out by design is left as held: a server that is not the
+        caller's configuration (one learnt from DHCP), or one of another routing instance, which the
+        record cannot name (``docs/archetypes/README.md``, "Read and write reach"). So is a held
+        destination that no rule of the family selects any message for, which the read does not
+        report. Two held entries of one key make the read raise, naming them, and the empty list is
+        sent.
 
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination

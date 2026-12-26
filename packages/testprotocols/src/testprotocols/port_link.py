@@ -38,12 +38,13 @@ class PortLink(Protocol):
 
         *port* is a port name as ``PortStatus`` lists it; raises ``KeyError`` for a port
         ``PortStatus`` does not list. Paired read:
-        ``PortStatus.get_port_status(port).admin_enabled``.
-        Refused per value (``NotSupportedError``, before anything is sent): ``False`` on a family
-        whose port has no such setting; any value on a family whose read gives ``None``; any
-        value for a port whose setting ``RoutedInterfaces`` reads and writes as a listed routed
-        interface's ``enabled``, naming the interface and ``RoutedInterfaces.set_interface``, so
-        the setting keeps one writer.
+        ``PortStatus.get_port_status(port).admin_enabled``. Refused per value
+        (``NotSupportedError``, before anything is sent): ``False`` on a family whose port has no
+        such setting; any value on a family whose read gives ``None``. Where ``RoutedInterfaces`` or
+        ``SwitchPorts`` also reaches the port's setting (``RoutedInterface.enabled``,
+        ``SwitchPort.enabled``), the write is sent, every read reports the new state, and the
+        driver's docstring states the shared place (``docs/archetypes/README.md``, "Shared-object
+        scope").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found administrative state of *port* where the family commits
