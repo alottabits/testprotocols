@@ -1092,10 +1092,16 @@ condition on the `feat:` PR. Each item is accepted with the condition its row bi
 | P1 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*), `OspfAddressFamily.UNSTATED` included; the third review's note N1, folded in this revision |
 | P2 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*); the third review's note N2, folded in this revision |
 | P3 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*) |
-| P4 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*), the refusals on the family that reads the instance of a neighbour and cannot write it included. The refusal of another AS number for a section is lifted on a family where a page or a device check shows a number per instance |
+| P4 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*), the refusals on the family that reads the instance of a neighbour and cannot write it included |
 | P5 | accepted with conditions | 2026-12-26 | condition C1 of the third review (every reference driver it reaches implements the item, or the refusal it states, before merge; Release and migration, *Reference drivers*) |
 
 The open points are accepted as recommended.
+
+The last response below, on the closing edit, raised condition C2 on one sentence of the P4 row. The sentence is
+deleted, so the refusal stands as P4 states it.
+
+The review responses follow in order. They were given on the commits f452dac, f58222c (two, the second for the
+records), 2af235e, be08aeb and 81a4e0e.
 
 ---
 
@@ -1626,3 +1632,104 @@ On C2: the condition asked for Meraki MX to be counted as *reading* `vrf`. The d
 
 - N1 (P1): The read side already covers an `UNSTATED` OSPFv3 entry: no member other than the listing reaches an entry that is not `IPV6_UNICAST` (`:145-146`). The write rule speaks only of "another address family than IPv6 unicast" (`:195-197`), and an unstated one may or may not be that. Writing "for another address family than IPv6 unicast, or an unstated one" there would tell the driver that a V3 write or removal that would remove such a part is refused per value. No reviewed family is known to reach the case.
 - N2 (P2): P4 defines a neighbour-scoped section as "the neighbours of that instance", held while there is one (`:587-588`). The Meraki MX listing already uses the BGP read's neighbours as the list of sections held (`:446`). By that definition the family does have a read of its held sections, and `get_bgp_config(vrf=…)` could raise `KeyError` truthfully. The refusal is allowed and safe. If a later delta lifts the read refusal, this is the ground for it. Until then, the listing names instances that the read refuses, which the driver's docstring should say.
+
+---
+
+## Review response (testprotocols review team, 2026-12-26)
+
+Not a status refresh: the Outcome gives P4 a rule that P4's own text does not contain, and this review raises a condition on it (C2). Under the runner's rule this review would count as a round, and the proposal has already had three, the README's cap. C2 asks for no member, signature or placement: it is met by deleting one sentence or moving it into P4. The maintainer decides whether the answer is handled as the status refresh after the final round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | The N1 fold-back at `:195-196` extends a refusal that already exists to `UNSTATED`. It adds no design. C1 carried from be08aeb |
+| P2 | accept with conditions | yes | The N2 fold-back at `:446-447` states in the docstring what the Meraki MX listing names and the read refuses. It adds no design. C1 carried from be08aeb |
+| P3 | accept with conditions | yes | Untouched by the delta; C1 (carried from be08aeb) |
+| P4 | accept with conditions | yes | The Outcome lifts the refusal of a section's other AS number, but P4's text, its decisions row and Open point 2 still say "refuse" and "the shared process's" (C2). C1 |
+| P5 | accept with conditions | yes | Untouched by the delta; C1 (carried from be08aeb) |
+
+Scope: the delta from be08aeb touches one file, the proposal. It contains these changes:
+- the Status set to `accepted with conditions` (`pr-head/docs/proposals/2026-12-25-routing-processes.md:9`), one of the README's statuses;
+- the fold-back of the third review's two notes, at `:195-196` and `:446-447`;
+- "Accepted as recommended by the maintainer on 2026-12-26" added to Open points (`:994`);
+- a new **Outcome** section (`:1085-1098`);
+- a records-only response pointing to the review at f58222c, appended to the review history (`:1339-1343`);
+- the third review appended verbatim (`:1527` onward).
+
+The delta adds no protocol member, signature or placement, so no item escalates to a full review. The final-round checks:
+- **Each final-round condition is answered.** C1 is carried to the `feat:` PR (`:1076`, and every Outcome row).
+- **The Outcome gives each item a decision and a date.** P1 to P5 are each `accepted with conditions`, dated 2026-12-26 (`:1092-1096`). That matches the third review's table, and no item is raised above its review decision.
+- **The revisions add no new design.** This holds except for the last sentence of the P4 row (`:1095`). See questions 1 and 12.
+
+### 0. Neutrality
+
+Met. The changed hunks name products only inside P2's Neutrality evidence (`:446-447`). The Outcome rows say "the family that reads the instance of a neighbour and cannot write it" (`:1095`), with no product name.
+
+### 1. Recorded decisions
+
+P4, Outcome (`:1095`): "The refusal of another AS number for a section is lifted on a family where a page or a device check shows a number per instance." The rest of the document still states the refusal with no such exception:
+- the `set_bgp_config` docstring text: "``as_number`` in a section's record is the shared process's. A write with another number is refused per value" (`:583-584`);
+- the "Decisions reopened" row, which justifies this exception to the driver rules by "a section's write would renumber every instance" (`:948`);
+- Open point 2, whose accepted recommendation is "refuse" (`:999-1000`);
+- the device check "whether Arista accepts an AS number per VRF" (`:637`), which says nothing about what follows if Arista does.
+
+The lifting itself is reasonable. Where each instance holds its own number, the ground in `:948` no longer applies, and the accepted driver rules (write the named object) take over. But this is new, unreviewed text in the Outcome, and it contradicts the item text that the `feat:` PR copies into the docstring. Open point 4 is the precedent for doing this properly: its conditional lifting sits in the body (`:1005-1006`), where it was reviewed. See C2.
+
+### 7. One consumer, and why now
+
+Unchanged from be08aeb. The substitute accepted is the neutrality evidence across the reviewed lists. The corpus counts are unchanged because the delta moves no family. C1 still binds the companion implementations: the plugin driver shape and the acknowledgement rules (`:915-921`).
+
+### 8. Every write verifiable
+
+There is no new write member.
+- **P1 (`:195-197`).** The N1 fold-back adds a refusal: a V3 write or removal that could only be sent by removing an OSPFv3 part whose address family is unstated is refused per value, and nothing is sent. A refusal needs no paired read.
+- **P4 (`:1095`).** Lifting the AS-number refusal would make `set_bgp_config(…, vrf=…)` write a section's `as_number`. `get_bgp_config(vrf=…)` would show it, but only once P4 says what that field holds on such a family (question 12, C2).
+
+### 9. Precise types
+
+No type changes in the delta.
+
+### 10. Proportionality
+
+No typing or contract change in the delta, so every row is `yes`.
+
+### 11. Method grain
+
+No member added or changed. The P4 sentence, once moved into the item (C2), would turn a refusal into a write of the section's own number. On a family whose sections each hold their own number, that write touches no shared concern, so nothing needs splitting.
+
+### 12. Unambiguous members
+
+- **(a) Values, P4 `as_number` in a section's record.** Finding. The item text says this field "is the shared process's" (`:583`). The Outcome expects a family where each instance has its own number (`:1095`). On that family the field would hold the instance's number while the docstring says it holds the process's, and the driver would have to decide which. The fix is to state both meanings in P4: the shared process's number where the device has one number, the instance's own where a page or a device check shows one per instance, with a write of another number refused only in the first case. Alternatively, delete the sentence from the Outcome. See C2.
+- **(g) Partial reads, P2 Meraki MX (`:446-447`).** Improved. The driver's docstring now says that the listing names instances the read refuses, so a caller can see the difference.
+- **P1 `UNSTATED` write rule (`:195`).** No finding. A part with an unstated family no longer has to be guessed to be IPv6 unicast or not: any write that would remove it is refused.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | It binds the `feat:` PR, as the response says (`pr-head/docs/proposals/2026-12-25-routing-processes.md:1076`) and as every Outcome row repeats (`:1092-1096`). The text is at `:915-921` |
+
+### Conditions
+
+- C1 [was C1] (all): Before the `feat:` PR merges, every reference driver implements the following, or the refusal per value or per member that the item states:
+  - the signatures and the listings;
+  - P1's version and address-family rules, `OspfAddressFamily.UNSTATED` included, with the refusal at `:195-197`;
+  - single-selection reads (P3);
+  - the P5 members;
+  - the Meraki MX refusals of P4.
+
+  Each refusal is stated in the driver's docstring and listed in the PR. Each driver keeps the plugin driver shape and acknowledges every call:
+  - it checks the device's immediate response and raises on a rejection;
+  - it requires a published positive acknowledgement;
+  - it reads no state back after a write.
+
+  The instance lookup that raises `KeyError` happens before the write, never as a read-back.
+- C2 (P4): Make the Outcome and P4's text agree on a section's AS number. Do one of the following:
+  - **Delete** the last sentence of the P4 Outcome row (`:1095`). The refusal can be lifted later, in a delta, once the device check at `:637` is answered.
+  - **Move** it into P4 and state it there:
+    - in the `as_number` bullet (`:583-584`): the field is the shared process's number where the device holds one number, and the instance's own where a page or a device check shows one per instance; another number is refused only in the first case;
+    - in the device check at `:637`: what the answer lifts, as Open point 4 does (`:1005-1006`);
+    - in the "Decisions reopened" row (`:948`) and Open point 2 (`:999-1000`): that the exception applies only where the device holds one number.
+
+### Notes
+
+- N1 (records): The response added at `:1339-1343` points to the review at f58222c. It sits between two responses dated 2026-12-25 without saying which commit each reviewed, so the order of the history is hard to follow. A commit hash in each response heading, or a one-line index above the first response, would make it clear. Records only.
