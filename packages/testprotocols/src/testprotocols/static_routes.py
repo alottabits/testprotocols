@@ -41,10 +41,12 @@ class StaticRoutes(Protocol):
         ``tag``, ``enabled``, ``discard_notice``) in place where the entry of ``route``'s key
         ``(vrf, destination_cidr, gateway, interface)`` is held (``StaticRoute``, *Identity*;
         ``route.vrf`` ``None`` = the main table). Changing a next hop is a removal and an add. An
-        entry of another key, in this instance or another, is not touched. A family that cannot hold
-        a discard route beside a next hop for one destination (one route object, or one entry, per
-        destination) refuses the add of either per value (``NotSupportedError``) while the other is
-        held, naming it. Idempotent by key — repeating a call converges to the same state.
+        entry of another key, in this instance or another, is not touched. A family that cannot
+        hold a discard route beside a next hop for one destination (one route object, or one entry,
+        per destination) refuses the add of either per value (``NotSupportedError``) while the
+        other is held, naming it. A field a discard route of the family cannot hold (a *probe*, a
+        *tag*) is refused per value on such a route. Idempotent by key — repeating a call converges
+        to the same state.
 
         On a family that holds a field per route rather than per next hop (a name, a distance, a
         tag, the administrative state), the write is sent: it changes the field for the sibling

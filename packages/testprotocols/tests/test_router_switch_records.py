@@ -732,6 +732,13 @@ GAINED: list[tuple[str, str, str, str]] = [
         "(``NotSupportedError``) while the other is held, naming it.",
     ),
     (
+        "P8",
+        "static_routes",
+        "StaticRoutes.add_static_route",
+        "A field a discard route of the family cannot hold (a *probe*, a *tag*) is refused per"
+        " value on such a route.",
+    ),
+    (
         "P10",
         "operator_login",
         "OperatorLogin.set_accounting",

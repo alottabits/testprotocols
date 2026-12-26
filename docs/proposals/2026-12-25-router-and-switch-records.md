@@ -2136,6 +2136,8 @@ After an independent review of the implementation:
   destination (one route object, or one entry, per destination) refuses the add of either while the other is held.
   "The key" above decides it, but no docstring text carried it; the sentence goes by the result, since "one entry per
   destination" could be read as leaving out a route object with a list of next hops.
+- **P8, the fields of a discard route.** `add_static_route` now says that a field the family's discard route cannot hold is
+  refused per value; the item says so, but no docstring text carried it.
 - **P10, `OperatorLogin.set_accounting`.** Added: both members are refused where the pages do not show whether the family accounts
   the scope. The error table above decides it; without the sentence the read could give `[]`, "accounted to no server".
 - **Smaller additions.** P2: the driver's docstring states whether the native VLAN still passes. P9, `set_login_order`:
