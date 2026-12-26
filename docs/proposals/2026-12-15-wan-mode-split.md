@@ -1134,6 +1134,14 @@ The open points are accepted as recommended.
 
 - P1, P2, P3 and P6, clarified: the docstring of `set_wan_connection` gains one sentence, which states what the tables of P1 already say. "On a held connection, ``AS_HELD`` also keeps an untagged uplink, a connection over no interface and the absence of an IPv6 part, and sends nothing for them; for the service name of a connection that is not ``PPPOE`` it raises ``KeyError``." The errors of P6 stand: a request that would leave a tag over no interface is still refused per value.
 
+## Design delta (2026-12-27)
+
+- P6, the prplOS row of the evidence table: "`NOT_REPORTED` until checked" and "refused until checked" are answered by a page.
+  The WAN manager's own definition (`wan-manager_WAN_definition.odl`, commit `d69a599c`) gives each WAN entry a writable
+  `PhysicalReference`. The reference driver reads and writes `lower_interface` there; it still reads `NOT_REPORTED` and takes
+  `AS_HELD` only where the reference is empty. Whether a write moves a connection that is up stays a device check. The
+  docstrings do not change.
+
 ## Review response (testprotocols review team, 2026-12-25)
 
 | Item | Decision | Proportionate (Q10) | Reason |
