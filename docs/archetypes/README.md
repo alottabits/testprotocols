@@ -633,8 +633,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   the driver writes decides only which of two functions a rule of one device list
   belongs to, where its content does not show it. The driver's docstring names the
   one function that reports the unmarked rules, so every rule is visible in exactly
-  one place, or says that none does. A member's docstring that defines a mark keeps
-  it. The driver states per member, in a `lossy:` line, which settings of the
+  one place. Interim, for the `NatRules` outbound rules alone: until the proposal on
+  filter and NAT rules decides how the unmarked ones are reported, a driver may say
+  that no function reports them (`GAPS.md`, 2026-12-26). A member's docstring that
+  defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 
   *A whole-list write* replaces what its read reports. An entry the read raises
@@ -731,7 +733,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   order, the position counts as determined and the write is sent: where
   traffic passes only if each list lets it through, a block of either list
   goes ahead of an allow of the other, whatever the order of the calls, and
-  an order that cannot give this is refused per value. The order inside one
+  an order that cannot give this is refused per value. Two rules of different
+  lists that both block with different actions (`RuleAction.DENY` and
+  `RuleAction.REJECT`) have no fixed order: the write is sent, the traffic both
+  match is blocked either way, and whether the sender gets an answer is not
+  promised; the driver's docstring says so in a `lossy:` line. The order inside one
   requested list is never changed: where the order is the list's meaning and
   the device cannot hold it, the write is refused per value, save between
   entries that no traffic can match both of. An order of its own choice

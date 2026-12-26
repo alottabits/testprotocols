@@ -175,9 +175,10 @@ class ContentFiltering(Protocol):
         determined by the request is refused per value, naming the rule ("Matched by key";
         ``docs/proposals/README.md``, question 12, *One device list*). Where what the two lists mean
         fixes the order, the position counts as determined (``docs/archetypes/README.md``, "Matched
-        by key"). Where the family's rule names cannot carry the mark, the write refuses
-        (``NotSupportedError``, naming the rule); where the device holds two rules of one marked
-        name, it raises the error the read raises, and nothing is sent.
+        by key"). Where a firewall rule blocks the same traffic as a ``BLOCK`` pattern, whether the
+        sender gets an answer is not promised. Where the family's rule names cannot carry the mark,
+        the write refuses (``NotSupportedError``, naming the rule); where the device holds two rules
+        of one marked name, it raises the error the read raises, and nothing is sent.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found URL patterns where the family commits atomically, otherwise

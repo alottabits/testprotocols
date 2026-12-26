@@ -117,7 +117,8 @@ def test_p3_p4_rules() -> None:
         "the empty tuple means that the reported fields are the whole match.",
         "A rule that names a condition no held rule carries is refused per value",
         "A read-only operational list leaves out a row it cannot attribute and says so.",
-        "so every rule is visible in exactly one place, or says that none does.",
+        "so every rule is visible in exactly one place. Interim, for the `NatRules` outbound rules"
+        " alone:",
         "the empty list is sent and removes it.",
         "who created an object plays no part: an object the record describes is reported and"
         " managed whoever wrote it.",
@@ -421,7 +422,10 @@ def test_p4_the_other_reads() -> None:
     for name in ("UrlMatch", "WebAction"):
         assert "makes the read raise, naming the pattern" in _doc(_record(name)), name
     outbound = _doc(_member("nat_rules:NatRules:set_outbound_rules"))
-    assert "or says that none does" in outbound
+    assert (
+        "or, until the proposal on filter and NAT rules decides how those are reported, says that"
+        " none does"
+    ) in outbound
 
 
 # --- P5: no refusal over another function ---

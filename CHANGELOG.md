@@ -3419,9 +3419,11 @@ their tags and PR history.
   determined by the request, and every request where the family's rule names cannot carry the
   mark, is refused per value, naming the rule (where what the two lists mean fixes the order,
   the position counts as determined: a rule that blocks goes ahead of one of the other list that
-  allows, whatever the order of the calls; the order inside one requested list is never
-  changed). Migration: read and write URL rules through
-  `ContentFiltering`; give each firewall rule a position the request determines. Proposal
+  allows, whatever the order of the calls, and whether the sender gets an answer where one list
+  denies and the other rejects is not promised; the order inside one requested list is never
+  changed: `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", PR #141).
+  Migration: read and write URL rules through `ContentFiltering`; give each firewall rule a
+  position the request determines. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10; PR #122.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md`, "Driver-facing rules", gains
   three rules, "Undo", "Secrets" and "No side effects" (the section now names fifteen), and question

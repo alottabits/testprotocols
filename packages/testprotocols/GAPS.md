@@ -2273,8 +2273,9 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 **Signal:** `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, "Out of scope" ("To follow, in a proposal of its own"). Three concerns the reference drivers met while implementing `docs/proposals/2026-12-05-unambiguous-members.md` are named gaps, to be proposed together; question 12 of `docs/proposals/README.md` (*One device list*, *Visibility*) states what they must meet:
 - which members share one device list, and the position of an entry across them (a first-match list that holds the entries of several members, or a policy table that holds firewall rules and translation rules);
 - a read of the entries a list read leaves out, each with the reason it leaves it out;
-- whether a unit's configuration is its own or taken from a shared object, with the switch between
-the two. Until that proposal lands, a member the addendum adds or changes refuses where it cannot be
+- whether a unit's configuration is its own or taken from a shared object, with the switch between the two.
+
+Until that proposal lands, a member the addendum adds or changes refuses where it cannot be
 right (`NotSupportedError`, naming the object, the list or the setting, before any write): a write
 that would move an entry it reports across an entry it does not report ("Matched by key",
 `docs/archetypes/README.md`), and (raising the no-acknowledgement error, from 2026-12-25) a read
@@ -2532,10 +2533,19 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 
 ## 2026-12-26 — an order across two rule lists that share one device list [priority: medium]
 
-**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement), accepted by the maintainer on 2026-12-26. On 2 reviewed families the outbound firewall rules, the application rules and, on 1 of them, the URL patterns are rules of one device list in which the first match decides. The contract writes them through `L3Firewall.set_outbound_rules`, `L7Firewall.set_rules` and `ContentFiltering.set_url_patterns`. Each call states the order inside its own list and none states an order across them, so the driver puts a block of either list ahead of an allow of the other ("Matched by key", `docs/archetypes/README.md`), and no read shows the place of a rule of one list among those of another. A test that wants, say, an address rule that allows ahead of an application rule that blocks the same traffic cannot ask for it. Overlapping entries inside one list can be tested in any order: that order is never changed.
+**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P3 (placement), accepted by the maintainer on 2026-12-26. On 2 reviewed families the outbound firewall rules, the application rules and, on 1 of them, the URL patterns are rules of one device list in which the first match decides. The contract writes them through `L3Firewall.set_outbound_rules`, `L7Firewall.set_rules` and `ContentFiltering.set_url_patterns`. Each call states the order inside its own list and none states an order across them, so the driver puts a block of either list ahead of an allow of the other ("Matched by key", `docs/archetypes/README.md`), and no read shows the place of a rule of one list among those of another. A test that wants, say, an address rule that allows ahead of an application rule that blocks the same traffic cannot ask for it. The same holds for a rule of each list that blocks the same traffic, one with `DENY` and one with `REJECT`: the traffic is blocked, and no call says whether the sender gets an answer. Overlapping entries inside one list can be tested in any order: that order is never changed.
 **Trigger to act:** a test that needs a chosen order across two of these lists.
 **Out of scope right now because:** no such test exists yet, and only a change of the contract can give a caller this order.
 **Design notes (when picked up):**
 - State the order in the contract, never through the order of the calls: the result would then depend on earlier calls, and no read would show it.
 - The read must report the same order, so that what was written reads back.
 **Cross-references:** `l3_firewall.py`, `l7_firewall.py`, `content_filtering.py`; `docs/archetypes/README.md` ("Matched by key"); `docs/proposals/README.md` (question 12, *One device list*).
+
+---
+
+## 2026-12-26 — outbound NAT rules without the driver's mark that no function reports [priority: high]
+
+**Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P4 item 5. `NatRules.get_outbound_rules` reports the rules that carry the driver's mark. On some reviewed families no other function reports the rest, so the driver's docstring says that none does. This is the one exception to "every rule is visible in exactly one place" (`docs/archetypes/README.md`, "Read and write reach").
+**Trigger to act:** the proposal on filter and NAT rules (PR #139), which decides how these rules are reported and ends the exception. Due before 0.14.0.
+**Out of scope right now because:** reporting them changes the record and its key, which that proposal carries.
+**Cross-references:** `nat_rules.py` (`set_outbound_rules`, `get_outbound_rules`); `docs/archetypes/README.md` ("Read and write reach").

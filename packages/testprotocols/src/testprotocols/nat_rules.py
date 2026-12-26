@@ -220,10 +220,11 @@ class NatRules(Protocol):
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
         reach"). The driver's docstring names the function that reports the rules without the mark,
-        or says that none does. A marked rule is reported with the fields the record has, and a
-        match condition with none is named in its ``unreported_matches``. The empty list means this
-        member holds no rule, not that nothing is translated. A device whose outbound source
-        translation is a setting of each uplink refuses both members, this one and
+        or, until the proposal on filter and NAT rules decides how those are reported, says that
+        none does (``GAPS.md``, 2026-12-26). A marked rule is reported with the fields the record
+        has, and a match condition with none is named in its ``unreported_matches``. The empty list
+        means this member holds no rule, not that nothing is translated. A device whose outbound
+        source translation is a setting of each uplink refuses both members, this one and
         ``get_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
         ``set_uplink_translation`` instead.
 
@@ -245,10 +246,11 @@ class NatRules(Protocol):
         changed, whoever created it, and a rule with the mark is this member's, whoever created it:
         the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
         reach"). The driver's docstring names the function that reports the rules without the mark,
-        or says that none does. A marked rule is reported with the fields the record has, and a
-        match condition with none is named in its ``unreported_matches``. The empty list means this
-        member holds no rule, not that nothing is translated. A device whose outbound source
-        translation is a setting of each uplink refuses both members, this one and
+        or, until the proposal on filter and NAT rules decides how those are reported, says that
+        none does (``GAPS.md``, 2026-12-26). A marked rule is reported with the fields the record
+        has, and a match condition with none is named in its ``unreported_matches``. The empty list
+        means this member holds no rule, not that nothing is translated. A device whose outbound
+        source translation is a setting of each uplink refuses both members, this one and
         ``set_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
         ``set_uplink_translation`` instead.
 

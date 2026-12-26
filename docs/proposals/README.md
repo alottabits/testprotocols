@@ -420,7 +420,8 @@ The review answers these questions, in this order, for every item:
     A read that looks complete and is not is a condition.
     **One device list.** Where several members read or write one device list
     or object, the contract says so, and the position of each member's entries
-    across the members is readable. A member's entry is never placed relative
+    across the members is readable, or fixed by a rule the contract states
+    ("Matched by key"). A member's entry is never placed relative
     to another member's entries on a guess. Two functions that write one
     device setting are a design issue: a proposal gives the setting one
     function. Until it does, each write is sent, both reads report the new

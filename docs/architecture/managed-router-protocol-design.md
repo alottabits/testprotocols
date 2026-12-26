@@ -6661,8 +6661,9 @@ the proposal's device checks stay open, each with the behaviour it states until 
   0.14.0 (`GAPS.md`, 2026-12-25). P6, `AccessLists`: `set_acl` with an empty
   list unbinds whatever list the binding holds, and a list without the
   driver's mark stays on the device; where another binding shares the list,
-  the driver writes a list of the binding's own, or, where the family
-  cannot, the shared one, save for a list a management binding also uses; a
+  the driver writes a list of the binding's own, also beside a management
+  binding, whose list stays as held; where the family cannot, it writes the
+  shared one, which is refused where a management binding uses that list; a
   rule tied to a time range is read with the time range named in
   `unreported_matches`; `set_bound_list(…, None)` also unbinds a slot that
   holds several lists. An open binding reads as its rules followed by an

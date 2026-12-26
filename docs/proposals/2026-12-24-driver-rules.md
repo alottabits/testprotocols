@@ -199,6 +199,8 @@ with its reason.
   `set_ospf_config` on 3, `remove_interface` on 2, `remove_group` on 1. UniFi Pro 48 and Pro Max, Instant On
   1960, Meraki MS225, RDK-B and FRITZ!OS are unaffected: each removal they have is refused whole, already
   sent, or refused on a ground the rule keeps.
+  *Corrected 2026-12-25:* CX 6300 does document both forms (AOS-CX REST API, DELETE
+  `/system/interfaces/{name}` and DELETE of a VRRP group under it), so its driver removes both.
 
 ### P3 — list writes: a whole-list write, and two held entries of one key
 
@@ -868,13 +870,13 @@ None.
 New since acceptance, and accepted by the maintainer on 2026-12-26:
 
 - P3, "Matched by key": what a cut-off write of the same function leaves, in exactly that form, is completed by the next write in favour of the entry asked for, instead of refused or raised over. It covers two held entries of one key, and one held object the record cannot state; the same form made by another hand is treated alike. "Which error" points to it.
-- P3, "Matched by key" (placement): against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused. The maintainer accepted it with three statements added there: the order inside one requested list is never changed; between two lists a block goes first, whatever the order of the calls; an order of the caller's choice across two lists cannot be asked for, which `GAPS.md` (2026-12-26) records.
+- P3, "Matched by key" (placement): against the entries of another list of the contract in the same device list, a position that the meaning of the two lists fixes counts as determined, and the write is sent instead of refused. The maintainer accepted it with three statements added there: the order inside one requested list is never changed; between two lists a block goes first, whatever the order of the calls; an order of the caller's choice across two lists cannot be asked for, which `GAPS.md` (2026-12-26) records. Two rules of different lists that both block, one with `DENY` and one with `REJECT`, have no fixed order: the write is sent, the traffic is blocked either way, and whether the sender gets an answer is not promised (condition C1 of the review of PR #141).
 
 Clarified while the drivers were built; where a line differs from the text above, the line holds:
 
 - P2, `InterfaceDhcp.set_interface_dhcp`: a family that cannot end one interface's service without ending another's cannot remove the object, and refuses `DISABLED`, naming those interfaces ("Undo": a removal takes no more than its key covers).
 - P2, `remove_static_route`: the name form too is sent over an entry the read raises over.
-- P2, evidence: one switch family counted as documenting no removal form for an interface and for a redundancy group does document one, and removes both.
+- P2, evidence: one switch family counted as documenting no removal form for an interface and for a redundancy group does document one, and removes both (P2, *Neutrality evidence*, which names it).
 - P4, `list_static_routes`: a second tag, and a tag with a type qualifier, also make the read raise (several values where the field holds one).
 - P4, item 5, `NatRules` outbound rules: the driver's docstring names the function that reports the rules without the mark, or says that none does, until the proposal on filter and NAT rules decides how they are reported.
 - P5: an interface with no administrative setting of its own refuses `enabled=False` per value; earlier text refused any value that differed.
@@ -888,4 +890,4 @@ Clarified while the drivers were built; where a line differs from the text above
 Carried by the same PR, and not from this proposal:
 
 - The maintainer's rule consolidation of 2026-12-24 added sentences to "Own state" (a write of a state with nothing held, an object stored as several items, the default of a missing statement), "Kinds of state" (the operator switch) and "Acknowledged calls" (a read before the first write).
-- Manifest row M117 of the managed-router design is reworded ("below the core threshold on the router set"), after a note of an earlier review.
+- Manifest row M117 of the managed-router design is reworded ("below the core threshold on the router set"), after a note of the review of PR #132 (code review, N3).

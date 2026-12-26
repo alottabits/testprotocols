@@ -47,11 +47,12 @@ class L7Firewall(Protocol):
         *One device list*). Where what the two lists mean fixes the order, the position counts as
         determined (``docs/archetypes/README.md``, "Matched by key"). A rule that blocks then goes
         ahead of one of the other list that allows, whichever list is written first; the order
-        inside *rules* is never changed. Where the family's rule names
-        cannot carry the mark (a name the device does not keep), the member refuses
-        (``NotSupportedError``, naming the rule). Where the device holds two rules of one marked
-        name, it raises the no-acknowledgement error, naming them (``docs/archetypes/README.md``,
-        "Which error").
+        inside *rules* is never changed. Where a rule of each list blocks the same traffic, one
+        with ``DENY`` and one with ``REJECT``, the traffic is blocked and whether the sender gets
+        an answer is not promised. Where the family's rule names cannot carry the mark (a name the
+        device does not keep), the member refuses (``NotSupportedError``, naming the rule). Where
+        the device holds two rules of one marked name, it raises the no-acknowledgement error,
+        naming them (``docs/archetypes/README.md``, "Which error").
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found L7 policy where the family commits atomically, otherwise the steps
