@@ -110,8 +110,9 @@ def test_p1_the_place_among_the_rules_between_two_interfaces() -> None:
         " the binding's traffic through, and its allow rules stand behind each such rule that"
         " blocks it.",
         "The binding's own rules and the closing element also stand ahead of a zone's default",
-        "This placement binds the rules the write adds or moves. A rule kept at its place stays"
-        " there, and a list equal to what ``get_acl`` gives sends nothing.",
+        "A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places."
+        " Any other list is placed as a whole: every rule of the binding in the request, one it"
+        " already held included, follows this placement.",
         "provided that every rule of the request from there on has ``RuleAction.DENY``: the same"
         " traffic is dropped.",
         # Behind the exception for the closing element, so that the two do not contradict.

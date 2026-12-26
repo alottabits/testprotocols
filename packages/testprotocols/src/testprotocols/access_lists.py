@@ -119,9 +119,9 @@ class AccessLists(Protocol):
         element stand ahead of each such rule that lets the binding's traffic through, and its allow
         rules stand behind each such rule that blocks it. The binding's own rules and the closing
         element also stand ahead of a zone's default, which decides only what no other rule does and
-        does not count as a rule that blocks. This placement binds the rules the write adds or
-        moves. A rule kept at its place stays there, and a list equal to what ``get_acl`` gives
-        sends nothing.
+        does not count as a rule that blocks. A list equal to what ``get_acl`` gives sends nothing,
+        and its rules keep their places. Any other list is placed as a whole: every rule of the
+        binding in the request, one it already held included, follows this placement.
 
         Where a rule that lets the binding's traffic through, or a zone's default, stands ahead of a
         ``beyond_binding`` rule, it would decide before the rules the request places behind that
