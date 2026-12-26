@@ -1771,15 +1771,20 @@ class StaticRoute:
     value. A family that numbers its instances reports instance 0 as ``None``.
 
     ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
-    hop follows; ``None`` binds none.
-    The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
-    ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
-    is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
-    no verdict (``None``), whether the route is installed is the family's; each driver records it
-    in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
-    route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per
-    value.
+    hop follows; ``None`` binds none. The route is withdrawn while that probe's verdict is
+    ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed while it is
+    ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write the probe
+    must exist: the field does not create it. The device may delete the probe later
+    (``ProbeSchedule.age_out_s``), and so may a caller (``ReachabilityProbe.remove_probe``). The
+    read then reports the name where the route's configuration still holds it. Where the device
+    still holds the binding and the name can no longer be read, the read raises the
+    no-acknowledgement error, naming the route; it never reports ``None`` for a binding the device
+    holds. Whether the route is then installed is the family's, recorded in the same ``lossy:``
+    line. While the verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the
+    family publishes no verdict (``None``), whether the route is installed is the family's; each
+    driver records it in a ``lossy:`` line with its source, and a test waits for a verdict before it
+    asserts on the route. A family that cannot bind a route to a named probe refuses a non-``None``
+    ``probe`` per value.
 
     ``tag`` is the numeric route tag configured for this next hop, the value routing policy and
     redistribution match on, ``1`` to ``4294967295``. ``None`` means the entry carries none: none is

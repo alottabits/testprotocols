@@ -887,7 +887,7 @@ def test_p12_reachability_probe() -> None:
     import testprotocols
     from testprotocols.models import ProbeConfig as exported_config
     from testprotocols.models import ProbeState as exported_state
-    from testprotocols.models.router import ProbeConfig, ProbeState
+    from testprotocols.models.router import ProbeConfig, ProbeSchedule, ProbeState
     from testprotocols.reachability_probe import ReachabilityProbe as P
 
     assert exported_config is ProbeConfig and exported_state is ProbeState
@@ -896,10 +896,11 @@ def test_p12_reachability_probe() -> None:
         ("name", "str", M),
         ("target", "str", M),
         ("source", "str | None", None),
-        ("interval_s", "int", 60),
+        ("interval_s", "int | None", 60),
         ("timeout_ms", "int | None", None),
         ("vrf", "str | None", None),
         ("enabled", "bool", True),
+        ("schedule", "ProbeSchedule", ProbeSchedule()),
     ]
     assert _frozen(ProbeState) and _fields(ProbeState) == [
         ("verdict", "ProbeVerdict | None", M),
@@ -974,7 +975,8 @@ def test_probe_verdict_says_what_it_means() -> None:
     assert _fields(ProbeState)[0] == ("verdict", "ProbeVerdict | None", M)
     assert (
         "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
-        " produced its first one or does not run (``ProbeConfig.enabled``)"
+        " produced its first one or does not run (``ProbeConfig.enabled``,"
+        " ``ProbeConfig.schedule``)"
     ) in _doc(ProbeVerdict)
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         for phrase in (
@@ -1036,8 +1038,8 @@ def test_probe_figures_span_and_no_result_never_unreachable() -> None:
     verdict_rule = (
         "``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the"
         " device reports no current result for the probe, whether it has not produced its first"
-        " one or does not run (``ProbeConfig.enabled``). A family whose own verdict word"
-        " covers both reports ``UNREACHABLE`` only where a second documented value of the same"
+        " one or does not run (``ProbeConfig.enabled``, ``ProbeConfig.schedule``). A family whose"
+        " own verdict word covers both reports ``UNREACHABLE`` only where a second documented value of the same"
         " read shows a result exists, ``NO_RESULT`` where that value shows none, and"
         " ``NOT_REACHED`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
         " probe that may not have run, and never ``None`` (it does publish a verdict). A test"

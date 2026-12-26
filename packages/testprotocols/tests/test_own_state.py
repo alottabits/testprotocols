@@ -846,9 +846,10 @@ def test_p9_fields() -> None:
         "timeout_ms",
         "vrf",
         "enabled",
+        "schedule",
     ]
-    assert probe[-1][1] == "bool"
-    assert probe[-1][2] is True
+    assert probe[-2][1] == "bool"
+    assert probe[-2][2] is True
     assert _frozen(ProbeConfig)
     export = _fields(FlowExportConfig)
     assert [name for name, _, _ in export] == [
@@ -901,30 +902,19 @@ def test_p9_sentences() -> None:
     )
     assert (
         "In scope: an ICMP-echo probe the device configures and holds until it is removed,"
-        " scheduled to run or not" in module
+        " with its schedule" in module
     )
     assert "keeps running" not in module
     set_probe = _doc(ReachabilityProbe.set_probe)
     assert (
         "The member creates or replaces the probe ``probe.name`` and schedules it to run, or"
-        " holds it not scheduled, as ``probe.enabled`` says, until it is removed. It sets no"
-        " start time or trigger, lifetime, single run or age-out. A family that cannot hold"
-        " a probe not scheduled refuses ``enabled=False`` per value. A write to a held probe"
-        ' whose schedule holds a start time or a trigger other than "now" raises the'
-        " no-acknowledgement error the read raises over it, naming the probe, and nothing is"
-        " sent. The write is not refused while a static route follows the probe." in set_probe
+        " holds it not scheduled, as ``probe.enabled`` says, until it is removed. It writes"
+        " the whole of ``probe.schedule``" in set_probe
     )
     assert "leaves it running" not in set_probe
-    # Round 3 (C1): a probe whose start is not "now" is one the boolean cannot state; the read
-    # raises naming it, by configuration, whatever the time or the trigger.
-    assert (
-        "A probe held not scheduled to run is listed, with ``enabled=False``. A probe whose"
-        ' schedule holds a start time or a trigger other than "now" cannot be stated by'
-        " ``enabled``: the read raises naming it (``get_probe`` likewise), whether or not the"
-        " time has passed or the trigger has fired. A delay after the probe or the device starts"
-        " is not a start time: such a probe is listed, and the delay is not reported. A delay"
-        ' the schedule holds as its start, in place of "now", is one: the read raises.'
-        in _doc(ReachabilityProbe.list_probes)
+    # The stopgap of round 3 (C1) ended with ``ProbeConfig.schedule`` (test_probe_schedule.py).
+    assert "A probe held not scheduled is listed, with ``enabled=False``." in _doc(
+        ReachabilityProbe.list_probes
     )
     for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
         assert "pending" not in text.lower()
@@ -933,16 +923,8 @@ def test_p9_sentences() -> None:
     assert "keeps running" not in config
     assert (
         "*enabled* is the caller's choice, read from the configuration: ``True`` means the"
-        " device holds the probe scheduled to run, starting now; ``False`` means it holds the"
-        " probe not scheduled to run (no schedule, or its own switch off). A probe whose"
-        ' schedule holds a start time or a trigger other than "now" cannot be stated by it:'
-        " ``get_probe`` and ``list_probes`` raise naming it, and ``set_probe`` of that name"
-        " raises the same error. A lifetime, a single run and an age-out are settings of"
-        " their own, which this record does not report and ``ReachabilityProbe.set_probe``"
-        " never sets; so is a delay after the probe or the device starts, which is not a"
-        ' start time (a delay the schedule holds as its start, in place of "now", is one).'
-        " Whether the device is running the probe now, and what it found, are read through"
-        " ``ReachabilityProbe.get_probe_state``. It is not part of the key." in config
+        " device holds the probe scheduled, also while it waits for its start time or its"
+        " trigger" in config
     )
     assert "no end of its own" not in config
     texts = (
@@ -957,7 +939,8 @@ def test_p9_sentences() -> None:
     verdict, state, get_state, route = texts
     no_result = (
         "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
-        " produced its first one or does not run (``ProbeConfig.enabled``)"
+        " produced its first one or does not run (``ProbeConfig.enabled``,"
+        " ``ProbeConfig.schedule``)"
     )
     assert no_result in verdict
     assert "``ProbeVerdict.NO_RESULT`` while the device reports no result" in state

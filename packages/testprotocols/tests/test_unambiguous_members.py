@@ -1243,7 +1243,8 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
     verdict = _doc(ProbeVerdict)
     assert (
         "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
-        " produced its first one or does not run (``ProbeConfig.enabled``)"
+        " produced its first one or does not run (``ProbeConfig.enabled``,"
+        " ``ProbeConfig.schedule``)"
     ) in verdict
     assert '"no result"; the driver cannot tell which' in verdict
     assert (

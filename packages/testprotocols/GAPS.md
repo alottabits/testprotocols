@@ -1206,7 +1206,7 @@ record (2026-10-24)", findings).
   proposal. Landed as the capability `ReachabilityProbe` (`set_probe` / `get_probe` /
   `list_probes` / `remove_probe` / `get_probe_state`) over `ProbeConfig` (`name`, the key;
   `target`, ICMP echo only; `source`, an address the device holds; `interval_s`; `timeout_ms`;
-  `vrf`) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
+  `vrf`; `enabled`; `schedule`, a `ProbeSchedule`, since 2026-12-26) and `ProbeState` (`verdict`, the plane's own verdict as a `ProbeVerdict`:
   `REACHABLE`, `UNREACHABLE`, or `NO_RESULT` while the device reports no result where the family's read
   shows that, `None` where the family
   publishes no verdict of its own (maintainer decision 2026-12-05), never `UNREACHABLE` for a
@@ -2499,18 +2499,6 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 
 ---
 
-## 2026-12-22 — `ReachabilityProbe`: a probe whose start is not "now" raises (a stopgap) [priority: medium]
-
-**Signal:** the own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P9, round 3; "Out of scope", "A probe's schedule settings"). `ProbeConfig.enabled` reads whether the device holds a probe scheduled to run, starting now. A probe whose schedule holds a start time or a trigger other than "now" is one the field cannot state: `get_probe` and `list_probes` raise naming it ("Ambiguous object", `docs/archetypes/README.md`), and `set_probe` of that name raises the same no-acknowledgement error, naming it (refused per value until 2026-12-25); `remove_probe` is sent. The reading is by configuration, before and after the time passes or the trigger fires. 4 of the 8 router families hold such a form. The lifetime, single run and age-out beside the switch are not reported, and `set_probe` never sets them; nor is a delay counted from the moment the probe or the device starts, which is no start time (the proposal's Design delta of 2026-12-25, (c)): a write keeps it as held.
-**Trigger to act:** the schedule settings proposal, due before 0.14.0. If it misses that release, the raise ships as released behaviour, and this entry tracks the follow-up; it is then due when a test holds a probe with a start time or a trigger, or at the next release.
-**Out of scope right now because:** the settings are a proposal of their own (P9 "Out of this item"; the proposal's "Out of scope"). The raise is the stopgap that reports nothing false until they are fields: it hides no probe the record could state and invents no reading that depends on the time or an event.
-**Design notes (when picked up):**
-- The start time or trigger, the delay after a start, the lifetime, the single run and the age-out become settings of the record, each read and written per the rules of "Own state" and "Read and write reach"; a probe held with a deferred start is then reported and the raise goes.
-- `enabled` keeps its meaning, the caller's choice read from the configuration; whether the probe is running now stays `get_probe_state`.
-**Cross-references:** `models/router.py` (`ProbeConfig`), `reachability_probe.py` (`set_probe`, `get_probe`, `list_probes`); `docs/proposals/2026-12-18-own-state-per-object.md` (P9, *A pending start*, "Out of scope"); the 2026-12-20 own-state entry (this file).
-
----
-
 ## 2026-12-25 — settings two functions reach: one function per setting [priority: high]
 
 **Signal:** `docs/proposals/2026-12-24-driver-rules.md`, P5. Two members of the contract write one device setting, on the families that hold it once. Neither is refused over the other: both are sent, both reads agree afterwards, and the driver's docstring states the shared place. One writer per setting is the better design (`docs/proposals/README.md`, question 11, *Orthogonal*), and a refusal in a driver does not give a setting one writer. The settings, each with the functions that reach it:
@@ -2589,3 +2577,16 @@ The three inbound lists of `NatRules` share one list on the same family. There a
 **Trigger to act:** a test that needs steering and application shaping, or an exclusion, together on such a family; for the inbound lists, the result of the device check.
 **Out of scope right now because:** only an order stated in the contract can give a caller these states, and no test needs one yet.
 **Cross-references:** `sdwan_policy_manager.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `nat_rules.py`; the entry "an order across two rule lists that share one device list" of 2026-12-26.
+
+---
+
+## 2026-12-26 — `ReachabilityProbe`: the start and end forms a schedule cannot state [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-probe-schedule.md`, P1 ("Forms that still raise") and "Out of scope". `ProbeConfig.schedule` states a start now, at a time or on a trigger, a lifetime, a daily repeat and an age-out; `interval_s` `None` states one run. This ended the stopgap of 2026-12-22, by which every start other than "now" raised. The forms that still make `get_probe` and `list_probes` raise the no-acknowledgement error, naming the probe, and `set_probe` of that name raise it too, counted over the 8 reviewed router families:
+- a start after a delay, on 2: what the device then holds, the delay or the resolved time, is not established, so a round trip is not proven;
+- a start at a random moment, on 1, and an end given as a time or as a delay, on 1: below the two-family bar for a field.
+`remove_probe` can still take such a probe away. A delay counted from the moment the probe or the device starts (1 family) is no start time: it is not reported, and a write keeps it as held.
+**Trigger to act:** a page or a device that shows what is held for a delayed start, or a test that needs one of the forms.
+**Out of scope right now because:** a field that cannot be shown to read back would promise a round trip no document supports, and no test needs the one-family forms.
+**Design notes (when picked up):** a further `ProbeStart` value and a defaulted field on `ProbeSchedule` add a form without changing a write that exists.
+**Cross-references:** `models/router.py` (`ProbeSchedule`, `ProbeStart`, `ProbeConfig`), `reachability_probe.py` (`set_probe`, `list_probes`); `docs/proposals/2026-12-18-own-state-per-object.md` (P9); the 2026-12-20 own-state entry (this file).

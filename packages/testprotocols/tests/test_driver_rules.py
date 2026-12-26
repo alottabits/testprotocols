@@ -606,7 +606,7 @@ def test_p7_members() -> None:
         " same no-acknowledgement error" in exclusions
     )
     probe = _doc(_member("reachability_probe:ReachabilityProbe:set_probe"))
-    assert "raises the no-acknowledgement error the read raises over it" in probe
+    assert "whose schedule the record cannot state (``list_probes``) raises the" in probe
 
 
 @pytest.mark.parametrize(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import time
 from enum import StrEnum
 
 from testprotocols.models.networking import Secret
@@ -156,42 +157,99 @@ class ClassCounters:
     queue_matched_bytes: int | None = None
 
 
+class ProbeStart(StrEnum):
+    """How a held probe starts, as ``ProbeSchedule.start`` names it.
+
+    ``NOW``: when the schedule is written. ``AT_TIME``: at ``ProbeSchedule.start_time``.
+    ``ON_TRIGGER``: the probe is held ready, and an event or a command outside this record starts
+    it; what that is, no member here reads or writes. The value is the setting the device holds: it
+    stays the same after the time has passed or the trigger has fired.
+    """
+
+    NOW = "now"  # starts when the schedule is written
+    AT_TIME = "at_time"  # starts at start_time
+    ON_TRIGGER = "on_trigger"  # held ready; something outside this record starts it
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProbeStartDate:
+    """The date of a probe's start.
+
+    *year* ``None`` means that the date names no year. On a write, a month outside 1 to 12, a day
+    the month does not have and a year below 1 are caller errors (``ValueError``); 29 February
+    without a year is a date. A family that needs a year, or holds none, refuses the other form per
+    value.
+    """
+
+    month: int
+    day: int
+    year: int | None = None  # None = the date names no year
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProbeSchedule:
+    """When a probe runs, as ``ProbeConfig.schedule`` holds it.
+
+    *start* says how it starts. *start_time* is a time of day on the device's own clock, set exactly
+    with ``ProbeStart.AT_TIME``. *start_date* belongs to ``AT_TIME`` too; ``None`` means that no
+    date is named, and a device that fills one in reads back with it. *lifetime_s* is how long the
+    probe runs from its start; ``None`` means that no end is set. *daily* ``True`` means that it
+    starts again every day: at *start_time* with ``AT_TIME``, and with another start at a time of
+    day that is the device's own. *age_out_s* is how long the device keeps the probe while it does
+    not run before deleting it; ``None`` means that it never does. After that deletion the probe is
+    an unknown name, also where a static route follows it; ``StaticRoute.probe`` says what the route
+    then reads.
+
+    On a write these are caller errors (``ValueError``, before any request): ``AT_TIME`` without
+    *start_time*; *start_time* or *start_date* with another start; a *start_time* with a time zone
+    or a fraction of a second; a *lifetime_s* or *age_out_s* below 1.
+    """
+
+    start: ProbeStart = ProbeStart.NOW
+    start_time: time | None = None  # set exactly with AT_TIME
+    start_date: ProbeStartDate | None = None  # AT_TIME only; None = no date is named
+    lifetime_s: int | None = None  # None = no end is set
+    daily: bool = False  # True = starts again every day
+    age_out_s: int | None = None  # None = the device never deletes the probe by itself
+
+
 @dataclass(frozen=True)
 class ProbeConfig:
     """A probe the device holds, as ``ReachabilityProbe`` writes and reads it.
 
     *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
     source address the device holds, in address form only. *interval_s* is the time between probe
-    runs. *timeout_ms* is how long a run waits for a reply, ``None`` the family's default. On a
-    write these are caller errors (``ValueError``, before any request): a *name* that is empty,
-    blank or contains a line break; a *target* or *source* that is not an address; a *source* of
-    another address family than the *target*; a *source* of ``0.0.0.0`` or ``::``; a *vrf* given as
-    the empty string; an *interval_s* below 1; a negative *timeout_ms*. A well-formed value a family
-    cannot hold is refused per value (``NotSupportedError``) after these checks; a *timeout_ms* of 0
-    is a value, refused per value where the family cannot set it. *vrf* is the routing instance the
-    probe runs in, in the vocabulary of ``RouteEntry.vrf``; ``None`` means no instance is named —
-    the device's main table. The main table has no name in this contract: a driver refuses the
-    family's own name or number for it per value (``NotSupportedError``) before any write, the
-    message pointing to ``None``; a read reports the main table as ``None``, never by a name.
-    *enabled* is the caller's choice, read from the configuration: ``True`` means the device holds
-    the probe scheduled to run, starting now; ``False`` means it holds the probe not scheduled to
-    run (no schedule, or its own switch off). A probe whose schedule holds a start time or a trigger
-    other than "now" cannot be stated by it: ``get_probe`` and ``list_probes`` raise naming it, and
-    ``set_probe`` of that name raises the same error. A lifetime, a single run and an age-out are
-    settings of their own, which this record does not report and ``ReachabilityProbe.set_probe``
-    never sets; so is a delay after the probe or the device starts, which is not a start time (a
-    delay the schedule holds as its start, in place of "now", is one). Whether the device is running
-    the probe now, and what it found, are read through ``ReachabilityProbe.get_probe_state``. It is
-    not part of the key.
+    runs; ``None`` means that the probe runs once each time it is started. *timeout_ms* is how long
+    a run waits for a reply, ``None`` the family's default. On a write these are caller errors
+    (``ValueError``, before any request): a *name* that is empty, blank or contains a line break; a
+    *target* or *source* that is not an address; a *source* of another address family than the
+    *target*; a *source* of ``0.0.0.0`` or ``::``; a *vrf* given as the empty string; an
+    *interval_s* below 1; a negative *timeout_ms*. A well-formed value a family cannot hold is
+    refused per value (``NotSupportedError``) after these checks; a *timeout_ms* of 0 is a value,
+    refused per value where the family cannot set it. *vrf* is the routing instance the probe runs
+    in, in the vocabulary of ``RouteEntry.vrf``; ``None`` means no instance is named — the device's
+    main table. The main table has no name in this contract: a driver refuses the family's own name
+    or number for it per value (``NotSupportedError``) before any write, the message pointing to
+    ``None``; a read reports the main table as ``None``, never by a name. *enabled* is the caller's
+    choice, read from the configuration: ``True`` means the device holds the probe scheduled, also
+    while it waits for its start time or its trigger and after its lifetime has passed; ``False``
+    means it holds the probe not scheduled (no schedule, or its own switch off). *schedule* is the
+    schedule the device holds for the probe. A probe not scheduled reads each setting the device
+    still holds, and the default for every other. A delay after the probe or the device starts is
+    not a start time: it is not reported, and a write keeps it as held. A delay the schedule holds
+    as its start, in place of "now", is a start this record cannot state
+    (``ReachabilityProbe.list_probes``). Whether the device is running the probe now, and what it
+    found, are read through ``ReachabilityProbe.get_probe_state``. Neither field is part of the key.
     """
 
     name: str  # the key
     target: str  # an IP address; ICMP echo only
     source: str | None = None  # a source address the device holds
-    interval_s: int = 60
+    interval_s: int | None = 60  # None = one run each time it is started
     timeout_ms: int | None = None
     vrf: str | None = None  # the routing instance; None = the main table
-    enabled: bool = field(default=True, kw_only=True)  # True = held scheduled to run
+    enabled: bool = field(default=True, kw_only=True)  # True = held scheduled
+    schedule: ProbeSchedule = field(default=ProbeSchedule(), kw_only=True)
 
 
 class ProbeVerdict(StrEnum):
@@ -199,17 +257,18 @@ class ProbeVerdict(StrEnum):
 
     ``REACHABLE``: the probe's target answers. ``UNREACHABLE``: it does not. ``NOT_REACHED``: the
     family reports the target as not reached and its word covers both "the probe ran and found it
-    unreachable" and "no result"; the driver cannot tell which.
-    ``NO_RESULT``: the device reports no current result for the probe, whether it has not
-    produced its first one or does not run (``ProbeConfig.enabled``).
+    unreachable" and "no result"; the driver cannot tell which. ``NO_RESULT``: the device reports no
+    current result for the probe, whether it has not produced its first one or does not run
+    (``ProbeConfig.enabled``, ``ProbeConfig.schedule``).
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
-    device reports no current result for the probe, whether it has not produced its first one or
-    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
-    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
-    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
-    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the device
+    reports no current result for the probe, whether it has not produced its first one or does not
+    run (``ProbeConfig.enabled``, ``ProbeConfig.schedule``). A family whose own verdict word covers
+    both reports ``UNREACHABLE`` only where a second documented value of the same read shows a
+    result exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot
+    tell the two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None``
+    (it does publish a verdict). A test that needs "the probe ran and failed" requires
+    ``UNREACHABLE``.
 
     ``UNKNOWN``: a word the driver does not recognise, and nothing else
     (``docs/archetypes/README.md``, "Unrecognised word").
@@ -248,13 +307,14 @@ class ProbeState:
     field). A family that prints figures but no verdict returns them with ``verdict=None``, so a
     test that needs a verdict fails at once instead of waiting.
 
-    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
-    device reports no current result for the probe, whether it has not produced its first one or
-    does not run (``ProbeConfig.enabled``). A family whose own verdict word covers both
-    reports ``UNREACHABLE`` only where a second documented value of the same read shows a result
-    exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot tell the
-    two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None`` (it does
-    publish a verdict). A test that needs "the probe ran and failed" requires ``UNREACHABLE``.
+    ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the device
+    reports no current result for the probe, whether it has not produced its first one or does not
+    run (``ProbeConfig.enabled``, ``ProbeConfig.schedule``). A family whose own verdict word covers
+    both reports ``UNREACHABLE`` only where a second documented value of the same read shows a
+    result exists, ``NO_RESULT`` where that value shows none, and ``NOT_REACHED`` where it cannot
+    tell the two apart; never ``UNREACHABLE`` for a probe that may not have run, and never ``None``
+    (it does publish a verdict). A test that needs "the probe ran and failed" requires
+    ``UNREACHABLE``.
 
     *rtt_ms* and *loss_percent* are the figures the family prints for the probe; each is
     ``None`` where the family publishes none.

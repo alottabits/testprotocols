@@ -1815,21 +1815,21 @@ their tags and PR history.
   option (the read raises). For `set_interface_dhcp` the second exception also covers the
   pool's own fields: over a held range bound, mask, gateway or DNS server list the read raises
   over, a write in server mode is sent and sets the value asked for (migration: send it, do not
-  raise). No signature changes. Migration, per capability: raise the
-  no-acknowledgement error where `NotSupportedError` or `KeyError` was raised:
+  raise). No signature changes. Migration, per capability: raise the no-acknowledgement error
+  where `NotSupportedError` or `KeyError` was raised:
   `testprotocols.static_routes:StaticRoutes.add_static_route` and `remove_static_route`,
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` over an exclusion whose
   exit cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a
-  probe with a start time or a trigger,
-  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the
-  read raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on
-  two parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name
-  over a slot that holds several lists or a line the read cannot state,
-  `ContentFiltering.read_url_rules`, `get_url_rules` and `set_url_rules` where one text is
-  held with two matches, `ContentFiltering.get_url_patterns` and `set_url_patterns` where a
-  list the member does not own is evaluated before or among its patterns, the URL and firewall
-  rule members where two rules hold one marked name,
+  probe whose schedule `ProbeSchedule` cannot state,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the read
+  raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on two
+  parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name over a
+  slot that holds several lists or a line the read cannot state,
+  `ContentFiltering.read_url_rules`, `get_url_rules` and `set_url_rules` where one text is held
+  with two matches, `ContentFiltering.get_url_patterns` and `set_url_patterns` where a list the
+  member does not own is evaluated before or among its patterns, the URL and firewall rule
+  members where two rules hold one marked name,
   `testprotocols.firewall_zones:FirewallZones.set_zone_firewall_enabled(True)` where several
   held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7;
   PR #141.
@@ -2286,49 +2286,62 @@ their tags and PR history.
   (one per session). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
-- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the device
-  holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe and
-  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and sets
-  no start time or trigger, lifetime, single run or age-out (a family that cannot hold a probe not
-  scheduled refuses `enabled=False` per value; a write to a held probe whose schedule holds a start
-  time or a trigger other than "now" raises the no-acknowledgement error the read raises over it,
-  naming the probe; the write is not refused while a static route follows the probe), `get_probe` /
-  `list_probes` read it back (ICMP-echo probes only; a probe held not scheduled to run is listed,
-  with `enabled=False`; a probe whose schedule holds a start time or a trigger other than "now"
-  makes the read raise naming it, whether or not the time has passed or the trigger has fired),
-  `remove_probe` takes the probe whole, also while a static route follows it, and `get_probe_state`
-  reads the plane's own current verdict; `KeyError` for an unknown name, and on `set_probe` for a
-  `vrf` the device does not hold. No time of the last change, and no general track object. Proposal
+- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
+  device holds, with its schedule, and its verdict: `set_probe` creates or replaces a probe and
+  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
+  writes the whole of `probe.schedule`, a setting left at its default written as the default
+  (`enabled=False` with a schedule the family cannot hold for a probe not scheduled is refused
+  per value, naming the settings, and so is `enabled=False` on a family that cannot hold a
+  probe not scheduled; a write to a held probe whose schedule the record cannot state raises
+  the no-acknowledgement error, naming the probe; a write of exactly what is held sends nothing
+  and starts no new run; the write is not refused while a static route follows the probe, also
+  with an age-out), `get_probe` / `list_probes` read it back (ICMP-echo probes only; a probe
+  held not scheduled is listed with `enabled=False`, one that waits for its start time or its
+  trigger with `enabled=True` and its schedule; a start after a delay or at a random moment, an
+  end given as a time or as a delay, and any form the driver does not recognise make the read
+  raise naming the probe), `remove_probe` takes the probe whole, also while a static route
+  follows it, and `get_probe_state` reads the plane's own current verdict, for a probe that
+  runs once that of its latest run; `KeyError` for an unknown name, and on `set_probe` for a
+  `vrf` the device does not hold. No time of the last change, and no general track object.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #132, #141, #142.
+- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeSchedule`, `ProbeStart`,
+  `ProbeStartDate`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` — defined in
+  `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
+  `None` one run each time it is started, `timeout_ms`, `vrf`, `None` the main table, which has
+  no name; `enabled: bool = True`, keyword-only, the caller's choice, read from the
+  configuration: `True` the device holds the probe scheduled, also while it waits for its start
+  time or its trigger and after its lifetime has passed, `False` it holds the probe not
+  scheduled (no schedule, or its own switch off); `schedule: ProbeSchedule = ProbeSchedule()`,
+  keyword-only, last, the schedule the device holds: `start`, a `ProbeStart` (`NOW`, `AT_TIME`,
+  `ON_TRIGGER`), `start_time`, `start_date`, a `ProbeStartDate` (`month`, `day`, `year` or
+  `None`), `lifetime_s`, `daily`, `age_out_s`, frozen and keyword-only, the default record
+  meaning start now, no end, not daily, never deleted; whether the probe runs now is read
+  through `get_probe_state`; neither field is part of the key) and its current result
+  (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which,
+  `NO_RESULT` where the device reports no current result for the probe, whether it has not
+  produced its first one or does not run (`ProbeVerdict.PENDING` was never released and is
+  renamed; a driver never derives the verdict from `enabled`), `UNKNOWN` a word the driver does
+  not recognise and nothing else — or `None` where the family publishes no verdict of its own,
+  never derived; `rtt_ms`; `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`,
+  `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both
+  figures of one read over the same span), both frozen; the result does not reuse
+  `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or blank
+  *name* or one with a line break, a *target* or *source* that is not an address, a *source* of
+  the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
+  *interval_s* below 1, a negative *timeout_ms*, `AT_TIME` without *start_time*, *start_time*
+  or *start_date* with another start, a *start_time* with a time zone or a fraction of a
+  second, a date no calendar holds, a *lifetime_s* or *age_out_s* below 1; a well-formed value
+  the family cannot hold is refused per value after them. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #115, #132, #141.
-- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan`
-  — defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
-  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, keyword-only, last, the caller's choice, read from the configuration: `True` the device
-  holds the probe scheduled to run, starting now, `False` it holds the probe not scheduled to run
-  (no schedule, or its own switch off); a probe whose schedule holds a start time or a trigger other
-  than "now" cannot be stated by it, so `get_probe` and `list_probes` raise naming it and
-  `set_probe` of that name raises the same error; a lifetime, a single run and an age-out are
-  settings of their own, not reported and never set by `set_probe`; whether the probe runs now is
-  read through `get_probe_state`; not part of the key) and its current result (`verdict`, a
-  `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran, `NOT_REACHED` where the
-  family's word covers both and the driver cannot tell which, `NO_RESULT` where the device reports
-  no current result for the probe, whether it has not produced its first one or does not run
-  (`ProbeVerdict.PENDING` was never released and is renamed; a driver never derives the verdict from
-  `enabled`), `UNKNOWN` a word the driver does not recognise and nothing else — or `None` where the
-  family publishes no verdict of its own, never derived; `rtt_ms`; `loss_percent`; `figures_span`, a
-  `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly
-  when a figure is set, both figures of one read over the same span), both frozen; the result does
-  not reuse `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
-  blank *name* or one with a line break, a *target* or *source* that is not an address, a *source*
-  of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
-  *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family cannot hold is
-  refused per value after them. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #115, #122, #132, #141; *proposed as*
-  `testprotocols.models:ProbeState.reachable`.
+  `docs/proposals/2026-12-24-driver-rules.md` P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #122, #132, #141, #142;
+  *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
   it back (`None` when none is configured; an export held switched off is configured and reads

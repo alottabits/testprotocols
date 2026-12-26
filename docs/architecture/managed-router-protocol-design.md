@@ -5564,50 +5564,51 @@ trigger family, and is a documented per-value unsupported case on the other
 statement on the families without the setting, so neither row becomes one.
 
 **2026-12-20 — rows placed by the own-state proposal**
-(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item
-the managed router composes gives each of the 8 router families the object's own state: the
-entry of a static route (P2), a routed interface and its service (P3), the overlay participation
-and its default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement
-and area (P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10),
-a zone and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14),
-a syslog destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an
-SNMP community (P15), a port's own setting (P16) and a connection's (P17, which reads `None`
-on the router until a driver's sources show a setting of the session's own). The manifest rows of
-the changed members keep their placement: each state field is a defaulted field of a record that
-the earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
-per-value unsupported case where the family has no switch, so no row becomes a tier and no row's Outcome changes beyond the amendment note. The
-prerequisite refusals that rows M53, M98, M101, M102, M107, M111 and M112 recorded are withdrawn by the proposal
-(P1, P3, P11, P12, P14, P15): a write is sent whatever the state of a setting it depends on and the device's
-refusal is a rejection error; those rows say so in their Outcome column. Two members new in this
-cycle get rows: M116, `PortLink.set_port_enabled`, which all 8 router families implement (6
-page-cited, 2 driver-cited), core; and M117, the NTP client's switch pair
-`NtpConfig.get_ntp_enabled` and `set_ntp_enabled`, implemented on 6 of the 8 and on 1 of
-the 3 trigger families, below the core threshold: a documented per-method unsupported case on the
-2 trigger families whose cited pages neither show the switch nor establish its absence (`GAPS.md`,
-2026-12-20; a device check settles it). The `INIT`
+(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item the
+managed router composes gives each of the 8 router families the object's own state: the entry of a
+static route (P2), a routed interface and its service (P3), the overlay participation and its
+default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement and area
+(P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10), a zone
+and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14), a syslog
+destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an SNMP
+community (P15), a port's own setting (P16) and a connection's (P17, which reads `None` on the
+router until a driver's sources show a setting of the session's own). The manifest rows of the
+changed members keep their placement: each state field is a defaulted field of a record that the
+earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
+per-value unsupported case where the family has no switch, so no row becomes a tier and no row's
+Outcome changes beyond the amendment note. The prerequisite refusals that rows M53, M98, M101,
+M102, M107, M111 and M112 recorded are withdrawn by the proposal (P1, P3, P11, P12, P14, P15): a
+write is sent whatever the state of a setting it depends on and the device's refusal is a rejection
+error; those rows say so in their Outcome column. Two members new in this cycle get rows: M116,
+`PortLink.set_port_enabled`, which all 8 router families implement (6 page-cited, 2 driver-cited),
+core; and M117, the NTP client's switch pair `NtpConfig.get_ntp_enabled` and `set_ntp_enabled`,
+implemented on 6 of the 8 and on 1 of the 3 trigger families, below the core threshold: a
+documented per-method unsupported case on the 2 trigger families whose cited pages neither show the
+switch nor establish its absence (`GAPS.md`, 2026-12-20; a device check settles it). The `INIT`
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
 `NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
-`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the
-proposal (2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
+`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the proposal
+(2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
 `FirewallZones.set_zone_enabled` and the keyword `enabled` of `FirewallZones.set_forwarding` write
 the states P11 adds, each placed as its field is (a write on the families that hold the switch,
 `False` a documented per-value unsupported case elsewhere), so no row is added and no Outcome
 changes; it also withdraws the last two refusals over another object's state, that of
-`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that
-of `OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15),
-and `OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is
-documented as unsupported, the member's own undo. A probe's `enabled` means held scheduled to
-run, starting now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time
-or a trigger other than "now", which the field cannot state, makes `get_probe` and `list_probes`
-raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
-time or the trigger; the schedule settings are a proposal of their own before this release,
-after which such a probe is reported and the raise goes. A delay after the probe or the device
-starts is not a start time and is not reported; a delay held as the start itself is one
-(the proposal's Design delta of 2026-12-25, (c)). An access list's closing element that is on is returned where the lists the binding holds have no
-other rule, so that a binding that denies everything does not read as one without a filter
-(the same delta, (d), in place of P10's strip). Counts rest on the reference corpus;
-the proposal's device checks stay open, each with the behaviour it states until it is made.
+`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that of
+`OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15), and
+`OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is documented
+as unsupported, the member's own undo. A probe's `enabled` means held scheduled to run, starting
+now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time or a trigger
+other than "now", which the field cannot state, makes `get_probe` and `list_probes` raise naming it
+and `set_probe` of that name refused per value, by configuration, whatever the time or the trigger;
+the schedule settings are a proposal of their own before this release, after which such a probe is
+reported and the raise goes (done on 2026-12-26: `ProbeConfig.schedule`, the delta of 2026-12-26 at
+the end). A delay after the probe or the device starts is not a start time and is not reported; a
+delay held as the start itself is one (the proposal's Design delta of 2026-12-25, (c)). An access
+list's closing element that is on is returned where the lists the binding holds have no other rule,
+so that a binding that denies everything does not read as one without a filter (the same delta,
+(d), in place of P10's strip). Counts rest on the reference corpus; the proposal's device checks
+stay open, each with the behaviour it states until it is made.
 
 ## Review record
 
@@ -6677,6 +6678,21 @@ the proposal's device checks stay open, each with the behaviour it states until 
   and a write in server mode sets the field and removes the option; the same
   holds for a held range bound, mask, gateway or DNS server list the record
   cannot state (both accepted by the maintainer on 2026-12-26).
+
+- **2026-12-26 — delta: a probe's schedule, and a probe that runs once.** The
+  probe-schedule proposal (`docs/proposals/2026-12-25-probe-schedule.md`, P1, P2;
+  its `feat:` PR) replaces what §12 says of a probe's `enabled` ("starting now",
+  2026-12-20) and the raise over every other start. `ProbeConfig.schedule`, a
+  `ProbeSchedule`, holds the start (now, at a time, on a trigger), the lifetime,
+  the daily repeat and the age-out, read on every family, each a documented
+  per-value refusal where the family has no such setting: of the 8 router families
+  4 hold a start time, 3 a trigger, 4 a lifetime, 3 an age-out and 2 a daily
+  repeat, one of them with its period not stated in its documents. `interval_s`
+  `None` is one run (4 of 8). `set_probe` writes the whole schedule. A start after
+  a delay or at a random moment, and an end given as a time or as a delay, still
+  raise (`GAPS.md`, 2026-12-26). A route whose probe the device or a caller
+  deleted reads the name while the route's configuration holds it, and raises
+  where only the binding is left. No row of §12 changes its placement.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
