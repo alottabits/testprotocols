@@ -81,10 +81,17 @@ class Duplex(StrEnum):
 
 
 class AggregationMode(StrEnum):
-    """Link-aggregation negotiation mode (LACP or static)."""
+    """Link-aggregation negotiation mode.
+
+    ``STATIC``: the group does not negotiate. ``LACP`` and ``PAGP``: it negotiates with that
+    protocol, whether this side starts the negotiation or only answers. A write of ``PAGP`` keeps
+    the side the group holds; for a group that holds none, the driver's docstring states which side
+    it writes. A family without the protocol refuses the value.
+    """
 
     LACP = "lacp"
     STATIC = "static"
+    PAGP = "pagp"
 
 
 class PoeStatus(StrEnum):
@@ -114,12 +121,23 @@ class PoePriority(StrEnum):
 
 
 class AccessPolicyType(StrEnum):
-    """Port-level admission-control policy (open, MAC-based, or 802.1X)."""
+    """Port-level admission-control policy.
+
+    ``OPEN``: no admission control by address or by authentication. ``MAC_ALLOW_LIST`` and
+    ``STICKY_MAC``: the port admits listed or learned MAC addresses, and no server is asked.
+    ``DOT1X``: 802.1X only. ``MAC_AUTH``: an AAA server decides on the client's MAC address, and
+    802.1X is not used. ``DOT1X_OR_MAC_AUTH``: either method admits the client; which is tried first
+    is not stated. ``BLOCKED``: the policy admits nobody, while the port itself stays switched on
+    (``SwitchPort.enabled`` is another setting).
+    """
 
     OPEN = "open"
     MAC_ALLOW_LIST = "mac_allow_list"
     STICKY_MAC = "sticky_mac"
     DOT1X = "dot1x"
+    MAC_AUTH = "mac_auth"
+    DOT1X_OR_MAC_AUTH = "dot1x_or_mac_auth"
+    BLOCKED = "blocked"
 
 
 class AclDirection(StrEnum):
@@ -260,6 +278,13 @@ class SwitchPort:
     ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
     its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
     setting.
+
+    On a trunk, ``allowed_vlans`` is the set of VLANs the port carries, and ``[]`` means every VLAN.
+    ``allows_no_vlan=True`` means that the trunk's list is held empty and the port carries no VLAN
+    of the list; ``allowed_vlans`` is then ``[]``. ``allows_no_vlan=True`` with a non-empty
+    ``allowed_vlans``, or on a port whose mode is not ``PortMode.TRUNK``, is malformed
+    (``ValueError``). A port that is no trunk reads ``False``. A family that cannot hold a trunk
+    with an empty list refuses ``True`` per value.
     """
 
     name: str
@@ -270,6 +295,7 @@ class SwitchPort:
     description: str = ""
     voice_vlan: int | None = None
     isolated: bool = False
+    allows_no_vlan: bool = field(default=False, kw_only=True)  # a trunk whose list is held empty
 
 
 @dataclass
@@ -566,6 +592,17 @@ class QosRule:
     classifier: QosClassifier | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
+
+
+@dataclass(frozen=True)
+class PortQosRule:
+    """A QoS rule as it applies to one port. ``managed`` is ``True`` where the rule is an entry of
+    the list ``SwitchQos.set_rules`` manages, and ``False`` where it is in another list. The record
+    is read only; no member takes it.
+    """
+
+    rule: QosRule
+    managed: bool  # True = an entry of the list SwitchQos.set_rules manages
 
 
 @dataclass

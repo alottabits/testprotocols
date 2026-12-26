@@ -309,7 +309,7 @@ def test_static_route_model() -> None:
 def test_static_route_base_fields() -> None:
     # Proposal 2026-12-17 (static-route base fields), P1 and P2: two defaulted, keyword-only
     # fields after ``distance``.
-    assert [f.name for f in fields(StaticRoute)][-3:] == ["distance", "tag", "enabled"]
+    assert [f.name for f in fields(StaticRoute)][6:9] == ["distance", "tag", "enabled"]
     by_name = {f.name: f for f in fields(StaticRoute)}
     assert (by_name["tag"].type, by_name["tag"].default) == ("int | None", None)
     assert (by_name["enabled"].type, by_name["enabled"].default) == ("bool", True)

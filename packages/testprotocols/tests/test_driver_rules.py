@@ -277,7 +277,10 @@ def test_p2_no_docstring_states_a_dead_end() -> None:
     source = ROOT / "packages/testprotocols/src/testprotocols"
     for path in source.rglob("*.py"):
         text = " ".join(path.read_text(encoding="utf-8").split())
-        assert "no way out through the contract" not in text, path
+        # The one refusal that keeps the sentence displaces another list; it is no removal
+        # (proposal 2026-12-25, router and switch records, P4).
+        allowed = 1 if path.name == "switch_qos.py" else 0
+        assert text.count("no way out through the contract") == allowed, path
 
 
 def test_p2_members_with_a_sentence_of_their_own() -> None:
@@ -675,7 +678,8 @@ def test_p7_the_exceptions_to_which_error() -> None:
         assert "the read raises, and a write in server mode is sent all the same" in doc, member
     doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
     assert (
-        "a held range bound, mask, gateway or DNS server list is one the record cannot state" in doc
+        "a held range bound, mask, gateways or DNS server list is one the record cannot state"
+        in doc
     )
 
 
@@ -705,7 +709,6 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
         "reachability_probe:ReachabilityProbe:list_probes",
         "gateway_redundancy:GatewayRedundancy:list_groups",
         "link_aggregation:LinkAggregation:list_groups",
-        "switch_qos:SwitchQos:get_rules",
         "static_routes:StaticRoutes:list_static_routes",
         "appliance_vlans:ApplianceVlans:list_vlans",
         "nat_rules:NatRules:get_one_to_one_rules",

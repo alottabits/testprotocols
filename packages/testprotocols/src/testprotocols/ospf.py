@@ -23,9 +23,9 @@ class Ospf(Protocol):
         values (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the configuration back (``get_ospf_config``) reports areas and interfaces in no
-        particular order; a device that renders area IDs dotted reports ``0`` as ``0.0.0.0``; and a
-        device that derives areas from its interfaces reports an area for every area an interface
-        names, whatever the interface statement's own state.
+        particular order; area IDs read in the dotted form; and a device that derives areas from its
+        interfaces reports an area for every area an interface names, whatever the interface
+        statement's own state.
 
         ``set_ospf_config(None)`` removes the process; on a device that holds none it sends nothing.
         The removal takes the object whole, settings no read reports included. It is refused only
@@ -36,9 +36,9 @@ class Ospf(Protocol):
         ``set_ospf_config(None)`` does not remove it, and the shared ID stays for the other
         protocol. On a family whose interface-level OSPF settings stay on the interfaces after the
         process is removed, ``set_ospf_config(None)`` also removes those its read reports, so that
-        no OSPF setting the record reported is left behind. There the removal takes two steps, the
-        process and then each interface's OSPF lines; a step rejected raises naming it, the driver
-        puts nothing back, and the state is the steps applied before it.
+        no OSPF setting the record reported is left behind. There the removal takes several steps; a
+        step rejected raises naming it, the driver puts nothing back, and the state is the steps
+        applied before it.
 
         ``enabled=False`` means one thing on every family: the process is held and switched off.
         Written on a device with no process, it creates the process switched off. A family that

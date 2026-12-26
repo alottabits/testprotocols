@@ -285,19 +285,17 @@ class FlowExportProtocol(StrEnum):
 class FlowExportConfig:
     """The export of flow records to one collector, as ``FlowExport`` writes and reads it.
 
-    *collector_address* and *collector_port* name the collector; the port is required, as the
-    class has no single standard port. *protocol* is the export format, a field because the
-    test decodes what it captures and the families export different versions. *interfaces* are
-    the interfaces whose received (ingress) traffic is exported. *source* is the source address
-    of export packets, an address the device holds, in address form only. *sampling_rate* is
-    one packet in N, 1 meaning every packet. An empty *interfaces* is a caller error
-    (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
-    the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
-    is a caller error (``ValueError``).
-    *enabled* is the export's own switch as configured, that of the record's collector:
-    ``False`` means the device holds the export to it switched off by its own setting; ``True``
-    otherwise, also on a family whose export has no such setting. A device-wide flow service is
-    not the export's.
+    *collector_address* and *collector_port* name the collector; the port is required, as the class
+    has no single standard port. *protocol* is the export format, a field because the test decodes
+    what it captures and the families export different versions. *interfaces* are the interfaces
+    whose received (ingress) traffic is exported. *source* is the source address of export packets,
+    an address the device holds, in address form only. *sampling_rate* is one packet in N, 1 meaning
+    every packet. ``interfaces=()`` means that the export is held and no interface feeds it, never
+    "every interface". A family that cannot hold such an export refuses it per value. Removal is
+    ``set_flow_export(None)``. A *collector_port* of 0 is a caller error (``ValueError``). *enabled*
+    is the export's own switch as configured, that of the record's collector: ``False`` means the
+    device holds the export to it switched off by its own setting; ``True`` otherwise, also on a
+    family whose export has no such setting. A device-wide flow service is not the export's.
     """
 
     collector_address: str
@@ -313,14 +311,16 @@ class FlowExportConfig:
 class PortLinkConfig:
     """The configured speed, duplex and negotiation of a physical port, as ``PortLink`` holds it.
 
-    With ``auto_negotiate=True``, both values ``None`` negotiates freely and a set value is the
-    only one advertised. ``auto_negotiate=False`` forces the port to the speed and duplex given;
-    both are then required (``ValueError``). ``Duplex.AUTO`` is not a value of this record
-    (``ValueError``): *duplex* is ``Duplex.FULL`` or ``Duplex.HALF``, ``None`` not restricted.
+    *speeds_mbps* are speeds in Mbit/s, a set without an order. With ``auto_negotiate=True`` they
+    are the speeds the port advertises, an empty set meaning no restriction, and *duplex* is the
+    only duplex mode advertised, ``None`` meaning no restriction. With ``auto_negotiate=False`` the
+    port is forced: exactly one speed and a *duplex* are required (``ValueError`` otherwise).
+    ``Duplex.AUTO`` is not a value of this record (``ValueError``): *duplex* is ``Duplex.FULL`` or
+    ``Duplex.HALF``, ``None`` not restricted.
     """
 
     auto_negotiate: bool
-    speed_mbps: int | None = None  # None = not restricted
+    speeds_mbps: frozenset[int] = frozenset()  # empty = not restricted
     duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted
 
 
@@ -370,6 +370,10 @@ class SnmpCommunity:
 
     ``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states it
     for a destination.
+
+    A community is identified by its string. The same string twice in one request is a caller error
+    (``ValueError``). Two ``DEVICE_STORED`` forms of one string may differ, and the driver's
+    docstring says whether it can tell; where it cannot, the device decides.
     """
 
     name: Secret = field(repr=False)  # the community string, in the form the family gives it
@@ -478,12 +482,16 @@ class RemoteLoginAuthKind(StrEnum):
     accounts. ``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever
     the login order holds. ``LOCAL_ACCOUNTS`` here is not the login source
     ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
+
+    ``OWN_ORDER``: the line uses a login order of its own, which ``get_login_order`` does not
+    report. The request enum has no such member, since the contract does not write that order.
     """
 
     LOGIN_ORDER = "login_order"
     PASSWORD = "password"
     LOCAL_ACCOUNTS = "local_accounts"
     NONE = "none"
+    OWN_ORDER = "own_order"  # by a login order of the line's own
     UNKNOWN = "unknown"  # a mode word the driver does not recognise
 
 

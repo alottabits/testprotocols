@@ -33,6 +33,7 @@ class AaaClient(Protocol):
         acct_port: int | None = None,
         protocol: AaaProtocol = AaaProtocol.RADIUS,
         *,
+        acct_secret: str | Secret | None = None,
         enabled: bool = True,
     ) -> None:
         """Register an AAA server under *name*.
@@ -43,6 +44,11 @@ class AaaClient(Protocol):
         (``ValueError``). A server removed by a test is put back with
         ``add_server(..., secret=found.secret)`` where the read gave ``CLEAR`` or
         ``DEVICE_STORED``; where it gave ``UNREADABLE``, the caller supplies the secret.
+
+        *acct_secret* is as *secret*, for accounting; ``None`` writes *secret* for both. A family
+        that holds one secret per server refuses another value per value. A server is put back with
+        ``acct_secret=found.acct_secret``. With ``port=None`` the protocol's default is sent as a
+        number, so the device's own default never applies.
 
         *port* is the authentication port; ``None`` means *protocol*'s default
         (``AaaProtocol.default_port``), and reads return the resolved port.
@@ -83,6 +89,7 @@ class AaaClient(Protocol):
         port: int | None = None,
         acct_port: int | None = None,
         protocol: AaaProtocol | None = None,
+        acct_secret: str | Secret | None = None,
         enabled: bool | None = None,
     ) -> None:
         """Update one or more fields of an already-registered server.
@@ -92,6 +99,10 @@ class AaaClient(Protocol):
         Raises KeyError if *name* is not registered.
         *address* is as in ``add_server``. *enabled* switches the server on or off; ``None``
         changes nothing.
+
+        *acct_secret* ``None`` changes nothing of its own: a new *secret* also becomes the
+        accounting secret where the entry's ``acct_secret`` reads ``None``, and leaves a separate
+        one as held.
 
         A *protocol* equal to the held one is no change. A *protocol* change without *port*
         sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.

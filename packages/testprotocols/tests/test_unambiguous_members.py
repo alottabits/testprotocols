@@ -792,7 +792,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "InterfaceDhcp",
         "set_interface_dhcp",
         "Create or replace",
-        "In server mode the pool is the config's *network* and *gateway*",
+        "In server mode with a *network*, the pool is that *network* with *gateways*",
     ),
     (
         "testprotocols.link_aggregation",

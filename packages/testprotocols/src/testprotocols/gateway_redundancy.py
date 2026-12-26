@@ -24,16 +24,20 @@ class GatewayRedundancy(Protocol):
     scoped to its interface, so one device may hold the same id on several interfaces, each
     another group. No member resolves a selector two groups answer to by a pick ("Nothing
     picked").
+
+    The capability covers the IPv4 groups. An IPv6 group is not listed, no member selects it, and
+    every write leaves it as held: the key names no address family, and an IPv6 group may carry the
+    number of an IPv4 group on the same interface.
     """
 
     def list_groups(self) -> list[RedundancyGroup]:
-        """Return every redundancy group but those named below.
+        """Return every IPv4 redundancy group but those named below.
 
         A group held switched off is listed, with ``enabled=False``.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a group of IPv6 addresses, or of a protocol the driver does not
-        write, is left out of this read, for now; the driver's docstring says so.
+        counts for this member, a group of a protocol the driver does not write is left out of this
+        read, for now; the driver's docstring says so.
         """
         ...
 

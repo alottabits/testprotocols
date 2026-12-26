@@ -7,7 +7,7 @@ import inspect
 from typing import Any
 
 import pytest
-from _helpers import assert_str_value, protocol_attrs, protocol_mro
+from _helpers import protocol_attrs, protocol_mro
 from testprotocols.aaa_client import AaaClient
 from testprotocols.bgp import Bgp, BgpWhiteBox
 from testprotocols.device_lifecycle import DeviceLifecycle
@@ -66,8 +66,8 @@ def test_migrated_lifecycle_driver_conforms() -> None:
 
 
 def test_aaa_protocol_values_and_default_ports() -> None:
-    assert_str_value(AaaProtocol.RADIUS, "radius")
-    assert_str_value(AaaProtocol.TACACS_PLUS, "tacacs+")
+    # A plain Enum since the proposal 2026-12-25 (router and switch records), P9.
+    assert (AaaProtocol.RADIUS.value, AaaProtocol.TACACS_PLUS.value) == ("radius", "tacacs+")
     assert AaaProtocol.RADIUS.default_port == 1812
     assert AaaProtocol.TACACS_PLUS.default_port == 49
 
@@ -298,7 +298,7 @@ def test_acl_bindings_and_login_sources_are_plain_types() -> None:
         ManagementService,
         VlanBinding,
     )
-    from testprotocols.operator_login import LOCAL_ACCOUNTS, LocalAccounts, LoginSource
+    from testprotocols.operator_login import LOCAL_ACCOUNTS, LocalAccounts, LoginSource, NoCheck
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -320,7 +320,7 @@ def test_acl_bindings_and_login_sources_are_plain_types() -> None:
         "tftp",
     ]
     assert inspect.signature(AccessLists.set_acl).parameters["binding"].annotation == "AclBinding"
-    assert typing.get_args(LoginSource) == (str, LocalAccounts)
+    assert typing.get_args(LoginSource) == (str, LocalAccounts, AaaProtocol, NoCheck)
     local: object = LOCAL_ACCOUNTS
     assert local != "local"  # a plain Enum: never equal to a server name
     assert not hasattr(__import__("testprotocols.access_lists").access_lists, "parse_acl_binding")
@@ -430,18 +430,21 @@ def test_interface_dhcp_config_carries_the_pool_network_and_gateway() -> None:
 
     by_name = {f.name: f for f in fields(InterfaceDhcpConfig)}
     assert by_name["network"].type == "str | None" and by_name["network"].default is None
-    assert by_name["gateway"].type == "str | None" and by_name["gateway"].default is None
+    assert by_name["gateways"].type == "list[str]"
     cfg = InterfaceDhcpConfig("vlan10")
-    assert (cfg.network, cfg.gateway) == (None, None)
+    assert (cfg.network, cfg.gateways) == (None, [])
     doc = _doc(InterfaceDhcpConfig)
     assert "derives the pool from the interface's address" in doc
     assert "Deprecated:" in doc
     assert "required in server mode" in doc
-    assert "one given without the other is invalid input, ``ValueError`` before any I/O" in doc
+    assert "Gateways without a *network* are invalid input, ``ValueError`` before any I/O" in doc
     write = _doc(InterfaceDhcp.set_interface_dhcp)
-    assert "*network*" in write and "*gateway*" in write
-    assert "without the other is invalid input: ``ValueError`` before any device I/O" in write
-    assert "network and gateway" in _doc(InterfaceDhcp.get_interface_dhcp)
+    assert "*network*" in write and "*gateways*" in write
+    assert (
+        "Gateways without a *network* are invalid input: ``ValueError`` before any device I/O"
+        in write
+    )
+    assert "network and gateways" in _doc(InterfaceDhcp.get_interface_dhcp)
 
 
 def test_rollback_image_stays_a_driver_member() -> None:

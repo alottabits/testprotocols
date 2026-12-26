@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 from testprotocols.models.networking import Secret, SecretForm
 
@@ -16,8 +16,12 @@ class ServiceStatus(StrEnum):
     ERROR = "error"
 
 
-class AaaProtocol(StrEnum):
-    """The AAA protocol a registered server speaks."""
+class AaaProtocol(Enum):
+    """The AAA protocol a registered server speaks.
+
+    Deliberately a plain ``Enum``, not a ``StrEnum``: as a login source it never compares equal to a
+    server name.
+    """
 
     RADIUS = "radius"
     TACACS_PLUS = "tacacs+"
@@ -41,12 +45,18 @@ class AaaServerConfig:
     ``DEVICE_STORED``; where it gave ``UNREADABLE``, the caller supplies the secret. *secret* is
     left out of ``repr`` and is keyword-only. Formerly ``RadiusServerConfig``.
 
-    ``port`` is always the resolved authentication port: a server added with
-    ``port=None`` reads back with its protocol's default. ``acct_port`` is the
-    RADIUS accounting port, or None when accounting is disabled on the server.
-    TACACS+ accounts over its authentication connection, so for a TACACS+
-    server ``acct_port`` is None and whether operator sessions are accounted
-    is ``OperatorLogin.set_accounting``.
+    *acct_secret* is the secret the server's accounting uses where it is another one than *secret*.
+    ``None`` means that *secret* serves both: the family holds one, or it holds two that are equal
+    in the form it gives. Where it holds two and the forms cannot be compared, the accounting secret
+    is reported in its form. *acct_secret* is left out of ``repr``.
+
+    ``port`` is always the resolved authentication port: a server added with ``port=None`` reads
+    back with its protocol's default. For a server held without a port, it is the port the device
+    uses, by its documentation, which can differ from the protocol's default. ``acct_port`` is the
+    RADIUS accounting port, or None when accounting is disabled on the server. TACACS+ accounts over
+    its authentication connection, so for a TACACS+ server ``acct_port`` is None and whether
+    operator sessions are accounted is ``OperatorLogin.set_accounting`` with
+    ``AccountingScope.SESSIONS``.
 
     ``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``
     states it for a destination; ``acct_port`` is its accounting part only.
@@ -58,6 +68,7 @@ class AaaServerConfig:
     acct_port: int | None  # accounting port, or None if disabled
     protocol: AaaProtocol = AaaProtocol.RADIUS
     secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
+    acct_secret: Secret | None = field(default=None, repr=False, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the registered server's own state
 
 

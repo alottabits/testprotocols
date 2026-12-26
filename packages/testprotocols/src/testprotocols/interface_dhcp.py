@@ -23,10 +23,11 @@ class InterfaceDhcp(Protocol):
         parameter keeps its value; a family that can only recreate carries the other values
         across or refuses (``docs/archetypes/README.md``, "Read and write reach").
 
-        In server mode the pool is the config's *network* and *gateway* when both are given,
-        written as given; when they are absent the driver derives the pool from the interface's
-        address (the deprecated form, ``InterfaceDhcpConfig``). One of the two given without the
-        other is invalid input: ``ValueError`` before any device I/O.
+        In server mode with a *network*, the pool is that *network* with *gateways*, written as
+        given; ``[]`` makes it a pool that hands out no gateway. Without a *network* (the deprecated
+        form, ``InterfaceDhcpConfig``), the pool is the interface's subnet and hands out the
+        interface's own address as the gateway. Gateways without a *network* are invalid input:
+        ``ValueError`` before any device I/O.
 
         Reading the configuration back (``get_interface_dhcp``) reports a reserved range with an
         empty ``comment`` on a device that keeps no comment with a range.
@@ -62,14 +63,13 @@ class InterfaceDhcp(Protocol):
         "Refusal grounds" and "Undo", on removals). A write that changes a held server into a relay,
         or a relay into a server, is sent too: on a family that holds the two as separate objects,
         the old one goes whole, and the driver's docstring states the loss. On a family that keeps a
-        reported range as a global excluded range, ``DISABLED`` takes several steps: the interface's
-        server or relay lines, the pool, then each global excluded range inside the pool's subnet; a
-        step rejected raises naming it.
+        reported range as a global excluded range, ``DISABLED`` takes several steps; a step rejected
+        raises naming it.
 
         Where a held option differs from the field that states its code (``DhcpOption``: the subnet
         mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in
         server mode is sent all the same: it sets the field and removes every held option of that
-        code. The same holds where a held range bound, mask, gateway or DNS server list is one the
+        code. The same holds where a held range bound, mask, gateways or DNS server list is one the
         record cannot state: the write sets it to the value asked for. This is a stated exception to
         "Which error" (``docs/archetypes/README.md``): the request states the field, so nothing is
         unclear about what to write.
@@ -88,9 +88,10 @@ class InterfaceDhcp(Protocol):
         ...
 
     def get_interface_dhcp(self, interface: str) -> InterfaceDhcpConfig:
-        """Return the DHCP config for *interface*, in server mode with the network and gateway of
+        """Return the DHCP config for *interface*, in server mode with the network and gateways of
         the pool the device holds, and its held bounds (``pool_start``, ``pool_end``): ``None``
-        where the pool is the whole subnet."""
+        where the pool is the widest range (``InterfaceDhcpConfig``).
+        """
         ...
 
     def get_dhcp_leases(self, interface: str | None = None) -> list[DhcpLease]:
