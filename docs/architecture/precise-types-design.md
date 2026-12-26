@@ -119,6 +119,16 @@ their drivers filled a constant or a different quantity. A twin field would leav
 `bool` required and still unfillable. `None` is "the family has no such setting", never a
 constant.
 
+*Added 2026-12-26.* Two further instances, both proved by the CPE gateway's reviewed families
+(`cpe-gateway-protocol-design.md`), the only archetypes that compose the two records being the
+gateway's: `WifiStation.associated_since`, `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets`
+and `tx_retries`, and `WifiBssConfig.mfp`, `dtim_period` and `captive_portal`, each widened by
+`None` (proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway
+family reports no counter, no retry count and none of the three settings, and another no
+association time in a build without its optional mesh controller; their drivers filled `0`, the
+time of the read, a constant or a value worked out from another field. All nine are required,
+so a twin field would leave the released one unfillable.
+
 *Added 2026-12-10.* The three instances are not the whole record of released fields changed
 at once. Two more change in this release without a deprecation period, outside this
 exception: they are maintainer departures from the rule on released defaults and deprecation
@@ -389,10 +399,24 @@ the remote-login modes of `OperatorLogin` are two enums, the request enum `Remot
 line's mode as held, not a cannot-tell member) and the result enum `RemoteLoginAuthKind` (the same
 four and `UNKNOWN`, a mode word the driver does not recognise); a read written back maps each
 result member to the request member of the same name and `UNKNOWN` to `AS_HELD`, a transition for
-`testoperations` (rule C6). `WanMode` breaks rule 2 as `StpMode` does: it is the request and the
-result enum of `WanConnection`, and its `UNKNOWN` is carried on a write; it is recorded for a
-split into a request enum and a result enum (`GAPS.md`, 2026-12-13), and the proposal no longer
-cites it as a precedent.
+`testoperations` (rule C6).
+
+*Added 2026-12-26* (proposal `docs/proposals/2026-12-15-wan-mode-split.md`, P1, P2, P3 and P6;
+its `feat!:` PR), in place of the sentence that recorded `WanMode` as a breach of rule 2.
+`WanMode` and `WanModeKind`, and `WanIpv6Mode` and `WanIpv6ModeKind`, are further instances of
+rule 2, as `AcsClientSwitch` and `AcsClientSwitchKind` are: the request enum has `AS_HELD`, an
+explicit choice, and the result enum has `UNKNOWN`. So are `WanKeep` (`AS_HELD`) and
+`WanUnreported` (`NOT_REPORTED`), which stand beside a tag, a service name or an interface
+name; each is a plain `Enum`, so it never equals a name. No field admits both: the credentials
+are split into `PppoeCredentials` and `HeldPppoeCredentials`, and the `SecretForm` exception
+above is not extended.
+
+One exception to rule 1, by the maintainer's decision of 2026-12-25: until a proposal after
+0.14.0, four states a device does report read `UNKNOWN`, although the rule asks for a member of
+its own for each: IPv4 switched off and IPv4 carried over IPv6 (DS-Lite) in `WanModeKind`, IPv6
+in a tunnel and a DHCPv6 address without a prefix in `WanIpv6ModeKind`. Both docstrings name
+them, and `GAPS.md` (2026-12-26) carries them. A member added to a result enum later breaks no
+record and no signature.
 
 ## Deprecation shapes
 
