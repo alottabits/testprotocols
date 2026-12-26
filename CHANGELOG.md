@@ -296,7 +296,7 @@ their tags and PR history.
   is to apply. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P1,
   `docs/proposals/2026-12-11-reversible-writes.md` P14,
   `docs/proposals/2026-12-18-own-state-per-object.md` P12,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #124, #132, #141.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -527,7 +527,7 @@ their tags and PR history.
   place, carries unreported values across or refuses per value, and manages objects whoever
   created them; it states in a `lossy:` line which settings it knows it does not report.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #141.
 - **protocol members** `testprotocols.port_security:PortSecurity.set_access_policy`,
   `testprotocols.storm_control:StormControl.set_config`,
   `testprotocols.spanning_tree:SpanningTree.set_port_config` — brought under "Read and write
@@ -540,7 +540,7 @@ their tags and PR history.
   Migration: a driver updates in place, carries unreported values across or refuses per value,
   and manages objects whoever created them; it states in a `lossy:` line which settings it
   knows it does not report. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #141.
 - **protocol members** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — brought under "Read and
@@ -555,7 +555,7 @@ their tags and PR history.
   driver updates in place, carries unreported values across or refuses per value, and manages
   objects whoever created them; it states in a `lossy:` line which settings it knows it does
   not report. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #141.
 - **protocol members** `testprotocols.l3_firewall:L3Firewall.set_outbound_rules`,
   `set_inbound_rules`, `set_vpn_rules`, `testprotocols.l7_firewall:L7Firewall.set_rules`,
   `testprotocols.nat_rules:NatRules.set_one_to_one_rules`, `set_one_to_many_rules`,
@@ -575,7 +575,7 @@ their tags and PR history.
   unreported values across or refuses per value, and manages objects whoever created them; it
   states in a `lossy:` line which settings it knows it does not report. Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PRs #122, #141.
 - **protocol member** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` — brought
   under "Read and write reach" (`docs/archetypes/README.md`), effective at once, with its
   paired read `get_syslog_servers`. Old shape: released "replace the list", and the sentence
@@ -591,7 +591,7 @@ their tags and PR history.
   report; a driver that removed such a destination leaves it alone. Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P7,
   `docs/proposals/2026-12-18-own-state-per-object.md` P15,
-  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #132, #141.
 - **capability protocol and model** `testprotocols.static_routes:StaticRoutes`,
   `testprotocols.models:StaticRoute` — "the static routes the device holds": every static
   route the record describes is listed and managed, whoever created it ("Read and write
@@ -604,7 +604,7 @@ their tags and PR history.
   whoever created them; it states in a `lossy:` line which settings it knows it does not
   report. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P7,
   `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #141.
 - **enum and model** `testprotocols.models:BgpSessionState`, `BgpPeerStatus` — `UNKNOWN`
   narrows to the cannot-tell member, effective at once: the driver cannot tell which FSM state
   applies, because the device printed a word the driver's mapping does not hold, or a word for
@@ -680,7 +680,7 @@ their tags and PR history.
   family; where that list is the one `BgpConfig.advertised_networks` writes, send the flag
   change all the same and state the shared place. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #122, #141.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions`,
   `get_vpn_exclusions` — retyped by the ladder's two forms: `set_vpn_exclusions(rules:
   Sequence[FlowMatch | VpnExclusion])` and `get_vpn_exclusions(form: Literal["legacy",
@@ -701,7 +701,7 @@ their tags and PR history.
   implement both forms; a driver not yet updated returns the legacy form and refuses `"current"`
   per value (`NotSupportedError`, naming the migration: implement the current form). Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4,
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #122, #141.
 - **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on the families whose exclusions are rules of the steering list,
   the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
@@ -843,7 +843,7 @@ their tags and PR history.
   first-match pick and the refusal of a same-named request where the family holds the name as a
   label; refuse a duplicate key of the request, and a held one only where the list keeps it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #141.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.configure_sla_policy`,
   `remove_sla_policy` — the released selectors' docstrings narrowed, effective at once: a VLAN id
@@ -857,7 +857,7 @@ their tags and PR history.
   *vlan_id*", the case of an id on two parent interfaces unstated. The signatures are unchanged.
   Migration: raise the error in the reads and in `set_vlan`, and remove every VLAN held under the
   id in `delete_vlan`. Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #122, #141.
 - **protocol members** `testprotocols.l2_bridge:L2Bridge.remove_member(bridge, member)`,
   `testprotocols.dns_forwarder:DnsForwarder.remove_host_override(override)` — within the
   release, each takes the whole record its `add_` member takes (`BridgeMember`,
@@ -898,7 +898,7 @@ their tags and PR history.
   fills `match` per pattern or tags the list's `match_kind`, and raises the
   no-acknowledgement error, naming the entry, where the read would leave an entry out.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10,
-  `docs/proposals/2026-12-24-driver-rules.md` P4, P7; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4, P7; PRs #122, #141.
 - **protocol members** `testprotocols.content_filtering:ContentFiltering.set_url_rules`,
   `read_url_rules`, `get_url_rules` — the period behaviour, effective at once: the released URL
   members act on the `ALLOW` and `BLOCK` patterns only and leave other actions alone;
@@ -997,7 +997,7 @@ their tags and PR history.
   not state which read fails, nor the removal). Migration: raise the no-acknowledgement error on
   such an object's reads, and on a write that would keep or change it; and send its keyed
   removal, removing every object held under the key. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P3, P7; PRs #122, #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P3, P7; PRs #122, #124, #141.
 - **behaviour** the driver-facing rule `Matched by key`, a list with no stated key —
   `docs/archetypes/README.md`, effective at once: where the contract states no key and the device
   keys the entries by a field of its own, the driver pairs by that family's key, an address
@@ -1005,7 +1005,7 @@ their tags and PR history.
   naming them, nothing sent; where the device can hold the same value twice (a list whose order
   is its meaning), the request is sent as given (the rule stated no key for such a list).
   Migration: refuse entries that collide under the family's key per value before any request.
-  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #122, #133.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #122, #141.
 - **behaviour** driver-facing rules, error text — `docs/archetypes/README.md`, "Error text",
   effective at once: a caller error names the field by its path in the request
   (`servers[0].host`), need not show the value and never passes on a library's own message; a
@@ -1116,7 +1116,7 @@ their tags and PR history.
   one key and for an entry the record cannot state, and report every other entry. design
   `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-25 deltas);
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #141.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
@@ -1142,7 +1142,7 @@ their tags and PR history.
   rejection is reported as one (released: only the refusal where VLANs are implicit stated).
   Migration: send the delete, without a check of who names the VLAN. design
   `docs/architecture/l2-switch-protocol-design.md` (2026-12-25 delta); Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2; PR #141.
 - **protocol member** `testprotocols.access_lists:AccessLists.set_acl` — a member of the protocol
   new in this release: where another binding also names the list, the driver gives *binding* a
   list of its own, under a free name; where the family cannot, it writes the shared list and its
@@ -1166,7 +1166,7 @@ their tags and PR history.
   a list that carries the mark. Design `docs/architecture/managed-router-protocol-design.md`
   (2026-12-09 delta); Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #122, #124, #132, #133. *Temporary row: the
+  `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #122, #124, #132, #141. *Temporary row: the
   release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`, `set_bound_list` —
   `AccessLists` is unreleased: its unreleased *Added* row is amended in place, and no released
@@ -1194,7 +1194,7 @@ their tags and PR history.
   or policies of the binding's own. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13
   (reshaped by the two notes of 2026-12-15 to item P13: the pair names its slot, and any one service
   of a shared management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124,
-  #133; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
+  #141; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
   `set_bound_list(binding, direction, list_name)`, the pair without *family*.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
@@ -1325,7 +1325,7 @@ their tags and PR history.
   a key-form call to it raises `TypeError`. Migration: implement the key form and the period
   behaviour of the name form, with its warning. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #124, #141.
 - **protocol members** `testprotocols.routed_interfaces:RoutedInterfaces.remove_interface`,
   `list_interface_services`, `set_interface_service_enabled` — new mandatory members:
   `remove_interface(name: str) -> None` removes the interface *name* (`KeyError` where none is held;
@@ -1341,7 +1341,7 @@ their tags and PR history.
   NotSupportedError("interface service state")`. A released driver without them no longer passes
   `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P3,
   `docs/proposals/2026-12-18-own-state-per-object.md` P3,
-  `docs/proposals/2026-12-24-driver-rules.md` P2; PRs #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2; PRs #124, #132, #141.
 - **protocol member** `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — a write
   of `ip_address=""` and `subnet=""` together removes the held primary address (the released
   text was silent and the drivers treated `""` as "not given"; a stated departure, the
@@ -1378,7 +1378,7 @@ their tags and PR history.
   no longer says that a group holding several addresses reads back with its first; the others
   are in `secondary_virtual_ips`, and a driver that dropped further virtual addresses or a held
   priority reports them. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P4,
-  `docs/proposals/2026-12-24-driver-rules.md` P2; PRs #124, #127, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2; PRs #124, #127, #141.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.set_group` — on a
   family that refuses `remove_group`, a write that would create a group is refused
   (`NotSupportedError`, naming the group; nothing is sent), where it created the group; a write
@@ -1423,7 +1423,7 @@ their tags and PR history.
   Migration: as *Consumer action* states. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P11; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P5; PRs #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P5; PRs #124, #132, #141.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
@@ -1501,7 +1501,7 @@ their tags and PR history.
   `enabled=False` where no switched-off process can be held, write a shared setting and state its
   reach, report the configured OSPF router ID only. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P7, `docs/proposals/2026-12-24-driver-rules.md`
-  P1, P2; PRs #124, #133.
+  P1, P2; PRs #124, #141.
 - **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
   `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
   `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
@@ -1518,7 +1518,7 @@ their tags and PR history.
   router ID")`, the configured pair as `raise NotSupportedError("configured BGP router ID")` and the
   device-wide read as `raise NotSupportedError("device router ID")`. A released driver without them
   no longer passes `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #124, #141.
 - **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
   device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
@@ -1636,7 +1636,7 @@ their tags and PR history.
   established; where `RoutedInterfaces` or `SwitchPorts` reaches the same setting, send the
   write and state the shared place. Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P16,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #132, #141.
 - **protocol member** `testprotocols.devices.cpe_gateway:CpeGatewayDevice.port_link` — a new
   capability of an archetype this release adds, composing `PortLink` (`set_port_link`,
   `get_port_link`, `set_port_enabled`). No released version carries `CpeGatewayDevice`, so a
@@ -1734,7 +1734,7 @@ their tags and PR history.
   or a binding names the VLAN; `testprotocols.appliance_vlans:ApplianceVlans.delete_vlan`, the
   last LAN VLAN included, a rejection reported as one;
   `testprotocols.reachability_probe:ReachabilityProbe.remove_probe`, also while a static route
-  follows the probe. Proposal `docs/proposals/2026-12-24-driver-rules.md` P2; PR #133.
+  follows the probe. Proposal `docs/proposals/2026-12-24-driver-rules.md` P2; PR #141.
 - **behaviour** a whole-list write, and two held entries of one key — a write whose list
   leaves out a key the device holds twice is sent and removes both entries, the empty list
   included; one that keeps the key is refused per value (`NotSupportedError`), naming the
@@ -1758,7 +1758,7 @@ their tags and PR history.
   `testprotocols.l7_firewall:L7Firewall`, `testprotocols.ntp_config:NtpConfig.set_ntp_servers`
   and `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (on the two server lists
   two held entries of one key still make the read raise, and the empty list is sent). Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P3; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3; PR #141.
 - **behaviour** a read reports every object it can report truthfully — a setting the record
   has no field for is no obstacle: the object is reported, and the driver's docstring names
   the setting; a match condition with no field is named in *unreported_matches* (*Added*); who
@@ -1781,7 +1781,7 @@ their tags and PR history.
   the categories `ContentCategory` has a word for, and raises where only part of one word's
   categories is blocked). On a write, a rule equal to a held one keeps that rule and its
   conditions, and a rule that names a condition no held rule carries is refused per value.
-  Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #133.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #141.
 - **behaviour** a setting two functions reach is sent by both, and a setting shared beyond the
   managed object is written — neither function is refused over the other; both reads agree
   afterwards, and the driver's docstring states the shared place. No signature changes.
@@ -1804,7 +1804,7 @@ their tags and PR history.
   (`testprotocols.static_routes:StaticRoutes.add_static_route`). `set_bgp_config` and
   `set_ospf_config` write a setting whose reach goes beyond the managed object, where they
   refused it. A flag that would not read back stays refused. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #141.
 - **behaviour** which error — a write that would keep or change an object its read raises over
   raises the same no-acknowledgement error; where a held entry cannot be read and may be the
   one named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off
@@ -1829,7 +1829,7 @@ their tags and PR history.
   rule members where two rules hold one marked name,
   `testprotocols.firewall_zones:FirewallZones.set_zone_firewall_enabled(True)` where several
   held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7;
-  PR #133.
+  PR #141.
 
 #### Added
 
@@ -2038,7 +2038,7 @@ their tags and PR history.
   `docs/architecture/managed-router-protocol-design.md` M2, M3, M21, M22, M67; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P3,
   `docs/proposals/2026-12-18-own-state-per-object.md` P3,
-  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #66, #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #66, #124, #132, #141.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
@@ -2072,7 +2072,7 @@ their tags and PR history.
   `docs/architecture/managed-router-protocol-design.md` M6, M113; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #66, #115, #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #66, #115, #124, #132, #141.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -2124,7 +2124,7 @@ their tags and PR history.
   `docs/proposals/2026-12-04-managed-router-scope.md` P11,
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
   `docs/proposals/2026-12-18-own-state-per-object.md` P15,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #115, #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #115, #124, #132, #141.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -2298,7 +2298,7 @@ their tags and PR history.
   `vrf` the device does not hold. No time of the last change, and no general track object. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #115, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #115, #132, #141.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan`
   — defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
   `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
@@ -2324,7 +2324,7 @@ their tags and PR history.
   refused per value after them. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #115, #122, #132, #133; *proposed as*
+  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #115, #122, #132, #141; *proposed as*
   `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
@@ -2362,7 +2362,7 @@ their tags and PR history.
   `RoutedInterfaces` or `SwitchPorts` also reaches, the driver stating the shared place.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P16; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #132, #141.
 - **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
   `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
   is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
@@ -2629,7 +2629,7 @@ their tags and PR history.
   tuple and states its failure outcome; the read raises, naming the entry, on a unit where it
   would leave an entry out. Migration: see *Breaking for driver authors*. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P10,
-  `docs/proposals/2026-12-24-driver-rules.md` P4, P7; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4, P7; PRs #122, #141.
 - **model** `testprotocols.models:InterfaceService` — `InterfaceService(name: str, enabled:
   bool, interfaces: tuple[str, ...])`, frozen, no defaults, defined in
   `testprotocols.models.switch_routing`: a service that holds routed interfaces, as
@@ -2677,7 +2677,7 @@ their tags and PR history.
   over an entry that holds the setting; none may ignore it. Proposal
   `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2,
   `docs/proposals/2026-12-18-own-state-per-object.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #141.
 - **fields** `testprotocols.models:SiteToSiteVpnConfig.enabled`, `VpnHub.default_route_enabled`
   — `enabled: bool = True`, keyword-only, placed directly after `role`: the overlay
   participation's own administrative state; `default_route_enabled: bool = True`,
@@ -2848,7 +2848,7 @@ their tags and PR history.
   driver fills it on every rule it reports; a consumer that takes a rule for the whole match
   reads it first, as `testoperations.segmentation:find_matching_deny` does (`###
   testoperations`, *Changed*). Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR
-  #133.
+  #141.
 
 #### Changed
 
@@ -3004,7 +3004,7 @@ their tags and PR history.
   shared place. Text only; the signatures are unchanged. design
   `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M58, M68; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P3, P4,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #132, #141.
 - **docstrings** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` and
   `set_uplink_bandwidth` — a family that marks a packet once for both a rule's limit and an
   uplink's downlink limit refuses per value a rule limit beside a held downlink limit, and the
@@ -3017,7 +3017,7 @@ their tags and PR history.
   Text only; the signatures are unchanged. design
   `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M60; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #124, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #124, #141.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route`,
   `remove_static_route` and `list_static_routes` — a family that keeps the overlay's default
   route (`SiteToSiteVpn`) in the static route table leaves it out of the list and reserves its
@@ -3085,7 +3085,7 @@ their tags and PR history.
   by the released-members proposal announced in PR #115, not by this change. No signature
   changes. The maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of
   that date and in the body of PR #115), no proposal item id; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #115, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P1; PRs #115, #141.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
   `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,
@@ -3273,7 +3273,7 @@ their tags and PR history.
   sent, both reads agree afterwards, and the driver states the shared place; no
   signature change. Migration: none. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P1,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #141.
 - **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`,
   `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_default_uplink` and
   `set_default_uplink` — the designated primary: the uplink the family designates as primary,
@@ -3382,7 +3382,7 @@ their tags and PR history.
   request holding two entries of one key is refused per value, where some drivers merged them or
   took one. Migration: a test names each entry by its key. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #141.
 - **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
   `DhcpReservation.name` — a family that holds no label or name refuses a non-empty one, and one
   whose plane requires it refuses an empty one, where a driver supplied or dropped it. Migration:
@@ -3446,7 +3446,7 @@ their tags and PR history.
   such an object fails with the no-acknowledgement error. Text only; no signature changes. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P1,
   `docs/proposals/2026-12-18-own-state-per-object.md` P1,
-  `docs/proposals/2026-12-24-driver-rules.md` P1, P2; PRs #124, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P1, P2; PRs #124, #132, #141.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`, `probe`,
   `distance`, `tag` and `enabled`, and a write of a field the family holds per route (a tag and the
@@ -3469,7 +3469,7 @@ their tags and PR history.
   router family. Both raises are stated in both docstrings. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2,
   `docs/proposals/2026-12-18-own-state-per-object.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #141.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a source's own state plays no part, so a static route or an interface
   the device holds switched off is a source like any other, and its prefix is listed. Before
@@ -3531,7 +3531,7 @@ their tags and PR history.
   11 keeps the refusal of a write that would displace another member's object, has a write to
   a shared value sent, and gains "Granularity"; question 12 has "Visibility" in place of
   "Partial reads". Text only; no signature changes. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P1; PR #141.
 - **protocol members** `testprotocols.static_routes:StaticRoutes.list_static_routes`,
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (the rule
   reads), `testprotocols.nat_rules:NatRules` (the list reads, released on `ApplianceNat`),
@@ -3542,7 +3542,7 @@ their tags and PR history.
   entries they left out, or raised over; effective at once, since the old and the new list
   cannot both be returned under one name (`docs/proposals/README.md`, "Change at once"). A
   match condition the record has no field for is named in *unreported_matches*. Migration:
-  see *Consumer action*. Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #133.
+  see *Consumer action*. Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #141.
 - **protocol members** `testprotocols.l3_firewall:L3Firewall` and
   `testprotocols.l7_firewall:L7Firewall` (the rule writes),
   `testprotocols.nat_rules:NatRules` (the list writes, released on `ApplianceNat`),
@@ -3552,7 +3552,7 @@ their tags and PR history.
   entries another hand created, now that the reads of the entry above report those
   entries; effective at once. An entry the list leaves out goes whole, with the settings
   no read reports. Migration: see *Consumer action*. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #141.
 
 #### Deprecated
 
@@ -4420,7 +4420,7 @@ their tags and PR history.
   whole-list write, read the list and write back the entries to keep: an entry left out is
   removed, whoever created it. Settings no read reports are lost on an entry that was removed
   and written again. A test on a device that holds one key twice repairs it by writing the
-  list without that key. Proposal `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #133.
+  list without that key. Proposal `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #141.
 - **behaviour** removals, shared settings and errors — a test that relied on a removal being
   refused (a VLAN a port still names, a probe a route follows) finds the object gone and reads
   what the device did with the rest; a write that reaches a setting another function also
@@ -4428,7 +4428,7 @@ their tags and PR history.
   device holds and the record cannot state expects the no-acknowledgement error
   (`add_static_route` of a key `list_static_routes` raises over, `get_url_patterns`,
   `set_vpn_exclusions`, `set_vlan` of an id held on two parent interfaces). Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P5, P7; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P5, P7; PR #141.
 
 ### testoperations
 
@@ -4593,7 +4593,7 @@ their tags and PR history.
   confirm the block. A later rule that blocks the whole match is still found. Migration: none;
   a test that confirmed a block by such a rule finds no match. See the fields
   `unreported_matches` under `### testprotocols`, *Added*. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PR #133.
+  `docs/proposals/2026-12-24-driver-rules.md` P4; PR #141.
 
 #### Deprecated
 
