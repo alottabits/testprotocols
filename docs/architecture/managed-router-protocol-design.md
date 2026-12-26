@@ -6692,10 +6692,11 @@ the proposal's device checks stay open, each with the behaviour it states until 
   rule that lets replies pass stay with `FirewallZones` and as held; the list
   judges the opening of a connection, and replies pass it: where that takes a
   rule, the write that needs it first writes it ahead of the access-list
-  rules, a named exception to "Reads back". A block of either list goes ahead
-  of an allow of the other, for every own rule of a list that is sent (a list
-  equal to the read sends nothing; a rule with `beyond_binding` stays where it
-  is), and `set_forwarding` places a pair the same way; `add_zone` and
+  rules, a named exception to "Reads back". The driver-facing rule "One rule
+  table" gives each rule its place: a block of either list goes ahead of an
+  allow of the other, for every own rule of a list that is sent (a list equal
+  to the read sends nothing; a rule with `beyond_binding` stays where it is),
+  and `set_forwarding` places a pair the same way; `add_zone` and
   `set_zone_defaults` write a zone's default behind both; an own rule behind
   an accepting pair or zone default that can decide its traffic first names it
   in `unreported_matches`, and a closing element there counts as an open end;

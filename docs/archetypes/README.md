@@ -295,7 +295,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Eighteen named rules every driver of a capability follows, beside the properties above ("Write
+Nineteen named rules every driver of a capability follows, beside the properties above ("Write
 outcome", "Acknowledged calls"): "Per-value refusal", "Caller error", "Shared-object scope" and
 "Asynchronous read", the harmonisation proposal's rules i to iv; "Read and write reach",
 "Unrecognised word" and "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
@@ -308,7 +308,8 @@ write reach", "Ambiguous object" and "Undo"); and "Refusal grounds" (the driver-
 `docs/proposals/2026-12-24-driver-rules.md`, which also rewords "Shared-object scope", "Read and
 write reach", "Matched by key", "Ambiguous object", "Undo" and "No side effects", takes over the
 error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and "Which error"
-below). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
+below); and "One rule table" (the filter-and-NAT-rules proposal,
+`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)"). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
 first write). They rest on one principle: a write does what was asked on the named object, and is
@@ -773,6 +774,47 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   by stating the key. Where the contract states no key and the device can hold
   the same value twice (a list whose order is its meaning), the request is
   sent as given.
+- **One rule table.** Some families hold the rules of all interfaces in one
+  table, in which the first match decides. `AccessLists` and `FirewallZones`
+  both write into it. The docstring of `AccessLists.set_acl` says which rules
+  are a binding's own and which belong to `FirewallZones`. This rule gives each
+  its place.
+
+  *An access list.* Only the binding's own rules and the closing element are
+  placed. A rule with `SwitchAclRule.beyond_binding` stays where it is, and a
+  request that holds these alone, as held, is always sent. The own rules and
+  the closing element stand ahead of each rule between two interfaces that lets
+  the binding's traffic through, and of a zone's default. They stand behind the
+  rule that lets replies pass. The own allow rules stand behind each rule
+  between two interfaces that blocks that traffic ("Matched by key"); a zone's
+  default does not count as a rule that blocks. In a list that differs from the
+  read every own rule, one already held included, is placed this way.
+
+  Where a rule that the closing element has to stand ahead of itself stands
+  ahead of a `beyond_binding` rule, the closing element stands ahead of both,
+  provided that every rule of the request from the `beyond_binding` rule on has
+  `RuleAction.DENY`: the same traffic is dropped. Any other order that cannot
+  give this placement is refused per value, naming the rules in the way, and
+  nothing is sent.
+
+  *Two bindings.* Where the table holds the lists of two bindings that the same
+  traffic can match (ingress of one interface, egress of another), traffic
+  passes only if both lists let it through. Where the family's table has no
+  form that gives this, the write is refused per value, naming the other
+  binding, and nothing is sent. The way out is to remove the other binding's
+  own filter first. This holds for a list equal to the read too.
+
+  *A zone pair.* A pair that blocks is written ahead of every access-list rule
+  and of every pair that accepts. A pair that accepts is written behind every
+  access-list rule, the closing elements included, and behind every pair that
+  blocks. Both stand ahead of the zones' defaults ("Matched by key"). An order
+  that cannot give this is refused per value, naming the rules in the way; for
+  a zone's default in the way, the way out is `set_zone_defaults`.
+
+  *A zone's default.* A zone's default is written behind every access-list
+  rule, the closing elements included, and behind every zone pair, whatever its
+  action. A default that is set again with the action it has is put in that
+  place too.
 - **Ambiguous object.** One object the record cannot state fails a read only where
   nothing true can be reported for it. An object's own state is not the ambiguous
   part where its record has a field for it. Where the record can say "not known"

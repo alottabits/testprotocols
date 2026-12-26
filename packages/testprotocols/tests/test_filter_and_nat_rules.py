@@ -110,36 +110,50 @@ def test_p1_the_list_judges_the_opening_of_a_connection() -> None:
     )
 
 
+def _one_rule_table() -> str:
+    readme = _flat("docs/archetypes/README.md")
+    start = readme.index("- **One rule table.**")
+    return readme[start : readme.index("- **Ambiguous object.**", start)]
+
+
 def test_p1_the_place_among_the_rules_between_two_interfaces() -> None:
-    doc = _member("access_lists:AccessLists:set_acl")
-    # The driver-facing rule ("Matched by key"): a block of either list goes first.
+    rule = _one_rule_table()
+    # "Matched by key": a block of either list goes first.
     ordered = (
-        "Only the binding's own rules and the closing element are placed. A ``beyond_binding``"
-        " rule stays where it is, and a request that holds these alone, as held, is always sent.",
+        "Only the binding's own rules and the closing element are placed. A rule with"
+        " `SwitchAclRule.beyond_binding` stays where it is, and a request that holds these alone,"
+        " as held, is always sent.",
         "The own rules and the closing element stand ahead of each rule between two interfaces"
         " that lets the binding's traffic through, and of a zone's default. They stand behind the"
         " rule that lets replies pass.",
         "The own allow rules stand behind each rule between two interfaces that blocks that"
-        ' traffic (``docs/archetypes/README.md``, "Matched by key"); a zone\'s default does not'
-        " count as a rule that blocks.",
-        "A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places."
-        " In any other list every own rule, one already held included, is placed this way, and one"
-        " that names a rule of ``FirewallZones`` in ``unreported_matches`` is refused per value:"
-        " it would not read back with that word. The way out is to drop the word.",
+        ' traffic ("Matched by key"); a zone\'s default does not count as a rule that blocks.',
+        "In a list that differs from the read every own rule, one already held included, is"
+        " placed this way.",
         "the closing element stands ahead of both, provided that every rule of the request from"
-        " the ``beyond_binding`` rule on has ``RuleAction.DENY``: the same traffic is dropped.",
+        " the `beyond_binding` rule on has `RuleAction.DENY`: the same traffic is dropped.",
         # Behind the exception for the closing element, so that the two do not contradict.
         "Any other order that cannot give this placement is refused per value, naming the rules in"
         " the way, and nothing is sent.",
-        "The way out for a pair is ``FirewallZones.remove_forwarding`` and then"
-        " ``set_forwarding``, for a zone's default ``set_zone_defaults``: each gives the rule its"
-        " place. Any other rule is put right on the device.",
     )
-    _has(doc, *ordered)
-    places = [doc.index(sentence) for sentence in ordered]
+    _has(rule, *ordered)
+    places = [rule.index(sentence) for sentence in ordered]
     assert places == sorted(places)
     _has(
-        doc,
+        _member("access_lists:AccessLists:set_acl"),
+        "A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. In"
+        " any other list a rule that names a rule of ``FirewallZones`` in ``unreported_matches``"
+        " is refused per value: it would not read back with that word. The way out is to drop the"
+        " word.",
+        "The own rules and the closing element are placed among the rules of ``FirewallZones`` and"
+        ' of other bindings as "One rule table" (``docs/archetypes/README.md``) states. An order'
+        " that cannot give this is refused per value, naming the rules in the way, and nothing is"
+        " sent.",
+        "The way out for a pair is ``FirewallZones.remove_forwarding`` and then"
+        " ``set_forwarding``, for a zone's default ``set_zone_defaults``: each gives the rule its"
+        " place. Where the list of another binding is in the way, the write is refused for a list"
+        " equal to the read too, and the way out is to remove that binding's own filter first."
+        " Any other rule is put right on the device.",
         "each open part written as the explicit allow rule the read gave (the driver's closing"
         " deny-all then follows), save as ``get_acl`` states for a family with one rule table;",
     )
@@ -167,7 +181,7 @@ def test_p1_an_own_rule_behind_an_accepting_rule_names_it() -> None:
 
 def test_p1_the_lists_of_two_bindings() -> None:
     _has(
-        _member("access_lists:AccessLists:set_acl"),
+        _one_rule_table(),
         "Where the table holds the lists of two bindings that the same traffic can match (ingress"
         " of one interface, egress of another), traffic passes only if both lists let it through."
         " Where the family's table has no form that gives this, the write is refused per value,"
@@ -178,30 +192,35 @@ def test_p1_the_lists_of_two_bindings() -> None:
 
 def test_p1_the_place_of_a_zone_pair() -> None:
     _has(
-        _member("firewall_zones:FirewallZones:set_forwarding"),
-        "On a family that holds the rules of all interfaces in one table, a pair that blocks is"
-        " written ahead of every access-list rule (``AccessLists.set_acl``) and of every pair"
-        " that accepts. A pair that accepts is written behind every access-list rule, the closing"
+        _one_rule_table(),
+        "A pair that blocks is written ahead of every access-list rule and of every pair that"
+        " accepts. A pair that accepts is written behind every access-list rule, the closing"
         " elements included, and behind every pair that blocks. Both stand ahead of the zones'"
-        " defaults",
-        '(``docs/archetypes/README.md``, "Matched by key")',
-        "An order that cannot give this is refused per value, naming the rules in the way; for a"
-        " zone's default in the way, the way out is ``set_zone_defaults``.",
+        ' defaults ("Matched by key"). An order that cannot give this is refused per value,'
+        " naming the rules in the way; for a zone's default in the way, the way out is"
+        " `set_zone_defaults`.",
+    )
+    _has(
+        _member("firewall_zones:FirewallZones:set_forwarding"),
+        "On a family that holds the rules of all interfaces in one table, the pair is written at"
+        ' the place "One rule table" (``docs/archetypes/README.md``) gives, or refused per value'
+        " where no order gives it.",
     )
 
 
 def test_p1_the_place_of_a_zone_default() -> None:
-    place = (
-        "On a family that holds the rules of all interfaces in one table, a zone's default is"
-        " written behind every access-list rule (``AccessLists.set_acl``), the closing elements"
-        " included, and behind every zone pair, whatever its action."
-    )
-    _has(_member("firewall_zones:FirewallZones:add_zone"), place)
     _has(
-        _member("firewall_zones:FirewallZones:set_zone_defaults"),
-        place,
-        "A default that is set again with the action it has is put in that place too.",
+        _one_rule_table(),
+        "A zone's default is written behind every access-list rule, the closing elements"
+        " included, and behind every zone pair, whatever its action. A default that is set again"
+        " with the action it has is put in that place too.",
     )
+    for member in ("add_zone", "set_zone_defaults"):
+        _has(
+            _member(f"firewall_zones:FirewallZones:{member}"),
+            "On a family that holds the rules of all interfaces in one table, a zone's default is"
+            ' written at the place "One rule table" (``docs/archetypes/README.md``) gives.',
+        )
 
 
 def test_p1_the_rule_that_lets_replies_pass() -> None:

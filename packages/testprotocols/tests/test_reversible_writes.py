@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
+    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")

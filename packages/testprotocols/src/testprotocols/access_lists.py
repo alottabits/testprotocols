@@ -118,33 +118,18 @@ class AccessLists(Protocol):
         never moves or removes a held one (a stated exception to "Reads back",
         ``docs/archetypes/README.md``).
 
-        *Placement in the one table.* Only the binding's own rules and the closing element are
-        placed. A ``beyond_binding`` rule stays where it is, and a request that holds these alone,
-        as held, is always sent. The own rules and the closing element stand ahead of each rule
-        between two interfaces that lets the binding's traffic through, and of a zone's default.
-        They stand behind the rule that lets replies pass. The own allow rules stand behind each
-        rule between two interfaces that blocks that traffic (``docs/archetypes/README.md``,
-        "Matched by key"); a zone's default does not count as a rule that blocks.
-
         A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. In
-        any other list every own rule, one already held included, is placed this way, and one that
-        names a rule of ``FirewallZones`` in ``unreported_matches`` is refused per value: it would
-        not read back with that word. The way out is to drop the word.
+        any other list a rule that names a rule of ``FirewallZones`` in ``unreported_matches`` is
+        refused per value: it would not read back with that word. The way out is to drop the word.
 
-        Where a rule that the closing element has to stand ahead of itself stands ahead of a
-        ``beyond_binding`` rule, the closing element stands ahead of both, provided that every rule
-        of the request from the ``beyond_binding`` rule on has ``RuleAction.DENY``: the same traffic
-        is dropped. Any other order that cannot give this placement is refused per value, naming the
-        rules in the way, and nothing is sent. The way out for a pair is
-        ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a zone's default
-        ``set_zone_defaults``: each gives the rule its place. Any other rule is put right on the
+        The own rules and the closing element are placed among the rules of ``FirewallZones`` and of
+        other bindings as "One rule table" (``docs/archetypes/README.md``) states. An order that
+        cannot give this is refused per value, naming the rules in the way, and nothing is sent. The
+        way out for a pair is ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a
+        zone's default ``set_zone_defaults``: each gives the rule its place. Where the list of
+        another binding is in the way, the write is refused for a list equal to the read too, and
+        the way out is to remove that binding's own filter first. Any other rule is put right on the
         device.
-
-        Where the table holds the lists of two bindings that the same traffic can match (ingress of
-        one interface, egress of another), traffic passes only if both lists let it through. Where
-        the family's table has no form that gives this, the write is refused per value, naming the
-        other binding, and nothing is sent. The way out is to remove the other binding's own filter
-        first. This holds for a list equal to the read too.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
         under a free name, and the shared list stays as held. Where the family cannot, it writes

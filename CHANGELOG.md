@@ -3592,13 +3592,14 @@ their tags and PR history.
   docstrings name the paired read, `get_mesh_status().enabled`. Types unchanged.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PR #132.
 - **behaviour** driver-facing rules, one consistent set — `docs/archetypes/README.md`,
-  "Driver-facing rules" (now eighteen rules), gains "Terms", "Stated deviations", "Refusal grounds"
-  and "Which error", and rewords the rules that contradicted each other. A write is refused only
-  where, on the named object, it cannot be exact, cannot read back or has no way back, or where no
-  documented form or no such object exists; the refusal names the ground and the way out. A removal
-  is sent. "Shared-object scope": a setting several objects share is written, never refused for its
-  reach; three exceptions stay refused, a slot that holds one object at a time, one management
-  service on a shared list, and a filter rule that several bindings share
+  "Driver-facing rules" (now nineteen rules), gains "Terms", "Stated deviations", "Refusal grounds",
+  "Which error" and "One rule table" (the place of each access-list rule, zone pair and zone default
+  on a family that holds them in one table), and rewords the rules that contradicted each other. A
+  write is refused only where, on the named object, it cannot be exact, cannot read back or has no
+  way back, or where no documented form or no such object exists; the refusal names the ground and
+  the way out. A removal is sent. "Shared-object scope": a setting several objects share is written,
+  never refused for its reach; three exceptions stay refused, a slot that holds one object at a
+  time, one management service on a shared list, and a filter rule that several bindings share
   (`SwitchAclRule.beyond_binding`), which a write for one binding neither changes nor adds. "Read
   and write reach": an object is reported with the fields the record has, a rule names its further
   match conditions, each with its value, in *unreported_matches*, and a read raises only where a

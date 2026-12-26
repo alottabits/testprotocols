@@ -66,8 +66,7 @@ class FirewallZones(Protocol):
         cannot accept every protocol there refuses it per value.
 
         On a family that holds the rules of all interfaces in one table, a zone's default is written
-        behind every access-list rule (``AccessLists.set_acl``), the closing elements included, and
-        behind every zone pair, whatever its action.
+        at the place "One rule table" (``docs/archetypes/README.md``) gives.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found zones where the family commits atomically, otherwise the steps applied
@@ -204,9 +203,7 @@ class FirewallZones(Protocol):
         cannot accept every protocol there refuses it per value.
 
         On a family that holds the rules of all interfaces in one table, a zone's default is written
-        behind every access-list rule (``AccessLists.set_acl``), the closing elements included, and
-        behind every zone pair, whatever its action. A default that is set again with the action it
-        has is put in that place too.
+        at the place "One rule table" (``docs/archetypes/README.md``) gives.
 
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
@@ -247,13 +244,9 @@ class FirewallZones(Protocol):
         It promises the traffic from *src_zone* to *dst_zone* only. Replies are promised only where
         the pair from *dst_zone* to *src_zone* accepts too.
 
-        On a family that holds the rules of all interfaces in one table, a pair that blocks is
-        written ahead of every access-list rule (``AccessLists.set_acl``) and of every pair that
-        accepts. A pair that accepts is written behind every access-list rule, the closing elements
-        included, and behind every pair that blocks. Both stand ahead of the zones' defaults
-        (``docs/archetypes/README.md``, "Matched by key"). An order that cannot give this is refused
-        per value, naming the rules in the way; for a zone's default in the way, the way out is
-        ``set_zone_defaults``.
+        On a family that holds the rules of all interfaces in one table, the pair is written at the
+        place "One rule table" (``docs/archetypes/README.md``) gives, or refused per value where no
+        order gives it.
 
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
