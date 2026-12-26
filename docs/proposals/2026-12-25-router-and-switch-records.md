@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `router-and-switch-records` — maintainer-originated: a test reads ports, pools, routes, login and flow export on a router or switch and is never told something untrue, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -20,7 +20,7 @@ drivers answer it differently. This proposal corrects them one subject at a time
 | P3 | Link aggregation: PAgP | extend |
 | P4 | QoS: the rules that apply to one port, and which list `set_rules` manages | extend |
 | P5 | Port link: several advertised speeds | extend |
-| P6 | DHCP pool: several gateways, and what open bounds mean | extend |
+| P6 | DHCP pool: several gateways, or none, and what open bounds mean | extend |
 | P7 | DHCP reservation and option: their own switch | defaulted field |
 | P8 | Static route: a route that discards traffic, and whether the sender is told | defaulted field |
 | P9 | Login and authorization sources: a whole protocol, and no check | extend |
@@ -240,7 +240,6 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       rule: QosRule
       managed: bool
 
-
   @runtime_checkable
   class SwitchQos(Protocol):              # switch_qos.py; other members unchanged
       def get_port_rules(self, port: str) -> list[PortQosRule]: ...
@@ -390,11 +389,13 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   The first four hold several. The others refuse more than one, and where they do so today they refuse any.
 
-### P6 — model `InterfaceDhcpConfig`: several gateways, and what open bounds mean
+### P6 — model `InterfaceDhcpConfig`: several gateways or none, and what open bounds mean
 
 - **Item**: P6, model `InterfaceDhcpConfig` (`models/switch_routing.py`) and capability protocol `InterfaceDhcp`.
-- **Need**: two points of the same record, and one sentence of its write.
+- **Need**: three points of the same record, and one sentence of its write.
   - A pool can hand out several gateways. `gateway` holds one, so the read raises over an ordinary pool.
+  - A pool can hand out no gateway, as for a network that is meant to stay isolated. The record takes a network
+    and a gateway or neither, so the read raises, and with it every write of that interface but a removal.
   - `pool_start=None` and `pool_end=None` mean the whole pool subnet minus the reserved ranges. Drivers read
     that in three ways: with the gateway's own address, without it, or from the address after it. A test that
     counts leases gets different answers. One device refuses the strict reading.
@@ -417,16 +418,25 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   gateway the server hands out; they are ``None`` in the other modes." is replaced by*
 
   > In server mode *network* (a CIDR) is the pool's subnet and *gateways* the default gateways the server hands
-  > out, in order, the first preferred; in the other modes *network* is ``None`` and *gateways* is ``[]``. A
-  > family whose pool holds fewer gateways than given refuses the list per value.
+  > out, in order, the first preferred; ``[]`` beside a *network* means that it hands out none. In the other
+  > modes *network* is ``None`` and *gateways* is ``[]``. A family whose pool holds fewer gateways than given
+  > refuses the list per value.
+  >
+  > On a family whose server hands out an address of its own where its pool names no gateway, the read reports
+  > that address. ``[]`` is written there in the form that turns this off, and refused per value where the family
+  > has no such form.
 
-  *The rule "Both or neither" stays, and reads:*
+  *"When they are absent the driver derives the pool from the interface's address." is replaced by*
 
-  > Both or neither: a *network* with ``gateways=[]``, or gateways without a *network*, is invalid input,
-  > ``ValueError`` before any I/O.
+  > Without a *network* the driver derives the pool from the interface's address.
 
-  In the other sentences of the record, of `set_interface_dhcp` and of `get_interface_dhcp`, and in the row of
-  `DEPRECATIONS.md` for a server-mode config without them, "*gateway*" becomes "*gateways*".
+  *The rule "Both or neither: one given without the other is invalid input" is replaced by*
+
+  > Gateways without a *network* are invalid input, ``ValueError`` before any I/O.
+
+  In the other sentences of the record, of `set_interface_dhcp` and of `get_interface_dhcp`, "*gateway*" becomes
+  "*gateways*". The deprecated form, in the record and in its row of `DEPRECATIONS.md`, is a server-mode config
+  without a *network*; *gateways* never becomes required, since ``[]`` has a meaning of its own.
 
   *`InterfaceDhcpConfig`: "``None`` means the whole pool subnet (*network* when given, otherwise the interface's)
   minus the reserved ranges." is replaced by*
@@ -442,13 +452,15 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
 
   | Situation | Error |
   | --- | --- |
-  | One of `network` and `gateways` without the other | `ValueError` |
+  | `gateways` without a `network` | `ValueError` |
+  | `network` with `gateways=[]`, on a family that then hands out an address of its own and cannot turn it off | refused, naming that address |
   | More gateways than the family's pool holds | refused |
 - **Mechanism**: `extend`
   A field of an unreleased form is replaced. Keeping `gateway` beside a list would give
   one setting two places.
 - **Placement**: promote to `testprotocols`.
-- **Affected**: every `InterfaceDhcp` driver, mechanical in most; one stated line each on the bounds.
+- **Affected**: every `InterfaceDhcp` driver, mechanical in most; one stated line each on the bounds, and one on
+  what the server hands out where its pool names no gateway.
   `VlanConfig` is unchanged: its gateway is the appliance's own address.
 - **Neutrality evidence**: the reviewed families of `InterfaceDhcp`.
 
@@ -465,6 +477,15 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   | FortiOS, RouterOS | one, by their drivers | without |
   | RDK-B | one | from the address after the gateway: the device refuses a start at or below it |
 
+  *A pool that names no gateway.* Where the gateway is a setting of its own, the pool can be held without it: on
+  Cisco IOS XE `default-router` is an "(Optional)" step of the pool's configuration (IP Addressing: DHCP
+  Configuration Guide 17.x, "Configuring the Cisco IOS DHCP Server"). What the server then hands out is not
+  established for every family.
+
+  *Before the merge of the `feat:` PR:* for each family, a page of its documentation, or a device, shows what a
+  pool without a gateway hands out. Until then the family's read raises over such a pool, and ``[]`` is refused
+  per value. A driver never reports ``[]`` on an assumption.
+
 ### P7 — models `DhcpReservation` and `DhcpOption`: their own switch
 
 - **Item**: P7, models `DhcpReservation` and `DhcpOption` (`models/sdwan_appliance.py`).
@@ -479,7 +500,6 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       type: DhcpOptionType
       value: str
       enabled: bool = field(default=True, kw_only=True)
-
 
   @dataclass
   class DhcpReservation:                  # models/sdwan_appliance.py
@@ -526,7 +546,6 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       SENT = "sent"
       SILENT = "silent"
       UNSTATED = "unstated"
-
 
   @dataclass(kw_only=True)
   class StaticRoute:                      # models/sdwan_appliance.py; other fields unchanged
@@ -578,7 +597,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
   > value changes that route and adds no second one. On a family where one setting decides the notice for every
   > discard route (a setting of the null interface, say), a value other than the one in effect is written there,
   > and every other discard route reads the new value too; the driver states that reach in a ``lossy:`` line
-  > ("Shared-object scope"). A value equal to the one in effect leaves the setting alone.
+  > ("Shared-object scope"), which also names the order of the two steps. A value equal to the one in effect
+  > leaves the setting alone.
   >
   > Writing that setting is one of the steps the failure outcome covers. After a rejection the setting and the
   > entry are as found where the family commits atomically; otherwise the steps applied before the rejection stay,
@@ -670,10 +690,8 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       def default_port(self) -> int:
           return 1812 if self is AaaProtocol.RADIUS else 49
 
-
   class NoCheck(Enum):                    # operator_login.py
       NO_CHECK = "no_check"
-
 
   NO_CHECK: Final = NoCheck.NO_CHECK
 
@@ -815,9 +833,7 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       SESSIONS = "sessions"
       COMMANDS = "commands"
 
-
   AccountingServer = str | AaaProtocol
-
 
   @runtime_checkable
   class OperatorLogin(Protocol):          # other members unchanged
@@ -974,7 +990,6 @@ error*, the one `docs/archetypes/README.md` names. "Refused" below always means 
       secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
       acct_secret: Secret | None = field(default=None, repr=False, kw_only=True)
       enabled: bool = field(default=True, kw_only=True)
-
 
   @runtime_checkable
   class AaaClient(Protocol):              # aaa_client.py; other members unchanged
@@ -1311,6 +1326,7 @@ def get_port_rules(self, port: str) -> list[PortQosRule]:
 | --- | --- |
 | `PortLinkConfig(True, speed_mbps=1000)` | `PortLinkConfig(True, speeds_mbps=frozenset({1000}))` |
 | `InterfaceDhcpConfig(..., gateway="192.0.2.1")` | `InterfaceDhcpConfig(..., gateways=["192.0.2.1"])` |
+| a *network* without a *gateway* raises `ValueError` | `gateways=[]` beside a *network*: the pool hands out none |
 | `get_accounting(level=None)` | `get_accounting(scope=AccountingScope.COMMANDS, level=None)` |
 | `AaaProtocol.RADIUS` used as text | `AaaProtocol.RADIUS.value` |
 | `set_login_order(["r1", "r2", LOCAL_ACCOUNTS])`, on a family whose order names protocols only (P9) | `set_server_order(AaaProtocol.RADIUS, ["r1", "r2"])`, then `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])` |
@@ -1328,6 +1344,7 @@ updated in the same `feat:` change.
 | Every rule is visible in exactly one place | driver rules, P4, item 5 | kept, with one stated exception for a read that has no write (P4) |
 | An empty *interfaces* is a caller error | the record and the write on `main` | devices hold the state, so the read needs a value a write takes (P13) |
 | One pool gateway | the record on `main` | six families document several (P6) |
+| A pool's network and gateway: both or neither | the record on `main` | a device can hold a pool that hands out no gateway (P6) |
 | A read leaves no object out | driver rules, P4 | kept, with one stated exception: the key cannot name an IPv6 group (P14) |
 | "An enum a caller passes has no cannot-tell member" | `docs/architecture/precise-types-design.md`, "The cannot-tell member", rule 2 | kept, with one more exception beside `SecretForm`: `DiscardNotice.UNSTATED`, so that a route read can be written back unchanged. Unlike `SecretForm.UNREADABLE` it is taken on a write. The maintainer decided on 2026-12-25 that a second field says yes, no or not known; the exception is this proposal's (P8, open point 7) |
 | `AaaProtocol` is a `StrEnum` | `docs/architecture/managed-router-protocol-design.md` | it now stands beside server names in one list (P9) |
@@ -1362,13 +1379,16 @@ updated in the same `feat:` change.
     the family that shares the destination list, the driver states it.
 12. **Unambiguous members.** *Values:* `[]`, `None` and `()` each get one meaning per field (P2, P5, P10, P13).
     `DiscardNotice.UNSTATED` is the cannot-tell member, with one meaning in a read and in a request (P8).
-    *Identity:* P8 and P15. *Partial reads:* P4 shows what the managed list leaves out and marks its
+    `gateways=[]` beside a *network* is no gateway; without one no pool is stated, and the driver derives it
+    (P6). *Identity:* P8 and P15. *Partial reads:* P4 shows what the managed list leaves out and marks its
     entries; P14 states its scope.
     *Ask or tag:* `scope` is required and has no default.
 
 ## Open points
 
-Each has a recommendation, which the text above follows.
+Accepted by the maintainer on 2026-12-26: 1 to 4 and 6 to 8 as recommended, 5 the other way.
+
+Each has a recommendation, which the text above follows, except in point 5.
 
 1. **`AaaProtocol` as a plain `Enum`** (P9). *Recommendation:* yes. A separate enum for "every server of" would name
    each protocol twice.
@@ -1379,6 +1399,8 @@ Each has a recommendation, which the text above follows.
    them out, say so, and record them in `GAPS.md`. They are not the port's, and which apply depends on the packet.
 5. **A pool that hands out no gateway** (P6). `network` with `gateways=[]` could state it. *Recommendation:* keep the
    error for 0.14.0, and the read raises as today. Allowing it later breaks nobody.
+   *Decided on 2026-12-26:* covered in 0.14.0. Every driver changes for the list of gateways anyway, and a later
+   change would touch each of them again.
 6. **Going back from a separate accounting secret to a shared one** (P12). `update_server` has no value for it.
    *Recommendation:* remove and add the server, or write the same secret twice. No marker value.
 7. **`UNSTATED` in a request** (P8). It needs an exception to the rule that an enum a caller passes has no
@@ -1395,6 +1417,33 @@ Each has a recommendation, which the text above follows.
 2. A discard route says in a second field whether the device tells the sender: yes, no, or not known. This was
    chosen over a flag that leaves the point open: a read hides nothing, and a removed route can be put back as it
    was (P8).
+
+## Outcome
+
+Decided by the maintainer on 2026-12-26, after the review of 9464889, which accepted every item without a
+condition. The change of P6 for open point 5 was made with this decision, after that review.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-26 | the item as written |
+| P2 | accepted | 2026-12-26 | the item as written |
+| P3 | accepted | 2026-12-26 | the item as written |
+| P4 | accepted | 2026-12-26 | every reference driver of the two switch archetypes implements `get_port_rules` or refuses it whole before merge (Release and migration, *Reference drivers*) |
+| P5 | accepted | 2026-12-26 | the item as written |
+| P6 | accepted | 2026-12-26 | the check marked "Before the merge"; open point 5 decided the other way, a pool that hands out no gateway is covered (2026-12-26) |
+| P7 | accepted | 2026-12-26 | the item as written |
+| P8 | accepted | 2026-12-26 | open point 7 accepted on 2026-12-26: `UNSTATED` may be written, and `precise-types-design.md` records the exception beside `SecretForm`; note N2 of the review of 9464889 folded in: the `lossy:` line names the order of the two steps |
+| P9 | accepted | 2026-12-26 | the item as written |
+| P10 | accepted | 2026-12-26 | the item as written |
+| P11 | accepted | 2026-12-26 | the item as written |
+| P12 | accepted | 2026-12-26 | the item as written |
+| P13 | accepted | 2026-12-26 | the item as written |
+| P14 | accepted | 2026-12-26 | the item as written |
+| P15 | accepted | 2026-12-26 | the item as written |
+
+The open points are accepted as recommended, except point 5.
+
+---
 
 ## Review response (testprotocols review team, 2026-12-25)
 
@@ -1802,3 +1851,121 @@ No imprecise member is added.
 | N3 | Taken: the guide, its chapter and section are cited. | P8, Neutrality evidence |
 | N4 | Taken: the shared setting is one of the steps of the failure outcome. | P8, `add_static_route` |
 | N5 | Taken: each review stands before the response to it. | the rounds below "Settled with the maintainer" |
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on cbf6500; not a round. The delta answers the one condition and takes up four notes. It adds no member, field, signature or placement.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | carried from cbf6500 |
+| P2 | accept | yes | carried from cbf6500 |
+| P3 | accept | yes | carried from cbf6500 |
+| P4 | accept | yes | carried from cbf6500; the *Reference drivers* paragraph now names all four reference-corpus rules |
+| P5 | accept | yes | carried from cbf6500 |
+| P6 | accept | yes | carried from cbf6500 |
+| P7 | accept | yes | carried from cbf6500 |
+| P8 | accept | yes | C1 met by way (a): the exception to rule 2 is named in "Decisions reopened", argued from the `SecretForm` precedent and put to the maintainer as open point 7. The failure outcome covers the shared setting, and the Cisco citation is now verified |
+| P9 | accept | yes | carried from cbf6500 |
+| P10 | accept | yes | carried from cbf6500 |
+| P11 | accept | yes | carried from cbf6500 |
+| P12 | accept | yes | carried from cbf6500 |
+| P13 | accept | yes | carried from cbf6500 |
+| P14 | accept | yes | carried from cbf6500 |
+| P15 | accept | yes | carried from cbf6500 |
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-25-router-and-switch-records.md:612-617`, `:622-623`, `:1332`, `:1384-1386` |
+
+**C1.** Way (a) asked for five things. All five are now in the document:
+- **The rule is named.** "Decisions reopened" has a row for "An enum a caller passes has no cannot-tell member", citing `docs/architecture/precise-types-design.md`, "The cannot-tell member", rule 2 (`:1332`). The rule is quoted the same way on `main` (`precise-types-design.md:328-331`).
+- **The reason.** It is the `SecretForm` reason: a route that was read can be written back unchanged (`:614-615`, `:1332`). That matches the recorded exception (`precise-types-design.md:380-386`).
+- **The difference from `SecretForm`.** `UNREADABLE` is rejected on a write, while `UNSTATED` is taken there and means the driver touches no setting that decides the notice (`:615-616`, `:1332`).
+- **The `feat:` PR records the exception** beside `SecretForm` (`:617`).
+- **The maintainer's decision of 2026-12-25 is named** (`:1332`). The contributor also separates two things. The maintainer settled the second field and its three answers ("Settled with the maintainer", 2). The exception itself is this proposal's and goes to the maintainer as open point 7, with a recommendation (`:1384-1386`). That is the accurate way to record it, and the row no longer reopens the rule silently.
+
+The rejected alternative (way (b)) is also argued now (`:622-623`).
+
+### 0. Neutrality
+
+The delta adds one vendor citation, the Cisco guide title and section, inside P8's Neutrality evidence table (`:634`). It adds no organisation, site, host, address, person or ticket identifier. The rest of the delta is text the contributor wrote or moved, and a new "Round 3 — response to conditions" table. The PR still changes only the one proposal file. No violation.
+
+### 1. Recorded decisions
+
+- **P8.** The departure from rule 2 of "The cannot-tell member" is now named in "Decisions reopened" and argued in the item (C1 above), so it is not a silent reopening. Accepting the item makes the exception, as open point 7 recommends. The Outcome should say so (N1).
+- The other rows of "Decisions reopened" are unchanged.
+
+### 2. Vendor and tool neutrality
+
+**The factual crux, verified.** The previous review could not open Cisco's page. This time I fetched the chapter the IOS XE row now cites: IP Routing Configuration Guide, Cisco IOS XE 17.x, "Configuring Virtual Interfaces" (`/c/en/us/td/docs/routers/ios/config/17-x/ip-routing/b-ip-routing/m_ir-cfg-vir-if-xe.html`, in the guide's "Tunneling" group). Its "Null Interfaces" section has the quoted sentence: "By default, a packet sent to the null interface causes the router to respond by sending an Internet Control Message …".
+- Its configuration task says: "The only interface configuration command that you can specify for the null interface is the no ip unreachables command."
+- The page has an "ICMP Unreachable Messages from Null Interfaces" subsection.
+- The page says nothing about IPv6 for the null interface. That supports the row's IPv6 `UNSTATED` until the device check (`:648-651`).
+
+The IOS XE IPv4 read of `SENT` and `SILENT` therefore rests on a published page. The other rows are unchanged.
+
+### 3. Placement ladder walked
+
+No change. P8 stays on rung 3: two defaulted fields. The delta adds no contract change.
+
+### 4. Correct home
+
+Unchanged: `testprotocols`.
+
+### 5. Overlap with capability protocols
+
+No change. No new overlap.
+
+### 6. Overlap with operations
+
+No change. Way (a) keeps one enum, so no read-to-write transition is needed in `testoperations`.
+
+### 7. One consumer, and why now
+
+Unchanged. The substitute is the neutrality evidence across the reviewed-family lists. The P4 condition on reference drivers is now worded to match `docs/archetypes/README.md`, "The reference corpus" (`:1261-1265`). It names all four rules:
+- check the device's immediate response;
+- raise on a rejection;
+- require a published positive acknowledgement;
+- read no state back.
+
+### 8. Every write verifiable
+
+**`add_static_route` (P8).** On a family where one setting decides the notice for every discard route, the failure outcome now counts writing that setting as one of the steps (`:583-585`):
+- Where the family commits atomically, the setting and the entry are as found after a rejection.
+- Otherwise the steps applied before the rejection stay, the setting included where it was written first.
+
+This is the form question 8 asks for: as-found only where the family's own mechanism gives it, never a promise on every family, and the driver puts nothing back. Which step comes first on IOS XE is a per-family fact (N2).
+
+`remove_static_route` and `list_static_routes` are unchanged.
+
+### 9. Precise types
+
+No change. `DiscardNotice` is unchanged, and one enum is kept by way (a).
+
+### 10. Proportionality
+
+No change. Keeping one enum avoids a second enum and a transition in `testoperations`, which is the lighter form. The contributor declined the prior note on `discard` and `discard_notice` holding one bit twice, and gave a reason (Round 3 response). As a note, it binds nothing.
+
+### 11. Method grain
+
+No change to P8's grain. The shared IOS XE setting is still written and its reach stated, under the accepted driver rules, P1, item 5. The failure text now covers it (question 8). No finding.
+
+### 12. Unambiguous members
+
+**(b) Driver-filled enums.** `DiscardNotice.UNSTATED` is still both a cannot-tell member on a read and a value the caller passes. Rule 2 forbids that unless an exception is recorded, and the exception is now named, argued and put to the maintainer (C1 above). On meaning:
+- In a request, `UNSTATED` means the driver touches no setting that decides the notice (`:561-563`).
+- A family takes it only where its read can give nothing else (`:563-564`, `:616-617`).
+- Open point 8 still refuses `UNSTATED` on a family whose read always knows (`:1387-1388`).
+
+So a test that writes back what it read gets the same entry on every family. No finding.
+
+The other checks are unchanged from cbf6500.
+
+### Conditions
+None.
+
+### Notes
+- N1 (P8): the "Decisions reopened" row (`:1332`) leaves the exception to rule 2 to the maintainer through open point 7. The Outcome that closes this proposal should record the maintainer's answer to open point 7 with its date. The `feat:` PR's entry in `precise-types-design.md` can then cite a decision, as the `SecretForm` entry cites the one of 2026-12-11.
+- N2 (P8): on IOS XE IPv4, the route and the null interface's setting are two device steps. Which one is written first decides the state after a rejection (`:583-585`). Name that order in the same `lossy:` line that states the setting's reach, so a test knows which step may remain.
