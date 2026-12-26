@@ -730,6 +730,7 @@ def test_p4_none_never_stands_for_a_process_the_read_leaves_out(member: str) -> 
     doc = _doc(_member(member))
     assert "Where the device holds only such a process, the read raises" in doc
     assert "``None`` always says that the device holds none" in doc
+    assert "fails there too: it never returns as if the device held none" in doc
 
 
 def test_p3_gaps_names_the_policy_rules_that_cannot_stand_side_by_side() -> None:
