@@ -77,6 +77,11 @@ class Ospf(Protocol):
         On a family whose OSPF process is an object that always exists and whose never-configured
         state is on no cited page, the read never returns ``None`` (``set_ospf_config`` states the
         gap).
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, an OSPF process beside the one read (another number, version or
+        routing instance), or an interface whose subnet the configuration does not state, is left
+        out of this read, for now; the driver's docstring says so.
         """
         ...
 
@@ -90,7 +95,7 @@ class Ospf(Protocol):
         ...
 
     def get_ospf_neighbors(self) -> list[OspfNeighborStatus]:
-        """Return the state of every OSPF neighbour (operational read).
+        """Return the state of every OSPF neighbour but those named below (operational read).
 
         A family that prints the state with a designated-router role reports the state alone.
         ``uptime_seconds`` is the up time the family prints for the adjacency, and
@@ -100,5 +105,9 @@ class Ospf(Protocol):
         established, and where the family prints no such time. ``address`` and ``interface``
         are each ``None`` where the family does not print them. A family with no neighbour
         read refuses the member.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a neighbour of the OSPF version the driver does not read is left out
+        of this read, for now; the driver's docstring says so.
         """
         ...

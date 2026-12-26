@@ -93,6 +93,10 @@ class Bgp(Protocol):
         no cited page, the read never returns ``None`` (``set_bgp_config`` states the gap). On a
         family whose only off state carries AS 0, a record with AS 0 that holds neighbours or
         networks reads switched off, never ``None``.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a BGP process or neighbour beside the ones read (another routing
+        instance or driver group) is left out of this read, for now; the driver's docstring says so.
         """
         ...
 

@@ -127,7 +127,12 @@ class AaaClient(Protocol):
         ...
 
     def list_servers(self) -> list[AaaServerConfig]:
-        """Return all registered servers, each with its ``secret`` as the family gives it."""
+        """Return all registered servers, each with its ``secret`` as the family gives it.
+
+        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
+        counts for this member, a server the device holds without a name the driver can report is
+        left out of this read, for now; the driver's docstring says so.
+        """
         ...
 
     def get_server(self, name: str) -> AaaServerConfig:

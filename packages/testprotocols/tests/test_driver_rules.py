@@ -713,6 +713,10 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
         "nat_rules:NatRules:get_port_forwarding_rules",
         "l3_firewall:L3Firewall:get_outbound_rules",
         "l7_firewall:L7Firewall:get_rules",
+        "ospf:Ospf:get_ospf_config",
+        "ospf:Ospf:get_ospf_neighbors",
+        "bgp:Bgp:get_bgp_config",
+        "aaa_client:AaaClient:list_servers",
     ],
 )
 def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> None:

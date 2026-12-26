@@ -95,7 +95,8 @@ class L3Firewall(Protocol):
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a rule of a network segment other than the one the driver's
-        inventory names is left out of this read, for now; the driver's docstring says so.
+        inventory names, or between two zones that none of the three rule lists covers, is left out
+        of this read, for now; the driver's docstring says so.
         """
         ...
 
