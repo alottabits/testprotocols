@@ -578,8 +578,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   connection.
 
   Third, one routing process that serves several instances or address families,
-  where the write would change a part the caller did not name.
-  `Bgp.set_bgp_config` (*One process for all instances*) refuses: the removal
+  in these cases only; a setting the process holds once is otherwise written
+  like any shared setting. `Bgp.set_bgp_config` (*One process for all instances*) refuses: the removal
   of the process, and a new AS number the family can only write by removing it,
   while the section of an instance is held; a main-table write whose whole
   neighbour list would have to hold a neighbour of a section; a section written
