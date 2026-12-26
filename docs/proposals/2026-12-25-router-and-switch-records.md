@@ -2122,3 +2122,21 @@ Written with the `feat:` PR. The items stand as accepted; the implementation sta
   `add_static_route`, the list of non-key fields names `discard_notice`.
 - **P15, `OspfInterfaceSettings`.** It takes the sentence on area IDs without "*areas* is a set", which is a field of
   `OspfConfig`.
+
+After an independent review of the implementation:
+
+- **P4, `SwitchQos.set_rules`, "there is no way out through the contract".** The sentence stays as accepted. It departs from
+  "Refusal grounds" (`docs/archetypes/README.md`), where a refusal names the way out. The reason: no member removes
+  another hand's QoS list, so the caller can only leave the port out of the scope.
+- **P4, `SwitchQos.set_rules`, an empty list.** The refusal begins "With a non-empty rule list". The accepted text also covered
+  `set_rules([], PortScope.ALL)`, which the same docstring accepts with any scope; an empty list displaces nothing.
+- **P4, `SwitchQos.set_rules`, the held scope.** Added: a scope the managed list already holds is sent again. Otherwise
+  writing back what was read is refused where a port later got a list of its own beside a switch-wide one.
+- **P8, `StaticRoutes.add_static_route`.** Added: a family that holds one entry per destination refuses the add of a
+  discard route while a next hop is held, or the reverse. "The key" above decides it, but no docstring text carried it.
+- **P10, `OperatorLogin.set_accounting`.** Added: both members are refused where the pages do not show whether the family accounts
+  the scope. The error table above decides it; without the sentence the read could give `[]`, "accounted to no server".
+- **Smaller additions.** P2: the driver's docstring states whether the native VLAN still passes. P9, `set_login_order`:
+  `KeyError` for a name that is not registered holds where the order names servers. P12, `update_server`: a rewrite that cannot
+  carry a separate *acct_secret* across is refused as for *secret*. P8, `StaticRoute`: one next hop, "or none, for a
+  discard route".

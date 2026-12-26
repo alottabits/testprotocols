@@ -207,8 +207,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "switch_qos",
         "SwitchQos.set_rules",
         "This member manages one rule list and one port set; the write replaces the list and "
-        "the scope together. A list the switch holds beside it is left as held. Where a port of "
-        "the requested scope holds another list, and the managed one could take effect there "
+        "the scope together. A list the switch holds beside it is left as held. With a "
+        "non-empty rule list, where a port of the requested scope holds another list, and "
+        "the managed one could take effect there "
         "only by replacing it, the write is refused per value (``NotSupportedError``), naming "
         "the port and that list, and nothing is sent; there is no way out through the contract. "
         "``PortScope.ALL`` covers every port, so one such port is enough.",
@@ -514,7 +515,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "operator_login",
         "OperatorLogin.set_accounting",
         "A family that does not account *scope* refuses a non-empty list per value; its read "
-        "gives ``[]``. On a family that holds one server list for both scopes, a write of one "
+        "gives ``[]``. Where the cited pages do not show whether the family accounts *scope*, "
+        "both members raise ``NotSupportedError``, saying so. On a family that holds one "
+        "server list for both scopes, a write of one "
         "scope's servers changes the other's as well: the write is sent and the driver states "
         'it in a ``lossy:`` line ("Shared-object scope"). ``[]`` there switches off the scope '
         "alone, and the list goes with the last one.",
@@ -705,6 +708,86 @@ GAINED: list[tuple[str, str, str, str]] = [
         "operator_login",
         "OperatorLogin.set_accounting",
         "``set_accounting([], scope=…, level=…)``",
+    ),
+    (
+        "P4",
+        "switch_qos",
+        "SwitchQos.set_rules",
+        "With a non-empty rule list, where a port of the requested scope holds another list, "
+        "and the managed one could take effect there only by replacing it, the write is "
+        "refused per value",
+    ),
+    (
+        "P4",
+        "switch_qos",
+        "SwitchQos.set_rules",
+        "A scope the managed list already holds displaces nothing, so writing it again is sent.",
+    ),
+    (
+        "P8",
+        "static_routes",
+        "StaticRoutes.add_static_route",
+        "A family that holds one entry per destination cannot hold a discard route beside a "
+        "next hop: the add of either is refused per value (``NotSupportedError``) while the "
+        "other is held, naming it.",
+    ),
+    (
+        "P10",
+        "operator_login",
+        "OperatorLogin.set_accounting",
+        "Where the cited pages do not show whether the family accounts *scope*, both members "
+        "raise ``NotSupportedError``, saying so.",
+    ),
+    (
+        "P12",
+        "aaa_client",
+        "AaaClient.update_server",
+        "pass *secret* with the change; the same holds for a separate *acct_secret*.",
+    ),
+    (
+        "P9",
+        "operator_login",
+        "OperatorLogin.set_login_order",
+        "On a family whose order names servers, raises KeyError for a name that is not registered.",
+    ),
+    (
+        "P2",
+        "models.switch",
+        "SwitchPort",
+        "The driver's docstring states whether the untagged native VLAN still passes on a "
+        "trunk with an empty list.",
+    ),
+    (
+        "P8",
+        "models.sdwan_appliance",
+        "StaticRoute",
+        "One static route entry: a destination and one next hop, or none, for a discard route.",
+    ),
+    (
+        "P8",
+        "models.sdwan_appliance",
+        "StaticRoute",
+        "one destination and one next hop, or none, for a discard route.",
+    ),
+    (
+        "P6",
+        "interface_dhcp",
+        "InterfaceDhcp.get_interface_dhcp",
+        "``None`` where the pool is the widest range (``InterfaceDhcpConfig``)",
+    ),
+    (
+        "P6",
+        "models.switch_routing",
+        "InterfaceDhcpConfig",
+        "With a *network* the driver writes it and *gateways* as the pool and does not check "
+        "them against the interface's address",
+    ),
+    (
+        "P8",
+        "models.sdwan_appliance",
+        "StaticRoute",
+        "A family whose entry always names an exit interface reads it on every entry with a "
+        "next hop and, for such an entry, refuses ``interface=None`` per value",
     ),
 ]
 

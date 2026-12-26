@@ -1244,10 +1244,11 @@ their tags and PR history.
   in place, and no released symbol changes. The two order reads return `list[LoginSource] |
   None` (`None` for "nothing configured"); the four per-level members take a required
   keyword-only `level: int | None`, and the two accounting members a required keyword-only
-  `scope: AccountingScope` beside it; the four members `get_aaa_model_enabled`,
-  `set_aaa_model_enabled`, `get_remote_login_auth` and `set_remote_login_auth` are new mandatory
-  members. Migration: implement them, or stub each as `raise NotSupportedError("<what the family
-  lacks>")`, the AAA model read returning `None` where the family has no such switch. Proposal
+  `scope: AccountingScope` beside it (a scope whose accounting the cited pages do not show is
+  refused, read and write); the four members `get_aaa_model_enabled`, `set_aaa_model_enabled`,
+  `get_remote_login_auth` and `set_remote_login_auth` are new mandatory members. Migration:
+  implement them, or stub each as `raise NotSupportedError("<what the family lacks>")`, the AAA
+  model read returning `None` where the family has no such switch. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PRs #124, #000.
 - **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
@@ -1846,11 +1847,12 @@ their tags and PR history.
   NotSupportedError("SwitchQos.get_port_rules")` where the family has no read of what applies to
   a port. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules` — the member manages one
-  list and leaves every other list as held. Where a port of the requested scope holds another
-  list, and the managed one could take effect there only by replacing it, the write is refused
-  per value (`NotSupportedError`), naming the port and that list, nothing sent. Old shape: the
-  write could displace the other list. The signature is unchanged. Migration: read what the
-  ports hold before the first write and refuse. Proposal
+  list and leaves every other list as held. With a non-empty rule list, where a port of the
+  requested scope holds another list, and the managed one could take effect there only by
+  replacing it, the write is refused per value (`NotSupportedError`), naming the port and that
+  list, nothing sent; an empty list, and a scope the managed list already holds, are sent. Old
+  shape: the write could displace the other list. The signature is unchanged. Migration: read
+  what the ports hold before the first write and refuse. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
 - **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a new
   keyword `acct_secret: str | Secret | None = None`, the secret for accounting where it is
@@ -1872,13 +1874,16 @@ their tags and PR history.
   `DhcpOption.enabled` — defaulted, keyword-only fields a write takes. Migration: fill them on a
   read, instead of raising over a trunk with an empty list or an entry held switched off, and
   refuse on a write the value the family cannot hold (`True` for the first, `False` for the
-  others). Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P2, P7; PR #000.
+  others); state in the docstring whether the untagged native VLAN still passes on a trunk with
+  an empty list. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P2, P7; PR
+  #000.
 - **fields** `testprotocols.models:StaticRoute.discard`, `discard_notice` — a route that drops
   its traffic is read and written instead of making `list_static_routes` raise. Migration: fill
   both on a read, `DiscardNotice.UNSTATED` where neither the configuration nor the documentation
   shows whether the sender is told; take on a write exactly the values the read can give, and
-  refuse the others per value; refuse `discard=True` where the family has no such route.
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
+  refuse the others per value; refuse `discard=True` where the family has no such route, and,
+  where it holds one entry per destination, the add of a discard route beside a next hop or the
+  reverse. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
 - **docstrings** `testprotocols.models:BgpNeighbor`, `OspfInterfaceSettings`, `SnmpCommunity`,
   `OspfConfig` — the key of each list record is stated (*peer_ip*; *interface* and *area*; the
   community string), and one key twice in one request is a caller error (`ValueError`); area IDs

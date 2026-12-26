@@ -277,8 +277,8 @@ def test_p2_no_docstring_states_a_dead_end() -> None:
     source = ROOT / "packages/testprotocols/src/testprotocols"
     for path in source.rglob("*.py"):
         text = " ".join(path.read_text(encoding="utf-8").split())
-        # The one refusal that keeps the sentence displaces another list; it is no removal
-        # (proposal 2026-12-25, router and switch records, P4).
+        # One stated departure from "Refusal grounds": no member removes another hand's QoS
+        # list (proposal 2026-12-25, router and switch records, Design delta, P4).
         allowed = 1 if path.name == "switch_qos.py" else 0
         assert text.count("no way out through the contract") == allowed, path
 

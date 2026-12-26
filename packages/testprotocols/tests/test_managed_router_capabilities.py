@@ -215,7 +215,7 @@ def test_update_server_states_the_rewrite_that_needs_the_secret() -> None:
         "On a family where an update rewrites the entry (a *protocol* change; on some families "
         "any change), the family carries the held secret into the rewritten entry where it can "
         "and refuses per value, before any write, an update given without *secret* where it "
-        "cannot; pass *secret* with the change." in doc
+        "cannot; pass *secret* with the change; the same holds for a separate *acct_secret*." in doc
     )
 
 

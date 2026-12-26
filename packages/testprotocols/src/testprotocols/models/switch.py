@@ -284,7 +284,8 @@ class SwitchPort:
     of the list; ``allowed_vlans`` is then ``[]``. ``allows_no_vlan=True`` with a non-empty
     ``allowed_vlans``, or on a port whose mode is not ``PortMode.TRUNK``, is malformed
     (``ValueError``). A port that is no trunk reads ``False``. A family that cannot hold a trunk
-    with an empty list refuses ``True`` per value.
+    with an empty list refuses ``True`` per value. The driver's docstring states whether the
+    untagged native VLAN still passes on a trunk with an empty list.
     """
 
     name: str

@@ -65,19 +65,20 @@ class SwitchQos(Protocol):
         """Replace the ordered QoS classification rule list and the ports it takes effect on.
 
         This member manages one rule list and one port set; the write replaces the list and the
-        scope together. A list the switch holds beside it is left as held. Where a port of the
-        requested scope holds another list, and the managed one could take effect there only by
-        replacing it, the write is refused per value (``NotSupportedError``), naming the port and
-        that list, and nothing is sent; there is no way out through the contract. ``PortScope.ALL``
-        covers every port, so one such port is enough. *ports* ``PortScope.ALL`` is every port of
-        this switch; a list of ports means the rules take effect on the ports named and on no other.
-        A port the switch does not have is a ``KeyError``, before any write. An empty port list with
-        a non-empty rule list holds the rules bound to no port; a family that cannot hold rules so
-        refuses it per value (``NotSupportedError``), before any write. ``set_rules([], ...)`` is
-        accepted with any scope, ``[]`` included: with no rules there is nothing to take effect. The
-        scope of an empty rule list is not held: ``get_rule_ports`` then reads ``[]`` whatever scope
-        was passed, the one stated exception to "Reads back". Paired reads ``get_rules`` and
-        ``get_rule_ports``.
+        scope together. A list the switch holds beside it is left as held. With a non-empty rule
+        list, where a port of the requested scope holds another list, and the managed one could take
+        effect there only by replacing it, the write is refused per value (``NotSupportedError``),
+        naming the port and that list, and nothing is sent; there is no way out through the
+        contract. ``PortScope.ALL`` covers every port, so one such port is enough. A scope the
+        managed list already holds displaces nothing, so writing it again is sent. *ports*
+        ``PortScope.ALL`` is every port of this switch; a list of ports means the rules take effect
+        on the ports named and on no other. A port the switch does not have is a ``KeyError``,
+        before any write. An empty port list with a non-empty rule list holds the rules bound to no
+        port; a family that cannot hold rules so refuses it per value (``NotSupportedError``),
+        before any write. ``set_rules([], ...)`` is accepted with any scope, ``[]`` included: with
+        no rules there is nothing to take effect. The scope of an empty rule list is not held:
+        ``get_rule_ports`` then reads ``[]`` whatever scope was passed, the one stated exception to
+        "Reads back". Paired reads ``get_rules`` and ``get_rule_ports``.
 
         A family that attaches the rules switch-wide only refuses a port list per value
         (``NotSupportedError``). A family that cannot make the rules take effect refuses the

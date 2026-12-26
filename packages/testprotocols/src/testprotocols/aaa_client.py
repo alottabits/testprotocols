@@ -104,15 +104,15 @@ class AaaClient(Protocol):
         accounting secret where the entry's ``acct_secret`` reads ``None``, and leaves a separate
         one as held.
 
-        A *protocol* equal to the held one is no change. A *protocol* change without *port*
-        sets the new protocol's default port (``AaaProtocol.default_port``), not the held one.
-        An entry changed to TACACS+ drops its held accounting port (``acct_port`` reads None),
-        and an *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+
-        and not changed, or changed to it) raises ValueError before any write. On a family
-        where an update rewrites the entry (a *protocol* change; on some families any change),
-        the family carries the held secret into the rewritten entry where it can and refuses
-        per value, before any write, an update given without *secret* where it cannot; pass
-        *secret* with the change.
+        A *protocol* equal to the held one is no change. A *protocol* change without *port* sets the
+        new protocol's default port (``AaaProtocol.default_port``), not the held one. An entry
+        changed to TACACS+ drops its held accounting port (``acct_port`` reads None), and an
+        *acct_port* given for an entry that is TACACS+ after this call (held as TACACS+ and not
+        changed, or changed to it) raises ValueError before any write. On a family where an update
+        rewrites the entry (a *protocol* change; on some families any change), the family carries
+        the held secret into the rewritten entry where it can and refuses per value, before any
+        write, an update given without *secret* where it cannot; pass *secret* with the change; the
+        same holds for a separate *acct_secret*.
 
         On a family whose login accounting is one switch of the login service for every server, the
         entry is sent whatever that switch's state, with or without an accounting port, and the

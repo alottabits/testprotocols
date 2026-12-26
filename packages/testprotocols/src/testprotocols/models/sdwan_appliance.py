@@ -1741,11 +1741,11 @@ class DiscardNotice(StrEnum):  # request and result
 
 @dataclass(kw_only=True)
 class StaticRoute:
-    """One static route entry: a destination and one next hop.
+    """One static route entry: a destination and one next hop, or none, for a discard route.
 
-    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and
-    one next hop. Every static route the record describes is listed and managed, whoever
-    created it (``docs/archetypes/README.md``, "Read and write reach").
+    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and one
+    next hop, or none, for a discard route. Every static route the record describes is listed and
+    managed, whoever created it (``docs/archetypes/README.md``, "Read and write reach").
 
     The next hop is an address (``gateway``), an interface (``interface``), or both, the address
     then reached through that interface. ``gateway`` is an address of the destination's address

@@ -114,12 +114,12 @@ class OperatorLogin(Protocol):
 
         Each entry is a ``LoginSource``: a server name registered on ``AaaClient``,
         ``LOCAL_ACCOUNTS``, an ``AaaProtocol`` or ``NO_CHECK``; a later entry is tried only when the
-        earlier ones cannot be reached. Raises KeyError for a name that is not registered. ``[]``
-        stays a ``ValueError`` before any device I/O; ``[LOCAL_ACCOUNTS]`` stays an explicit
-        local-only order. A family on which the device applies a default order when none is
-        configured refuses ``None`` per value: the default order is written back explicitly, which
-        reads the same. Where it is not yet established that "nothing configured" is a state of its
-        own on the family, ``None`` is refused per value.
+        earlier ones cannot be reached. On a family whose order names servers, raises KeyError for a
+        name that is not registered. ``[]`` stays a ``ValueError`` before any device I/O;
+        ``[LOCAL_ACCOUNTS]`` stays an explicit local-only order. A family on which the device
+        applies a default order when none is configured refuses ``None`` per value: the default
+        order is written back explicitly, which reads the same. Where it is not yet established that
+        "nothing configured" is a state of its own on the family, ``None`` is refused per value.
 
         The write does not switch the remote-login lines.
 
@@ -212,10 +212,11 @@ class OperatorLogin(Protocol):
         the family's, and the driver's docstring states it.
 
         A family that does not account *scope* refuses a non-empty list per value; its read gives
-        ``[]``. On a family that holds one server list for both scopes, a write of one scope's
-        servers changes the other's as well: the write is sent and the driver states it in a
-        ``lossy:`` line ("Shared-object scope"). ``[]`` there switches off the scope alone, and the
-        list goes with the last one.
+        ``[]``. Where the cited pages do not show whether the family accounts *scope*, both members
+        raise ``NotSupportedError``, saying so. On a family that holds one server list for both
+        scopes, a write of one scope's servers changes the other's as well: the write is sent and
+        the driver states it in a ``lossy:`` line ("Shared-object scope"). ``[]`` there switches off
+        the scope alone, and the list goes with the last one.
 
         On a family whose accounting slot holds three audit flags, switched on and left on, the
         flags belong to the slot's accounting: ``set_accounting([], scope=…, level=…)``, and a write
