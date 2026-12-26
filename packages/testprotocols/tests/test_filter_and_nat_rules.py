@@ -238,7 +238,8 @@ def test_p1_the_rule_that_lets_replies_pass() -> None:
         "One exception is named: a family that holds the rules of all interfaces in one table may"
         " let replies pass by a rule. The write that needs that rule first, of a zone pair"
         " (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it where it is"
-        " missing, and no read reports it."
+        " missing, and no read reports it. No member removes it (a stated departure from"
+        ' "Undo"): it lets through only the traffic of a connection that was let in already.'
     ) in readme
     assert 'One exception, the rule that lets replies pass, is named under "Reads back".' in readme
 

@@ -690,7 +690,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   family that holds the rules of all interfaces in one table may let replies
   pass by a rule. The write that needs that rule first, of a zone pair
   (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it
-  where it is missing, and no read reports it.
+  where it is missing, and no read reports it. No member removes it (a stated
+  departure from "Undo"): it lets through only the traffic of a connection that
+  was let in already.
   An address or a prefix has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
