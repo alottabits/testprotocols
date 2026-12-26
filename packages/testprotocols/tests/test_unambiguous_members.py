@@ -250,7 +250,7 @@ def test_p3_the_rule_sentence() -> None:
     doc = _doc(wan_uplinks)
     for fragment in (
         "the uplink name is the name ``get_uplinks()`` reports for the uplink, the device's own"
-        " key for the WAN interface",
+        " key for the uplink",
         "the driver translates between that key and the uplink name",
         "a write is refused per value (``NotSupportedError`` naming the uplink and the label)",
         "a read fails with the no-acknowledgement error naming the label rather than reporting"
@@ -2892,10 +2892,15 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.models",
             "WanMode",
             None,
-            "It is a read value: a write may carry it only for a connection that reads"
-            " ``UNKNOWN``, where it leaves the addressing method as the device holds it, so"
-            " ``set(get())`` sends nothing for it; on any other connection it is a caller error"
-            " (``ValueError``).",
+            "``AS_HELD`` keeps the addressing method the connection holds, whatever it is, with"
+            " that method's own parts; nothing is sent for them. It is a choice of the caller,"
+            " not a cannot-tell member.",
+        ),
+        (
+            "testprotocols.models",
+            "WanModeKind",
+            None,
+            "``UNKNOWN``: the device does not state how the connection obtains its address",
         ),
         (
             "testprotocols.models",

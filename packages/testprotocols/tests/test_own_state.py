@@ -1126,7 +1126,7 @@ def test_p11_fields() -> None:
     # The records the proposal leaves as they are.
     assert "enabled" not in [name for name, _, _ in _fields(L7Rule)]
     assert [name for name, _, _ in _fields(PortMapping)][-1] == "enabled"
-    assert [name for name, _, _ in _fields(HostBlock)] == ["mac", "schedule", "enabled"]
+    assert [name for name, _, _ in _fields(HostBlock)] == ["mac", "schedules", "enabled"]
     assert not HostBlock.__dataclass_fields__["enabled"].kw_only
     # A released construction still constructs, on.
     assert Zone("lan").enabled is True

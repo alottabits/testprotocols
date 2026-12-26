@@ -1276,6 +1276,7 @@ def test_p20_wan_session_split() -> None:
     assert WanSession in protocol_mro(WanConnection)
     assert protocol_attrs(WanConnection) == {
         "set_wan_connection",
+        "remove_wan_connection",
         "get_wan_connection",
         "list_wan_connections",
         "get_wan_state",

@@ -120,9 +120,17 @@ class WifiBssConfig:
     network name, ``access_point_enabled`` reads it; ``True`` on a family without one. Neither
     field states the radio's switch (``WifiRadio.get_enabled``).
 
+    ``None`` in *mfp*, *dtim_period* or *captive_portal* means that the device does not report the
+    setting for a BSS. It is never replaced by a usual value or by one worked out from
+    *security_mode*. No member of ``WifiBss`` takes ``None`` for these three: a caller that writes
+    found values back leaves them out.
+
+    *radius_server_name* is ``None`` when the mode is not an Enterprise one, and when the device
+    does not name the server of an Enterprise BSS; *security_mode* tells the two apart.
+
     Deprecated: the plain ``str`` form of *band*, *security_mode* and *mfp*; each field
-    narrows to its enum. Removal not before the first release 6 months after the release
-    that deprecates it.
+    narrows to its enum, *mfp* to ``MfpMode | None``. Removal not before the first release 6
+    months after the release that deprecates it.
     """
 
     name: str  # stable logical handle
@@ -132,12 +140,12 @@ class WifiBssConfig:
     enabled: bool
     broadcast_enabled: bool
     security_mode: WifiSecurityMode | str
-    radius_server_name: str | None  # references AaaClient registry; None when not Enterprise
-    mfp: MfpMode | str
+    radius_server_name: str | None  # references AaaClient registry; None: see above
+    mfp: MfpMode | str | None  # None: not reported
     vlan_id: int | None
     max_clients: int | None
-    dtim_period: int
-    captive_portal: WifiCaptiveConfig
+    dtim_period: int | None  # None: not reported
+    captive_portal: WifiCaptiveConfig | None  # None: not reported
     access_point_enabled: bool = field(default=True, kw_only=True)  # the serving point's own switch
 
 
@@ -147,6 +155,11 @@ class WifiStation:
 
     Stats are point-in-time snapshots; cumulative counters (bytes, packets,
     retries) are since the start of the current association.
+
+    ``None`` in *associated_since*, in a byte or packet counter or in *tx_retries* means that the
+    driver cannot give the figure for a station: the device does not report it, or its form is not
+    yet established. ``0`` is never a stand-in, and neither is the time of the read. *tx_retries* is
+    a count, never a share of recent packets.
 
     *band* is a :class:`WifiBand`; a plain string naming one is stored as given.
 
@@ -161,16 +174,16 @@ class WifiStation:
     bss_name: str  # logical BSS handle the station is associated to
     band: WifiBand | str
     ip_address: str | None  # station's IP if known to the AP (e.g. via DHCP snooping)
-    associated_since: float  # Unix timestamp
+    associated_since: float | None  # Unix timestamp; None: see the docstring
     rssi_dbm: int
     snr_db: int | None  # None if the driver doesn't report SNR
     tx_rate_mbps: float  # last known PHY rate AP -> station
     rx_rate_mbps: float  # last known PHY rate station -> AP
-    tx_bytes: int
-    rx_bytes: int
-    tx_packets: int
-    rx_packets: int
-    tx_retries: int
+    tx_bytes: int | None  # None: see the docstring, as for the four fields below
+    rx_bytes: int | None
+    tx_packets: int | None
+    rx_packets: int | None
+    tx_retries: int | None
     capability_flags: list[str] = field(default_factory=list[str])
 
 
@@ -319,12 +332,15 @@ class WpsMethod(StrEnum):
 
     PUSH_BUTTON = "push_button"
     PIN = "pin"
+    UNSTATED = "unstated"  # the device reports the session and not its method
 
 
 @dataclass(frozen=True)
 class WpsState:
-    """A BSS's WPS session: its *session* state and the *method* it was opened with (``None``
-    while ``IDLE``)."""
+    """A BSS's WPS session: its *session* state and the *method* it was opened with. *method* is
+    ``None`` exactly while *session* is ``IDLE``, and ``WpsMethod.UNSTATED`` where the device
+    reports a session and not the method it was opened with, or where *session* is ``UNKNOWN`` and
+    no method is stated."""
 
     session: WpsSessionState
     method: WpsMethod | None

@@ -12,6 +12,9 @@ from testprotocols.models.cpe_gateway import (
     BridgeMemberState,
     DnsHostOverride,
     DnsUpstream,
+    HeldPppoeCredentials,
+    HeldWanConnection,
+    HeldWanIpv6,
     HostAttachment,
     HostBlock,
     LanHost,
@@ -25,8 +28,12 @@ from testprotocols.models.cpe_gateway import (
     WanConnectionState,
     WanIpv6,
     WanIpv6Mode,
+    WanIpv6ModeKind,
+    WanKeep,
     WanMode,
+    WanModeKind,
     WanStatus,
+    WanUnreported,
     WanVlan,
     Weekday,
     WeeklySchedule,
@@ -331,10 +338,8 @@ from testprotocols.models.wifi import (
 )
 
 __all__ = [
-    # radius
     "AaaProtocol",
     "AaaServerConfig",
-    # switch
     "AccessPolicy",
     "AccessPolicyType",
     "AclBinding",
@@ -343,13 +348,10 @@ __all__ = [
     "AcsClientSwitchKind",
     "AcsConfig",
     "AggregationMode",
-    # wan_edge
     "AppFlow",
-    # sdwan_appliance
     "ApplicationCategory",
     "ApplicationMatch",
     "ArpEntry",
-    # cpe_gateway
     "AutoMappingProtocol",
     "AutoPortMappingEntry",
     "BandwidthLimit",
@@ -365,7 +367,6 @@ __all__ = [
     "BridgeMemberState",
     "Brownout",
     "CapacityEnforcement",
-    # capture
     "CaptureFilter",
     "CategoryMatch",
     "CellularState",
@@ -373,17 +374,14 @@ __all__ = [
     "Chain",
     "ChannelWidth",
     "ClassCounters",
-    # firewall
     "Connection",
     "ConntrackStats",
     "ContentCategory",
     "ControlPlaneClassCounters",
-    # tr069
     "CpeConnectionStatus",
     "CpuCoverage",
     "CpuLoad",
     "CpuScope",
-    # dhcp
     "DHCPTraceData",
     "DHCPV6TraceData",
     "DeclaredCapacity",
@@ -402,7 +400,6 @@ __all__ = [
     "DslLineState",
     "DslLineStatus",
     "Duplex",
-    # emission
     "EmitResult",
     "EventLogEntry",
     "ExclusionExit",
@@ -414,9 +411,11 @@ __all__ = [
     "FlowExportConfig",
     "FlowExportProtocol",
     "FlowMatch",
-    # networking
     "GroupRecord",
     "HTTPResult",
+    "HeldPppoeCredentials",
+    "HeldWanConnection",
+    "HeldWanIpv6",
     "HostAttachment",
     "HostBlock",
     "HostMatch",
@@ -424,10 +423,8 @@ __all__ = [
     "ICMPPacketData",
     "IPAddresses",
     "ImageSource",
-    # impairment
     "ImpairmentProfile",
     "InterfaceBinding",
-    # switch_routing
     "InterfaceDhcpConfig",
     "InterfaceMode",
     "InterfaceService",
@@ -450,31 +447,26 @@ __all__ = [
     "LinkStatus",
     "LldpNeighbor",
     "LoadAverage",
-    # l2_common
     "MacTableEntry",
     "MalwareConfig",
     "MalwareMode",
     "ManagementBinding",
     "ManagementService",
     "ManagementServiceState",
-    # multicast
     "McastGroup",
     "McastSource",
-    # qoe
     "MeasurementSpec",
     "MemoryUtilization",
     "MeshRole",
     "MfpMode",
     "MulticastGroupRecord",
     "MulticastGroupRecordType",
-    # voice
     "MwiStatus",
     "NatInboundAllow",
     "NatInterfaceMark",
     "NatInterfaceRole",
     "NatMode",
     "NatRule",
-    # router
     "NatTranslation",
     "NmapPort",
     "NmapPortState",
@@ -524,7 +516,6 @@ __all__ = [
     "QosClassifier",
     "QosRule",
     "QosTrustMode",
-    # packets
     "RIPv2PacketData",
     "RadiusAccountingRecord",
     "RadiusServerConfig",
@@ -558,7 +549,6 @@ __all__ = [
     "SnmpAccess",
     "SnmpCommunity",
     "SnmpValueType",
-    # lifecycle
     "SoftwareImage",
     "StaticAddressing",
     "StaticRoute",
@@ -579,7 +569,6 @@ __all__ = [
     "ThreatCategory",
     "TrafficLogging",
     "TrafficMatch",
-    # traffic
     "TrafficResult",
     "TrafficShapingRule",
     "TrafficSpec",
@@ -619,13 +608,16 @@ __all__ = [
     "WanConnectionState",
     "WanIpv6",
     "WanIpv6Mode",
+    "WanIpv6ModeKind",
+    "WanKeep",
     "WanMode",
+    "WanModeKind",
     "WanStatus",
+    "WanUnreported",
     "WanVlan",
     "WebAction",
     "Weekday",
     "WeeklySchedule",
-    # wifi
     "WifiAcl",
     "WifiAclMode",
     "WifiBand",

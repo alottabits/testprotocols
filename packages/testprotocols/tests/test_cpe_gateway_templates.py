@@ -16,6 +16,7 @@ PROTOCOLS = [
         "testprotocols.wan_connection",
         {
             "set_wan_connection",
+            "remove_wan_connection",
             "get_wan_connection",
             "list_wan_connections",
             "get_wan_state",
@@ -63,7 +64,7 @@ PROTOCOLS = [
     (
         "UspAgent",
         "testprotocols.usp_agent",
-        {"set_controller", "get_controller", "get_agent_state"},
+        {"set_controller", "remove_controller", "list_controllers", "get_agent_state"},
     ),
 ]
 
@@ -76,10 +77,16 @@ MULTI_STEP_WRITES = {
     # the removals the §6 "Method grain" table pairs with the multi-step writes above
     "unblock_host": ("testprotocols.host_filter", "HostFilter"),
     "delete_bridge": ("testprotocols.l2_bridge", "L2Bridge"),
+    "remove_wan_connection": ("testprotocols.wan_connection", "WanConnection"),
+    "remove_controller": ("testprotocols.usp_agent", "UspAgent"),
+    "add_host_override": ("testprotocols.dns_forwarder", "DnsForwarder"),
+    "remove_host_override": ("testprotocols.dns_forwarder", "DnsForwarder"),
 }
 
 BY_NAME_MEMBERS = [
     ("testprotocols.wan_connection", "WanConnection", "get_wan_connection"),
+    ("testprotocols.wan_connection", "WanConnection", "remove_wan_connection"),
+    ("testprotocols.usp_agent", "UspAgent", "remove_controller"),
     ("testprotocols.wan_connection", "WanConnection", "get_wan_state"),
     ("testprotocols.wan_connection", "WanConnection", "reset_session"),
     ("testprotocols.dns_forwarder", "DnsForwarder", "remove_host_override"),
@@ -446,7 +453,7 @@ def test_wps_cancel_and_state() -> None:
         "TIMEOUT",
         "UNKNOWN",
     ]
-    assert [m.name for m in WpsMethod] == ["PUSH_BUTTON", "PIN"]
+    assert [m.name for m in WpsMethod] == ["PUSH_BUTTON", "PIN", "UNSTATED"]
     assert [f.name for f in dataclasses.fields(WpsState)] == ["session", "method"]
     module_doc = inspect.getdoc(importlib.import_module("testprotocols.wifi_onboarding")) or ""
     assert "NotImplementedError" not in module_doc

@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from testprotocols.models.networking import Secret
+
 
 @dataclass
 class CpeConnectionStatus:
@@ -62,12 +64,17 @@ class AcsClientSwitchKind(StrEnum):
 class AcsConfig:
     """The CPE's own ACS configuration.
 
-    *username* and *password* authenticate the CPE to the ACS, *connection_request_username*
-    and *connection_request_password* the ACS to the CPE; each is ``None`` where the ACS does
-    not authenticate that direction. The two passwords are required on a write when the ACS
-    authenticates and ``None`` on every read: no family returns a stored secret, and the
-    written value is confirmed by ``Tr069Client.is_tr069_connected`` after the next inform.
-    Both passwords are left out of ``repr``.
+    *username* and *password* authenticate the CPE to the ACS, *connection_request_username* and
+    *connection_request_password* the ACS to the CPE. A user name is ``None`` where the device holds
+    none for that direction.
+
+    Each password is a ``Secret`` in the form the device gives it, or ``None`` where the device
+    holds none. ``UNREADABLE`` means that the device holds a user name for the direction and does
+    not return the password; a mask in its place is no password. Each password is judged on its own:
+    a device may return one and not the other. Both are left out of ``repr``.
+
+    A family that returns no password cannot show one held without a user name: there the field
+    reads ``None``, and writing that configuration back removes the password.
 
     ``enabled`` is the ACS client's switch, as read (``AcsClientSwitchKind``): ``UNKNOWN`` only
     where the family publishes the switch's write and no read of it. ``Tr069Client.set_acs`` does
@@ -77,8 +84,8 @@ class AcsConfig:
     enabled: AcsClientSwitchKind
     url: str
     username: str | None
-    password: str | None = field(repr=False)
+    password: Secret | None = field(repr=False)
     periodic_inform_enabled: bool
     periodic_inform_interval_s: int
     connection_request_username: str | None
-    connection_request_password: str | None = field(repr=False)
+    connection_request_password: Secret | None = field(repr=False)
