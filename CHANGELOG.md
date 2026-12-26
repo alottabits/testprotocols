@@ -865,8 +865,10 @@ their tags and PR history.
   `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
   and kind, `remove_host_override` the override with that name and address (`KeyError` where
   none). No released version carries the earlier shape, so a consumer of a released version has
-  nothing to do. Migration: take the record and match by all its fields.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+  nothing to do. Migration: take the record and match by its key, name and kind, or name and
+  address; `DnsHostOverride.enabled` and `match_subdomains` are no part of it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #122, #000.
   *Temporary row: the release PR removes it.*
 - **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
   `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
