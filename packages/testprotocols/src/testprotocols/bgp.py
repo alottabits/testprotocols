@@ -96,7 +96,10 @@ class Bgp(Protocol):
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a BGP process or neighbour beside the ones read (another routing
-        instance or driver group) is left out of this read, for now; the driver's docstring says so.
+        instance or driver group), or an advertised network the device holds as a filter that covers
+        more than that network, is left out of this read, for now; the driver's docstring says so.
+        Where the device holds only such a process, the read raises the no-acknowledgement error
+        naming it: ``None`` always says that the device holds none.
         """
         ...
 

@@ -193,8 +193,8 @@ class StaticRoutes(Protocol):
         keeps it in this route table.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a route of a routing instance or network segment other than the one
-        the driver's inventory names is left out of this read, for now; the driver's docstring says
-        so.
+        counts for this member, a route of a routing instance, logical device or network segment
+        other than the one the driver's inventory names is left out of this read, for now; the
+        driver's docstring says so.
         """
         ...

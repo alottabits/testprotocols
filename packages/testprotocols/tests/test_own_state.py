@@ -1558,13 +1558,15 @@ def test_p15_sentences() -> None:
     assert (
         "Every destination the device holds is reported, one switched off with ``enabled=False``."
         " An empty *roles* list means every message of the roles the family can map, never none:"
-        " a destination the device holds that no rule of the family selects any message for"
-        " cannot be stated by the record and is not reported." in get
+        " a destination the device holds that no rule of the family selects any message for, or"
+        " only messages no ``SyslogRole`` names, cannot be stated by the record and is not"
+        " reported." in get
     )
     assert "receives no messages is not reported" not in get
     put = _doc(SyslogConfig.set_syslog_servers)
     assert (
-        "So is a held destination that no rule of the family selects any message for, which"
+        "So is a held destination that no rule of the family selects any message for, or only"
+        " messages no ``SyslogRole`` names, which"
         " the read does not report."
     ) in put
     assert "receives no messages" not in put

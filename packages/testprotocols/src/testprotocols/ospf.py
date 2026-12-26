@@ -81,7 +81,9 @@ class Ospf(Protocol):
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, an OSPF process beside the one read (another number, version or
         routing instance), or an interface whose subnet the configuration does not state, is left
-        out of this read, for now; the driver's docstring says so.
+        out of this read, for now; the driver's docstring says so. Where the device holds only such
+        a process, the read raises the no-acknowledgement error naming it: ``None`` always says that
+        the device holds none.
         """
         ...
 

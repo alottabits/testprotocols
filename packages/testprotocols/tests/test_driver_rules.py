@@ -723,3 +723,15 @@ def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> No
     doc = _doc(_member(member))
     assert "objects that a read leaves out on some families" in doc
     assert "is left out of this read, for now" in doc
+
+
+@pytest.mark.parametrize("member", ["ospf:Ospf:get_ospf_config", "bgp:Bgp:get_bgp_config"])
+def test_p4_none_never_stands_for_a_process_the_read_leaves_out(member: str) -> None:
+    doc = _doc(_member(member))
+    assert "Where the device holds only such a process, the read raises" in doc
+    assert "``None`` always says that the device holds none" in doc
+
+
+def test_p3_gaps_names_the_policy_rules_that_cannot_stand_side_by_side() -> None:
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "policy rules of several functions in one list that cannot stand side by side" in gaps

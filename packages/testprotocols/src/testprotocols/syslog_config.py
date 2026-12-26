@@ -32,9 +32,9 @@ class SyslogConfig(Protocol):
         entry the driver's docstring leaves out by design is left as held: a server that is not the
         caller's configuration (one learnt from DHCP), or one of another routing instance, which the
         record cannot name (``docs/archetypes/README.md``, "Read and write reach"). So is a held
-        destination that no rule of the family selects any message for, which the read does not
-        report. Two held entries of one key make the read raise, naming them, and the empty list is
-        sent.
+        destination that no rule of the family selects any message for, or only messages no
+        ``SyslogRole`` names, which the read does not report. Two held entries of one key make the
+        read raise, naming them, and the empty list is sent.
 
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
         order, each with the roles the device holds for it: a device that holds no per-destination
@@ -54,9 +54,9 @@ class SyslogConfig(Protocol):
     def get_syslog_servers(self) -> list[SyslogServer]:
         """Return the configured syslog destinations.
 
-        Every destination the device holds is reported, one switched off with ``enabled=False``.
-        An empty *roles* list means every message of the roles the family can map, never none: a
-        destination the device holds that no rule of the family selects any message for cannot be
-        stated by the record and is not reported.
+        Every destination the device holds is reported, one switched off with ``enabled=False``. An
+        empty *roles* list means every message of the roles the family can map, never none: a
+        destination the device holds that no rule of the family selects any message for, or only
+        messages no ``SyslogRole`` names, cannot be stated by the record and is not reported.
         """
         ...
