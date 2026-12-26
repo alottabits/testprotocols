@@ -1868,7 +1868,6 @@ their tags and PR history.
       if vrf is not None:
           raise NotSupportedError(f"OSPF process of vrf {vrf!r}")
       ...
-
   def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
       if vrf is not None:
           raise NotSupportedError(f"BGP process of vrf {vrf!r}")
