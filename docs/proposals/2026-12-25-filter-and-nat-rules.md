@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Use case | `filter-and-nat-rules` — maintainer-originated: a test can rely on what a filter, NAT, shaping or exclusion rule says, and can write back the list it read, on every family, before 0.14.0 |
 | Round | 3 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -199,19 +199,20 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > Where the device holds one list per address family, a rule belongs to the family that its addresses or its
   > protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order between an IPv4 rule and an IPv6
   > rule decides no packet, so any is accepted. A rule that names neither family is written into both lists, at
-  > its place among the rules of each. A protocol of one family with an address of the other is a caller error
-  > (``ValueError``).
+  > its place among the rules of each.
   >
   > ``get_acl`` reports a rule that both lists hold once, where these shared rules stand in the same order in
   > both. Between two of them it returns the IPv4 rules first. Any other held rule that names neither family,
   > by its addresses or its protocol, is reported for its own list, with ``0.0.0.0/0`` or ``::/0`` as source.
   >
-  > On every device, ``0.0.0.0/0`` and ``::/0`` only name the address family. Where the protocol or the other
-  > address names it already, that side reads ``"any"``; where nothing else does, the prefix is reported as
-  > source. The two spellings are one rule.
+  > On every device, a protocol of one family with an address of the other is a caller error (``ValueError``),
+  > and ``0.0.0.0/0`` and ``::/0`` only name the address family. Where the protocol or the other address names
+  > it already, that side reads as any address (``"any"`` during the deprecation period). Where nothing else
+  > names it, one such prefix is reported, as source: a rule written with it on both sides, or as destination
+  > only, reads back with it as source and any address as destination. The spellings are one rule.
 
-  Every request fits: one list always gives two lists in which the shared rules have the same order. So nothing
-  is refused here, and the request reads back, apart from the order that decides no packet.
+  Every request fits: one list always gives two lists in which the shared rules have the same order. So no
+  valid request is refused here, and the request reads back, apart from the order that decides no packet.
 
   A rule that names its family by its protocol only reads the same from one list and from two:
 
@@ -282,7 +283,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   > months, beside the new field. Where the member says so, a rule also names here another rule, of this
   > list or another, that decides part of its traffic.
 
-  The last sentence replaces "each one added there leaves the tuple" in driver rules P4. During that period a
+  The sentence on later fields replaces "each one added there leaves the tuple" in driver rules P4. During that period a
   writer may give the field, the word, or both; where they disagree, the call is a `ValueError`.
 
   *The protocol where a record is nested.* `FlowMatch` has no such field; the word stands on the
@@ -351,7 +352,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   ```
 
   The key becomes `(match, unreported_matches)`, in the record and in the paragraph "*The key*" of
-  `set_vpn_exclusions`.
+  `set_vpn_exclusions`. The word by which two overlapping exclusions name each other (below) is not part of
+  the key, and that paragraph says so.
 
   Added to `get_vpn_exclusions`:
 
@@ -818,7 +820,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
   Added to `ShapingRule`:
 
   > ``DscpMatch`` states a rule whose only condition is the DSCP value. A rule that also matches one address
-  > family only names that condition in ``unreported_matches``. On a read, *match* and the released
+  > family only names that condition in ``unreported_matches``. A rule with several conditions that a match
+  > kind could each state has *match* ``None`` and names every one of them there: no driver picks one. On a read, *match* and the released
   > pair are all ``None`` where the rule's only conditions are in ``unreported_matches``. In a write, a rule
   > with no match and no such word is a caller error (``ValueError``).
 
@@ -1141,6 +1144,8 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 
 ## Open points for the maintainer
 
+Accepted as recommended by the maintainer on 2026-12-26, all nine.
+
 | | Question | Written here as | Recommendation |
 | --- | --- | --- | --- |
 | 1 | P1: a rule that names this interface together with others | as a rule for every interface: kept, never changed | keep; `set_acl` would otherwise change another interface |
@@ -1150,7 +1155,7 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 | 5 | P5: the outbound list has an order | evaluation order | keep; an exemption has no meaning without it |
 | 6 | P5: a destination on an outbound rule | a field, *destination_cidrs*, in the key | keep; without it the usual exemption cannot be written, and a later field would change the key |
 | 7 | P7: a domain name as destination | `()` and a word in *unreported_matches* | keep; it follows driver rules P4, item 2 |
-| 8 | P8: a shaping rule with several conditions, each of which `TrafficMatch` could state | not decided; only DSCP is settled | *match* `None` and every condition a word, so that no driver picks |
+| 8 | P8: a shaping rule with several conditions, each of which `TrafficMatch` could state | not decided at the review; written into P8 with the acceptance | *match* `None` and every condition a word, so that no driver picks |
 | 9 | P12: the same sentence for `tcp_can_connect` and `udp_can_reach` | included | keep; the wrong answer is the same |
 
 ## Round 2 — response to conditions
@@ -1190,6 +1195,29 @@ PR rewrites a quoted sentence first, the change here applies to its new text.
 | N1 | The sentence covers a rule of this list or another. | P3 |
 | N2 | The word is the other exclusion's match. It is not part of the key. | P4 |
 | N3 | A set the mask cannot express is refused per value. | P8 |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-26, after the review of 8109fed, which accepted every item without a
+condition.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-26 | the item as written |
+| P2 | accepted | 2026-12-26 | notes N1, N2 and N3 of the review of 8109fed folded in: one `/0` prefix is reported, as source, where nothing else names the family; "any address" instead of the spelling; the caller error holds on every device |
+| P3 | accepted | 2026-12-26 | note N4 folded in: the replaced sentence is named |
+| P4 | accepted | 2026-12-26 | note N4 folded in: the word of an overlapping pair is not part of the key, said beside the key too |
+| P5 | accepted | 2026-12-26 | the item as written |
+| P6 | accepted | 2026-12-26 | the item as written |
+| P7 | accepted | 2026-12-26 | the item as written |
+| P8 | accepted | 2026-12-26 | open point 8 written into the text of `ShapingRule`: several conditions, *match* `None`, every condition a word |
+| P9 | accepted | 2026-12-26 | the item as written |
+| P10 | accepted | 2026-12-26 | the item as written |
+| P11 | accepted | 2026-12-26 | the item as written |
+| P12 | accepted | 2026-12-26 | the item as written |
+
+The device checks in the evidence tables stay open checks of the reference drivers. The nine open points are
+accepted as recommended.
 
 ## Review response (testprotocols review team, 2026-12-25)
 
@@ -1497,3 +1525,63 @@ Unchanged from e7c1d0f: neutrality evidence across the recorded family lists is 
 - N1 (P3, P4): P3's new sentence covers "a rule of another list" (`:270-271`). P4 has two exclusions of the same list name each other (`:353-355`). Widen P3's sentence to "another rule, of this list or another, where the member says so", so the field text covers both uses.
 - N2 (P4): An exclusion has no name; its key is `(match, unreported_matches)`. Say which word names the other exclusion of an overlapping pair, for example its match in the device's words. Because each word is part of the other's key, also say that the pair is paired by its matches when a request gives it back as read.
 - N3 (P8): FortiGate matches a set through `tos`/`tos-mask` (`:838`), so it can hold only the sets that one value and mask express. Say that such a family refuses per value a set its mask cannot express, beside the sentence on one-value families (`:797`).
+
+## Review response (testprotocols review team, 2026-12-25)
+
+Status refresh after the approve-with-conditions review on 10b326c; not a round. This review covers only the changes from 10b326c to 8109fed and the one prior condition. Those changes answer C1 and the three notes. The new P2 paragraph states a read normalisation inside the text that C1 named. It adds no member, signature, placement or new condition.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P2 | accept | yes | Prior C1 is met: the family prefix covers only rules that name neither family, and `ICMP6` reads back with source `"any"` from one list and from two. The wording points are notes |
+| P3 | accept | yes | The field text now covers a rule of this list or another (prior N1); a cross-reference is a note |
+| P4 | accept | yes | The pair word is the other exclusion's match and is not part of the key (prior N2); repeating it in the key paragraph is a note |
+| P5 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P6 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P7 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P8 | accept | yes | A value-and-mask family refuses, per value, a set its mask cannot express (prior N3). No finding |
+| P9 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P10 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P11 | accept | yes | Not touched by the changes; carried from 10b326c |
+| P12 | accept | yes | Not touched by the changes; carried from 10b326c |
+
+### 0. Neutrality
+Met. The changes add no vendor name outside Neutrality evidence: the new P2 table, the P4 and P8 sentences and the "Round 3 — response to conditions" tables name no vendor. They add no organisation, site, host, address, person or ticket identifier. The only addresses are documentation prefixes and `0.0.0.0/0` / `::/0`. The PR still adds one file under `docs/proposals/`, which matches `proposal:`. The prior review appended at `:1420` is the review team's text.
+
+### 1. Recorded decisions
+No recorded decision is touched. The new P2 read text keeps `"any"` as the spelling of any address in `SwitchAclRule.src_cidr` and `dst_cidr`. `"any"` stays valid until the narrowing announced in `models/switch.py:403-406` (see N2).
+
+### 7. One consumer, and why now
+Unchanged from 10b326c.
+
+### 8. Every write verifiable
+- `set_acl` → `get_acl` (P2). A rule that names its family only by its protocol now leaves the prefix rule (`docs/proposals/2026-12-25-filter-and-nat-rules.md:206-207`). `SwitchAclRule(RuleAction.ALLOW, RuleProtocol.ICMP6)` (`:227`) reads back with source `"any"` on a device with one list per family. The claim at `:213-214` holds for the item's own example. The new paragraph (`:209-211`) states what the device does to a written `::/0` beside `ICMP6`: the read gives `"any"`. That is a normalisation stated in the member text, as question 8 asks, and the table at `:218-221` shows it for one list and for two. Met.
+- `set_vpn_exclusions` → `get_vpn_exclusions(form="current")` (P4). The pair word is out of the key (`:366-368`), so the overlap refusal's exception for a pair "held and given back as read" (`:383-385`) pairs by match. Met.
+
+### 9. Precise types
+The changes add or change no type.
+
+### 10. Proportionality
+No typing or contract change in the changes. The new `ValueError` in P2 (`:202-203`) and the P8 refusal (`:810-811`) are member text, not record checks (rules C1 and C5). Proportionate.
+
+### 11. Method grain
+The changes add no member and no device step. No finding.
+
+### 12. Unambiguous members
+- (a) **P2, `0.0.0.0/0` / `::/0`.** One meaning on every device: the prefix only names the family (`:209-211`). A side that something else already names reads `"any"`. No finding. N1 asks for the case where both sides hold a `/0` prefix.
+- (d) **P4, key.** The pair word is excluded from the key, so a pair given back as read is paired by its match and its condition words. The exclusion of one exclusion's word is decided by the other exclusion's match, which the driver holds. No finding. N4 asks for the key paragraph to say so too.
+- (e) **P8.** A family that matches by value and mask refuses, per value, a set the mask cannot express (`:810-811`). That is a refusal, not a second meaning. No finding.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-25-filter-and-nat-rules.md:205-211`, `:216-221` |
+
+### Conditions
+None.
+
+### Notes
+- N1 (P2): `:209-211` says that a `/0` prefix reads `"any"` "where … the other address names it already". If a rule has `::/0` on both sides, each side is named by the other, and a literal reading gives `"any"` to both and loses the family. Say that one prefix stays as source in that case. For example: "Where nothing else names it, one prefix is reported, as source." The same sentence also moves a lone destination `::/0` to the source. Say so, because the rule then reads back with its prefix on the other side.
+- N2 (P2): The read gives `"any"`, the spelling that `SwitchAclRule` deprecates in favour of `None` (`models/switch.py:403-406`). Write "reads as any address (``"any"`` during the deprecation period)", so the text stays true after the narrowing.
+- N3 (P2): The `ValueError` sentence (`:202-203`) sits in the paragraph for devices with one list per family. A protocol of one family with an address of the other is a caller error on every device. Move it to the "On every device" paragraph (`:209`), so that a one-list family does not accept a rule the other families reject. `:213`, "nothing is refused here", can then say "no valid request is refused".
+- N4 (P3, P4): `:285`, "The last sentence replaces 'each one added there leaves the tuple'", points at the deprecation-period sentence (`:280-282`), which is no longer the last one. Name it as "the sentence on later fields". In P4, repeat "the pair word is not part of the key" in the key sentence at `:353-354`, where a reader of `set_vpn_exclusions` looks for the key.
