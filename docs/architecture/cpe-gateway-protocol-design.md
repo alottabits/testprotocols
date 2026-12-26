@@ -3285,3 +3285,23 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   for "meshed" reads `meshed`. P15's syslog and NTP members reach the 5 families in the same way
   (syslog destinations left out reported on 2; the NTP client's switch pair implemented on 4 of
   the 4 that implement `NtpConfig`). No manifest Outcome or placement changes.
+
+- **2026-12-26 — delta: several gateways or none, own switches in the DHCP
+  server, unsaved changes.** The router-and-switch-records proposal
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P5, P6, P7 and
+  P15; its `feat:` PR) changes these members as they reach the 5 gateway
+  families; the record above and its deltas stand as written. P6:
+  `InterfaceDhcpConfig.gateways`, a list, takes the place of `gateway`, and a
+  *network* given alone is no longer a `ValueError`: it is a pool that hands
+  out no gateway. A family whose server hands out its own address where the
+  pool names no gateway reports that address, and writes `[]` in the form that
+  turns this off or refuses it per value. `None` bounds mean the widest range
+  the device holds, the driver stating whether the gateway's address is in it
+  (on 1 family the device refuses a start at or below it). P7:
+  `DhcpReservation.enabled` is read and written on 3 families and
+  `DhcpOption.enabled` on 2; on 1 of them an entry created without a statement
+  is off, so its driver sends the switch with every new entry; the others read
+  `True` and refuse `False` per value. P5: `PortLinkConfig.speeds_mbps` is a
+  set of advertised speeds. P15: `DeviceLifecycle.reset` never saves: what was
+  written and not saved is lost on a family that boots from a saved
+  configuration.

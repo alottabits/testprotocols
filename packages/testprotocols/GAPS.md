@@ -1231,7 +1231,8 @@ record (2026-10-24)", findings).
 - **2026-12-04 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
   trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
   the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
-  (`auto_negotiate`; `speed_mbps`; `duplex`, full or half, `None` = not restricted), keyed by
+  (`auto_negotiate`; `speeds_mbps`, the set advertised, empty = not restricted; `duplex`, full or
+  half, `None` = not restricted), keyed by
   the port name `PortStatus` lists. The read is the configured setting; the negotiated result
   stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
 
@@ -1308,8 +1309,8 @@ record (2026-10-24)", findings).
   that key, its name form deprecated (a stated departure from the deprecation period for the
   record, the maintainer's decision of 2026-12-11). Several next hops are statable on 8 of 8
   router families and the interface next hop on 6 of 8; the entry stays open, narrowed to the
-  interface next hop on the other 2 and to the forms the record still cannot state (a discard or
-  blackhole entry, a next hop learned from DHCP, a next hop in another routing instance;
+  interface next hop on the other 2 and to the forms the record still cannot state (a next hop
+  learned from DHCP, a next hop in another routing instance;
   2026-12-09, below). Proposal:
   `docs/proposals/2026-12-11-reversible-writes.md`, P2.
 
@@ -2297,12 +2298,12 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 
 ## 2026-12-09 — `StaticRoute`: an interface next hop on 2 router families, and the forms still not statable [priority: low]
 
-**Signal:** narrowed 2026-12-13. The entry as first logged (several next hops, and a next hop that is not an address, which `StaticRoute.next_hop` could not state) is closed by `docs/proposals/2026-12-11-reversible-writes.md`, P2 (Implemented, 2026-12-13): `StaticRoute` is one record per next hop, with `gateway`, `interface` and `distance`. What is left: (1) the interface next hop on the 2 of 8 router families whose cited pages do not show its form: there `StaticRoutes.list_static_routes` still raises naming an entry whose next hop is an interface ("Ambiguous object", `docs/archetypes/README.md`), and `add_static_route` refuses such an entry per value; (2) on every family, the forms the record still cannot state: a discard or blackhole entry, a next hop learned from DHCP, and a next hop in another routing instance. `list_static_routes` raises naming such an entry (the proposal's P2 and "Out of scope": they keep raising and stay on the gaps list).
+**Signal:** narrowed 2026-12-13. The entry as first logged (several next hops, and a next hop that is not an address, which `StaticRoute.next_hop` could not state) is closed by `docs/proposals/2026-12-11-reversible-writes.md`, P2 (Implemented, 2026-12-13): `StaticRoute` is one record per next hop, with `gateway`, `interface` and `distance`. What is left: (1) the interface next hop on the 2 of 8 router families whose cited pages do not show its form: there `StaticRoutes.list_static_routes` still raises naming an entry whose next hop is an interface ("Ambiguous object", `docs/archetypes/README.md`), and `add_static_route` refuses such an entry per value; (2) on every family, the forms the record still cannot state: a next hop learned from DHCP, and a next hop in another routing instance. `list_static_routes` raises naming such an entry (the proposal's P2 and "Out of scope": they keep raising and stay on the gaps list).
 **Trigger to act:** for (1), a page of the family's own operating system showing the interface next-hop form, or the proposal's device check 2; for (2), a test on a device holding such an entry.
 **Out of scope right now because:** a new write is sent only on a cited form, and a read that cannot state an entry raises rather than report it wrongly (the proposal's "Evidence level").
 **Design notes (when picked up):**
 - (1) needs no contract change: the driver reads and writes `interface` on that family once its form is cited, as on the 6 router families that read it today.
-- (2) needs a way for the record to state the entry (a discard next hop, a learned next hop, a next hop's own instance), by a change proposal on that test's evidence. Until then the key form and the name form of `remove_static_route` are refused per value, naming the entry, wherever `list_static_routes` would raise over the entry that answers (the maintainer's decisions of 2026-12-14 and 2026-12-15); making the discard and interface-only entries statable is the fix, after 0.14.0, with the work on why a read leaves objects out.
+- (2) needs a way for the record to state the entry (a learned next hop, a next hop's own instance), by a change proposal on that test's evidence. Until then the key form and the name form of `remove_static_route` are refused per value, naming the entry, wherever `list_static_routes` would raise over the entry that answers (the maintainer's decisions of 2026-12-14 and 2026-12-15); making the interface-only entries statable is the fix, after 0.14.0, with the work on why a read leaves objects out. The discard entry left this entry on 2026-12-26 (`docs/proposals/2026-12-25-router-and-switch-records.md`, P8: `StaticRoute.discard` and `discard_notice`).
 - The appliance and switch families whose pages show neither the distance nor the interface next hop are recorded in the 2026-12-13 entry (this file), for their archetype's pass.
 **Cross-references:** `static_routes.py` (`list_static_routes`, `add_static_route`), `models/sdwan_appliance.py` (`StaticRoute`); `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-13 deltas); the 2026-12-13 reversible-writes entry (this file).
 
@@ -2382,6 +2383,8 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 **Update (2026-12-17, the static-route base fields proposal, P1 and P2):** the base fields are done for the router set (`docs/proposals/2026-12-17-static-route-base-fields.md`): `StaticRoute.tag` (`int | None = None`, the numeric route tag) and `StaticRoute.enabled` (`bool = True`, the entry's administrative state). "A numeric route tag" (6 router families) and "an entry switched off while kept in the configuration" (4 router families) have left the router list above; they stay in the switch and appliance lists, with a pointer to the 2026-12-17 entry below. The design note above is met with one difference: the administrative state is `enabled: bool = True`, not an optional field, since "enabled" is a true statement on a family without the setting. Some forms of the tag and the switch-off still raise on router families, under rule (d) and rule (b) of that proposal: a second tag, a tag with a type qualifier and a backup tag (2 families); a tag or a switch-off held above the route (1 family); and a switched-off statement of another kind inside the route. Two new raises. First, on the 1 router family whose reference prints no default for the administrative state, the list read raises over every entry that prints no state and a write of its key is refused per value, until device check 5 of that proposal is made or a cited page of the family's documentation states the default; then an entry at the default reads the value the default gives. Second, on 1 router family and 1 switch family, the list read raises over the routes of a static block where an applied configuration group holds static-route statements, or where the driver cannot tell what an applied group holds (a group applied inside a group; an applied name that matches no held group), and a write of an affected key or into that block is refused per value; before, such routes were read without the group's statements. The way out is group expansion in the reference drivers (after 0.14.0; the 2026-12-17 configuration-groups entry below), or device check 7 of that proposal on the router family. The rest of the entry stands: the other base-field candidates and the product-specific settings keep raising.
 
 **Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P2, P4 and P7):** the blanket raise is dropped. An entry that holds one of the settings above is reported with the fields the record has, the driver's docstring names the setting, and a write that keeps the entry keeps it. The raise stays only where a reported field would be false: a second ranking or a per-route preference beside the distance, a health check the record cannot name (`probe=None` would say there is none), and the tag forms and the two interim raises of the update above. A write of such a key raises the same no-acknowledgement error instead of a per-value refusal, and `remove_static_route` is sent. The list by kind stays as input for new fields: which of them the record should state is decided by the visibility review before 0.14.0, and the product-specific ones go to a family's extension as the design note says.
+
+**Update (2026-12-26, `docs/proposals/2026-12-25-router-and-switch-records.md`, P8):** a route that discards traffic, and whether the device tells the sender, are fields now (`StaticRoute.discard`, `discard_notice`), so neither belongs to the settings above.
 
 ---
 
@@ -2488,6 +2491,7 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 - **Members the items decline to add:** a binding read for `TrafficShaping` (which policy an uplink binds: held on 5 of 8 router families, driver-cited, 2 of 3 trigger families, not established on the third and on the appliance families).
 - **Two per-method unsupported cases:** on the router set, the NTP client's switch pair (`NtpConfig.get_ntp_enabled`, `set_ntp_enabled`) on the 2 router trigger families whose cited pages neither show the switch nor establish its absence: both members raise (`NotSupportedError`) there until a page or a device check settles it (the proposal's device checks, P15); on the CPE gateway set, `PortLink.set_port_enabled` on the 1 family whose stored switch form is not established (4 of 5 implement it).
 **Update (2026-12-22, the proposal's round 2, P11, P17, P18):** the zone's and the pair's writes and the rule's switch in place are members now: `FirewallZones.set_zone_enabled`, the `enabled` keyword of `FirewallZones.set_forwarding` and `PacketFilter.set_rule_enabled` (no state field stays read-only); so is the write of the BSS's second switch, `WifiBss.set_access_point_enabled` (P18). The appliance uplink switch is no longer staged: `SdwanApplianceDevice` composes `wan_admin` (P17; `SPLITS.md`, the 2026-06-12 entry, its note of 2026-12-22). They left this entry.
+**Update (2026-12-26, `docs/proposals/2026-12-25-router-and-switch-records.md`, P7):** so did the own switch of a DHCP reservation and of a DHCP option: `DhcpReservation.enabled` and `DhcpOption.enabled`.
 **Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P7):** where a bullet says that a write over an object its read raises over is refused per value, the write raises the same no-acknowledgement error.
 **Trigger to act:** per bullet. The generic trigger of the proposal: a second reviewed family that documents the form (or, for a state field, the form on at least two reviewed families), a test that needs it with the tier bar met, or the page or device check a bullet names. For the device switch above the mapping protocols: a second trigger family holds it.
 **Out of scope right now because:** each is below the bar the proposal applies (a state field needs two reviewed families that document the form; a member needs the core threshold or a tier), or it is another object's setting, which plays no part in the member that reads or writes the object. Promoting a single-family form would put one family's mechanism into the public contract.
@@ -2563,9 +2567,8 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 
 **Signal:** `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-25)", P4. The reading of the 32 reference drivers found these kinds of object that a read leaves out although its docstring promised every one. The record cannot name the object, or the driver reaches only a part of the device. The docstrings now say so, and each driver states it:
 - `ReachabilityProbe.list_probes`, on 7 router families: a probe of another owner, or without the driver's tag. The device names a probe by two parts or by none, the record by one name. No proposal covers it.
-- `GatewayRedundancy.list_groups`, on 4 families a group of IPv6 addresses, on 1 a group of a second redundancy protocol: the key has neither an address family nor a protocol. `docs/proposals/2026-12-25-router-and-switch-records.md` (PR #137), P14, limits the member to IPv4 groups in so many words; the key gains an address family after 0.14.0. No proposal covers the protocol.
+- `GatewayRedundancy.list_groups`, on 1 family a group of a second redundancy protocol: the key names no protocol. No proposal covers it. The groups of IPv6 addresses are outside the capability since 2026-12-26 (their own entry of that date, this file).
 - `LinkAggregation.list_groups`, on 6 switch families: a group without a member port, since the record needs the mode, which the device holds on the members. No proposal covers it.
-- `SwitchQos.get_rules`, on 5 switch families: a rule in a policy of another name than the driver's. The same proposal, P4, ends it.
 - `StaticRoutes.list_static_routes`, on 2 appliance families: a route of another service network or segment than the one the driver's inventory names; on 1 router family a route of another logical device on the same router. No proposal covers it.
 - `ApplianceVlans.list_vlans`, `L3Firewall.get_outbound_rules`, `L7Firewall.get_rules` and the three inbound reads of `NatRules`, on 1 appliance family: an entry of another segment. No proposal covers it.
 - `ApplianceVlans.list_vlans`, on 1 other appliance family: a LAN network the device holds without a VLAN id, which the record needs. No proposal covers it.
@@ -2574,9 +2577,9 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 - `AaaClient.list_servers`, on 3 router families: a server without the name or the group the driver writes, so without a name to report. No proposal covers it.
 - `L3Firewall.get_outbound_rules`, on 1 appliance family: a rule between two zones that none of the three rule lists covers. No proposal covers it.
 - `SyslogConfig.get_syslog_servers`, on 1 appliance family: a server that receives only messages of other products, which no `SyslogRole` names. No proposal covers it.
-**Trigger to act:** PRs #133 and #137 for the cases they cover; for the rest, the next change to the member named, or a test that needs to see such an object. The maintainer accepted these cases on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes.
+**Trigger to act:** PR #133 for the cases it covers; for the rest, the next change to the member named, or a test that needs to see such an object. The maintainer accepted these cases on 2026-12-26 as named, temporary gaps, to be decided one by one. Each is due before 0.14.0 or is stated in its release notes.
 **Out of scope right now because:** reporting them changes a record or its key, or what a driver's inventory names, which a proposal has to carry.
-**Cross-references:** `reachability_probe.py`, `gateway_redundancy.py`, `link_aggregation.py`, `switch_qos.py`, `static_routes.py`, `appliance_vlans.py`, `nat_rules.py`, `l3_firewall.py`, `l7_firewall.py`, `ospf.py`, `bgp.py`, `aaa_client.py`, `syslog_config.py`; `docs/archetypes/README.md` ("Read and write reach").
+**Cross-references:** `reachability_probe.py`, `gateway_redundancy.py`, `link_aggregation.py`, `static_routes.py`, `appliance_vlans.py`, `nat_rules.py`, `l3_firewall.py`, `l7_firewall.py`, `ospf.py`, `bgp.py`, `aaa_client.py`, `syslog_config.py`; `docs/archetypes/README.md` ("Read and write reach").
 
 ---
 
@@ -2589,3 +2592,40 @@ The three inbound lists of `NatRules` share one list on the same family. There a
 **Trigger to act:** a test that needs steering and application shaping, or an exclusion, together on such a family; for the inbound lists, the result of the device check.
 **Out of scope right now because:** only an order stated in the contract can give a caller these states, and no test needs one yet.
 **Cross-references:** `sdwan_policy_manager.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `nat_rules.py`; the entry "an order across two rule lists that share one device list" of 2026-12-26.
+
+---
+
+## 2026-12-26 — QoS rules bound to a VLAN or a routed interface [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and open point 4, accepted by the maintainer on 2026-12-26. `SwitchQos.get_port_rules` returns the rules of every list bound to a port or to the whole switch. A list bound to a VLAN or a routed interface can mark the same traffic, and no member reads it; the driver's docstring says where the family has such lists.
+**Trigger to act:** a test that needs to see, or to set, the marking a VLAN or a routed interface applies.
+**Out of scope right now because:** such a rule is not the port's, and which one applies depends on the packet, so a read per port could not state it truthfully.
+**Design notes (when picked up):**
+- A read keyed by the object the list is bound to, with the same `managed` mark, rather than a wider `get_port_rules`.
+- A QoS write per port is not included either: no test asks for it yet.
+**Cross-references:** `switch_qos.py` (`get_port_rules`, `set_rules`); `models/switch.py` (`PortQosRule`); `docs/architecture/l2-switch-protocol-design.md` (2026-12-26 delta).
+
+---
+
+## 2026-12-26 — `GatewayRedundancy`: IPv6 groups [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-25-router-and-switch-records.md`, P14. The capability covers the IPv4 groups. The key `(interface, group_id)` names no address family, and an IPv6 group may carry the number of an IPv4 group on the same interface, so a listed IPv6 group could make `get_group` and `remove_group` act on the wrong one. All 10 reviewed families of the capability hold IPv6 groups in a form of their own. An IPv6 group is not listed, no member selects it, and every write leaves it as held.
+**Trigger to act:** the first contract change to the key after 0.14.0, or a test that needs an IPv6 group.
+**Out of scope right now because:** the key is released, so an address family in it needs a proposal and a deprecation period of its own.
+**Design notes (when picked up):**
+- The address family joins the key in every member that takes it (`get_group`, `get_group_status`, `remove_group`) and in `RedundancyGroup`.
+- A group of a second redundancy protocol is a separate case (the entry "objects that a read leaves out on some families" of this date).
+**Cross-references:** `gateway_redundancy.py`; `models/switch_routing.py` (`RedundancyGroup`); `docs/archetypes/README.md` ("Read and write reach").
+
+---
+
+## 2026-12-26 — saving the running configuration, and a read of unsaved changes [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-25-router-and-switch-records.md`, P15 and "Out of scope". On a family that boots from a saved configuration, `DeviceLifecycle.reset` loses what was written and not saved, and the driver never saves as part of a reset. No member saves the running configuration on request, and no read says whether unsaved changes exist, so a test cannot make a setting outlast a reset, nor see that it will not.
+**Trigger to act:** a test that needs a written setting to survive a reset, after 0.14.0.
+**Out of scope right now because:** both are new members and need a proposal of their own; `reset` states what happens without them.
+**Design notes (when picked up):**
+- One member that saves, acknowledged as any write, and one read of whether the running and the saved configuration differ.
+- A family with one configuration has nothing to save; what its members answer is to be stated.
+- `activate_image` and `rollback_image` save on some families as a side effect, which their drivers state.
+**Cross-references:** `device_lifecycle.py` (`reset`, `activate_image`, `rollback_image`, `export_configuration`).

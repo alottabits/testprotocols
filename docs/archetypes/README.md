@@ -638,7 +638,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   proposal decides how such rules are reported, a driver may say that no function
   reports them. The same holds for the objects `GAPS.md` (2026-12-26, objects that
   a read leaves out on some families) names, and for no other: the docstring of
-  the read says what may be missing. A member's docstring that
+  the read says what may be missing. Two exceptions the contract states itself:
+  `SwitchQos.get_port_rules`, which has no write, also returns the rules
+  `get_rules` returns, marked *managed*; and `GatewayRedundancy` covers the IPv4
+  groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 

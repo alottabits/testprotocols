@@ -394,6 +394,19 @@ result enum of `WanConnection`, and its `UNKNOWN` is carried on a write; it is r
 split into a request enum and a result enum (`GAPS.md`, 2026-12-13), and the proposal no longer
 cites it as a precedent.
 
+*Added 2026-12-26* (proposal `docs/proposals/2026-12-25-router-and-switch-records.md`, P8, P9
+and P11; the maintainer decided on 2026-12-26, open point 7). A second exception to rule 2,
+beside `SecretForm`: `DiscardNotice` (`SENT`, `SILENT`, `UNSTATED`) serves the read and the
+write of the one record `StaticRoute`, so that a route that was read can be written back
+unchanged. Unlike `SecretForm.UNREADABLE`, which a write rejects, `UNSTATED` is taken on a
+write: it means that the caller makes no statement, and the driver touches no setting that
+decides the notice. A family takes it only where its read can give nothing else, and refuses it
+per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKind` gains
+`OWN_ORDER`, a state the device does report (rule 1), and a read written back maps it to
+`AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`:
+`AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
+server name.
+
 ## Deprecation shapes
 
 Each retype names one of these shapes. A deprecation is stated, not implemented:

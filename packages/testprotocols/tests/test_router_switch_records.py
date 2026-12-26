@@ -1044,3 +1044,67 @@ def test_p13_the_record_holds_an_export_no_interface_feeds() -> None:
 def test_new_names_are_exported(package: object, name: str) -> None:
     assert hasattr(package, name)
     assert name in package.__all__  # type: ignore[attr-defined]
+
+
+# --- The documents and registers that repeat the texts ---
+
+
+@pytest.mark.parametrize(
+    ("path", "texts"),
+    [
+        (
+            "docs/architecture/precise-types-design.md",
+            (
+                "A second exception to rule 2, beside `SecretForm`: `DiscardNotice`",
+                "The exception holds for this enum only.",
+            ),
+        ),
+        (
+            "docs/architecture/l2-switch-protocol-design.md",
+            ("whether the untagged native VLAN passes on a trunk whose list is held empty",),
+        ),
+        (
+            "docs/architecture/l3-switch-protocol-design.md",
+            ("its open device check on the native VLAN included",),
+        ),
+        (
+            "docs/architecture/static-routes-protocol-design.md",
+            ("**2026-12-26 — a route that discards traffic.**",),
+        ),
+        (
+            "docs/archetypes/README.md",
+            (
+                "`SwitchQos.get_port_rules`, which has no write, also returns the rules",
+                "`GatewayRedundancy` covers the IPv4 groups only",
+            ),
+        ),
+        (
+            "packages/testprotocols/DEPRECATIONS.md",
+            (
+                "| `InterfaceDhcpConfig.network` absent in server mode",
+                "the given `network`; at removal it is required in server mode",
+            ),
+        ),
+        (
+            "packages/testprotocols/GAPS.md",
+            (
+                "2026-12-26 — QoS rules bound to a VLAN or a routed interface",
+                "2026-12-26 — `GatewayRedundancy`: IPv6 groups",
+                "2026-12-26 — saving the running configuration, and a read of unsaved changes",
+            ),
+        ),
+    ],
+)
+def test_the_documents_state_the_change(path: str, texts: tuple[str, ...]) -> None:
+    flat = _flat(path)
+    for text in texts:
+        assert text in flat, text
+
+
+def test_the_replaced_register_texts_are_gone() -> None:
+    gaps = _flat("packages/testprotocols/GAPS.md")
+    assert "discard or blackhole entry" not in gaps
+    assert "`SwitchQos.get_rules`, on 5 switch families" not in gaps
+    assert "`InterfaceDhcpConfig.network` and `gateway` absent" not in _flat(
+        "packages/testprotocols/DEPRECATIONS.md"
+    )
