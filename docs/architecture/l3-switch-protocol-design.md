@@ -247,6 +247,9 @@ optional `vrf: str | None` field on these four models + a `vrf` selector on the
 reads), to be added when a VRF-capable driver and a driving test arrive. See
 §"Tracking-file entries".
 
+*Replaced for `Ospf` on 2026-12-26: its members select a process by routing instance and
+version; the delta of that date at the end. `RoutedInterfaces` still names no VRF.*
+
 ### `routed_interfaces: RoutedInterfaces` — **6/6**
 SVIs (one L3 interface per VLAN) and routed ports, reshaped from the appliance's
 `VlanConfig`. `RoutedInterfaces` lists/gets/sets routed interfaces; each carries
@@ -1131,3 +1134,16 @@ reach. A routed port's administrative state is written by `RoutedInterfaces.set_
 well as by `SwitchPorts.set_port`, the driver stating the shared place. A write onto a route
 whose entry the read raises over raises the same no-acknowledgement error, where the delta of
 2026-12-13 says "refused per value".
+
+**2026-12-26 — OSPF and BGP name the process they are about.** The routing-processes proposal
+(`docs/proposals/2026-12-25-routing-processes.md`, P1 to P5; its `feat:` PR) ends "Scope —
+default VRF only" for `Ospf`, and for `Bgp` on the routed tier; the record above and its deltas
+stand as first written. The members take `vrf`, and those of `Ospf` take `version`;
+`list_ospf_processes` and `list_bgp_processes` list what the device holds. Of the 7 switch
+families that compose `Ospf`, 5 can take a non-`None` `vrf`, 1 has no process per instance and
+refuses it per value, and 1 refuses the capability; 3 keep refusing OSPF version 3 per value.
+
+On the 1 switch family whose protocols hold no router ID of their own, `OspfConfig.router_id`
+now reads `""` and refuses a value, and `Bgp.set_device_router_id` writes the device's.
+`L3Switch` composes `Ospf` without `Bgp`, so a test typed to it has no route to that setting;
+`L3SwitchRouted` has (`GAPS.md`, 2026-12-26).

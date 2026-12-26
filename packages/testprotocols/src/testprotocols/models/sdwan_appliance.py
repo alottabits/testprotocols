@@ -1883,6 +1883,20 @@ class BgpNeighbor:
     ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
 
 
+@dataclass(frozen=True, kw_only=True)
+class BgpProcess:
+    """One BGP process the device holds, or one instance's section of a shared one, identified by
+    ``vrf`` (``None`` the main table).
+
+    ``device_id`` is the ID or name the device tells its processes apart by, as the device writes
+    it: a label for messages and reports, the AS number where the device uses that. A section
+    carries the shared process's. ``None`` means that the family gives its processes none.
+    """
+
+    vrf: str | None  # the routing instance; None = the main table
+    device_id: str | None  # a label, never an argument; None = the family gives none
+
+
 @dataclass
 class BgpConfig:
     """Complete BGP configuration, read and written as one record.
@@ -1898,10 +1912,13 @@ class BgpConfig:
     switches BGP off, ``enabled=False`` is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
-    ``enabled=False`` is a process held and switched off, on every family; a device with no
-    BGP process reads ``None`` from ``Bgp.get_bgp_config``, and ``Bgp.set_bgp_config(None)``
-    removes it. The configured BGP router ID is not a field of the record: it is read and
-    written by ``Bgp.get_configured_bgp_router_id`` and ``Bgp.set_configured_bgp_router_id``.
+    ``enabled=False`` is a process held and switched off, on every family.
+    ``Bgp.get_bgp_config`` reads ``None`` where the device holds no process of the instance
+    selected, and ``Bgp.set_bgp_config(None)`` removes one. The instance is an argument of
+    both, not a field. The configured BGP router ID is not a field of the record: it is read
+    and written by ``Bgp.get_configured_bgp_router_id`` and
+    ``Bgp.set_configured_bgp_router_id``. The router ID configured outside any protocol is read
+    and written by ``Bgp.get_device_router_id`` and ``Bgp.set_device_router_id``.
     """
 
     enabled: bool

@@ -1733,3 +1733,25 @@ No member added or changed. The P4 sentence, once moved into the item (C2), woul
 ### Notes
 
 - N1 (records): The response added at `:1339-1343` points to the review at f58222c. It sits between two responses dated 2026-12-25 without saying which commit each reviewed, so the order of the history is hard to follow. A commit hash in each response heading, or a one-line index above the first response, would make it clear. Records only.
+
+---
+
+## Design delta (2026-12-26)
+
+Where the implementation states something the accepted text does not, or states otherwise. The driver rules
+(`docs/proposals/2026-12-24-driver-rules.md`) landed after the items were written; each line gives the reading they
+lead to.
+
+- P1, P2, the two listings: the whole docstrings gain one paragraph. A process of another virtual device or logical
+  system, which no `vrf` names, is left out ("Out of scope", the last bullets), and so is one whose holding is not
+  established (Open points 6 and 7). Where the list would be empty and the management interface shows a process left
+  out, the listing raises the no-acknowledgement error naming it. The accepted text says "An empty list means the
+  device holds no OSPF process", which would be false there. Where the interface does not show the process, an empty
+  list does not rule one out, and the docstring says so.
+- P1, P2, the configuration reads: a held process of the selected key in a form the driver cannot read makes the read
+  raise, never return `None`, and `None` on the write removes it or fails naming it. The accepted text has the read's
+  half in its table of errors only.
+- P5, `Ospf.set_ospf_config`: the sentence quoted for removal had already been replaced by the driver rules (the
+  write was sent whether or not the other protocol's process was held). The text that replaces it is the accepted one.
+- P4, `docs/archetypes/README.md`: "Shared-object scope" named the only two exceptions. It now names three; the third
+  is the shared BGP process, with the AS number of a section.

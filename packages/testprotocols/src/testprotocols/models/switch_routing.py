@@ -3,9 +3,9 @@
 Composed by ``devices.switch.L3Switch`` (a strict superset of ``L2Switch``).
 Reuses ``DhcpMode`` / ``DhcpOption`` / ``DhcpReservation`` from
 ``models/sdwan_appliance.py`` and ``RouteEntry`` / ``RouteOrigin`` from
-``models/wan_edge.py``. Scope is the **default VRF** — multi-VRF is deferred
-(GAPS.md). Vendor neutrality is part of the contract: no product name, vendor id,
-or ``native`` bucket appears here.
+``models/wan_edge.py``. ``RoutedInterface`` does not name a VRF (GAPS.md); an
+OSPF process is selected by one (``ospf.Ospf``). Vendor neutrality is part of
+the contract: no product name, vendor id, or ``native`` bucket appears here.
 """
 
 from __future__ import annotations
@@ -26,10 +26,12 @@ __all__ = [
     "DhcpMode",
     "InterfaceDhcpConfig",
     "InterfaceMode",
+    "OspfAddressFamily",
     "OspfConfig",
     "OspfInterfaceSettings",
     "OspfNeighborState",
     "OspfNeighborStatus",
+    "OspfProcess",
     "OspfVersion",
     "RedundancyGroup",
     "RedundancyGroupStatus",
@@ -56,6 +58,39 @@ class OspfVersion(StrEnum):
 
     V2 = "v2"
     V3 = "v3"
+
+
+class OspfAddressFamily(StrEnum):
+    """The address family an OSPF process carries: the four for which RFC 5838 assigns OSPFv3
+    instance IDs.
+
+    ``UNSTATED``: the device does not say which one, for example because it tells the family by an
+    instance ID that RFC 5838 leaves unassigned.
+    """
+
+    IPV4_UNICAST = "ipv4_unicast"
+    IPV6_UNICAST = "ipv6_unicast"
+    IPV4_MULTICAST = "ipv4_multicast"
+    IPV6_MULTICAST = "ipv6_multicast"
+    UNSTATED = "unstated"  # the device does not say which one
+
+
+@dataclass(frozen=True, kw_only=True)
+class OspfProcess:
+    """One OSPF process the device holds, or the part of one that serves one instance and address
+    family.
+
+    The members of ``Ospf`` select by ``(vrf, version)``. ``vrf`` is the routing instance it serves,
+    ``None`` the main table. ``address_family`` says whose routes it carries: always
+    ``IPV4_UNICAST`` for OSPFv2. It is reported and is no argument (``Ospf``, class docstring).
+    ``device_id`` is the ID or name the device gives the process, as the device writes it: a label
+    for messages and reports. ``None`` means that the family gives its processes none.
+    """
+
+    vrf: str | None  # the routing instance; None = the main table
+    version: OspfVersion
+    address_family: OspfAddressFamily
+    device_id: str | None  # a label, never an argument; None = the family gives none
 
 
 class RedundancyRole(StrEnum):
@@ -221,17 +256,20 @@ class OspfConfig:
     A family that does not write ``OspfVersion.V3`` refuses it per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
-    ``enabled=False`` is a process held and switched off; a device with no OSPF process reads
-    ``None`` from ``Ospf.get_ospf_config``, and ``Ospf.set_ospf_config(None)`` removes it.
+    ``enabled=False`` is a process held and switched off. ``Ospf.get_ospf_config`` reads
+    ``None`` where the device holds no process of the instance and version selected, and
+    ``Ospf.set_ospf_config(None, version=...)`` removes one. The instance is an argument of
+    both, not a field.
 
-    *router_id* is the configured router ID only, on every family: ``""`` where none is
-    configured. A driver never reports the ID the device chose in it; the ID the process runs
-    with is read through ``Ospf.get_ospf_router_id``. The configured router ID is the setting
-    of the OSPF context: on a family whose OSPF instance falls back to a device-wide router ID,
-    the field reports the instance's own setting only, and the device-wide one is read through
-    ``get_device_router_id`` (``Bgp``), so ``set(get())`` on an instance that holds none writes
-    none. On a family that holds the router ID in neither protocol's context, the field reports
-    the device-wide setting, the only one there is.
+    *router_id* is the configured router ID only, that process's own, on every family: ``""``
+    where none is configured. A driver never reports the ID the device chose in it; the ID the
+    process runs with is read through ``Ospf.get_ospf_router_id``. The configured router ID is
+    the setting of the OSPF context: on a family whose OSPF instance falls back to a
+    device-wide router ID, the field reports the instance's own setting only, and the
+    device-wide one is read through ``get_device_router_id`` (``Bgp``), so ``set(get())`` on an
+    instance that holds none writes none. On a family whose OSPF holds no router ID of its own,
+    the field reads none configured (``""`` until the announced retype) and any other value is
+    refused per value, naming ``Bgp.set_device_router_id``.
 
     *disabled_areas* lists the areas in *areas* that the device holds switched off by the
     area's own setting, in no particular order (compared as a set); ``[]`` means none, also on a

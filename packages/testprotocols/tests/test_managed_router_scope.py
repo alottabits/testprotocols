@@ -295,6 +295,7 @@ def test_p3_ospf_neighbours() -> None:
         "get_ospf_config",
         "get_ospf_neighbors",
         "get_ospf_router_id",  # reversible writes P7
+        "list_ospf_processes",  # routing processes P1
     }
     doc = _doc(Ospf.get_ospf_neighbors)
     assert "reports the state alone" in doc and "``None`` while it is not established" in doc
@@ -1039,8 +1040,9 @@ def test_probe_figures_span_and_no_result_never_unreachable() -> None:
         "``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the"
         " device reports no current result for the probe, whether it has not produced its first"
         " one or does not run (``ProbeConfig.enabled``, ``ProbeConfig.schedule``). A family whose"
-        " own verdict word covers both reports ``UNREACHABLE`` only where a second documented value of the same"
-        " read shows a result exists, ``NO_RESULT`` where that value shows none, and"
+        " own verdict word covers both reports ``UNREACHABLE`` only where a second documented"
+        " value of the same read shows a result exists, ``NO_RESULT`` where that value shows none,"
+        " and"
         " ``NOT_REACHED`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
         " probe that may not have run, and never ``None`` (it does publish a verdict). A test"
         ' that needs "the probe ran and failed" requires ``UNREACHABLE``.'

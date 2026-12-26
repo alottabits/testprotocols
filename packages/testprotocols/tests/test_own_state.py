@@ -719,8 +719,9 @@ def test_p6_sentences() -> None:
         "Every neighbour the process holds is listed, whatever its own state"
         " (``BgpNeighbor.enabled``, ``ipv4_unicast``)." in _doc(Bgp.get_bgp_config)
     )
-    assert "Every configured neighbour is listed, whatever its own state or the process's." in _doc(
-        Bgp.get_bgp_neighbors
+    assert (
+        "Every neighbour configured in it is listed, whatever its own state or the process's;"
+        in _doc(Bgp.get_bgp_neighbors)
     )
     status = _doc(BgpPeerStatus)
     assert (

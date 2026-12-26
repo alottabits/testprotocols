@@ -106,7 +106,7 @@ class RoutedInterfaces(Protocol):
         - DHCP server or relay: ``InterfaceDhcp.set_interface_dhcp`` with ``DhcpMode.DISABLED``;
         - zone membership: ``FirewallZones.remove_zone_interface``;
         - OSPF participation: ``Ospf.set_ospf_config`` without the interface, or
-          ``set_ospf_config(None)``;
+          ``set_ospf_config(None, version=...)``;
         - shaping rules: ``TrafficShaping.set_shaping_rules`` with ``[]``;
         - uplink limits: ``TrafficShaping.set_uplink_bandwidth`` with ``0``, which also takes
           away the binding once no shaping rule needs it;

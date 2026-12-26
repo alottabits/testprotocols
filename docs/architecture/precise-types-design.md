@@ -301,9 +301,9 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
   `UplinkTranslationState.UNKNOWN`. For a word it does not recognise the driver reports
   the member instead of raising and instead of the nearest state
   (`docs/archetypes/README.md`, "Unrecognised word").
-- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does
-  not say the property the tag names. Instances: `CpuCoverage.UNSTATED`,
-  `ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`.
+- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
+  say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
+  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26).
 
 Neither is the `OTHER` member the proportionality question rejects
 (`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does

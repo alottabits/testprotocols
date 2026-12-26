@@ -64,7 +64,7 @@ def test_p1_refusal_grounds() -> None:
     for word in ("*exact*", "*round trip*", "*way back*"):
         assert word in grounds
     assert "The refusal names the ground and the way out." in grounds
-    assert '"Shared-object scope" names the only two exceptions.' in grounds
+    assert '"Shared-object scope" names the only three exceptions.' in grounds
     assert (
         "*A removal* is judged differently, because the caller asked for the object to be gone."
         in grounds
@@ -255,8 +255,6 @@ _WHOLE = (
     "path",
     [
         "static_routes:StaticRoutes:remove_static_route",
-        "bgp:Bgp:set_bgp_config",
-        "ospf:Ospf:set_ospf_config",
         "routed_interfaces:RoutedInterfaces:remove_interface",
         "gateway_redundancy:GatewayRedundancy:remove_group",
         "interface_dhcp:InterfaceDhcp:set_interface_dhcp",
@@ -271,6 +269,25 @@ def test_p2_the_removal_takes_the_object_whole(path: str) -> None:
     assert _WHOLE in doc
     assert "while the process holds a setting no read reports" not in doc
     assert "no way out through the contract" not in doc
+
+
+@pytest.mark.parametrize(
+    ("path", "case"),
+    [
+        ("bgp:Bgp:set_bgp_config", "for the main table, while a section is held"),
+        (
+            "ospf:Ospf:set_ospf_config",
+            "could only by removing an OSPFv3 part for another address family (above)",
+        ),
+    ],
+)
+def test_p2_the_routing_removals_state_their_one_more_case(path: str, case: str) -> None:
+    """``docs/proposals/2026-12-25-routing-processes.md``, P1 and P4."""
+    doc = _doc(_member(path))
+    assert "The removal takes the object whole, settings no read reports included." in doc
+    assert "It is refused only where the family cannot remove the object" in doc
+    assert "where the result would not read back" in doc
+    assert case in doc
 
 
 def test_p2_no_docstring_states_a_dead_end() -> None:
@@ -490,16 +507,8 @@ def test_p4_the_other_reads() -> None:
             "the write is sent: it changes the field for the sibling entries",
         ),
         (
-            "bgp:Bgp:set_configured_bgp_router_id",
-            "the write is sent whether or not the other protocol's process is held",
-        ),
-        (
             "bgp:Bgp:set_bgp_config",
             "the write is sent, ``get_vpn_config`` then reports the new flags too",
-        ),
-        (
-            "ospf:Ospf:set_ospf_config",
-            "the write is sent whether or not the other protocol's process is held",
         ),
         (
             "site_to_site_vpn:SiteToSiteVpn:set_vpn_config",
@@ -714,8 +723,9 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
         "l3_firewall:L3Firewall:get_outbound_rules",
         "l7_firewall:L7Firewall:get_rules",
         "ospf:Ospf:get_ospf_config",
-        "ospf:Ospf:get_ospf_neighbors",
+        "ospf:Ospf:list_ospf_processes",
         "bgp:Bgp:get_bgp_config",
+        "bgp:Bgp:list_bgp_processes",
         "aaa_client:AaaClient:list_servers",
     ],
 )
@@ -726,12 +736,11 @@ def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> No
 
 
 @pytest.mark.parametrize("member", ["ospf:Ospf:get_ospf_config", "bgp:Bgp:get_bgp_config"])
-def test_p4_none_never_stands_for_a_shown_process_the_read_leaves_out(member: str) -> None:
+def test_p4_none_never_stands_for_a_held_process_the_driver_cannot_read(member: str) -> None:
     doc = _doc(_member(member))
-    assert "holds only such a process and its management interface shows it, the read" in doc
+    assert "a process of the selection in a form the driver cannot read, the read" in doc
     assert "raises the no-acknowledgement error naming it, never returning ``None``" in doc
-    assert "fails there too" in doc
-    assert "neither ``None`` nor a removal that returns rules such a process out" in doc
+    assert "removes it or fails naming it, never returning as if none were held" in doc
 
 
 def test_p4_bgp_says_a_wider_filter_is_left_out() -> None:
