@@ -1177,3 +1177,66 @@ Checked on the new row (`:618`):
 ### Notes
 - **N1 (P1, P2):** The Outcome's P1 and P2 cells still cite "the latest review's notes N1 … N2" and "N3" (`:675-676`). Those are the notes of b5fe686. Once the 9a0b4ae review is appended, it becomes the latest review, and its N1 and N2 say different things. The parentheses keep the meaning clear, but "the b5fe686 review's notes" would match how `:670` already names C1.
 - **N2 (P1):** The P1 sentence on Arista (`:243-244`) still speaks only of refusing a *vrf*. One clause, "a held entry is read with its *vrf*", would match it to the Device checks row (`:618`).
+
+---
+
+## Design delta (2026-12-27)
+
+What the vendor pages settle of the five checks marked "Before the merge" ("Release and migration", "Device
+checks"), and what the implementation states beyond the accepted text. No text of the contract changes for any of
+it. Where this section and a table above differ, this section is the later reading.
+
+- **P1, the default transport and port on Arista 720D and 720XP: settled for UDP and TCP.** Arista EOS User Manual
+  4.37.1F, "Switch Administration Commands", `logging host`: the form is `[add port_number protocol [tcp | tls |
+  udp]]`, and "port_number - Specify a port number from 1 to 65535 for the syslog server. By default, the syslog
+  server uses port 514." The same manual, "System Event Logging", configures `logging host <address>` with neither
+  (address replaced here), and `show logging` prints "Logging to '<address>' port 514 in VRF default via udp". So
+  an entry that prints no transport reads `UDP`, and one over UDP or TCP that prints no port reads 514. The page's
+  sentence on the port names no transport and no page shows a TLS line without a port, so a TLS entry that prints
+  none makes the read raise, as on Junos. The driver cites release 4.33 of the manual; the page is of another
+  release of the same operating system, so the device check stays listed.
+- **P1, the transports and the VRF form on the same two families.** They hold TLS too: `logging host
+  test.example.com 1234 protocol tls ssl-profile test-profile` (Arista EOS User Manual 4.37.1F, "Control Plane
+  Security", "Syslog with TLS Support"). The evidence row that reads "UDP, TCP" is UDP, TCP and TLS. The VRF
+  command is on a page as well, `logging vrf vrf_name host ip_address [add port_number protocol [tcp | tls | udp]]`
+  with its `remove` counterpart ("Switch Administration Commands", `logging vrf host`), so the per-value refusal of
+  a write with a *vrf* ends, as its row under "Device checks" provides. Writing a *vrf* is then possible by page on
+  7 of 11 switches. `no logging host <host>` and `no logging vrf <vrf>` name less than the key; the `remove <port>
+  protocol <transport>` form names all of it.
+- **P2, *tls_profile* on the same two families.** The TLS object is the SSL profile the line names. In the section
+  quoted above the profile holds the device's own certificate and key and, by `trust certificate serverCA`, the
+  certificate authority that verifies the server. The syntax gives the profile as optional. 14 families can write a
+  name by page once Catalyst SD-WAN, below, is counted.
+- **P3, two more families hold the switch.** Arista EOS User Manual 4.37.1F, "System Event Logging", documents
+  `logging on`: "Use the following command to enable system logging on the switch"; its `no` form disables it, and
+  `show logging` prints "Syslog logging: enabled". So 9 of 28 families implement the pair, 4 of 11 switches among
+  them. That is still below the core threshold on every archetype, so the placement stands: a documented per-method
+  unsupported case (`GAPS.md`, 2026-12-27).
+- **P1, P2, Catalyst SD-WAN: settled with TLS on, open with TLS off.** "Configure System Logging", IOS XE Catalyst
+  SD-WAN 17.x, pp. 12-13, prints the fields of the edge's server: VPN, "TLS Enable" and the TLS profile, "for
+  server or mutual authentication"; no transport and no port. The Command Reference of the same product, `logging
+  host`, pp. 289-290, prints "TLS: 6514" where no port is given, and "SDWAN Cisco IOS XE TLS Syslog Configuration
+  on syslog-ng Server" (17.9.4), pp. 6-7, shows "tls port 6514" for a line with a profile and no port. An entry
+  with TLS on therefore reads `TLS`, port 6514, with the profile in *tls_profile*, and is written so; another port
+  is refused per value, since the family has no port field. The VPN is the *vrf*: the product's BGP guide says that
+  "the system automatically maps the VPN configurations to VRF configurations". That VPN 0 is the main table,
+  `None`, is an inference from the product's transport VPN, which the driver has to mark as one. With TLS off, page
+  2 of the logging guide says only that devices send "using TCP and UDP". A device line without a transport is UDP
+  by the same operating system's reference (Embedded Syslog Manager Command Reference, IOS XE 3SE, p. 15), but no
+  page shows which line the product renders. The interim stands for that case alone: such a held entry makes the
+  read raise, and a write of one is refused per value.
+- **P1, Omada SG3452P: open.** Pages read again: "How to Export System Logs from Omada Devices" gives port 514 and
+  UDP for standalone devices and "N/A" for a controller-managed one, and the "Configuring System Logs" guide
+  applies to other models than this one (p. 2). Neither speaks of the controller's own setting, which is what the
+  driver writes. The interim stands: a held destination makes the read raise, a write of one is refused per value,
+  and the empty list is sent.
+- **P1, CX 6300: open.** No page read prints the default port or transport. The interim stands: an entry that
+  prints no port, or no transport, makes the read raise.
+- **P1, Junos, EX2300 and EX4400, TLS without a port: open.** The `port (Syslog)` page prints "Default: 514" and
+  names no transport; no page prints a TLS default for `system syslog host`. The interim stands: a TLS entry that
+  prints no port makes the read raise.
+- **P1, `get_syslog_servers`.** The accepted sentence "One case is left out by design" stands word for word beside
+  two cases the docstrings already state: a destination no role selects a message for (the same docstring), and a
+  server learnt from DHCP (`set_syslog_servers`).
+- **P1, a repeated key.** It stays a per-value refusal, `NotSupportedError` ("Out of scope"), as the docstring
+  says; the driver-facing rules leave a docstring its own class.
