@@ -14,7 +14,8 @@ Two list reads leave objects out today, and their docstrings say so "for now":
 - `ReachabilityProbe.list_probes` leaves out a probe that somebody else made, on seven router families. The record has
   one name; the device names a probe by two parts, by a number, or not at all.
 - `StaticRoutes.list_static_routes` leaves out a route of another service network, on two appliance families. On a
-  third, one such route makes the whole list raise. So does, on nine families, a next hop learned by DHCP.
+  third, one such route makes the whole list raise. So does a next hop learned by DHCP, on nine families, and a next
+  hop in another part of the device, on seven.
 
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
@@ -22,14 +23,11 @@ Two list reads leave objects out today, and their docstrings say so "for now":
 | P2 | `StaticRoute` gains `probe_owner` and `probe_id`; what a tracking object is to a route | the record, not its `probe` | defaulted field |
 | P3 | `list_static_routes` reports the routes of every service network | yes | driver-only, with a docstring change |
 | P4 | `StaticRoute` gains `gateway_from_dhcp`, a part of its key; `remove_static_route` takes it | yes, without the field | extend |
+| P5 | `StaticRoute` gains `gateway_vrf`, a part of its key; `remove_static_route` takes it | yes, without the field | extend |
 
-**What is decided.** The maintainer decided on 2026-12-27 that both needs are solved before 0.14.0, and accepted on
-the same day: `vrf` names the part of the device with its own routes, whatever the family calls it, a segment and a
-service VPN included; a route in another part may make the released list raise, which is stated, with device variables
-resolved and no argument that narrows the list for now (P3); `echo_count` stays (P1); the driver creates the tracking
-object with the first route (P2); and a next hop learned by DHCP is solved now, because a later solution would change
-the key of a route (P4). The texts, names and forms below are proposed. One choice is open, at the end. P2 needs P1;
-P3 and P4 stand alone.
+**What is decided.** The maintainer decided on 2026-12-27 that these needs are solved before 0.14.0, and answered every
+choice of this proposal; the answers are listed at the end. The texts, names and forms below are proposed. P2 needs
+P1; P5 completes the key that P4 extends; P3 stands alone.
 
 **What it rests on.** `docs/proposals/2026-12-17-static-route-base-fields.md` (`StaticRoute.vrf`),
 `docs/proposals/2026-12-18-own-state-per-object.md` and `docs/proposals/2026-12-25-probe-schedule.md` (`enabled`,
@@ -317,9 +315,8 @@ none of its own.
   > per value. A family without such a route refuses ``True`` per value. A default route that a DHCP client installs by
   > itself is no static entry and is not listed.
 
-  `gateway` and `interface` both `None` is now malformed only where `discard` and `gateway_from_dhcp` are both `False`,
-  here and in `add_static_route`. The key becomes ``(vrf, destination_cidr, gateway, interface, gateway_from_dhcp)``,
-  here and in `static_routes.py`, and the sentence on the discard route is **replaced** by:
+  `gateway` and `interface` both `None` is then no longer malformed, here and in `add_static_route`. The field joins the
+  key (P5 has the whole key), and the sentence on the discard route is **replaced** by:
 
   > The discard route of a destination is the entry whose ``gateway`` and ``interface`` are both ``None`` and whose
   > ``gateway_from_dhcp`` is ``False``; no other entry has that key, so ``discard`` adds no argument to a removal.
@@ -356,9 +353,8 @@ none of its own.
   | Fortinet FortiOS, FortiGate, FortiSwitch | `dynamic-gateway enable` | `device`; required on FortiSwitch | *FortiOS CLI Reference* and *FortiSwitchOS CLI Reference*, `config router static` |
   | Cisco Catalyst SD-WAN | service VPN, IPv4 route option "DHCP"; it holds no distance | none possible | *Configuration Groups Reference Guide*, "Service VPN", table "Route" |
 
-  - No form on the pages read: Juniper Junos and EX4400, Nokia SR OS, MikroTik RouterOS, Aruba CX, Ubiquiti UniFi,
-    Cisco Meraki MX and MS, Palo Alto Networks Prisma SD-WAN, VeloCloud SD-WAN. Arista EOS prints `next-hop auto` in
-    the syntax of `ip route` without explaining it. Unverified: what `auto` does (configure one and read the route).
+  - The other eleven: no form on the pages read. Arista EOS prints `next-hop auto` in the syntax of `ip route` without
+    explaining it. Unverified: what `auto` does (configure one and read the route).
   - Unverified, Cisco IOS XE and Catalyst 9300: the *IP Routing: Protocol-Independent Command Reference* prints `dhcp`
     in the syntax and says that release 12.4(1)T removed it. The later guide in the table still configures it, so the
     write is sent. Check: configure one with and one without an interface and read both back.
@@ -366,18 +362,79 @@ none of its own.
     the same interface (configure both, remove one). Until then the driver refuses that removal where both are held.
   - Unverified, Fortinet FortiOS and FortiGate: whether an entry may leave out `device` (until then `None` is
     refused), and what `gateway` prints beside it (read one with a lease). The setting covers a PPP server too.
-  - For the open choice below, a next hop in another part of the device: Cisco IOS XE and Catalyst 9300 (`global`),
-    Huawei VRP and H3C Comware 7 (`vpn-instance`, `public`), Juniper Junos and EX4400 (`next-table`), MikroTik RouterOS
-    (`address@table`), Cisco Catalyst SD-WAN (route option "VPN"), Cisco Meraki MS (`leakRouteToDefaultVrf`).
 
-## Open choices for the maintainer
+### P5 — model `StaticRoute` and capability protocol `StaticRoutes`: a next hop in another part of the device
 
-1. **A next hop that is looked up in another part of the device.** A route of the guest network can say "ask the main
-   table", or "ask the staff network". The record cannot say so: the list raises over it, and one driver puts
-   `address@table` in `gateway`, which should hold an address only. Nine of the twenty families document it (list
-   above), and it belongs to the key for the same reason as P4. (a) One field, part of the key and of the removal:
-   `gateway_vrf: str | None = ...`. Left out (`...`), the next hop is in the route's own part; `None` is the main
-   table, as `vrf=None` is everywhere; a name is that part. A route that names only the other part has neither an
-   address nor an interface beside it. (b) Such a route keeps raising, and `GAPS.md` names it. Recommended: (a), now,
-   as item P5 of this proposal, so that the key changes once, before 0.14.0. The price: nine drivers change, and a
-   read gives `...`, an unusual value, on every ordinary route.
+- **Item**: P5, model `StaticRoute`, new enum `GatewayVrf`, `StaticRoutes`: the same three functions as P4.
+- **Need**: the default route of a guest network says "ask the main table for the gateway". A test must see that: it is
+  where guest traffic leaves its own network. The record has no word for it, so the list raises on seven families. On
+  an eighth, the driver puts `address@table` in `gateway`, and gives two different routes one record: there, an address
+  without a table is looked up in the main table, also for a route of another instance. `RoutingRead` shows the route
+  in use, not where its next hop was configured to be looked up.
+- **Proposed design**: one keyword-only field, a part of the key, and the same argument on the removal.
+
+  ```python
+  class GatewayVrf(Enum):                 # models/sdwan_appliance.py
+      SAME_AS_ROUTE = "same_as_route"     # the next hop is looked up in the route's own instance
+
+  class StaticRoute:
+      gateway_vrf: str | GatewayVrf | None = GatewayVrf.SAME_AS_ROUTE  # the same on remove_static_route
+  ```
+
+  *Docstring of `StaticRoute`*, **added** after the paragraph of P4:
+
+  > ``gateway_vrf`` is the instance the next hop is looked up in, in the vocabulary of ``vrf``: a name, or ``None`` for
+  > the instance ``vrf=None`` stands for. ``GatewayVrf.SAME_AS_ROUTE``, the default, is the route's own instance, and a
+  > read gives it wherever the device looks there. The value of ``vrf`` itself is malformed here (``ValueError``, the
+  > message naming ``SAME_AS_ROUTE``), so one route has one key. The instance must exist when the route is written
+  > (``KeyError``). With another instance, ``gateway`` and ``interface`` may both be ``None``: the entry names the
+  > instance alone, and the destination is looked up there. Another instance beside ``discard=True`` is malformed
+  > (``ValueError``). A family refuses per value every combination that its entry cannot hold.
+
+  *The key*, **replaced** here and in `static_routes.py`:
+  ``(vrf, destination_cidr, gateway, interface, gateway_from_dhcp, gateway_vrf)``. In the two sentences of P4 on the
+  discard route, ``gateway_vrf`` is ``GatewayVrf.SAME_AS_ROUTE`` too. On the removal, another value beside `name` is a
+  `ValueError`. In `list_static_routes`, "a next hop in another routing instance" leaves the list of what still raises.
+- **Why an enum member.** `...` would print as `Ellipsis` in every ordinary route, and `None` is the default instance. A
+  plain `Enum` never equals the name of an instance; `LocalAccounts` and `ExclusionExit` have this form for that reason.
+- **Beside a DHCP next hop**: allowed, since the syntax of one family prints both words; the others refuse it per value.
+- **Two entries that differ in `gateway_vrf` only** are two records. Where the device would replace an entry of another
+  key by the new one, or its removal cannot tell two apart, the call is refused per value, naming the held entry.
+- **Mechanism**: `extend`
+  The field alone does not reach the removal.
+- **Placement**: contract, `packages/testprotocols`.
+- **Affected**: the archetypes named in P3. Eight drivers read, write and remove the form; the other twelve refuse every
+  value but the default. The eighth family's driver now also writes routes into an instance, as its reference documents.
+  **Consumer action**: a caller that removes a listed route passes `gateway_vrf` along. On the eighth family `gateway`
+  no longer holds `address@table`: a test that splits that text reads `gateway_vrf`, and a route of an instance that
+  names no table reads `gateway_vrf=None`. `GAPS.md` (2026-12-09 and 2026-12-13) loses this form.
+- **Neutrality evidence**: the entries that name another instance. "Alone" is an entry with no address and no interface.
+
+  | Family | The form | Which instance | Beside it | Source |
+  | --- | --- | --- | --- | --- |
+  | Cisco IOS XE, Catalyst 9300 | `ip route vrf … global`; `ipv6 route vrf … nexthop-vrf` | IPv4: the main table only; IPv6: a named table | address, or interface and address | *IP Routing: Protocol-Independent Command Reference*, `ip route`; *IOS IP Application Services Command Reference*, `ipv6 route vrf` |
+  | Huawei VRP | `vpn-instance <name>`, `public` | any | address, or alone | *NetEngine AR600 Command Reference*, `ip route-static vpn-instance`, `ipv6 route-static vpn-instance` |
+  | H3C Comware 7 | `vpn-instance <name>`, `public` | any; alone: a named one | address, or alone | *Static routing commands*, `ip route-static vpn-instance` |
+  | Juniper Junos, EX4400 | `next-table <name>.inet.0` | any | alone | *Junos CLI Reference*, `static`; *NAT User Guide*, `next-table inet.0` |
+  | MikroTik RouterOS | `address@<vrf>`, `interface@<vrf>`, `<vrf>@<vrf>` | any | address, interface, or alone | *RouterOS Manual*, "VRF", "Add routes to a VRF" |
+  | Cisco Catalyst SD-WAN | IPv4 route option "VPN" of a service VPN | the transport VPN, `"0"` | alone | *Configuration Groups Reference Guide*, "Service VPN", table "Route" |
+
+  - The other twelve hold none. Cisco Meraki's `leakRouteToDefaultVrf` is for switches with IOS XE 17.18 or later, and
+    the reviewed switch runs other firmware. `leak-destination` of Nokia SR OS copies the route, not its next hop.
+  - One entry replaces another on two families, so the second write is refused: Huawei VRP (an instance alone, and an
+    address or interface, to one destination: "the latest configuration overwrites the previous one") and Juniper Junos
+    (a route holds next hops or a `next-table`).
+  - Unverified, Cisco IOS XE and Catalyst 9300: `dhcp` and `global` in one line (configure it and read it back); how
+    `nexthop-vrf` names the main table (configure one; until then `None` is refused on an IPv6 route).
+  - Unverified, the removal: the `undo` of Huawei VRP with an address has no word for the other instance, and that of
+    H3C Comware 7 has no form for an instance alone (hold two entries, remove one). Until then the first is refused
+    where two such entries are held, and the second form is read and not written.
+  - Unverified, MikroTik RouterOS: whether the REST reply prints `@main` (write and read it). With or without: `None`.
+
+## Decisions of the maintainer
+
+All of 2026-12-27; no choice is open. `vrf` names the part of the device with its own routes, whatever the family calls
+it. A route in another part may make the released list raise; it is stated, device variables are resolved, and no
+argument narrows the list for now (P3). `echo_count` stays (P1). The driver creates the tracking object with the first
+route of a probe without one (P2). A next hop learned by DHCP (P4) and one in another part of the device (P5) are added
+now, as parts of the key, because a later addition would change the key of a route.
