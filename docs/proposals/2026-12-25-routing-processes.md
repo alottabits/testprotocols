@@ -1733,3 +1733,90 @@ No member added or changed. The P4 sentence, once moved into the item (C2), woul
 ### Notes
 
 - N1 (records): The response added at `:1339-1343` points to the review at f58222c. It sits between two responses dated 2026-12-25 without saying which commit each reviewed, so the order of the history is hard to follow. A commit hash in each response heading, or a one-line index above the first response, would make it clear. Records only.
+
+---
+
+## Design delta (2026-12-26)
+
+Where the implementation states something the accepted text does not, or states otherwise. The driver rules
+(`docs/proposals/2026-12-24-driver-rules.md`) landed after the items were written; each line gives the reading they
+lead to.
+
+- P1, P2, the two listings: the whole docstrings gain one paragraph. A process of another virtual device or logical
+  system, which no `vrf` names, is left out ("Out of scope", the last bullets), and so is one whose holding is not
+  established (Open points 6 and 7). Where the list would be empty and the management interface shows a process left
+  out, the listing raises the no-acknowledgement error naming it. The accepted text says "An empty list means the
+  device holds no OSPF process", which would be false there. Where the interface does not show the process, an empty
+  list does not rule one out, and the docstring says so.
+- P1, P2, the configuration reads: a held process of the selected key in a form the driver cannot read makes the read
+  raise, never return `None`, and `None` on the write removes it or fails naming it. The accepted text has the read's
+  half in its table of errors only.
+- P5, `Ospf.set_ospf_config`: the sentence quoted for removal had already been replaced by the driver rules (the
+  write was sent whether or not the other protocol's process was held). The text that replaces it is the accepted one.
+- P4 (and P1), `docs/archetypes/README.md`: "Shared-object scope" named "the only two exceptions", which the
+  accepted refusals contradict. It gains one, for a routing process that serves several instances or address
+  families. It names both members and every case: the removal of a shared BGP process or a new AS number by
+  rebuilding it, a whole neighbour list, a section without a process, a section's AS number, and an OSPFv3 part for
+  another address family. The rule no longer states how many exceptions there are. The same document's "A change of
+  kind" loses its example of an OSPFv2 and an OSPFv3 process, as "Decisions reopened" has it.
+- P1, `get_ospf_config` without `version`: "Where the only process held is one the driver or this contract cannot
+  read" could mean held by the device. It now says "held for that instance", as "Settled with the maintainer",
+  point 2, has it: with processes only in other instances the read returns `None`.
+- P1, P2, the configuration reads and writes: one sentence states their reach, which the text accepted with the
+  driver rules (PR #141) said of the reads. They answer for the selected instance of the virtual device the driver
+  manages. A process of another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it, neither `None` nor a removal that returns rules one out. `GAPS.md` and the
+  changelog say the same.
+- P2, P4, `Bgp.set_bgp_config`: on a family that can hold several shared processes, a configuration for an instance
+  that none of two held processes has a section for raises the no-acknowledgement error naming both. The accepted
+  text has no case for it.
+- P2, `Bgp.get_configured_bgp_router_id`: that a section reads `None` where it inherits the process's ID stood in
+  the prose of P5 only, and is now in the docstring.
+- Release and migration, "results that change": three more results of released calls follow from the items and are
+  in no row. Two held processes of one key raise, on the configuration, neighbour and route calls. A new AS number
+  or a changed neighbour list is refused where it could only be sent over the section of an instance. An OSPFv3
+  write is refused where it could only be sent by removing the part for another address family. The changelog names
+  them, with the way out.
+- P1, "Affected": `devices/switch.py` does change, by one docstring sentence of `L3Switch`. "Scope is the default
+  VRF" was no longer true of `Ospf`.
+
+## Design delta (2026-12-27)
+
+Changes that follow from the first two reviews of the `feat:` PR (PR #143). The maintainer accepted the first three on
+2026-12-27; the fourth corrects counts, and the others follow from the second review. The last
+point states an acceptance of its own.
+
+- P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance (code review C1, proposal review C1):
+  removing the main table's process, and a new AS number, are sent also while another instance holds a process, as the
+  accepted text has it ("each is written and removed alone"). One family's documentation says of the command-line form
+  that it removes every BGP configuration, and does not say what the management interface the driver uses does. That
+  is a documented form with an open effect, which "Refusal grounds" sends: the driver uses the form that names the
+  main table's process alone, states what the page says, and lists the device check. An earlier state of the pull
+  request refused both. The docstring adds one refusal, of a number and not of a reach: where a device takes one AS
+  number for all its processes, another number than the others' would not read back.
+- P1, `OspfAddressFamily` (proposal review C2): the enum gains `NONE`, "the process holds no address family". The
+  accepted text has no case for an OSPFv3 process held without one, and an earlier state of the pull request listed it
+  as `UNSTATED`. `UNSTATED` keeps its one meaning, that the device does not say which. Whether a device keeps such a
+  process is a device check.
+- P1, `Ospf.set_ospf_config` (code review N2): an OSPFv3 process with no address family answers to no key, and a
+  removal leaves it. A configuration for `V3`, where no process answers to the key and the instance holds one such
+  process, fills it: it adds the IPv6 unicast address family. That takes nothing from anyone, and what a device does
+  with such a process is an open effect, which "Refusal grounds" sends with a device check. Two that could take it
+  raise the no-acknowledgement error naming both ("Ambiguous object"). Of the 4 families whose driver can list one,
+  2 fill it; on 1 the driver's form for IPv6 does not enter it, so the write creates a process beside it and the
+  device's answer is the outcome; 1 refuses `V3` whole. The changelog names the case.
+- P1 to P5, "How each reference driver takes the arguments": the driver of one router family counted as refusing a
+  `vrf` takes it, since a page that lists the instances held was found. So 12 of the 15 `Ospf` drivers and 12 of the 18
+  `Bgp` drivers take a `vrf`, 7 of the 8 router families among them. The design documents carry the new counts.
+- P1, `Ospf.list_ospf_processes` (second code review, C1): the accepted text says that no other member reaches an
+  OSPFv3 entry whose `address_family` is not `IPV6_UNICAST`. That is no longer true of `NONE`, which a configuration
+  for `V3` fills. The docstring names both values, and `set_ospf_config` says that `None` then removes the filled
+  process whole.
+- P2, `Bgp.set_bgp_config` (second proposal review, C1): the refusal of another AS number, in the first point above,
+  now names its way out: write the number the others hold, or remove their processes first. The changelog and the
+  BGP design document name the case.
+- P1, P2, what the listings leave out (second proposal review, N1): `GAPS.md` no longer counts a BGP process of an
+  instance the driver is not bound to, since the two drivers it stood for list every process, and
+  `list_bgp_processes` drops the clause. The entry gains two cases, dated 2026-12-27: a process of a logical system
+  on 1 switch family, and the OSPF settings of another instance on 1 other switch family. The maintainer accepted both
+  on 2026-12-27, on the terms of the cases accepted on 2026-12-26.

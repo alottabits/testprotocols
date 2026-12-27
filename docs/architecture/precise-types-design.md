@@ -203,16 +203,16 @@ P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
    still carry the cannot-tell member above; "Kinds of state" is what keeps the two
    kinds apart, and the cannot-tell member does not stand for a setting.
 
-*Added 2026-12-26.* Two further instances of the no-period exception, beside the three that
-paragraph names, both proved by the CPE gateway's reviewed families
-(`cpe-gateway-protocol-design.md`), since only the CPE archetypes compose the two records: `WifiStation.associated_since`,
-`tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` and `tx_retries`, and `WifiBssConfig.mfp`,
-`dtim_period` and `captive_portal`, each widened by `None` (proposal
-`docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway family reports
-no counter, no retry count and none of the three settings, and another no association time in a
-build without its optional mesh controller; their drivers filled `0`, the time of the read, a
-constant or a value worked out from another field. All nine are required, so a twin field would
-leave the released one unfillable.
+*Added 2026-12-26.* Two further instances of the no-period exception, beside the three that "The
+no-period exception" names, both proved by the CPE gateway's reviewed families
+(`cpe-gateway-protocol-design.md`), since only the CPE archetypes compose the two records:
+`WifiStation.associated_since`, `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` and
+`tx_retries`, and `WifiBssConfig.mfp`, `dtim_period` and `captive_portal`, each widened by
+`None` (proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway
+family reports no counter, no retry count and none of the three settings, and another no
+association time in a build without its optional mesh controller; their drivers filled `0`, the
+time of the read, a constant or a value worked out from another field. All nine are required, so
+a twin field would leave the released one unfillable.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
@@ -312,9 +312,9 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
   `UplinkTranslationState.UNKNOWN`. For a word it does not recognise the driver reports
   the member instead of raising and instead of the nearest state
   (`docs/archetypes/README.md`, "Unrecognised word").
-- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does
-  not say the property the tag names. Instances: `CpuCoverage.UNSTATED`,
-  `ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`.
+- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
+  say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
+  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26).
 
 Neither is the `OTHER` member the proportionality question rejects
 (`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
@@ -330,7 +330,9 @@ translated, and not to the uplink's own address
 (`docs/architecture/managed-router-protocol-design.md`, "2026-12-05 — outbound source NAT in
 two pairs, one meaning each", the maintainer's decision of that date). That enum carries
 `UNKNOWN` beside it, for a translation word the driver does not recognise (the same document,
-"2026-12-06 — one writer covers both pairs").
+"2026-12-06 — one writer covers both pairs"). `OspfAddressFamily.NONE` (2026-12-27) is a second
+instance: "the process holds no address family" is a state the device shows, so it is not
+`OspfAddressFamily.UNSTATED`, which keeps the one meaning that the device does not say which.
 
 Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 
