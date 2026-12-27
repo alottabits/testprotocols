@@ -138,7 +138,8 @@ none of its own.
   families and remove it in the same call. All are TCP or UDP tests, so an ICMP-echo list never holds them.
 - **The other form**: a list of full records. It raises over one probe that cannot be stated, and P1 brings in just
   the probes that nobody shaped for this record. `Bgp.list_bgp_processes` lists keys for the same reason.
-- **Mechanism**: `extend`. A field alone (rung 3) does not reach the three members that take a name.
+- **Mechanism**: `extend`
+  A field alone (rung 3) does not reach the three members that take a name.
 - **Placement**: contract, `packages/testprotocols`. `list_probes` has no caller in `testoperations`, and no function
   there uses a probe.
 - **Affected**: no published caller: the capability and `ProbeConfig` are not in 0.13.0. The managed router composes
@@ -207,7 +208,7 @@ none of its own.
   since the route could then no longer be read. An object that combines several others, or inverts one, is no probe:
   the read raises over a route that follows it, naming it.
 - **The other form**: one field of type `ProbeKey`. It would change the type of `probe`, which tests write as a name.
-- **Mechanism**: `defaulted field`.
+- **Mechanism**: `defaulted field`
 - **Placement**: contract, `packages/testprotocols`.
 - **Affected**: none for a 0.13.0 caller: the record had no probe then, and both fields have a default. Five router
   drivers fill one of them; all others refuse a value, as they refuse `probe` today. The three drivers with tracking
@@ -258,7 +259,8 @@ none of its own.
   bound to a health check, or marked as not preferred, now raises. Accepted on 2026-12-27.
 - **The inventory entry** that names the service VPN of `None` on one family is the one of
   `docs/proposals/2026-12-27-every-rule-shown.md`, P1. This proposal adds none.
-- **Mechanism**: `driver-only`, with the docstring change that ends the interim.
+- **Mechanism**: `driver-only`
+  With the docstring change that ends the interim.
 - **Placement**: contract docstring; the work is in three reference drivers.
 - **Affected**: no signature. The managed router, the switch tier with routing, the SD-WAN appliance and the WAN edge
   compose the capability; no `testoperations` function calls the list. **Consumer action** for a 0.13.0 caller: on the
@@ -336,7 +338,8 @@ none of its own.
   it by its key. The other eleven refuse `True`. A family whose form holds no distance refuses one. An entry that
   holds the DHCP word and an address together still raises.
 - **The other form**: a reserved text in `gateway`, such as `"dhcp"`. An address field would then hold a word.
-- **Mechanism**: `extend`. The field alone does not reach the removal.
+- **Mechanism**: `extend`
+  The field alone does not reach the removal.
 - **Placement**: contract, `packages/testprotocols`; no `testoperations` function builds or removes a `StaticRoute`.
 - **Affected**: the four archetypes named in P3. A 0.13.0 caller keeps working: the field and the argument have a
   default. **Consumer action**: a test that takes "no `gateway` and no `interface`" for a discard route reads
