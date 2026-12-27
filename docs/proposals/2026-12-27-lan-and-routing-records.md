@@ -18,7 +18,8 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The maintainer's othe
 The rest is open to the review.
 
 **Order.** The `feat:` PR lands after `docs/proposals/2026-12-27-every-rule-shown.md` is accepted. P2 uses its rule "One
-meaning of `vrf`" (P1 there); P4, P5 and P6 use its rule "`None` in a request" (P9 there). Neither stands in `docs/archetypes/README.md` yet.
+meaning of `vrf`" (P1 there); P4, P5 and P6 use its rule "`None` in a request" (P9 there). Neither stands in
+`docs/archetypes/README.md` yet.
 If the text of one changes before or at its acceptance, the items that use it come back for review.
 
 | Item | Contract | Change | Mechanism |
