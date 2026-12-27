@@ -26,7 +26,8 @@ in the text "One meaning of `vrf`" that `2026-12-27-every-rule-shown.md`, P1, ad
 
 **Order.** This change lands after that text is merged. If it changes, a sentence here that no longer agrees is changed
 first. If it is declined, `SyslogServer.vrf` keeps the rules it states today, with decisions 2 and 3 in place of the main
-table; P1 and P2 refer to that docstring, and the driver concerned states the inventory key of P4.
+table; P1 and P2 refer to that docstring, and the driver concerned states the inventory key of P4. A read or write that
+needs the key and finds none then raises the no-acknowledgement error.
 
 ### P1 — capability protocol `AaaClient`: every server the device holds
 
@@ -130,11 +131,11 @@ table; P1 and P2 refer to that docstring, and the driver concerned states the in
   | Cisco IOS XE | `server-private` in a group; the read raises over `radius-server host` | on the group, which decides: `ip vrf forwarding` (*Security Configuration Guide*, "Per VRF AAA"; *Command Reference*, `server-private (RADIUS)`) |
   | Cisco Catalyst | `server-private`; `radius-server host`, without a word | on the group, as IOS XE |
   | OneOS6 | a group with several servers; the read raises over a definition outside a group | the server's own `vrf`; a group uses it only where "the VRF of the group" matches (*Data Book*, 2.3.1 to 2.3.3) |
-  | Junos (router) | a server without the driver's configuration group; keyed by address | `routing-instance` on the server, described for the management instance; another one is unverified (*CLI Reference*, `radius-server`, `tacplus-server`) |
+  | Junos (router) | a server without the driver's configuration group; keyed by address | `routing-instance` on the server, described for the management instance; another one is unverified: the read reports what is configured, not that the device uses it there (*CLI Reference*, `radius-server`, `tacplus-server`) |
   | Juniper EX (its TACACS+ servers take only the address as name) | `system radius-server`; an `access radius-server` no profile names; the read raises over several in a profile | as Junos |
   | Nokia SR OS | a server outside the driver's groups; keyed by index | a VPRN holds its own servers (*MD-CLI Command Reference* 25.3, `configure service vprn aaa remote-servers`) |
   | RouterOS | an entry without a comment; keyed by `.id` | `address=192.0.2.10@vrf1` (*RouterOS Manual*, "VRF") |
-  | Comware | `secondary authentication`, up to 16 per scheme | `vpn-instance` on the server, which "takes precedence over" the one of its scheme; **dropped without a word today** (*Security Command Reference*, AAA) |
+  | Comware | `secondary authentication`, up to 16 per scheme | `vpn-instance` on the server, which "takes precedence over" the one of its scheme; **dropped without a word today** (*Security Command Reference*, "AAA commands": `primary authentication` and `secondary authentication`, "Usage guidelines"; `vpn-instance (RADIUS scheme view)` and `(HWTACACS scheme view)` say the same) |
   | Huawei VRP | the read raises over a secondary server | `vpn-instance` on the server, RADIUS over IPv4 only; the read raises today (*Command Reference*, `radius-server authentication`) |
   | Arista EOS | a host line no group names; the read raises over a group with several | on the host line; "User Security" not at hand, so the read raises over a server that names one |
   | FortiOS | the secondary and tertiary server of an entry | none found |
@@ -162,8 +163,9 @@ table; P1 and P2 refer to that docstring, and the driver concerned states the in
   > twice in a request is a caller error (``ValueError``). A second instance of one host is refused per value on a
   > family that identifies a server by its host alone.
 
-  The maintainer decided on 2026-12-27 that a stated key given twice in a request is a caller error in every list; that
-  change has a pull request of its own.
+  This is `docs/archetypes/README.md`, "Which error", question 1: "the same key twice where the contract defines the
+  key" is a caller error. `SyslogServer` still says "refused per value"; the pull request that applies the rule to every
+  list corrects it.
 
   *Docstrings of `get_ntp_servers` and `set_ntp_servers`*: the words on a server of another routing instance are
   **removed**. **Added**: "The list is the whole list, in every routing instance." The rule of
@@ -452,8 +454,8 @@ table; P1 and P2 refer to that docstring, and the driver concerned states the in
 ## Verification
 
 The read written back sends nothing, and the empty list removes every object above. Before the `feat:` PR merges, every
-reference driver of the five capabilities implements its row, refuses per value where the row says so, raises on a
-rejection or a missing acknowledgement, and reads no state back after a write.
+reference driver of the five capabilities keeps the plugin driver shape, implements its row, refuses per value where the
+row says so, raises on a rejection or a missing acknowledgement, and reads no state back after a write.
 
 ## Decisions of the maintainer, 2026-12-27
 
@@ -478,6 +480,16 @@ rejection or a missing acknowledgement, and reads no state back after a write.
 | C7, C8 | (b), the switch is not written; `tuple[str, ...] = ()`, with no "keep" |
 | C9 | A role is listed only in full; `NONE` is "no role in full". A word stays the device's own, so that it can be written back; the driver's docstring names its role |
 | N1 to N7 | N1 is answered in P2: no field, since `None` would have two meanings. N2 to N7 are taken |
+
+## Status refresh after round 2 — response to conditions
+
+| Condition or note | Resolution |
+| --- | --- |
+| C1 (was C11) | Stays a condition on the `feat:` PR. Verification now also names the plugin driver shape |
+| N1 | P2 cites "Which error", question 1, so the sentence stands without the other pull request |
+| N2 | **Order**: if the other text is declined, a missing inventory key raises the no-acknowledgement error |
+| N3 | P1, the family's row: the read reports what is configured |
+| N4 | P1, the family's row names the sections that state the precedence |
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -608,3 +620,96 @@ No window, and no orchestration. No finding beyond C7.
 - N5 (P5): "The Juniper EX driver reports `EVENT_LOG` for a host with any selection; that read becomes true" is unclear until C9 is settled. Say what it reads afterwards.
 - N6 (P6): FortiSwitch. If static entries are not in its table, `DYNAMIC_SNOOPING` is true there and `UNKNOWN` would be wrong. State the until-then reading. Omada alone already justifies the member.
 - N7 (P1): *server_id*'s form is per driver. Consider saying in the docstring that a test compares it only within one device, never across families.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+Status refresh after the approve-with-conditions review on 17b377c; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C1–C4 and C10(a) of the prior review met; the reference drivers remain for the `feat:` PR (C1 [was C11], deferred) |
+| P2 | accept with conditions | yes | C5 met; the duplicate-key error now follows "Which error" question 1; reference drivers deferred (C1 [was C11]) |
+| P3 | accept with conditions | yes | C6 met; reference drivers deferred (C1 [was C11]) |
+| P4 | accept with conditions | yes | C1 and C7 met (the collector switch is no longer written); reference drivers deferred (C1 [was C11]) |
+| P5 | accept with conditions | yes | C8 and C9 met; `other_messages` has one meaning on a write and `NONE` is "no role in full"; reference drivers deferred (C1 [was C11]) |
+| P6 | accept with conditions | yes | C10(b) met; reference drivers deferred (C1 [was C11]) |
+
+Scope: the delta from 17b377c to ad940c3 on the one file `docs/proposals/2026-12-27-servers-channels-bindings.md`, plus the eleven conditions of the prior review. `KIND=proposal` still matches: one added file under `docs/proposals/`. Contract surface: no change. Reference corpus at commit db7ad31. The delta adds `AaaContainer` and `AaaContainerKind` and retypes `group_vrfs`. These are the fixes that C3 and C4 asked for, not new design, so no item escalated.
+
+### 0. Neutrality
+Met for the delta. The new text names vendors only inside *Neutrality evidence* (the P1, P4, P5 and P6 tables and their source paragraphs). "Decisions reopened", "Device checks", "Verification" and the round-2 response table refer to "the family whose page describes only that", "the family without a source column" and "one family", never to a vendor. The new text has no organisation, site, host, person or ticket identifier.
+
+### 1. Recorded decisions
+- **P2.** The NTP reopening is now explicit (`pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:437`), and its ground is new evidence: the record can name the instance, and the two families' reads were false. The changed duplicate-key sentence (`:161-163`) puts the same *host* and *vrf* twice under `ValueError`. Today's `NtpServer` docstring (`public-main/packages/testprotocols/src/testprotocols/models/switch.py:631-633`) says "refused per value". The archetype rule already says otherwise: "Which error", question 1, "the same key twice where the contract defines the key: a caller error" (`public-main/docs/archetypes/README.md:372-374`). The change therefore brings the docstring in line with a recorded rule; it does not reopen one. The decision it cites is not in "Decisions of the maintainer" (N1).
+- **P4.** The reopening of syslog-transport P1 item 5 has its row (`:438`). It also has its **Order** dependency on `2026-12-27-every-rule-shown.md` (`:27-29`), which is still not on public `main`.
+- **P3, P5, P6.** The departures are now recorded where their rules stand: `:229-231` and `:429` for P3, `:428` and `:430` for P6. P5 removes the *A whole-list write* sentence and names that change (`:429`).
+
+### 2. Vendor and tool neutrality
+No change to the families used. The one-switch-per-device families are now stated for P4 (`:311`).
+
+### 3. Placement ladder walked
+Unchanged by the delta. `AaaContainer` is a defaulted field's type on the rung-5 retype of P1. `group_vrfs` widens from `tuple[str, ...]` to `tuple[str | None, ...]` on a field that is not released. P5's field moves from `| None = None` to `= ()`, also unreleased. No cheaper rung was missed.
+
+### 4–6. Home and overlap
+Unchanged. Carried from 17b377c.
+
+### 7. One consumer, and why now
+Unchanged. The substitute is still the neutrality evidence across the reviewed-family lists, and the bar is still that of removing an ambiguity. Corpus impact is as in the prior review. The reference drivers' obligation is now stated in the document (`:452-456`) and stays a condition on the `feat:` PR (C1 [was C11]).
+
+### 8. Every write verifiable
+- **P1.** `set_server_order` now refuses per value where `get_server_order` raises over an unnamed server or over two servers that carry one name (`:115`). This follows the class the released docstring already gives to a held server left out of *names* (`public-main/packages/testprotocols/src/testprotocols/aaa_client.py:179-180`). An unnamed server cannot be listed, so it is always left out. No finding.
+- **P1.** The changed sentence after a rejected *protocol* change (`:104-105`) drops "`get_server` returns the first entry", which picked one. No finding.
+- **P4.** The VeloCloud driver no longer writes the collector's all-segments switch (`:308-310`, `:448`). A new destination takes the device's default, and a held one keeps its value. That is option (b) of the prior C7. No finding.
+- **P5.** On a write, the destination receives what the record says and nothing else (`:346-351`). The paired read reports the words. No finding.
+
+### 9. Precise types
+- `AaaContainerKind` is a closed set the contract defines. The driver fills it from the device's structure, not from a device word, so no cannot-tell member is needed.
+- `AaaContainer` is a frozen dataclass with no checks (C5 of `precise-types-design.md`).
+- `group_vrfs: tuple[str | None, ...]` gives `None` one stated meaning, the default instance (`:83-84`).
+- `other_messages: tuple[str, ...] = ()` gives `()` one meaning (`:342`).
+
+No finding.
+
+### 10. Proportionality
+Proportionate. The delta adds no runtime code. Afterwards, a type checker catches a reader that compares `held_in` with a plain string, and a driver that returns `None` for `other_messages`.
+
+### 11. Method grain
+No change beyond C7: the list write no longer touches a second setting. No finding.
+
+### 12. Unambiguous members
+- **P1, Identity.** *server_id* is the key (`:68-71`). *name* selects by the name alone across protocol and instance. When two held servers carry the name, the selector is refused per value, naming their *server_id*, and nothing is picked (`:93-96`). `add_server`'s "already registered" (`:107-108`) and `get_server_order` (`:113-115`) use the same scope. No finding.
+- **P1, One meaning.** `held_in` now carries its kind (`:42-56`, `:76-78`). No finding.
+- **P1, Values carry their meaning.** *vrf* is the server's own instance, or else its entry's. *group_vrfs* is filled only where the server states none and its groups decide. When both state an instance and the family's documents are silent on which wins, the read raises (`:80-86`). Each family's source is in the table (`:130-145`). I could not open the Comware page to confirm the quoted precedence ("takes precedence over"; `:137`): the fetch failed. Whichever way it reads, the contract text is right, and only that family's driver row depends on it (N4).
+- **P5, Omission and One meaning.** A complete-list write gives no missing word a "keep" meaning (`:346-348`). A role is listed only where the destination receives all of it. `NONE` is "no role in full" and never stands beside a whole role (`:339-344`). The Junos `daemon info` case now reads `NONE` with that word (`:372`). No finding.
+- **P6.** FortiSwitch has an until-then reading (`:416`, `:450`). No finding.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:23-29` |
+| C2 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:68-71`, `:93-96`, `:107-108`, `:113-115` |
+| C3 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:42-56`, `:76-78` |
+| C4 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:57-58`, `:80-86`, `:130-145` |
+| C5 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:433-438` |
+| C6 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:227-231`, `:429` |
+| C7 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:308-310`, `:448` |
+| C8 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:335`, `:346-348`, `:426` |
+| C9 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:330`, `:339-344`, `:372` |
+| C10 | met | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:428`, `:430` |
+| C11 | deferred | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:452-456`, `:440-450` |
+
+### Conditions
+- **C1 [was C11] (all items), deferred to the `feat:` PR.** Before the `feat:` PR merges, every reference driver of `AaaClient`, `NtpConfig`, `LinkAggregation`, `SyslogConfig` and `FirstHopSecurity` implements its family's row, and refuses per value where the row says so. Each driver:
+  - keeps the plugin driver shape;
+  - checks the immediate response;
+  - raises on a rejection;
+  - requires a published positive acknowledgement;
+  - reads no state back after a write.
+
+  Where a cell is not yet checked, the driver does what the "Device checks" table says until the check is done. The document's *Verification* section (`:452-456`) states all of this except the plugin driver shape. The condition binds as written here.
+
+### Notes
+- **N1 (P2).** The decision that a stated key given twice is a caller error in every list (`:165-166`) is not among "Decisions of the maintainer" (`:458-467`). "Which error", question 1 (`docs/archetypes/README.md`), already gives `ValueError` for that case. Citing that rule would let the sentence stand without the other pull request. Until that PR lands, `SyslogServer` still says "refused per value" (`models/syslog.py`).
+- **N2 (P4).** The Catalyst SD-WAN read now raises "the configuration error of the driver that P1 there states" (`:315-316`). The **Order** fallback (`:28-29`) says what the driver states if the sibling text is declined, but not which error the read then raises. One clause would close that: the no-acknowledgement error, as in round 1.
+- **N3 (P1).** The device-check row for an instance other than the management one (`:444`) writes as asked. That is sound: the write is acknowledged, and the read reports the configured instance. The family's row (`:133`) could say that the read reports what is configured, not that the device uses it there.
+- **N4 (P1).** The Comware precedence (`:137`) could not be confirmed here. The `feat:` PR's driver for that family should cite the section of the *Security Command Reference* it follows.
