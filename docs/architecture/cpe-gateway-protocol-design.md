@@ -3298,8 +3298,9 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   right and deletes the other entries, is replaced: a new controller takes the device's own
   default for each setting without a field, and where the family requires such a setting and
   documents no default, the add is refused naming it. In the table of writes,
-  `DnsForwarder.add_host_override` and `remove_host_override` are multi-step on every column but
-  the second: the add is also a change, and the removal takes every entry of the key.
+  `DnsForwarder.add_host_override` and `remove_host_override` are multi-step, the add
+  on columns 1 and 3, the removal on every column but the second: the add is also a change, and
+  the removal takes every entry of the key.
   `UspAgent.set_controller`
   and `UspAgent.remove_controller` pair with `list_controllers`; a removal rejected at any step
   raises naming the step. *Remote management, M22*: the two ACS passwords are `Secret` values
