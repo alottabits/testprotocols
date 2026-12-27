@@ -518,8 +518,9 @@ def test_p4_a_process_per_instance_is_never_refused_for_the_others() -> None:
     assert paragraph
     # the one refusal left is of a number the device cannot hold, never of a removal's reach
     assert (
-        "Where the device holds one AS number for all its processes, a number other than theirs is"
-        " refused per value, naming the instance that holds theirs and the way out: write their"
+        "Where the device holds one AS number for all its processes, a number"
+        " other than theirs would not read back and is refused per value, naming the instance"
+        " that holds theirs and the way out: write their"
         " number, or remove the processes of the other instances first"
         " (``set_bgp_config(None, vrf=...)``)."
     ) in paragraph
@@ -777,8 +778,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         (
             Ospf.list_ospf_processes,
             "An OSPFv3 entry whose ``address_family`` is neither ``IPV6_UNICAST`` nor ``NONE`` is"
-            " held, and no other member reaches it; one with ``NONE`` is filled by a configuration"
-            " for ``V3`` (``set_ospf_config``).",
+            " held, and no other member reaches it; one with ``NONE`` may be filled by a"
+            " configuration for ``V3``, and ``set_ospf_config`` says where.",
         ),
         # accepted text no test held
         (

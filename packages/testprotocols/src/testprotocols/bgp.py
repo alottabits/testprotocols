@@ -154,9 +154,10 @@ class Bgp(Protocol):
         written and removed alone. ``set_bgp_config(None)`` for the main table and a new
         ``as_number`` are sent also while another instance holds a process. Where the family's
         documentation says that the command reaches further, the driver's docstring states it. Where
-        the device holds one AS number for all its processes, a number other than theirs is refused
-        per value, naming the instance that holds theirs and the way out: write their number, or
-        remove the processes of the other instances first (``set_bgp_config(None, vrf=...)``).
+        the device holds one AS number for all its processes, a number other than theirs would not
+        read back and is refused per value, naming the instance that holds theirs and the way out:
+        write their number, or remove the processes of the other instances first
+        (``set_bgp_config(None, vrf=...)``).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the
