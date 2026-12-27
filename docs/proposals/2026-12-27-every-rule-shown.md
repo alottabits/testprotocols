@@ -25,8 +25,12 @@ reports" and "objects that a read leaves out on some families"). This proposal c
 | P8 | Rules in every policy set of a stack | driver-only |
 
 **What is decided, and what is not.** The maintainer decided on 2026-12-27 that the needs of P1 to P4 and P6 to P8 are
-met before 0.14.0. That is a decision on the need; every form here is proposed. P5 was **added after that decision and
-is not yet confirmed by the maintainer**.
+met before 0.14.0. That is a decision on the need; the forms are proposed, but for two points of P1, **accepted by the
+maintainer on 2026-12-27**: (1) `vrf` names the part of the device with its own routes, whatever the family calls it, a
+segment and a service VPN included, which replaces the condition accepted for syslog in
+`2026-12-25-syslog-transport.md`; (2) on the family with service VPNs `None` is the service VPN of the inventory, for
+syslog too, and the transport VPN is `"0"`. P5 was **added after the decision on the need and is not yet confirmed by
+the maintainer**.
 
 **What it rests on.** `2026-12-25-filter-and-nat-rules.md` (`unreported_matches`, `AccessLists.get_rule_table`,
 `VpnExclusion`), `2026-12-25-routing-processes.md` (`vrf` on `Bgp` and `Ospf`) and `2026-12-25-syslog-transport.md`, all
@@ -45,7 +49,6 @@ managed router.
   guests' traffic to pass. The read covers the staff part only, and nothing in the answer says so. Checked:
   `list_bgp_processes` names only parts that run BGP; no rule list takes or reports a part.
 - **Proposed design.** A keyword-only argument on the read and the write of each list, and one listing:
-
 ```python
 def set_outbound_rules(self, rules: list[L3Rule], *, vrf: str | None = None) -> None: ...
 def get_outbound_rules(self, *, vrf: str | None = None) -> list[L3Rule]: ...
@@ -58,41 +61,57 @@ class L3Firewall(Protocol):
 ```
 
 Docstring **added** to each of these members:
-
-> *vrf* names the instance whose rules this call reads or replaces; ``None`` is the instance the driver works in by
-> default, which its docstring names. For a list the device holds once for all instances, ``None`` is that list, and any
-> other value is refused per value. The rules of other instances are not returned, and a write, the empty list included,
-> leaves them as held. One exception: a rule the device holds once for several instances is returned for each of them,
-> and a write through one changes it for all, which the driver's docstring states ("Shared-object scope"). An instance
-> the device does not hold raises ``KeyError``. Where the interface does not list every instance, a missing name is no
-> ``KeyError``: it is sent and the device answers, or, where the interface takes only a number the driver cannot find,
-> it is refused per value, saying so.
+> *vrf* names the instance whose rules this call reads or replaces (``docs/archetypes/README.md``, "One meaning of
+> ``vrf``"). The rules of other instances are not returned, and a write, the empty list included, leaves them as held. A
+> rule the device holds once for several instances is returned for each of them, and a write through one changes it for
+> all, which the driver's docstring states ("Shared-object scope"). For a list the device holds once for all instances,
+> ``None`` is that list; any other value is refused per value, the message saying that the list holds for every
+> instance.
 
 Docstring of `list_rule_instances`:
 > Return every instance that *vrf* can name in at least one rule list of this device, ``None`` first. ``[None]`` means
 > that no list takes another value. Where the interface shows only the instances that hold rules, the driver's docstring
 > says so.
 
-**Added** to `docs/archetypes/README.md`, after "Read and write reach":
-
+**Added** to `docs/archetypes/README.md`, after "Read and write reach", as three rules:
 > **One meaning of `vrf`.** `vrf` names the part of the device that has its own routes, whatever the family calls it: a
-> routing instance, a segment, a service VPN. The name is the device's own. `None` is the instance the driver works in
-> by default, which its docstring names: the main table where the family has one. The default instance's own name is
-> refused per value, the message pointing to `None`. Only a record whose docstring says that `None` means "the entry
-> names none" differs.
+> routing instance, a segment, a service VPN. `None`, also when *vrf* is omitted and the member's docstring says nothing
+> else, is the instance the driver works in by default, which its docstring names: the main table where the family has
+> one. That instance has no other name here: a driver refuses the family's own name or number for it per value, the
+> message pointing to `None`, and a read reports it as `None`. Only a record whose docstring says that `None` means "the
+> entry names none" differs.
+>
+> The name is the device's own; where the family prints none, it is the instance's identifier. The empty string is
+> malformed (`ValueError`). An instance the device does not hold raises `KeyError` before anything is sent. Where the
+> interface does not list every instance, a name the driver cannot find is not called missing: it is sent and the device
+> answers, or, where the write takes only an identifier the driver cannot find, it is refused per value, saying so.
+> Where two instances have one name, a read that would report it and a call that names it raise the no-acknowledgement
+> error, naming both.
+>
+> **Which lists cover every instance.** A list member without a *vrf* argument whose record has a `vrf` field covers
+> every instance, in the read and in a whole-list write. One that takes *vrf* covers the instance named, and no other,
+> unless its docstring says that an omitted *vrf* means all.
+>
+> **`None` in a request.** It states what the field's docstring says `None` is. For a setting that can be absent that is
+> "none held", and a held value is removed. Where the docstring says that `None` makes no statement, the held value
+> stays, and a read does not give `None` there while the device holds a value the field can state.
 
-**Replaced** in `Bgp`, `Ospf`, `StaticRoutes`, `NetworkProbe`, `RouteEntry`, `StaticRoute`, `ProbeConfig`, `OspfProcess`
-and `BgpProcess`: "``None`` is the main table", and the longer "``None`` means no instance is named — the device's main
-table", become "``None`` is the instance the driver works in by default, which its docstring names: the main table where
-the family has one". In `StaticRoute`, the only record that says it, "A family that numbers its instances reports
-instance 0 as ``None``" becomes:
+In the same document, "Read and write reach" names three more exceptions to "every rule is visible in exactly one
+place", each without a write: `L3Firewall.get_rule_table`, `SiteToSiteVpn.get_policy_routes` and
+`FirewallZones.list_interface_groups`.
 
-> A family that numbers its instances reports instance 0 as ``None``, unless ``None`` is another instance there; instance
-> 0 then reads ``"0"``, and is written so.
+**Replaced** in `Bgp` (with `get_device_router_id`), `Ospf`, `StaticRoutes`, `NetworkProbe`, `RouteEntry`,
+`StaticRoute`, `ProbeConfig`, `OspfProcess` and `BgpProcess`: each sentence, short form or field comment that says
+"``None`` is the main table", that "the main table has no name in this contract", or that its own name or number is
+refused, becomes "``None`` is the instance the driver works in by default, which its docstring names; it has no other
+name here (``docs/archetypes/README.md``, "One meaning of ``vrf``")". *One process for all instances* in `Bgp` keeps
+"main table". In `StaticRoute`, "A family that numbers its instances reports instance 0 as ``None``" becomes:
+> A family that numbers its instances reports instance 0 as ``None``, unless ``None`` is another instance there;
+> instance 0 then reads ``"0"``, and is written so.
 
-So on a family with numbered service VPNs `None` is the service VPN the inventory names, and the transport VPN is `"0"`.
-`SyslogServer.vrf` and the README clause on "a syslog destination of a part of the network that no document establishes
-as a routing instance" are changed by `2026-12-27-servers-channels-bindings.md`, P4.
+So on a family with numbered service VPNs `None` is the service VPN of the inventory for routes, BGP, VLANs, rules and
+syslog, and the transport VPN is `"0"`. The text of `SyslogServer.vrf`, and of the README clause on a syslog destination
+"that no document establishes as a routing instance", changes in `2026-12-27-servers-channels-bindings.md`, P4.
 
 **Replaced** in `get_outbound_rules`, `L7Firewall.get_rules` and the three inbound reads of `NatRules`: the words on "a
 rule of a network segment other than the one the driver's inventory names" go.
@@ -102,10 +121,15 @@ write replaces those alone. A rule of another instance counts for the place of a
 ("Matched by key"). `ContentFiltering`, `get_translations` and `get_class_counters` take no `vrf`; in an instance
 `ContentFiltering` does not reach, a URL rule is returned by the firewall read, with its URL in `unreported_matches`.
 
+*Driver work beside the lists.* `list_bgp_processes` names other instances that every other `Bgp` member refuses "for
+now". On two families the members now take those names, since the look-up is built here anyway; a third goes on
+refusing, since its write has no field for the instance of a neighbour. The routing table of one of the two holds the
+routes of every instance without saying which: each route gets its `vrf` once the field is verified.
+
 - *Other form.* A `vrf` field on every rule: a 0.13.0 caller's `set_outbound_rules([])` would clear the other instances.
-- **Mechanism.** `extend`: the instance has to be said on the call, as on `Bgp` and `Ospf`.
-- **Placement.** promote: the six protocols; the one listing on `L3Firewall`.
-- **Affected.** 13 drivers take the argument, 5 implement the listing.
+- **Mechanism.** `extend`: the instance has to be said on the call, as on `Bgp` and `Ospf`. **Placement.** promote: the
+  six protocols; the one listing on `L3Firewall`. **Affected.** 13 drivers take the argument, 5 implement the listing, 2
+  extend `Bgp`.
 - **Neutrality evidence.**
 
 | Family | Rules per instance | Takes `vrf` |
@@ -123,13 +147,17 @@ write replaces those alone. A rule of another instance counts for the place of a
    field to use the default VRF". No read that lists a network's VRFs was found.
 
 - *VeloCloud*: no page says that a segment has a routing table. **Unverified**; device check: give two segments one
-  prefix with two next hops, and read both. The common inbound list weakens one reason for an argument, a separate order
-  per segment; the reason under *Other form* holds.
+  prefix with two next hops, and read both.
 - *Meraki MX*: `vrf` is the VRF's name, as on `Bgp`; the word `vrf.id=…` the driver gives today goes. The driver finds
   the id of a name only where a held object prints both, so it refuses a name it cannot find.
-- *Catalyst SD-WAN*: the driver's inventory names no service VPN today and the driver raises where there are two. It
-  needs an inventory key, a driver matter. A traffic policy for several VPNs is the shared rule of the docstring; today
-  the read raises over it.
+- *Catalyst SD-WAN*: one inventory key names the service VPN that `None` stands for, for every capability; the companion
+  proposals use the same key. With one service VPN it can be left out. With several and no key, every member that takes
+  or reports a `vrf` raises the no-acknowledgement error naming the key, syslog included. A traffic policy for several
+  VPNs is the shared rule of the docstring; today the read raises over it.
+- *`Bgp`*: VeloCloud (a process per segment) and Catalyst SD-WAN (a process per VPN) take the names; Meraki MX refuses.
+  The routing table is Catalyst SD-WAN's, "Real-Time Monitoring: IP"; the field that holds a route's VPN is
+  **unverified**, device check: read the table with routes in two VPNs. Until then the driver says that the table does
+  not tell the instance.
 
 ### P2 — model `PortForwardRule`: a forward to the device itself
 
@@ -139,7 +167,6 @@ write replaces those alone. A rule of another instance counts for the place of a
   inside host, and no read returns it. Checked: `lan_ip` is required, so the record cannot state it; `get_translations`
   shows a translated connection, not the rule.
 - **Proposed design.** `lan_ip: str | None`, still required. Docstring **added** to `PortForwardRule`:
-
 > *lan_ip* is the inside host the traffic is sent to. ``None`` means the device itself, on the port *local_ports*
 > states, or the port the traffic came for where none is stated. It never means that the device gave no address. With
 > ``None`` the rule takes the matching traffic whatever address it was sent to; a held rule that takes only traffic for
@@ -156,9 +183,8 @@ interfaces, is kept on a held rule; once removed, such a rule cannot be written 
 - *Other form.* A record and list of its own for local redirects would split one ordered device list over two writes.
 - **Mechanism.** `deprecate`, changed at once under "The no-period exception" of
   `docs/architecture/precise-types-design.md`. Both conditions hold: the family gives no address for such a rule, and a
-  twin field would leave the required `lan_ip` unfillable. The instance is recorded there.
-- **Placement.** promote: the record that holds port forwards.
-- **Affected.** 13 drivers: 1 reports and writes the form, 12 refuse `None`.
+  twin field would leave the required `lan_ip` unfillable. The instance is recorded there. **Placement.** promote: the
+  record that holds port forwards. **Affected.** 13 drivers: 1 reports and writes the form, 12 refuse `None`.
 - **Neutrality evidence.**
   - *MikroTik RouterOS holds it.* CLI Reference, `/ip/firewall/nat`: "redirect - replaces the destination port of an IP
     packet with one specified by to-ports parameter and destination address to the address of the virtual or physical
@@ -175,7 +201,6 @@ interfaces, is kept on a held rule; once removed, such a rule cannot be written 
   straight out of the WAN. `get_vpn_exclusions` returns `[]`, since that policy is not the one the driver keeps its
   exclusions in. Checked: `AccessLists.get_rule_table` tells what passes, not where it goes.
 - **Proposed design.**
-
 ```python
 @dataclass(frozen=True, kw_only=True)
 class PolicyRoute:
@@ -188,7 +213,6 @@ class PolicyRoute:
 class SiteToSiteVpn(Protocol):
     def get_policy_routes(self) -> list[PolicyRoute]: ...
 ```
-
 > Return every entry by which the device forwards a flow otherwise than its routing table or its tunnels would, whoever
 > wrote it. ``PolicyRoute.is_exclusion`` marks the ones ``get_vpn_exclusions`` returns. A steering rule that
 > ``SdwanPolicyManager.get_uplink_selection`` returns is not repeated here. The entries of one device list are in
@@ -211,8 +235,8 @@ In `get_vpn_exclusions` "… is reported by no function, for now" is **replaced*
 
 - *Other form.* A `managed` flag on `VpnExclusion`: a foreign entry may lead into another tunnel, which that record
   cannot state, and `set_vpn_exclusions([])` would then remove policy that is no exclusion.
-- **Mechanism.** `extend`. **Placement.** promote: `SiteToSiteVpn`, beside the list whose gap it closes.
-- **Affected.** 13 drivers: 6 implement, 7 refuse.
+- **Mechanism.** `extend`. **Placement.** promote: `SiteToSiteVpn`, beside the list whose gap it closes. **Affected.**
+  13 drivers: 6 implement, 7 refuse.
 - **Neutrality evidence.**
 
 | Family | Where the entries are | Order |
@@ -241,7 +265,6 @@ Command Reference V300R019. [4] CLI Reference. [5] RouterOS Manual, "Routing Dec
   It passes, since the first rule decides. A rule from the guest zone to the server zone is in no list at all. Checked:
   `AccessLists.get_rule_table` answers for an interface binding with access-list records, and no appliance composes it.
 - **Proposed design.**
-
 ```python
 class PolicyListName(StrEnum):
     OUTBOUND = "outbound"        # L3Firewall.get_outbound_rules
@@ -260,28 +283,29 @@ class PolicyTableRule:
 class L3Firewall(Protocol):
     def get_rule_table(self, *, vrf: str | None = None) -> list[PolicyTableRule]: ...
 ```
-
 > Return every firewall rule of the instance *vrf* in the order in which the device evaluates them; the first that is on
 > and matches decides. This member is for a family that holds the rules of several lists of this contract in one table.
 > No rule is left out: not one that is off, not a default rule, and not one that no other function reports. A rule whose
 > action or match cannot be stated makes the read raise the no-acknowledgement error, naming the rule. A family that
 > holds each list apart refuses the member (``NotSupportedError``). The member has no write.
+> ``AccessLists.get_rule_table`` is the member for a list bound to an interface.
 
 Docstring of `PolicyTableRule`:
-> *lists* names every list whose read returns the rule, one or several; ``()`` means that none does. *rule* is equal to the one that
-> read returns; where *lists* is empty it is an ``L7Rule`` if the rule matches an application, else an ``L3Rule``.
-> *ingress* and *egress* hold the interfaces or zones the rule names on each side, in the device's own words, sorted;
-> ``()`` means any. *enabled* is the rule's own state, also where *rule* has no field for it. *is_default* marks what
-> the device holds as the answer for traffic no other rule matched: a rule of a default set, or a policy's default
-> action. It stands last. What the device does without any setting is stated in the driver's docstring.
+> *lists* names every list whose read returns the rule, one or several; ``()`` means that none does. *rule* is equal to
+> the one that read returns; where *lists* is empty it is an ``L7Rule`` if the rule matches an application, else an
+> ``L3Rule``. *ingress* and *egress* hold the interfaces or zones the rule names on each side, in the device's own
+> words, sorted; ``()`` means any. *enabled* is the rule's own state, also where *rule* has no field for it.
+> *is_default* marks what the device holds as the answer for traffic no other rule matched: a rule of a default set, or
+> a policy's default action. It stands last. What the device does without any setting is stated in the driver's
+> docstring.
 
 In `get_outbound_rules` and `L7Firewall.get_rules` "no read shows their place among the rules of …" is **replaced** by
 "``get_rule_table`` shows their place among …"; a rule "between two zones that none of the three rule lists covers" is
 now "returned by ``get_rule_table`` only".
 
 - *Other form.* A read of the leftover rules only: it does not answer which rule decides.
-- **Mechanism.** `extend`. **Placement.** promote: `L3Firewall`, which owns three of the five lists.
-- **Affected.** 5 drivers: 3 implement, 2 refuse (one of them until P5).
+- **Mechanism.** `extend`. **Placement.** promote: `L3Firewall`, which owns three of the five lists. **Affected.** 5
+  drivers: 3 implement, 2 refuse (one of them until P5).
 - **Neutrality evidence.**
   - *Palo Alto Prisma SD-WAN.* Published API: `SecurityPolicyV2Set.policyrule_order`; address and application rules
     share it. A site has a stack of sets. Administrator's Guide, "Add a Security Policy Stack": the device "evaluates
@@ -306,7 +330,6 @@ now "returned by ``get_rule_table`` only".
 - **Proposed design.** `policy: str | None` on `PolicyTableRule`: "*policy* is the device's own name of the policy or
   policy set that holds the rule; ``None`` where the family has one table without either." **Added** to
   `get_rule_table`:
-
 > On a family that attaches firewall policies to pairs of zones, the table holds the rules of every attached policy,
 > pair by pair, a pair's default action last; between two pairs the order means nothing. A rule of a policy attached to
 > two pairs is returned once for each. Where two policies are attached to one pair and their order is not established,
@@ -317,10 +340,9 @@ The rule lists keep to the policies the driver names; the docstrings point to ``
 
 - *Other form.* Lists that follow the zone pair, whatever the policy's name: `set_outbound_rules([])` would then empty
   an operator's policy.
-- **Mechanism.** `extend`, with P4; after a release the field would need a default.
-- **Placement.** promote: the record of P4.
-- **Affected.** 1 driver, **from controller release 20.15 only. On release 20.12, for which that driver is built, it
-  goes on refusing**: no document read shows the policy's content there.
+- **Mechanism.** `extend`, with P4; after a release the field would need a default. **Placement.** promote: the record
+  of P4. **Affected.** 1 driver, **from controller release 20.15 only. On release 20.12, for which that driver is built,
+  it goes on refusing**: no document read shows the policy's content there.
 - **Neutrality evidence.**
   - *Cisco Catalyst SD-WAN.* Terraform provider "terraform-provider-sdwan", resources `sdwan_embedded_security_policy`
     (its `assembly` attaches each NGFW policy to zone pairs, `srcZone` and `dstZone`) and
@@ -338,7 +360,6 @@ The rule lists keep to the policies the driver names; the docstrings point to ``
   test sees no limit where there is one. Checked: `limit_scope` says how the traffic of one rule shares its limit, not
   how rules do.
 - **Proposed design.** `limit_group: str | None = field(default=None, kw_only=True)`. Docstring **added**:
-
 > *limit_group* names the limit this rule shares with other rules of this list, by the device's own name of the object
 > that holds it (a queue, a shaper). The rules of one group have the limit together. ``None``: the rule shares its limit
 > with no other rule of this list, or has none. The rules of a group state the same *bandwidth_limit_kbps*,
@@ -347,7 +368,6 @@ The rule lists keep to the policies the driver names; the docstrings point to ``
 > share a limit refuses a group per value.
 
 In `get_shaping_rules`, "a rule without the driver's mark" goes from the text on `GAPS.md`. **Added**:
-
 > A family that limits by packet marks and queues returns one rule for each marking rule and each queue that takes its
 > mark, whoever wrote them. A condition without a field is named in ``unreported_matches``: a connection mark, the place
 > where the packet is marked, the interface a queue is bound to. A rule is on where its marking rule and its queue are
@@ -378,9 +398,8 @@ rule of a group `None` gives it a limit of its own.
 
 - *Other form.* A read-only list of marks and queues: it shows one family's objects in that family's terms, and does not
   help where two rules share a shaper.
-- **Mechanism.** `defaulted field`; the wider list is driver work under "Read and write reach".
-- **Placement.** promote: the record that holds the limit.
-- **Affected.** 13 drivers compile unchanged; 3 fill the field, 10 refuse a group.
+- **Mechanism.** `defaulted field`; the wider list is driver work under "Read and write reach". **Placement.** promote:
+  the record that holds the limit. **Affected.** 13 drivers compile unchanged; 3 fill the field, 10 refuse a group.
 - **Neutrality evidence.**
   - *Fortinet FortiOS and FortiGate.* CLI Reference, `config firewall shaper traffic-shaper`, `per-policy`, off by
     default: "All referring policies share one traffic shaper." Both reads give each policy the limit as if it were its
@@ -402,7 +421,6 @@ rule of a group `None` gives it a limit of its own.
   something no read showed. Checked: `AccessLists.get_rule_table` names such a group in a rule, not its members; a
   `Zone` needs three default actions, which the group does not have.
 - **Proposed design.**
-
 ```python
 @dataclass(frozen=True, kw_only=True)
 class InterfaceGroup:
@@ -412,7 +430,6 @@ class InterfaceGroup:
 class FirewallZones(Protocol):
     def list_interface_groups(self) -> list[InterfaceGroup]: ...
 ```
-
 > Return every named group of interfaces that firewall rules can refer to, whoever made it, the built-in ones included.
 > *is_zone* says whether ``list_zones`` returns it. *interfaces* are its members, sorted; ``None``: the device works
 > them out itself (a built-in group, or one that takes in or leaves out other groups), and the driver's docstring says
@@ -426,10 +443,9 @@ left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
 
 - *Other form.* A `Zone` with `managed=False`: the driver would invent its default actions.
 - **Mechanism.** `extend`. One operating system of the reviewed families holds the concern. The member is still
-  proposed, since without it an empty `list_zones` has two meanings.
-- **Placement.** promote: `FirewallZones`, where the names meet.
-- **Affected.** 13 drivers: 2 implement, 11 refuse. The router driver creates the list before it touches a rule, so that
-  a rejected name changes nothing.
+  proposed, since without it an empty `list_zones` has two meanings. **Placement.** promote: `FirewallZones`, where the
+  names meet. **Affected.** 13 drivers: 2 implement, 11 refuse. The router driver creates the list before it touches a
+  rule, so that a rejected name changes nothing.
 - **Neutrality evidence.**
   - *MikroTik RouterOS, as router and as home gateway.* CLI Reference, `/interface/list`: built-in lists `all`, `none`,
     `dynamic`, `static`, and `include` and `exclude`; `/interface/list/member`: "Dynamically added interfaces from
@@ -454,8 +470,7 @@ left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
     ("Shared-object scope"). Only an order the sets cannot hold is refused per value;
   - the outbound NAT write, which refuses today to touch a later set, follows the same rule.
 - *Other form.* Write the first set only and refuse the rest: the refusal has none of the grounds of "Refusal grounds".
-- **Mechanism.** `driver-only`.
-- **Placement.** None. **Affected.** 1 driver.
+- **Mechanism.** `driver-only`. **Placement.** None. **Affected.** 1 driver.
 - **Neutrality evidence.**
   - *Palo Alto Prisma SD-WAN.* Published API: the set stacks for NAT, security, path and priority hold up to four
     `policyset_ids`; a rule's update and delete name its set in the path. The order is documented for security (P4) and
@@ -465,8 +480,9 @@ left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
 
 ## Consumer action
 
-Every 0.13.0 call still runs. A driver author adds the new members or a stub, `return [None]` for
-`list_rule_instances` where rules belong to the whole device and `raise NotSupportedError(...)` otherwise.
+Every 0.13.0 call still runs; the rows below say what is different. A driver author adds the new members or a stub,
+`return [None]` for `list_rule_instances` where rules belong to the whole device and `raise NotSupportedError(...)`
+otherwise.
 
 | Call | What is different |
 | --- | --- |
@@ -474,28 +490,31 @@ Every 0.13.0 call still runs. A driver author adds the new members or a stub, `r
 | `set_port_forwarding_rules` without a redirect that is held | removes it (one family); with a condition no field states it cannot be written back |
 | `set_shaping_rules` without another hand's marks | removes them and their queues (one family) |
 | `set_shaping_rules` built without `limit_group` | gives each rule a limit of its own where two shared a shaper (two families); start from the read to keep it |
+| a member that takes or reports a `vrf`, on a device with several service VPNs (one family) | needs the inventory key, else it raises; new for syslog |
 | `get_uplink_selection()`, `set_uplink_selection(...)` | the default instance only (one family); pass `vrf` for another |
 | any rule list on the family of P8 | returns, and removes, rules of every policy set, shared ones included |
 
 `GAPS.md`: in "rules without the driver's mark", the lines of `SiteToSiteVpn`, `NatRules`, `TrafficShaping` and
 `FirewallZones` close. The line on policy containers of another name stays for shaping, steering and exclusions, and for
-the firewall below release 20.15 (P5). In "objects that a read leaves out", the firewall and NAT cases close. The entry
-on an order across two lists notes that a read shows it. New: the queue without a mark (P6).
+the firewall below release 20.15 (P5). In "objects that a read leaves out", the bullet on another segment is deleted
+here, once `2026-12-27-lan-and-routing-records.md`, P2, covers its `ApplianceVlans` part, and the bullet on a rule
+between two zones closes. The entry on an order across two lists notes that a read shows it. The entry on `Vrf` of
+2026-06-14 gets an update: the new meaning, and the members that now take or report an instance. New: the queue without
+a mark (P6), and, until its field is verified, the routing table that does not tell the instance (P1).
 
 ## Open choices for the maintainer
 
-1. **Is a segment, or a service VPN, a `vrf`? (P1)** Recommended: yes. It changes the accepted syslog decision, and no
-   page says "routing table"; but a segment has its own static routes, BGP and OSPF.
-2. **Steering rules that name a VRF (P1).** Recommended: `vrf` selects them, so the call without it shows the default
+1. **Steering rules that name a VRF (P1).** Recommended: `vrf` selects them, so the call without it shows the default
    instance only. The alternative keeps one list and gives `None` a second meaning there.
-3. **The limit of a queue above another queue (P6).** Recommended: the record names that queue, and the driver's
+2. **The limit of a queue above another queue (P6).** Recommended: the record names that queue, and the driver's
    docstring says that its limit is not shown. A field for it would serve one family.
-4. **Firewall policies of another name (P5).** Recommended: accept with P4. It gives nothing on release 20.12.
-5. **Writes into policy sets that other sites use (P8).** Recommended: send and state it, as for every shared object.
+3. **Firewall policies of another name (P5).** Recommended: accept with P4. It gives nothing on release 20.12.
+4. **Writes into policy sets that other sites use (P8).** Recommended: send and state it, as for every shared object.
    The alternative is a stated deviation: refuse, and leave the port open.
 
 ## Verification
 
 Signature, docstring and export tests for each member and record. Not obvious are: `[]` on one instance leaves the
-other's rules (P1); a rule in no list has its place in the table (P4); the manual's voice example is a recorded case
-that reads without a raise, and `set(get())` sends nothing (P6); a rule of a later set is returned and removed (P8).
+other's rules, and one name taken from `list_vlans` works on rules, routes, syslog and `Bgp` (P1); a rule in no list has
+its place in the table (P4); the manual's voice example is a recorded case that reads without a raise, and `set(get())`
+sends nothing (P6); a rule of a later set is returned and removed (P8).
