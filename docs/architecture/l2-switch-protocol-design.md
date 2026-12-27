@@ -1052,7 +1052,7 @@ with its new fields and members. Counts are of the 11 switch families of the ref
 that implement the capability, on both switch archetypes. P1: 8 write another transport than
 UDP, 2 write UDP only, and 1, whose setting names no transport, reads and writes its destination
 with `SyslogTransport.UNSTATED` (the maintainer's decision of 2026-12-27). 1 of the 8 reads
-`UNSTATED` for a held entry that prints a port and no transport. 7 write a
+`UNSTATED` for a held entry that prints a port and no transport, and writes one so. 7 write a
 *vrf* (the proposal counts 5, its Design delta of this date 2 more), and the others refuse one
 per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delta). P3: 4
 implement the switch pair (2 and 2 more); on the others both members raise until a complete

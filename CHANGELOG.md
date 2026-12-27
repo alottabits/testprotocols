@@ -2125,12 +2125,12 @@ their tags and PR history.
   SyslogTransport = SyslogTransport.UDP` and `vrf: str | None = None`, keyword-only. Migration: fill
   both on every read; pair held and requested destinations by *host*, *port*, *transport* and *vrf*;
   read `SyslogTransport.UNSTATED` where neither the entry nor a document states the transport, take
-  it on a write only where the family's setting names none, and keep a held destination that reads
-  so; refuse per value (`NotSupportedError`), before anything is sent, a transport or a routing
-  instance the family has no form for, and raise `KeyError` for a *vrf* the device does not hold and
-  `ValueError` for an empty *vrf* and a port outside 1 to 65535. The family's own name for the main
-  table is refused per value on a write, the message pointing to `None`, and read as `None`. A
-  driver that ignores the fields still type-checks, and sends an encrypted destination in clear; one
+  it on a write only where the family documents a form that names none, and keep a held destination
+  that reads so; refuse per value (`NotSupportedError`), before anything is sent, a transport or a
+  routing instance the family has no form for, and raise `KeyError` for a *vrf* the device does not
+  hold and `ValueError` for an empty *vrf* and a port outside 1 to 65535. The family's own name for
+  the main table is refused per value on a write, the message pointing to `None`, and read as
+  `None`. A driver that ignores the fields still type-checks, and sends an encrypted destination in clear; one
   that writes UDP in the main table only refuses every other value. Proposal
   `docs/proposals/2026-12-25-syslog-transport.md` P1; PR #EEE.
 - **field** `testprotocols.models:SyslogServer.tls_profile` — the device's own name of the object

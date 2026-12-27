@@ -1199,6 +1199,10 @@ section is the later reading.
     the setting, or the form of it the destination takes, names no transport and no document states one. There a
     transport the form cannot name is refused per value, the message naming `UNSTATED`, since it could not read
     back. Elsewhere a new destination with it is refused per value, and a held one that reads so is kept.
+  - Added after the review of the implementation (2026-12-27): a field that names the transport and that the
+    documents let a destination leave out is such a form too. So the three families below that can hold a
+    destination without it (CX 6300, Prisma SD-WAN, VeloCloud) take a new one with `UNSTATED` and send it without
+    the field. Otherwise a held destination could be removed and not written back ("Undo").
   - It is part of the key, as every transport is. A *tls_profile* with it is a caller error.
   - The port is as accepted: the printed port, or the default the documents give an entry that names no transport,
     and where there is neither the read raises.
@@ -1252,8 +1256,10 @@ section is the later reading.
   reference (Embedded Syslog Manager Command Reference, IOS XE 3SE, p. 11), but no page shows which line the product
   renders. Such an entry reads `UNSTATED`, and is written so (the first line of this section). Its port is 514: of a
   `logging host` line with neither transport nor port, the same reference says "The default port number of 514 is
-  used" (p. 15). That the product renders such a line is an inference; the driver marks it, and the device check
-  stays listed. A port has no value for "not stated", so without this inference the read would raise. Another port
+  used" (p. 15), and in the same sentence that this is "the default UDP". The product's own Command Reference gives
+  the port by transport, "TCP: 601" and "UDP: 514" (`logging host`), so 514 holds only if the messages go over UDP.
+  That the product renders a line with neither is an inference; the driver marks it, and the device check stays
+  listed. A port has no value for "not stated", so without this inference the read would raise. Another port
   with TLS off is refused per value. The device command `logging on` is named on p. 290 of the Command Reference
   too; the guide of the plane the driver uses has no field for it, so the family is not counted under P3 and both
   members raise.
@@ -1266,15 +1272,22 @@ section is the later reading.
   the "Configuring System Logs" guide applies to other models than this one (p. 2). Neither speaks of the
   controller's own setting, which is what the driver writes. A held server is read with `UNSTATED` and the port the
   setting prints, and one is written so; a held server that prints no port still makes the read raise. Every other
-  transport is refused per value.
-- **P1, CX 6300: open.** No page read prints the default port or transport. An entry that prints a port and no
-  transport reads `UNSTATED`; one that prints no port makes the read raise, as accepted. The setting names a
-  transport, so a new destination with `UNSTATED` is refused per value.
-- **P1, Prisma SD-WAN and VeloCloud: `UNSTATED` on a read too.** Prisma SD-WAN's schema requires a server's `name`
+  transport is refused per value. Another server takes the held one's place, but no page shows a form that removes
+  the server: the empty list over a held one is refused per value, so a first server written cannot be removed again
+  through the contract. The driver states this deviation from "Undo" with its reason: the site's one server could
+  not be written otherwise, and `enabled=False` stops the log.
+- **P1, CX 6300: the default port settled by transport, the transport open.** AOS-CX 10.13 Diagnostics and
+  Supportability Guide, 6300, 6400 Switch Series, `logging`, p. 98, prints a default port per transport: `udp` 514,
+  `tcp` 1470, `tls` 6514. The driver cites release 10.15; the guide is of another release of the same operating
+  system, so the device check stays listed. An entry that prints a transport and no port reads that default. No page
+  states a default transport (p. 99 shows `logging` with an address alone and names none): an entry that prints a port and no
+  transport reads `UNSTATED`, and a new one is sent without the transport, which the REST page does not require.
+  One that prints neither makes the read raise.
+- **P1, Prisma SD-WAN and VeloCloud: `UNSTATED` read and written too.** Prisma SD-WAN's schema requires a server's `name`
   alone, VeloCloud's marks no field of a collector as required, and neither prints a default for `protocol`. An
   entry that prints a port and no `protocol` reads `UNSTATED`. On Prisma SD-WAN an entry that also names a syslog
   profile makes the read raise, since the profile holds a `protocol` of its own. A new destination with `UNSTATED`
-  is refused per value on both.
+  is sent without `protocol` on both; whether the product keeps it so is a device check.
 - **P1, Junos, EX2300 and EX4400, TLS without a port: open.** The `port (Syslog)` page prints "Default: 514" and
   names no transport; no page prints a TLS default for `system syslog host`. The interim stands: a TLS entry that
   prints no port makes the read raise.
