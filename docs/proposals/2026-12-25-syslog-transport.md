@@ -1190,7 +1190,7 @@ section is the later reading.
 - **P1, a transport nobody states: `SyslogTransport.UNSTATED`, the maintainer's decision of 2026-12-27.** It
   replaces P1, item 4, for a transport that neither the device nor its documents state, and with it the interim of
   the three checks "Before the merge" on a transport: the switch family with no transport setting, the switch
-  family that prints neither port nor transport (for the transport; its port stays as accepted), and the appliance
+  family that prints neither port nor transport (for the transport; its port is in its own line below), and the appliance
   family with TLS off. The reason: a read hides nothing the device holds, a documented form is sent and the device
   decides, and a refusal needs a documented reason.
   - On a read, a held destination whose transport no output and no cited page states reads `UNSTATED`. The read no
@@ -1280,9 +1280,9 @@ section is the later reading.
   Supportability Guide, 6300, 6400 Switch Series, `logging`, p. 98, prints a default port per transport: `udp` 514,
   `tcp` 1470, `tls` 6514. The driver cites release 10.15; the guide is of another release of the same operating
   system, so the device check stays listed. An entry that prints a transport and no port reads that default. No page
-  states a default transport (p. 99 shows `logging` with an address alone and names none): an entry that prints a port and no
-  transport reads `UNSTATED`, and a new one is sent without the transport, which the REST page does not require.
-  One that prints neither makes the read raise.
+  states a default transport (p. 99 shows `logging` with an address alone and names none): an entry that prints a port
+  and no transport reads `UNSTATED`, and a new one is sent without the transport, which the REST page does not
+  require. One that prints neither makes the read raise.
 - **P1, Prisma SD-WAN and VeloCloud: `UNSTATED` read and written too.** Prisma SD-WAN's schema requires a server's `name`
   alone, VeloCloud's marks no field of a collector as required, and neither prints a default for `protocol`. An
   entry that prints a port and no `protocol` reads `UNSTATED`. On Prisma SD-WAN an entry that also names a syslog

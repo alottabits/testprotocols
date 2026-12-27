@@ -2130,8 +2130,8 @@ their tags and PR history.
   routing instance the family has no form for, and raise `KeyError` for a *vrf* the device does not
   hold and `ValueError` for an empty *vrf* and a port outside 1 to 65535. The family's own name for
   the main table is refused per value on a write, the message pointing to `None`, and read as
-  `None`. A driver that ignores the fields still type-checks, and sends an encrypted destination in clear; one
-  that writes UDP in the main table only refuses every other value. Proposal
+  `None`. A driver that ignores the fields still type-checks, and sends an encrypted destination in
+  clear; one that writes UDP in the main table only refuses every other value. Proposal
   `docs/proposals/2026-12-25-syslog-transport.md` P1; PR #EEE.
 - **field** `testprotocols.models:SyslogServer.tls_profile` — the device's own name of the object
   that verifies the server of a `TLS` destination. Old shape: no such field; new shape:
