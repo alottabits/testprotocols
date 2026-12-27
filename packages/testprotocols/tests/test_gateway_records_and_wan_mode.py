@@ -802,8 +802,8 @@ def test_the_readme_excepts_a_host_block_from_the_mixed_state_rule() -> None:
     readme = " ".join((ROOT / "docs/archetypes/README.md").read_text(encoding="utf-8").split())
     assert (
         "while they differ the read raises naming them, and a write of the state sets every one."
-        " A function whose docstring reports each state in a record of its own is excepted, in"
-        " its list read and in its write (`HostFilter`)." in readme
+        " Excepted are `HostFilter.list_host_blocks`, which reports each state in a record of its"
+        " own, and `HostFilter.block_host`, which is refused over such a host." in readme
     )
     assert (
         "a case the function's docstring states as an exception"

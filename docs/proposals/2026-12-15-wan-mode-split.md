@@ -1139,8 +1139,11 @@ The open points are accepted as recommended.
 - P6, the prplOS row of the evidence table: "`NOT_REPORTED` until checked" and "refused until checked" are answered by a page.
   The WAN manager's own definition (`wan-manager_WAN_definition.odl`, commit `d69a599c`) gives each WAN entry a writable
   `PhysicalReference`. The reference driver reads and writes `lower_interface` there; it still reads `NOT_REPORTED` and takes
-  `AS_HELD` only where the reference is empty. Whether a write moves a connection that is up stays a device check. The
-  docstrings do not change.
+  `AS_HELD` only where the reference is empty: the definition then leaves the port to `PhysicalType`, so the connection has an
+  interface that the reference does not state, and `None`, "a connection over no interface", would be untrue. An object that
+  is no Ethernet port (a cellular interface, an SSID, the optical interface) reads as the data-model path the device holds,
+  which is that family's own name for it. Whether a write moves a connection that is up stays a device check. The docstrings
+  do not change.
 
 ## Review response (testprotocols review team, 2026-12-25)
 

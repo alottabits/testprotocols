@@ -1131,7 +1131,10 @@ their tags and PR history.
   `DnsHostOverride.match_subdomains`, `UspController.enabled`, `WpsMethod.UNSTATED`,
   `testprotocols.usp_agent:UspAgent.get_controller`, `UspAgent.list_controllers`,
   `UspAgent.remove_controller` — records and members of the CPE gateway this release adds, changed
-  on `main` before the release; their *Added* rows state the shapes. No released version carries
+  on `main` before the release. `HostBlock(mac, schedule)` becomes `HostBlock(mac, schedules)`, a
+  frozenset of `WeeklySchedule`; `LanHost.ipv4_address: str | None` becomes `ipv4_addresses:
+  tuple[str, ...]`, and `ipv6_addresses` admits `None`; both `AcsConfig` passwords go from `str |
+  None` to `Secret | None`; the *Added* rows state the rest. No released version carries
   the earlier shape, so a consumer of a released version has nothing to do. Migration, only for a
   driver written against `main`: `HostFilter` joins the entries of a host, reports the times in the
   one form and removes every entry; `UspAgent` implements `remove_controller` and
