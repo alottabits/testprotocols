@@ -141,10 +141,10 @@ class CpeGatewayMeshTier(CpeGatewayDevice, Protocol):
 
 @runtime_checkable
 class CpeGatewayUspTier(CpeGatewayDevice, Protocol):
-    """Adds the USP agent: the controller endpoint and its transport, the
+    """Adds the USP agent: the agent's controllers, the
     agent's own endpoint identifier. Evidence: three of five columns (R53, all caveated); the
     second trigger column packages no agent, so its driver does not satisfy the
     tier. Not registered: a test pins against it with ``isinstance``."""
 
-    # NEW (tier) — controller endpoint and transport, the agent's endpoint identifier
+    # NEW (tier) — the agent's controllers, the agent's endpoint identifier
     usp_agent: UspAgent

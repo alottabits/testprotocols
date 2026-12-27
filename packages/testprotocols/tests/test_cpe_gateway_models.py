@@ -18,8 +18,10 @@ def _fields(cls: type) -> dict[str, tuple[str, object]]:
 @pytest.mark.parametrize(
     ("enum", "names"),
     [
-        (m.WanMode, ("DHCP", "STATIC", "PPPOE", "UNKNOWN")),
-        (m.WanIpv6Mode, ("DISABLED", "DHCPV6_PD", "SLAAC", "STATIC")),
+        (m.WanMode, ("DHCP", "STATIC", "PPPOE", "AS_HELD")),
+        (m.WanModeKind, ("DHCP", "STATIC", "PPPOE", "UNKNOWN")),
+        (m.WanIpv6Mode, ("DISABLED", "DHCPV6_PD", "SLAAC", "STATIC", "AS_HELD")),
+        (m.WanIpv6ModeKind, ("DISABLED", "DHCPV6_PD", "SLAAC", "STATIC", "UNKNOWN")),
         (
             m.WanStatus,
             (
@@ -70,10 +72,13 @@ def test_weekday_is_iso_numbered() -> None:
     "cls",
     [
         m.PppoeCredentials,
+        m.HeldPppoeCredentials,
         m.StaticAddressing,
         m.WanVlan,
         m.WanIpv6,
+        m.HeldWanIpv6,
         m.WanConnectionConfig,
+        m.HeldWanConnection,
         m.WanConnectionState,
         m.DnsUpstream,
         m.DnsHostOverride,
@@ -103,17 +108,19 @@ def test_record_fields() -> None:
     state_fields = dataclasses.fields(m.WanConnectionState)
     assert all(f.default is dataclasses.MISSING for f in state_fields[:-1])
     assert (state_fields[-1].name, state_fields[-1].default) == ("admin_enabled", None)  # P17
-    assert list(_fields(m.WanConnectionConfig)) == [
-        "name",
-        "mode",
-        "pppoe",
-        "static",
-        "vlan",
-        "ipv6",
-    ]
+    for record in (m.WanConnectionConfig, m.HeldWanConnection):
+        assert list(_fields(record)) == [
+            "name",
+            "mode",
+            "pppoe",
+            "static",
+            "vlan",
+            "ipv6",
+            "lower_interface",
+        ]
     assert list(_fields(m.LanHost)) == [
         "mac",
-        "ipv4_address",
+        "ipv4_addresses",
         "ipv6_addresses",
         "hostname",
         "attachment",
@@ -127,6 +134,7 @@ def test_record_fields() -> None:
         "port",
         "path",
         "tls",
+        "enabled",
     ]
 
 
@@ -153,7 +161,14 @@ def test_reexported_from_models_package() -> None:
 
     for name in (
         "WanMode",
+        "WanModeKind",
+        "WanIpv6ModeKind",
+        "WanKeep",
+        "WanUnreported",
         "WanConnectionConfig",
+        "HeldWanConnection",
+        "HeldWanIpv6",
+        "HeldPppoeCredentials",
         "WanConnectionState",
         "DnsUpstream",
         "BridgeConfig",

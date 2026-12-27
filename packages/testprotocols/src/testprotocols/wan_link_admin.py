@@ -30,7 +30,7 @@ class WanLinkAdmin(Protocol):
     """Abstract contract for administrative WAN link up/down."""
 
     def bring_wan_down(self, uplink: str | None = None, *, label: str | None = None) -> None:
-        """Bring down the WAN interface named *uplink*.
+        """Bring down the uplink named *uplink*.
 
         *uplink* is the uplink name: on a WAN edge that composes ``WanUplinks``, the name
         ``get_uplinks()`` reports (``testprotocols.wan_uplinks``); on the Linux twin, which
@@ -40,6 +40,11 @@ class WanLinkAdmin(Protocol):
         ``WanSession.get_wan_state(uplink).admin_enabled`` on the gateway,
         ``WanUplinks.get_uplink(uplink).admin_enabled`` on the appliance, and
         ``Router.get_wan_interface_status`` on the twin.
+
+        Where the device holds a switch for the uplink alone, that switch is written. Where the
+        switch is the interface's and the interface carries several uplinks, the write is sent and
+        acts on all of them: each reads the switch in ``admin_enabled``, and the driver's docstring
+        says so.
 
         During the period the released keyword *label* keeps working, as for
         ``Router.get_link_health``: a driver reads whichever of *uplink* and *label* is given,
@@ -54,7 +59,7 @@ class WanLinkAdmin(Protocol):
         ...
 
     def bring_wan_up(self, uplink: str | None = None, *, label: str | None = None) -> None:
-        """Bring up the WAN interface named *uplink*.
+        """Bring up the uplink named *uplink*.
 
         *uplink* is the uplink name: on a WAN edge that composes ``WanUplinks``, the name
         ``get_uplinks()`` reports (``testprotocols.wan_uplinks``); on the Linux twin, which
@@ -64,6 +69,11 @@ class WanLinkAdmin(Protocol):
         ``WanSession.get_wan_state(uplink).admin_enabled`` on the gateway,
         ``WanUplinks.get_uplink(uplink).admin_enabled`` on the appliance, and
         ``Router.get_wan_interface_status`` on the twin.
+
+        Where the device holds a switch for the uplink alone, that switch is written. Where the
+        switch is the interface's and the interface carries several uplinks, the write is sent and
+        acts on all of them: each reads the switch in ``admin_enabled``, and the driver's docstring
+        says so.
 
         During the period the released keyword *label* keeps working, as for
         ``Router.get_link_health``: a driver reads whichever of *uplink* and *label* is given,

@@ -63,7 +63,11 @@ spelling, unit or encoding difference is a driver mapping; a value or source a f
 lacks is a known gap, entered in `GAPS.md` (2026-10-05, "Wi-Fi: concepts the reviewed
 families have and the contract cannot express"). The per-radio retry and failed counts,
 which most of these families do not report, are the one released field widened with no
-deprecation period (see `precise-types-design.md`, "The no-period exception").
+deprecation period on the evidence of this list (see `precise-types-design.md`, "The
+no-period exception"). The later instances, six fields of `WifiStation` and three of
+`WifiBssConfig` (2026-12-26), rest on the reviewed-family list of the CPE gateway
+(`cpe-gateway-protocol-design.md`), whose archetypes alone compose the capabilities that
+return the two records.
 
 ## 3. Voice and SIP
 
