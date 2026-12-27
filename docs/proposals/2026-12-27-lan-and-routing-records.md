@@ -76,22 +76,22 @@ The rest is open to the review.
 
   The `GAPS.md` paragraph of `list_groups` goes. **Added** to `RedundancyKind`, for a group with several forwarders:
 
-  > ``GLBP``: one member, the active gateway, answers for the virtual address and hands out a virtual MAC address for
-  > each member that forwards, so several members carry traffic at once. *role*, *priority* and *preempt* of the group
-  > are those of the active gateway, not of a forwarder. ``RedundancyState.ACTIVE`` and *active_address* name the active
-  > gateway too: ``STANDBY`` or ``INIT`` never says that this member forwards nothing.
+  > ``GLBP``: one member, the active gateway, answers for the virtual address. It assigns a virtual MAC address to each
+  > member that forwards and gives hosts different ones, so several members carry traffic at once. *role*, *priority*
+  > and *preempt* are those of the active gateway, not of a forwarder. ``RedundancyState.ACTIVE`` and *active_address*
+  > name the active gateway too: ``STANDBY`` or ``INIT`` never says that this member forwards nothing.
 
   - *GLBP, not reported*: the forwarders with their MAC addresses and states, their own preemption, the weighting and
     the way hosts are divided. A test of who carries the traffic measures it. The driver names these settings.
-  - *GLBP, a write*: it sends the address, the priority and the preemption of the group, and keeps the settings above. A
-    new group takes the device's defaults for them. A removal takes the whole group, those settings included.
+  - *GLBP, a write*: it keeps the settings above. On a new group the address goes last: the group runs as soon as it has
+    one. A removal takes the whole group. *A read*: a group that learns its address from another member holds none.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
   - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: `list_groups` may return more.
   - *The other form*: *kind* beside the key; two groups would share a key, and the read would raise.
 - **Mechanism**: `extend`
   A lower rung cannot change a key. `get_group_status` and `remove_group` are new in 0.14.0.
 - **Placement**: promote — `testprotocols.models.switch_routing`, `testprotocols.gateway_redundancy`.
-- **Affected**: every driver of `L3Switch` and `ManagedRouter` fills *kind*; four list a second kind.
+- **Affected**: every driver of `L3Switch` and `ManagedRouter` fills *kind*; four list a second kind, two also GLBP.
 - **Neutrality evidence**: 15 reviewed families; UniFi Pro Max refuses the capability.
   - *HSRP and VRRP*: Cisco IOS XE (router) and Catalyst 9300 (IOS First Hop Redundancy Protocols Command Reference,
     `standby`, `fhrp version vrrp v3`; Cisco 8100 Series Secure Routers Software Configuration Guide, "Configure VRRP").
@@ -102,14 +102,16 @@ The rest is open to the review.
   - *IPv6 groups with numbers of their own* (so *family* belongs to the key): Junos `vrrp-inet6-group`, SR OS `ipv6
     vrrp`, Comware `vrrp ipv6 vrid`, VRP `vrrp6 vrid`, FortiOS and FortiSwitchOS `vrrp6`, AOS-CX `virtual_ip6_routers`,
     IOS XE `vrrp <n> address-family ipv6`.
-  - *GLBP*: Cisco IOS XE (router). The command reference lists `glbp ip`, `glbp priority`, `glbp preempt`, `glbp
-    forwarder preempt`, `glbp weighting`, `glbp load-balancing` and `show glbp` (IOS First Hop Redundancy Protocols
-    Command Reference, index). A member whose weighting falls too low "will lose its ability to act as an active GLBP
-    virtual forwarder" (IOS IP Application Services Command Reference, `track`), which is apart from the active gateway.
-  - unverified, until "Configuring GLBP" (Network Services Configuration Guide, IOS XE 17.x) is read: the text above on
-    the active gateway and its MAC addresses, the syntax of each line and of the removal, the default priority and
-    preemption, further addresses of a group, the words of `show glbp`, and whether a Catalyst 9300 has GLBP. Device
-    check: configure `glbp 1 ip` on two members, read `show running-config` and `show glbp`, and remove the group.
+  - *GLBP*: Cisco IOS XE (router; Network Services Configuration Guide, IOS XE 17.x, "Configuring GLBP") and Catalyst
+    9300, since 16.12.1 (IP Addressing Services Configuration Guide, IOS XE 17.16.x, "Configuring GLBP"). Both: the
+    active gateway "is also responsible for answering" ARP; `glbp <n> priority` (default 100); `glbp <n> preempt` (off
+    by default; that of a forwarder is on, after 30 seconds); a gateway is active, standby or in a listen state.
+  - *GLBP, the router guide only*: `glbp <n> ip [<address> [secondary]]`; `secondary` adds an address (the glossary says
+    "only one virtual IP address"; the procedure is followed). `show glbp` prints "State is Active" for the gateway, and
+    again under each forwarder: the driver reads the first. Speak and Listen are `INIT`.
+  - unverified, in neither guide: the removal of a group, its lines in the configuration, `show glbp` on a member that is
+    not active. Device check: `glbp 1 ip` with a `secondary` address on three members (one a Catalyst 9300), read `show
+    running-config` and `show glbp` on each, send `no glbp 1`, and read again.
   - unverified: the lines of an EOS VRRP group. Device check: configure one and read `show running-config`.
 
 ### P2 — `VlanConfig.vrf`: a VLAN of another routing instance
@@ -435,4 +437,4 @@ Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
 2. **A VLAN call without *vrf*** (P2): the default instance only. The `KeyError` names the instance that holds the id.
 3. **The rules that decide what is advertised** (P4): every rule is read, redistribution included; none is written.
 4. **The address family** (P1): IPv4 or IPv6 is part of the key of a gateway group now.
-5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. Its device facts are settled once its page is read.
+5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. Two guides settle most facts; P1 names the rest.
