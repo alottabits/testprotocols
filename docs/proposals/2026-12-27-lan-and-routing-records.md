@@ -144,7 +144,8 @@ If the text of one changes before or at its acceptance, the items that use it co
     maximum). *Balancing*: round-robin is the default; `no glbp <n> load-balancing` is "To disable load balancing",
     which is `OFF`. *IPv6*: `glbp <n> ipv6 [<address> | autoconfig]`, without `secondary`; no IOS XE release is named.
   - unverified, on none of the three: whether the last `no glbp <n> ip` takes the group's other lines along (until then
-    the driver sends the `no` form of each but `load-balancing`, where that form is a setting); how the lines print, the
+    the driver sends the `no` form of each, and `remove_group` refuses per value a group whose *balancing* is held,
+    naming that line: its `no` form is a setting, so the group would still be read); how the lines print, the
     default method included; whether IPv4 and IPv6 may share a number; `show glbp` on a member that is not active (its
     entry is in another volume). Device check: on three members (one a Catalyst 9300) set a group with every setting
     named here and `glbp 1 ipv6 autoconfig`, read `show running-config` and `show glbp`, remove it, and read again.
@@ -505,6 +506,14 @@ Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
 | C9 (P5) | The numbers are sent, and the driver states the shared place. | P5 |
 | C10 (P1–P6) | Stated, with the driver shape. | Verification |
 
+## After round 2 — response to conditions
+
+| Condition or note | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1–P6) | It is met by the `feat:` PR; the Verification section records it. | Verification |
+| C2 (P1) | The first way: `remove_group` refuses per value a GLBP group whose *balancing* is held, until the device check. | P1, evidence |
+| N1 (P1) | The device check on how the default method prints stands in P1; the driver states what it shows. | P1, evidence |
+
 Notes, all folded in. N1, N2, N4, N5 (P1): *family* is required on the two new members, the break is named with its
 consumer action, the settings are this member's own, and a protocol without a kind raises. N3, N9: the `GAPS.md` texts.
 N6, N7 (P2): the driver reports the instance's name; the class docstring states the contrast. N8 (P4): `PrefixRange`,
@@ -660,3 +669,159 @@ All proportionate: `yes`.
 - **N9 (P5)**: a session accepted from a range is reported by no read (`get_bgp_neighbors` lists configured neighbours only). Name this in `GAPS.md` with a trigger.
 - **N10 (P6)**: "a write ignores it" drops a request value silently. P4's form (equal to the read: nothing; otherwise refused) would be consistent within the proposal.
 - **N11 (P7)**: the Placement line says "promote" while the Mechanism is `driver-only`. A docstring sentence on the protocol is a contract text change on rung 1; say so.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+Not a status refresh: the answers to C3 and C4 add a GLBP removal sequence that leaves a line on the device, which raises a new condition (C2 below). This review therefore counts as a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C2–C5 met. New: the GLBP removal leaves a held load-balancing line, so the group is still listed after `remove_group` returns (C2). Reference drivers deferred (C1 [was C10]) |
+| P2 | accept with conditions | yes | Prior C1 and C6 met: the order is recorded, and `DhcpLease` names its instance and its id-less network. Reference drivers deferred (C1 [was C10]) |
+| P3 | accept with conditions | yes | Prior C6 met: `DhcpLease.vlan_id` keeps one meaning. Reference drivers deferred (C1 [was C10]) |
+| P4 | accept with conditions | yes | Prior C1 and C7 met. `PrefixRange` makes the all-or-none invariant static. Reference drivers deferred (C1 [was C10]) |
+| P5 | accept with conditions | yes | Prior C1, C8 and C9 met. Reference drivers deferred (C1 [was C10]) |
+| P6 | accept with conditions | yes | Now uses "`None` in a request", which is covered by the recorded order. Reference drivers deferred (C1 [was C10]) |
+| P7 | accept | yes | The Placement line now names rung 1. No finding |
+
+This is an incremental review covering 91e39f8 to a1334f9. The one changed path is the proposal file. The prior review's ten conditions and the changed hunks were checked against the head file. The contract-surface report shows no change, as expected for a proposal.
+
+### 0. Neutrality
+
+The changed lines contain no violation. The new vendor and command names (the GLBP command reference, the Meraki `vrf` id and name) stand inside Neutrality evidence. The proposed `AdvertisementRule` docstring now uses neutral wording ("every longer prefix") in place of the route-filter keyword. The review response appended at the end of the document is the review team's own text.
+
+### 1. Recorded decisions
+
+- **Summary, "Order"**: the `feat:` PR waits for `2026-12-27-every-rule-shown.md`. The items that use its two rules come back for review if either text changes. This meets prior C1.
+- **P5, "same key twice"**: this is now cited as a maintainer decision. It matches the recorded rule: "Which error", question 1 (`docs/archetypes/README.md`), already makes "the same key twice where the contract defines the key" a caller error. Nothing is reopened.
+- **P1**: the `GAPS.md` IPv6 bullet gets a new reason and trigger. The construction break is named as a further case of the 2026-12-11 departure, item 3. Both are consistent with the record.
+
+### 2. Vendor and tool neutrality
+
+The reviewed-family lists are unchanged. The new GLBP facts were checked against the Cisco IOS First Hop Redundancy Protocols Command Reference, "glbp ip" to "glbp weighting":
+
+- `glbp group ip [ip-address [secondary]]`, with "To disable GLBP, use the no form of this command."
+- `glbp group load-balancing [host-dependent | round-robin | weighted]`, where round-robin is the default and the no form is "To disable load balancing". This supports `OFF` as a state of its own.
+- `glbp group weighting maximum [lower lower] [upper upper]`, with defaults 100, lower 1, upper the maximum.
+- `glbp group ipv6 [ipv6-address | autoconfig]`.
+
+No entry says that the last `no glbp <n> ip` removes the group's other lines. The proposal marks this unverified (line 146), correctly. It bears on C2.
+
+### 3. Placement ladder walked
+
+No rung changes. The new fields sit on the rung of their item:
+
+- `RedundancyGroup.glbp`, `DhcpLease.vrf` and `DhcpLease.network_name` are defaulted fields.
+- `PrefixRange` is a new record inside P4's defaulted field ("With two new records").
+- `unplaced_interfaces` becomes `| None = None`, still a defaulted field.
+- P7 now names rung 1.
+
+### 4. Correct home
+
+Unchanged: all are `testprotocols` contracts.
+
+### 5. Overlap with capability protocols
+
+- P4: an exact single network now stands in `advertised_networks` only (line 288). The overlap is gone.
+- P5: the shared AS numbers are now sent, and the shared place is stated (lines 367–369).
+- No new overlap.
+
+### 6. Overlap with operations
+
+No change.
+
+### 7. One consumer, and why now
+
+- **GLBP settings**: a new field held by two reviewed families (IOS XE router, Catalyst 9300). This meets the bar for a new field.
+- **`DhcpLease` fields**: the removal of an ambiguity (bar: none).
+- **Corpus impact**: the delta changes no capability, and the counts and core placement of the prior review stand (reference corpus, commit db7ad31). The reference-driver condition is deferred to the `feat:` PR, and the Verification section says so → C1 [was C10].
+
+### 8. Every write verifiable
+
+- **`set_group` (P1)**: *glbp* is written and read back through `RedundancyGroup.glbp`.
+  - A `None` over a configured value removes it where a page shows the form, and is refused elsewhere.
+  - `None` and `OFF` for *balancing* are two states, and the way back to `None` is refused.
+  - On a new group the address goes last.
+  - Met.
+- **`remove_group` (P1)**: the released text says "The removal takes the object whole … It is refused only where the family cannot remove the object, or where the result would not read back". The proposal says "A removal takes the whole group" (line 109), but the evidence tells the driver to send "the `no` form of each but `load-balancing`" until the device check (lines 146–147).
+  - A GLBP group that holds a method other than the default keeps its `glbp <n> load-balancing …` line.
+  - On IOS any `glbp <n>` line keeps the group configured, so `list_groups` would still report it. It would have no address, which line 110 reads as "a group that learns its address from another member".
+  - The removal returns normally, and its paired read shows a group that is no longer meant to exist → C2.
+- **`set_vlan` / `delete_vlan` (P2, P3)**: unchanged and met. `get_dhcp_leases` is a read.
+- **`set_bgp_config` (P4, P5)**: `advertisement_rules` is not written. Shared AS numbers are sent with the shared place stated, and a request that states two values for one shared place is refused per value. Met.
+- **`set_ospf_config` (P6)**: `unplaced_interfaces` takes P4's form (`None`, or the read's value; any other value refused). Met.
+
+### 9. Precise types
+
+- `GlbpBalancing` is an `Enum` over the protocol's closed set of methods, with `OFF` as the held switch-off.
+- `GlbpSettings` and `PrefixRange` are plain frozen dataclasses.
+- `LeaseVrf` follows `WanUnreported` (`str | LeaseVrf | None`).
+- No `Any`, `object` or `dict`.
+
+### 10. Proportionality
+
+No runtime code enters `testprotocols`. The "malformed (``ValueError``)" sentences on `RedundancyGroup` are docstring constraints that the driver checks on a write (C5 of `precise-types-design.md`), as the released address sentence already is. What a type checker now catches:
+
+- a GLBP method outside the set;
+- a prefix range missing a bound;
+- a lease instance that is not reported, which can no longer be confused with the default instance.
+
+All proportionate: `yes`.
+
+### 11. Method grain
+
+- **Atomic**: the GLBP creation order avoids a window. The removal order (addresses first) stops the group before its other lines go. That is a device behaviour, not a window.
+- **Orthogonal**: the prior overlaps (prior C7, C9) are resolved.
+- **Granularity**: no value now sits in two pairs.
+
+### 12. Unambiguous members
+
+- **(a), `DhcpLease`**:
+  - `vrf` has three distinct values: a name, `None` (the default instance) and `LeaseVrf.NOT_REPORTED`.
+  - `vlan_id` keeps its announced meaning, "the lease shows no VLAN id".
+  - `network_name` `None` means "the lease names no network without an id".
+  - A filtered call keeps the unreported leases and tags them (lines 192–194), so no lease is left out.
+  - No finding.
+- **(a), `GlbpSettings`**: `None` means "not configured, the device's default", and `OFF` is separate. Whether the device prints an explicitly set default method is unverified (line 148). If it does not, a written `ROUND_ROBIN` reads back as `None` (N1).
+- **(a), `accepted_as`**: `()` now has one meaning, and an unshown family raises or refuses. No finding.
+- **(d) Keys**:
+  - `get_group` without *kind* is deprecated with the *interface* omission, on the same removal.
+  - An anycast *group_id* that differs from the interface's VLAN id is a `ValueError`.
+  - On an interface without a VLAN id, the read raises and the write is refused.
+  - No finding.
+- **(b), (g)**: `list_groups` raises over a group of an unnamed protocol, because a reported *kind* would be false. That is allowed under "Read and write reach".
+- **(f) Omission (P4, P5, P6)**: rests on the recorded order. No finding.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:20` |
+| C2 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:82` |
+| C3 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:140`, `:87` |
+| C4 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:49`, `:106` |
+| C5 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:75` |
+| C6 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:171`, `:196` |
+| C7 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:288` |
+| C8 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:355` |
+| C9 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:367` |
+| C10 | deferred | `docs/proposals/2026-12-27-lan-and-routing-records.md:478` |
+
+### Conditions
+
+- **C1 [was C10] (P1–P6)**: before the `feat:` PR merges, every reference driver of the archetypes that compose the changed capabilities implements the change:
+  - *kind*, *family* and *glbp* on `GatewayRedundancy`;
+  - *vrf*, the id-less network and the `DhcpLease` fields on `ApplianceVlans`;
+  - `advertisement_rules` and `neighbor_ranges` on `Bgp`;
+  - `unplaced_interfaces` on `Ospf`.
+
+  Each implementation checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The Verification section records this, and it is discharged with the `feat:` PR.
+- **C2 (P1)**: `remove_group` of a GLBP group must leave nothing the read reports. Until the device check shows that the group's last `no glbp <n> ip` takes its other lines along, either:
+  - `remove_group` refuses per value a GLBP group whose *balancing* is held (not `None`), naming the line, as the released "refused … where the result would not read back" asks; or
+  - P1 names a form that takes the method line away and cites it.
+
+  Replace the instruction at lines 146–147 accordingly.
+
+### Notes
+
+- **N1 (P1)**: once the device check shows how the default method prints, state the normalisation in `set_group`. If an explicit `round-robin` line is not printed, a written `GlbpBalancing.ROUND_ROBIN` reads back as `None`.
