@@ -6799,15 +6799,15 @@ stay open, each with the behaviour it states until it is made.
   adds row M121 and three fields to `SyslogServer`, the record of
   `SyslogConfig`, which the core composes; the records above stand as written,
   save the lines of §8 that say a TCP or TLS transport is not carried. Counts
-  are of the eight router families, from the proposal. P1: a destination is
-  identified by *host*, *port*, *transport* and *vrf* together; all eight write
-  UDP and TLS, 6 write TCP, 2 write BEEP, and 6 write a *vrf*, the other 2
-  refusing it per value. P2: `tls_profile` names the object that verifies the
-  server, on 6; the other 2 take no name. On 2 families a TLS entry that prints
-  no port makes the read raise until a page or a device shows the default. P3:
-  `set_syslog_enabled` is one step on each of the 3 families that hold the
-  switch, and stops their other logging too, which their drivers state; on the
-  other 5 both members raise.
+  are of the eight router families, from the proposal and its Design delta. P1:
+  a destination is identified by *host*, *port*, *transport* and *vrf*
+  together; all eight write UDP and TLS, 6 write TCP, 2 write BEEP, and 7 write
+  a *vrf*, the other 1 refusing it per value. P2: `tls_profile` names the
+  object that verifies the server, on 6; the other 2 take no name. On 2
+  families a TLS entry that prints no port makes the read raise until a page or
+  a device shows the default. P3: `set_syslog_enabled` is one step on each of
+  the 3 families that hold the switch, and stops their other logging too, which
+  their drivers state; on the other 5 both members raise.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

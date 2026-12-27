@@ -2,8 +2,8 @@
 its role and transport vocabularies.
 
 Every archetype set that composes ``SyslogConfig`` uses these records, so they live in
-their own module; ``testprotocols.models.sdwan_appliance``, where they were first defined,
-re-exports them unchanged (``SPLITS.md``).
+their own module; ``testprotocols.models.sdwan_appliance``, where ``SyslogServer`` and
+``SyslogRole`` were first defined, re-exports those two unchanged (``SPLITS.md``).
 """
 
 from __future__ import annotations

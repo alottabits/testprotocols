@@ -614,7 +614,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   updates in place, and where the family can only recreate an object, the
   driver carries the other values across or refuses the write. A new
   object the write creates takes the device's own default for every
-  parameter the read does not report. A change outside the read's reach
+  parameter the read does not report (or the value its docstring states, where
+  the family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`). A change outside the read's reach
   could not be confirmed by the read.
 
   A setting of the object that the record has no field for is no obstacle. The
@@ -707,11 +709,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
-  device's own default there ("Read and write reach"). One exception is named: a
-  family that holds the rules of all interfaces in one table may let replies
-  pass by a rule. The write that needs that rule first, of a zone pair
-  (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it
-  ahead of every rule that can block replies, where no held rule in such a
+  device's own default there (or the value its docstring states, where the
+  family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach"). One
+  exception is named: a family that holds the rules of all interfaces in one
+  table may let replies pass by a rule. The write that needs that rule first,
+  of a zone pair (`FirewallZones`) or of an access list
+  (`AccessLists.set_acl`), writes it ahead of every rule that can block
+  replies, where no held rule in such a
   place lets them pass, and no read reports it. No member removes it (a stated
   departure from "Undo"): it lets through only the traffic of a connection that
   was let in already.

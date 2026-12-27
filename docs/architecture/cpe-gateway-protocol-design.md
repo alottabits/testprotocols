@@ -1438,7 +1438,7 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `AutoPortMapping.set_enabled` | `get_enabled` | no |
 | `AdminCredential.set_password` (lever) | a new management session authenticating with the credential, opened by the test; `list_accounts` finds the account | no |
 | `NtpConfig.set_ntp_servers` (existing) | `get_ntp_servers`; `get_sync_state` for the effect | as today |
-| `SyslogConfig.set_syslog_servers` (delta of 2026-12-27) | `get_syslog_servers` | yes on columns 1, 3 and 5 (column 1: one step per server deleted or added; column 3: one set per parameter; column 5: one request per action or rule): raises naming the step, the steps before it stand; one commit on column 2; column 4 refuses it |
+| `SyslogConfig.set_syslog_servers` (delta of 2026-12-27) | `get_syslog_servers` | yes on columns 1, 3 and 5 (column 1: one step per server deleted, added or changed; column 3: one set per parameter; column 5: one request per action or rule): raises naming the step, the steps before it stand; one commit on column 2; column 4 refuses it |
 | `SyslogConfig.set_syslog_enabled` (delta of 2026-12-27) | `get_syslog_enabled` | no: one set on column 1; the other columns refuse it |
 | `DeviceLifecycle.upgrade_firmware` (lever) | `wait_for_boot`, then `info.software_version` | yes on column 5 (upload, then reboot): raises naming the step |
 | `DeviceLifecycle.import_configuration` (lever) | `wait_for_boot` where the family reboots; the test re-reads a setting it changed after the export (`wifi_bss.get_bss_config`) | no (one archive) |
@@ -3381,9 +3381,12 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   it stands" for `SyslogConfig` no longer hold. P1: `SyslogServer` states the
   *transport* and the *vrf*, and both are part of its key. Columns 1 and 5
   write UDP, TCP and TLS, columns 2 and 3 UDP and TCP; the four `lossy:` lines
-  of §8 that say the transport is UDP are replaced by this. No column has a
-  form for a *vrf*, so each refuses one per value. A new destination is sent in
-  a syslog format: column 5's own default is another, so its driver sends the
+  of §8 that say the transport is UDP are replaced by this. On column 1 a
+  destination the write keeps is changed in place and never deleted and added
+  again, so the sentence of §8 on deleting them all is replaced too. Column 5
+  writes a *vrf* (its `vrf`, `main` being `None`); no page read shows a form on
+  columns 1 to 3, so each refuses one per value. A new destination is sent in a
+  syslog format: column 5's own default is another, so its driver sends the
   format. P2: `tls_profile` is the CA certificate on column 1; column 5 takes
   no name. P3: column 1 holds syslog's own switch, which also stops its local
   log files; the others raise until a complete reference is read (`GAPS.md`,

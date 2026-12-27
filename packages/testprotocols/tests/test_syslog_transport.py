@@ -325,10 +325,9 @@ class _Released:
 
 class _Updated(_Released):
     def get_syslog_enabled(self) -> bool | None:
-        raise NotImplementedError("syslog's own switch")
+        return None
 
-    def set_syslog_enabled(self, enabled: bool) -> None:
-        raise NotImplementedError("syslog's own switch")
+    def set_syslog_enabled(self, enabled: bool) -> None: ...
 
 
 def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
@@ -348,6 +347,8 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
                 "`SyslogConfig.get_syslog_enabled`), only a complete command reference",
                 "(an NTP server of another routing instance; a syslog destination of a part of"
                 " the network that no document establishes as a routing instance)",
+                "takes the device's own default for every parameter the read does not report (or the"
+                " value its docstring states",
             ),
         ),
         (
@@ -360,13 +361,18 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
         ),
         (
             "docs/architecture/managed-router-protocol-design.md",
-            ("| M121 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`",),
+            (
+                "| M121 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`",
+                "and 7 write a *vrf*, the other 1 refusing it per value",
+            ),
         ),
         (
             "docs/architecture/cpe-gateway-protocol-design.md",
             (
                 "| `SyslogConfig.set_syslog_servers` (delta of 2026-12-27) |",
                 "| `SyslogConfig.set_syslog_enabled` (delta of 2026-12-27) |",
+                "one step per server deleted, added or changed",
+                "Column 5 writes a *vrf*",
             ),
         ),
         (
