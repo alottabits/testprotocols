@@ -1236,6 +1236,8 @@ New since acceptance, found while the contract was written; where a line differs
 - P1, "`FirewallZones` reads it": the docstring adds "within what `list_forwarding` states", since on the 2 one-table families some rules between two interfaces are reported by no function: on 1 a pair the driver did not write, on the other a rule between two interfaces that are not both zones (`GAPS.md`, 2026-12-26).
 - P5, a request with two rules of one key: the item states the key and no class. "Matched by key" makes it a caller error (`ValueError`), and `set_outbound_rules` says so.
 - P3, `PortMapping`: the common text says that another protocol reads `ANY`. The record adds that `PortMappingProtocol` has none, so the read raises.
+- P2, a list open for one address family only: `get_acl` returns the allow rule for the open part last, and the IPv4 rules before the IPv6 rules. Written back, that rule belongs to its family's list and is read there. "Writing that read back gives the same read" in `set_acl` now excepts the order between an IPv4 rule and an IPv6 rule, which decides no packet.
+- P5, the evidence table: the exemption of the OneOS6 row, "not established", is on a page of its Data Book: a bypass list that is always performed ahead of translation. The driver reads and writes exemptions there.
 
 ## Review response (testprotocols review team, 2026-12-25)
 

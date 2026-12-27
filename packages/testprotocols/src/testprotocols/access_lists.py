@@ -151,8 +151,11 @@ class AccessLists(Protocol):
         each part left open (``get_acl``). Writing that read back gives the same read and the same
         traffic treatment, each open part written as the explicit allow rule the read gave (the
         driver's closing deny-all then follows), save as ``get_acl`` states for a family with one
-        rule table; a rule that is off is written back off, in its place, and opens nothing. Writing
-        back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing. A rule
+        rule table; a rule that is off is written back off, in its place, and opens nothing. Only
+        the order between an IPv4 rule and an IPv6 rule may differ in that read, which decides no
+        packet: an allow rule for one address family, once written, is read among that family's
+        rules. Writing back a deny-all list the binding holds, as ``get_acl`` returned it, sends
+        nothing. A rule
         tied to a time range is read with the time range named in
         ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps its time range.
 
