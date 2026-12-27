@@ -19,18 +19,14 @@ reports" and "objects that a read leaves out on some families"). This proposal c
 | P2 | `PortForwardRule.lan_ip` may be `None`: the device itself | deprecate, changed at once |
 | P3 | `SiteToSiteVpn.get_policy_routes`: every entry that sends a flow around the routing table | extend |
 | P4 | `L3Firewall.get_rule_table`: one device rule table in its own order | extend |
-| P5 | The same table over several firewall policies; not yet confirmed, can be struck | extend |
+| P5 | The same table over several firewall policies | extend |
 | P6 | `ShapingRule.limit_group`: rules that share one limit; every packet mark with a queue is listed | defaulted field |
 | P7 | `FirewallZones.list_interface_groups`: interface groups that are not zones | extend |
 | P8 | Rules in every policy set of a stack | driver-only |
 
-**What is decided, and what is not.** The maintainer decided on 2026-12-27 that the needs of P1 to P4 and P6 to P8 are
-met before 0.14.0. That is a decision on the need; the forms are proposed, but for two points of P1, **accepted by the
-maintainer on 2026-12-27**: (1) `vrf` names the part of the device with its own routes, whatever the family calls it, a
-segment and a service VPN included, which replaces the condition accepted for syslog in
-`2026-12-25-syslog-transport.md`; (2) on the family with service VPNs `None` is the service VPN of the inventory, for
-syslog too, and the transport VPN is `"0"`. P5 was **added after the decision on the need and is not yet confirmed by
-the maintainer**.
+**What is decided, and what is not.** The maintainer decided on 2026-12-27 that the needs of all eight items are met
+before 0.14.0, and settled the points under "Decisions of the maintainer". The forms, names and texts here are proposed;
+they are accepted by the merge of this document.
 
 **What it rests on.** `2026-12-25-filter-and-nat-rules.md` (`unreported_matches`, `AccessLists.get_rule_table`,
 `VpnExclusion`), `2026-12-25-routing-processes.md` (`vrf` on `Bgp` and `Ospf`) and `2026-12-25-syslog-transport.md`, all
@@ -303,6 +299,9 @@ In `get_outbound_rules` and `L7Firewall.get_rules` "no read shows their place am
 "``get_rule_table`` shows their place among …"; a rule "between two zones that none of the three rule lists covers" is
 now "returned by ``get_rule_table`` only".
 
+**Added** to `AccessLists.get_rule_table`: "``L3Firewall.get_rule_table`` is the member for an appliance, whose table
+holds the rules of several rule lists."
+
 - *Other form.* A read of the leftover rules only: it does not answer which rule decides.
 - **Mechanism.** `extend`. **Placement.** promote: `L3Firewall`, which owns three of the five lists. **Affected.** 5
   drivers: 3 implement, 2 refuse (one of them until P5).
@@ -321,9 +320,7 @@ now "returned by ``get_rule_table`` only".
 
 ### P5 — the rule table over several policies
 
-**Added after the maintainer's decision, not yet confirmed by the maintainer.** It can be struck without a change to P4.
-
-- **Item.** `PolicyTableRule`, one field; `L3Firewall.get_rule_table`.
+- **Item.** `PolicyTableRule`, one field; `L3Firewall.get_rule_table`. Accepted by the maintainer on 2026-12-27.
 - **Need.** A controller lets an operator make a firewall policy under any name and attach it to a pair of zones. The
   driver reads the policies under its own names. A policy `block-guests` stops the test's traffic, and every read says
   there is no such rule. Checked: no member lists policies.
@@ -502,15 +499,18 @@ between two zones closes. The entry on an order across two lists notes that a re
 2026-06-14 gets an update: the new meaning, and the members that now take or report an instance. New: the queue without
 a mark (P6), and, until its field is verified, the routing table that does not tell the instance (P1).
 
-## Open choices for the maintainer
+## Decisions of the maintainer, 2026-12-27
 
-1. **Steering rules that name a VRF (P1).** Recommended: `vrf` selects them, so the call without it shows the default
-   instance only. The alternative keeps one list and gives `None` a second meaning there.
-2. **The limit of a queue above another queue (P6).** Recommended: the record names that queue, and the driver's
-   docstring says that its limit is not shown. A field for it would serve one family.
-3. **Firewall policies of another name (P5).** Recommended: accept with P4. It gives nothing on release 20.12.
-4. **Writes into policy sets that other sites use (P8).** Recommended: send and state it, as for every shared object.
-   The alternative is a stated deviation: refuse, and leave the port open.
+1. **One meaning of `vrf` (P1).** It names the part of the device with its own routes, whatever the family calls it, a
+   segment and a service VPN included. This replaces the condition accepted for syslog in
+   `2026-12-25-syslog-transport.md`.
+2. **`None` on the family with service VPNs (P1).** It is the service VPN of the inventory, for syslog too; the
+   transport VPN is `"0"`.
+3. **Steering rules that name a VRF (P1).** `vrf` selects them; the call without it shows the default instance only.
+4. **A queue above another queue (P6).** The record names it. That its limit is not shown is a loss the driver's
+   docstring states.
+5. **Firewall policies of another name (P5).** Included, together with P4. It works from controller release 20.15 only.
+6. **Writes into policy sets that other sites use (P8).** They are sent, and their reach is stated.
 
 ## Verification
 
