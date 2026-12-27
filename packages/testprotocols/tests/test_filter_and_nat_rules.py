@@ -311,6 +311,8 @@ def test_p1_the_read() -> None:
         " zones' defaults, that can decide the traffic none of the binding's rules matches.",
         "The closing element is returned as a rule where the binding has no other rule of its own;"
         " ``beyond_binding`` rules do not count.",
+        "It is returned too, in its place, where an allow rule of the list that is on comes after"
+        " it, since it decides that rule's traffic first.",
         "every rule of it is reported with ``beyond_binding=False``",
     )
     for gone in ("no function reports it", "stands behind", "without that word", "replies"):

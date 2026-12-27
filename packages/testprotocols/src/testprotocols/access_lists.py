@@ -196,7 +196,9 @@ class AccessLists(Protocol):
         and the plain allow rule then keeps the end open. No allow rule is appended where the device
         discards what no rule of its table matches and no such rule accepts that traffic: the list
         is closed without the element. The closing element is returned as a rule where the binding
-        has no other rule of its own; ``beyond_binding`` rules do not count.
+        has no other rule of its own; ``beyond_binding`` rules do not count. It is returned too, in
+        its place, where an allow rule of the list that is on comes after it, since it decides that
+        rule's traffic first.
 
         On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
         rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is

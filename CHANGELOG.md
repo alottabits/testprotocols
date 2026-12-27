@@ -1269,8 +1269,8 @@ their tags and PR history.
   this is refused per value, while the lists of two bindings are never refused and the first match
   decides. The driver adds no rule for replies: the caller writes one with `replies_only=True`. A
   held rule whose action lets traffic pass in a way `RuleAction` has no member for reads `ALLOW`
-  with that action as a word in `unreported_matches`, and is never left out. The closing element
-  denies IPv6 neighbour discovery as well: a driver that let it through stops doing so. Migration:
+  with that action as a word in `unreported_matches`, and is never left out. The driver's closing
+  element is also returned where an allow rule of the list that is on comes after it. It denies IPv6 neighbour discovery as well: a driver that let it through stops doing so. Migration:
   write a list of the binding's own where the family can, else the shared list; implement the two
   new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
   is a block of rules or policies of the binding's own; send an empty `set_acl` whoever bound the
