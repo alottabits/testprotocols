@@ -20,9 +20,16 @@ Six reads leave an object out, or give a value the device did not state: the rec
 | P5 | `SyslogRole`, `SyslogServer` | new role `NONE`; new `other_messages` | yes | defaulted field |
 | P6 | `BindingSource` | new member `UNKNOWN` | yes | extend |
 
-The maintainer decided on 2026-12-27 that these needs are solved before 0.14.0. All else here is proposed. The text
-of `SyslogServer.vrf` and `transport` comes with `2026-12-25-syslog-transport.md`. The meaning of `vrf` ("One
-meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under review; P1, P2 and P4 only use it.
+**Decided by the maintainer on 2026-12-27**, all else here is proposed:
+
+- These needs are solved before 0.14.0.
+- `vrf` names the part of the device with its own routes, whatever the family calls it, a segment and a service VPN
+  included. This replaces the condition accepted for syslog in `2026-12-25-syslog-transport.md`, P1.
+- On the family with service VPNs, `None` for syslog is the service VPN of the inventory, as for routes and BGP. The
+  transport VPN is `"0"`.
+
+The rules for `vrf`, an unknown instance and one without a name included, stand once: in the paragraph "One meaning of
+`vrf`" that `2026-12-27-every-rule-shown.md`, P1, adds to `docs/archetypes/README.md`. P1, P2 and P4 refer to it.
 
 ### P1 — capability protocol `AaaClient`: every server the device holds
 
@@ -66,9 +73,10 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   > named entry, or a server private to a group. The first server of a named entry carries the entry's *name*, and
   > *held_in* ``None``. A group that only refers to a server is not *held_in*.
   >
-  > *vrf* is the routing instance the server itself names; ``None``: it names none. *group_vrfs* holds the
-  > instances named by the server groups that use it, sorted; ``()``: no such group names one. With ``None`` and
-  > ``()`` the server is reached in the default instance.
+  > *vrf* is the routing instance the server itself names. ``None``: it names none, or names the default one, which
+  > has no other name here (``docs/archetypes/README.md``, "One meaning of `vrf`"). *group_vrfs* holds the instances
+  > named by the server groups that use it, sorted; ``()``: no such group names one. With ``None`` and ``()`` the
+  > server is reached in the default instance.
 
   *Docstring of `list_servers`*, **replacing** the paragraph on `GAPS.md`:
 
@@ -90,9 +98,9 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
 
   *Docstring of `add_server`*, **added**:
 
-  > *vrf* is the instance the server is reached in; ``None`` names none. One the device does not hold raises
-  > ``KeyError`` before anything is sent. A family whose server entry has no form for it, or none for this protocol
-  > or address family, refuses it per value.
+  > *vrf* is the instance the server is reached in; ``None`` names none (``docs/archetypes/README.md``, "One meaning
+  > of `vrf`"). A family whose server entry has no form for it, or none for this protocol or address family, refuses
+  > it per value.
 
   *Docstring of `get_server_order`*, **added**: "A server with *held_in* has no place of its own in this order. Any
   other server without a name makes the read raise the no-acknowledgement error, naming its *server_id*."
@@ -121,7 +129,7 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   | Huawei VRP | the read raises over a secondary server | `vpn-instance` on the server, RADIUS over IPv4 only; the read raises today (*Command Reference*, `radius-server authentication`) |
   | Arista EOS | a host line no group names; the read raises over a group with several | on the host line; unverified, "User Security" not at hand |
   | FortiOS | the secondary and tertiary server of an entry | none found |
-  | AOS-CX | none; the driver gives the address or the key as name | part of the key (*REST API* 10.15, `/system/vrfs/{VRF.name}/radius_servers`) |
+  | AOS-CX | none; the driver gives the address or the key as name | part of the key; `default` reads `None` (*REST API* 10.15, `/system/vrfs/{VRF.name}/radius_servers`) |
   | FortiSwitch, Meraki, Omada | none found | none found |
   | UniFi, Aruba Instant On | the capability is refused whole | — |
 
@@ -144,6 +152,9 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   > twice in a request is refused per value, and so is a second instance of one host on a family that identifies a
   > server by its host alone.
 
+  The refusal of a key given twice is the present rule of `SyslogServer` and `NtpServer`. Whether it becomes a
+  `ValueError` in every list is a separate decision; this sentence then follows it.
+
   *Docstrings of `get_ntp_servers` and `set_ntp_servers`*: the words on a server of another routing instance are
   **removed**. **Added**: "The list is the whole list, in every routing instance." The rule of
   `set_syslog_servers` on a removal that names less than the key is **added** to `set_ntp_servers`.
@@ -155,8 +166,7 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   *Migration.* On most families `NtpServer("192.0.2.20")` means what it meant. On four it could name a server of
   another instance until now; there it now means the default one (evidence below). A list built by hand also
   removes the servers of other instances. Read the list first and write back what it gave. *Consumer check*: no
-  caller at hand relies on a kept server.
-  *Other form.* A `vrf=` argument on both members: a test must then know every instance before it can ask.
+  caller at hand relies on a kept server. *Other form.* A `vrf=` argument: a test must first know every instance.
 - **Mechanism**: `defaulted field`
   The longer reach of the released write is a change at once: one call cannot both keep and remove such a server.
 - **Placement**: promote — `testprotocols.models.switch`, `testprotocols.ntp_config`.
@@ -235,9 +245,8 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
 
 ### P4 — capability protocol `SyslogConfig`: the destinations and the switch of every segment
 
-- **Item**: P4, capability protocol (`SyslogConfig`), with the docstring of `SyslogServer`. **It replaces a condition the
-  maintainer accepted** in `2026-12-25-syslog-transport.md`, P1: a segment is reported only once a document
-  establishes it as a routing instance. The new ground is the companion's meaning of `vrf`.
+- **Item**: P4, capability protocol (`SyslogConfig`), with the docstring of `SyslogServer`. By the decision of 2026-12-27
+  a segment no longer needs a document that establishes it as a routing instance.
 - **Need**: an appliance holds syslog destinations per segment. Segment `Guest` sends its log to 192.0.2.30. The read
   shows the global segment only, so a test of where logs leave the network misses it. `Guest` also has its own
   syslog switch, which no member reads.
@@ -257,20 +266,21 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   *Docstrings of the switch members*: the first sentence now speaks of the switch above the destinations of *vrf*.
   **Added**:
 
-  > Where the family holds one switch per routing instance or segment, *vrf* names the one read or written; a name
-  > the device does not hold raises ``KeyError``. A family with one switch for the device refuses a *vrf* per value.
+  > Where the family holds one switch per routing instance or segment, *vrf* names the one read or written
+  > (``docs/archetypes/README.md``, "One meaning of `vrf`"). A family with one switch for the device refuses a *vrf*
+  > per value.
 
-  *Docstring of `SyslogServer`*, **replacing** "``None`` means the device's main table. The main table has no name in
-  this contract: a driver refuses the family's own name for it":
+  *Docstring of `SyslogServer`*, the paragraph on *vrf* **replaced**:
 
-  > ``None`` means the instance the driver works in by default, the same one as for routes and BGP; on most families
-  > that is the device's main table. That instance has no other name here: a driver refuses the family's own name
-  > for it
+  > *vrf* is the routing instance the destination is reached in, by the rules of ``docs/archetypes/README.md``, "One
+  > meaning of `vrf`". ``None`` is the same instance as for routes and BGP. A family with no form for one refuses a
+  > *vrf* per value; where one list holds for every instance of the device, the message says so.
 
-  This text follows open choice 2 as recommended. In `docs/archetypes/README.md`, *A whole-list write*, the words on a
-  destination of a part of the network are **removed**, and "One meaning of `vrf`" names syslog beside routes and BGP.
+  In `docs/archetypes/README.md`, *A whole-list write*, the words on such a destination are **removed**.
 
-  *Migration.* 0.13.0 had no `vrf`. A list built by hand now also removes the destinations of other segments. *Consumer
+  *Migration.* 0.13.0 had no `vrf`. A list built by hand now also removes the destinations of other segments. On the
+  family with service VPNs, `set_syslog_servers([SyslogServer("192.0.2.30")])` sent the log through the transport VPN.
+  It now uses the service VPN, and removes the held destination in the transport VPN; `vrf="0"` keeps it. *Consumer
   check*: no caller at hand writes to a family with segments. *Other form.* A `segment` field: two for one question.
 - **Mechanism**: `extend`
   Two arguments, and a longer promise for two members that no driver can give alone.
@@ -281,7 +291,7 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   | Family | Destinations and switch | `vrf` |
   | --- | --- | --- |
   | Arista SD-WAN (VeloCloud) | per segment, each with `enabled`; at most 2 destinations per segment and 10 per Edge | the segment; `None` is the global one |
-  | Catalyst SD-WAN | each destination has a VPN number, 0 to 65530 | the VPN; open choice 2 |
+  | Catalyst SD-WAN | each destination has a VPN number, 0 to 65530 | the VPN number; `None` is the inventory's service VPN |
   | FortiGate, Prisma SD-WAN, Meraki MX | per device or network; no instance found | refused per value |
 
   *VeloCloud* (*SD-WAN 5.2 Administration Guide*, "Configure Syslog Settings for Edges"; *Portal API Guide* 6.1,
@@ -290,8 +300,12 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
   segment". Device check: one prefix in two segments with two next hops. The vendor's SDK also has a switch
   `all_segments` on a collector; the API guide does not print it, so its effect is unverified. A new destination
   with `vrf=None` is written with it on, as today, and one that names a segment with it off. No field shows it:
-  the driver states it as a loss. *Catalyst SD-WAN*: *Systems and Interfaces Configuration Guide*, "Configure System
-  Logging". That VPN 0 is the main table is inferred.
+  the driver states it as a loss.
+
+  *Catalyst SD-WAN* (*Systems and Interfaces Configuration Guide*, "Configure System Logging"). Syslog uses the one
+  inventory key that `2026-12-27-every-rule-shown.md`, P1, announces for the service VPN. With one service VPN the
+  key can be left out, and `None` is that VPN. With several and no key, `get_syslog_servers` raises the
+  no-acknowledgement error, naming the key, and so does a write of a non-empty list. Today that read works.
 
 ### P5 — model `SyslogServer`: a destination that receives other messages, or none
 
@@ -400,7 +414,7 @@ meaning of `vrf`") comes with `2026-12-27-every-rule-shown.md`, which is under r
 | Document | Change |
 | --- | --- |
 | `CHANGELOG.md`, *Breaking for driver authors* | all six items; no signature that a 0.13.0 caller uses breaks |
-| `CHANGELOG.md`, *Consumer action* | `list_servers`: more entries, `name` can be `None`. `set_ntp_servers`: also removes servers of other instances; on four families a server without `vrf` now means the default instance. `set_syslog_servers`: also removes destinations of other segments and those that were hidden; with open choice 2, a server without `vrf` is sent through another VPN on one family. `list_groups`: `mode` can be `None`. `get_syslog_servers`: look for `NONE`. `get_dhcp_bindings`: `UNKNOWN` |
+| `CHANGELOG.md`, *Consumer action* | `list_servers`: more entries, `name` can be `None`. `set_ntp_servers`: also removes servers of other instances; on four families a server without `vrf` now means the default instance. `set_syslog_servers`: also removes destinations of other segments and those that were hidden; on the family with service VPNs, `SyslogServer("192.0.2.30")` without `vrf` now means the service VPN, and `vrf="0"` the transport VPN; with several service VPNs the inventory must name one, or the read raises. `list_groups`: `mode` can be `None`. `get_syslog_servers`: look for `NONE`. `get_dhcp_bindings`: `UNKNOWN` |
 | `GAPS.md`, 2026-12-26, "objects that a read leaves out on some families" | the lines on `AaaClient`, `LinkAggregation` and `SyslogConfig` are closed |
 | `docs/architecture/precise-types-design.md` | two instances of the no-period exception (P1, P3); the departure of P6 |
 | `2026-12-25-syslog-transport.md` | a dated note on the replaced condition (P4) |
@@ -409,20 +423,8 @@ Check for every item: the read written back sends nothing, and the empty list re
 
 ## Open choices for the maintainer
 
-1. **Is a segment a `vrf` (P4)?** Recommended: yes. A test asks one question, "in which part of the device?", and
-   `list_bgp_processes` already answers with the segment's name. No page calls a segment a routing instance. If the
-   answer is no, P4 is withdrawn and the accepted condition stays.
-2. **What does `None` mean for syslog on the family with service VPNs (P4)?**
-   - *The service VPN of the inventory, as for routes and BGP; the transport VPN reads `"0"`.* A 0.13.0 call without
-     `vrf` then sends the log through the service VPN, and removes a held destination in the transport VPN that the
-     list does not name. The caller adds `vrf="0"` to keep it.
-   - *The transport VPN, as today.* A 0.13.0 call does what it did. But `None` is then another VPN for syslog than
-     for routes on one device, and a test that combines the two compares the wrong table without an error.
-
-   Recommended: the first. The field is not released yet, so its meaning is free now. With the second, the exception
-   goes into the docstring of `SyslogServer.vrf`.
-3. **How is a server without a name shown (P1)?** Recommended: `name=None` with `server_id`. The device's key in
+1. **How is a server without a name shown (P1)?** Recommended: `name=None` with `server_id`. The device's key in
    `name` mixes names with addresses. One limit stays: `add_server` needs a name, so a test cannot put back a removed
    server that had none, or one that was part of an entry. A later release can add that without a break.
-4. **One `BindingSource` for reads and requests (P6)?** Recommended: yes, as a recorded departure. A second enum for
+2. **One `BindingSource` for reads and requests (P6)?** Recommended: yes, as a recorded departure. A second enum for
    one member costs every reader of `FhsBinding.source` a changed type.
