@@ -2733,3 +2733,13 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 **Out of scope right now because:** no test needs both yet.
 **Design notes (when picked up):** a second limit field, or a list of limits with a scope each; the first keeps the released field.
 **Cross-references:** `models/sdwan_appliance.py` (`ShapingRule`, `LimitScope`), `traffic_shaping.py`.
+
+---
+
+## 2026-12-27 — a shaping rule on a port that takes IPv4 packets only [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)", P8. On 7 of the 8 reviewed router families the classifier behind a `PortMatch` is an IPv4 one. The released `PortMatch` says nothing about the address family, so the rule reads as if it took IPv6 packets too. `ShapingRule.unreported_matches` names the address family for a rule on a DSCP value, and the drivers state the loss for a rule on a port.
+**Trigger to act:** a test that shapes IPv6 traffic by port, or a device check that shows the classifier takes both.
+**Out of scope right now because:** naming the condition would make a released request read back differently on every one of these families, and writing a second classifier for IPv6 is a form no driver cites yet.
+**Design notes (when picked up):** write one classifier per address family and read the pair as one rule, as one family's driver does; name the family on a held rule that has one of the two only.
+**Cross-references:** `models/sdwan_appliance.py` (`ShapingRule`, `PortMatch`), `traffic_shaping.py`.
