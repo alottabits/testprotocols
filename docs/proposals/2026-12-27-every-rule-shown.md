@@ -123,7 +123,8 @@ refusing, since its write has no field for the instance of a neighbour. The rout
 routes of every instance without saying which: each route gets its `vrf` once the field is verified.
 
 - *Other form.* A `vrf` field on every rule: a 0.13.0 caller's `set_outbound_rules([])` would clear the other instances.
-- **Mechanism.** `extend`: the instance has to be said on the call, as on `Bgp` and `Ospf`. **Placement.** promote: the
+- **Mechanism**: `extend`
+  The instance has to be said on the call, as on `Bgp` and `Ospf`. **Placement.** promote: the
   six protocols; the one listing on `L3Firewall`. **Affected.** 13 drivers take the argument, 5 implement the listing, 2
   extend `Bgp`.
 - **Neutrality evidence.**
@@ -177,7 +178,8 @@ interfaces, is kept on a held rule; once removed, such a rule cannot be written 
 `OneToManyNatRule.port_forwards`, `None` is a caller error (`ValueError`): those forwards lead to inside hosts.
 
 - *Other form.* A record and list of its own for local redirects would split one ordered device list over two writes.
-- **Mechanism.** `deprecate`, changed at once under "The no-period exception" of
+- **Mechanism**: `deprecate`
+  Changed at once under "The no-period exception" of
   `docs/architecture/precise-types-design.md`. Both conditions hold: the family gives no address for such a rule, and a
   twin field would leave the required `lan_ip` unfillable. The instance is recorded there. **Placement.** promote: the
   record that holds port forwards. **Affected.** 13 drivers: 1 reports and writes the form, 12 refuse `None`.
@@ -231,7 +233,8 @@ In `get_vpn_exclusions` "… is reported by no function, for now" is **replaced*
 
 - *Other form.* A `managed` flag on `VpnExclusion`: a foreign entry may lead into another tunnel, which that record
   cannot state, and `set_vpn_exclusions([])` would then remove policy that is no exclusion.
-- **Mechanism.** `extend`. **Placement.** promote: `SiteToSiteVpn`, beside the list whose gap it closes. **Affected.**
+- **Mechanism**: `extend`
+  **Placement.** promote: `SiteToSiteVpn`, beside the list whose gap it closes. **Affected.**
   13 drivers: 6 implement, 7 refuse.
 - **Neutrality evidence.**
 
@@ -303,7 +306,8 @@ now "returned by ``get_rule_table`` only".
 holds the rules of several rule lists."
 
 - *Other form.* A read of the leftover rules only: it does not answer which rule decides.
-- **Mechanism.** `extend`. **Placement.** promote: `L3Firewall`, which owns three of the five lists. **Affected.** 5
+- **Mechanism**: `extend`
+  **Placement.** promote: `L3Firewall`, which owns three of the five lists. **Affected.** 5
   drivers: 3 implement, 2 refuse (one of them until P5).
 - **Neutrality evidence.**
   - *Palo Alto Prisma SD-WAN.* Published API: `SecurityPolicyV2Set.policyrule_order`; address and application rules
@@ -337,7 +341,8 @@ The rule lists keep to the policies the driver names; the docstrings point to ``
 
 - *Other form.* Lists that follow the zone pair, whatever the policy's name: `set_outbound_rules([])` would then empty
   an operator's policy.
-- **Mechanism.** `extend`, with P4; after a release the field would need a default. **Placement.** promote: the record
+- **Mechanism**: `extend`
+  With P4; after a release the field would need a default. **Placement.** promote: the record
   of P4. **Affected.** 1 driver, **from controller release 20.15 only. On release 20.12, for which that driver is built,
   it goes on refusing**: no document read shows the policy's content there.
 - **Neutrality evidence.**
@@ -395,7 +400,8 @@ rule of a group `None` gives it a limit of its own.
 
 - *Other form.* A read-only list of marks and queues: it shows one family's objects in that family's terms, and does not
   help where two rules share a shaper.
-- **Mechanism.** `defaulted field`; the wider list is driver work under "Read and write reach". **Placement.** promote:
+- **Mechanism**: `defaulted field`
+  The wider list is driver work under "Read and write reach". **Placement.** promote:
   the record that holds the limit. **Affected.** 13 drivers compile unchanged; 3 fill the field, 10 refuse a group.
 - **Neutrality evidence.**
   - *Fortinet FortiOS and FortiGate.* CLI Reference, `config firewall shaper traffic-shaper`, `per-policy`, off by
@@ -439,7 +445,8 @@ In `list_zones` "an interface list or a zone without the driver's mark is report
 left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
 
 - *Other form.* A `Zone` with `managed=False`: the driver would invent its default actions.
-- **Mechanism.** `extend`. One operating system of the reviewed families holds the concern. The member is still
+- **Mechanism**: `extend`
+  One operating system of the reviewed families holds the concern. The member is still
   proposed, since without it an empty `list_zones` has two meanings. **Placement.** promote: `FirewallZones`, where the
   names meet. **Affected.** 13 drivers: 2 implement, 11 refuse. The router driver creates the list before it touches a
   rule, so that a rejected name changes nothing.
@@ -467,7 +474,8 @@ left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
     ("Shared-object scope"). Only an order the sets cannot hold is refused per value;
   - the outbound NAT write, which refuses today to touch a later set, follows the same rule.
 - *Other form.* Write the first set only and refuse the rest: the refusal has none of the grounds of "Refusal grounds".
-- **Mechanism.** `driver-only`. **Placement.** None. **Affected.** 1 driver.
+- **Mechanism**: `driver-only`
+  **Placement.** None. **Affected.** 1 driver.
 - **Neutrality evidence.**
   - *Palo Alto Prisma SD-WAN.* Published API: the set stacks for NAT, security, path and priority hold up to four
     `policyset_ids`; a rule's update and delete name its set in the path. The order is documented for security (P4) and
