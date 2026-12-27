@@ -31,6 +31,10 @@ class PortSecurity(Protocol):
         802.1X, MAC authentication, the allow list and address learning. *max_macs* is a field of
         its own and is written as given.
 
+        An allow list, a *max_macs* or a *sticky* the family cannot hold beside the type (an allow
+        list beside ``DOT1X``, say) is refused per value, with nothing sent; it is never left out
+        silently.
+
         Writing ``DOT1X_OR_MAC_AUTH`` keeps the order the port holds between the two methods. For a
         port that holds none, the driver's docstring states the order it writes, with its source.
 

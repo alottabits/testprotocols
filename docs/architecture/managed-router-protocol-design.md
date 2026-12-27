@@ -5500,10 +5500,11 @@ after the table).
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
 | M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
 | M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | below the core threshold on the router set: a documented per-method unsupported case on the 2 router families that do not implement it (6 of 8 router families do; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
-| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
-| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
+| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
+| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
-| M121 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`, syslog's own switch above all destinations | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-27) | yes (driver authors) | accepted with conditions (C1), 2026-12-25; proposal 2026-12-25 (syslog transport) P3 |
+| M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, every rule that decides a binding's traffic, in evaluation order, with `testprotocols.models:TableRule` and `RuleSource`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
+| M122 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`, syslog's own switch above all destinations | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-27) | yes (driver authors) | accepted with conditions (C1), 2026-12-25; proposal 2026-12-25 (syslog transport) P3 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6747,56 +6748,55 @@ stay open, each with the behaviour it states until it is made.
   `RoutedInterfaces`), of `None` as "the device holds no process", of a router
   ID two protocols share (the deltas of 2026-12-13 and 2026-12-25) and of the
   device-wide router ID without a write (M105). Counts are of the eight router
-  families, from the proposal: 6 take a non-`None` `vrf`, with every trigger
-  family; 5 read the device-wide router ID and 4 write it. On the 1 whose
-  protocols hold no router ID of their own, the protocol members read none and
-  refuse a value. The configured BGP router ID pair (M104) is so written on 7
-  of 8, still core. Writing an OSPFv3 configuration leaves a held OSPFv2
-  process alone. A process of a logical system on 1 family is no routing
-  instance: no `vrf` names it, and the listing leaves it out (`GAPS.md`,
-  2026-12-26).
+  families, from the proposal and its delta of 2026-12-27: 7 take a non-`None`
+  `vrf`, with every trigger family; 5 read the device-wide router ID and 4
+  write it (the fifth refuses every change per value). On the 1 whose protocols
+  hold no router ID of their own, the protocol members read none and refuse a
+  value. The configured BGP router ID pair (M104) is so written on 7 of 8,
+  still core. Writing an OSPFv3 configuration leaves a held OSPFv2 process
+  alone. A process of a logical system on 1 family is no routing instance: no
+  `vrf` names it, and the listing leaves it out (`GAPS.md`, 2026-12-26).
 
 - **2026-12-26 — delta: filter and NAT rules.** The filter and NAT rules
   proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P1 to P3, P5,
   P6, P8, P9, P11 and P12; its `feat:` PR) changes these records; the records
   above and their deltas stand as written, and where they say otherwise this
   delta replaces them. Counts are of the eight router families, from the
-  proposal. P1, `AccessLists`: on the 2 families with one rule table,
-  `get_acl` reports every rule that applies to the interface, whoever made it,
-  and a rule that also filters other bindings carries
-  `SwitchAclRule.beyond_binding`; `set_acl` keeps such a rule and refuses a
-  list that leaves it out, a further exception to "Shared-object scope". The
-  rules between two interfaces, the rules that hold a zone's default and the
-  rule that lets replies pass stay with `FirewallZones` and as held; the list
-  judges the opening of a connection, and replies pass it: where that takes a
-  rule, the write that needs it first writes it ahead of the access-list
-  rules, a named exception to "Reads back". The driver-facing rule "One rule
-  table" gives each rule its place: a block of either list goes ahead of an
-  allow of the other, for every own rule of a list that is sent (a list equal
-  to the read sends nothing; a rule with `beyond_binding` stays where it is),
-  and `set_forwarding` places a pair the same way; `add_zone` and
-  `set_zone_defaults` write a zone's default behind both; an own rule behind
-  an accepting pair or zone default that can decide its traffic first names it
-  in `unreported_matches`, and a closing element there counts as an open end;
-  an order that cannot give this is refused, naming the rules in the way. The
-  lists of two bindings that the same traffic can match both have to let it
-  through, or the write is refused. P2: the closing element denies IPv6
-  neighbour discovery too. P3: `unreported_matches` names the value of each
-  condition and is part of the key of every rule that has a key. P5,
-  `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark
-  are replaced: the list is every outbound rule in evaluation order, `uplink`
-  `None` is every uplink, `destination_cidrs` limits the destinations, and
-  `leaves_untranslated` states an exemption, also where the device holds it as
-  a line of a translation rule's list. P6: a read gives `"any"` only where the
-  device's own entry names no uplink. P8: `TrafficMatch` gains `DscpMatch`.
-  P9: `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between
-  two zones covers every protocol, or is refused. P12: a probe of a host name
-  that does not resolve raises.
+  proposal. P1, `AccessLists`: on the 2 families with one rule table, `get_acl`
+  reports every rule that applies to the interface, whoever made it, and a rule
+  that also filters other bindings carries `SwitchAclRule.beyond_binding`;
+  `set_acl` replaces both kinds, so a shared rule the list leaves out is removed
+  for every binding (the maintainer's decision of 2026-12-27; "Shared-object
+  scope", step 2). The rules between two interfaces and the rules that hold a
+  zone's default stay with `FirewallZones` and as held.
+  `AccessLists.get_rule_table` (M121) returns every rule that decides a
+  binding's traffic, in the device's order, each with its `RuleSource`; the 6
+  families that bind lists refuse it. The driver adds no rule for replies: where
+  the table judges every packet, a list that blocks also blocks replies unless
+  the caller writes a rule with `SwitchAclRule.replies_only` ahead of the block.
+  The driver-facing rule "One rule table" gives each rule its place: a block of
+  an access list or a zone pair goes ahead of an allow of the other, save that
+  an allow rule with `replies_only` stands ahead of a pair, or a rule of another
+  binding, that blocks, `add_zone` and `set_zone_defaults` write a zone's
+  default behind both, and an order that cannot give this is refused, naming the
+  rules in the way. The lists of two bindings that the same traffic can match
+  are never refused: the first match decides, and `get_rule_table` shows it. P2:
+  the closing element denies IPv6 neighbour discovery too. P3:
+  `unreported_matches` names the value of each condition and is part of the key
+  of every rule that has a key. P5, `OutboundNatRule`: "one rule per uplink" and
+  the ownership by a name mark are replaced: the list is every outbound rule in
+  evaluation order, `uplink` `None` is every uplink, `destination_cidrs` limits
+  the destinations, and `leaves_untranslated` states an exemption, also where
+  the device holds it as a line of a translation rule's list. P6: a read gives
+  `"any"` only where the device's own entry names no uplink. P8: `TrafficMatch`
+  gains `DscpMatch`. P9: `ShapingRule.limit_scope` says who shares a limit. P11:
+  `ACCEPT` between two zones covers every protocol, or is refused. P12: a probe
+  of a host name that does not resolve raises.
 
 - **2026-12-27 — delta: syslog over TCP, TLS and BEEP, in a routing instance,
   and its switch.** The syslog-transport proposal
   (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR)
-  adds row M121 and three fields to `SyslogServer`, the record of
+  adds row M122 and three fields to `SyslogServer`, the record of
   `SyslogConfig`, which the core composes; the records above stand as written,
   save the lines of §8 that say a TCP or TLS transport is not carried. Counts
   are of the eight router families, from the proposal and its Design delta. P1:

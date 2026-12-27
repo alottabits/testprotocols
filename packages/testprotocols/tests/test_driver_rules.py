@@ -441,8 +441,8 @@ def test_p4_the_field_is_last_on_the_rule_records_and_on_no_other() -> None:
     for module, names in _RULE_RECORDS.items():
         for name in names:
             record = getattr(importlib.import_module(f"testprotocols.{module}"), name)
-            # ``beyond_binding`` (filter and NAT rules, P1) stands behind it on one record.
-            field = dataclasses.fields(record)[-2 if name == "SwitchAclRule" else -1]
+            # ``beyond_binding`` and ``replies_only`` (filter and NAT rules, P1) stand behind it.
+            field = dataclasses.fields(record)[-3 if name == "SwitchAclRule" else -1]
             assert field.name == "unreported_matches", name
             assert (str(field.type), field.default, field.kw_only) == ("tuple[str, ...]", (), True)
             doc = _doc(record)
@@ -718,6 +718,10 @@ def test_p7_the_exceptions_to_which_error() -> None:
 def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
     doc = _doc(_member(member))
     assert "rules without the driver's mark that no function reports" in doc
+    if member.endswith("list_forwarding"):  # the rule is in the table read (2026-12-27)
+        assert "is left out, for now" in doc
+        assert "``AccessLists.get_rule_table`` returns that rule" in doc
+        return
     assert "is reported by no function, for now" in doc
 
 

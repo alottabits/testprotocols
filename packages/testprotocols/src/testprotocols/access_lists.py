@@ -20,10 +20,12 @@ deleted, whoever created them; an object without the mark stays, whoever created
 (``docs/archetypes/README.md``, "Read and write reach"). On a family with one rule table nothing is
 unbound and the mark plays no part (``AccessLists.set_acl``). A binding left open to unmatched
 traffic reads back with a trailing allow rule for each part left open, so a read of the written
-rules does not match them. A rule held switched off keeps its place and is reported there with its
-state; it neither opens nor closes the binding. Which device list each slot of a binding holds (the
-slot named by the binding, the direction and the address family) is read by ``get_bound_list`` and
-written by ``set_bound_list``, the way to bind again a list another hand made.
+rules does not match them. Where one table holds the rules of every binding, ``get_rule_table``
+returns all that decide one binding's traffic. A rule held switched off keeps its place and is
+reported there with its state; it neither opens nor closes the binding. Which device list each slot
+of a binding holds (the slot named by the binding, the direction and the address family) is read by
+``get_bound_list`` and written by ``set_bound_list``, the way to bind again a list another hand
+made.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from testprotocols.models.networking import IpFamily
-from testprotocols.models.switch import AclBinding, AclDirection, SwitchAclRule
+from testprotocols.models.switch import AclBinding, AclDirection, SwitchAclRule, TableRule
 
 
 @runtime_checkable
@@ -88,48 +90,34 @@ class AccessLists(Protocol):
         source: a rule written with it on both sides, or as destination only, reads back with it as
         source and any address as destination. The spellings are one rule.
 
-        On a family that holds the rules of all interfaces in one table, the list of an
-        ``InterfaceBinding`` is the rules that name its interface and no other, whoever made them,
-        and the rules that also filter other bindings (``SwitchAclRule.beyond_binding``). This
-        member replaces and removes the first kind. It never changes, moves or removes the second
-        kind: *rules* holds each of them, equal to the held rule, its state included, and in the
-        held order. A request that leaves one out, changes one or reorders them is refused per value
-        (``NotSupportedError``), naming the rule, and nothing is sent (a stated exception to
-        "Shared-object scope", ``docs/archetypes/README.md``). A requested rule with
-        ``beyond_binding=True`` that equals no held one is refused per value: this member never
-        creates one. The other rules are written at the place the request gives them among these.
+        On a family that holds the rules of all interfaces in one table, *rules* replaces the whole
+        list ``get_acl`` reports for an ``InterfaceBinding``: the rules that name its interface and
+        no other, whoever made them, and the rules that also filter other bindings
+        (``SwitchAclRule.beyond_binding``). So read the list first and send the shared rules back to
+        keep them. A shared rule that *rules* leaves out is removed for every binding, and an empty
+        *rules* removes them all, also a rule the read raises over. A shared rule equal to a held
+        one keeps it, with the interfaces it names. One that equals none is written without an
+        interface and then filters every interface, also where the held rule it replaces named only
+        several. The driver states this reach in a ``lossy:`` line (``docs/archetypes/README.md``,
+        "Shared-object scope"). Shared rules alone remove the binding's own filter: no closing
+        element is written.
 
-        An empty *rules* is refused in the same way while such a rule is held, since the read would
-        not be empty. To remove the binding's own filter, write the ``beyond_binding`` rules alone:
-        every other rule of the binding is removed, and no closing element is written. An empty
-        *rules* removes a held rule of the binding's own that the read raises over; one that reaches
-        other bindings is never removed.
+        The closing element there denies the traffic of this binding only. The rules are placed
+        among those of ``FirewallZones`` and of other bindings as "One rule table"
+        (``docs/archetypes/README.md``) states: a block ahead of an allow, but an allow rule with
+        ``replies_only`` ahead of a pair, or a rule of another binding, that blocks.
+        ``FirewallZones`` rules stay where they are; where one is in the way and no order gives the
+        placement, the write is refused per value, naming it, and nothing is sent. The way out for a
+        pair is ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a zone's
+        default ``set_zone_defaults``; any other rule is put right on the device. The lists of two
+        bindings are not judged one after the other: traffic this list blocks may pass by an allow
+        rule of another. ``get_rule_table`` shows which rule comes first. A list equal to what
+        ``get_acl`` gives sends nothing.
 
-        The closing element denies the traffic of this binding only. It stands behind the last rule
-        of the request.
-
-        Three kinds of rule belong to ``FirewallZones``, not to this list or to that of a
-        ``ManagementBinding``. A rule that names an interface on each side, and a rule that
-        ``FirewallZones`` reads as a zone's default (``Zone.default_input``, ``default_forward``,
-        ``default_output``), stay where they are held. The third is the rule by which some families
-        let replies pass. On a family with one rule table the list judges the opening of a
-        connection, and replies pass the list; the driver's docstring says how. Where that takes a
-        rule, this member writes the rule ahead of every access-list rule that can block replies,
-        where no held rule in such a place lets replies pass, and never moves or removes a held one
-        (a stated exception to "Reads back", ``docs/archetypes/README.md``).
-
-        A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. In
-        any other list a rule that names a rule of ``FirewallZones`` in ``unreported_matches`` is
-        refused per value: it would not read back with that word. The way out is to drop the word.
-
-        The own rules and the closing element are placed among the rules of ``FirewallZones`` and of
-        other bindings as "One rule table" (``docs/archetypes/README.md``) states. An order that
-        cannot give this is refused per value, naming the rules in the way, and nothing is sent. The
-        way out for a pair is ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a
-        zone's default ``set_zone_defaults``: each gives the rule its place. Where the list of
-        another binding is in the way, the write is refused for a list equal to the read too, and
-        the way out is to remove that binding's own filter first. Any other rule is put right on the
-        device.
+        Where such a table judges every packet, a list that blocks also blocks replies, unless a
+        rule ahead of the block lets them pass. The caller writes that rule
+        (``SwitchAclRule.replies_only``); the driver adds none, and its docstring says whether its
+        table judges every packet or only the opening of a connection.
 
         Where another binding also names the list, the driver gives *binding* a list of its own,
         under a free name, and the shared list stays as held. Where the family cannot, it writes
@@ -188,38 +176,53 @@ class AccessLists(Protocol):
         closes the binding, and no allow rule is appended because of it. A rule tied to a time
         range, or that matches on anything else the record has no field for, is returned with that
         condition named in ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``,
-        "Read and write reach"). A binding with no filter reads back empty.
+        "Read and write reach"). A rule whose action lets traffic pass in a way ``RuleAction`` has
+        no member for, a faster path for instance, reads ``ALLOW`` with that action as a word there.
+        A binding with no filter reads back empty.
 
         On a family that holds the rules of all interfaces in one table, the read reports every rule
         that names the binding's interface and no other, whoever made it, and every rule that names
         no interface, or names this one together with others, with ``beyond_binding=True``. A rule
-        that names an interface on each side is not reported: it decides the traffic between those
-        two, and ``FirewallZones`` reads it, within what ``list_forwarding`` states. Where that read
-        leaves the rule out, no function reports it, for now (``GAPS.md``, 2026-12-26). A rule that
-        ``FirewallZones`` reads as a zone's default, and the rule that lets replies pass, are not
-        reported either, here or for a ``ManagementBinding``. A list that holds ``beyond_binding``
-        rules only means that the binding has no filter of its own; no allow rule is appended to it.
+        that names an interface on each side, and one that ``FirewallZones`` reads as a zone's
+        default, are not part of the list, here or for a ``ManagementBinding``. They can decide the
+        same traffic first: ``get_rule_table`` returns them all, in order. A list that holds
+        ``beyond_binding`` rules only means that the binding has no filter of its own; no allow rule
+        is appended to it.
 
-        An own rule of a binding, that of a ``ManagementBinding`` and a closing element returned as
-        a rule included, that stands behind an accepting rule of ``FirewallZones`` (a rule between
-        two interfaces or a zone's default) which can decide the same traffic first names that rule
-        in ``unreported_matches``; the list without that word is another list to ``set_acl``.
-
-        Where a binding has rules of its own or a closing element, and that element is missing or
-        stands behind such an accepting rule, an allow rule is appended. It names in
-        ``unreported_matches`` the rules between two interfaces, and the zones' defaults, that can
-        decide the traffic none of the binding's rules matches. The list written back unchanged
-        leaves the open end as held. In any other list the caller drops the word, and the plain
-        allow rule then keeps the end open. No allow rule is appended where the device discards
-        what no rule of its table matches and no such accepting rule can decide that traffic: the
-        list is closed without the element. The closing element is returned as a rule where the
-        binding has no other rule of its own; ``beyond_binding`` rules do not count.
+        Where a binding has rules of its own there and no closing element, the allow rule that is
+        appended names in ``unreported_matches`` the rules between two interfaces, and the zones'
+        defaults, that can decide the traffic none of the binding's rules matches. The list written
+        back unchanged leaves the open end as held. In any other list the caller drops the words,
+        and the plain allow rule then keeps the end open. No allow rule is appended where the device
+        discards what no rule of its table matches and no such rule accepts that traffic: the list
+        is closed without the element. The closing element is returned as a rule where the binding
+        has no other rule of its own; ``beyond_binding`` rules do not count.
 
         On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
         rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is
-        a word in ``unreported_matches``, since there it narrows the rule. A held rule whose action
-        or addresses the record cannot state makes the read raise the no-acknowledgement error, and
-        so does a non-empty write.
+        a word in ``unreported_matches``, since there it narrows the rule. Any other held rule whose
+        action or addresses the record cannot state makes the read raise the no-acknowledgement
+        error, and so does a non-empty write.
+        """
+        ...
+
+    def get_rule_table(self, binding: AclBinding, direction: AclDirection) -> list[TableRule]:
+        """Return every rule that can decide the traffic of *binding* in *direction*.
+
+        This member is for a family that holds the rules of all interfaces in one table. The rules
+        are in the order in which the device evaluates them, and the first that is on and matches
+        decides. ``TableRule.source`` says where each belongs: to this list, to the list of another
+        binding, to a zone pair or a zone's default. No rule that can match the traffic is left out:
+        not one that is off (``SwitchAclRule.enabled``), not a closing element, and not one that no
+        other function reports. A rule whose action or addresses the record cannot state makes the
+        read raise the no-acknowledgement error, naming the rule (``docs/archetypes/README.md``,
+        "Ambiguous object"). What the device does with traffic no rule of the table matches is
+        stated in the driver's docstring.
+
+        A family that binds a list to each interface refuses the member (``NotSupportedError``): it
+        judges its filters in separate stages, so there is no one order to return. ``get_acl``,
+        ``get_bound_list`` and ``FirewallZones`` show them. The member has no write: ``set_acl`` and
+        ``FirewallZones`` write the rules.
         """
         ...
 

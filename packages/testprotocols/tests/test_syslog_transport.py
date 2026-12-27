@@ -362,7 +362,7 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
         (
             "docs/architecture/managed-router-protocol-design.md",
             (
-                "| M121 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`",
+                "| M122 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`",
                 "and 7 write a *vrf*, the other 1 refusing it per value",
             ),
         ),

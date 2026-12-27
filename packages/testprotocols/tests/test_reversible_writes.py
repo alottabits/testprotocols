@@ -1810,7 +1810,7 @@ def test_wording_states_the_present_rule() -> None:
 # and those members. OperatorLogin and AccessLists are unreleased: their new members are new to
 # their unreleased rows.
 _WIDENED = {
-    "access_lists:AccessLists": ("get_bound_list", "set_bound_list"),
+    "access_lists:AccessLists": ("get_rule_table", "get_bound_list", "set_bound_list"),
     "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
     "routed_interfaces:RoutedInterfaces": (
         "remove_interface",

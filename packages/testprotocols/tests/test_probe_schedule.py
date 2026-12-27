@@ -76,6 +76,9 @@ def test_p1_the_schedule_is_a_frozen_value() -> None:
     assert hash(schedule) == hash(dataclasses.replace(schedule))
     with pytest.raises(dataclasses.FrozenInstanceError):
         schedule.daily = False  # type: ignore[misc]  # frozen is what is under test
+    date = ProbeStartDate(month=2, day=29)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        date.day = 28  # type: ignore[misc]  # frozen is what is under test
     found = ProbeConfig("a", "192.0.2.1", schedule=schedule)
     assert dataclasses.replace(found, enabled=False).schedule == schedule
     assert ProbeConfig("a", "192.0.2.1").schedule == ProbeSchedule()

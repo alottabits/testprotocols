@@ -36,15 +36,7 @@ from testprotocols.models.firewall import DefaultAction, Zone, ZonePolicy
 
 @runtime_checkable
 class FirewallZones(Protocol):
-    """Abstract contract for zone-based firewall administration.
-
-    A family that holds the rules of all interfaces in one table may need a rule that lets replies
-    pass. The rule belongs to this capability, stands ahead of every access-list rule that can
-    block replies, and is reported by no read. The write that needs it first, of a zone pair or of
-    an access list, writes it where no held rule in such a place lets replies pass (a stated
-    exception to "Reads back", ``docs/archetypes/README.md``).
-    ``AccessLists`` never moves or removes it. The driver's docstring states the rule.
-    """
+    """Abstract contract for zone-based firewall administration."""
 
     # --- Zone lifecycle ---
 
@@ -243,11 +235,12 @@ class FirewallZones(Protocol):
         a selection of protocols. A family that cannot accept every protocol refuses ``ACCEPT`` per
         value (``NotSupportedError``), naming the protocols it can accept, before anything is sent.
         It promises the traffic from *src_zone* to *dst_zone* only. Replies are promised only where
-        the pair from *dst_zone* to *src_zone* accepts too.
+        the pair from *dst_zone* to *src_zone* accepts too. The driver adds no rule for them.
 
         On a family that holds the rules of all interfaces in one table, the pair is written at the
         place "One rule table" (``docs/archetypes/README.md``) gives, or refused per value where no
-        order gives it.
+        order gives it. A pair that blocks goes behind an access-list allow rule for replies
+        (``SwitchAclRule.replies_only``).
 
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses
@@ -279,8 +272,10 @@ class FirewallZones(Protocol):
         """Return every configured zone-pair forwarding policy but those named below.
 
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a policy of a zone pair without the driver's mark is
-        reported by no function, for now; the driver's docstring says so and names the mark.
+        reports") counts for this member, a policy of a zone pair without the driver's mark is left
+        out, for now; the driver's docstring says so and names the mark.
+        ``AccessLists.get_rule_table`` returns that rule among those that decide the traffic of an
+        interface it names.
 
         ``ACCEPT`` is reported only for a pair that accepts every protocol. A pair that accepts some
         and drops the rest is neither ``ACCEPT`` nor ``DROP``: the read raises the

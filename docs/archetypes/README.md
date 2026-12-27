@@ -310,7 +310,8 @@ write reach", "Ambiguous object" and "Undo"); and "Refusal grounds" (the driver-
 write reach", "Matched by key", "Ambiguous object", "Undo" and "No side effects", takes over the
 error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and "Which error"
 below); and "One rule table" (the filter-and-NAT-rules proposal,
-`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)"). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
+`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)" and "Design
+delta (2026-12-27)"). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
 first write). They rest on one principle: a write does what was asked on the named object, and is
@@ -592,13 +593,6 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   address family of an OSPFv3 process. *Why:* the ground of the first: the
   driver's own command would destroy, create or renumber what the caller did
   not name.
-
-  Fourth, a filter rule that several bindings share
-  (`SwitchAclRule.beyond_binding`), on a family that holds the rules of all
-  interfaces in one table: `AccessLists.set_acl` for one binding keeps it as
-  held, and a request that changes, moves, leaves out or adds one is refused.
-  *Why:* the caller named one binding, and the read shows the rule, so the
-  caller can send it back.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -632,19 +626,21 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   field for (an application, a DSCP value), or that only applies in a time
   range, is reported, and its *unreported_matches* names the condition in the
   device's own words, with its value (`dscp=46`, not `dscp`), the words sorted;
-  the empty tuple means that the reported fields are the whole match. A
-  protocol that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with
-  the protocol among the words. When a later release gives a condition a field
-  of its own, its word also stays in the tuple for the deprecation period, 6
+  the empty tuple means that the reported fields are the whole match. A protocol
+  that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with the
+  protocol among the words. When a later release gives a condition a field of
+  its own, its word also stays in the tuple for the deprecation period, 6
   months. During that period a writer may give the field, the word, or both;
-  where they disagree, the call is a `ValueError`. On a write, a rule equal to
-  a held one keeps that rule and its conditions. A rule that names a condition
-  no held rule carries is refused per value, since the record cannot say what
-  the condition is. A rule given without the held rule's conditions is another
-  rule: it is written as asked, without them. *Why:* without the field, a rule
-  that blocks one application reads as a rule that blocks everything between
-  two networks. A setting that is not a match condition and has no field is
-  named in the driver's docstring only.
+  where they disagree, the call is a `ValueError`. On a write, a rule equal to a
+  held one keeps that rule and its conditions. A rule that names a condition no
+  held rule carries is refused per value, since the record cannot say what the
+  condition is. A rule given without the held rule's conditions is another rule:
+  it is written as asked, without them. *Why:* without the field, a rule that
+  blocks one application reads as a rule that blocks everything between two
+  networks. An access-list rule also names there an action that lets traffic
+  pass in a way `RuleAction` has no member for (`AccessLists.get_acl`). A
+  setting that is not a match condition and has no field is named in the
+  driver's docstring only.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An
@@ -669,7 +665,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   a read leaves out on some families) names, and for no other: the docstring of
   the read says what may be missing. The contract itself states these exceptions:
   `SwitchQos.get_port_rules`, which has no write, also returns the rules
-  `get_rules` returns, marked *managed*; and `GatewayRedundancy` covers the IPv4
+  `get_rules` returns, marked *managed*; `AccessLists.get_rule_table`, which has
+  no write either, returns every rule that decides a binding's traffic, each with
+  the function or list it belongs to; and `GatewayRedundancy` covers the IPv4
   groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
@@ -711,15 +709,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   not report: an existing value is carried, and a new object takes the
   device's own default there (or the value its docstring states, where the
   family's form requires one or its default message format is not a syslog
-  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach"). One
-  exception is named: a family that holds the rules of all interfaces in one
-  table may let replies pass by a rule. The write that needs that rule first,
-  of a zone pair (`FirewallZones`) or of an access list
-  (`AccessLists.set_acl`), writes it ahead of every rule that can block
-  replies, where no held rule in such a
-  place lets them pass, and no read reports it. No member removes it (a stated
-  departure from "Undo"): it lets through only the traffic of a connection that
-  was let in already.
+  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach").
   An address or a prefix has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
@@ -780,7 +770,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   order, the position counts as determined and the write is sent: where
   traffic passes only if each list lets it through, a block of either list
   goes ahead of an allow of the other, whatever the order of the calls, and
-  an order that cannot give this is refused per value. Two rules of different
+  an order that cannot give this is refused per value, save between the access
+  lists of two bindings and for an allow rule that matches replies only
+  ("One rule table"). Two rules of different
   lists that both block with different actions (`RuleAction.DENY` and
   `RuleAction.REJECT`, or a `WebAction.BLOCK` URL pattern beside a rule that
   rejects) have no fixed order: the write is sent, the traffic both
@@ -805,40 +797,53 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   sent as given.
 - **One rule table.** Some families hold the rules of all interfaces in one
   table, in which the first match decides. `AccessLists` and `FirewallZones`
-  both write into it. The docstring of `AccessLists.set_acl` says which rules
-  are a binding's own and which belong to `FirewallZones`. This rule gives each
-  its place.
+  both write into it, and this rule gives each rule its place.
+  `AccessLists.get_rule_table` reads every rule that decides a binding's
+  traffic, in the device's order. Where the table judges every packet, a rule
+  that blocks also blocks replies: the caller writes the rule that lets them
+  pass (`SwitchAclRule.replies_only`), and the driver adds none.
 
-  *An access list.* Only the binding's own rules and the closing element are
-  placed. A rule with `SwitchAclRule.beyond_binding` stays where it is, and a
-  request that holds these alone, as held, is always sent. The own rules and
-  the closing element stand ahead of each rule between two interfaces that lets
-  the binding's traffic through, and of a zone's default. Those that can block
-  replies stand behind the rule that lets replies pass. The own allow rules stand behind each rule
-  between two interfaces that blocks that traffic ("Matched by key"); a zone's
-  default does not count as a rule that blocks. In a list that differs from the
-  read every own rule, one already held included, is placed this way.
+  *An access list.* `AccessLists.set_acl` replaces the list it reads, the rules
+  it shares with other bindings included, and keeps the request's order. A
+  shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place
+  where the request's order allows it, and is moved only where that order needs
+  it, never only to put a block ahead of an allow. The one exception is an allow
+  rule with `SwitchAclRule.replies_only`: held or new, shared or not, it stands
+  ahead of each rule between two interfaces that blocks. It lets in nothing new,
+  and without this "let replies pass, then block one direction" could not be
+  written. The binding's own rules, the new shared rules and the closing element
+  stand ahead of each rule between two interfaces that lets the binding's
+  traffic through, and of a zone's default. The other allow rules among these
+  stand behind each rule between two interfaces that blocks that traffic
+  ("Matched by key"); a zone's default does not count as a rule that blocks. A
+  list equal to the read sends nothing.
 
   Where a rule that the closing element has to stand ahead of itself stands
-  ahead of a `beyond_binding` rule, the closing element stands ahead of both,
-  provided that every rule of the request from the `beyond_binding` rule on has
+  ahead of a held shared rule, the closing element stands ahead of both,
+  provided that every rule of the request from the shared rule on has
   `RuleAction.DENY`: the same traffic is dropped. Any other order that cannot
-  give this placement is refused per value, naming the rules in the way, and
-  nothing is sent.
+  give this placement is refused per value, naming the rules between two
+  interfaces in the way, and nothing is sent.
 
-  *Two bindings.* Where the table holds the lists of two bindings that the same
-  traffic can match (ingress of one interface, egress of another), traffic
-  passes only if both lists let it through. Where the family's table has no
-  form that gives this, the write is refused per value, naming the other
-  binding, and nothing is sent. The way out is to remove the other binding's
-  own filter first. This holds for a list equal to the read too.
+  *Two bindings.* The same traffic can match the lists of two bindings (ingress
+  of one interface, egress of another). They are not judged one after the other.
+  A block of either list goes ahead of an allow of the other where an order
+  gives it without moving a held shared rule. An allow rule with
+  `SwitchAclRule.replies_only` goes ahead of a block of the other list,
+  whichever list is written, since it lets in nothing new. Where no order gives
+  this, the written rules stand behind those of the other binding, and the
+  device decides: the first match. Traffic that one list blocks may then pass by
+  an allow rule of the other. Neither case is refused;
+  `AccessLists.get_rule_table` shows which rule comes first.
 
-  *A zone pair.* A pair that blocks is written ahead of every access-list rule
-  and of every pair that accepts. A pair that accepts is written behind every
-  access-list rule, the closing elements included, and behind every pair that
-  blocks. Both stand ahead of the zones' defaults ("Matched by key"). An order
-  that cannot give this is refused per value, naming the rules in the way; for
-  a zone's default in the way, the way out is `set_zone_defaults`.
+  *A zone pair.* A pair that blocks is written behind each access-list allow
+  rule with `SwitchAclRule.replies_only`, and ahead of every other access-list
+  rule that allows and of every pair that accepts. A pair that accepts is
+  written behind every access-list rule, the closing elements included, and
+  behind every pair that blocks. Both stand ahead of the zones' defaults
+  ("Matched by key"). An order that cannot give this is refused per value,
+  naming the rules in the way; for a zone's default in the way, the way out is
+  `set_zone_defaults`.
 
   *A zone's default.* A zone's default is written behind every access-list
   rule, the closing elements included, and behind every zone pair, whatever its
@@ -970,8 +975,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not. It binds what the driver sends: what the
      device itself does to another object when this one changes is that family's behaviour, and
-     is not refused. One exception, the rule that lets replies pass, is named under "Reads
-     back".
+     is not refused.
   2. A setting that a write depends on is a thing of its own. It has its own read, its own
      write, and its own way to take it away again: a removal member, or writing the found value
      back where the setting only has values and cannot be absent.
