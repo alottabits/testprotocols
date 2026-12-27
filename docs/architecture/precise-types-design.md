@@ -330,7 +330,9 @@ translated, and not to the uplink's own address
 (`docs/architecture/managed-router-protocol-design.md`, "2026-12-05 — outbound source NAT in
 two pairs, one meaning each", the maintainer's decision of that date). That enum carries
 `UNKNOWN` beside it, for a translation word the driver does not recognise (the same document,
-"2026-12-06 — one writer covers both pairs").
+"2026-12-06 — one writer covers both pairs"). `OspfAddressFamily.NONE` (2026-12-27) is a second
+instance: "the process holds no address family" is a state the device shows, so it is not
+`OspfAddressFamily.UNSTATED`, which keeps the one meaning that the device does not say which.
 
 Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
 

@@ -1069,7 +1069,7 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - An argument and not a field on the record, as the entry had pre-designed: a removal (`None`), the neighbour reads and the router ID reads carry no record.
 - Instance and version, never the device's process number: several families have none. The number or name is a label (`device_id`).
 - No new capability: `Ospf` and `Bgp` own the concern, and the listing says what a selected read leaves aside.
-**Migration impact:** no released call breaks; every argument on a released member is keyword-only with a default. `get_ospf_config` without `version` is deprecated (`DEPRECATIONS.md`). Driver authors add the two listings and the arguments; a driver that does not reach another instance refuses a non-`None` `vrf` per value (CHANGELOG, *Breaking for driver authors*).
+**Migration impact:** no released signature breaks; every argument on a released member is keyword-only with a default. The results of some released calls change at once: an OSPFv3 write no longer replaces a held OSPFv2 process, two held processes of one key raise, and a write that could only be sent over the section of another instance is refused. The CHANGELOG lists them in the *behaviour* entry "one process per call", with the ways out under *Consumer action*. `get_ospf_config` without `version` is deprecated (`DEPRECATIONS.md`). Driver authors add the two listings and the arguments; a driver that does not reach another instance refuses a non-`None` `vrf` per value (CHANGELOG, *Breaking for driver authors*).
 
 ---
 

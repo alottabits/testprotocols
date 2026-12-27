@@ -72,6 +72,7 @@ def test_p1_records() -> None:
         "IPV6_UNICAST",
         "IPV4_MULTICAST",
         "IPV6_MULTICAST",
+        "NONE",
         "UNSTATED",
     ]
     for member in OspfAddressFamily:
@@ -230,7 +231,12 @@ def test_p1_record_docstrings() -> None:
     assert "a label for messages and reports. ``None`` means that the family gives its" in process
     family = _doc(OspfAddressFamily)
     assert "the four for which RFC 5838 assigns OSPFv3 instance IDs" in family
-    assert "``UNSTATED``: the device does not say which one" in family
+    assert "``NONE``: the process holds no address family" in family
+    # one meaning: a process that holds none is told apart from one the device does not name
+    assert family.endswith(
+        "``UNSTATED``: the device does not say which one, for example because it tells the family"
+        " by an instance ID that RFC 5838 leaves unassigned."
+    )
     config = _doc(OspfConfig)
     assert (
         "``Ospf.get_ospf_config`` reads ``None`` where the device holds no process of the"
@@ -274,6 +280,10 @@ def test_p1_write_docstring() -> None:
         " error, naming both, and nothing is sent.",
         "A write or a removal that the family could only send by removing one is refused per"
         " value (``NotSupportedError``), naming it, and nothing is sent.",
+        "An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) is neither"
+        " filled nor removed: where the instance holds such a process and none for IPv6 unicast, a"
+        " configuration for ``V3`` is refused per value (``NotSupportedError``), naming it, and"
+        " nothing is sent.",
         "a write for ``V3`` that changes it changes it for the others too, and the driver's"
         " docstring names those settings.",
         "A held process is found by its instance and version, not by its number.",
@@ -485,13 +495,31 @@ def test_p3_no_neighbour_is_left_out_for_its_version() -> None:
         "a write whose list would have to hold a neighbour of a section is refused per value,"
         " naming the instances.",
         "On a family with a process of its own for each instance, none of this applies: each is"
-        " written and removed alone.",
+        " written and removed alone. ``set_bgp_config(None)`` for the main table and a new"
+        " ``as_number`` are sent also while another instance holds a process. Where the family's"
+        " documentation says that the command reaches further, the driver's docstring states it.",
         # the member's general sentence on removals admits the exception
         "or, for the main table, while a section is held (*One process for all instances*, below)",
     ],
 )
 def test_p4_docstring(sentence: str) -> None:
     assert sentence in _doc(Bgp.set_bgp_config)
+
+
+def test_p4_a_process_per_instance_is_never_refused_for_the_others() -> None:
+    doc = _doc(Bgp.set_bgp_config)
+    paragraph = doc.partition("On a family with a process of its own for each instance,")[2]
+    paragraph = paragraph.partition("A write rejected at any step")[0]
+    assert paragraph
+    # the one refusal left is of a number the device cannot hold, never of a removal's reach
+    assert (
+        "A number that a device taking one AS number for all of them cannot hold beside theirs"
+        " would not read back, and is refused per value."
+    ) in paragraph
+    assert paragraph.count("refused") == 1
+    for text in (doc, _flat("CHANGELOG.md").partition("## [0.13.0]")[0]):
+        assert "pages do not establish that removing the main table's process" not in text
+        assert "pages do not establish that the others stay" not in text
 
 
 def test_p4_the_driver_rules_name_the_exceptions() -> None:
@@ -513,8 +541,11 @@ def test_p4_the_driver_rules_name_the_exceptions() -> None:
         "`Ospf.set_ospf_config`",
         "a write or a removal that the family could only send by removing the part for another"
         " address family",
+        "a configuration for `V3` where the instance holds an OSPFv3 process with no address"
+        " family and none for IPv6 unicast",
     ):
         assert case in rule, case
+    assert "a process of its own for each instance" not in rule
 
 
 # --- P5: the device-wide router ID has one writer ---
@@ -551,6 +582,11 @@ def test_p5_signatures() -> None:
         ),
         (Bgp.set_device_router_id, "The write needs no BGP or OSPF process."),
         (Bgp.set_device_router_id, "the driver resets nothing"),
+        (Bgp.set_device_router_id, "Where none is configured, ``None`` sends nothing."),
+        (
+            Bgp.set_device_router_id,
+            "An address that is not an IPv4 dotted quad is malformed (``ValueError``).",
+        ),
         (
             Bgp.set_device_router_id,
             "A write rejected at any step raises naming the step; the driver puts nothing back.",
@@ -645,6 +681,11 @@ def test_gaps_entries() -> None:
     splits = _flat("packages/testprotocols/SPLITS.md")
     assert "## 2026-12-26 — the instance selection on `Ospf` and `Bgp`" in splits
     assert "## 2026-12-26 — the write of the device-wide router ID moved" in splits
+    selection = splits.partition("— the instance selection on `Ospf` and `Bgp`")[2]
+    selection = selection.partition("## 2026-12-26")[0]
+    assert "no released call breaks" not in selection
+    assert "no released signature breaks" in selection
+    assert "*Consumer action*" in selection
 
 
 # --- Fix round 1 of the review: one reading per state, and the sentences no test held ---
@@ -688,6 +729,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         " it over the section of an instance",
         "an OSPFv3 write is refused where it could only be sent by removing the part for another"
         " address family",
+        "an OSPFv3 configuration is refused where the instance holds an OSPFv3 process with no"
+        " address family and none for IPv6 unicast",
     ):
         assert case in unreleased, case
 
@@ -710,9 +753,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         (
             Ospf.list_ospf_processes,
             "On a family whose OSPFv3 process holds a block for each address family, a process with"
-            " no block yet is one entry, with ``UNSTATED``.",
+            " no block is one entry, with ``NONE``.",
         ),
-        (OspfAddressFamily, "or because the process has no address family configured yet"),
         # accepted text no test held
         (
             Bgp,

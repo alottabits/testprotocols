@@ -1757,7 +1757,8 @@ lead to.
   accepted refusals contradict. It gains one, for a routing process that serves several instances or address
   families. It names both members and every case: the removal of a shared BGP process or a new AS number by
   rebuilding it, a whole neighbour list, a section without a process, a section's AS number, and an OSPFv3 part for
-  another address family. The rule no longer states how many exceptions there are.
+  another address family. The rule no longer states how many exceptions there are. The same document's "A change of
+  kind" loses its example of an OSPFv2 and an OSPFv3 process, as "Decisions reopened" has it.
 - P1, `get_ospf_config` without `version`: "Where the only process held is one the driver or this contract cannot
   read" could mean held by the device. It now says "held for that instance", as "Settled with the maintainer",
   point 2, has it: with processes only in other instances the read returns `None`.
@@ -1769,13 +1770,6 @@ lead to.
 - P2, P4, `Bgp.set_bgp_config`: on a family that can hold several shared processes, a configuration for an instance
   that none of two held processes has a section for raises the no-acknowledgement error naming both. The accepted
   text has no case for it.
-- P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance: the accepted text removes each
-  alone. One family's documentation says that its command for removing the main table's process removes every BGP
-  configuration, and does not say whether the management interface the driver uses does the same. The removal of the
-  main table's process, and a new AS number that needs it, are refused there while another instance holds a process,
-  until a device check settles it.
-- P1, `list_ospf_processes`: an OSPFv3 process with no address family configured yet is listed with `UNSTATED`. The
-  accepted text has no case for it; whether a device keeps such a process is a device check.
 - P2, `Bgp.get_configured_bgp_router_id`: that a section reads `None` where it inherits the process's ID stood in
   the prose of P5 only, and is now in the docstring.
 - Release and migration, "results that change": three more results of released calls follow from the items and are
@@ -1785,3 +1779,29 @@ lead to.
   them, with the way out.
 - P1, "Affected": `devices/switch.py` does change, by one docstring sentence of `L3Switch`. "Scope is the default
   VRF" was no longer true of `Ospf`.
+
+## Design delta (2026-12-27)
+
+Changes that follow from the first review of the `feat:` PR (PR #143). They are part of that pull request and are put
+to the maintainer with it; none of them is an accepted decision yet.
+
+- P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance (code review C1, proposal review C1):
+  removing the main table's process, and a new AS number, are sent also while another instance holds a process, as the
+  accepted text has it ("each is written and removed alone"). One family's documentation says of the command-line form
+  that it removes every BGP configuration, and does not say what the management interface the driver uses does. That
+  is a documented form with an open effect, which "Refusal grounds" sends: the driver uses the form that names the
+  main table's process alone, states what the page says, and lists the device check. An earlier state of the pull
+  request refused both. The docstring adds one refusal, of a number and not of a reach: where a device takes one AS
+  number for all its processes, another number than the others' would not read back.
+- P1, `OspfAddressFamily` (proposal review C2): the enum gains `NONE`, "the process holds no address family". The
+  accepted text has no case for an OSPFv3 process held without one, and an earlier state of the pull request listed it
+  as `UNSTATED`. `UNSTATED` keeps its one meaning, that the device does not say which. Whether a device keeps such a
+  process is a device check.
+- P1, `Ospf.set_ospf_config` (code review N2): where the instance holds an OSPFv3 process with no address family and
+  none for IPv6 unicast, a configuration for `V3` is refused per value, naming it. The write neither fills that
+  process nor creates one beside it: no member names, reads or removes it. This is what the reference drivers of the
+  4 families that can hold one do (1 of them refuses OSPFv3 whole). "Shared-object scope" and the changelog name the
+  case.
+- P1 to P5, "How each reference driver takes the arguments": the driver of one router family counted as refusing a
+  `vrf` takes it, since a page that lists the instances held was found. So 12 of the 15 `Ospf` drivers and 12 of the 18
+  `Bgp` drivers take a `vrf`, 7 of the 8 router families among them. The design documents carry the new counts.

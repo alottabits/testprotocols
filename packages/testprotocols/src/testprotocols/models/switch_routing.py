@@ -64,15 +64,15 @@ class OspfAddressFamily(StrEnum):
     """The address family an OSPF process carries: the four for which RFC 5838 assigns OSPFv3
     instance IDs.
 
-    ``UNSTATED``: the device does not say which one, for example because it tells the family by an
-    instance ID that RFC 5838 leaves unassigned, or because the process has no address family
-    configured yet.
+    ``NONE``: the process holds no address family. ``UNSTATED``: the device does not say which one,
+    for example because it tells the family by an instance ID that RFC 5838 leaves unassigned.
     """
 
     IPV4_UNICAST = "ipv4_unicast"
     IPV6_UNICAST = "ipv6_unicast"
     IPV4_MULTICAST = "ipv4_multicast"
     IPV6_MULTICAST = "ipv6_multicast"
+    NONE = "none"  # the process holds no address family
     UNSTATED = "unstated"  # the device does not say which one
 
 

@@ -54,8 +54,8 @@ class Ospf(Protocol):
         an entry, with the same ``device_id``. An OSPFv3 entry whose ``address_family`` is not
         ``IPV6_UNICAST`` is held, and no other member reaches it. On a family whose OSPFv3 has no
         address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. On a family whose OSPFv3
-        process holds a block for each address family, a process with no block yet is one entry,
-        with ``UNSTATED``. The listing does not raise because a process holds something
+        process holds a block for each address family, a process with no block is one entry, with
+        ``NONE``. The listing does not raise because a process holds something
         ``OspfConfig`` cannot state. An empty list means the device holds no OSPF process.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
@@ -111,10 +111,13 @@ class Ospf(Protocol):
         An OSPFv3 instance or block for another address family than IPv6 unicast, or for an unstated
         one, is not written, created or removed. A write or a removal that the family could only
         send by removing one is refused per value (``NotSupportedError``), naming it, and nothing is
-        sent. Where one OSPFv3 process serves several address families, a setting it holds once for
-        all of them (the router ID or the switch, where the family holds it there) is shared: a
-        write for ``V3`` that changes it changes it for the others too, and the driver's docstring
-        names those settings.
+        sent. An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) is neither
+        filled nor removed: where the instance holds such a process and none for IPv6 unicast, a
+        configuration for ``V3`` is refused per value (``NotSupportedError``), naming it, and
+        nothing is sent. Where one OSPFv3 process serves several address families, a setting it
+        holds once for all of them (the router ID or the switch, where the family holds it there) is
+        shared: a write for ``V3`` that changes it changes it for the others too, and the driver's
+        docstring names those settings.
 
         A new process gets the family's usual process number where that is free, and otherwise the
         lowest free one; the driver's docstring states it. A held process is found by its instance
