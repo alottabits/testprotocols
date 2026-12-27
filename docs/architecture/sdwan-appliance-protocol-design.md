@@ -851,3 +851,17 @@ longer makes the read raise; 3 of the 5 appliance families can fill more than on
 `DscpMatch`, and a rule whose every condition is a word has no match. `ShapingRule.limit_scope` says
 whether all matched traffic shares the limit or each client has it for itself. On the inbound NAT
 records a read gives `"any"` only where the device's own entry names no uplink.
+
+**2026-12-27 — syslog: the four-part key, the TLS object, the switch.** The syslog-transport
+proposal (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
+these members; the record above and its deltas stand as first written, save the key of
+`SyslogServer` in the delta of 2026-12-09, which is replaced: *host*, *port*, *transport* and
+*vrf* together identify a destination. `SyslogServer` also carries `tls_profile`, the device's
+name of the object that verifies the server. Counts are of the 5 appliance families. P1: 1
+writes all four transports, 1 writes UDP, TCP and TLS, 1 writes UDP and TCP, 1 writes UDP until
+the words of the others are confirmed for the server, and 1 writes TLS only until the transport
+it uses with TLS off is established. The 1 that holds its destinations per segment reports those
+of the segment its driver manages, as the docstring of `get_syslog_servers` says, and leaves the
+others as held. P2: 1 writes *tls_profile*; on 2 an entry that names a certificate makes the
+read raise until its role is established. P3: 1 implements the switch pair, for the segment
+(`GAPS.md`, 2026-12-27).

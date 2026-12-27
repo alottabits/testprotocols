@@ -1041,3 +1041,17 @@ list is held empty, on the 3 families of P2 (the outcome is recorded here); whet
 that either method admits, on 2 families of P1, which raise for it until then; the order in
 which 1 family evaluates two policies that name one port, and 1 evaluates port rules beside its
 general ones (P4).
+
+**2026-12-27 — syslog: the four-part key, the TLS object, the switch.** The syslog-transport
+proposal (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
+these members; the record above and its deltas stand as first written, save the key of
+`SyslogServer` in the delta of 2026-12-09, which is replaced: *host*, *port*, *transport* and
+*vrf* together identify a destination, and a column that identifies one by less refuses the
+second per value. "Reuse-as-is" of `SyslogConfig` stands: the archetype composes the capability
+with its new fields and members. Counts are of the 11 switch families of the reference corpus
+that implement the capability, on both switch archetypes. P1: 8 write another transport than
+UDP, 2 write UDP only, and 1 writes no destination until its transport is established; 7 write a
+*vrf* (the proposal counts 5, its Design delta of this date 2 more), and the others refuse one
+per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delta). P3: 4
+implement the switch pair (2 and 2 more); on the others both members raise until a complete
+reference is read (`GAPS.md`, 2026-12-27).

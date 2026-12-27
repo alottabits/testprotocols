@@ -432,6 +432,12 @@ per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKin
 `AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
 server name.
 
+*Added 2026-12-27* (proposal `docs/proposals/2026-12-25-syslog-transport.md`, P1).
+`SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`) has no cannot-tell member: the transport is part
+of the key of `SyslogServer`, and the enum serves the read and the write (rule 2). A word the
+driver does not recognise, and an entry whose transport no document states, make the read raise,
+naming the entry.
+
 ## Deprecation shapes
 
 Each retype names one of these shapes. A deprecation is stated, not implemented:

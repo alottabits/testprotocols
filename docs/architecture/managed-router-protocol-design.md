@@ -5503,6 +5503,7 @@ after the table).
 | M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
 | M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
+| M121 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`, syslog's own switch above all destinations | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-27) | yes (driver authors) | accepted with conditions (C1), 2026-12-25; proposal 2026-12-25 (syslog transport) P3 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6791,6 +6792,22 @@ stay open, each with the behaviour it states until it is made.
   P9: `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between
   two zones covers every protocol, or is refused. P12: a probe of a host name
   that does not resolve raises.
+
+- **2026-12-27 — delta: syslog over TCP, TLS and BEEP, in a routing instance,
+  and its switch.** The syslog-transport proposal
+  (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR)
+  adds row M121 and three fields to `SyslogServer`, the record of
+  `SyslogConfig`, which the core composes; the records above stand as written,
+  save the lines of §8 that say a TCP or TLS transport is not carried. Counts
+  are of the eight router families, from the proposal. P1: a destination is
+  identified by *host*, *port*, *transport* and *vrf* together; all eight write
+  UDP and TLS, 6 write TCP, 2 write BEEP, and 6 write a *vrf*, the other 2
+  refusing it per value. P2: `tls_profile` names the object that verifies the
+  server, on 6; the other 2 take no name. On 2 families a TLS entry that prints
+  no port makes the read raise until a page or a device shows the default. P3:
+  `set_syslog_enabled` is one step on each of the 3 families that hold the
+  switch, and stops their other logging too, which their drivers state; on the
+  other 5 both members raise.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

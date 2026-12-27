@@ -189,7 +189,8 @@ family's published operation and cites its source; an unsupported cell raises
 `NotSupportedError` with the source of the absence. For the device-wide switch
 reads that state three cases (`OperatorLogin.get_aaa_model_enabled`,
 `FirewallZones.get_zone_firewall_enabled`,
-`InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference,
+`InterfaceDhcp.get_dhcp_service_enabled`,
+`SyslogConfig.get_syslog_enabled`), only a complete command reference,
 command tree, or complete reference of the feature's whole configuration
 tree, of the family's own operating system, that shows no such switch
 establishes its absence: the read returns `None` citing it, the write
@@ -678,7 +679,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   same device list is not part of this list and is left as held. So is an entry the
   member's docstring leaves out by design, because it is not the caller's
   configuration (an NTP server learnt from DHCP), because the record cannot name
-  where it applies (a server of another routing instance), or because reporting it
+  where it applies (an NTP server of another routing instance; a syslog
+  destination of a part of the network that no document establishes as a routing
+  instance), or because reporting it
   would be false (a syslog destination no role selects a message for, since an
   empty role list means every message); the driver's docstring says so. A reported
   entry that holds an unreported part goes whole when the list leaves it out.

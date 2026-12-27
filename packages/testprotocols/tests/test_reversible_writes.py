@@ -1153,7 +1153,8 @@ def test_p8_docstrings() -> None:
     assert (
         "For the device-wide switch reads that state three cases"
         " (`OperatorLogin.get_aaa_model_enabled`, `FirewallZones.get_zone_firewall_enabled`,"
-        " `InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference, command"
+        " `InterfaceDhcp.get_dhcp_service_enabled`, `SyslogConfig.get_syslog_enabled`), only a"
+        " complete command reference, command"
         " tree, or complete reference of the feature's whole configuration tree, of the family's"
         " own operating system, that shows no such switch establishes its absence" in readme
     )

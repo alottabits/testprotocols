@@ -70,6 +70,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("port_link", "PortLink", "set_port_enabled"),
     ("snmp_agent", "SnmpAgent", "set_communities"),
     ("ntp_config", "NtpConfig", "set_ntp_enabled"),
+    ("syslog_config", "SyslogConfig", "set_syslog_enabled"),
     ("device_lifecycle", "DeviceLifecycle", "activate_image"),
     ("device_lifecycle", "DeviceLifecycle", "rollback_image"),
     ("device_lifecycle", "DeviceLifecycle", "remove_image"),

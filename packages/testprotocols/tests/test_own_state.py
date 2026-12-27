@@ -1458,8 +1458,15 @@ def test_p13_sentences() -> None:
 def test_p15_fields() -> None:
     from testprotocols.models import AaaServerConfig, NtpServer, SnmpCommunity, SyslogServer
 
+    # Syslog transport, P1 and P2: three fields follow *enabled* on ``SyslogServer``.
+    assert [name for name, _, _ in _fields(SyslogServer)][3:] == [
+        "enabled",
+        "transport",
+        "vrf",
+        "tls_profile",
+    ]
     for cls in (SyslogServer, NtpServer, AaaServerConfig, SnmpCommunity):
-        name, annotation, default = _fields(cls)[-1]
+        name, annotation, default = _fields(cls)[3 if cls is SyslogServer else -1]
         assert (name, annotation, default) == ("enabled", "bool", True), cls
         assert cls.__dataclass_fields__["enabled"].kw_only, cls
     assert [name for name, _, _ in _fields(AaaServerConfig)] == [
@@ -1559,8 +1566,7 @@ def test_p15_sentences() -> None:
     )
     get = _doc(SyslogConfig.get_syslog_servers)
     assert (
-        "Every destination the device holds is reported, one switched off with ``enabled=False``."
-        " An empty *roles* list means every message of the roles the family can map, never none:"
+        "An empty *roles* list means every message of the roles the family can map, never none:"
         " a destination the device holds that no rule of the family selects any message for, or"
         " only messages no ``SyslogRole`` names, cannot be stated by the record and is not"
         " reported." in get

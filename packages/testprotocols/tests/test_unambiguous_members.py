@@ -3044,12 +3044,10 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.models",
             "SyslogServer",
             None,
-            "A destination is identified by *host* and *port* (the host an address by value or a"
-            ' name without regard to case; ``docs/archetypes/README.md``, "Matched by key"): one'
-            " host on two ports is two destinations, and a family that holds one destination per"
-            " host refuses the second per value. The same host and port twice in a request is"
-            " refused per value, whatever *roles* say; other *roles* on a held host and port edit"
-            " that entry.",
+            "A destination is identified by *host*, *port*, *transport* and *vrf* together (the"
+            " host an address by value or a name without regard to case;"
+            ' ``docs/archetypes/README.md``, "Matched by key"): one host on two ports, over two'
+            " transports or in two routing instances is two destinations.",
         ),
     ],
 )
