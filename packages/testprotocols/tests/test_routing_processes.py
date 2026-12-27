@@ -280,10 +280,15 @@ def test_p1_write_docstring() -> None:
         " error, naming both, and nothing is sent.",
         "A write or a removal that the family could only send by removing one is refused per"
         " value (``NotSupportedError``), naming it, and nothing is sent.",
-        "An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) is neither"
-        " filled nor removed: where the instance holds such a process and none for IPv6 unicast, a"
-        " configuration for ``V3`` is refused per value (``NotSupportedError``), naming it, and"
+        "An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) answers to no"
+        " key, and a removal leaves it as held.",
+        "Where no process answers to the key of a configuration for ``V3`` and the instance holds"
+        " one such process, the write fills it: it adds the IPv6 unicast address family, and the"
+        " process answers to the key from then on.",
+        "Where two could take it, the write raises the no-acknowledgement error, naming both, and"
         " nothing is sent.",
+        "On a family whose form for IPv6 does not enter such a process, the write creates a process"
+        " as usual, and the driver's docstring says so.",
         "a write for ``V3`` that changes it changes it for the others too, and the driver's"
         " docstring names those settings.",
         "A held process is found by its instance and version, not by its number.",
@@ -541,11 +546,10 @@ def test_p4_the_driver_rules_name_the_exceptions() -> None:
         "`Ospf.set_ospf_config`",
         "a write or a removal that the family could only send by removing the part for another"
         " address family",
-        "a configuration for `V3` where the instance holds an OSPFv3 process with no address"
-        " family and none for IPv6 unicast",
     ):
         assert case in rule, case
     assert "a process of its own for each instance" not in rule
+    assert "with no address family" not in rule  # such a process is filled, not refused
 
 
 # --- P5: the device-wide router ID has one writer ---
@@ -729,8 +733,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         " it over the section of an instance",
         "an OSPFv3 write is refused where it could only be sent by removing the part for another"
         " address family",
-        "an OSPFv3 configuration is refused where the instance holds an OSPFv3 process with no"
-        " address family and none for IPv6 unicast",
+        "an OSPFv3 process with no address family (`OspfAddressFamily.NONE` in the listing) is"
+        " filled by an OSPFv3 configuration",
     ):
         assert case in unreleased, case
 

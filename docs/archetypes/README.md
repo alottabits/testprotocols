@@ -587,11 +587,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   section's write with another AS number, which would renumber every instance
   and has a write of its own. `Ospf.set_ospf_config` refuses a write or a
   removal that the family could only send by removing the part for another
-  address family of an OSPFv3 process, and a configuration for `V3` where the
-  instance holds an OSPFv3 process with no address family and none for IPv6
-  unicast, since it would fill or duplicate a process no member reaches.
-  *Why:* the ground of the first: the driver's own command would destroy,
-  create, change or renumber what the caller did not name.
+  address family of an OSPFv3 process. *Why:* the ground of the first: the
+  driver's own command would destroy, create or renumber what the caller did
+  not name.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is

@@ -1970,13 +1970,14 @@ their tags and PR history.
   another AS number, a new `as_number` that could only be written by removing a process that
   holds a section, and a main-table write whose whole neighbour list would have to hold a
   neighbour of a section. On a family with a process of its own for each instance, each is
-  written and removed alone, the main table's too. A write or a removal of an OSPFv3 process that
-  could only be sent by removing the part for another address family is refused per value, and so
-  is an OSPFv3 configuration where the instance holds an OSPFv3 process with no address family
-  and none for IPv6 unicast. On a family whose protocols hold no router ID of their own,
-  `testprotocols.models:OspfConfig.router_id` reads `""` and the configured BGP router ID
-  `None`, and a value is refused per value, naming `set_device_router_id`. Migration: as
-  *Consumer action* states. Proposal
+  written and removed alone, the main table's too. A write or a removal of an OSPFv3 process
+  that could only be sent by removing the part for another address family is refused per value.
+  An OSPFv3 process that holds no address family stays on a removal, and an OSPFv3 configuration
+  for an instance that holds one such process and none for IPv6 unicast adds the address family
+  to it; with two such processes it raises the no-acknowledgement error naming both. On a family
+  whose protocols hold no router ID of their own, `testprotocols.models:OspfConfig.router_id`
+  reads `""` and the configured BGP router ID `None`, and a value is refused per value, naming
+  `set_device_router_id`. Migration: as *Consumer action* states. Proposal
   `docs/proposals/2026-12-25-routing-processes.md` P1 to P5; PR #143.
 - **field** `testprotocols.models:ProbeConfig.interval_s` — `int | None` where it was `int`
   (never released): `None` is a probe that runs once each time it is started. Migration: a
@@ -4705,10 +4706,10 @@ their tags and PR history.
   family could only send it over the section of an instance (remove the section first,
   `set_bgp_config(None, vrf=...)`, where the family writes sections; otherwise outside the
   test); an OSPFv3 write is refused where it could only be sent by removing the part for
-  another address family, which the listing shows and no member removes; an OSPFv3 configuration
-  is refused where the instance holds an OSPFv3 process with no address family and none for IPv6
-  unicast (the listing shows it with `OspfAddressFamily.NONE`; remove or complete it outside the
-  test); on a family whose OSPF holds no router ID of its own, read and write the device's:
+  another address family, which the listing shows and no member removes; an OSPFv3 process with
+  no address family (`OspfAddressFamily.NONE` in the listing) is filled by an OSPFv3
+  configuration, and `None` removes it from then on; on a family whose OSPF holds no router ID
+  of its own, read and write the device's:
   ```python
   # 0.13.0
   device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="192.0.2.1", areas=["0.0.0.0"]))

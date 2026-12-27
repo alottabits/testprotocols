@@ -1797,11 +1797,13 @@ to the maintainer with it; none of them is an accepted decision yet.
   accepted text has no case for an OSPFv3 process held without one, and an earlier state of the pull request listed it
   as `UNSTATED`. `UNSTATED` keeps its one meaning, that the device does not say which. Whether a device keeps such a
   process is a device check.
-- P1, `Ospf.set_ospf_config` (code review N2): where the instance holds an OSPFv3 process with no address family and
-  none for IPv6 unicast, a configuration for `V3` is refused per value, naming it. The write neither fills that
-  process nor creates one beside it: no member names, reads or removes it. This is what the reference drivers of the
-  4 families that can hold one do (1 of them refuses OSPFv3 whole). "Shared-object scope" and the changelog name the
-  case.
+- P1, `Ospf.set_ospf_config` (code review N2): an OSPFv3 process with no address family answers to no key, and a
+  removal leaves it. A configuration for `V3`, where no process answers to the key and the instance holds one such
+  process, fills it: it adds the IPv6 unicast address family. That takes nothing from anyone, and what a device does
+  with such a process is an open effect, which "Refusal grounds" sends with a device check. Two that could take it
+  raise the no-acknowledgement error naming both ("Ambiguous object"). Of the 4 families whose driver can list one,
+  2 fill it; on 1 the driver's form for IPv6 does not enter it, so the write creates a process beside it and the
+  device's answer is the outcome; 1 refuses `V3` whole. The changelog names the case.
 - P1 to P5, "How each reference driver takes the arguments": the driver of one router family counted as refusing a
   `vrf` takes it, since a page that lists the instances held was found. So 12 of the 15 `Ospf` drivers and 12 of the 18
   `Bgp` drivers take a `vrf`, 7 of the 8 router families among them. The design documents carry the new counts.

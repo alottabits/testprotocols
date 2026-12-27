@@ -111,13 +111,18 @@ class Ospf(Protocol):
         An OSPFv3 instance or block for another address family than IPv6 unicast, or for an unstated
         one, is not written, created or removed. A write or a removal that the family could only
         send by removing one is refused per value (``NotSupportedError``), naming it, and nothing is
-        sent. An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) is neither
-        filled nor removed: where the instance holds such a process and none for IPv6 unicast, a
-        configuration for ``V3`` is refused per value (``NotSupportedError``), naming it, and
-        nothing is sent. Where one OSPFv3 process serves several address families, a setting it
-        holds once for all of them (the router ID or the switch, where the family holds it there) is
-        shared: a write for ``V3`` that changes it changes it for the others too, and the driver's
-        docstring names those settings.
+        sent. Where one OSPFv3 process serves several address families, a setting it holds once for
+        all of them (the router ID or the switch, where the family holds it there) is shared: a
+        write for ``V3`` that changes it changes it for the others too, and the driver's docstring
+        names those settings.
+
+        An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) answers to no
+        key, and a removal leaves it as held. Where no process answers to the key of a configuration
+        for ``V3`` and the instance holds one such process, the write fills it: it adds the IPv6
+        unicast address family, and the process answers to the key from then on. Where two could
+        take it, the write raises the no-acknowledgement error, naming both, and nothing is sent. On
+        a family whose form for IPv6 does not enter such a process, the write creates a process as
+        usual, and the driver's docstring says so.
 
         A new process gets the family's usual process number where that is free, and otherwise the
         lowest free one; the driver's docstring states it. A held process is found by its instance
