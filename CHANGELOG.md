@@ -1966,8 +1966,10 @@ their tags and PR history.
   held, a section is refused while no process is held, and so are a section's write with
   another AS number, a new `as_number` that could only be written by removing a process that
   holds a section, and a main-table write whose whole neighbour list would have to hold a
-  neighbour of a section. A write or a removal of an OSPFv3 process that could only be sent by
-  removing the part for another address family is refused per value. On a family whose
+  neighbour of a section. On a family with a process of its own for each instance, removing the
+  main table's process is refused per value while another instance holds one, where the cited
+  pages do not establish that the others stay. A write or a removal of an OSPFv3 process that
+  could only be sent by removing the part for another address family is refused per value. On a family whose
   protocols hold no router ID of their own, `testprotocols.models:OspfConfig.router_id` reads
   `""` and the configured BGP router ID `None`, and a value is refused per value, naming
   `set_device_router_id`. Migration: as *Consumer action* states. Proposal
