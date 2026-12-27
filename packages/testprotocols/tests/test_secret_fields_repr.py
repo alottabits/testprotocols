@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from testprotocols.models.cpe_gateway import PppoeCredentials
+from testprotocols.models.cpe_gateway import HeldPppoeCredentials, PppoeCredentials
 from testprotocols.models.networking import Secret, SecretForm
 from testprotocols.models.router import SnmpAccess, SnmpCommunity
 from testprotocols.models.tr069 import AcsClientSwitchKind, AcsConfig
@@ -24,7 +24,7 @@ def _field(cls: type, name: str) -> dataclasses.Field[object]:
     return next(f for f in dataclasses.fields(cls) if f.name == name)
 
 
-def _acs(password: str | None, cr_password: str | None) -> AcsConfig:
+def _acs(password: Secret | None, cr_password: Secret | None) -> AcsConfig:
     # Positional construction, in the declared field order.
     return AcsConfig(
         AcsClientSwitchKind.ON,
@@ -42,6 +42,7 @@ def test_secret_fields_are_declared_repr_false() -> None:
     for cls, name in (
         (SnmpCommunity, "name"),
         (PppoeCredentials, "password"),
+        (HeldPppoeCredentials, "password"),
         (AcsConfig, "password"),
         (AcsConfig, "connection_request_password"),
     ):
@@ -59,11 +60,12 @@ def test_field_order_unchanged() -> None:
         "allowed_sources",
         "enabled",
     ]
-    assert [f.name for f in dataclasses.fields(PppoeCredentials)] == [
-        "username",
-        "password",
-        "service_name",
-    ]
+    for credentials in (PppoeCredentials, HeldPppoeCredentials):
+        assert [f.name for f in dataclasses.fields(credentials)] == [
+            "username",
+            "password",
+            "service_name",
+        ]
     assert [f.name for f in dataclasses.fields(AcsConfig)] == [
         "enabled",
         "url",
@@ -87,21 +89,30 @@ def test_snmp_community_repr_equality_hash() -> None:
 
 
 def test_pppoe_credentials_repr_equality_hash() -> None:
-    a = PppoeCredentials("user", SECRET)
-    b = PppoeCredentials("user", OTHER)
+    a = PppoeCredentials("user", CLEAR_SECRET)
+    b = PppoeCredentials("user", CLEAR_OTHER)
     assert SECRET not in repr(a) and "username='user'" in repr(a)
     assert a != b
-    assert a == PppoeCredentials("user", SECRET, None)
-    assert hash(a) == hash(PppoeCredentials("user", SECRET))
-    assert a.password == SECRET
+    assert a == PppoeCredentials("user", CLEAR_SECRET, None)
+    assert hash(a) == hash(PppoeCredentials("user", CLEAR_SECRET))
+    assert a.password == CLEAR_SECRET
+
+
+def test_held_pppoe_credentials_repr_equality_hash() -> None:
+    a = HeldPppoeCredentials("user", CLEAR_SECRET, service_name=None)
+    assert SECRET not in repr(a) and "username='user'" in repr(a)
+    assert a != HeldPppoeCredentials("user", CLEAR_OTHER, service_name=None)
+    assert a == HeldPppoeCredentials("user", CLEAR_SECRET, service_name=None)
+    assert hash(a) == hash(HeldPppoeCredentials("user", CLEAR_SECRET, service_name=None))
+    assert a.password == CLEAR_SECRET
 
 
 def test_acs_config_repr_equality_hash() -> None:
-    a = _acs(SECRET, OTHER)
+    a = _acs(CLEAR_SECRET, CLEAR_OTHER)
     assert SECRET not in repr(a) and OTHER not in repr(a)
     assert "connection_request_username='acs'" in repr(a)
-    assert a != _acs(OTHER, OTHER)
-    assert a != _acs(SECRET, SECRET)
-    assert a == _acs(SECRET, OTHER)
-    assert hash(a) == hash(_acs(SECRET, OTHER))
-    assert (a.password, a.connection_request_password) == (SECRET, OTHER)
+    assert a != _acs(CLEAR_OTHER, CLEAR_OTHER)
+    assert a != _acs(CLEAR_SECRET, CLEAR_SECRET)
+    assert a == _acs(CLEAR_SECRET, CLEAR_OTHER)
+    assert hash(a) == hash(_acs(CLEAR_SECRET, CLEAR_OTHER))
+    assert (a.password, a.connection_request_password) == (CLEAR_SECRET, CLEAR_OTHER)

@@ -33,9 +33,18 @@ class HostFilter(Protocol):
 
         ``HostBlock.mac`` accepts any case and is normalised to the canonical lowercase
         colon-separated form before the device sees it, so the paired read returns what was
-        written. A ``WeeklySchedule`` whose ``end`` is before its ``start`` runs past midnight;
-        ``None`` blocks at all times. On a family that realises the block as a firewall rule,
-        the rule appears in ``firewall.list_rules`` too, named after the host.
+        written.
+
+        After the write the host is blocked at the times ``HostBlock.schedules`` states and at no
+        other, also where the device held its block in several entries. Times the family cannot hold
+        are refused per value.
+
+        Where the device holds entries of the host both switched on and switched off, the write is
+        refused per value, naming the entries, and nothing is sent: ``unblock_host`` first is the
+        way out. An entry that names other hosts too is changed for this host only.
+
+        On a family that realises the block as a firewall rule, the rule appears in
+        ``firewall.list_rules`` too, named after the host.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found block list where the family commits atomically, otherwise
@@ -48,6 +57,10 @@ class HostFilter(Protocol):
 
         Raises ``KeyError`` if no block on that address exists.
 
+        Every entry of the host is removed, one switched off and one the read raises over included.
+        An entry that names other hosts too stays for them. Afterwards the device holds no block on
+        *mac*.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found block list where the family commits atomically, otherwise
         the steps applied before the rejection.
@@ -58,9 +71,20 @@ class HostFilter(Protocol):
         """Return the block on *mac* (any case accepted), its ``mac`` canonical.
 
         Raises ``KeyError`` if no block on that address exists.
+
+        Where the device holds entries of the host both switched on and switched off, one record
+        cannot state them: the read raises the no-acknowledgement error, naming the entries.
+        ``list_host_blocks`` reports them.
         """
         ...
 
     def list_host_blocks(self) -> list[HostBlock]:
-        """Return every host block, every ``mac`` canonical."""
+        """Return every host block, every ``mac`` canonical.
+
+        A host has one record, however many entries the device holds for it. Only where some of its
+        entries are switched on and others off does it have two: one with the times of the entries
+        switched on, and one, ``enabled=False``, with the times of those switched off. A held entry
+        whose times cannot be stated makes the read raise the no-acknowledgement error, naming the
+        entry.
+        """
         ...

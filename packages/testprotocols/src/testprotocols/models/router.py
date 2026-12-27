@@ -37,7 +37,7 @@ class OutboundNatRule:
     (``docs/archetypes/README.md``, "Read and write reach").
     """
 
-    uplink: str  # the WAN interface traffic leaves through; the key
+    uplink: str  # the uplink traffic leaves through; the key
     source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
     translated_address: str | None = None  # None = the uplink's own address; else one address
     enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
@@ -63,14 +63,14 @@ class UplinkTranslationState(StrEnum):
 class UplinkTranslation:
     """The outbound source translation of one uplink, as ``NatRules.get_uplink_translation`` reads.
 
-    *uplink* is the WAN interface traffic leaves through, the key: the uplink name
+    *uplink* is the uplink traffic leaves through, the key: the uplink name
     (``testprotocols.wan_uplinks``).
     *state* is how traffic leaving by *uplink* is translated (``UplinkTranslationState``).
     ``None`` has one meaning: the device does not publish the translation state of this uplink.
     A translation word the driver does not recognise is ``UNKNOWN``, never ``None``.
     """
 
-    uplink: str  # the WAN interface traffic leaves through; the key
+    uplink: str  # the uplink traffic leaves through; the key
     state: UplinkTranslationState | None  # None = the device does not publish it
 
 

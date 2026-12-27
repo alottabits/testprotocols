@@ -44,12 +44,19 @@ class DnsForwarder(Protocol):
         ...
 
     def add_host_override(self, override: DnsHostOverride) -> None:
-        """Add the host *override*; paired read ``list_host_overrides``.
+        """Add the host *override*, or change the held one with its name and address; paired read
+        ``list_host_overrides``. Both ``enabled`` and ``match_subdomains`` are written. Where the
+        device holds two entries with that name and address, the write is refused per value, naming
+        them: ``remove_host_override`` first is the way out.
 
         A name the family would rewrite (a character outside its allowed set) is rejected
         before the write with the reason, so the paired read returns what was written. A family that
         publishes overrides only as a LAN host's name raises ``NotSupportedError`` for a name
         that is not one.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found override list where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...
 
@@ -58,12 +65,23 @@ class DnsForwarder(Protocol):
 
         The member takes the whole record, as ``add_host_override`` does: it removes the override
         with that name and address (``KeyError`` if none). Raises ``KeyError`` where an override
-        of that name is held with another address: the address is part of the key.
+        of that name is held only with another address: the address is part of the key.
+
+        ``enabled`` and ``match_subdomains`` are not part of the key: the removal ignores them, and
+        takes every held entry with that name and address.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found override list where the family commits atomically, otherwise the steps
+        applied before the rejection.
         """
         ...
 
     def list_host_overrides(self) -> list[DnsHostOverride]:
-        """Return every configured host override."""
+        """Return every configured host override, one switched off with ``enabled=False``. Two held
+        entries with one name and address are both reported. An entry that matches names by a
+        pattern, or answers with anything but an address, is not a host override; the driver's
+        docstring names such entries.
+        """
         ...
 
     def set_rebind_protection(self, enabled: bool) -> None:

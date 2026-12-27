@@ -855,6 +855,10 @@ with no condition. Every item is accepted; each row names what binds the `feat:`
 
 The open points for the maintainer are accepted as recommended.
 
+## Design delta (2026-12-26)
+
+- P1, a host whose entries are partly switched off: the item stands, and `docs/archetypes/README.md`, which said otherwise, now excepts it in two places. "Own state" (while the switches of several items differ, the read raises and a write of the state sets every one) excepts a function whose docstring reports each state in a record of its own, in its list read and in its write. "Which error" (a write over an object its read raises over raises the no-acknowledgement error) names `HostFilter.block_host` as an exception: it is refused per value.
+
 <!-- reviewer: reviewing-change-proposals sha: 477f322dcf4edb9fe87a8baace542b0822fab071 kind: proposal -->
 ## Review response (testprotocols review team, 2026-12-25)
 
