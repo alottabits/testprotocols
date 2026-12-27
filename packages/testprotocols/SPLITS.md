@@ -876,6 +876,7 @@ namespace publishes its in-namespace name); empty when it has no test leg.
 - While they are absent the driver keeps deriving the pool from the interface's address, the deprecated form; after the period both are required in server mode. The derivation becomes a `testoperations` operation (a read of the interface's address, then the write).
 - Overturned if the interface's address becomes `InterfaceDhcp`'s own concern, so that the pool is no longer an input derived from another capability.
 **Migration impact:** a caller in server mode passes `network` and `gateway`; a driver writes them when given and derives while they are absent (CHANGELOG, Added and Deprecated).
+**Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): before its first release `gateway` became `gateways`, a list, first preferred. `[]` beside a `network` is a pool that hands out no gateway, so only gateways without a `network` are `ValueError`, and after the period `network` alone is required in server mode.
 
 ---
 
@@ -1019,7 +1020,7 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - `import_configuration(archive, replace=True)`: the router families take a configuration either as the whole configuration or merged into the held one; the gateway families restore an archive whole. One member with a defaulted keyword, refused per value (`replace=False`) where the family only replaces, rather than a second member every implementer answers.
 - The archive stays `bytes`, opaque to the contract; a family whose configuration is text hands that text encoded.
 **Migration impact:** `DeviceLifecycle` implementers add `list_images`, `stage_image`, `activate_image`, `rollback_image` (raising `NotSupportedError` where the family has no staged image) and accept the `replace` keyword (CHANGELOG, Breaking).
-**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes.
+**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes. **Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): `gateway` is `gateways`, and `None` bounds are the widest range the device's own form holds in that subnet; whether it includes the gateways' own addresses is the family's, which the driver states.
 
 ---
 

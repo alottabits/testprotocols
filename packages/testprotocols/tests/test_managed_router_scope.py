@@ -637,9 +637,8 @@ def test_probe_and_flow_export_caller_errors() -> None:
     member = _doc(FlowExport.set_flow_export)
     for doc in (record, member):
         for phrase in (
-            "An empty *interfaces* is a caller error (``ValueError``): it does not mean every"
-            " interface, unlike the empty tuples elsewhere in the contract that mean any;"
-            " removal is ``set_flow_export(None)``.",
+            "``interfaces=()`` means that the export is held and no interface feeds it, never"
+            ' "every interface".',
             "A *collector_port* of 0 is a caller error (``ValueError``).",
         ):
             assert phrase in doc, phrase
@@ -1098,7 +1097,7 @@ def test_p13_flow_export() -> None:
         "the as-found export",
         "in address form only",
         "cannot set it in that form refuses a non-``None`` value",
-        "reads back as the value the device holds",
+        "a value held from before is taken away",
         "refuses the others per value",
         "a sampling rate it cannot set",
         "a subset of interfaces where it exports for all",
@@ -1117,7 +1116,7 @@ def test_p14_port_link() -> None:
 
     assert _frozen(PortLinkConfig) and _fields(PortLinkConfig) == [
         ("auto_negotiate", "bool", M),
-        ("speed_mbps", "int | None", None),
+        ("speeds_mbps", "frozenset[int]", frozenset()),
         ("duplex", "Duplex | None", None),
     ]
     assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link", "set_port_enabled"}
@@ -1125,15 +1124,13 @@ def test_p14_port_link() -> None:
     for phrase in (
         "``Duplex.AUTO`` is not a value of this record",
         "``ValueError``",
-        "the only one advertised",
-        "both are then required",
-        "negotiates freely",
-        "forces the port to the speed and duplex given",
+        "an empty set meaning no restriction",
+        "exactly one speed and a *duplex* are required",
     ):
         assert phrase in doc, phrase
     read = _doc(PortLink.get_port_link)
     assert "the negotiated result stays on ``PortStatus``" in read
-    assert "reads ``auto_negotiate=True`` with both values ``None``" in read
+    assert "reads ``auto_negotiate=True`` with an empty ``speeds_mbps``" in read
     write = _doc(PortLink.set_port_link)
     for phrase in (
         "as ``PortStatus`` lists it",

@@ -684,7 +684,8 @@ def test_p7_the_exceptions_to_which_error() -> None:
         assert "the read raises, and a write in server mode is sent all the same" in doc, member
     doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
     assert (
-        "a held range bound, mask, gateway or DNS server list is one the record cannot state" in doc
+        "a held range bound, mask, gateways or DNS server list is one the record cannot state"
+        in doc
     )
 
 
@@ -714,7 +715,6 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
         "reachability_probe:ReachabilityProbe:list_probes",
         "gateway_redundancy:GatewayRedundancy:list_groups",
         "link_aggregation:LinkAggregation:list_groups",
-        "switch_qos:SwitchQos:get_rules",
         "static_routes:StaticRoutes:list_static_routes",
         "appliance_vlans:ApplianceVlans:list_vlans",
         "nat_rules:NatRules:get_one_to_one_rules",

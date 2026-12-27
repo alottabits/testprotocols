@@ -182,6 +182,8 @@ def test_p2_p3_layouts_unchanged() -> None:
         ("distance", "int | None", None),
         ("tag", "int | None", None),
         ("enabled", "bool", True),
+        ("discard", "bool", False),
+        ("discard_notice", "DiscardNotice | None", None),
     ]
     assert _fields(RoutedInterface) == [
         ("name", "str", M),
@@ -1417,7 +1419,7 @@ def test_p13_sentences() -> None:
         in _doc(TrafficShaping.get_shaping_rules)
     )
     assert (
-        "Return the QoS classification rules. Each rule is returned with its own state"
+        "Each rule is returned with its own state"
         " (``QosRule.enabled``); a rule held switched off is returned in its place."
         in _doc(SwitchQos.get_rules)
     )
@@ -1452,6 +1454,7 @@ def test_p15_fields() -> None:
         "acct_port",
         "protocol",
         "secret",
+        "acct_secret",
         "enabled",
     ]
     assert _frozen(SnmpCommunity)
@@ -1472,6 +1475,7 @@ def test_p15_aaa_client_parameters() -> None:
         "port",
         "acct_port",
         "protocol",
+        "acct_secret",
         "enabled",
     ]
     assert add["enabled"].kind is inspect.Parameter.KEYWORD_ONLY

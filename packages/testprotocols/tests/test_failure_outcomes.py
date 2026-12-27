@@ -69,6 +69,7 @@ MEMBERS: list[tuple[str, str, str]] = [
     ("reachability_probe", "ReachabilityProbe", "set_probe"),
     ("flow_export", "FlowExport", "set_flow_export"),
     ("port_link", "PortLink", "set_port_link"),
+    ("port_security", "PortSecurity", "set_access_policy"),
     ("port_link", "PortLink", "set_port_enabled"),
     ("snmp_agent", "SnmpAgent", "set_communities"),
     ("ntp_config", "NtpConfig", "set_ntp_enabled"),

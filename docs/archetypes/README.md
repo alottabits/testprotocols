@@ -590,6 +590,17 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   address family of an OSPFv3 process. *Why:* the ground of the first: the
   driver's own command would destroy, create or renumber what the caller did
   not name.
+
+  Fourth, a port that holds a QoS rule list other than the one
+  `SwitchQos.set_rules` manages, where the managed list could take effect there
+  only by replacing it
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and its Design
+  delta). No function of `SwitchQos` removes that list, so unlike the first
+  exception the caller cannot always clear it. The refusal names the port and
+  the list. The way out is a port list without that port. Where the other list
+  is bound to the whole switch no port list avoids it, and the refusal says so,
+  since it has no way out to name ("Refusal grounds"). *Why:* the ground of the
+  first.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -651,7 +662,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   proposal decides how such rules are reported, a driver may say that no function
   reports them. The same holds for the objects `GAPS.md` (2026-12-26, objects that
   a read leaves out on some families) names, and for no other: the docstring of
-  the read says what may be missing. A member's docstring that
+  the read says what may be missing. The contract itself states these exceptions
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and P14):
+  `SwitchQos.get_port_rules`, which has no write, also returns the rules
+  `get_rules` returns, marked *managed*; and `GatewayRedundancy` covers the IPv4
+  groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 
