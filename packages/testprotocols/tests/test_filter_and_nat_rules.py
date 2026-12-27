@@ -908,4 +908,7 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "never only to put a block ahead of an allow",
         "reads `ALLOW`, with that action as a word in `unreported_matches`",
         "`RuleInterface(name, kind)` is a frozen record",
+        "The maintainer accepted these two points on 2026-12-27:",
+        "it is complete for the device's one rule table",
+        "as a stated exception to accepted P8",
     )
