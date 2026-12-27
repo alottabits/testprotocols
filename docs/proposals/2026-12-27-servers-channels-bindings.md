@@ -477,3 +477,133 @@ rejection or a missing acknowledgement, and reads no state back after a write.
 | C7, C8 | (b), the switch is not written; `tuple[str, ...] = ()`, with no "keep" |
 | C9 | A role is listed only in full; `NONE` is "no role in full". A word stays the device's own, so that it can be written back; the driver's docstring names its role |
 | N1 to N7 | N1 is answered in P2: no field, since `None` would have two meanings. N2 to N7 are taken |
+
+## Review response (testprotocols review team, 2026-12-27)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | sound widening under the no-period exception; the *name* selector, *held_in* and the two instance fields each leave a choice to the driver (C2–C4); depends on an unmerged text (C1) |
+| P2 | accept with conditions | yes | a defaulted key field closes a real gap; reopens a recorded NTP decision with no "Decisions reopened" row (C5) |
+| P3 | accept with conditions | yes | `None` has one meaning; the departure from "Reads back" must be recorded where the rule stands (C6) |
+| P4 | accept with conditions | yes | segment as *vrf* by the maintainer's explicit decision; the driver writes a collector switch no read reports (C7); depends on an unmerged text (C1) |
+| P5 | accept with conditions | yes | follows the `unreported_matches` pattern for open words, but `None` on a write means "keep" (C8) and `NONE` collides with a partial role (C9) |
+| P6 | accept with conditions | yes | cannot-tell member justified by two families; the rule-2 departure needs its split tracked like `StpMode` (C10) |
+
+Scope: the one added file `docs/proposals/2026-12-27-servers-channels-bindings.md`, matching `KIND=proposal`. Contract surface: no change (a proposal). Reference corpus read at commit 541d692. No `WebFetch` was needed: every condition below rests on the proposal's own evidence tables or on the public record, not on a vendor claim I would have to verify.
+
+### 0. Neutrality
+Met. Vendor and product names appear only under *Neutrality evidence* (and its source paragraphs). The addresses are from the RFC 5737 documentation ranges. `mgmt`, `Guest` and `Port-channel5` are generic. "The family with service VPNs" and "transport VPN" in *Migration*, *Affected documents* and the maintainer's decisions name no vendor. I found no organisation, site, host, person or ticket identifier.
+
+### 1. Recorded decisions
+- **P1.** Fits `aaa_client.py` and the `GAPS.md` entry of 2026-12-26 ("objects that a read leaves out on some families", the `AaaClient.list_servers` line), which this item closes. The limit in maintainer decision 4 (no write puts back a server with no name or with *held_in*) is recorded only in the proposal; see C10.
+- **P2.** This reopens a recorded decision. `2026-12-25-syslog-transport.md`, "Decisions reopened", row 2, says of an entry of another routing instance that "For `NtpConfig` the rule stays whole". That rule comes from `2026-12-24-driver-rules.md` P3, and `docs/archetypes/README.md` *A whole-list write* repeats it. P2 removes those words, and the ground holds: the record can now name the instance, and the Juniper EX and SR OS rows show reads that are wrong today. But the document has no row that names the decision it replaces (C5). It is not a silent reopening, because P2 names every sentence it removes.
+- **P3.** Departs from "Reads back" (`docs/archetypes/README.md`: "A write never accepts a value it cannot make read back … never dropped"). The departure is stated in *Migration* and in the member docstring. It is not recorded where the rule stands (C6).
+- **P4.** Reopens item 5 of `2026-12-25-syslog-transport.md` P1, the condition its round 1 accepted ("a part … not established as a routing instance is not named by *vrf*"). The reopening is explicit (maintainer decision 2, plus a dated note listed under *Affected documents*). It rests on a new definition of `vrf` ("the part of the device with its own routes"), which stands in a sibling proposal not yet on `main` (C1).
+- **P5.** Closes the `SyslogConfig` line of the 2026-12-26 GAPS entry and the "Out of scope" bullet of the syslog-transport proposal. Both are named.
+- **P6.** Departs from rule 2 of "The cannot-tell member" (`precise-types-design.md`), explicitly, and lists the design-document change. The record's precedent for such a break, `StpMode` (the 2026-12-07 note in the same document, with `GAPS.md` "`StpMode`: split into a request enum and a result enum"), also tracks the split. P6 does not (C10).
+
+### 2. Vendor and tool neutrality
+The lists used are the recorded ones: the router and switch reviewed families (P1, P2, P3, P6), the five SD-WAN appliance families (P4), and the families that compose `SyslogConfig` across the four archetypes (P5). None is improvised.
+
+P4's table covers only the appliance families. For the new `vrf` argument of the switch pair, the router, switch and CPE gateway families that hold the switch (the syslog-transport P3 table) all hold it once for the device, so they refuse a *vrf* per value. That does not change the decision (N2).
+
+### 3. Placement ladder walked
+- **P1**: rung 5. `name` is retyped under the no-period exception, and both conditions hold: families report servers with no name, and a twin field would keep `name` required and unfillable. The selectors gain `server_id`, and the rest are defaulted fields. Labelling this `deprecate` follows the precedent of `2026-12-25-wifi-not-reported.md`. Rungs 1 and 2 fail: no field holds the facts, and `get_server_order` and `OperatorLogin` give names only.
+- **P2**: rung 3. The longer reach of the write is argued as a change at once, with a consumer check.
+- **P3**: rung 5, a no-period widening. Both conditions hold on the port-held families.
+- **P4**: rung 5 `extend`, on two members that are not yet released (syslog-transport P3), so no consumer pays for it.
+- **P5**: rung 3, plus an enum member.
+- **P6**: one added enum member. The read changes at once on the "silently wrong" ground.
+
+I found no cheaper rung any item missed.
+
+### 4. Correct home
+All six items belong in `testprotocols`: each is a record or member a capability takes or returns. None adds logic.
+
+### 5. Overlap with capability protocols
+- **P1**: `OperatorLogin` names servers by name only. `get_server_order` gets a stated rule for servers it cannot name. No sibling holds the instance.
+- **P2**: `NtpSyncState.server` names a host and is now an incomplete reference (N1).
+- **P4/P5**: `SyslogServer.enabled` and the switch pair stay distinct. P5 is right to keep `enabled` out of `NONE`.
+- **P3/P6**: no other member carries the fact.
+
+### 6. Overlap with operations
+No `testoperations` operation calls any of the members touched (searched the public packages outside the contract modules: only tests and `GAPS.md` refer to them). No finding.
+
+### 7. One consumer, and why now
+Substitute accepted: neutrality evidence across the reviewed-family lists, for capability-protocol changes; the item kind is "removal of an ambiguity or of a read that looks complete" (Q12), whose bar is none. Why now: each changes a key or a read before 0.14.0 states it.
+
+**Corpus impact**, from the proposal's tables against the reference corpus:
+- **P1**: router and switch families; most fill the new fields; UniFi and Instant On refuse the capability whole.
+- **P2**: router, switch and CPE gateway; about 9 families fill *vrf*, the rest refuse a *vrf*.
+- **P3**: every `LinkAggregation` family; four port-held families change what they report.
+- **P4**: 2 of 5 appliance families implement a *vrf*; 3 refuse per value.
+- **P5**: 6 families fill words; the others fill `()`.
+- **P6**: 2 switch families report `UNKNOWN`.
+
+None of these adds a core member, so there is no threshold to meet. The reference drivers still have to follow every row (C11).
+
+### 8. Every write verifiable
+- **P1**: `add_server` (with *vrf*), `update_server` and `remove_server` (by *server_id*) are shown by `list_servers` / `get_server`, which now report every server. `remove_server` of an entry also takes its further servers; `list_servers` shows that, but no member puts them back (decision 4; C10).
+- **P2**: `set_ntp_servers` is shown by `get_ntp_servers`, which now reports every instance.
+- **P3**: `set` of a group without a port reads back `None` whatever mode was sent. This is the stated departure (C6).
+- **P4**: `set_syslog_servers` and `set_syslog_enabled(vrf=)` are shown by their reads. **Finding**: on VeloCloud the driver sets the collector's `all_segments` switch (on for `vrf=None`, off for a named segment). No read reports that switch and its effect is unverified, which breaks "Reads back" and "Read and write reach" (a new object takes the device's default for what the read does not report) (C7).
+- **P5**: `set_syslog_servers` with `NONE` and *other_messages* is shown by `get_syslog_servers`. The "keep" meaning of `None` is C8.
+- **P6**: no write changes. `set_dai` refuses `UNKNOWN` with `ValueError` before anything is sent.
+
+No member text promises the resulting state, and none asks for a read-back.
+
+### 9. Precise types
+- Every added field is typed precisely: `str | None` keys and names, `tuple[str, ...]` for instance names and device words, an `Enum` member for closed values.
+- `AggregationMode | None` and `name: str | None` each have one stated meaning for `None`.
+- Existing imprecision the items do not touch: `set_dai(binding_source=…)` defaults to a choice. That is a released member and a note under rung 5, not raised here.
+
+### 10. Proportionality
+- **P1–P4, P6**: proportionate. These are defaulted fields and enum members with no runtime code (C1/C5 of `precise-types-design.md` respected). A type checker now catches a driver that returns a `str` where a reader must handle `None` (P1, P3), and a caller that leaves out the instance where the key needs it (P2).
+- **P5**: *other_messages* is an open vocabulary beside a closed enum. It is not the rejected raw-word companion: as with `unreported_matches`, it names what the closed fields do not state, not an unknown role. Proportionate. Its write semantics depart from that precedent (C8).
+
+### 11. Method grain
+- **P1**: `update_server` and `remove_server` by *server_id* write one object each. There is no overlap with `set_server_order`.
+- **P4**: the per-*vrf* switch and the list write share no setting. The `all_segments` switch is a second setting the list write touches (C7).
+- **P3, P5**: no member overlaps.
+
+No window, and no orchestration. No finding beyond C7.
+
+### 12. Unambiguous members
+- **P1, Identity.** "*name* selects the first server of the entry". The proposal's own rows show that a name is not unique across instances on at least one family: AOS-CX keys by address and VRF, and its driver gives the address as the name; SR OS VPRNs hold their own servers. A selector two held servers answer to must be refused, never resolved to one of them. `add_server`'s "already registered" `ValueError` and the names of `get_server_order` need the same scope (C2).
+- **P1, One meaning.** *held_in* names either an entry (a further server) or a server group (a private server), in one `str`. Nothing in the item keeps an entry name and a group name apart. A test that reads `held_in="X"` cannot tell whether X is a server it can `get_server`, or a group no member of this capability reads (C3).
+- **P1, Values carry their meaning.** *vrf* `None` covers "names none" and "names the default instance". This matters exactly when *group_vrfs* is non-empty, and the Comware row says that on that family one of the two values wins. The docstring only states the case where both are empty. A test cannot tell in which instance a server is reached when both are set (C4).
+- **P1, cannot-tell.** `get_server_order` raising over an unnamed server is a raise where reporting would be false: no finding.
+- **P2.** The key *host* + *vrf* is stated, and the refusal on families that key by host alone is stated. `NtpSyncState.server` keeps the host only; the docstring says so (N1).
+- **P3.** `None` has one meaning (no port, mode held on the ports). A read failure raises. No finding.
+- **P4.** `vrf: str | None = None` on the switch pair follows the released `Bgp` and `Ospf` members, where `None` names an instance rather than leaving the choice to the device: no finding. Catalyst SD-WAN raises with several service VPNs and no inventory key; that is a raise where `None` would be false, and it is listed under *Consumer action*: no finding.
+- **P5, Omission / Values.** *other_messages* `None` on a write means "a held destination keeps them". This is a missing value given "leave as is", inside a complete-list write. A new destination and a held one would then read `None` two ways (C8).
+- **P5, One meaning.** *other_messages* includes "a part of a role's messages", and `NONE` means "no message that a role names". A destination that gets part of the event log (the Junos example `daemon info`) does receive messages a role names, so `NONE` would be false there, yet listing `EVENT_LOG` would overstate. The read is left to the driver (C9).
+- **P6.** `UNKNOWN` on a result fills both "the device does not say" and "an unrecognised word". This matches the `UNKNOWN` spelling of the design document. The request side is the rule-2 departure (C10).
+
+### Conditions
+- **C1 (P1, P2, P4).** The rules for *vrf* that P1, P2 and P4 cite ("One meaning of `vrf`" in `docs/archetypes/README.md`), and the Catalyst SD-WAN inventory key in P4, come from `2026-12-27-every-rule-shown.md`, P1. That text is neither on `main` nor in this PR. Add an **Order** line, as `2026-12-25-syslog-transport.md` has: this change lands after that text is merged. Also state what the docstrings of P1, P2 and P4 say if the sibling item is changed or declined.
+- **C2 (P1).** State the key of a server selected by *name* (the name alone, or name and instance). Then state that a *name* two held servers answer to is refused (`NotSupportedError`, naming their *server_id*), never resolved by picking one. Scope `add_server`'s "already registered" `ValueError` and the names `get_server_order` returns by the same key.
+- **C3 (P1).** Make *held_in* say which kind of object it names: a tag (an enum of the two containers, entry or server group) or two fields. Then a test can tell a further server of entry X from a server private to group X.
+- **C4 (P1).** State what a reader can conclude when *vrf* and *group_vrfs* are both set. Either state which value the server is reached in, with each family's source, or have the read raise the no-acknowledgement error where the family's documents do not say which wins. Then `None` on *vrf* no longer hides whether the server names the default instance or names none.
+- **C5 (P2).** Add a "Decisions reopened" row for the rule that an NTP server of another routing instance is left as held (`2026-12-24-driver-rules.md` P3; `2026-12-25-syslog-transport.md`, "Decisions reopened", row 2: "For `NtpConfig` the rule stays whole"). Give the reason it is replaced.
+- **C6 (P3).** Record the exception to "Reads back" in `docs/archetypes/README.md` at that rule, naming `LinkAggregationGroup.mode` on a group without a port on a family that holds the mode on the ports, and its ground. Add that document to *Affected documents*.
+- **C7 (P4).** Pick one of two for the VeloCloud collector's `all_segments` switch:
+  - (a) Establish its effect by page or device before the `feat:` PR merges, and report it. Where the switch on means a `vrf=None` destination also receives other segments' log, `vrf=None` alone would be false, and the read must say so or raise.
+  - (b) Do not write it: a new destination takes the device's default, and a held one keeps its value. The driver states the switch.
+
+  As written, the driver sets a value no read reports.
+- **C8 (P5).** Give *other_messages* one meaning on a write. Follow `unreported_matches`: `tuple[str, ...] = ()`, `()` meaning none. Or, if `None` stays, give it no "keep" meaning; a caller who wants to keep the words writes back what the read gave.
+- **C9 (P5).** State how a destination that receives part of a role's messages reads. Either the role is listed only where the destination gets all of it (lowest severity aside, as written), and `NONE` is redefined as "no whole role". Or the partial role is listed and the part named in *other_messages*. Either way `NONE` must not stand beside messages a role names.
+- **C10 (P1, P6).** Add the `GAPS.md` entries the items leave open:
+  - (a) `AaaClient.add_server` cannot put back a server without a name or with *held_in* (maintainer decision 4), with its trigger.
+  - (b) `BindingSource` split into a request enum and a result enum, as the `StpMode` entry of 2026-12-07 does. Record P6's departure in `precise-types-design.md` beside the `StpMode` note, pointing to that entry.
+- **C11 (all items).** Before the `feat:` PR merges, every reference driver of `AaaClient`, `NtpConfig`, `LinkAggregation`, `SyslogConfig` and `FirstHopSecurity` implements the change the item's table gives its family, and refuses per value where the table says "refused". Each driver keeps the plugin driver shape and acknowledges every call: it checks the immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. Cells marked "unverified" raise or refuse until checked, as each item states.
+
+### Notes
+- N1 (P2): `NtpSyncState.server` stays a host while the server key becomes *host* and *vrf*. Where reviewed families publish the instance of the peer they follow, a defaulted `vrf` there would complete the reference. The docstring sentence is honest in the meantime.
+- N2 (P4): the neutrality table covers the appliance families only. One line saying that the router, switch and CPE gateway families with syslog's switch (syslog-transport P3) hold it once for the device, and so refuse a *vrf*, would complete it.
+- N3 (P4): the evidence for "a segment has its own routes" is mostly what syslog-transport round 1 already had. The device check ("one prefix in two segments with two next hops") would read better in a *Device checks* table with what the driver does until then.
+- N4 (P5): the `NONE` cells marked unverified (Meraki, Junos) should say what the driver does meanwhile: refuse `NONE` per value.
+- N5 (P5): "The Juniper EX driver reports `EVENT_LOG` for a host with any selection; that read becomes true" is unclear until C9 is settled. Say what it reads afterwards.
+- N6 (P6): FortiSwitch. If static entries are not in its table, `DYNAMIC_SNOOPING` is true there and `UNKNOWN` would be wrong. State the until-then reading. Omada alone already justifies the member.
+- N7 (P1): *server_id*'s form is per driver. Consider saying in the docstring that a test compares it only within one device, never across families.
