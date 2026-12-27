@@ -14,7 +14,8 @@ a read leaves out on some families"). This proposal takes the cases of `GatewayR
 `Ospf`, and one kind that entry does not list: BGP neighbours held as an address range. The maintainer decided on
 2026-12-27 that these needs are solved before 0.14.0, and that `vrf` names the part of the device with its own routes,
 whatever the family calls it, a segment and a service VPN included (accepted). The rule itself, "One meaning of `vrf`",
-stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to the review.
+stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The maintainer's other decisions of that day are at the end.
+The rest is open to the review.
 
 | Item | Contract | Change | Mechanism |
 | --- | --- | --- | --- |
@@ -38,6 +39,7 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
   class RedundancyKind(StrEnum):
       VRRP = "vrrp"
       HSRP = "hsrp"
+      GLBP = "glbp"  # one member answers for the address, several forward
       WARM_SPARE = "warm_spare"  # the device calls the pair so, whatever runs between the two
       ANYCAST_GATEWAY = "anycast_gateway"  # every node answers for the address; no election
 
@@ -72,7 +74,17 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
   In `docs/archetypes/README.md`, "Read and write reach", the clause that gives the key as the reason becomes: "and a
   driver of `GatewayRedundancy` that does not cover the IPv6 groups leaves them out and says so".
 
-  The `GAPS.md` paragraph of `list_groups` is reworded: "a group of a kind that ``RedundancyKind`` does not name".
+  The `GAPS.md` paragraph of `list_groups` goes. **Added** to `RedundancyKind`, for a group with several forwarders:
+
+  > ``GLBP``: one member, the active gateway, answers for the virtual address and hands out a virtual MAC address for
+  > each member that forwards, so several members carry traffic at once. *role*, *priority* and *preempt* of the group
+  > are those of the active gateway, not of a forwarder. ``RedundancyState.ACTIVE`` and *active_address* name the active
+  > gateway too: ``STANDBY`` or ``INIT`` never says that this member forwards nothing.
+
+  - *GLBP, not reported*: the forwarders with their MAC addresses and states, their own preemption, the weighting and
+    the way hosts are divided. A test of who carries the traffic measures it. The driver names these settings.
+  - *GLBP, a write*: it sends the address, the priority and the preemption of the group, and keeps the settings above. A
+    new group takes the device's defaults for them. A removal takes the whole group, those settings included.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
   - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: `list_groups` may return more.
   - *The other form*: *kind* beside the key; two groups would share a key, and the read would raise.
@@ -89,8 +101,15 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
   - *IPv6 groups with numbers of their own* (so *family* belongs to the key): Junos `vrrp-inet6-group`, SR OS `ipv6
     vrrp`, Comware `vrrp ipv6 vrid`, VRP `vrrp6 vrid`, FortiOS and FortiSwitchOS `vrrp6`, AOS-CX `virtual_ip6_routers`,
     IOS XE `vrrp <n> address-family ipv6`.
-  - unverified: GLBP on IOS XE (the command index lists it; its pages were not read), and the lines of an EOS VRRP
-    group. Device check: configure `glbp 1 ip`, or a VRRP group, and read `show running-config`.
+  - *GLBP*: Cisco IOS XE (router). The command reference lists `glbp ip`, `glbp priority`, `glbp preempt`, `glbp
+    forwarder preempt`, `glbp weighting`, `glbp load-balancing` and `show glbp` (IOS First Hop Redundancy Protocols
+    Command Reference, index). A member whose weighting falls too low "will lose its ability to act as an active GLBP
+    virtual forwarder" (IOS IP Application Services Command Reference, `track`), which is apart from the active gateway.
+  - unverified, until "Configuring GLBP" (Network Services Configuration Guide, IOS XE 17.x) is read: the text above on
+    the active gateway and its MAC addresses, the syntax of each line and of the removal, the default priority and
+    preemption, further addresses of a group, the words of `show glbp`, and whether a Catalyst 9300 has GLBP. Device
+    check: configure `glbp 1 ip` on two members, read `show running-config` and `show glbp`, and remove the group.
+  - unverified: the lines of an EOS VRRP group. Device check: configure one and read `show running-config`.
 
 ### P2 — `VlanConfig.vrf`: a VLAN of another routing instance
 
@@ -189,7 +208,7 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
     configuration"). The reply does not say whether a DHCP server or a relay runs, nor its options; "Return the DHCP
     subnet information for an appliance" gives used and free addresses only. The product has such settings ("Configuring
     VLANs on the MX Security Appliance"), so `dhcp_mode` would be a guess. Device check: with VLANs off, set a DHCP
-    option in the dashboard and look for it in every appliance call (open choice 1).
+    option in the dashboard and look for it in every appliance call (decision 1).
 
 ### P4 — `BgpConfig.advertisement_rules`: what decides the advertised networks
 
@@ -301,11 +320,8 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
   - *The same key twice* follows "Matched by key" as it stands. A separate decision on that rule applies here as well.
   - *Not reported*, and named by each driver: a limit on the number of neighbours, and the group's own switch.
   - *Migration, for P4 and P5*: a 0.13.0 record cannot name what it could not see, and its write must not remove it.
-    That departs from question 12, "Omission", and the design note records it. **Added** to `docs/archetypes/README.md`:
-
-    > **`None` in a request.** It states "none held", and a held value is removed. A field whose docstring says that
-    > `None` makes no statement keeps what is held; a read never gives `None` there while the device holds a value the
-    > read can state.
+    That departs from question 12, "Omission", and the design note records it. The rule for such a field is "`None` in a
+    request", in `docs/proposals/2026-12-27-every-rule-shown.md`.
   - *The other form*: one `remote_as: int | None`. `None` would mean both "several" and "any".
 - **Mechanism**: `defaulted field`, with two new records.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
@@ -394,8 +410,7 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
 
 - *Closed* (2026-12-26): the LAN network without a VLAN id, the wider filter of `Bgp.get_bgp_config`, the interface of
   `Ospf.get_ospf_config`, the OSPF settings of another instance.
-- *Reworded*: `GatewayRedundancy.list_groups` names a group of a kind without a value (GLBP), with its device check. The
-  entry on IPv6 groups stays; it no longer needs a new key.
+- *Closed* too: the group of a second redundancy protocol. The entry on IPv6 groups stays; it no longer needs a new key.
 - *Added*: the single LAN of one appliance family, with its device check; a LAN address on a port itself (2 families),
   which no member of `SdwanAppliance` shows; `VpnSubnet` names no routing instance. The entry `RoutingPolicy` of
   2026-06-14 gets a note: the rules are now read (P4), not written.
@@ -406,15 +421,12 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The rest is open to t
 - `set(get())` sends nothing with each new field filled; `testoperations.homing` works with a 0.13.0 driver.
 - `delete_vlan(40)` leaves VLAN 40 of another instance alone, and names it. On a device: every point marked unverified.
 
-## Open choices for the maintainer
+## Decisions of the maintainer
 
-1. **The single LAN of one family** (P3). Its interface does not show the DHCP settings, so the record would hold a
-   guess. Recommended: a `GAPS.md` entry for 0.14.0, and the device check first. The alternative is a `dhcp_mode` that
-   may be `None`, for "the device does not report it".
-2. **A call without *vrf*** (P2). Recommended: the default instance, as everywhere else, so that an old clean-up never
-   deletes a VLAN of another instance. The price: on three families a 0.13.0 `get_vlan(40)` now fails, naming the
-   instance. The alternative finds the one VLAN with that id, wherever it is.
-3. **How far P4 reaches.** Recommended: every rule of the process, redistribution included, reported and not written.
-   The alternative is prefix filters alone; four drivers then keep raising for a redistribution.
-4. **The address family in the gateway key now** (P1). Recommended: yes, so that the key changes once.
-5. **GLBP** (P1). Recommended: a `GAPS.md` entry until its pages are read; then it is one more value of the enum.
+Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
+
+1. **The single LAN of a network without VLANs** (P3): a named gap in `GAPS.md` for 0.14.0, with its device check.
+2. **A VLAN call without *vrf*** (P2): the default instance only. The `KeyError` names the instance that holds the id.
+3. **The rules that decide what is advertised** (P4): every rule is read, redistribution included; none is written.
+4. **The address family** (P1): IPv4 or IPv6 is part of the key of a gateway group now.
+5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. Its device facts are settled once its page is read.
