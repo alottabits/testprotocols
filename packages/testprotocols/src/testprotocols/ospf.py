@@ -51,12 +51,13 @@ class Ospf(Protocol):
 
         One entry per ``(vrf, version, address_family)`` and process: two processes of one key are
         two entries. Where one device process serves several instances or address families, each is
-        an entry, with the same ``device_id``. An OSPFv3 entry whose ``address_family`` is not
-        ``IPV6_UNICAST`` is held, and no other member reaches it. On a family whose OSPFv3 has no
+        an entry, with the same ``device_id``. An OSPFv3 entry whose ``address_family`` is neither
+        ``IPV6_UNICAST`` nor ``NONE`` is held, and no other member reaches it; one with ``NONE`` is
+        filled by a configuration for ``V3`` (``set_ospf_config``). On a family whose OSPFv3 has no
         address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. On a family whose OSPFv3
         process holds a block for each address family, a process with no block is one entry, with
-        ``NONE``. The listing does not raise because a process holds something
-        ``OspfConfig`` cannot state. An empty list means the device holds no OSPF process.
+        ``NONE``. The listing does not raise because a process holds something ``OspfConfig`` cannot
+        state. An empty list means the device holds no OSPF process.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a process of another virtual device or logical system, which no
@@ -119,10 +120,11 @@ class Ospf(Protocol):
         An OSPFv3 process that holds no address family (``OspfAddressFamily.NONE``) answers to no
         key, and a removal leaves it as held. Where no process answers to the key of a configuration
         for ``V3`` and the instance holds one such process, the write fills it: it adds the IPv6
-        unicast address family, and the process answers to the key from then on. Where two could
-        take it, the write raises the no-acknowledgement error, naming both, and nothing is sent. On
-        a family whose form for IPv6 does not enter such a process, the write creates a process as
-        usual, and the driver's docstring says so.
+        unicast address family, and the process answers to the key from then on. ``None`` then
+        removes that process whole: the state it was found in, without an address family, is not put
+        back. Where two could take it, the write raises the no-acknowledgement error, naming both,
+        and nothing is sent. On a family whose form for IPv6 does not enter such a process, the
+        write creates a process as usual, and the driver's docstring says so.
 
         A new process gets the family's usual process number where that is free, and otherwise the
         lowest free one; the driver's docstring states it. A held process is found by its instance

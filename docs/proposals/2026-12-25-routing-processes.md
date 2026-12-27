@@ -1782,8 +1782,8 @@ lead to.
 
 ## Design delta (2026-12-27)
 
-Changes that follow from the first review of the `feat:` PR (PR #143). The maintainer accepted the first three on
-2026-12-27; the last corrects counts.
+Changes that follow from the first two reviews of the `feat:` PR (PR #143). The maintainer accepted the first three on
+2026-12-27; the fourth corrects counts, and the others follow from the second review.
 
 - P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance (code review C1, proposal review C1):
   removing the main table's process, and a new AS number, are sent also while another instance holds a process, as the
@@ -1807,3 +1807,14 @@ Changes that follow from the first review of the `feat:` PR (PR #143). The maint
 - P1 to P5, "How each reference driver takes the arguments": the driver of one router family counted as refusing a
   `vrf` takes it, since a page that lists the instances held was found. So 12 of the 15 `Ospf` drivers and 12 of the 18
   `Bgp` drivers take a `vrf`, 7 of the 8 router families among them. The design documents carry the new counts.
+- P1, `Ospf.list_ospf_processes` (second code review, C1): the accepted text says that no other member reaches an
+  OSPFv3 entry whose `address_family` is not `IPV6_UNICAST`. That is no longer true of `NONE`, which a configuration
+  for `V3` fills. The docstring names both values, and `set_ospf_config` says that `None` then removes the filled
+  process whole.
+- P2, `Bgp.set_bgp_config` (second proposal review, C1): the refusal of another AS number, in the first point above,
+  now names its way out: write the number the others hold, or remove their processes first. The changelog and the
+  BGP design document name the case.
+- P1, P2, what the listings leave out (second proposal review, N1): `GAPS.md` no longer counts a BGP process of an
+  instance the driver is not bound to, since the two drivers it stood for list every process, and
+  `list_bgp_processes` drops the clause. The entry gains two cases, dated 2026-12-27: a process of a logical system
+  on 1 switch family, and the OSPF settings of another instance on 1 other switch family.

@@ -319,9 +319,10 @@ Every member takes the keyword `vrf`, `None` the main table, in the vocabulary o
 instance holds none. 15 of the 18 families that implement `Bgp` document an instance scope: 8 a
 process per instance, 7 one process for all, with a section, or the neighbours, of each
 instance in it. 12 of 18 take a non-`None` `vrf`; the others refuse it per value. On the 8 with
-a process per instance each is written and removed alone, the main table's too, whatever the
-others hold; where a family's documentation gives the command a wider reach, its driver states it
-(the proposal's delta of 2026-12-27).
+a process per instance each is written and removed alone, the main table's too. One refusal
+remains: where the device holds one AS number for all its processes, a number other than theirs
+is refused per value, with the way out. Where a family's documentation gives the command a
+wider reach, its driver states it (the proposal's delta of 2026-12-27).
 
 On the 7 with one process, the main table's process is the process itself. Its removal, and a
 new AS number the family can only write by removing it, are refused while a section is held; a
