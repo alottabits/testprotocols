@@ -5503,6 +5503,7 @@ after the table).
 | M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
 | M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
+| M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, every rule that decides a binding's traffic, in evaluation order, with `testprotocols.models:TableRule` and `RuleSource`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6760,37 +6761,35 @@ stay open, each with the behaviour it states until it is made.
   P6, P8, P9, P11 and P12; its `feat:` PR) changes these records; the records
   above and their deltas stand as written, and where they say otherwise this
   delta replaces them. Counts are of the eight router families, from the
-  proposal. P1, `AccessLists`: on the 2 families with one rule table,
-  `get_acl` reports every rule that applies to the interface, whoever made it,
-  and a rule that also filters other bindings carries
-  `SwitchAclRule.beyond_binding`; `set_acl` keeps such a rule and refuses a
-  list that leaves it out, a further exception to "Shared-object scope". The
-  rules between two interfaces, the rules that hold a zone's default and the
-  rule that lets replies pass stay with `FirewallZones` and as held; the list
-  judges the opening of a connection, and replies pass it: where that takes a
-  rule, the write that needs it first writes it ahead of the access-list
-  rules, a named exception to "Reads back". The driver-facing rule "One rule
-  table" gives each rule its place: a block of either list goes ahead of an
-  allow of the other, for every own rule of a list that is sent (a list equal
-  to the read sends nothing; a rule with `beyond_binding` stays where it is),
-  and `set_forwarding` places a pair the same way; `add_zone` and
-  `set_zone_defaults` write a zone's default behind both; an own rule behind
-  an accepting pair or zone default that can decide its traffic first names it
-  in `unreported_matches`, and a closing element there counts as an open end;
-  an order that cannot give this is refused, naming the rules in the way. The
-  lists of two bindings that the same traffic can match both have to let it
-  through, or the write is refused. P2: the closing element denies IPv6
+  proposal. P1, `AccessLists`: on the 2 families with one rule table, `get_acl`
+  reports every rule that applies to the interface, whoever made it, and a rule
+  that also filters other bindings carries `SwitchAclRule.beyond_binding`;
+  `set_acl` replaces both kinds, so a shared rule the list leaves out is removed
+  for every binding (the maintainer's decision of 2026-12-27; "Shared-object
+  scope", step 2). The rules between two interfaces and the rules that hold a
+  zone's default stay with `FirewallZones` and as held.
+  `AccessLists.get_rule_table` (M121) returns every rule that decides a
+  binding's traffic, in the device's order, each with its `RuleSource`; the 6
+  families that bind lists refuse it. The driver adds no rule for replies: where
+  the table judges every packet, a list that blocks also blocks replies unless
+  the caller writes a rule with `SwitchAclRule.replies_only` ahead of the block.
+  The driver-facing rule "One rule table" gives each rule its place: a block of
+  an access list or a zone pair goes ahead of an allow of the other, `add_zone`
+  and `set_zone_defaults` write a zone's default behind both, and an order that
+  cannot give this is refused, naming the rules in the way. The lists of two
+  bindings that the same traffic can match are never refused: the first match
+  decides, and `get_rule_table` shows it. P2: the closing element denies IPv6
   neighbour discovery too. P3: `unreported_matches` names the value of each
   condition and is part of the key of every rule that has a key. P5,
-  `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark
-  are replaced: the list is every outbound rule in evaluation order, `uplink`
-  `None` is every uplink, `destination_cidrs` limits the destinations, and
-  `leaves_untranslated` states an exemption, also where the device holds it as
-  a line of a translation rule's list. P6: a read gives `"any"` only where the
-  device's own entry names no uplink. P8: `TrafficMatch` gains `DscpMatch`.
-  P9: `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between
-  two zones covers every protocol, or is refused. P12: a probe of a host name
-  that does not resolve raises.
+  `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark are
+  replaced: the list is every outbound rule in evaluation order, `uplink` `None`
+  is every uplink, `destination_cidrs` limits the destinations, and
+  `leaves_untranslated` states an exemption, also where the device holds it as a
+  line of a translation rule's list. P6: a read gives `"any"` only where the
+  device's own entry names no uplink. P8: `TrafficMatch` gains `DscpMatch`. P9:
+  `ShapingRule.limit_scope` says who shares a limit. P11: `ACCEPT` between two
+  zones covers every protocol, or is refused. P12: a probe of a host name that
+  does not resolve raises.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

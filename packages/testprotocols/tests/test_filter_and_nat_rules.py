@@ -184,6 +184,8 @@ def test_p1_the_place_of_an_access_list() -> None:
         rule,
         "A shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place where the"
         " request's order allows it, and is moved only where that order needs it.",
+        "the caller writes the rule that lets them pass (`SwitchAclRule.replies_only`), and the"
+        " driver adds none.",
         "stand ahead of each rule between two interfaces that lets the binding's traffic through,"
         " and of a zone's default.",
         "a zone's default does not count as a rule that blocks.",
@@ -191,8 +193,7 @@ def test_p1_the_place_of_an_access_list() -> None:
         " the same traffic is dropped.",
         "Any other order that cannot give this placement is refused per value",
     )
-    for gone in ("replies", "stays where it is"):
-        assert gone not in rule, gone
+    assert "stays where it is" not in rule
 
 
 def test_p1_the_lists_of_two_bindings_are_never_refused() -> None:
@@ -732,19 +733,17 @@ def test_gaps() -> None:
     # Not ended: P4 covers the record only.
     assert "- `SiteToSiteVpn.get_vpn_exclusions`" in unmarked
     assert "- `NatRules.get_port_forwarding_rules`" in unmarked
-    # On both one-table families a rule between two interfaces can be reported by neither read.
-    assert "and on the other, a rule between two interfaces that are not both zones" in unmarked
+    # Closed on 2026-12-27: the table read returns the rules neither list reports.
+    assert "`AccessLists.get_rule_table` returns every rule that decides a binding's traffic" in (
+        unmarked
+    )
     assert "`access_lists.py`" in unmarked
     assert "Both reads now report every rule that belongs to their list" in unmarked
     across = gaps[gaps.index("an order across two rule lists that share one device list [") :]
     across = across[: across.index("rules without the driver's mark that no function reports [")]
     assert "`access_lists.py`, `firewall_zones.py`" in across
-    assert (
-        "an own allow rule that another hand put ahead of a pair that blocks reads without a word"
-        " on it, and writing that read back keeps the order; a rule with"
-        " `SwitchAclRule.beyond_binding` that blocks, behind a pair that accepts, reads without"
-        " one too"
-    ) in across
+    assert "a read does show the order, `AccessLists.get_rule_table`" in across
+    assert "`AccessLists.get_rule_table` (2 of 8, 0 of 3, from 2026-12-27" in gaps
     assert "a shaping rule by application, application class, host name or DSCP value" in gaps
     for title in (
         "a 1:1 NAT rule that allows a protocol outside `RuleProtocol`",
@@ -753,3 +752,23 @@ def test_gaps() -> None:
     ):
         assert title in gaps, title
     assert "The `ShapingRule` limit stays recorded here." not in gaps
+
+
+def test_the_table_read_has_a_manifest_row() -> None:
+    design = (ROOT / "docs/architecture/managed-router-protocol-design.md").read_text("utf-8")
+    (row,) = [line for line in design.splitlines() if line.startswith("| M121 |")]
+    assert "`testprotocols:AccessLists.get_rule_table(binding, direction)`" in row
+    assert "documented per-method unsupported case (2 of 8 router families" in row
+
+
+def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
+    proposal = _flat("docs/proposals/2026-12-25-filter-and-nat-rules.md")
+    delta = proposal[proposal.index("## Design delta (2026-12-27)") :]
+    delta = delta[: delta.index("## Review response")]
+    _has(
+        delta,
+        "Decided by the maintainer on 2026-12-27",
+        "They reverse open point 1",
+        "`AccessLists.get_rule_table(binding, direction) -> list[TableRule]`",
+        "`SwitchAclRule.replies_only`",
+    )

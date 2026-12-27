@@ -1259,21 +1259,22 @@ their tags and PR history.
   writing that read back gives the same read; writing back a deny-all list that is held sends
   nothing; only the rules that are on count for that end, and a rule held switched off keeps its
   place and is read and written with its state (`SwitchAclRule.enabled`). A family with one rule
-  table lists every rule that applies to the interface, marks a rule that reaches other bindings
-  with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
-  there. A rule between two interfaces, a zone's default and the rule that lets replies pass belong
-  to `FirewallZones` and stay as held; the list judges the opening of a connection, and replies pass
-  it, by a rule ahead of every rule that can block them where the family needs one, written where no
-  held rule does it; an own rule behind an accepting pair or zone default that can decide its traffic first
-  names it in `unreported_matches`, and a closing element there counts as an open end; a block of
-  either list goes ahead of an allow of the other, and an order that cannot give this, or two
-  bindings' lists the table cannot both apply, is refused per value. The closing element denies IPv6
-  neighbour discovery as well: a driver that let it through stops doing so. Migration: write a list
-  of the binding's own where the family can, else the shared list; implement the two new members, or
-  stub each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of
-  rules or policies of the binding's own; send an empty `set_acl` whoever bound the list, and delete
-  only a list that carries the mark. Design `docs/architecture/managed-router-protocol-design.md`
-  (2026-12-09 delta); Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
+  table lists every rule that applies to the interface and marks a rule that reaches other bindings
+  with `beyond_binding=True`; `set_acl` replaces both kinds, so a shared rule the list leaves out is
+  removed for every binding, one equal to a held rule is kept with the interfaces it names, and one
+  that equals none is written without an interface. The name mark plays no part there. A rule
+  between two interfaces and a zone's default belong to `FirewallZones` and stay as held; a block of
+  either list goes ahead of an allow of the other, and an order that cannot give this is refused per
+  value, while the lists of two bindings are never refused and the first match decides. The driver
+  adds no rule for replies: the caller writes one with `replies_only=True`. The closing element
+  denies IPv6 neighbour discovery as well: a driver that let it through stops doing so. Migration:
+  write a list of the binding's own where the family can, else the shared list; implement the two
+  new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
+  is a block of rules or policies of the binding's own; send an empty `set_acl` whoever bound the
+  list, and delete only a list that carries the mark; on a family with one rule table state in a
+  `lossy:` line how far a shared rule reaches. Design
+  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #122, #124, #132, #141, #NNN.
@@ -1306,6 +1307,15 @@ their tags and PR history.
   of a shared management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124,
   #141; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
   `set_bound_list(binding, direction, list_name)`, the pair without *family*.
+- **protocol member** `testprotocols.access_lists:AccessLists.get_rule_table(binding: AclBinding,
+  direction: AclDirection) -> list[TableRule]` — a new mandatory member; `AccessLists` is
+  unreleased, so no released symbol changes. On a family that holds the rules of all interfaces in
+  one table it returns every rule that can decide the traffic of the binding, whoever made it, in
+  the order the device evaluates them, the rules that are off and the closing elements included,
+  each with the list or function it belongs to. It has no write. Migration: implement it on a family
+  with one rule table; a family that binds a list to each interface stubs it as `raise
+  NotSupportedError("one rule table")`. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md`
+  P1 (its Design delta of 2026-12-27); PR #NNN.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -2348,17 +2358,18 @@ their tags and PR history.
   and a rule that is off neither opens nor closes it; a rule tied to a time range is returned with
   the time range named in `SwitchAclRule.unreported_matches`, and a write that keeps the rule keeps
   its time range. On a family with one rule table the list of an interface holds every rule that
-  applies to it, a rule that also filters other bindings marked `beyond_binding` and kept by every
-  write. The closing element denies IPv6 neighbour discovery too, and the order between an IPv4 and
-  an IPv6 rule decides no packet, so any is accepted. The bound list of one slot (the binding, the
-  direction and the address family, named by the caller) is read by `get_bound_list` (the device's
-  own name of the list, whoever bound it; `None` where the slot holds none; it raises naming them
-  where the slot holds more than one list) and written by `set_bound_list` (an existing list,
-  `KeyError` where the device holds none of that name; `None` unbinds whatever list the slot holds
-  and deletes it only where it carries the driver's mark and no binding names it; every other slot
-  untouched); a family whose filter is a block of rules of the binding's own refuses both.
-  `SwitchAcl` keeps the released `str` binding. design
-  `docs/architecture/managed-router-protocol-design.md` M6, M113; Proposal
+  applies to it, a rule that also filters other bindings marked `beyond_binding` and written like
+  the others, and `get_rule_table` returns every rule that decides a binding's traffic, in the
+  device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
+  closing element denies IPv6 neighbour discovery too, and the order between an IPv4 and an IPv6
+  rule decides no packet, so any is accepted. The bound list of one slot (the binding, the direction
+  and the address family, named by the caller) is read by `get_bound_list` (the device's own name of
+  the list, whoever bound it; `None` where the slot holds none; it raises naming them where the slot
+  holds more than one list) and written by `set_bound_list` (an existing list, `KeyError` where the
+  device holds none of that name; `None` unbinds whatever list the slot holds and deletes it only
+  where it carries the driver's mark and no binding names it; every other slot untouched); a family
+  whose filter is a block of rules of the binding's own refuses both. `SwitchAcl` keeps the released
+  `str` binding. design `docs/architecture/managed-router-protocol-design.md` M6, M113; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
@@ -3170,21 +3181,22 @@ their tags and PR history.
   `testprotocols.models.firewall:FirewallRule.unreported_matches`, `NatRule.unreported_matches`,
   `PortMapping.unreported_matches`, `testprotocols.models.switch:SwitchAclRule.unreported_matches`,
   `QosRule.unreported_matches` — `unreported_matches: tuple[str, ...] = ()`, keyword-only, last
-  (before `beyond_binding` on `SwitchAclRule`): the match conditions of the rule the record has no
-  field for, in the device's own words, each with its value (`dscp=46`), sorted; a protocol
-  `RuleProtocol` has no member for reads `ANY` with the protocol here; the empty tuple means that
-  the reported fields are the whole match. A rule that carries one matches part of the traffic its
-  other fields describe. On a write, a rule equal to a held one keeps that rule and its conditions;
-  a rule that names a condition no held rule carries is refused per value; a rule given without the
-  held rule's conditions is another rule, written without them. The words are part of the key of
-  every rule that has one (`ShapingRule`, `QosRule`, `UplinkSelectionRule`, `PortForwardRule`,
-  `OneToOneNatRule`, `OneToManyNatRule`, `VpnExclusion`, `OutboundNatRule`), compared as a set. When
-  a later release gives a condition a field, its word stays here for the deprecation period.
-  `Firewall.add_port_mapping` refuses a mapping with a word per value. A released construction stays
-  valid. Migration: a driver fills it on every rule it reports, names the value in each word, sorts
-  the words and pairs rules by the key including them; a consumer that takes a rule for the whole
-  match reads it first, as `testoperations.segmentation:find_matching_deny` does (`###
-  testoperations`, *Changed*). Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
+  (before `beyond_binding` and `replies_only` on `SwitchAclRule`): the match conditions of the rule
+  the record has no field for, in the device's own words, each with its value (`dscp=46`), sorted; a
+  protocol `RuleProtocol` has no member for reads `ANY` with the protocol here; the empty tuple
+  means that the reported fields are the whole match. A rule that carries one matches part of the
+  traffic its other fields describe. On a write, a rule equal to a held one keeps that rule and its
+  conditions; a rule that names a condition no held rule carries is refused per value; a rule given
+  without the held rule's conditions is another rule, written without them. The words are part of
+  the key of every rule that has one (`ShapingRule`, `QosRule`, `UplinkSelectionRule`,
+  `PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule`, `VpnExclusion`, `OutboundNatRule`),
+  compared as a set. When a later release gives a condition a field, its word stays here for the
+  deprecation period. `Firewall.add_port_mapping` refuses a mapping with a word per value. A
+  released construction stays valid. Migration: a driver fills it on every rule it reports, names
+  the value in each word, sorts the words and pairs rules by the key including them; a consumer that
+  takes a rule for the whole match reads it first, as
+  `testoperations.segmentation:find_matching_deny` does (`### testoperations`, *Changed*). Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P3, P4; PRs #141, #NNN.
 - **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
   `BLOCKED` — a port that authenticates by MAC address through an AAA server, one that accepts
@@ -3230,12 +3242,26 @@ their tags and PR history.
   `BgpProcess(vrf, device_id)`, one entry of `Bgp.list_bgp_processes`. `device_id` is the
   device's own ID or name, a label and never an argument, `None` where the family gives none.
   Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PR #143.
-- **field** `testprotocols.models:SwitchAclRule.beyond_binding` — `bool = False`, keyword-only,
-  last: `True` where the device holds the rule once, in a table all interfaces share, and it filters
-  other bindings too. `AccessLists.set_acl` keeps such a rule and refuses a list that leaves it out,
-  changes it or reorders it. A family that binds lists reads `False` and refuses `True` per value.
-  Migration: none; a released construction stays valid. Proposal
+- **field** `testprotocols.models:SwitchAclRule.beyond_binding` — `bool = False`, keyword-only:
+  `True` where the device holds the rule once, in a table all interfaces share, and it filters other
+  bindings too. `AccessLists.set_acl` writes such a rule like any other of the list: one the list
+  leaves out is removed for every binding. A family that binds lists reads `False` and refuses
+  `True` per value. Migration: none; a released construction stays valid. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PR #NNN.
+- **field** `testprotocols.models:SwitchAclRule.replies_only` — `bool = False`, keyword-only, last:
+  `True` where the rule matches only packets of a connection the device already let in, and of
+  connections related to it, by the device's own connection tracking. A match on TCP flags stays a
+  word in `unreported_matches`. A family without such a match, or one that needs no rule for
+  replies, refuses `True` per value. Migration: a driver reports it on every rule that carries
+  exactly this match; a consumer that takes a rule for the whole match reads it first. A released
+  construction stays valid. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its
+  Design delta of 2026-12-27); PR #NNN.
+- **models** `testprotocols.models:TableRule` and `RuleSource` — what `AccessLists.get_rule_table`
+  returns: `TableRule(rule, source, ingress, egress)`, frozen and keyword-only, *ingress* and
+  *egress* the interfaces, lists or zones the rule names on each side, empty for every interface;
+  `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`, `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`.
+  Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27);
+  PR #NNN.
 - **fields** `testprotocols.models:L3Rule.src_cidrs` and `dst_cidrs` — `tuple[str, ...] | None =
   None`, keyword-only: the typed forms of the deprecated address texts, the empty tuple meaning any
   address. A driver fills both forms; a family that holds one address per side refuses several per
@@ -3943,22 +3969,20 @@ their tags and PR history.
   write is refused only where, on the named object, it cannot be exact, cannot read back or has no
   way back, or where no documented form or no such object exists; the refusal names the ground and
   the way out. A removal is sent. "Shared-object scope": a setting several objects share is written,
-  never refused for its reach; four exceptions stay refused, a slot that holds one object at a
-  time, one management service on a shared list, one routing process that serves several
-  instances or address families, and a filter rule that several bindings share
-  (`SwitchAclRule.beyond_binding`), which a write for one binding neither changes nor adds. "Read
-  and write reach": an object is reported with the fields the record has, a rule names its further
-  match conditions, each with its value, in *unreported_matches*, and a read raises only where a
-  reported field would be false or two objects differ only in something unreported; an object is no
-  longer left out over a further match condition. "Reads back" names one exception, the rule by
-  which a family with one rule table lets replies pass. "Matched by key": while two entries of one
-  key are held, a list that leaves the key out is sent, and one that keeps it is refused per value.
-  "Undo" restores what the record states. "Which error" orders the six cases; a write that would
-  keep or change an object its read raises over raises the same no-acknowledgement error.
-  `docs/proposals/README.md`: rung 5 states when a released function changes at once; question 11
-  keeps the refusal of a write that would displace another member's object, has a write to a shared
-  value sent, and gains "Granularity"; question 12 has "Visibility" in place of "Partial reads".
-  Text only; no signature changes. Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
+  never refused for its reach; three exceptions stay refused, a slot that holds one object at a
+  time, one management service on a shared list, and one routing process that serves several
+  instances or address families. "Read and write reach": an object is reported with the fields the
+  record has, a rule names its further match conditions, each with its value, in
+  *unreported_matches*, and a read raises only where a reported field would be false or two objects
+  differ only in something unreported; an object is no longer left out over a further match
+  condition. "Matched by key": while two entries of one key are held, a list that leaves the key out
+  is sent, and one that keeps it is refused per value. "Undo" restores what the record states.
+  "Which error" orders the six cases; a write that would keep or change an object its read raises
+  over raises the same no-acknowledgement error. `docs/proposals/README.md`: rung 5 states when a
+  released function changes at once; question 11 keeps the refusal of a write that would displace
+  another member's object, has a write to a shared value sent, and gains "Granularity"; question 12
+  has "Visibility" in place of "Partial reads". Text only; no signature changes. Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P3; PRs #141, #NNN.
 - **protocol members** `testprotocols.static_routes:StaticRoutes.list_static_routes`,
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (the rule
