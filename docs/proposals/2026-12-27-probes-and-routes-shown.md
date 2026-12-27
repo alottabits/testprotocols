@@ -399,7 +399,8 @@ none of its own.
   plain `Enum` never equals the name of an instance; `LocalAccounts` and `ExclusionExit` have this form for that reason.
 - **Beside a DHCP next hop**: allowed, since the syntax of one family prints both words; the others refuse it per value.
 - **Two entries that differ in `gateway_vrf` only** are two records. Where the device would replace an entry of another
-  key by the new one, or its removal cannot tell two apart, the call is refused per value, naming the held entry.
+  key by the new one, or its removal cannot tell two apart, the call is refused per value, naming the held entry: the
+  driver's own command would destroy a route the caller did not name ("The only exceptions, which stay refused").
 - **Mechanism**: `extend`
   The field alone does not reach the removal.
 - **Placement**: contract, `packages/testprotocols`.
