@@ -1249,6 +1249,25 @@ it. Where this section and a table above differ, this section is the later readi
 - **P1, Junos, EX2300 and EX4400, TLS without a port: open.** The `port (Syslog)` page prints "Default: 514" and
   names no transport; no page prints a TLS default for `system syslog host`. The interim stands: a TLS entry that
   prints no port makes the read raise.
+- **P1, P2, Catalyst SD-WAN: the fields, from the product's own schema.** The vendor's Terraform provider
+  (`CiscoDevNet/terraform-provider-sdwan`, commit fb7034a24, `gen/models/profile_parcels/system_logging.json`)
+  carries the schema of the logging parcel. A server has a VPN (0 to 65530, default 0), a TLS switch (default
+  off), a TLS profile name, a priority and a source interface, and neither a transport nor a port. So TLS off stays
+  open, and 6514 with TLS on stays an inference. The schema takes only an address for a new server, where the
+  guide's Table 5 names a host name too; the driver refuses a new host name per value, with a device check. The
+  guide requires one source interface for all servers, so a new server takes the one a kept server of its VPN
+  holds, and the driver's docstring says so.
+- **P2, *tls_profile* on Junos, EX2300 and EX4400.** The TLS object is the trusted CA group: `tlsdetails (System
+  Syslog)`, `trusted-ca-group trusted-ca-group-name`, "Use this option to specify trusted CA group for
+  authentication." An entry that names a `certificate-authority` instead makes the read raise, since the record
+  names one object. The same page and "Support for syslog over TLS" (release notes 21.2R1) state no default port.
+- **P1, Omada SG3452P: the empty list over a held server is refused.** The accepted interim says that it is sent.
+  No page shows a form that clears the server's host, and switching the setting off is no removal ("Removals"), so
+  the driver sends nothing and refuses. Where no server is held the empty list is accepted.
+- **P1, the roles on Meraki MS225 and MS355.** "Syslog Server Overview and Configuration" says "MS Switches
+  currently support only Event Log messages." The driver writes `EVENT_LOG` alone and refuses the other roles per
+  value, as `SyslogServer` provides for a role the family cannot map. A transport other than UDP on a
+  server that another product of the network uses is reported and kept.
 - **P1, `get_syslog_servers`.** The accepted sentence "One case is left out by design" stands word for word beside
   two cases the docstrings already state: a destination no role selects a message for (the same docstring), and a
   server learnt from DHCP (`set_syslog_servers`).
