@@ -159,11 +159,11 @@ table; P1 and P2 refer to that docstring, and the driver concerned states the in
   *Docstring of `NtpServer`*, **replacing** the paragraph on identity:
   > *vrf* is the routing instance the server is reached in, by the rules of ``SyslogServer.vrf``. A server is
   > identified by *host* (an address by value, a name without regard to case) and *vrf* together. The same two
-  > twice in a request is refused per value, and so is a second instance of one host on a family that identifies a
-  > server by its host alone.
+  > twice in a request is a caller error (``ValueError``). A second instance of one host is refused per value on a
+  > family that identifies a server by its host alone.
 
-  The refusal of a key given twice is the present rule of `SyslogServer` and `NtpServer`. Whether it becomes a
-  `ValueError` in every list is a separate decision; this sentence then follows it.
+  The maintainer decided on 2026-12-27 that a stated key given twice in a request is a caller error in every list; that
+  change has a pull request of its own.
 
   *Docstrings of `get_ntp_servers` and `set_ntp_servers`*: the words on a server of another routing instance are
   **removed**. **Added**: "The list is the whole list, in every routing instance." The rule of
@@ -312,8 +312,9 @@ table; P1 and P2 refer to that docstring, and the driver concerned states the in
 
   *Catalyst SD-WAN* (*Systems and Interfaces Configuration Guide*, "Configure System Logging"). Syslog uses the one
   inventory key that `2026-12-27-every-rule-shown.md`, P1, names for every capability. With one service VPN the
-  key can be left out, and `None` is that VPN. With several and no key, `get_syslog_servers` raises the
-  no-acknowledgement error, naming the key, and so does a write of a non-empty list. Today that read works.
+  key can be left out, and `None` is that VPN. With several and no key, `get_syslog_servers` raises the configuration
+  error of the driver that P1 there states, naming the key, and so does a write of a non-empty list. Today that read
+  works.
 
 ### P5 — model `SyslogServer`: a destination that receives other messages, or none
 
