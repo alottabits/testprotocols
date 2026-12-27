@@ -1143,7 +1143,8 @@ of `gateway`; `[]` beside a *network* is a pool that hands out no gateway, where
 has *network* or *gateway* given alone as a `ValueError` (gateways without a *network* still
 are). `None` bounds mean the widest range the device's own form holds, and each driver states
 whether the gateways' addresses are in it. Until a page or a device shows what a pool without a
-gateway hands out on a family, its read raises over such a pool and `[]` is refused per value.
+gateway hands out on a family, its read raises over such a pool and `[]` is refused per value (the
+proposal's Design delta names the families).
 P7: a reservation and an option carry their own switch, which no driver of these families found:
 they read `True` and refuse `False`. P8: a discard route is stated by `StaticRoute` (its delta
 of this date in `docs/architecture/static-routes-protocol-design.md`). P14: `GatewayRedundancy`
@@ -1153,7 +1154,7 @@ identified by *interface* and *area*, so one interface in two areas is two state
 are compared by value and read dotted; the removal of a process takes several steps in no fixed
 order. P2 and P4 are as in the delta of this date of
 `docs/architecture/l2-switch-protocol-design.md`, its open device check on the native VLAN
-included; `SwitchQos.get_port_rules` is expected on 6 of the 7 families on this list.
+included; `SwitchQos.get_port_rules` is implemented on 6 of the 7 families on this list.
 
 **2026-12-26 — OSPF and BGP name the process they are about.** The routing-processes proposal
 (`docs/proposals/2026-12-25-routing-processes.md`, P1 to P5; its `feat:` PR) ends "Scope —

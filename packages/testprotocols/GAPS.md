@@ -1240,7 +1240,7 @@ record (2026-10-24)", findings).
 - **2026-12-04 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
   trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
   the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
-  (`auto_negotiate`; `speeds_mbps`, the set advertised, empty = not restricted; `duplex`, full or
+  (`auto_negotiate`; `speeds_mbps`, the set advertised, or the one forced speed; empty = not restricted; `duplex`, full or
   half, `None` = not restricted), keyed by
   the port name `PortStatus` lists. The read is the configured setting; the negotiated result
   stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.

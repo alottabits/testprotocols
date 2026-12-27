@@ -833,11 +833,10 @@ the option (accepted 2026-12-26).
 
 **2026-12-26 — discard routes, own switches of DHCP entries, keys and order.** The
 router-and-switch-records proposal (`docs/proposals/2026-12-25-router-and-switch-records.md`,
-P7, P8, P12 and P15; its `feat:` PR) changes these records on the appliance columns; the record
+P7, P8 and P15; its `feat:` PR) changes these records on the appliance columns; the record
 above and its deltas stand as first written. P7: `DhcpReservation.enabled` and
 `DhcpOption.enabled` reach `VlanConfig`; no driver of the 5 families found such a switch, so
 they read `True` and refuse `False` per value. P8: 2 of the 5 hold a discard route, 1 with a
-documented notice (silent) and 1 that reads `UNSTATED`; 3 refuse `discard=True`. P12:
-`AaaServerConfig.acct_secret` is `None` where one secret serves both. P15: a BGP neighbour is
-identified by *peer_ip*, *advertised_networks*, *relay_targets* and *reserved_ranges* are sets,
-and *dns_servers* is ordered.
+documented notice (silent) and 1 that reads `UNSTATED`; 3 refuse `discard=True`. P15: a BGP
+neighbour is identified by *peer_ip*, *advertised_networks*, *relay_targets* and
+*reserved_ranges* are sets, and *dns_servers* is ordered.
