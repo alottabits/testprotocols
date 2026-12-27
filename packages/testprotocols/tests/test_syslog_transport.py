@@ -347,8 +347,8 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
                 "`SyslogConfig.get_syslog_enabled`), only a complete command reference",
                 "(an NTP server of another routing instance; a syslog destination of a part of"
                 " the network that no document establishes as a routing instance)",
-                "takes the device's own default for every parameter the read does not report (or the"
-                " value its docstring states",
+                "takes the device's own default for every parameter the read does not report (or"
+                " the value its docstring states",
             ),
         ),
         (
