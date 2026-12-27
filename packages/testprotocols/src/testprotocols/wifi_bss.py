@@ -87,7 +87,8 @@ class WifiBss(Protocol):
         the WPA3 specification): ``WPA3_SAE``, ``WPA3_EAP`` and ``WPA3_EAP_192`` (the
         WPA3-only modes), ``OWE``, and any security mode on a BSS on 6 GHz. For these a
         driver applies ``REQUIRED`` whatever *mfp* says, and the paired read
-        (``get_bss_config``) reports ``REQUIRED``.
+        (``get_bss_config``) reports ``REQUIRED``, or ``None`` where the device does not report
+        the setting.
 
         Raises ValueError on a duplicate *name* or on missing
         mode-required arguments.
@@ -160,7 +161,7 @@ class WifiBss(Protocol):
         ``WPA3_EAP``, ``WPA3_EAP_192``, ``OWE`` and any BSS on 6 GHz require
         management-frame protection: a driver applies
         ``REQUIRED`` whatever *mfp* says, and the paired read (``get_bss_config``)
-        reports ``REQUIRED``.
+        reports ``REQUIRED``, or ``None`` where the device does not report the setting.
         Reconfiguration disconnects currently associated clients on most
         drivers; tests should expect re-association.
         """

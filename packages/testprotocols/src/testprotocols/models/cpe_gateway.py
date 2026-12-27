@@ -2,7 +2,8 @@
 the host table, host filtering, automatic port mapping and the USP agent (design §6).
 
 Every record is frozen; every closed set is a ``StrEnum`` whose values are the lower-case
-form of the member names, except ``Weekday``, an ``IntEnum`` with ISO numbering. A field
+form of the member names, except ``Weekday``, an ``IntEnum`` with ISO numbering, and
+``WanKeep`` and ``WanUnreported``, each a plain ``Enum`` that stands beside a name. A field
 typed ``X | None`` states what its absence means in the record's docstring. Vendor neutrality
 is part of the contract: no product name appears in this module.
 """
@@ -11,39 +12,101 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import time
-from enum import IntEnum, StrEnum
+from enum import Enum, IntEnum, StrEnum
 
 from testprotocols.models.firewall import PortMappingProtocol
 from testprotocols.models.l2_common import StpMode, StpPortState
+from testprotocols.models.networking import Secret
 
 # --- The WAN connection -----------------------------------------------------------------
 
 
 class WanMode(StrEnum):
-    """How the WAN connection obtains its address: a lease, a static assignment or a PPPoE
-    session. IPoE on a tagged uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set.
+    """How the WAN connection is to obtain its address: the request enum. IPoE on a tagged
+    uplink is ``DHCP`` or ``STATIC`` with the ``vlan`` part set.
 
-    ``UNKNOWN``: the device does not state how the connection obtains its address (a family
-    that publishes an IP connection without its addressing method), or states a word this
-    contract has no member for. A driver reports it and never picks ``DHCP`` or ``STATIC`` in
-    its place (``docs/archetypes/README.md``, "Nothing picked", "Unrecognised word"). It is a
-    read value: a write may carry it only for a connection that reads ``UNKNOWN``, where it
-    leaves the addressing method as the device holds it, so ``set(get())`` sends nothing for
-    it; on any other connection it is a caller error (``ValueError``)."""
+    ``AS_HELD`` keeps the addressing method the connection holds, whatever it is, with that
+    method's own parts; nothing is sent for them. It is a choice of the caller, not a
+    cannot-tell member."""
 
     DHCP = "dhcp"
     STATIC = "static"
     PPPOE = "pppoe"
-    UNKNOWN = "unknown"
+    AS_HELD = "as_held"  # keep the method the connection holds; nothing is sent for it
+
+
+class WanModeKind(StrEnum):
+    """How the WAN connection obtains its address, as read: the result enum.
+
+    ``UNKNOWN``: the device does not state how the connection obtains its address (a family
+    that publishes an IP connection without its addressing method), or states a word this
+    contract has no member for. A driver reports it and never picks ``DHCP`` or ``STATIC`` in
+    its place (``docs/archetypes/README.md``, "Nothing picked", "Unrecognised word"). Until each
+    has a member of its own, ``UNKNOWN`` also stands for two states a device does report: IPv4
+    switched off, and IPv4 carried over IPv6 (DS-Lite)."""
+
+    DHCP = "dhcp"
+    STATIC = "static"
+    PPPOE = "pppoe"
+    UNKNOWN = "unknown"  # not stated, or no member for what is stated
 
 
 class WanIpv6Mode(StrEnum):
-    """How the connection obtains its IPv6 address and prefix, or ``DISABLED``."""
+    """How the connection is to obtain its IPv6 address and prefix: the request enum.
 
-    DISABLED = "disabled"
+    ``DISABLED`` switches off the IPv6 part the connection holds and keeps it; to have no IPv6
+    part, the connection's *ipv6* is ``None``. ``AS_HELD`` keeps the IPv6 part the connection
+    holds, whatever it is; nothing is sent for the method."""
+
+    DISABLED = "disabled"  # switch the held part off, and keep it
     DHCPV6_PD = "dhcpv6_pd"
     SLAAC = "slaac"
     STATIC = "static"
+    AS_HELD = "as_held"  # keep the IPv6 part the connection holds
+
+
+class WanIpv6ModeKind(StrEnum):
+    """How the connection obtains its IPv6 address and prefix, as read: the result enum.
+
+    ``UNKNOWN``: the device does not state the method, or does not state whether IPv6 is
+    configured at all, or states a word this contract has no member for. An IPv6 address in use
+    does not say how it was obtained, and a word that names only the link the method runs over
+    does not either: a driver reports ``UNKNOWN`` and never picks a method. Until each has a
+    member of its own, ``UNKNOWN`` also stands for two states a device does report: IPv6 in a
+    tunnel, and a DHCPv6 address without a prefix.
+
+    ``DISABLED``: the connection holds an IPv6 part that is switched off. A connection with no
+    IPv6 part has *ipv6* ``None``. Both are IPv6 off for traffic: a test that asserts "off"
+    accepts both. ``DISABLED`` does not name the method the part has: a test that writes a
+    method over it cannot restore the earlier one through the contract."""
+
+    DISABLED = "disabled"  # a part is held, switched off
+    DHCPV6_PD = "dhcpv6_pd"
+    SLAAC = "slaac"
+    STATIC = "static"
+    UNKNOWN = "unknown"  # not stated, or no member for what is stated
+
+
+class WanKeep(Enum):
+    """What a write says for a part it leaves alone: the tag, the PPPoE service name and the
+    interface beneath the connection.
+
+    A plain ``Enum``, not a ``StrEnum``: it never compares equal to a name. ``AS_HELD`` keeps
+    the part as the device holds it, whatever that is; nothing is sent for it. Where nothing is
+    held, as for a connection the device does not hold, it is a ``KeyError``."""
+
+    AS_HELD = "as_held"  # keep the part as the device holds it
+
+
+class WanUnreported(Enum):
+    """What a read says for a part the family does not publish, or whose place on the device is
+    not established: the tag, the PPPoE service name and the interface beneath the connection.
+
+    A plain ``Enum``, for the reason of ``WanKeep``. It never means "none": an untagged
+    connection, a session that takes any service and a connection over no interface read
+    ``None``. A write that carries it is malformed (``ValueError``)."""
+
+    NOT_REPORTED = "not_reported"  # the device does not state the part
 
 
 class WanStatus(StrEnum):
@@ -74,14 +137,31 @@ class ProvisioningMode(StrEnum):
 
 @dataclass(frozen=True)
 class PppoeCredentials:
-    """The PPPoE session's credentials. *password* is required on a write and ``None`` on
-    every read: no family returns a stored secret, and the written value is confirmed by the
-    session reaching ``WanStatus.CONNECTED``. *password* is left out of ``repr``.
-    *service_name* is ``None`` when the session accepts any access concentrator's service."""
+    """The PPPoE session's credentials as a write takes them. *password* is a ``Secret`` in the
+    form ``CLEAR`` or ``DEVICE_STORED``. A family with no input form for stored text refuses
+    ``DEVICE_STORED`` per value (``NotSupportedError``); ``UNREADABLE`` is malformed
+    (``ValueError``). A caller who does not have the password keeps the held credentials with
+    ``WanMode.AS_HELD``. *password* is left out of ``repr``. *service_name* is ``None`` when the
+    session accepts any access concentrator's service; ``WanKeep.AS_HELD`` keeps the held
+    one."""
 
     username: str
-    password: str | None = field(repr=False)
-    service_name: str | None = None
+    password: Secret = field(repr=False)
+    service_name: str | WanKeep | None = None
+
+
+@dataclass(frozen=True)
+class HeldPppoeCredentials:
+    """The PPPoE session's credentials as the reads return them. *password* is a ``Secret`` in
+    the form the family gives it (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), and is left
+    out of ``repr``. *service_name* is ``None`` when the session accepts any access
+    concentrator's service, and ``WanUnreported.NOT_REPORTED`` where the family does not publish
+    it. ``testoperations.wan_connection.restore_request`` gives the credentials that write them
+    back."""
+
+    username: str
+    password: Secret = field(repr=False)
+    service_name: str | WanUnreported | None = field(kw_only=True)  # always stated
 
 
 @dataclass(frozen=True)
@@ -106,9 +186,10 @@ class WanVlan:
 
 @dataclass(frozen=True)
 class WanIpv6:
-    """The connection's IPv6 part. *requested_prefix_length* is ``None`` unless the mode
-    delegates a prefix and a length is requested; *static_address* is ``None`` unless the mode
-    is ``STATIC``."""
+    """The connection's IPv6 part as a write takes it. *requested_prefix_length* is ``None``
+    unless the mode is ``DHCPV6_PD`` and a length is requested; *static_address* is required
+    under ``STATIC`` and ``None`` otherwise. Under ``AS_HELD`` and ``DISABLED`` both are
+    ``None``."""
 
     mode: WanIpv6Mode
     requested_prefix_length: int | None = None
@@ -116,17 +197,56 @@ class WanIpv6:
 
 
 @dataclass(frozen=True)
+class HeldWanIpv6:
+    """The connection's IPv6 part as the reads return it. *requested_prefix_length* is ``None``
+    unless the mode is ``DHCPV6_PD`` and a length is requested. *static_address* is ``None``
+    unless the mode is ``STATIC``, and also under ``STATIC`` where the device states no
+    address."""
+
+    mode: WanIpv6ModeKind
+    requested_prefix_length: int | None = None
+    static_address: str | None = None
+
+
+@dataclass(frozen=True)
 class WanConnectionConfig:
-    """One WAN connection: its *name* (the uplink name ``wan_admin`` takes too), its *mode* and the
-    mode-specific parts. A part that does not apply to the mode is ``None``; a configuration
-    whose parts contradict its mode is rejected before any write."""
+    """One WAN connection as a write takes it: its *name* (the uplink name ``wan_admin`` takes
+    too), its *mode* and the mode-specific parts. A part that does not apply to the mode is
+    ``None``, and under ``WanMode.AS_HELD`` both ``pppoe`` and ``static`` are; a configuration
+    whose parts contradict its mode is rejected before any write. *vlan* ``None`` is an untagged
+    uplink, and ``WanKeep.AS_HELD`` keeps the tag as held. *ipv6* ``None`` is no IPv6 part.
+    *lower_interface* is the interface the connection is to run over, by the device's own name:
+    beneath the tag of *vlan*, and beneath the PPPoE client. Every request states it: a name,
+    ``None`` for a connection over no interface, or ``WanKeep.AS_HELD``."""
 
     name: str
     mode: WanMode
     pppoe: PppoeCredentials | None = None
     static: StaticAddressing | None = None
-    vlan: WanVlan | None = None
+    vlan: WanVlan | WanKeep | None = None
     ipv6: WanIpv6 | None = None
+    lower_interface: str | WanKeep | None = field(kw_only=True)  # always stated
+
+
+@dataclass(frozen=True)
+class HeldWanConnection:
+    """One WAN connection as the reads return it. *pppoe* is filled exactly when *mode* is
+    ``PPPOE``, *static* exactly when it is ``STATIC``. *vlan* ``None`` is an untagged uplink.
+    *ipv6* ``None``: the connection has no IPv6 part; one it holds switched off reads
+    ``WanIpv6ModeKind.DISABLED``. Both are IPv6 off for traffic.
+    *lower_interface* is the interface the connection runs over, by the device's own name:
+    beneath the tag of *vlan*, and beneath the PPPoE client; ``None`` is a connection over no
+    interface. A tag or an interface the device does not state is
+    ``WanUnreported.NOT_REPORTED``, never ``None``.
+    ``testoperations.wan_connection.restore_request`` gives the request that writes it back."""
+
+    name: str
+    mode: WanModeKind
+    pppoe: HeldPppoeCredentials | None = None
+    static: StaticAddressing | None = None
+    vlan: WanVlan | WanUnreported | None = None
+    ipv6: HeldWanIpv6 | None = None
+    lower_interface: str | WanUnreported | None = field(kw_only=True)  # always stated
 
 
 @dataclass(frozen=True)
@@ -177,10 +297,20 @@ class DnsUpstream:
 
 @dataclass(frozen=True)
 class DnsHostOverride:
-    """One name the forwarder answers itself with *address*."""
+    """One name the forwarder answers itself with *address*. *name* and *address* together identify
+    the override: one name with two addresses is two overrides.
+
+    ``enabled`` is the override's own administrative state: ``False`` means the device holds the
+    override switched off; ``True`` otherwise. *match_subdomains* is ``True`` where the override
+    also answers every name below *name*, at any depth, unless another entry of the device answers
+    that name; it is ``False`` where the override answers *name* alone. A family that has no form
+    for a value of either field refuses it per value and never reads it.
+    """
 
     name: str
     address: str
+    enabled: bool = field(default=True, kw_only=True)  # the override's own state
+    match_subdomains: bool = field(default=False, kw_only=True)  # names below it too
 
 
 # --- The bridge ---------------------------------------------------------------------------
@@ -269,8 +399,12 @@ class HostAttachment(StrEnum):
 @dataclass(frozen=True)
 class LanHost:
     """One host the gateway knows. *mac* is the canonical lowercase colon-separated form.
-    *ipv4_address* and *hostname* are ``None`` where the host has none the gateway knows;
-    *interface* is ``None`` where the family publishes no interface.
+
+    *ipv4_addresses* and *ipv6_addresses* are every address the gateway knows for the host, each
+    once, in no meaningful order: compare them as sets. An empty tuple means the gateway knows none
+    for this host. *ipv6_addresses* is ``None`` where the family publishes no IPv6 address of any
+    host. *hostname* is ``None`` where the host has none the gateway knows; *interface* is ``None``
+    where the family publishes no interface.
 
     *attachment* is ``None`` where the gateway does not state how this host attaches (a family
     that publishes the medium for some hosts and leaves it empty for this one reads ``None`` for
@@ -281,8 +415,8 @@ class LanHost:
     """
 
     mac: str
-    ipv4_address: str | None
-    ipv6_addresses: tuple[str, ...]
+    ipv4_addresses: tuple[str, ...]  # empty = the gateway knows none
+    ipv6_addresses: tuple[str, ...] | None  # None = the family publishes none for any host
     hostname: str | None
     attachment: HostAttachment | None
     interface: str | None
@@ -306,8 +440,10 @@ class Weekday(IntEnum):
 
 @dataclass(frozen=True)
 class WeeklySchedule:
-    """The days and the daily window a block applies on; an *end* before *start* runs past
-    midnight."""
+    """The days and the daily window a block applies on. *days* are the days the window starts on.
+    An *end* before *start* runs past midnight, and an *end* equal to *start* is 24 hours. The
+    record holds no check: a driver given empty *days* raises ``ValueError``.
+    """
 
     days: frozenset[Weekday]
     start: time
@@ -317,14 +453,22 @@ class WeeklySchedule:
 @dataclass(frozen=True)
 class HostBlock:
     """A per-host block of traffic through the gateway. *mac* is the canonical lowercase
-    colon-separated form; *schedule* is ``None`` for a block that applies at all times.
+    colon-separated form. *schedules* are the weekly windows the block applies in; the empty set is
+    a block that applies at all times.
+
+    *schedules* states the times at which the host is blocked, whatever entries the device holds
+    them in. A read reports them in one form: times that overlap or adjoin are one run; a run of at
+    most 24 hours is one window, and a longer one is split every 24 hours from its start; windows
+    with the same start and end are one ``WeeklySchedule`` with all their days; and windows that
+    cover the whole week read as the empty set. A write accepts any set of windows and compares the
+    times, not the windows.
 
     ``enabled`` is the block's own administrative state: ``False`` means the device holds the
     block switched off; ``True`` otherwise. ``block_host`` writes it; a family whose blocks have
     no such switch reads ``True`` and refuses ``False`` per value."""
 
     mac: str
-    schedule: WeeklySchedule | None = None
+    schedules: frozenset[WeeklySchedule] = frozenset()  # empty = at all times
     enabled: bool = True
 
 
@@ -368,15 +512,25 @@ class UspTransport(StrEnum):
 
 @dataclass(frozen=True)
 class UspController:
-    """The controller the USP agent connects to. *path* is the WebSocket resource path and
-    ``None`` on the other transports, which have none."""
+    """One controller of the USP agent. *endpoint_id* is the controller's endpoint identifier and
+    the key, compared as written. *path* is the WebSocket resource path and ``None`` on the other
+    transports, which have none.
 
-    endpoint_id: str
+    ``enabled`` is the controller's own administrative state: ``False`` means the device holds the
+    controller switched off; ``True`` otherwise. A family whose controllers have no such switch
+    reads ``True`` and refuses ``False`` per value.
+
+    The credentials the agent uses with the controller, and the rights the controller has on the
+    device, are not reported; the driver's docstring names those the family holds.
+    """
+
+    endpoint_id: str  # the key
     transport: UspTransport
     host: str
     port: int
     path: str | None
     tls: bool
+    enabled: bool = field(default=True, kw_only=True)  # the controller's own state
 
 
 @dataclass(frozen=True)

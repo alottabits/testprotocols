@@ -1427,9 +1427,10 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | Write | Paired read / observation | Multi-step? failure outcome |
 | --- | --- | --- |
 | `WanConnection.set_wan_connection` | `get_wan_connection`, `get_wan_state` (`CONNECTED` after `AUTHENTICATING` confirms the password) | yes on columns 1, 2, 3 and 5: raises naming the step; column 2's steps are staged under a change-file path unique to the session and fresh per write and never committed, columns 1, 3 and 5 leave the steps before |
+| `WanConnection.remove_wan_connection` (delta of 2026-12-26) | `list_wan_connections` | yes on column 5 (one request per object): raises naming the step, the steps before it stand; one commit on column 2; columns 1, 3 and 4 refuse it |
 | `WanConnection.reset_session` (PPPoE lever; raises on the other modes) | `get_wan_state` status cycling; `await_reachability` from a LAN client | yes on columns 2, 4 and 5 (the session is torn down, then re-established: two device steps); a refusal at the second step names it and leaves the session down; one parameter write on columns 1 and 3 |
 | `DnsForwarder.set_upstreams` (list replace) | `get_upstreams` (set equality) | yes on columns 1 and 3 (existing instances rewritten in place, the difference added or deleted, so no step leaves the forwarder without an upstream; one set per parameter): raises naming the step; one commit on column 2, one property set on column 5 |
-| `DnsForwarder.add_host_override` / `remove_host_override` | `list_host_overrides` | no |
+| `DnsForwarder.add_host_override` / `remove_host_override` (delta of 2026-12-26) | `list_host_overrides` | the add: yes on columns 1 (the host entry, then its address) and 3 (the line, then the reload of the forwarder), one request on columns 4 and 5; the removal, which takes every held entry of the name and address: yes on column 1 (one delete per address, or per host entry), column 3 (one edit per held line, then the reload) and columns 4 and 5 (one request per held entry); each raises naming the step, and the steps before it stand; one commit on column 2 |
 | `DnsForwarder.set_rebind_protection` | `get_rebind_protection` | no |
 | `L2Bridge.create_bridge` / `delete_bridge` | `list_bridges`, `get_bridge` | yes on columns 1 and 3 (the object add, then the STP parameter): raises naming the step; one staged write on column 2, one command on column 5 |
 | `L2Bridge.add_member` / `remove_member` | `get_members` | no |
@@ -1441,7 +1442,7 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `DeviceLifecycle.import_configuration` (lever) | `wait_for_boot` where the family reboots; the test re-reads a setting it changed after the export (`wifi_bss.get_bss_config`) | no (one archive) |
 | `Tr069Client.set_acs` | `get_acs` (passwords `None`); `is_tr069_connected` after the next inform confirms the credentials | yes on columns 1, 3 and 4 (one set or one action per parameter group): raises naming the step |
 | `Tr069Client.force_inform` (lever) | `is_tr069_connected`; the test-bed ACS's inform record | no |
-| `UspAgent.set_controller` | `get_controller` | yes on columns 1, 3 and 4 (write the agent's file and restart the agent; one set per parameter on column 4): raises naming the step |
+| `UspAgent.set_controller` / `remove_controller` (delta of 2026-12-26) | `list_controllers` | yes on columns 1, 3 and 4 (write the agent's file and restart the agent; one set per parameter on column 4): raises naming the step |
 | `VoiceGateway.set_sip_account` / `remove_sip_account` (`tier-staged`, M32: the grain it takes when it lands) | `list_sip_accounts` (password `None`); `get_sip_registration` `REGISTERED` confirms the credentials | yes on columns 1, 2, 3 and 4 (one set per parameter; account section then reload on column 2; one action per parameter group on column 4): raises naming the step |
 | `WifiOnboarding.cancel_wps` (lever) | `get_wps_state` | no |
 | `WifiMesh.steer_client` (existing lever) | `get_topology` showing the station on the target agent | as today |
@@ -3285,3 +3286,68 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   for "meshed" reads `meshed`. P15's syslog and NTP members reach the 5 families in the same way
   (syslog destinations left out reported on 2; the NTP client's switch pair implemented on 4 of
   the 4 that implement `NtpConfig`). No manifest Outcome or placement changes.
+- **2026-12-26 — delta: the home-gateway records (M7, M10, M11, M22, M24, M35).** The
+  home-gateway proposal (`docs/proposals/2026-12-25-home-gateway-records.md`); its `feat!:` PR.
+  The records above stand as written, except for the decisions it reopens. *Host filtering,
+  M11*: a host block has a set of weekly windows, `HostBlock.schedules`, in place of one
+  schedule; a read states the times in one form, whatever entries the device holds them in, and
+  only a host whose entries are partly switched off has two records. *Remote management, M35*:
+  the agent has a list of controllers keyed by endpoint identifier (`list_controllers`,
+  `remove_controller`, in place of `get_controller`), and `set_controller` leaves the other
+  controllers as held; the `UspAgent` line of column 4 in §8, whose write grants every access
+  right and deletes the other entries, is replaced: a new controller takes the device's own
+  default for each setting without a field, and where the family requires such a setting and
+  documents no default, the add is refused naming it. In the table of writes,
+  `DnsForwarder.add_host_override` and `remove_host_override` are multi-step on every column but
+  the second: the add is also a change, and the removal takes every entry of the key.
+  `UspAgent.set_controller`
+  and `UspAgent.remove_controller` pair with `list_controllers`; a removal rejected at any step
+  raises naming the step. *Remote management, M22*: the two ACS passwords are `Secret` values
+  in the form each family gives them, where §6 has them `None` on every read. *The DNS
+  forwarder, M7*: a host override has its own state and states whether it answers the names
+  below it. *The host table, M10*: a host has every address the gateway knows, and
+  `ipv6_addresses` is `None` where the family publishes none for any host. *WPS onboarding,
+  M24*: `WpsMethod.UNSTATED` is a session whose method the device does not state, and `None` is
+  left for no session. All 5 reference families implement P1 and P3 to P6, or refuse per value
+  what they cannot hold, and the 3 of the `usp` tier P2. No manifest Outcome or placement
+  changes.
+- **2026-12-26 — delta: the Wi-Fi values a device does not report.** The Wi-Fi proposal
+  (`docs/proposals/2026-12-25-wifi-not-reported.md`); its `feat!:` PR.
+  `WifiStation.associated_since`, the four byte and packet counters and `tx_retries`, and
+  `WifiBssConfig.mfp`, `dtim_period` and `captive_portal` read `None` where the device gives no
+  value. The lines of §8 that give `0`, the time of the read, a DTIM period of 1, a portal
+  "off" or an MFP mode worked out from the security mode for a value the family does not
+  publish are replaced by `None`; a figure a page documents is read, the retry count where a
+  family publishes one included. The fields change with no deprecation period, evidenced by
+  this document's reviewed-family list (`precise-types-design.md`, "The no-period exception").
+  No manifest Outcome or placement changes.
+- **2026-12-26 — delta: the WAN connection read and written as two records (M6).** The WAN
+  proposal (`docs/proposals/2026-12-15-wan-mode-split.md`); its `feat!:` PR.
+  `set_wan_connection` takes a `WanConnectionConfig` and the reads return a
+  `HeldWanConnection`. The mode is `WanMode` in the request (`AS_HELD` keeps the held method)
+  and `WanModeKind` in the read (`UNKNOWN`: not stated, or a word with no member); the IPv6
+  part follows with `WanIpv6Mode` and `WanIpv6ModeKind`, in which `None` is no IPv6 part and
+  `DISABLED` one held and switched off. A tag, a service name or an interface beneath that the
+  family does not publish reads `WanUnreported.NOT_REPORTED`, and `WanKeep.AS_HELD` keeps one.
+  The PPPoE password is a `Secret` (`PppoeCredentials`, `HeldPppoeCredentials`).
+  `lower_interface` names the interface beneath the connection. `set_wan_connection` creates a
+  connection where the family can (2 of 5), and `remove_wan_connection` takes one away there;
+  the other 3 refuse it. `testoperations.wan_connection.restore_request` turns a read record
+  into the request that writes it back. This supersedes: the write sentence of the 2026-12-09
+  delta ("A write may carry it only for a connection that reads `UNKNOWN`"); in §6, the
+  password that reads `None` "because no column returns a stored secret", the one
+  `WanConnectionConfig` record for both directions, and "`WanMode` has three values"; in the
+  table of writes, the confirmation of the password by `CONNECTED` alone, which now serves only
+  where the read does not give it; in §8, the lines on a password that is never returned
+  (columns 2 and 5), on an IP connection that reads `WanMode.UNKNOWN` and an IPv6 address that
+  reads `DHCPV6_PD` (column 4, now `WanModeKind.UNKNOWN` and `WanIpv6ModeKind.UNKNOWN`), on
+  `DISABLED` that is never read (column 5), and on `ipv6=None` and `DISABLED` that write one
+  device value and both read back as `None` (columns 1 and 3): column 1 reads a static address
+  held switched off as `DISABLED` and writes `DISABLED` over a static address only, column 3
+  reads and writes `DISABLED` and refuses `None`, and column 1's `ppp6`, written for `SLAAC`,
+  reads `UNKNOWN` until a document names its method, so a write that would only read back as
+  `UNKNOWN` is refused; and the member and record lists of row M6, which gain
+  `remove_wan_connection`, `WanModeKind`, `WanIpv6ModeKind`, `WanKeep`, `WanUnreported`,
+  `HeldWanConnection`, `HeldWanIpv6` and `HeldPppoeCredentials`. Four states a device reports
+  read `UNKNOWN` until after 0.14.0 (`GAPS.md`, 2026-12-26). No manifest Outcome or placement
+  changes.

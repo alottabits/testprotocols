@@ -389,8 +389,9 @@ The review answers these questions, in this order, for every item:
     selects an existing object (of a get-one, edit, remove, enable or
     disable member) are the device's own key for the object, with every
     part that makes it unique: a route is its name within its routing
-    instance; an uplink is the interface the device names, and a label the
-    device attaches to the uplink is an attribute. The docstring states the
+    instance; an uplink is the interface the device names, or the uplink's
+    own key where one interface carries several, and a label the device
+    attaches to the uplink is an attribute. The docstring states the
     key. The same object has the same key in every member of the
     archetypes composing the capability. A selector two held objects
     answer to is refused, never resolved by picking one; in a list write,

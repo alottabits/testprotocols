@@ -1813,7 +1813,8 @@ decided against building now, each with the trigger that reopens it.
   operation on a majority of the reviewed families. Neither has a row in the design's §2; a
   consumer that needs one on a gateway composes it plugin-local until then.
 - *DS-Lite* (an IPv4-over-IPv6 transition, M37): a matrix row. Two families publish it as a
-  status; it would land as a `WanIpv6` part, not a second connection object.
+  status; it would land as a `WanIpv6` part, not a second connection object. *Superseded
+  2026-12-26*: the entry of that date on the four WAN states that read `UNKNOWN` carries it.
 
 **Out of scope right now because:** each sits below the design's evidence bar (a majority of
 the reviewed families) or has no matrix row; the design record is the archetype's design
@@ -1822,8 +1823,8 @@ document itself.
 **Design notes (when picked up):** the staged pair keeps `upgrade_firmware` as the one-step
 member and adds the two levers plus a staged-image read on `DeviceLifecycle`; the voice tier
 lands as the design's §6 states it (five members over the TR-104 account and line objects,
-the password `None` on every read); DS-Lite is a
-`WanIpv6Mode` value or a `WanIpv6` field with its tunnel endpoint.
+the password `None` on every read). The DS-Lite form is
+superseded by the entry of 2026-12-26 on the four WAN states that read `UNKNOWN`.
 
 **Cross-references:** `docs/architecture/cpe-gateway-protocol-design.md` (§4 "Dropped members", §6 "The WAN connection" and "The generic
 introductions", §6 "Mesh and voice", §12 M3, M21, M32 and M37); `devices/cpe_gateway.py`; `device_lifecycle.py`;
@@ -2101,7 +2102,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 **Out of scope right now because:** the proposal leaves PPP session configuration on a router out. Composing the gateway's `WanConnection` whole would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient` (`SPLITS.md` 2026-12-04).
 **Design notes (when picked up):**
 - A write of the PPP part alone, keyed by the PPP-negotiated interface `RoutedInterfaces` lists, beside `WanSession`; not `WanConnection` whole.
-- `PppoeCredentials` is the precedent for the secret: required on a write, `None` on every read, confirmed by the session reaching `WanStatus.CONNECTED`.
+- `PppoeCredentials` and `HeldPppoeCredentials` are the precedent for the secret: a `Secret`, written `CLEAR` or `DEVICE_STORED`, read in the form the family gives it, and confirmed by the session reaching `WanStatus.CONNECTED` where the read does not give it.
 **Cross-references:** `wan_session.py`, `wan_connection.py`, `models/cpe_gateway.py` (`PppoeCredentials`, `WanConnectionConfig`), `devices/router.py` (`PppRouterDevice`); `docs/architecture/managed-router-protocol-design.md` M45.
 
 ---
@@ -2195,7 +2196,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 
 ---
 
-## 2026-12-13 — `WanMode`: split into a request enum and a result enum [priority: low]
+## 2026-12-13 — `WanMode`: split into a request enum and a result enum [closed 2026-12-26]
 
 **Signal:** `docs/proposals/2026-12-11-reversible-writes.md`, "Out of scope" and "Release and migration" (the round-one review, note N4). `WanMode` is both the enum a caller passes (`WanConnection.set_wan_connection`, through `WanConnectionConfig.mode`) and the enum a read returns (`get_wan_connection`, `list_wan_connections`), and its `UNKNOWN` is carried on a write: a write may carry it for a connection that reads `UNKNOWN`, where it leaves the addressing method as held. Rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md`) keeps a cannot-tell member out of a request enum: the request and the result are two enums. The proposal does not touch it and records it beside `StpMode` (the entry above), as a released member; it is not at the tag `v0.13.0`, so it is new in 0.14.0 with the CPE gateway archetype. The proposal no longer cites it as a precedent.
 **Trigger to act:** the CPE gateway pass of the reversible-writes work, or the next change proposal to `WanConnection`, or before 0.14.0 (while the split needs no deprecation period).
@@ -2204,6 +2205,7 @@ refusal"). Added on a test, as defaulted fields, so no released driver or reader
 - A request enum whose "keep as held" is an explicit member a caller chooses (as `RemoteLoginAuth.AS_HELD`, P8 of the proposal), and a result enum whose `UNKNOWN` is the cannot-tell member only (as `RemoteLoginAuthKind`).
 - A restore then maps the result member to the request member of the same name and `UNKNOWN` to the keep-as-held member, a transition for `testoperations` (rule C6 of the precise-types design).
 **Cross-references:** `wan_connection.py`, `models/cpe_gateway.py` (`WanMode`, `WanConnectionConfig`); `docs/architecture/precise-types-design.md` ("The cannot-tell member"); the 2026-12-07 `StpMode` entry (this file).
+**Closed (2026-12-26, `docs/proposals/2026-12-15-wan-mode-split.md`, P1):** `WanMode` is the request enum, with `AS_HELD`, and `WanModeKind` the result enum, with `UNKNOWN`; `testoperations.wan_connection.restore_request` maps the one to the other. The IPv6 mode is split in the same way (P2).
 
 ---
 
@@ -2341,7 +2343,7 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 **Signal:** `docs/proposals/2026-12-11-reversible-writes.md`, "Out of scope". The proposal makes every write the managed router composes undoable before 0.14.0, and defers the same work elsewhere:
 - **SD-WAN appliance pass:** the undo inventory of the capabilities only the appliance composes; the one-direction declared capacity of `TrafficShaping`; `StaticRoute` `distance` and the interface next hop on the appliance families whose pages do not show them now; the read and write of hubs under any role on the appliance families that hold such a list.
 - **Managed switch pass:** the undo inventory of the switch-only capabilities; a `LinkAggregation.remove_group` under an identifier the device assigns (on all eight router families the caller chooses it); the members the proposal leaves refused for now on the switch families (its P2 to P7).
-- **CPE gateway pass:** the undo inventory, the largest; the upgrade in one action; the Wi-Fi passphrase and `PppoeCredentials.password` as tagged secrets (the `Secret` record is shaped for them); the members refused for now on the gateway families (its P5, P6 and P11).
+- **CPE gateway pass:** the undo inventory, the largest; the upgrade in one action; the Wi-Fi passphrase as a tagged secret (the `Secret` record is shaped for it); the members refused for now on the gateway families (its P5, P6 and P11).
 - **`testoperations`:** any operation over the new members (a restore helper, a wait for a switch), among them the restore mapping of the remote-login modes (`RemoteLoginAuthKind` to `RemoteLoginAuth`, `UNKNOWN` to `AS_HELD`), a transition that belongs in `testoperations` under rule C6 of `docs/architecture/precise-types-design.md`.
 **Trigger to act:** a test of that archetype that needs to restore what it changed, or the archetype's next change proposal; for `testoperations`, a second consumer that restores the remote-login modes or waits for a switch.
 **Out of scope right now because:** the proposal completes the managed router first, and the passes follow 0.14.0, one per archetype; a member shared with the router is brought under the rules by the proposal already, and a member of a capability only the deferred archetype composes keeps the behaviour its docstring states until its pass.
@@ -2589,3 +2591,53 @@ The three inbound lists of `NatRules` share one list on the same family. There a
 **Trigger to act:** a test that needs steering and application shaping, or an exclusion, together on such a family; for the inbound lists, the result of the device check.
 **Out of scope right now because:** only an order stated in the contract can give a caller these states, and no test needs one yet.
 **Cross-references:** `sdwan_policy_manager.py`, `site_to_site_vpn.py`, `traffic_shaping.py`, `nat_rules.py`; the entry "an order across two rule lists that share one device list" of 2026-12-26.
+
+---
+
+## 2026-12-26 — `WanModeKind`, `WanIpv6ModeKind`: states a device reports that read `UNKNOWN` [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-15-wan-mode-split.md`, P1, P2 and "Decisions reopened". Rule 1 of "The cannot-tell member" (`docs/architecture/precise-types-design.md`) asks for a member of its own for a state the device does report. By the maintainer's decision of 2026-12-25 four such states read `UNKNOWN` in 0.14.0, a dated exception to that rule. Counts are of the 5 reviewed families of the CPE gateway:
+- IPv4 switched off on the connection: 2 families.
+- IPv4 carried over IPv6 (DS-Lite): 1 family as a mode word.
+- IPv6 in a tunnel: 1 family.
+- a DHCPv6 address without a prefix: 1 family.
+
+A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the method the switched-off part has. A test that writes a method over such a part and then `DISABLED` has it off again, with the new method.
+**Trigger to act:** for the four states, the first change proposal to `WanConnection` after 0.14.0, or a test that must tell one of them from "cannot tell". For the held method, a test that switches such a part on and must put its method back.
+**Out of scope right now because:** the maintainer keeps 0.14.0 to the split of the enums; a member added to a result enum later breaks no record and no signature, and the docstrings of both enums name the states until then.
+**Design notes (when picked up):**
+- Each state is settled by a member of its own in the result enum, and in the request enum where a family can write it; DS-Lite may also need its tunnel endpoint.
+- The held method is settled by a field that names it beside `DISABLED`.
+- This entry supersedes the DS-Lite lines of the 2026-10-20 entry on `CpeGatewayDevice` (this file).
+**Cross-references:** `models/cpe_gateway.py` (`WanModeKind`, `WanIpv6ModeKind`), `wan_connection.py`; `docs/architecture/cpe-gateway-protocol-design.md` (delta of 2026-12-26).
+
+---
+
+## 2026-12-26 — `WanUplinks`: several uplinks on one interface [priority: low]
+
+**Signal:** `docs/proposals/2026-12-15-wan-mode-split.md`, P5. On 1 of the 5 reviewed SD-WAN appliance families an interface can carry several uplinks, each with its own address, next hop, VLAN and key. The naming rule (`testprotocols.wan_uplinks`) now lets each take the device's own key of the uplink. The driver work is open: until it is done, a driver may keep failing the read for such an interface, naming it, and its docstring says so. Open device checks on that family:
+- whether its management interface lists a second uplink as a second link on the same interface;
+- which of the two keys that management interface gives a link stays the same when the link's configuration is edited;
+- whether a link has a switch of its own, beside the one of the interface.
+**Trigger to act:** a test bed with an interface that carries several uplinks.
+**Out of scope right now because:** the wording had to come before the release, since a name that changes later breaks its users; no test bed has such an interface.
+**Design notes (when picked up):**
+- An uplink alone on its interface keeps the interface's name.
+- A steering rule or a NAT rule that names only the interface is not translatable one to one: a write is refused and a read fails, as the rule states. `WanLinkAdmin` is the exception: the interface's switch is written and acts on all its uplinks.
+**Cross-references:** `wan_uplinks.py`, `wan_link_admin.py`, `nat_rules.py`, `models/router.py`; `docs/proposals/README.md` (question 12, "Identity").
+
+---
+
+## 2026-12-26 — `WifiBssConfig`, `WifiStation`: values with two meanings, and values missing for some rows only [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-25-wifi-not-reported.md`, open points 2 and 3 and its first review (note N2). Counts are of the 5 reviewed families of the CPE gateway.
+- `WifiBssConfig.vlan_id` and `max_clients`: `None` means "untagged" or "no limit", and on some families also "not reported".
+- `WifiBssConfig.radius_server_name`: `None` where the mode is not an Enterprise one, and where the device does not name the server of an Enterprise BSS; `security_mode` tells the two apart.
+- `WifiStation.rssi_dbm`: 1 family documents a value for "unknown"; it and the two rates (`tx_rate_mbps`, `rx_rate_mbps`) are missing on 1 other for a station whose driver read failed.
+- `bssid`: 3 drivers return `""` where the device shows none.
+- `WifiStation.capability_flags`: 4 drivers return an empty list without saying whether the device reports any.
+**Trigger to act:** the next change proposal to either record after 0.14.0, or a check that shows a reviewed family reporting no value at all for one of these fields (the first condition of "The no-period exception", `docs/architecture/precise-types-design.md`).
+**Out of scope right now because:** a wider type does not separate the two meanings of `None`, and for the other fields no reviewed family is shown to report no value at all, so the exception does not apply.
+**Design notes (when picked up):**
+- `vlan_id` and `max_clients` need a separate form for "not reported", as `WanUnreported` is for the WAN connection's tag.
+**Cross-references:** `models/wifi.py` (`WifiBssConfig`, `WifiStation`), `wifi_bss.py`, `wifi_stations.py`; the 2026-10-05 Wi-Fi entry (this file).
