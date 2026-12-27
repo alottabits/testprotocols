@@ -174,6 +174,10 @@ def test_p1_an_own_rule_behind_an_accepting_rule_names_it() -> None:
         " defaults, that can decide the traffic none of the binding's rules matches.",
         "The list written back unchanged leaves the open end as held. In any other list the caller"
         " drops the word, and the plain allow rule then keeps the end open.",
+        "No allow rule is appended where the device discards what no rule of its table matches and"
+        " no such accepting rule can decide that traffic: the list is closed without the element.",
+        "The closing element is returned as a rule where the binding has no other rule of its own;"
+        " ``beyond_binding`` rules do not count.",
     )
     # One paragraph on the appended allow rule, not two.
     assert doc.count("the traffic none of") == 1
