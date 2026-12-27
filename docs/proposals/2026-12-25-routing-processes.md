@@ -1782,8 +1782,8 @@ lead to.
 
 ## Design delta (2026-12-27)
 
-Changes that follow from the first review of the `feat:` PR (PR #143). They are part of that pull request and are put
-to the maintainer with it; none of them is an accepted decision yet.
+Changes that follow from the first review of the `feat:` PR (PR #143). The maintainer accepted the first three on
+2026-12-27; the last corrects counts.
 
 - P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance (code review C1, proposal review C1):
   removing the main table's process, and a new AS number, are sent also while another instance holds a process, as the
