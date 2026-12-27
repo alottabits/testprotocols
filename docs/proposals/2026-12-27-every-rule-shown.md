@@ -29,10 +29,10 @@ reports" and "objects that a read leaves out on some families"). This proposal c
 0.14.0, and settled the points under "Decisions of the maintainer". The merge accepts the forms, names and texts.
 
 **What it rests on.** `2026-12-25-filter-and-nat-rules.md` (`unreported_matches`, `AccessLists.get_rule_table`,
-`VpnExclusion`; `RuleInterface` comes with its `feat:` PR #145), `2026-12-25-routing-processes.md` (`vrf` on `Bgp` and
-`Ospf`) and `2026-12-25-syslog-transport.md`, all accepted. Names in quotes such as "Matched by key" are rules of
-`docs/archetypes/README.md`. An *instance* is what `vrf` names; the *appliance families* are the five reviewed ones with
-`L3Firewall`, the *router families* the eight of the managed router.
+`VpnExclusion`), `2026-12-25-routing-processes.md` (`vrf` on `Bgp` and `Ospf`) and `2026-12-25-syslog-transport.md`, all
+accepted. Names in quotes such as "Matched by key" are rules of `docs/archetypes/README.md`. An *instance* is what `vrf`
+names; the *appliance families* are the five reviewed ones with `L3Firewall`, the *router families* the eight of the
+managed router.
 
 **Order.** This proposal merges before the other three of 2026-12-27, which use its rules on `vrf` and on `None`. A
 `GAPS.md` bullet that it and another one close together stays until both have merged.
@@ -152,7 +152,8 @@ once"). Consumer check: no `testoperations` operation calls either.
   proposals use the same key. With one service VPN it can be left out. With several and no key, every member that takes
   or reports a `vrf`, syslog included, raises a configuration error of the driver. It is none of the classes of "Which
   error": neither the call nor the device is at fault. Its message says that the inventory lacks the key, and lists the
-  service VPNs. A traffic policy for several VPNs is the shared rule of the docstring; today the read raises over it.
+  service VPNs. The driver's docstring states this error with its reason ("Stated deviations"). A traffic policy for
+  several VPNs is the shared rule of the docstring; today the read raises over it.
 - *`Bgp`*: VeloCloud (a process per segment) and Catalyst SD-WAN (a process per VPN) take the names; Meraki MX refuses.
   The routing table is Catalyst SD-WAN's, "Real-Time Monitoring: IP"; the field that holds a route's VPN is
   **unverified**, device check: routes in two VPNs. Until then the driver states that gap.
@@ -169,9 +170,10 @@ once"). Consumer check: no `testoperations` operation calls either.
 > states, or the port the traffic came for where none is stated. It never means that the device gave no address. With
 > ``None`` the rule takes the matching traffic whatever address it was sent to; a held rule that takes only traffic for
 > the device's own addresses names that in *unreported_matches*. *uplink* is then the interface the traffic arrives on,
-> a LAN interface too, by the device's name for it; ``"any"`` is every interface. *lan_ip* is not part of the key: a
-> held rule and a requested one that differ only in it are one rule, changed in place ("Matched by key"). A family that
-> holds no such rule refuses ``None`` per value.
+> a LAN interface too, by the device's own interface name, which can differ from the uplink name a forward has there
+> (``testprotocols.wan_uplinks``); ``"any"``, ``None`` after the narrowing, is every interface. *lan_ip* is not part of
+> the key: a held rule and a requested one that differ only in it are one rule, changed in place ("Matched by key"). A
+> family that holds no such rule refuses ``None`` per value.
 
 In `get_port_forwarding_rules` the paragraph on "a rule that sends traffic to the device itself" is **replaced** by: "A
 rule that sends traffic to the device itself is reported with *lan_ip* ``None``, whoever wrote it." *Write.* A new rule
@@ -202,6 +204,15 @@ rule; once removed, such a rule cannot be written back. In `OneToManyNatRule.por
   exclusions in. Checked: `AccessLists.get_rule_table` tells what passes, not where it goes.
 - **Proposed design.**
 ```python
+class RuleInterfaceKind(StrEnum):
+    INTERFACE = "interface"
+    INTERFACE_LIST = "interface_list"
+    ZONE = "zone"
+    UNSTATED = "unstated"
+@dataclass(frozen=True)
+class RuleInterface:
+    name: str
+    kind: RuleInterfaceKind
 class PolicyRouteAction(StrEnum):
     NEXT_HOP = "next_hop"
     INTERFACE = "interface"  # a tunnel interface included
@@ -213,13 +224,12 @@ class PolicyRouteAction(StrEnum):
 class PolicyRouteTraffic(StrEnum):
     RECEIVED = "received"    # traffic that arrives on an interface
     OWN = "own"              # traffic the device itself sends
-    BOTH = "both"
     UNSTATED = "unstated"    # the family does not say which
 @dataclass(frozen=True, kw_only=True)
 class PolicyRoute:
     match: FlowMatch | None
     action: PolicyRouteAction
-    target: str | None
+    target: tuple[str, ...]
     traffic: PolicyRouteTraffic
     interfaces: tuple[RuleInterface, ...]
     enabled: bool
@@ -238,13 +248,30 @@ class SiteToSiteVpn(Protocol):
 > The member has no write, and it is optional. A family refuses it (``NotSupportedError``) where it can hold no such
 > entry, or where the driver cannot read them yet; the message says which, and ``GAPS.md`` names the latter.
 
+Docstring of `RuleInterfaceKind`:
+> What kind of object a ``RuleInterface`` names.
+>
+> ``ZONE`` is a zone object of the device. A family that holds its zones as interface lists reads ``INTERFACE_LIST`` for
+> them. ``UNSTATED`` is the cannot-tell member: the rule gives the name only, and what else the device holds does not
+> settle which kind of object it is.
+
+Docstring of `RuleInterface`:
+> What a rule names where it names interfaces: one object of the device, by *name*, in the device's own words, and
+> *kind*. On some families an interface and an interface list can have the same name, so the name alone does not say
+> which one the rule means.
+
+A field that holds several is sorted by name and then by kind. `AccessLists.get_rule_table` gives the same record in
+`TableRule.ingress` and `egress`: `2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-27, first review of PR
+#145)". There is one definition, in `testprotocols.models.switch`; whichever `feat:` PR merges first adds it.
+
 Docstring of `PolicyRoute`:
 > *match* is what the entry matches; ``None`` where it has conditions and no ``FlowMatch`` field states any.
 > *unreported_matches* names each condition no field states, also one on the routing table (an action taken only where
 > no route is found). *action* is the kind of what the entry does with the flow, *target* the rest in the device's own
-> words: the address, the interface, the table; ``None`` where there is nothing to name. Where an entry holds several
-> actions, *action* is the first the device tries and *target* names them all in that order, joined by ``", "``. An
-> entry that matches and has no forwarding action is ``EXEMPT``. With ``UNKNOWN``, *target* holds the device's words.
+> words: the address, the interface, the table; ``()`` where the action names none. Where an entry holds several
+> actions, *action* is the first the device tries and *target* names what they lead to in that order, one element
+> each. An entry that matches and has no forwarding action is ``EXEMPT``. With ``UNKNOWN``, *target* holds the device's
+> words for the action, as one element.
 >
 > *traffic* says whose traffic the entry acts on. *interfaces* are those the traffic arrives on, sorted by name and then
 > by kind; ``()`` means every interface. With ``OWN`` it is always ``()``, and says nothing.
@@ -277,7 +304,8 @@ Command Reference V300R019. [4] CLI Reference. [5] RouterOS Manual, "Routing Dec
   FortiOS `deny`, a Comware node in deny mode ("performs a routing table lookup"), an SR OS `accept`.
 - *Whose traffic.* IOS XE, Comware, VRP and OneOS6 document a local form: `OWN`. For FortiOS and for the rules of
   RouterOS no saved page says whether the device's own traffic is included: `UNSTATED`, **unverified**; device check:
-  one entry without an interface, and a ping.
+  one entry without an interface, and a ping. No reviewed family documents an entry that acts on both, so there is no
+  member for it; one can be added if the check shows it.
 - *OneOS6*: a map bound `out` acts after routing; its interface is the word `out …` in *unreported_matches*.
 - *RouterOS*: the page gives the routing order, `mangle`, `vrf-lookup`, `vrf-unreach`, `local`, `user`, `main`, as the
   default of a setting. An IPsec policy is a separate step. The argument list of `/routing/rule` is on no saved page:
@@ -520,12 +548,14 @@ left out, for now" becomes "is left out", with its pointer to `get_rule_table`.
 - **Proposed design.** **Added** to `docs/archetypes/README.md`, after "Which lists cover every instance":
 > **`None` in a request.** It states what the field's docstring says `None` is. For a setting that can be absent that is
 > "none held", and a held value is removed. Where the docstring says that `None` makes no statement, the held value
-> stays, and a read does not give `None` there while the device holds a value the field can state.
+> stays, and a read does not give `None` there while the device holds a value the field can state. Such a field has
+> another value for "none held", the empty tuple for a list, unless a write cannot change it at all.
 
 *What it binds.* Every field of a record that a write takes and whose type admits `None`, in the members added or
 changed from the release that adds the rule; in a released member a miss is a note. The fields that say "no statement"
 are, so far, `BgpConfig.advertisement_rules`, `BgpConfig.neighbor_ranges` and `OspfConfig.unplaced_interfaces`
-(`2026-12-27-lan-and-routing-records.md`) and `ProbeConfig.echo_count` (`2026-12-27-probes-and-routes-shown.md`).
+(`2026-12-27-lan-and-routing-records.md`) and `ProbeConfig.echo_count` (`2026-12-27-probes-and-routes-shown.md`). "None
+held" is `()` for `neighbor_ranges` and `EchoCount.UNSTATED` for `echo_count`; no write changes the other two.
 
 *What it replaces.* No rule of `docs/archetypes/README.md`. In question 12, "Omission", "A write that takes a complete
 list or record never gives a missing entry a meaning of its own: not "leave as is", not "turn off"." gets the sentence:
@@ -534,7 +564,8 @@ in a request")." A docstring that names the rule says only which of the two its 
 
 - *Other form.* A keep member, as `WanKeep.AS_HELD`: a 0.13.0 caller would still remove it.
 - **Mechanism**: `extend`
-  **Placement.** promote: the document of the driver-facing rules. **Affected.** The drivers of those fields.
+  No contract change: a driver-facing rule, for which the ladder has no rung. **Placement.** promote: the document of
+  the driver-facing rules. **Affected.** The drivers of those fields.
 - **Neutrality evidence.** Not a matter of a family: the rule is on the contract's own records.
 
 ## Consumer action
@@ -598,6 +629,21 @@ response, raise on a rejection, require a published positive acknowledgement, an
 | C8, C9 | "Read and write reach", with `PolicyTableRule.unreported_matches`; a default stands behind the rules it is the answer for | P4 |
 | C10, C11 | The read raises, naming the group and the member: no second family documents the switch. C11 is taken | P7; Verification |
 | N1 to N11 | Taken. N4: a configuration error of the driver, from the inventory. N7: the names carry their kind (`RuleInterface`), in P3 too | P1 to P8 |
+
+## Status refresh after round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P3, P4) | The first way: `RuleInterface` and `RuleInterfaceKind` are defined here, with their docstrings and the sort order, and the Design delta that gives `TableRule` the same record is named | P3; "What it rests on" |
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1) | The driver's docstring states the error with its reason | P1 Neutrality evidence |
+| N2 (P2) | `None` after the narrowing; the device's interface name can differ from the uplink name | P2 |
+| N3 (P9) | Such a field has another value for "none held". The fields are tuples, so it is `()`; `echo_count` has `EchoCount.UNSTATED` | P9 |
+| N4 (P9) | Said under the line, which has to name a rung | P9 *Mechanism* |
+| N5 (P3) | `BOTH` is dropped: no reviewed family shows it | P3 |
+| N6 (P3) | *target* is `tuple[str, ...]`, `()` where the action names none | P3 |
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -779,3 +825,146 @@ No item is `no` or `heavier than needed`.
 - **N9 (P6):** Say that each driver checks the group consistency (the same limit, scope and priority; no group of one; no group without a limit), not the record, as `StaticRoute.tag` says of its range.
 - **N10 (P8):** For NAT the order across policy sets is unverified. Until the device check, the driver's docstring should say that the read gives the sets in stack order without a documented evaluation order.
 - **N11 (P3):** The member is optional: 6 of 13 drivers implement it. Saying "optional" in the docstring, beside the two refusal grounds, would make that plain to driver authors.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+Not a status refresh: the delta answers all eleven conditions of the approve-with-conditions review on 3a34d60, but in answering a note it types three new fields with `RuleInterface`, a record that no accepted document defines (C1 below). This review counts as a round. Scope: the delta from 3a34d60 to 25e1e9d (one file), the eleven prior conditions, and P9 in full, since it is a new item.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1, C2 and C3 of 3a34d60 met: the listing is on `StaticRoutes`, which every composing archetype reaches; the `None` rule moved to P9; the steering narrowing gives its "Change at once" ground and the consumer check. Notes only |
+| P2 | accept | yes | C4 of 3a34d60 met: *uplink* is the interface the traffic arrives on. Notes only |
+| P3 | accept with conditions | yes | C5, C6 and C7 of 3a34d60 met. But `PolicyRoute.interfaces` is now typed `tuple[RuleInterface, ...]`, and no accepted document, nor #145, defines `RuleInterface` (C1) |
+| P4 | accept with conditions | yes | C8 and C9 of 3a34d60 met. `ingress` and `egress` have the same undefined type (C1) |
+| P5 | accept | yes | C9 of 3a34d60 met: a default stands behind the rules of its pair or policy set. The Mechanism now reads as a field of P4's record |
+| P6 | accept | yes | Wording only, and the driver-check sentence; carried from 3a34d60 |
+| P7 | accept | yes | C10 of 3a34d60 met: the read raises, naming the group and the member, under "Own state" |
+| P8 | accept | yes | Wording only, and the NAT-order docstring sentence; carried from 3a34d60 |
+| P9 | accept | yes | New item, answering C2 of 3a34d60. It has its own need, binding scope and replaced text. Notes only |
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-27-every-rule-shown.md:58-59`, `:69-76`, `:128-131`. `StaticRoutes` is composed by `ManagedRouterDevice`, `SdwanRouterDevice` and `SdwanApplianceDevice` (`public-main/packages/testprotocols/src/testprotocols/devices/router.py:73`, `devices/sdwan.py:49`, `:85`), which are every archetype that composes a list taking `vrf`. `CpeGatewayDevice` composes none of them |
+| C2 | met | `:512-538`: P9, with its need, what it binds and the sentence it adds to question 12; the rule is gone from P1 (`:78-93`) |
+| C3 | met | `:122-125`: the old read returned another instance's preferences with nothing to tell them apart ("Change at once"); no `testoperations` caller |
+| C4 | met | `:171-172`: *uplink* is the interface the traffic arrives on, a LAN interface included; `"any"` is every interface; RouterOS `in-interface` is cited (`:191`) |
+| C5 | met | `:205-212`, `:221-222`, `:244-247`: `PolicyRouteAction` with `UNKNOWN`, and *target* as `str | None` in the device's words; the kinds are sourced per family (`:275-277`) |
+| C6 | met | `:213-217`, `:249-250`: `PolicyRouteTraffic`; with `OWN`, *interfaces* is `()` and states nothing, so `()` with `RECEIVED` means only "every interface" |
+| C7 | met | `:257-258`, `:285-287`, `:556-558`: OneOS6 and SR OS now implement the read (sourced `:267-268`, `:273`); the `SiteToSiteVpn` GAPS line stays for Junos and Catalyst SD-WAN and says what is not read; the docstring points to `GAPS.md` (`:238-239`) |
+| C8 | met | `:319-323`: the "Read and write reach" wording; `PolicyTableRule.unreported_matches` (`:313`, `:330-332`) covers `UrlPattern`, the one inner record without the field (`L3Rule` and `L7Rule` carry their own) |
+| C9 | met | `:334-337`: behind the whole table, behind the other sets of a stack, or behind the rules of its zone pair |
+| C10 | met | `:466-467`, `:482-483`: the read raises, naming the group and the member; no second family documents the switch |
+| C11 | met | `:583-586`: the Verification section binds every reference driver under "Affected", and all 13 for the argument, in the plugin driver shape. The `feat:` PR discharges it |
+
+### 0. Neutrality
+
+The delta adds no organisation, site, host, person or ticket identifiers. The new vendor names (OneOS6, SR OS, RouterOS `in-interface` and `disabled`, the Catalyst SD-WAN Manager release) stand in Neutrality evidence. The PR still adds one file under `docs/proposals/`. **Passes.**
+
+### 1. Recorded decisions
+
+- **P1**: the move to `StaticRoutes` reopens nothing. Routing-processes open point 7 and "One meaning of `vrf`" are unchanged in substance. Decision 2 and the paragraph on the transport VPN are shortened, not changed.
+- **P9**: it says it replaces no rule of `docs/archetypes/README.md`. I checked "Undo" (`public-main/docs/archetypes/README.md:859-863`), the default of a missing statement in "Own state" (`:962-964`) and question 12 "Omission" (`public-main/docs/proposals/README.md:402-408`). None of them says what `None` in a request states, so "Stated deviations" is satisfied by the one sentence added to "Omission".
+- The new **Order** paragraph (`:37-38`) answers the merge-order question for the companion proposals.
+
+### 2. Vendor and tool neutrality
+
+- **P1, `list_vrfs`**: Meraki MX lists only the instances its held objects name, and its driver says so, as the docstring allows (`:72-73`, `:159`).
+- **P3**: the table now holds seven families and FortiGate, from the router and appliance lists. The 8/2/3 split matches the recorded lists: the seven router families other than Junos, plus FortiGate, implement; Junos and Catalyst SD-WAN have not read it yet; Meraki MX, VeloCloud and Prisma SD-WAN hold none.
+- **P7**: RouterOS documents the member switch (`disabled`). No other reviewed family does, so a plain value and a raise are right.
+
+### 3. Placement ladder walked
+
+- **P1, the listing**: it is rung 5 `extend` on `StaticRoutes`, and the item now names the rejected alternatives (`:127-128`). It is the cheapest home that every composing archetype reaches. A new capability would add a concern for one read. `Bgp.list_bgp_processes` names only instances that run BGP. **Met.** The cost is a structural member on every driver of `StaticRoutes`, `L3Switch` included, which the item counts (`:131`).
+- **P2**: the consumer check is now stated (`:186`). **Met.**
+- **P5**: now named as a field of P4's new record (`:378`). **Met.**
+- **P9**: a driver-facing rule, not a member. The `extend` label fits it poorly (N4).
+
+### 4. Correct home
+
+The listing is a contract read on a capability; P9 is a rule of the driver-facing document. No logic enters `testprotocols`.
+
+### 5. Overlap with capability protocols
+
+`StaticRoutes.list_vrfs` lists every instance, while `Bgp.list_bgp_processes` lists only the instances that run a process. They are different sets. No other member lists instances. No overlap.
+
+### 6. Overlap with operations
+
+There is still no `testoperations` caller of the touched members (`get_uplink_selection`, `lan_ip`). None of P9's fields is rebuilt by an operation.
+
+### 7. One consumer, and why now
+
+Substitute unchanged from 3a34d60: neutrality evidence across the ratified lists.
+
+- **P9** removes an ambiguity in what `None` states, so it needs no second family (`docs/archetypes/README.md`, "The evidence bar").
+
+**Corpus impact** (reference corpus, commit fd57f50):
+
+- **P1 listing**: 20 drivers of `StaticRoutes` across three corpus archetypes: 8 managed-router families, 5 SD-WAN appliance families and 7 layer 3 switch families. That matches the item's count. Each can return at least `[None]`, so the member is core, and the Verification paragraph binds it.
+- **P3**: 8 of 13 now implement it. It stays optional, as the docstring says (`:238`).
+- Everything else is unchanged from 3a34d60.
+
+### 8. Every write verifiable
+
+- **P2**: the redirect and the forward of one key are one rule, changed in place, under "Matched by key" (`:172-173`). The paired read reports *lan_ip* and *uplink*. **Met.**
+- **P9**: a field whose `None` makes no statement keeps the held value, and its read never gives `None` while a value is held (`:521-523`). So `set(get())` round-trips. See N3 on "Undo".
+- **P1, Catalyst SD-WAN**: the error with the inventory key missing is now "a configuration error of the driver", argued as outside "Which error" because neither the call nor the device is at fault (`:152-155`). The item argues the exception, so this is no condition (N1).
+
+No text promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+
+- **`PolicyRouteAction`, `PolicyRouteTraffic`**: closed sets the contract defines. `UNKNOWN` and `UNSTATED` are cannot-tell members. **Precise.**
+- **`target: str | None`**: open device words, with `None` stated. **Precise.**
+- **`list_vrfs() -> list[str | None]`**: **precise.**
+- **`PolicyRoute.interfaces`, `PolicyTableRule.ingress` and `.egress`: `tuple[RuleInterface, ...]`.** `RuleInterface` is defined by no document on `main`, and by no part of this proposal. The item says it "comes with its `feat:` PR #145" (`:32`) and, for P4, "as in `TableRule`" (`:329`).
+  - I checked #145 at its head (cb0508f, open). Its delta to `2026-12-25-filter-and-nat-rules.md` holds no `RuleInterface`, nor does any model file I read there.
+  - In `models/switch.py` there, `TableRule.ingress` and `.egress` are `tuple[str, ...]`. Their docstring names interfaces, interface lists and zones, and no enum gives the kind.
+  - Merged as it stands, the document would type three fields with a record whose fields and kind vocabulary nobody has stated, and would cite a PR for it that does not carry it. See C1.
+
+### 10. Proportionality
+
+- The two new enums are closed sets the contract defines, each with a cannot-tell member and no `OTHER`. **yes.** `BOTH` names a closed remaining case, though no family in the evidence produces it yet (N5).
+- *target* joins several actions with `", "` (`:245-246`). That is a small grammar in a `str`. It is acceptable as device words, but a tuple would hold it without a separator (N6).
+- `RuleInterface` adds a kind to each name. That is what lets a test tell a zone from an interface. It is proportionate once its kind is a closed enum the contract defines (C1).
+- No runtime code is added to `testprotocols`.
+
+### 11. Method grain
+
+- **P1, `list_vrfs`**: read-only.
+- **P2**: a redirect and a forward of one key are one entry of one list, changed in place. No window.
+- **P9**: adds no member.
+
+No finding.
+
+### 12. Unambiguous members
+
+- **(a) Nothing values**:
+  - `PolicyRoute.target=None`: nothing to name, one meaning.
+  - `interfaces=()`: every interface with `RECEIVED` or `BOTH`. With `OWN` it is stated as saying nothing, and `OWN` is told by *traffic*, a field. No two meanings remain.
+  - `list_vrfs() == [None]`: the device holds no other instance.
+  - `PolicyTableRule.unreported_matches=()`: *rule* names the conditions itself, or there are none.
+- **(b) Driver-filled enums**: `PolicyRouteAction.UNKNOWN`, with *target* holding the words, and `PolicyRouteTraffic.UNSTATED`. **Met.**
+- **(c) Defaults**: none added.
+- **(d) Keys**: `PortForwardRule` keeps `(protocol, public ports, uplink)`. With *lan_ip* `None`, *uplink* is an interface name from the device, which need not be a name from `testprotocols.wan_uplinks` (N2).
+- **(e) One meaning**: *action* and *target* now separate the kind from the target. The FortiOS `deny` entry reads `EXEMPT`. **Met.**
+- **(g) Partial reads**:
+  - P3 returns a filter list whole where one of its entries diverts a flow (`:235-236`), so a `DROP` there can be a filtering drop. The docstring says so. No finding.
+  - P7 raises over a member held off, under "Own state".
+- **(i) Kinds of state**: *traffic* is a setting the device holds, not a finding. No finding.
+
+### Conditions
+
+- **C1 (P3, P4):** `PolicyRoute.interfaces`, `PolicyTableRule.ingress` and `PolicyTableRule.egress` are typed `tuple[RuleInterface, ...]` (`:224`, `:309-310`). No accepted document and no part of this proposal defines `RuleInterface`. #145 (head cb0508f) has no such record, and its `TableRule.ingress`/`egress` are `tuple[str, ...]`. Fix it one of two ways:
+  - Define `RuleInterface` in this proposal: its fields (the device's name, and a kind), its kind enum, with members for an interface, an interface list and a zone and the cannot-tell member a driver-filled enum needs, and its sort order. Remove "comes with its `feat:` PR #145" and "as in `TableRule`", or name the delta that adds it to `TableRule`.
+  - Or keep `tuple[str, ...]`, as `TableRule` has, and point a test to `list_zones` and `list_interface_groups` for the kind.
+
+### Notes
+
+- **N1 (P1):** The configuration error that Catalyst SD-WAN raises when the inventory key is missing stands only in the Neutrality evidence. "Stated deviations" wants it in the driver's docstring, with its reason. Say that it goes there.
+- **N2 (P2):** `PortForwardRule` deprecates `"any"` in favour of `None` for "any uplink" (`public-main/packages/testprotocols/src/testprotocols/models/sdwan_appliance.py:707-712`). The new text says `"any"` is every interface. Add "`None` after the narrowing". Also say that on a redirect *uplink* is the device's interface name, which can differ from the `WanUplinks` name the field names for a forward.
+- **N3 (P9):** "Undo" asks that what a test creates, a member or a stated value removes. A field whose `None` makes no statement cannot say "none held" with `None`. Say that such a field keeps another value for "none held" (`[]` for the list fields named), so the way back stays open.
+- **N4 (P9):** Its Mechanism, `extend`, is a rung of the placement ladder for protocols. A rule of the driver-facing document has no rung. "No contract change; a driver-facing rule" would describe it better.
+- **N5 (P3):** No family in the evidence produces `PolicyRouteTraffic.BOTH`. Name the form that gives it (RouterOS or FortiOS once the device check runs), or say that it is kept for an entry documented to act on both.
+- **N6 (P3):** *target* joins several actions with `", "`. A device word that holds a comma makes that ambiguous. A `tuple[str, ...]` would avoid the separator.
