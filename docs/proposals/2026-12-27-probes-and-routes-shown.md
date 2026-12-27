@@ -17,19 +17,19 @@ Two list reads leave objects out today, and their docstrings say so "for now":
 
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
-| P1 | `ProbeConfig` gains `owner` and `probe_id`; the members select by them; a new read `list_probe_keys` | no | extend |
-| P2 | `StaticRoute` gains `probe_owner` and `probe_id` | the record, not its `probe` | defaulted field |
+| P1 | `list_probes` returns the key of every probe; the members select by it; `ProbeConfig` gains `owner`, `probe_id`, `source_interface`, `echo_count` | no | extend |
+| P2 | `StaticRoute` gains `probe_owner` and `probe_id`; what a tracking object is to a route | the record, not its `probe` | defaulted field |
 | P3 | `list_static_routes` reports the routes of every service network | yes | driver-only, with a docstring change |
 
 P2 needs P1. P3 stands alone.
 
-**What is decided, and what is not.** The maintainer decided on 2026-12-27 that both needs are solved before 0.14.0.
-That is a decision on the need. Every name, type and sentence below is proposed here and open to the review.
+The maintainer decided on 2026-12-27 that both needs are solved before 0.14.0; everything below is proposed and open.
 
 **What it rests on.** `docs/proposals/2026-12-17-static-route-base-fields.md` (`StaticRoute.vrf`),
 `docs/proposals/2026-12-18-own-state-per-object.md` and `docs/proposals/2026-12-25-probe-schedule.md` (`enabled`,
-`schedule`). The general sentence on what `vrf` means is proposed in `docs/proposals/2026-12-27-every-rule-shown.md`,
-which is not accepted yet; P3 uses it.
+`schedule`). What `vrf` and its `None` mean on an appliance is proposed in
+`docs/proposals/2026-12-27-every-rule-shown.md`, "One meaning of `vrf`", which is not accepted yet. P3 uses that text
+and adds none of its own.
 
 ## Items
 
@@ -51,6 +51,8 @@ which is not accepted yet; P3 uses it.
       _: KW_ONLY
       owner: str | None = None
       probe_id: str | None = None
+      source_interface: str | None = None
+      echo_count: int | None = None       # ICMP echoes per run, 1 or more
 
   @dataclass(frozen=True, kw_only=True)
   class ProbeKey:                         # models/router.py
@@ -58,8 +60,8 @@ which is not accepted yet; P3 uses it.
       owner: str | None
       probe_id: str | None
 
-  class ReachabilityProbe(Protocol):      # set_probe and list_probes are unchanged
-      def list_probe_keys(self) -> list[ProbeKey]: ...              # new
+  class ReachabilityProbe(Protocol):      # set_probe is unchanged
+      def list_probes(self) -> list[ProbeKey]: ...                  # was: list[ProbeConfig]
       def get_probe(
           self, name: str | None = None, *, owner: str | None = None, probe_id: str | None = None
       ) -> ProbeConfig: ...
@@ -69,93 +71,99 @@ which is not accepted yet; P3 uses it.
   *Docstring of `ProbeConfig`*, **replacing** "*name* is the key." and the sentence that neither field is part of the
   key:
 
-  > A probe is identified as the device identifies it. On a family that names its probes the key is ``(owner, name)``.
-  > On a family that numbers them the key is ``probe_id``, and ``name`` is a label. ``name`` is ``None`` where the
-  > device holds no name for the probe. ``owner`` is the first part of a two-part name. ``None`` is the owner the
-  > driver writes under, which its docstring names; a read reports that owner as ``None``, and a call that gives it by
-  > name is refused per value, the message pointing to ``None``. On a family whose probes have a one-part name or a
-  > number, ``owner`` reads ``None`` and any other value is refused per value. A free text that the device calls
-  > "owner" and that is no part of its key is not this field. ``probe_id`` is the number or identifier the device
-  > keeps the probe under, in the device's own words. A read fills it on every probe of a family that has one. On a
-  > family without one it reads ``None``, and any other value is refused per value.
+  > On a family that names its probes the key is ``(owner, name)``. On a family that numbers them the key is
+  > ``probe_id``, and ``name`` is a label. ``name`` is ``None`` where the device holds no name for the probe.
+  > ``owner`` is the first part of a two-part name. ``None``: no owner other than the driver's is part of the key. It
+  > does not say who made the probe. The driver's docstring names its own owner; that name as a value is refused per
+  > value, the message pointing to ``None``. A family without such a part refuses every other value than ``None``. A
+  > free text that the device calls "owner" is not this field, and the driver's docstring says that it is not
+  > reported. ``probe_id`` is the identifier the device keeps the probe under, where that is not its name; ``None``
+  > where the name is the key. A family without one refuses any other value. ``source_interface`` is the interface
+  > whose address the probe sends from. ``None``: the probe names none, on a read and on a write. A family that holds
+  > only one of ``source`` and ``source_interface`` refuses both together. ``echo_count`` is the number of echoes in
+  > one run. A read gives the number held, or the default the family's documentation states; ``None`` where neither
+  > gives one. ``None`` on a write makes no statement: a held probe keeps its number, and a new one gets the number
+  > the driver's docstring names. A family without the setting refuses a number. An *owner*, *probe_id* or
+  > *source_interface* that is empty, blank or contains a line break, an *owner* without a *name*, and an *echo_count*
+  > below 1 are caller errors (``ValueError``).
 
-  *Docstring of `ReachabilityProbe`*, **added** to the module text in the place of "keyed by name":
+  *Module docstring*, **added** in the place of "keyed by name":
 
-  > *Which probe a call is about.* ``name`` with ``owner`` selects the probe of that name. ``probe_id`` selects the
-  > probe of that identifier. Given together, both must fit the same probe. At least one of ``name`` and ``probe_id``
-  > is given (``ValueError``). No probe fits: ``KeyError``. Two or more fit, which happens where the name is a label
-  > only: the call is refused per value, naming their identifiers, and nothing is changed.
+  > *Which probe ``get_probe``, ``remove_probe`` and ``get_probe_state`` are about.* Exactly one of ``name`` and
+  > ``probe_id`` is given, and ``owner`` only with ``name`` (``ValueError`` otherwise). No probe answers:
+  > ``KeyError``. Two or more probes hold the name as a label: refused per value, naming their identifiers, and
+  > nothing is changed.
 
-  *Docstring of `list_probes`*, the paragraph that starts "On a family that ``GAPS.md`` (2026-12-26" is **replaced**
-  by:
+  *Docstring of `list_probes`*, **replacing** the whole text; the paragraph on schedules moves to `get_probe`:
 
-  > Every ICMP-echo probe is reported, whoever made it, with or without a name, running or not. Two probes with one
-  > label are two records, told apart by ``probe_id``. The driver leaves out no ICMP-echo probe because it made it
-  > itself: a probe that another member holds for the length of one call is listed while the device holds it. One
-  > probe that the record cannot state makes this read raise, naming it; ``list_probe_keys`` still names every probe,
-  > and ``get_probe`` reads each of the others.
-
-  *Docstring of `list_probe_keys`*, **new**:
-
-  > Return the key of every ICMP-echo probe the device holds; ``[]`` = none. It reads no other setting, so a probe
-  > whose settings ``ProbeConfig`` cannot state is named here like any other. The three fields are those of
-  > ``ProbeConfig`` and fit the arguments of the same names.
+  > Return the key of every ICMP-echo probe the device holds, whoever made it, with or without a name, running or not;
+  > ``[]`` = none. The listing does not raise because a probe holds something ``ProbeConfig`` cannot state:
+  > ``get_probe`` of that probe raises, naming it. It raises only where a probe's key cannot be stated, or where the
+  > driver cannot tell whether an entry is an ICMP-echo probe.
 
   *Docstring of `set_probe`*, **replacing** the sentence on families that number their probes:
 
   > With a ``name``, the probe of that name (and ``owner``) is changed, or created where there is none. A family that
-  > numbers its probes keeps the name in the probe's label, and the device or the driver gives the number.
-  > ``probe_id`` then only tells apart two held probes of that label; otherwise it makes no statement, so a record
-  > read earlier can be written back after the probe was removed. With ``name=None``, ``probe_id`` is required
-  > (``ValueError``) and names a held probe without a label, which keeps its number and stays without one. No such
-  > probe: ``KeyError``. The probe has a label: refused per value. A probe without a label is never created: after its
-  > removal it can be written back only with a name.
+  > numbers its probes keeps the name in the probe's label, and the device or the driver gives the number. A family
+  > that can only replace a probe may give it another number: ``probe_id`` is good until the next write of that probe.
+  > So ``probe_id`` beside a ``name`` makes no statement, unless two or more probes hold the label. It then says which
+  > one; where it is ``None`` or names none of them, the call is refused per value, naming their identifiers. With
+  > ``name=None``, ``probe_id`` is required (``ValueError``) and names a held probe without a label, which stays
+  > without one and keeps its number. No such probe: ``KeyError``. The probe has a label: refused per value. A probe
+  > without a label is never created, so a removed one can be written back only with a name. No other probe is changed
+  > or removed, not even one that looks like the rest of a write that was cut off. Such a rest is listed, and
+  > ``remove_probe`` takes it away. Writing back exactly what is held sends nothing, also where no tracking object
+  > follows the probe.
 
-- **For a test author**: `list_probes()` shows the operator's probe with `owner="noc"`, or with its `probe_id`.
-  `set_probe(ProbeConfig("wan-check", "192.0.2.1", owner="noc"))` changes that probe and makes no second one.
-  `remove_probe(probe_id="10")` removes probe 10, whoever made it. `get_probe("wan")` works as today.
-- **One probe that cannot be read.** The rule stays: `list_probes` raises and names the probe. Open choice 2 makes
-  this rarer. A test that must go on loops over `list_probe_keys()`, calls `get_probe(key.name, owner=key.owner,
-  probe_id=key.probe_id)`, and handles the no-acknowledgement error of that one probe.
+- **For a test author**: `list_probes()` answers "which probes run here?". The settings take one call per key:
+  `get_probe(probe_id=k.probe_id) if k.probe_id is not None else get_probe(k.name, owner=k.owner)`.
+  `set_probe(ProbeConfig("wan-check", "192.0.2.1", owner="noc"))` changes the operator's probe and makes no second
+  one.
+- **A write that was cut off.** Two drivers look for an operation without a label whose lines are the first of the
+  ones they are about to write, and remove it or take it over. An operator's probe can look the same, so both stop.
+  The rest stays and is listed: with `name=None` where the label was not written yet, else as a second probe of the
+  label. In that second case the next `set_probe` is refused, naming both, until the test removes one by `probe_id`.
+- **What `get_probe` still raises over**: a host name as target; a delayed or random start; an interval that is not in
+  whole seconds; no stated interval; several targets in one probe (one family); a timeout not below the interval (one
+  family); a continuous probe with several echoes, on the family that states the time between echoes and not between
+  runs. None of these hides a probe from the list.
 - **The driver's own tests.** `NetworkProbe.tcp_can_connect` and `udp_can_reach` create a device probe on several
   families and remove it in the same call. All are TCP or UDP tests, so an ICMP-echo list never holds them.
-- **The other form**: one text that holds both parts (`"noc/wan-check"`, `"#10"`). It would give `name` three
-  meanings, and the separator is legal inside a name on some families.
-- **Mechanism**: `extend`. A field alone (rung 3) does not reach the three members that take a name. The new read is a
-  method because it answers where `list_probes` has to raise.
-- **Placement**: contract, `packages/testprotocols`. No `testoperations` function uses a probe or its name.
-- **Affected**: no published caller: `ReachabilityProbe` and `ProbeConfig` are not in 0.13.0. The managed router
-  archetype composes the capability, and eight reference drivers implement it; all eight change. Each driver test pins
-  a probe of another owner or without a label, and two probes of one label where the device allows them. **Consumer
-  action**, for a caller that follows `main`: `name` can now be `None`; a clean-up that removes everything
-  `list_probes` returns now also removes the operator's probes, so it should remove only the names it wrote.
-- **Neutrality evidence**: the eight reviewed router families. "Packets" is the number per run with its default, for
-  open choice 2.
+- **The other form**: a list of full records. It raises over one probe that cannot be stated, and P1 brings in just
+  the probes that nobody shaped for this record. `Bgp.list_bgp_processes` lists keys for the same reason.
+- **Mechanism**: `extend`. A field alone (rung 3) does not reach the three members that take a name.
+- **Placement**: contract, `packages/testprotocols`. `list_probes` has no caller in `testoperations`, and no function
+  there uses a probe.
+- **Affected**: no published caller: the capability and `ProbeConfig` are not in 0.13.0. The managed router composes
+  it, and eight reference drivers implement it; all change. The two drivers above drop their clean-up. Two drivers
+  that remove every probe of one label now refuse where there are two. Changing the entry of the default type on one
+  family keeps its type. **Consumer action**, for a caller that follows `main`: `list_probes()` returns keys, so a
+  test that reads settings from it calls `get_probe`; a clean-up over the whole list now meets the operator's probes
+  and should remove only the names it wrote. `GAPS.md` loses its probe bullet and gains one: the free text "owner" of
+  two families is not reported.
+- **Neutrality evidence**: the eight reviewed router families. "Echoes" is the default number per run.
 
-  | Family | The device's key | Left out today | Field filled | Packets | Source |
-  | --- | --- | --- | --- | --- | --- |
-  | Cisco IOS XE | operation number; `tag`, `owner` are free texts | no tag, or no printed frequency | `probe_id` | no setting | *IOS IP SLAs Command Reference*, `ip sla`, `icmp-echo` |
-  | Ekinops OneOS6 | session number; `tag`, `owner` are free texts | no tag | `probe_id` | no setting for an echo | *OneOS6 Data Book*, "Response Time Reporter"; YANG module `oneos-rtr` |
-  | MikroTik RouterOS | the router's identifier; the name is optional | no name, or the default type `simple` | `probe_id` | 10; none for `simple` | *RouterOS CLI Reference*, `tool/netwatch` |
-  | H3C Comware 7 | administrator and operation tag | another administrator's | `owner` | 1 | *NQA commands*, `nqa entry`, `probe count` |
-  | Huawei VRP | administrator and test name | another administrator's | `owner` | 3 | *NetEngine AR600 Command Reference*, `nqa`, `probe-count` |
-  | Juniper Junos | owner and test | another owner's | `owner` | `probe-count`; default on no page read | *Junos CLI Reference*, `probe`, `test` |
-  | Nokia SR OS | owner and test | another owner's | `owner` | 5 | *MD-CLI Command Reference*, `configure saa owner test` |
-  | Fortinet FortiOS | name | nothing | none | no setting; its `probe-count` is a window for the figures | *FortiOS CLI Reference*, `config system link-monitor` |
+  | Family | The device's key | Left out today | Echoes | Source |
+  | --- | --- | --- | --- | --- |
+  | Cisco IOS XE | operation number; `tag` and `owner` are free texts | no tag, or no printed frequency | no setting | *IOS IP SLAs Command Reference*, `ip sla`, `icmp-echo` |
+  | Ekinops OneOS6 | session number; `tag` and `owner` are free texts | no tag | no setting | *OneOS6 Data Book*, "Response Time Reporter"; YANG module `oneos-rtr` |
+  | MikroTik RouterOS | the router's identifier; the name is optional | no name, or the default type `simple` | 10; `simple`: none | *RouterOS CLI Reference*, `tool/netwatch` |
+  | H3C Comware 7 | administrator and operation tag | another administrator's | 1 | *NQA commands*, `nqa entry`, `probe count` |
+  | Huawei VRP | administrator and test name | another administrator's | 3 | *NetEngine AR600 Command Reference*, `nqa`, `probe-count` |
+  | Juniper Junos | owner and test | another owner's | 1 to 15, no default stated | *Junos CLI Reference*, `probe`, `test`, `probe-count` |
+  | Nokia SR OS | owner and test | another owner's | 5 | *MD-CLI Command Reference*, `configure saa owner test` |
+  | Fortinet FortiOS | name | nothing | no setting | *FortiOS CLI Reference*, `config system link-monitor` |
 
-  - Source interface: Cisco IOS XE (`icmp-echo … source-interface`), H3C Comware 7 (`source interface`) and Huawei VRP
-    (`source-interface`) hold one, and each driver raises over it. The `srcintf` of Fortinet FortiOS is another
-    setting: "Interface that receives the traffic to be monitored".
-  - Packets: only the Nokia SR OS driver raises over a count other than 1, so nearly every foreign test there raises.
-    The drivers of H3C Comware 7, Huawei VRP and MikroTik RouterOS leave the count out and say so.
-  - Unverified, Nokia SR OS: a continuous test states the time between two echoes, not between two runs. Check: run
-    one with 5 echoes at an interval of 10 seconds, and measure from run to run.
+  - Source interface: held by Cisco IOS XE, H3C Comware 7 and Huawei VRP, and each driver raises over it today. The
+    `srcintf` of Fortinet FortiOS is another setting ("Interface that receives the traffic to be monitored").
+  - Echoes: the Nokia SR OS driver raises over any number but 1, so over nearly every foreign test. The other four
+    leave the number out.
   - Unverified, Cisco IOS XE: whether an operation at the default frequency prints it (create one without the line and
-    read it back), and whether a track object survives when its operation is made again under the same number, which a
+    read it back); whether a track object survives when its operation is made again under the same number, which a
     change of a probe without a label needs (do so and read the track object).
   - Unverified, MikroTik RouterOS: whether the identifier survives a reboot (read it before and after).
-  - Unverified, Juniper Junos: the type of a test without `probe-type`; the reference lists the types and no default
-    (commit one and read its results). Until then such a test makes the read raise and is not dropped.
+  - Unverified, Juniper Junos: the type of a test without `probe-type`; the reference names no default (commit one and
+    read its results). Until then the driver cannot tell what it is, and the list raises.
 
 ### P2 — model `StaticRoute`: name the followed probe with the same key
 
@@ -173,30 +181,43 @@ which is not accepted yet; P3 uses it.
   *Docstring of `StaticRoute`*, **replacing** "``None`` binds none" in the paragraph on ``probe``:
 
   > ``probe``, ``probe_owner`` and ``probe_id`` are the ``name``, ``owner`` and ``probe_id`` of the ``ProbeConfig``
-  > the route follows, with the same meaning of ``None`` in each. A read fills all that the family has. The route
-  > follows no probe where ``probe`` and ``probe_id`` are both ``None``. ``probe_owner`` without ``probe`` is a caller
-  > error (``ValueError``). On a write, ``probe_id`` beside a ``probe`` only tells apart two held probes of that
-  > label; otherwise it makes no statement. ``probe_id`` alone names a probe without a label, and one that has a label
-  > is refused per value. The number of a tracking object that stands between the route and the probe is neither
-  > field.
+  > the route follows, and a read fills all that the family has. The route follows no probe where ``probe`` and
+  > ``probe_id`` are both ``None``. Where the probe is gone and the configuration still holds its number, the read
+  > gives ``probe_id`` with ``probe`` ``None``. ``probe_owner`` without ``probe`` is a caller error (``ValueError``).
+  > On a write the two identify the probe as in ``ReachabilityProbe.set_probe``. Where a tracking object stands
+  > between the route and the probe, ``probe`` names the probe, never the object. The read follows the object the
+  > route names, whoever made it. A write that names the probe the route already follows keeps that object. A new
+  > binding uses the one object that follows the probe; where there are several it is refused per value, naming them;
+  > where there is none the driver creates one, as a part of the binding. A family that would have to change the probe
+  > itself for that refuses per value. No write moves a route to another object without the caller naming another
+  > probe.
 
-  A write that names a probe the device does not hold stays a `KeyError`. Writing both as `None` over a held route
-  releases it from its probe, as `probe=None` does today. A route bound to something other than an ICMP-echo probe
-  still makes the read raise.
+  In the existing sentence on a binding whose name can no longer be read, "the name" becomes "neither the name nor the
+  identifier". A probe the device does not hold stays a `KeyError`, except in a record written back unchanged, which
+  sends nothing.
+- **Objects of another hand.** An object the driver finds is used and never changed. One it created stays when the
+  route goes, since something else may have come to use it. `remove_probe` takes the objects of its probe along, but
+  leaves one that a route or another line still names. A driver that removes it under a route today stops doing so,
+  since the route could then no longer be read. An object that combines several others, or inverts one, is no
+  probe: the read raises over a route that follows it, naming it.
 - **The other form**: one field of type `ProbeKey`. It would change the type of `probe`, which tests write as a name.
 - **Mechanism**: `defaulted field`.
 - **Placement**: contract, `packages/testprotocols`.
-- **Affected**: none for a 0.13.0 caller: the record had no probe then, and both fields have a default. All drivers of
-  `StaticRoutes` accept the fields. Five router drivers fill one of them; the others refuse a value, as they refuse
-  `probe` today.
+- **Affected**: none for a 0.13.0 caller: the record had no probe then, and both fields have a default. Five router
+  drivers fill one of them; all others refuse a value, as they refuse `probe` today. The three drivers with tracking
+  objects read every form that follows one probe. *Driver work on one family*: its driver refuses a tag and an IPv6
+  destination on a route that follows a probe; the reference documents both, so both are written and read.
 - **Neutrality evidence**: how a route names the probe.
-  - `probe_owner` is filled by Huawei VRP (`ip route-static … track nqa`: administrator and test name), H3C Comware 7
-    (*Track commands*, `track nqa`: administrator and operation tag) and Juniper Junos (`rpm-tracking`: `rpm-probe`,
-    "a valid RPM probe owner", and `rpm-test`; one pair per next hop, up to 16 next hops, and each next hop is one
-    record).
-  - `probe_id` is filled by Cisco IOS XE (*IOS IP Application Services Command Reference*, `track ip sla`: the
-    operation number) and Ekinops OneOS6 (*OneOS6 Data Book*, event tracking: the session number).
-  - The other three router families, and the appliance and switch drivers, refuse both, as they refuse `probe` today.
+  - Directly, `probe_owner` filled: Huawei VRP (`ip route-static … track nqa` with administrator and test name) and
+    Juniper Junos (*Junos CLI Reference*, `rpm-tracking`: `rpm-probe` and `rpm-test`, one pair per next hop, and each
+    next hop is one record; the destination "Must be a IPv4 or IPv6 destination prefix", and `tag` is a setting of the
+    route).
+  - Through a tracking object: H3C Comware 7 (*Track commands*, `track nqa`; fills `probe_owner`), Cisco IOS XE (*IOS
+    IP Application Services Command Reference*, `track ip sla`; fills `probe_id`) and Ekinops OneOS6 (*OneOS6 Data
+    Book*, event tracking; fills `probe_id`). Cisco IOS XE has two forms, `reachability` and `state`; the driver reads
+    the first only. H3C Comware 7 needs a reaction entry in the operation itself, so a probe without one is the case
+    that is refused.
+  - The other three router families, and the appliance and switch drivers, refuse both fields.
 
 ### P3 — capability protocol `StaticRoutes`: the routes of every service network
 
@@ -215,40 +236,39 @@ which is not accepted yet; P3 uses it.
   > some families") counts for this member, a route of another logical device on the same router is left out, for now;
   > the driver's docstring says so.
 
-  *Docstring of `StaticRoute`*, **added** to the paragraph on ``vrf``:
-
-  > On an appliance ``vrf`` is the number, as text, or the name of a service network. ``None`` is the one the driver
-  > works in by default, which its docstring names. That one's own number or name is refused per value, the message
-  > pointing to ``None``.
-
-  *The same paragraph*, **replacing** "A family that numbers its instances reports instance 0 as ``None``":
-
-  > A family that numbers its instances reports instance 0 as ``None``, unless ``None`` is another one there; instance
-  > 0 then reads ``"0"``.
-
 - **What a write and a removal do.** Both already take `vrf` as part of the key. The two drivers refuse every value
   but `None` today; they now write into, and remove from, the part named. One the device does not hold is a
   `KeyError`; the call never creates it. A route is never moved: the same destination in two parts is two routes.
-- **One route that cannot be read.** A route bound to a health check, in any part, now makes the whole list raise.
-  Adding and removing another route by its key goes on working.
-- **The other form**: an argument `list_static_routes(vrf=...)`. A route in a part the test does not expect would stay
-  unseen.
+- **One route that cannot be read.** Added to the docstring of `list_static_routes`:
+
+  > A route the record cannot state, in any part, makes the whole list raise, naming it.
+
+  On the family with numbered VPNs, 0.13.0 reads one service VPN. The new reach is the transport and the management
+  VPN, whose default route can have an address held as a device variable. The driver therefore reports the value that
+  the manager holds for this device; the management interface has a read for it. What still raises there: a variable
+  without a value, and a next hop that is no address. On the family with segments, a route in another segment that is
+  bound to a health check, or marked as not preferred, now raises.
+- **The inventory entry.** One family gains an entry that names the service VPN. With one service VPN it can be left
+  out; with several and no entry the call raises, as today.
 - **Mechanism**: `driver-only`, with the docstring change that ends the interim.
 - **Placement**: contract docstring; the work is in two reference drivers.
 - **Affected**: no signature. The managed router, the switch tier with routing, the SD-WAN appliance and the WAN edge
-  compose the capability. **Consumer action** for a 0.13.0 caller: on the two families the list can be longer; a test
-  that compares the whole list filters on `vrf is None`; a clean-up that removes every listed route now also reaches
-  the other parts, so it should remove only the routes it added. One inventory entry is new on one family (below). The
-  `GAPS.md` entry loses its probe bullet and the appliance half of its route bullet.
+  compose the capability; no `testoperations` function calls the list. **Consumer action** for a 0.13.0 caller: on the
+  two families the list can be longer, and it can raise where it returned routes in 0.13.0 (the cases above). A test
+  that compares the whole list filters on `vrf is None`. A clean-up that removes every listed route now reaches the
+  other parts, so it should remove only the routes it added. The `GAPS.md` entry loses the appliance half of its route
+  bullet.
 - **Neutrality evidence**: the five reviewed appliance families. Routers and switches report every routing instance
   already, but for the logical device named above.
-  - Cisco Catalyst SD-WAN: service VPNs by number, the transport VPN 0 and the management VPN 512, each with its own
-    `ipv4Route` and `ipv6Route` lists (*Configuration Groups Reference Guide*, "Service VPN"; Cisco's public Terraform
-    provider for Catalyst SD-WAN, definitions "Service LAN VPN", "Transport WAN VPN" and "Transport Management VPN").
-    Today the driver reads one service VPN and raises where there are two, since it cannot tell which one `None`
-    means. Its inventory gains that number. The other VPNs read by number, `"0"` and `"512"` included, as
-    `Bgp.list_bgp_processes` already does for `"0"`. A VPN number can be a device variable (Cisco's public
-    `catalystwan` SDK, the service VPN model); such a VPN has no number to report, so the list raises, naming it.
+  - Cisco Catalyst SD-WAN: service VPNs by number, the transport VPN 0 and the management VPN 512, each with IPv4 and
+    IPv6 routes (*Configuration Groups Reference Guide*, "Service VPN"; Cisco's public Terraform provider, definitions
+    "Service LAN VPN", "Transport WAN VPN" and "Transport Management VPN"). The last two hold a route in another form
+    than the first, a `gateway` word with the next hops beside it, so the driver needs a second reader. Today it
+    raises where there are two service VPNs. A VPN number can be a device variable too (Cisco's public `catalystwan`
+    SDK) and is read in the same way.
+  - Unverified, Cisco Catalyst SD-WAN: the reply of the read of device variables (Manager API,
+    `config-group/{configGroupId}/device/variables`), whose form the reference does not print. Check: give one route a
+    variable as its next hop and read it. Until then such a route raises.
   - VeloCloud SD-WAN: segments by name, each with IPv4 and IPv6 routes (*SD-WAN Orchestrator Portal API Guide*,
     `device_settings_segment`). Today the driver reads the Global Segment's IPv4 routes only. `None` stays the Global
     Segment. Unverified: whether two segments can carry one name (try to create the second); if so, the read raises,
@@ -258,31 +278,18 @@ which is not accepted yet; P3 uses it.
 
 ## Open choices for the maintainer
 
-1. **`list_probe_keys` (P1).** Recommended: add it. Even with choice 2, one probe that cannot be read hides the names
-   of all others. The alternative is no new member: the error text names the probe, and a test reads the probes it
-   knows by name.
-2. **Two more settings of a probe, so that most probes of other owners can be read.** Without them P1 often turns a
-   missing probe into a read that raises. Recommended: add both to `ProbeConfig`, keyword-only, with P1.
-
-   ```python
-   source_interface: str | None = None
-   echo_count: int | None = None  # ICMP echoes per run, 1 or more
-   ```
-
-   - `source_interface`: the interface whose address the probe sends from; three families hold it. `None` means that
-     the probe names none, on a read and on a write, as for `source`. A family that holds only one of the two refuses
-     both together per value.
-   - `echo_count`: named after `ProbeSpan.LATEST_ECHO`. Five families hold it, with documented defaults of 1, 3, 5 and
-     10, and one not found. A read gives the number held or the documented default, and `None` where neither states
-     one. `None` on a write makes no statement: a held probe keeps its number, and a new one gets the number the
-     driver's docstring names. A family without the setting refuses a number per value; one below 1 is a `ValueError`.
-   - *What still raises after that*: a host name as target; a delayed or random start; an interval that is not in
-     whole seconds; no stated interval (up to two families); several targets in one probe (one family); a timeout not
-     below the interval (one family).
-   - *One case stays open.* On the family with the default of 5, a probe that runs once becomes readable. One that
-     runs continuously states the time between echoes, not between runs, so `interval_s` cannot be stated and the read
-     still raises. If the device check in P1 shows that a run takes the count times that interval, the driver reports
-     the product, and these probes are readable too.
-3. **What `vrf=None` means on the family with numbered service VPNs (P3).** Recommended: the service VPN the inventory
-   names, with the transport VPN as `"0"`, as `Bgp` does. The alternative is `None` for VPN 0, as `SyslogServer.vrf`
-   does on that family. It would refuse or redirect every route that tests write there today.
+1. **A route in another part that makes the released list raise (P3).** (a) Accept it and state it, as written above.
+   Routers already read every instance this way. (b) An argument that narrows the list to one part, for example
+   `list_static_routes(vrf="10")`. It needs a separate word for "all", since `None` already names one part, and every
+   driver author has to add it once. Recommended: (a) for 0.14.0, with device variables resolved, and (b) when a test
+   meets the case.
+2. **A next hop learned by DHCP as a field of `StaticRoute`.** Several router, switch and appliance families can hold
+   one, and every driver raises over it. A field would show such a route. It would also share its key with a discard
+   route, since both name no address and no interface, so the key would have to grow. Recommended: not in this
+   proposal; record it in `GAPS.md`.
+3. **`echo_count` (P1).** It can be taken out without touching the rest. It hides no probe. Without it, `get_probe`
+   raises over nearly every foreign probe on one family, and a test cannot see how many echoes stand behind a verdict.
+   Recommended: keep it. If it goes, a `GAPS.md` entry carries it.
+4. **A probe that no tracking object follows (P2).** Either the driver creates the object with the first route bound
+   to the probe, or the binding is refused. Recommended: create it. A refusal would leave the operator's probe listed
+   and unusable, with no way out through the contract.
