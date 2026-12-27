@@ -104,13 +104,15 @@ class AccessLists(Protocol):
 
         The closing element there denies the traffic of this binding only. The rules are placed
         among those of ``FirewallZones`` and of other bindings as "One rule table"
-        (``docs/archetypes/README.md``) states. ``FirewallZones`` rules stay where they are; where
-        one is in the way and no order gives the placement, the write is refused per value, naming
-        it, and nothing is sent. The way out for a pair is ``FirewallZones.remove_forwarding`` and
-        then ``set_forwarding``, for a zone's default ``set_zone_defaults``; any other rule is put
-        right on the device. The lists of two bindings are not judged one after the other: traffic
-        this list blocks may pass by an allow rule of another. ``get_rule_table`` shows which rule
-        comes first. A list equal to what ``get_acl`` gives sends nothing.
+        (``docs/archetypes/README.md``) states: a block ahead of an allow, but an allow rule with
+        ``replies_only`` ahead of a pair that blocks. ``FirewallZones`` rules stay where they are;
+        where one is in the way and no order gives the placement, the write is refused per value,
+        naming it, and nothing is sent. The way out for a pair is
+        ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a zone's default
+        ``set_zone_defaults``; any other rule is put right on the device. The lists of two bindings
+        are not judged one after the other: traffic this list blocks may pass by an allow rule of
+        another. ``get_rule_table`` shows which rule comes first. A list equal to what ``get_acl``
+        gives sends nothing.
 
         Where such a table judges every packet, a list that blocks also blocks replies, unless a
         rule ahead of the block lets them pass. The caller writes that rule
@@ -174,7 +176,9 @@ class AccessLists(Protocol):
         closes the binding, and no allow rule is appended because of it. A rule tied to a time
         range, or that matches on anything else the record has no field for, is returned with that
         condition named in ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``,
-        "Read and write reach"). A binding with no filter reads back empty.
+        "Read and write reach"). A rule whose action lets traffic pass in a way ``RuleAction`` has
+        no member for, a faster path for instance, reads ``ALLOW`` with that action as a word there.
+        A binding with no filter reads back empty.
 
         On a family that holds the rules of all interfaces in one table, the read reports every rule
         that names the binding's interface and no other, whoever made it, and every rule that names
@@ -196,9 +200,9 @@ class AccessLists(Protocol):
 
         On such a family ``ManagementBinding()`` is a list of its own, for the whole device: every
         rule of it is reported with ``beyond_binding=False``, and an interface that a rule names is
-        a word in ``unreported_matches``, since there it narrows the rule. A held rule whose action
-        or addresses the record cannot state makes the read raise the no-acknowledgement error, and
-        so does a non-empty write.
+        a word in ``unreported_matches``, since there it narrows the rule. Any other held rule whose
+        action or addresses the record cannot state makes the read raise the no-acknowledgement
+        error, and so does a non-empty write.
         """
         ...
 

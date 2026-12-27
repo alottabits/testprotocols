@@ -239,7 +239,8 @@ class FirewallZones(Protocol):
 
         On a family that holds the rules of all interfaces in one table, the pair is written at the
         place "One rule table" (``docs/archetypes/README.md``) gives, or refused per value where no
-        order gives it.
+        order gives it. A pair that blocks goes behind an access-list allow rule for replies
+        (``SwitchAclRule.replies_only``).
 
         *enabled* is the pair's own switch (``ZonePolicy.enabled``): ``False`` writes the pair
         held switched off, ``True`` writes it on. A family whose pairs have no switch refuses

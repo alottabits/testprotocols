@@ -1264,16 +1264,18 @@ their tags and PR history.
   removed for every binding, one equal to a held rule is kept with the interfaces it names, and one
   that equals none is written without an interface. The name mark plays no part there. A rule
   between two interfaces and a zone's default belong to `FirewallZones` and stay as held; a block of
-  either list goes ahead of an allow of the other, and an order that cannot give this is refused per
-  value, while the lists of two bindings are never refused and the first match decides. The driver
-  adds no rule for replies: the caller writes one with `replies_only=True`. The closing element
-  denies IPv6 neighbour discovery as well: a driver that let it through stops doing so. Migration:
-  write a list of the binding's own where the family can, else the shared list; implement the two
-  new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
-  is a block of rules or policies of the binding's own; send an empty `set_acl` whoever bound the
-  list, and delete only a list that carries the mark; on a family with one rule table state in a
-  `lossy:` line how far a shared rule reaches. Design
-  `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
+  either list goes ahead of an allow of the other, save that an allow rule with `replies_only`
+  stands ahead of a pair that blocks, and an order that cannot give this is refused per value, while
+  the lists of two bindings are never refused and the first match decides. The driver adds no rule
+  for replies: the caller writes one with `replies_only=True`. A held rule whose action lets traffic
+  pass in a way `RuleAction` has no member for reads `ALLOW` with that action as a word in
+  `unreported_matches`, and is never left out. The closing element denies IPv6 neighbour discovery
+  as well: a driver that let it through stops doing so. Migration: write a list of the binding's own
+  where the family can, else the shared list; implement the two new members, or stub each as `raise
+  NotSupportedError("<what the family lacks>")` where the filter is a block of rules or policies of
+  the binding's own; send an empty `set_acl` whoever bound the list, and delete only a list that
+  carries the mark; on a family with one rule table state in a `lossy:` line how far a shared rule
+  reaches. Design `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
@@ -1541,13 +1543,14 @@ their tags and PR history.
   it; a `DROP` that the family holds as "no pair" is refused per value naming `remove_forwarding`;
   on a family that holds a pair as one object for both directions, `set_forwarding` on a pair that
   holds no policy also writes the other direction's action and `list_forwarding` lists both
-  directions; on a family with one rule table `set_forwarding` writes a pair that blocks ahead of
-  every access-list rule and every pair that accepts, and a pair that accepts behind every
-  access-list rule and every pair that blocks, and `add_zone` and `set_zone_defaults` write a zone's
-  default behind all of these; `delete_zone` takes the zone whole, settings no read reports
-  included, and a pair that names the zone does not block it; `set_zone_defaults` writes
-  *masquerade* also where `NatRules` reaches the same translation. Migration: as *Consumer action*
-  states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
+  directions; on a family with one rule table `set_forwarding` writes a pair that blocks behind an
+  access-list allow rule with `replies_only` and ahead of every other access-list rule that allows
+  and every pair that accepts, and a pair that accepts behind every access-list rule and every pair
+  that blocks, and `add_zone` and `set_zone_defaults` write a zone's default behind all of these;
+  `delete_zone` takes the zone whole, settings no read reports included, and a pair that names the
+  zone does not block it; `set_zone_defaults` writes *masquerade* also where `NatRules` reaches the
+  same translation. Migration: as *Consumer action* states. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P11; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P5; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #124, #132, #141, #NNN.

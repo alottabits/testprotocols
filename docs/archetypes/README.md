@@ -623,19 +623,21 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   field for (an application, a DSCP value), or that only applies in a time
   range, is reported, and its *unreported_matches* names the condition in the
   device's own words, with its value (`dscp=46`, not `dscp`), the words sorted;
-  the empty tuple means that the reported fields are the whole match. A
-  protocol that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with
-  the protocol among the words. When a later release gives a condition a field
-  of its own, its word also stays in the tuple for the deprecation period, 6
+  the empty tuple means that the reported fields are the whole match. A protocol
+  that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with the
+  protocol among the words. When a later release gives a condition a field of
+  its own, its word also stays in the tuple for the deprecation period, 6
   months. During that period a writer may give the field, the word, or both;
-  where they disagree, the call is a `ValueError`. On a write, a rule equal to
-  a held one keeps that rule and its conditions. A rule that names a condition
-  no held rule carries is refused per value, since the record cannot say what
-  the condition is. A rule given without the held rule's conditions is another
-  rule: it is written as asked, without them. *Why:* without the field, a rule
-  that blocks one application reads as a rule that blocks everything between
-  two networks. A setting that is not a match condition and has no field is
-  named in the driver's docstring only.
+  where they disagree, the call is a `ValueError`. On a write, a rule equal to a
+  held one keeps that rule and its conditions. A rule that names a condition no
+  held rule carries is refused per value, since the record cannot say what the
+  condition is. A rule given without the held rule's conditions is another rule:
+  it is written as asked, without them. *Why:* without the field, a rule that
+  blocks one application reads as a rule that blocks everything between two
+  networks. An access-list rule also names there an action that lets traffic
+  pass in a way `RuleAction` has no member for (`AccessLists.get_acl`). A
+  setting that is not a match condition and has no field is named in the
+  driver's docstring only.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An
@@ -762,7 +764,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   traffic passes only if each list lets it through, a block of either list
   goes ahead of an allow of the other, whatever the order of the calls, and
   an order that cannot give this is refused per value, save between the access
-  lists of two bindings ("One rule table"). Two rules of different
+  lists of two bindings and for an allow rule that matches replies only
+  ("One rule table"). Two rules of different
   lists that both block with different actions (`RuleAction.DENY` and
   `RuleAction.REJECT`, or a `WebAction.BLOCK` URL pattern beside a rule that
   rejects) have no fixed order: the write is sent, the traffic both
@@ -795,13 +798,16 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
 
   *An access list.* `AccessLists.set_acl` replaces the list it reads, the rules
   it shares with other bindings included, and keeps the request's order. A
-  shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place where
-  the request's order allows it, and is moved only where that order needs it.
-  The other rules and the closing element stand ahead of each rule between two
-  interfaces that lets the binding's traffic through, and of a zone's default.
-  The allow rules among them stand behind each rule between two interfaces that
-  blocks that traffic ("Matched by key"); a zone's default does not count as a
-  rule that blocks. A list equal to the read sends nothing.
+  shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place
+  where the request's order allows it, and is moved only where that order needs
+  it. An allow rule with `SwitchAclRule.replies_only` stands ahead of each rule
+  between two interfaces that blocks, a held shared one included: it lets in
+  nothing new, and without this "let replies pass, then block one direction"
+  could not be written. The other rules and the closing element stand ahead of
+  each rule between two interfaces that lets the binding's traffic through, and
+  of a zone's default. The other allow rules stand behind each rule between two
+  interfaces that blocks that traffic ("Matched by key"); a zone's default does
+  not count as a rule that blocks. A list equal to the read sends nothing.
 
   Where a rule that the closing element has to stand ahead of itself stands
   ahead of a held shared rule, the closing element stands ahead of both,
@@ -818,12 +824,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   blocks may then pass by an allow rule of the other. Neither case is refused;
   `AccessLists.get_rule_table` shows which rule comes first.
 
-  *A zone pair.* A pair that blocks is written ahead of every access-list rule
-  and of every pair that accepts. A pair that accepts is written behind every
-  access-list rule, the closing elements included, and behind every pair that
-  blocks. Both stand ahead of the zones' defaults ("Matched by key"). An order
-  that cannot give this is refused per value, naming the rules in the way; for
-  a zone's default in the way, the way out is `set_zone_defaults`.
+  *A zone pair.* A pair that blocks is written behind each access-list allow
+  rule with `SwitchAclRule.replies_only`, and ahead of every other access-list
+  rule that allows and of every pair that accepts. A pair that accepts is
+  written behind every access-list rule, the closing elements included, and
+  behind every pair that blocks. Both stand ahead of the zones' defaults
+  ("Matched by key"). An order that cannot give this is refused per value,
+  naming the rules in the way; for a zone's default in the way, the way out is
+  `set_zone_defaults`.
 
   *A zone's default.* A zone's default is written behind every access-list
   rule, the closing elements included, and behind every zone pair, whatever its

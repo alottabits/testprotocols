@@ -458,6 +458,11 @@ class SwitchAclRule:
     cannot say what the condition is; a rule given without the held rule's conditions is another
     rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
+    One kind of word is no match condition. A held rule whose action lets traffic pass in a way
+    ``RuleAction`` has no member for, a faster path for instance, reads ``RuleAction.ALLOW`` and
+    names that action in *unreported_matches*. It is written like any rule with a word: sent back
+    equal it is kept, left out it is removed.
+
     ``beyond_binding`` says how far the rule reaches. ``True`` means that the device holds the rule
     once, in a table that all interfaces share, and that it filters other bindings too: a write
     through one binding that changes or removes it does so for all of them

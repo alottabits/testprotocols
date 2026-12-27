@@ -196,6 +196,43 @@ def test_p1_the_place_of_an_access_list() -> None:
     assert "stays where it is" not in rule
 
 
+def test_p1_a_rule_for_replies_stands_ahead_of_a_block() -> None:
+    _has(
+        _one_rule_table(),
+        "An allow rule with `SwitchAclRule.replies_only` stands ahead of each rule between two"
+        " interfaces that blocks, a held shared one included: it lets in nothing new",
+        "The other allow rules stand behind each rule between two interfaces that blocks",
+    )
+    _has(
+        _flat("docs/archetypes/README.md"),
+        "save between the access lists of two bindings and for an allow rule that matches replies"
+        ' only ("One rule table")',
+    )
+    _has(
+        _member("access_lists:AccessLists:set_acl"),
+        "an allow rule with ``replies_only`` ahead of a pair that blocks.",
+    )
+    _has(
+        _member("firewall_zones:FirewallZones:set_forwarding"),
+        "A pair that blocks goes behind an access-list allow rule for replies"
+        " (``SwitchAclRule.replies_only``).",
+    )
+
+
+def test_p1_an_action_without_a_member_reads_allow_with_a_word() -> None:
+    _has(
+        _member("access_lists:AccessLists:get_acl"),
+        "A rule whose action lets traffic pass in a way ``RuleAction`` has no member for, a faster"
+        " path for instance, reads ``ALLOW`` with that action as a word there.",
+        "Any other held rule whose action or addresses the record cannot state makes the read",
+    )
+    _has(
+        _doc(_record("switch:SwitchAclRule")),
+        "reads ``RuleAction.ALLOW`` and names that action in *unreported_matches*.",
+        "sent back equal it is kept, left out it is removed.",
+    )
+
+
 def test_p1_the_lists_of_two_bindings_are_never_refused() -> None:
     _has(
         _one_rule_table(),
@@ -210,8 +247,10 @@ def test_p1_the_lists_of_two_bindings_are_never_refused() -> None:
 def test_p1_the_place_of_a_zone_pair() -> None:
     _has(
         _one_rule_table(),
-        "A pair that blocks is written ahead of every access-list rule and of every pair that"
-        " accepts. A pair that accepts is written behind every access-list rule, the closing"
+        "A pair that blocks is written behind each access-list allow rule with"
+        " `SwitchAclRule.replies_only`, and ahead of every other access-list rule that allows and"
+        " of every pair that accepts. A pair that accepts is written behind every access-list"
+        " rule, the closing"
         " elements included, and behind every pair that blocks.",
         "the way out is `set_zone_defaults`.",
     )
@@ -771,4 +810,6 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "They reverse open point 1",
         "`AccessLists.get_rule_table(binding, direction) -> list[TableRule]`",
         "`SwitchAclRule.replies_only`",
+        "`set_forwarding` writes a blocking pair behind such a rule",
+        "reads `ALLOW`, with that action as a word in `unreported_matches`",
     )

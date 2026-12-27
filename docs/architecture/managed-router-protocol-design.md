@@ -6774,12 +6774,13 @@ stay open, each with the behaviour it states until it is made.
   the table judges every packet, a list that blocks also blocks replies unless
   the caller writes a rule with `SwitchAclRule.replies_only` ahead of the block.
   The driver-facing rule "One rule table" gives each rule its place: a block of
-  an access list or a zone pair goes ahead of an allow of the other, `add_zone`
-  and `set_zone_defaults` write a zone's default behind both, and an order that
-  cannot give this is refused, naming the rules in the way. The lists of two
-  bindings that the same traffic can match are never refused: the first match
-  decides, and `get_rule_table` shows it. P2: the closing element denies IPv6
-  neighbour discovery too. P3: `unreported_matches` names the value of each
+  an access list or a zone pair goes ahead of an allow of the other, save that
+  an allow rule with `replies_only` stands ahead of a pair that blocks,
+  `add_zone` and `set_zone_defaults` write a zone's default behind both, and an
+  order that cannot give this is refused, naming the rules in the way. The lists
+  of two bindings that the same traffic can match are never refused: the first
+  match decides, and `get_rule_table` shows it. P2: the closing element denies
+  IPv6 neighbour discovery too. P3: `unreported_matches` names the value of each
   condition and is part of the key of every rule that has a key. P5,
   `OutboundNatRule`: "one rule per uplink" and the ownership by a name mark are
   replaced: the list is every outbound rule in evaluation order, `uplink` `None`
