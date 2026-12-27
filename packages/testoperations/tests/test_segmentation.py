@@ -20,7 +20,7 @@ from testoperations.segmentation import (
     find_matching_deny,
     select_roles,
 )
-from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
+from testprotocols.models import L3Rule, PortRange, RuleAction, RuleProtocol, TrafficLogging
 
 HUB = "HUB-MAIN"
 
@@ -649,3 +649,114 @@ def test_build_deny_rule_fills_both_address_forms() -> None:
     rule = build("192.0.2.0/24", "any")
     assert (rule.src_cidr, rule.src_cidrs) == ("192.0.2.0/24", ("192.0.2.0/24",))
     assert (rule.dst_cidr, rule.dst_cidrs) == ("any", ())
+
+
+# --- find_matching_deny and the ports -----------------------------------------
+
+
+def _tcp_deny(
+    *,
+    src: tuple[PortRange, ...] | None = None,
+    dst: tuple[PortRange, ...] | None = None,
+    dst_text: str | None = "any",
+    src_text: str | None = "any",
+) -> L3Rule:
+    return L3Rule(
+        action=RuleAction.DENY,
+        protocol=RuleProtocol.TCP,
+        src_port=src_text,
+        dst_port=dst_text,
+        src_ports=src,
+        dst_ports=dst,
+    )
+
+
+def _find_tcp(rules: list[L3Rule], dst_port: int | None = None) -> L3Rule | None:
+    return find_matching_deny(
+        rules,
+        protocol=RuleProtocol.TCP,
+        src_cidr="any",
+        dst_cidr="any",
+        dst_port=dst_port,
+        action=RuleAction.DENY,
+    )
+
+
+_SSH = PortRange.single(22)
+_ONE_PORT = [
+    pytest.param(_tcp_deny(dst=(_SSH,)), id="typed"),
+    pytest.param(_tcp_deny(dst_text="22"), id="text"),
+    pytest.param(_tcp_deny(dst=(_SSH,), dst_text=None), id="typed-text-none"),
+    pytest.param(_tcp_deny(dst=(PortRange(20, 25), PortRange.single(443))), id="ranges"),
+    pytest.param(_tcp_deny(dst_text="443, 20-25"), id="text-list"),
+]
+_EVERY_PORT = [
+    pytest.param(_tcp_deny(), id="released-default"),
+    pytest.param(_tcp_deny(src=(), dst=()), id="typed"),
+    pytest.param(_tcp_deny(src_text=None, dst_text=None), id="neither-form"),
+    pytest.param(_tcp_deny(dst=(PortRange(1, 65535),)), id="whole-range"),
+    pytest.param(_tcp_deny(dst_text="1024-65535,1-1023"), id="whole-range-in-two"),
+    pytest.param(_tcp_deny(src=(PortRange(1, 65535),)), id="whole-source-range"),
+]
+
+
+@pytest.mark.parametrize("rule", _ONE_PORT)
+def test_a_rule_for_some_ports_is_not_the_whole_block(rule: L3Rule) -> None:
+    whole = _tcp_deny()
+    assert _find_tcp([rule]) is None
+    assert _find_tcp([rule, whole]) is whole
+
+
+@pytest.mark.parametrize("rule", _ONE_PORT)
+def test_a_rule_for_some_ports_blocks_the_asked_port(rule: L3Rule) -> None:
+    assert _find_tcp([rule], 22) is rule
+    assert _find_tcp([rule], 80) is None
+
+
+@pytest.mark.parametrize("rule", _EVERY_PORT)
+def test_a_rule_for_every_port_blocks_with_and_without_an_asked_port(rule: L3Rule) -> None:
+    assert _find_tcp([rule]) is rule
+    assert _find_tcp([rule], 22) is rule
+
+
+def test_a_range_that_misses_an_end_is_not_every_port() -> None:
+    assert _find_tcp([_tcp_deny(dst=(PortRange(2, 65535),))]) is None
+    assert _find_tcp([_tcp_deny(dst=(PortRange(1, 65534),))]) is None
+    assert _find_tcp([_tcp_deny(dst_text="1-1023,1025-65535")]) is None
+
+
+@pytest.mark.parametrize("asked", [None, 22])
+def test_a_rule_limited_by_its_source_port_never_counts(asked: int | None) -> None:
+    assert _find_tcp([_tcp_deny(src=(_SSH,))], asked) is None
+    assert _find_tcp([_tcp_deny(src_text="1024-65535")], asked) is None
+    assert _find_tcp([_tcp_deny(src=(_SSH,), dst=(_SSH,))], asked) is None
+
+
+@pytest.mark.parametrize("protocol", [RuleProtocol.ICMP, RuleProtocol.ICMP6, RuleProtocol.ANY])
+def test_an_asked_port_needs_a_protocol_with_ports(protocol: RuleProtocol) -> None:
+    with pytest.raises(ValueError, match="dst_port requires protocol TCP or UDP"):
+        find_matching_deny(
+            [],
+            protocol=protocol,
+            src_cidr="any",
+            dst_cidr="any",
+            dst_port=22,
+            action=RuleAction.DENY,
+        )
+
+
+@pytest.mark.parametrize("asked", [0, 65536])
+def test_an_asked_port_outside_the_port_numbers_is_refused(asked: int) -> None:
+    with pytest.raises(ValueError, match="dst_port"):
+        _find_tcp([], asked)
+
+
+def test_a_malformed_port_text_raises() -> None:
+    with pytest.raises(ValueError, match="malformed port spec"):
+        _find_tcp([_tcp_deny(dst_text="ssh")])
+
+
+def test_find_matching_deny_states_its_ports() -> None:
+    doc = " ".join((find_matching_deny.__doc__ or "").split())
+    assert "With *dst_port* ``None``, only a rule that blocks every port is a match" in doc
+    assert "A rule limited by its source port is never a match" in doc
