@@ -103,9 +103,11 @@ If the text of one changes before or at its acceptance, the items that use it co
   - *GLBP, not reported*, and named by the driver: the forwarders with their MAC addresses and states, their own
     preemption, tracked objects, timers and authentication. A test of who carries the traffic measures it.
   - *GLBP, a write*: it sends *glbp* too, and keeps the settings above. A `None` over a configured value removes it
-    where a page shows that form, and is refused per value elsewhere, as for *preempt*. On a new group the address goes
-    last: the group runs as soon as it has one. A removal takes the whole group: the addresses first, so that the group
-    stops, then every other line it holds. *A read*: a group that learns its address from another member holds none.
+    where a page shows that form, and is refused per value elsewhere, as for *preempt*. For *balancing*, `None` (nothing
+    configured, the default method) and `OFF` are two states; no page shows the way from a held method back to `None`.
+    On a new group the address goes last: the group runs as soon as it has one. A removal takes the whole group: the
+    addresses first, so that the group stops, then its other settings. *A read*: a group that learns its address from
+    another member holds none.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
   - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: a construction without *kind*
     raises `TypeError`; pass *interface* and *kind* to `get_group`; `list_groups` may return more.
@@ -134,13 +136,17 @@ If the text of one changes before or at its acceptance, the items that use it co
   - *GLBP, the router guide only*: `glbp <n> ip [<address> [secondary]]`; `secondary` adds an address (the glossary says
     "only one virtual IP address"; the procedure is followed). `show glbp` prints "State is Active" for the gateway, and
     again under each forwarder: the driver reads the first. Speak and Listen are `INIT`.
-  - *GLBP, the removal*: `no glbp <n> ip [<address> [secondary]]` and `no glbp <n> ipv6 [<address> | autoconfig]` (Cisco
-    IOS First Hop Redundancy Protocols Command Reference, A through I, "glbp ip", "glbp ipv6"; known from an extract,
-    the page is still to be read). So neither refusal is needed; if the page does not hold the form, both apply.
-  - unverified: that the last `no glbp <n> ip` takes the group's other lines along (until then the driver sends the `no`
-    form of each); the default method and weighting; the `no` forms of both; how the lines print; `show glbp` on a
-    member that is not active. Device check: on three members (one a Catalyst 9300) set a group with a `secondary`
-    address, a method and a weighting, read `show running-config` and `show glbp`, remove it, and read again.
+  - *GLBP, the command reference* (Cisco IOS First Hop Redundancy Protocols Command Reference, A through I, the entries
+    "glbp ip" to "glbp weighting"). *Removal*: "To disable GLBP, use the no form", `no glbp <n> ip [<address>
+    [secondary]]`, and for IPv6 `no glbp <n> ipv6 [<address> | autoconfig]`. So neither refusal is needed. *Back to the
+    default*: `no glbp <n> priority <level>`, `no glbp <n> preempt`, `no glbp <n> weighting` (100, lower 1, upper the
+    maximum). *Balancing*: round-robin is the default; `no glbp <n> load-balancing` is "To disable load balancing",
+    which is `OFF`. *IPv6*: `glbp <n> ipv6 [<address> | autoconfig]`, without `secondary`; no IOS XE release is named.
+  - unverified, on none of the three: whether the last `no glbp <n> ip` takes the group's other lines along (until then
+    the driver sends the `no` form of each but `load-balancing`, where that form is a setting); how the lines print, the
+    default method included; whether IPv4 and IPv6 may share a number; `show glbp` on a member that is not active (its
+    entry is in another volume). Device check: on three members (one a Catalyst 9300) set a group with every setting
+    named here and `glbp 1 ipv6 autoconfig`, read `show running-config` and `show glbp`, remove it, and read again.
   - unverified: the lines of an EOS VRRP group. Device check: configure one and read `show running-config`.
 
 ### P2 — `VlanConfig.vrf`: a VLAN of another routing instance
@@ -161,8 +167,10 @@ If the text of one changes before or at its acceptance, the items that use it co
                       vrf: str | None = None) -> None: ...
       def get_dhcp_leases(self, vlan_id: int | None = None, *,
                           vrf: str | None = ...) -> list[DhcpLease]: ...
+  class LeaseVrf(Enum):
+      NOT_REPORTED = "not_reported"  # the device does not say which instance the lease is in
   # DhcpLease, added, keyword-only:
-      vrf: str | None = None
+      vrf: str | LeaseVrf | None = LeaseVrf.NOT_REPORTED
       network_name: str | None = None
   ```
 
@@ -179,16 +187,18 @@ If the text of one changes before or at its acceptance, the items that use it co
   > write form would overwrite the other VLAN refuses it per value, naming its instance; ``delete_vlan`` with that *vrf*
   > is the way out. The write creates no instance.
 
-  *`get_dhcp_leases`*, **added**: "*vrf* is a filter here, as *vlan_id* is: omitted, it filters nothing, and ``None`` is
-  the default instance." *`list_vlans`*: "The VLANs of every routing instance are listed."
+  *`list_vlans`*: "The VLANs of every routing instance are listed." *`get_dhcp_leases`*, **added**:
+  > *vrf* is a filter here, as *vlan_id* is: omitted, it filters nothing, and ``None`` is the default instance. A lease
+  > whose instance the device does not say is never left out for it: a call with a *vrf* returns the leases of that
+  > instance and those with ``LeaseVrf.NOT_REPORTED``, which may be in it. The caller tells them apart by the field.
 
   *Docstring of `DhcpLease`*, **added**:
   > *vrf* is the routing instance of the lease's network, ``None`` the default one. A driver takes it from the lease, or
-  > from the network the lease names. Where neither tells which of several instances it is, the read leaves the lease
-  > out and the driver's docstring says so. *network_name* is ``VlanConfig.name`` of a network without a VLAN id, and
-  > ``None`` where the lease names no such network. *vlan_id* keeps its meaning: "not reported" says that the lease
-  > shows no VLAN id.
+  > from the network the lease names. Where neither tells, it is ``LeaseVrf.NOT_REPORTED``, which never means the
+  > default instance. *network_name* is ``VlanConfig.name`` of a network without a VLAN id, and ``None`` where the lease
+  > names no such network. *vlan_id* keeps its meaning: "not reported" says that the lease shows no VLAN id.
 
+  `LeaseVrf` has the form of `WanUnreported`, whose text covers the parts of a WAN connection only.
   - *A lever this costs*: a device's move of a VLAN is here a removal and a new VLAN, without the unreported settings.
   - *Migration*: changed at once. A call or a record without *vrf* now means the default instance, as everywhere else.
     The old read did not show the instance, so its result was silently wrong. *Consumer action*: on the three families
@@ -477,7 +487,7 @@ Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
 2. **A VLAN call without *vrf*** (P2): the default instance only. The `KeyError` names the instance that holds the id.
 3. **The rules that decide what is advertised** (P4): every rule is read, redistribution included; none is written.
 4. **The address family** (P1): IPv4 or IPv6 is part of the key of a gateway group now.
-5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. Two guides settle most facts; P1 names the rest.
+5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. P1 cites its documents and names the open facts.
 
 ## Round 2 — response to conditions
 
@@ -488,7 +498,7 @@ Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
 | C3 (P1) | A command reference gives the removal, so the refusals fall away. The rule is stated per kind, for a page that does not hold it. | P1, `remove_group`; evidence |
 | C4 (P1) | `GlbpSettings` holds the method and the weighting, read and written. | P1 |
 | C5 (P1) | Another number is a `ValueError`; without a VLAN id the read raises and the write is refused per value. | P1, `RedundancyGroup` |
-| C6 (P2, P3) | `DhcpLease.vrf` and `DhcpLease.network_name`. *vlan_id* keeps one meaning. | P2 |
+| C6 (P2, P3) | `DhcpLease.vrf`, with `LeaseVrf.NOT_REPORTED` where the device does not say, and `DhcpLease.network_name`. *vlan_id* keeps one meaning. No lease is left out. | P2 |
 | C7 (P4) | One network without a condition stands in `advertised_networks` only. | P4 |
 | C8 (P5) | `()` has the meaning the review proposes; an open case raises or is refused. | P5 |
 | C9 (P5) | The numbers are sent, and the driver states the shared place. | P5 |
