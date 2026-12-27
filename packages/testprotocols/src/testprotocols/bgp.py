@@ -56,11 +56,10 @@ class Bgp(Protocol):
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a process of another virtual device or logical system, which no
-        *vrf* names, or one of an instance the driver is not bound to and its plane does not show,
-        is left out of this read, for now; the driver's docstring says so. Where the list would be
-        empty and the management interface shows a process left out, the read raises the
-        no-acknowledgement error naming it; where the interface does not show it, an empty list does
-        not rule one out.
+        *vrf* names, is left out of this read, for now; the driver's docstring says so. Where the
+        list would be empty and the management interface shows a process left out, the read raises
+        the no-acknowledgement error naming it; where the interface does not show it, an empty list
+        does not rule one out.
         """
         ...
 
@@ -154,9 +153,10 @@ class Bgp(Protocol):
         On a family with a process of its own for each instance, none of this applies: each is
         written and removed alone. ``set_bgp_config(None)`` for the main table and a new
         ``as_number`` are sent also while another instance holds a process. Where the family's
-        documentation says that the command reaches further, the driver's docstring states it. A
-        number that a device taking one AS number for all of them cannot hold beside theirs would
-        not read back, and is refused per value.
+        documentation says that the command reaches further, the driver's docstring states it. Where
+        the device holds one AS number for all its processes, a number other than theirs is refused
+        per value, naming the instance that holds theirs and the way out: write their number, or
+        remove the processes of the other instances first (``set_bgp_config(None, vrf=...)``).
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the
