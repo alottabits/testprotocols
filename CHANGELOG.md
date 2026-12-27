@@ -47,7 +47,7 @@ their tags and PR history.
   `is_tr069_connected`). Migration: implement both. no proposal; design
   `docs/architecture/cpe-gateway-protocol-design.md` M22; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P18; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #132, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #132, #142.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
   member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
   does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
@@ -440,7 +440,7 @@ their tags and PR history.
   translates each label-keyed member through its uplink list, refuses a value it cannot translate
   one-to-one, and raises `KeyError` for an uplink the device does not hold on the three
   `TrafficShaping` members. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
-  Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P5; PRs #122, #000.
+  Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P5; PRs #122, #142.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
   `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
   released positions. `load_balancing_enabled` has one definition: default-routed internet
@@ -882,7 +882,7 @@ their tags and PR history.
   nothing to do. Migration: take the record and match by its key, name and kind, or name and
   address; `DnsHostOverride.enabled` and `match_subdomains` are no part of it.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
-  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #122, #000.
+  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #122, #142.
   *Temporary row: the release PR removes it.*
 - **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
   `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
@@ -1097,7 +1097,7 @@ their tags and PR history.
   accept `AS_HELD` on every held connection, compare the request with the held record part by part;
   report a tag, a service name or an interface beneath that the family does not publish as
   `WanUnreported.NOT_REPORTED`, and take only `WanKeep.AS_HELD` for it. Proposal
-  `docs/proposals/2026-12-15-wan-mode-split.md` P1; PRs #122, #000. *Temporary row: the release PR
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1; PRs #122, #142. *Temporary row: the release PR
   removes it.*
 - **enums and models** `testprotocols.models:WanIpv6Mode`, `WanIpv6ModeKind`, `WanIpv6`,
   `HeldWanIpv6` — the IPv6 mode split in the same way: `WanIpv6Mode` gains `AS_HELD`, and
@@ -1108,7 +1108,7 @@ their tags and PR history.
   switched off as `WanIpv6ModeKind.DISABLED`, where the driver raised or gave `None`, and `None`
   only where there is no part; on a write remove the part for `None`, switch it off for `DISABLED`,
   and refuse the one of the two that the family cannot hold. Proposal
-  `docs/proposals/2026-12-15-wan-mode-split.md` P2; PR #000. *Temporary row: the release PR removes
+  `docs/proposals/2026-12-15-wan-mode-split.md` P2; PR #142. *Temporary row: the release PR removes
   it.*
 - **models** `testprotocols.models:PppoeCredentials.password`, `PppoeCredentials.service_name`,
   `HeldPppoeCredentials` — the PPPoE password is a `Secret`, required in both records, and a read
@@ -1118,7 +1118,7 @@ their tags and PR history.
   do. Migration: pass `Secret(SecretForm.CLEAR, text)`; fill the password from the read,
   `UNREADABLE` where the read gives no form a write can take; return `HeldPppoeCredentials` from
   the reads, with `service_name` stated. Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P3;
-  PR #000. *Temporary row: the release PR removes it.*
+  PR #142. *Temporary row: the release PR removes it.*
 - **protocol member** `testprotocols.wan_connection:WanConnection.remove_wan_connection` — new
   mandatory member: `remove_wan_connection(name: str) -> None` takes a connection away whole;
   `set_wan_connection` creates a connection under an unknown name where the family can, and raises
@@ -1127,7 +1127,7 @@ their tags and PR history.
   family that cannot create a connection adds the stub `def remove_wan_connection(self, name: str)
   -> None: raise NotSupportedError("remove_wan_connection: this family creates no WAN
   connection")`, with its framework's own error. Proposal
-  `docs/proposals/2026-12-15-wan-mode-split.md` P4; PR #000. *Temporary row: the release PR removes
+  `docs/proposals/2026-12-15-wan-mode-split.md` P4; PR #142. *Temporary row: the release PR removes
   it.*
 - **fields** `testprotocols.models:WanConnectionConfig.lower_interface`,
   `HeldWanConnection.lower_interface` — the interface beneath the connection, by the device's own
@@ -1137,7 +1137,7 @@ their tags and PR history.
   the connection runs over no interface, `NOT_REPORTED` where the family does not state it; write a
   name or `None`, or refuse it; for a new connection take the interface from the request, and raise
   `KeyError` for `AS_HELD`; every request you build states `lower_interface`, `AS_HELD` where
-  nothing should move. Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P6; PR #000.
+  nothing should move. Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P6; PR #142.
   *Temporary row: the release PR removes it.*
 - **fields and protocol members** `testprotocols.models:HostBlock.schedule`, `HostBlock.schedules`,
   `LanHost.ipv4_address`, `LanHost.ipv4_addresses`, `LanHost.ipv6_addresses`, `AcsConfig.password`,
@@ -1145,7 +1145,10 @@ their tags and PR history.
   `DnsHostOverride.match_subdomains`, `UspController.enabled`, `WpsMethod.UNSTATED`,
   `testprotocols.usp_agent:UspAgent.get_controller`, `UspAgent.list_controllers`,
   `UspAgent.remove_controller` — records and members of the CPE gateway this release adds, changed
-  on `main` before the release; their *Added* rows state the shapes. No released version carries
+  on `main` before the release. `HostBlock(mac, schedule)` becomes `HostBlock(mac, schedules)`, a
+  frozenset of `WeeklySchedule`; `LanHost.ipv4_address: str | None` becomes `ipv4_addresses:
+  tuple[str, ...]`, and `ipv6_addresses` admits `None`; both `AcsConfig` passwords go from `str |
+  None` to `Secret | None`; the *Added* rows state the rest. No released version carries
   the earlier shape, so a consumer of a released version has nothing to do. Migration, only for a
   driver written against `main`: `HostFilter` joins the entries of a host, reports the times in the
   one form and removes every entry; `UspAgent` implements `remove_controller` and
@@ -1155,7 +1158,7 @@ their tags and PR history.
   `UNREADABLE` and stops taking `None` as "leave as held"; `HostTable` returns every address, and
   `None` for IPv6 where the family publishes none; `WifiOnboarding` returns `UNSTATED` for a
   session whose method the device does not state. Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P1, P2, P3, P4, P5, P6; PR #000. *Temporary
+  `docs/proposals/2026-12-25-home-gateway-records.md` P1, P2, P3, P4, P5, P6; PR #142. *Temporary
   row: the release PR removes it.*
 - **fields** `testprotocols.models:WifiStation.associated_since`, `WifiStation.tx_bytes`,
   `WifiStation.rx_bytes`, `WifiStation.tx_packets`, `WifiStation.rx_packets`,
@@ -1164,14 +1167,14 @@ their tags and PR history.
   `None` means that the driver cannot give the figure for a station, and `0` or the time of the
   read never stands in for it. They stay required, in their released positions. Migration: a driver
   without a value returns `None` instead of a constant; one that fills every field still conforms.
-  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1; PR #000.
+  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1; PR #142.
 - **fields** `testprotocols.models:WifiBssConfig.mfp`, `WifiBssConfig.dtim_period`,
   `WifiBssConfig.captive_portal` — released fields widened by `None`, "the device does not report
   the setting for a BSS", with no deprecation period (the same exception); still required, in their
   released positions. No member of `WifiBss` takes `None` for them, and `mfp` narrows to `MfpMode |
   None` when its text form goes. Migration: a driver without a value returns `None` instead of a
   usual value or one worked out from `security_mode`; one that fills every field still conforms.
-  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P2; PR #000.
+  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P2; PR #142.
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
   enum new in this release: a host over a USB link, over a passive optical network interface,
   and by Thread over IEEE 802.15.4 radio. They are added by the maintainer's decision of
@@ -2113,7 +2116,7 @@ their tags and PR history.
   a gateway the reset is the PPPoE session reset and raises on the other modes). Design
   `docs/architecture/cpe-gateway-protocol-design.md` M6; Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P20; Proposal
-  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P4; PRs #101, #115, #000.
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P4; PRs #101, #115, #142.
 - **capability protocol** `testprotocols.wan_session:WanSession` — the read and the reset of
   an upstream session, on a gateway connection or a router's PPP-negotiated interface:
   `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`,
@@ -2131,7 +2134,7 @@ their tags and PR history.
   connection supplies), host overrides (each with its own state and its reach; an add of a held
   name and address changes it), rebind protection. Design
   `docs/architecture/cpe-gateway-protocol-design.md` M7; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #101, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #101, #142.
 - **capability protocol** `testprotocols.l2_bridge:L2Bridge` — bridges and their membership of
   ports and wireless networks (`create_bridge` creates the bridge only; `add_member` /
   `remove_member` own membership, `get_members` reads it); realises the membership half of the
@@ -2139,7 +2142,7 @@ their tags and PR history.
 - **capability protocol** `testprotocols.host_table:HostTable` — the hosts behind the gateway
   (`list_hosts`, `get_host`), MACs canonical lowercase colon-separated, each host with every
   address the gateway knows. Design `docs/architecture/cpe-gateway-protocol-design.md` M10;
-  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P5; PRs #101, #000.
+  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P5; PRs #101, #142.
 - **capability protocol** `testprotocols.host_filter:HostFilter` — a per-host block of traffic
   through the gateway, at all times or in a set of weekly windows (`block_host`, `unblock_host`,
   `get_host_block`, `list_host_blocks`); a host's block is one record, whatever entries the device
@@ -2147,7 +2150,7 @@ their tags and PR history.
   two, and the keyed read raises; the block has one owner, so a `firewall` driver that shares the
   device resource refuses rule writes on a rule that realises one, or keeps the block out of its
   rule list. Design `docs/architecture/cpe-gateway-protocol-design.md` M11; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P1; PRs #101, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P1; PRs #101, #142.
 - **capability protocol** `testprotocols.auto_port_mapping:AutoPortMapping` — the protocols by
   which LAN hosts request their own mappings, enabled per protocol, and their one table
   (`set_enabled`, `get_enabled`, `list_mappings`); `get_enabled` reads the protocol's own
@@ -2180,7 +2183,7 @@ their tags and PR history.
   keyed by endpoint identifier, and its own endpoint identifier (`set_controller`,
   `remove_controller`, `list_controllers`, `get_agent_state`); the `usp` tier. Design
   `docs/architecture/cpe-gateway-protocol-design.md` M35; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P2; PRs #101, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P2; PRs #101, #142.
 - **models** `testprotocols.models.cpe_gateway:WanMode`, `WanModeKind`, `WanIpv6Mode`,
   `WanIpv6ModeKind`, `WanKeep`, `WanUnreported`, `WanStatus`, `ProvisioningMode`,
   `PppoeCredentials`, `HeldPppoeCredentials`, `StaticAddressing`, `WanVlan`, `WanIpv6`,
@@ -2232,7 +2235,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P11, P17; Proposal
   `docs/proposals/2026-12-25-home-gateway-records.md` P1, P2, P3, P5; Proposal
   `docs/proposals/2026-12-15-wan-mode-split.md` P1, P2, P3, P6; PRs #101, #112, #113, #115, #122,
-  #132, #000.
+  #132, #142.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -2269,7 +2272,7 @@ their tags and PR history.
   `Tr069Client.set_acs` does not write it; it writes the switch its keyword *enabled* names. Design
   `docs/architecture/cpe-gateway-protocol-design.md` M22; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P18; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #115, #132, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #115, #132, #142.
 - **enums** `testprotocols.models.tr069:AcsClientSwitch`, `AcsClientSwitchKind` — the ACS client
   switch typed as a request and a result, as `RemoteLoginAuth` and `RemoteLoginAuthKind` type a
   line's mode: `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) is what `Tr069Client.set_acs` writes,
@@ -2285,7 +2288,7 @@ their tags and PR history.
   `method` is `None` exactly while the session is `IDLE`, and `WpsMethod.UNSTATED` where the device
   reports a session and not its method. Design `docs/architecture/cpe-gateway-protocol-design.md`
   M24; Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-25-home-gateway-records.md` P6; PRs #101, #113, #122, #000.
+  `docs/proposals/2026-12-25-home-gateway-records.md` P6; PRs #101, #113, #122, #142.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
@@ -4799,15 +4802,15 @@ their tags and PR history.
   refused. no proposal; PR #122.
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — only for a test
   written against `main` since PR #101: a reader that matches the enum exhaustively handles the new
-  members, which a type checker reports as unhandled. no proposal; PR #122. *Temporary row: the
-  release PR removes it.*
+  members, which a type checker reports as unhandled. no proposal; PRs #122, #142. *Temporary row:
+  the release PR removes it.*
 - **enums and models** `testprotocols.models:WanMode`, `WanModeKind`, `WanConnectionConfig`,
   `HeldWanConnection` — only for a test written against `main` since PR #101: a read gives
   `WanModeKind` and `WanIpv6ModeKind`, whose `UNKNOWN` is on no request; a test keeps a part with
   `AS_HELD`, states `lower_interface` in every request, and writes a read record back through
   `testoperations.wan_connection.restore_request`. A test that asserts "IPv6 is off" accepts `ipv6
   is None` and `WanIpv6ModeKind.DISABLED`. Proposal `docs/proposals/2026-12-15-wan-mode-split.md`
-  P1, P2, P3, P6; PR #000. *Temporary row: the release PR removes it.*
+  P1, P2, P3, P6; PR #142. *Temporary row: the release PR removes it.*
 - **fields and protocol members** `testprotocols.models:HostBlock.schedules`,
   `LanHost.ipv4_addresses`, `AcsConfig.password`, `DnsHostOverride.match_subdomains`,
   `WpsMethod.UNSTATED`, `testprotocols.usp_agent:UspAgent.list_controllers` — only for a test
@@ -4820,7 +4823,7 @@ their tags and PR history.
   be `None`; `WpsState.method` reads `UNSTATED` where a session has no stated method;
   `DnsHostOverride(name, address)` asks for *name* alone, and a caller who relied on names below it
   states `match_subdomains=True`. Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P1,
-  P2, P3, P4, P5, P6; PR #000. *Temporary row: the release PR removes it.*
+  P2, P3, P4, P5, P6; PR #142. *Temporary row: the release PR removes it.*
 - **fields** `testprotocols.models:WifiStation.associated_since`, `WifiStation.tx_bytes`,
   `WifiStation.rx_bytes`, `WifiStation.tx_packets`, `WifiStation.rx_packets`,
   `WifiStation.tx_retries`, `WifiBssConfig.mfp`, `WifiBssConfig.dtim_period`,
@@ -4831,7 +4834,7 @@ their tags and PR history.
   observation or states that the family does not support the check; `config.mfp ==
   MfpMode.REQUIRED` is false for `None`, so a test tells "not reported" from "not required"; check
   `captive_portal` for `None` before `.enabled`; skip `set_dtim_period` for a `dtim_period` of
-  `None`. Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2; PR #000.
+  `None`. Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2; PR #142.
 - **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
   `SyslogServer`, `OneToManyNatRule`, `StaticRoute.name`,
   `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,
@@ -5070,7 +5073,7 @@ their tags and PR history.
   `NOT_REPORTED` to `WanKeep.AS_HELD`, a `STATIC` IPv6 part with no address to `AS_HELD`. A
   password the read gave is written back as read; one it did not give is the caller's to pass
   (`ValueError` where it is missing). Migration: none. Proposal
-  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P2, P3, P6; PR #000.
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P2, P3, P6; PR #142.
 - **functions** `testoperations.pairs:switch_acl_rule_src_ports`, `switch_acl_rule_dst_ports`,
   `flow_match_src_ports`, `flow_match_dst_ports`, `port_forward_rule_public_ports`,
   `port_forward_rule_local_ports`, `shaping_rule_match`, `l7_rule_match`, `parse_traffic_match` and
