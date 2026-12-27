@@ -2140,6 +2140,9 @@ After an independent review of the implementation:
   refused per value; the item says so, but no docstring text carried it.
 - **P10, `OperatorLogin.set_accounting`.** Added: both members are refused where the pages do not show whether the family accounts
   the scope. The error table above decides it; without the sentence the read could give `[]`, "accounted to no server".
+- **P1, `PortSecurity.set_access_policy`.** Added, as the maintainer decided on 2026-12-27: an allow list, a *max_macs* or
+  a *sticky* the family cannot hold beside the type is refused per value, with nothing sent. The accepted text did not say
+  what a request such as `DOT1X` with an allow list does; left out silently, the caller would take the list to be in force.
 - **Smaller additions.** P2: the driver's docstring states whether the native VLAN still passes. P9, `set_login_order`:
   `KeyError` for a name that is not registered holds where the order names servers. P12, `update_server`: a rewrite that cannot
   carry a separate *acct_secret* across is refused as for *secret*. P8, `StaticRoute`: one next hop, "or none, for a
