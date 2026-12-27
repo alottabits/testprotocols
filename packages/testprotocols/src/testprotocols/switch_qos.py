@@ -71,8 +71,9 @@ class SwitchQos(Protocol):
         naming the port and that list, and nothing is sent. The way out is a port list without that
         port; no function of ``SwitchQos`` removes the other list. ``PortScope.ALL`` covers every
         port, so one such port is enough. Where the other list is bound to the whole switch, no port
-        list avoids it: a port the managed list is not on already is refused. A scope the managed
-        list already holds displaces nothing, so writing it again is sent. *ports*
+        list avoids it: a port the managed list is not on already is refused, and the refusal says
+        that no port list avoids it. A scope the managed list already holds displaces nothing, so
+        writing it again is sent. *ports*
         ``PortScope.ALL`` is every port of this switch; a list of ports means the rules take effect
         on the ports named and on no other. A port the switch does not have is a ``KeyError``,
         before any write. An empty port list with a non-empty rule list holds the rules bound to no
