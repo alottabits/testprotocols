@@ -18,7 +18,7 @@ stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The maintainer's othe
 The rest is open to the review.
 
 **Order.** The `feat:` PR lands after `docs/proposals/2026-12-27-every-rule-shown.md` is accepted. P2 uses its rule "One
-meaning of `vrf`"; P4, P5 and P6 use its rule "`None` in a request". Neither stands in `docs/archetypes/README.md` yet.
+meaning of `vrf`" (P1 there); P4, P5 and P6 use its rule "`None` in a request" (P9 there). Neither stands in `docs/archetypes/README.md` yet.
 If the text of one changes before or at its acceptance, the items that use it come back for review.
 
 | Item | Contract | Change | Mechanism |
@@ -368,7 +368,7 @@ If the text of one changes before or at its acceptance, the items that use it co
   > ("Shared-object scope"). A request that states two different values for one such place is refused per value.
 
   *`get_bgp_neighbors`*, **added**: "A neighbour accepted from a range is not a configured one and is not listed."
-  - *The same key twice* follows "Matched by key" as it stands. A separate decision on that rule applies here as well.
+  - *The same key twice* is a caller error in every list whose key is stated (decided by the maintainer on 2026-12-27).
   - *Not reported*, and named by each driver: a limit on the number of neighbours, and the group's own switch.
   - *Migration, for P4 and P5*: a 0.13.0 record cannot name what it could not see, and its write must not remove it.
     That departs from question 12, "Omission"; the design note records it, and "Order" above names the rule.
