@@ -22,12 +22,17 @@ class SyslogRole(StrEnum):
 
 
 class SyslogTransport(StrEnum):
-    """How messages travel to a syslog destination."""
+    """How messages travel to a syslog destination.
+
+    ``UNSTATED`` names no transport: neither the device nor its documentation says how the
+    messages travel. ``SyslogServer`` states when a read reports it and a write takes it.
+    """
 
     UDP = "udp"  # one datagram per message, not encrypted
     TCP = "tcp"  # a TCP stream, not encrypted
     TLS = "tls"  # a TCP stream, encrypted with TLS
     BEEP = "beep"  # RFC 3195, syslog over BEEP
+    UNSTATED = "unstated"  # neither the device nor its documentation says
 
 
 @dataclass
@@ -50,15 +55,24 @@ class SyslogServer:
     *port* is 514 where the caller states none, whatever *transport* is: a caller who asks for
     another transport than UDP states the port. A read reports the port the device uses: an entry
     that prints none reads the default the family documents for its transport, and where the family
-    documents none the read raises the no-acknowledgement error, naming the entry.
+    documents none the read raises the no-acknowledgement error, naming the entry. With
+    ``UNSTATED`` that default is the one the documents give an entry that names no transport.
 
     *transport* is how the messages travel. A transport the family has no form for is refused per
     value. A family with no transport setting, and an entry that prints none, read the transport the
-    family's documents state; where they state none, the read raises the no-acknowledgement error,
-    naming the entry, and a write of any transport the family has no documented form for is refused
-    per value. ``BEEP`` is syslog over BEEP (RFC 3195), also where the family calls it "legacy
-    reliable"; whether that session is encrypted is not reported, and a driver that can hold it says
-    so.
+    family's documents state; where they state none either, the read reports ``UNSTATED`` and does
+    not raise for it. A word the driver does not recognise makes the read raise the
+    no-acknowledgement error, naming the entry. ``BEEP`` is syslog over BEEP (RFC 3195), also where
+    the family calls it "legacy reliable"; whether that session is encrypted is not reported, and a
+    driver that can hold it says so.
+
+    ``UNSTATED`` is part of the key, as every transport is. On a write it asks for the destination
+    without choosing a transport. It is taken, and the destination sent, where the family's setting,
+    or the form of it the destination takes, names no transport and no document states one; a
+    transport that form cannot name is refused there per value, the message naming ``UNSTATED``,
+    since it could not read back. Elsewhere a new destination with ``UNSTATED`` is refused per
+    value. A held destination that reads ``UNSTATED`` and is asked for by the same key is kept, on
+    every family.
 
     *vrf* is the routing instance the destination is reached in; ``None`` means the device's main
     table. The main table has no name in this contract: a driver refuses the family's own name for

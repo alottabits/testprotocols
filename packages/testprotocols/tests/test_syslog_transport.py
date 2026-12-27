@@ -1,7 +1,9 @@
 """Pins of the change ``docs/proposals/2026-12-25-syslog-transport.md``.
 
 The texts each item gives a docstring, the ones it replaces, and the shape of what it adds, P1 to
-P3; then the documents and registers that repeat them.
+P3; then the documents and registers that repeat them. The transport nobody states
+(``SyslogTransport.UNSTATED``) is the maintainer's decision of 2026-12-27, in the proposal's
+"Design delta (2026-12-27)".
 """
 
 from __future__ import annotations
@@ -62,11 +64,37 @@ GAINED: list[tuple[str, str, str, str]] = [
         "SyslogServer",
         "*transport* is how the messages travel. A transport the family has no form for is refused "
         "per value. A family with no transport setting, and an entry that prints none, read the "
-        "transport the family's documents state; where they state none, the read raises the "
-        "no-acknowledgement error, naming the entry, and a write of any transport the family has "
-        "no documented form for is refused per value. ``BEEP`` is syslog over BEEP (RFC 3195), "
-        'also where the family calls it "legacy reliable"; whether that session is encrypted is '
-        "not reported, and a driver that can hold it says so.",
+        "transport the family's documents state; where they state none either, the read reports "
+        "``UNSTATED`` and does not raise for it. A word the driver does not recognise makes the "
+        "read raise the no-acknowledgement error, naming the entry. ``BEEP`` is syslog over BEEP "
+        '(RFC 3195), also where the family calls it "legacy reliable"; whether that session is '
+        "encrypted is not reported, and a driver that can hold it says so.",
+    ),
+    (
+        "P1",
+        "models.syslog",
+        "SyslogServer",
+        "``UNSTATED`` is part of the key, as every transport is. On a write it asks for the "
+        "destination without choosing a transport. It is taken, and the destination sent, where "
+        "the family's setting, or the form of it the destination takes, names no transport and no "
+        "document states one; a transport that form cannot name is refused there per value, the "
+        "message naming ``UNSTATED``, since it could not read back. Elsewhere a new destination "
+        "with ``UNSTATED`` is refused per value. A held destination that reads ``UNSTATED`` and is "
+        "asked for by the same key is kept, on every family.",
+    ),
+    (
+        "P1",
+        "models.syslog",
+        "SyslogServer",
+        "With ``UNSTATED`` that default is the one the documents give an entry that names no "
+        "transport.",
+    ),
+    (
+        "P1",
+        "models.syslog",
+        "SyslogTransport",
+        "``UNSTATED`` names no transport: neither the device nor its documentation says how the "
+        "messages travel.",
     ),
     (
         "P1",
@@ -195,6 +223,12 @@ GONE: list[tuple[str, str, str, str]] = [
         "P1",
         "models.syslog",
         "SyslogServer",
+        "where they state none, the read raises the no-acknowledgement error",
+    ),
+    (
+        "P1",
+        "models.syslog",
+        "SyslogServer",
         "A destination is identified by *host* and *port* (",
     ),
     (
@@ -248,12 +282,13 @@ def test_what_stays_in_the_docstrings() -> None:
 
 def test_p1_transports() -> None:
     assert issubclass(SyslogTransport, StrEnum)
-    # No UNKNOWN: the transport is part of the key, so an unrecognised word makes the read raise.
+    # No UNKNOWN: a word the driver does not recognise makes the read raise.
     assert [(m.name, m.value) for m in SyslogTransport] == [
         ("UDP", "udp"),
         ("TCP", "tcp"),
         ("TLS", "tls"),
         ("BEEP", "beep"),
+        ("UNSTATED", "unstated"),
     ]
     assert models.SyslogTransport is SyslogTransport
     assert "SyslogTransport" in models.__all__
@@ -296,6 +331,7 @@ def test_p1_p2_one_host_held_twice_is_two_records() -> None:
     blue = dataclasses.replace(clear, vrf="blue")
     assert clear != dataclasses.replace(clear, transport=SyslogTransport.TCP)
     assert clear != blue
+    assert clear != dataclasses.replace(clear, transport=SyslogTransport.UNSTATED)
     assert dataclasses.replace(tls, roles=[SyslogRole.SECURITY]).tls_profile == "collector"
     # Rebuilt from host and port alone, the destination is sent in clear: "Release and migration".
     assert SyslogServer(tls.host, tls.port).transport is SyslogTransport.UDP
@@ -377,7 +413,16 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
         ),
         (
             "docs/architecture/precise-types-design.md",
-            ("`SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`) has no cannot-tell member",),
+            (
+                "`ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` "
+                "(2026-12-26), `SyslogTransport.UNSTATED` (2026-12-27).",
+                "A third exception to rule 2, by the maintainer's decision of 2026-12-27: "
+                "`SyslogTransport`",
+            ),
+        ),
+        (
+            "docs/proposals/2026-12-25-syslog-transport.md",
+            ("**P1, a transport nobody states: `SyslogTransport.UNSTATED`, the maintainer's",),
         ),
         (
             "packages/testprotocols/GAPS.md",

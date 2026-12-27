@@ -859,8 +859,10 @@ these members; the record above and its deltas stand as first written, save the 
 *vrf* together identify a destination. `SyslogServer` also carries `tls_profile`, the device's
 name of the object that verifies the server. Counts are of the 5 appliance families. P1: 1
 writes all four transports, 1 writes UDP, TCP and TLS, 1 writes UDP and TCP, 1 writes UDP until
-the words of the others are confirmed for the server, and 1 writes TLS only until the transport
-it uses with TLS off is established. 1 writes a *vrf*; the others refuse one per value. The 1
+the words of the others are confirmed for the server, and 1 writes TLS, and with TLS off
+`SyslogTransport.UNSTATED`, since its setting names no transport there (the maintainer's decision
+of 2026-12-27). On the 2 that write UDP and TCP, or UDP, a held entry that prints a port and no
+transport reads `UNSTATED` too. 1 writes a *vrf*; the others refuse one per value. The 1
 that holds its destinations per segment reports those of the segment its driver manages, as the
 docstring of `get_syslog_servers` says, and leaves the others as held. P2: 1 writes
 *tls_profile*; on 2 an entry that names a certificate makes the read raise until its role is

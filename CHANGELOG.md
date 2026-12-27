@@ -2122,14 +2122,16 @@ their tags and PR history.
 - **fields** `testprotocols.models:SyslogServer.transport`, `SyslogServer.vrf` — the transport and
   the routing instance of a destination, both part of its key. Old shape: `SyslogServer(host,
   port=514, roles=[])`, every destination read alike or left out; new shape: also `transport:
-  SyslogTransport = SyslogTransport.UDP` and `vrf: str | None = None`, keyword-only. Migration:
-  fill both on every read; pair held and requested destinations by *host*, *port*, *transport* and
-  *vrf*; refuse per value (`NotSupportedError`), before anything is sent, a transport or a routing
-  instance the family has no form for, and raise `KeyError` for a *vrf* the device does not hold
-  and `ValueError` for an empty *vrf* and a port outside 1 to 65535. The family's own name for the
-  main table is refused per value on a write, the message pointing to `None`, and read as `None`. A
-  driver that ignores the fields still type-checks, and sends an encrypted destination in clear;
-  one that writes UDP in the main table only refuses every other value. Proposal
+  SyslogTransport = SyslogTransport.UDP` and `vrf: str | None = None`, keyword-only. Migration: fill
+  both on every read; pair held and requested destinations by *host*, *port*, *transport* and *vrf*;
+  read `SyslogTransport.UNSTATED` where neither the entry nor a document states the transport, take
+  it on a write only where the family's setting names none, and keep a held destination that reads
+  so; refuse per value (`NotSupportedError`), before anything is sent, a transport or a routing
+  instance the family has no form for, and raise `KeyError` for a *vrf* the device does not hold and
+  `ValueError` for an empty *vrf* and a port outside 1 to 65535. The family's own name for the main
+  table is refused per value on a write, the message pointing to `None`, and read as `None`. A
+  driver that ignores the fields still type-checks, and sends an encrypted destination in clear; one
+  that writes UDP in the main table only refuses every other value. Proposal
   `docs/proposals/2026-12-25-syslog-transport.md` P1; PR #EEE.
 - **field** `testprotocols.models:SyslogServer.tls_profile` — the device's own name of the object
   that verifies the server of a `TLS` destination. Old shape: no such field; new shape:
@@ -2145,11 +2147,12 @@ their tags and PR history.
   destination over another transport or in a routing instance, or report it as an ordinary one; new
   behaviour: the read reports every destination with its transport, *vrf* and the port the device
   uses, and raises the no-acknowledgement error naming the entry where one of them, or the TLS
-  object, cannot be stated; it newly leaves out by design the destinations of a part of the network
-  that no document establishes as a routing instance. The write keeps the facility, severity,
-  source and message format of a destination it keeps, sends a new one in a syslog format, refuses
-  per value a request whose removals would take a destination it keeps, and does not touch syslog's
-  own switch. The signatures are unchanged. Migration: as stated, and name in the driver's
+  object, cannot be stated, save a transport that neither the device nor its documents state, which
+  reads `SyslogTransport.UNSTATED`; it newly leaves out by design the destinations of a part of the
+  network that no document establishes as a routing instance. The write keeps the facility,
+  severity, source and message format of a destination it keeps, sends a new one in a syslog format,
+  refuses per value a request whose removals would take a destination it keeps, and does not touch
+  syslog's own switch. The signatures are unchanged. Migration: as stated, and name in the driver's
   docstring the settings with no field, the values it sends for them and the part of the network it
   manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #EEE.
 
@@ -3332,13 +3335,14 @@ their tags and PR history.
   rule matches shares `bandwidth_limit_kbps` or each client has the limit for itself. Migration:
   fill `limit_scope`; refuse the scope the device does not hold. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #NNN.
-- **enum and fields** `testprotocols.models:SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`), defined
-  in `testprotocols.models.syslog`, and `SyslogServer.transport`, `SyslogServer.vrf`,
+- **enum and fields** `testprotocols.models:SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`,
+  `UNSTATED`: neither the device nor its documentation says how the messages travel), defined in
+  `testprotocols.models.syslog`, and `SyslogServer.transport`, `SyslogServer.vrf`,
   `SyslogServer.tls_profile` — how the messages travel, the routing instance the destination is
   reached in (`None` the main table) and the device's own name of the object that verifies the
   server of a `TLS` destination; keyword-only, after `enabled`, defaults `SyslogTransport.UDP`,
-  `None` and `None`. The *port* default stays 514 for every transport. A released construction
-  stays valid. Migration: see *Breaking for driver authors* and *Consumer action*. Proposal
+  `None` and `None`. The *port* default stays 514 for every transport. A released construction stays
+  valid. Migration: see *Breaking for driver authors* and *Consumer action*. Proposal
   `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #EEE.
 
 #### Changed
@@ -5162,13 +5166,17 @@ their tags and PR history.
   one in a VRF, from host and port alone now asks for another destination: write back the record
   that was read, or change it with `dataclasses.replace`. A caller who asks for another transport
   than UDP states the port. A test that counts destinations, or compares whole records, states
-  `transport` and `vrf`. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #EEE.
+  `transport` and `vrf`. A reader of `SyslogServer.transport` handles `SyslogTransport.UNSTATED`,
+  which says that nobody states the transport, never that it is UDP; on a family whose setting names
+  no transport, a caller asks for `UNSTATED`, and every other one is refused. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #EEE.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
   `get_syslog_servers` — a list write replaces every destination, those over TCP, TLS and BEEP and
   those in a VRF included, some of which drivers hid and left alone: read the list first and keep
   the entries that must stay. The read returns destinations it left out, and raises the
-  no-acknowledgement error over a held one whose port, transport or TLS object cannot be stated.
-  Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #EEE.
+  no-acknowledgement error over a held one whose port or TLS object cannot be stated, or whose
+  transport is a word the driver does not recognise. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #EEE.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_enabled`,
   `set_syslog_enabled` — `isinstance(x, SyslogConfig)` is false for a driver without them. A test
   that switches syslog as a whole uses the pair, handles `NotSupportedError` on a family whose

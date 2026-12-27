@@ -314,7 +314,8 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
   (`docs/archetypes/README.md`, "Unrecognised word").
 - **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
   say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
-  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26).
+  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26),
+  `SyslogTransport.UNSTATED` (2026-12-27).
 
 Neither is the `OTHER` member the proportionality question rejects
 (`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
@@ -435,10 +436,15 @@ per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKin
 server name.
 
 *Added 2026-12-27* (proposal `docs/proposals/2026-12-25-syslog-transport.md`, P1).
-`SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`) has no cannot-tell member: the transport is part
-of the key of `SyslogServer`, and the enum serves the read and the write (rule 2). A word the
-driver does not recognise, and an entry whose transport no document states, make the read raise,
-naming the entry.
+A third exception to rule 2, by the maintainer's decision of 2026-12-27: `SyslogTransport`
+(`UDP`, `TCP`, `TLS`, `BEEP`, `UNSTATED`) serves the read and the write of the one record
+`SyslogServer`, and `UNSTATED` is part of its key, so that a destination whose transport neither
+the device nor its documents state is reported, and can be written back. On a write it asks for
+the destination without choosing a transport. A family takes a new one only where its setting, or
+the form of it, names no transport and no document states one; it refuses it per value elsewhere,
+and keeps a held destination that reads so. The enum has no `UNKNOWN`: a word the driver does not
+recognise makes the read raise, naming the entry. A state the device does print is never
+`UNSTATED` (rule 1).
 
 ## Deprecation shapes
 
