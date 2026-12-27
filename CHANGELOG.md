@@ -1203,7 +1203,7 @@ their tags and PR history.
   (2026-12-09 and 2026-12-25 deltas); Proposal `docs/proposals/2026-12-11-reversible-writes.md`
   P2, `docs/proposals/2026-12-24-driver-rules.md` P4,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P8,
-  `docs/proposals/2026-12-25-probe-schedule.md` P1; PRs #122, #124, #141, #000.
+  `docs/proposals/2026-12-25-probe-schedule.md` P1; PRs #122, #124, #141, #144.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
@@ -1336,7 +1336,7 @@ their tags and PR history.
   members. Migration: implement them, or stub each as `raise NotSupportedError("<what the family
   lacks>")`, the AAA model read returning `None` where the family has no such switch. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PRs #124, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PRs #124, #144.
 - **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
   `str | Secret` (a plain `str` stays the clear secret); an `UNREADABLE` secret is malformed
   (`ValueError`), and a family with no input form for stored text refuses `DEVICE_STORED` per
@@ -1397,7 +1397,7 @@ their tags and PR history.
   implements the key form of `remove_static_route`, and keeps the name form for the period with
   its `DeprecationWarning`; see *Consumer action*.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #124, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #124, #144.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
   form: `remove_static_route(name: str | None = None, vrf: str | None = None, *,
   destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
@@ -1543,7 +1543,7 @@ their tags and PR history.
   excluded range, in several steps, a rejected one named). Migration: as *Consumer action*
   states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6,
   `docs/proposals/2026-12-18-own-state-per-object.md` P14,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #124, #132, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #124, #132, #144.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -1930,14 +1930,14 @@ their tags and PR history.
   members where two rules hold one marked name,
   `testprotocols.firewall_zones:FirewallZones.set_zone_firewall_enabled(True)` where several
   held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #141, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #141, #144.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.get_port_rules` — a new mandatory
   member, `get_port_rules(port) -> list[PortQosRule]`: the rules of every list bound to the port
   or to the whole switch that act on it, in the order the device evaluates them, each with
   whether `set_rules` manages it. A rule or an order it cannot state makes that port's read
   raise the no-acknowledgement error. Migration: implement it, or stub it as `raise
   NotSupportedError("SwitchQos.get_port_rules")` where the family has no read of what applies to
-  a port. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+  a port. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #144.
 - **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules` — the member manages one
   list and leaves every other list as held. With a non-empty rule list, where a port of the
   requested scope holds another list, and the managed one could take effect there only by
@@ -1945,7 +1945,7 @@ their tags and PR history.
   list, nothing sent; an empty list, and a scope the managed list already holds, are sent. Old
   shape: the write could displace the other list. The signature is unchanged. Migration: read
   what the ports hold before the first write and refuse. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #144.
 - **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a new
   keyword `acct_secret: str | Secret | None = None`, the secret for accounting where it is
   another one than *secret*. `None` writes *secret* for both in `add_server`, and in
@@ -1953,7 +1953,7 @@ their tags and PR history.
   call passing `acct_secret` to it raises `TypeError`. Migration: accept it, refuse any value
   but `None` per value where the family holds one secret, treat `UNREADABLE` as malformed
   (`ValueError`), and fill `AaaServerConfig.acct_secret` on a read. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #144.
 - **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
   `BLOCKED`, `AggregationMode.PAGP` — values
   `testprotocols.port_security:PortSecurity.set_access_policy` and
@@ -1962,14 +1962,14 @@ their tags and PR history.
   names makes the read raise, and an allow list, a limit or *sticky* the family cannot hold
   beside the type is refused per value. Migration: map each value to the device's form on the
   read and the write, and refuse on a write what the family cannot hold. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #144.
 - **fields** `testprotocols.models:SwitchPort.allows_no_vlan`, `DhcpReservation.enabled`,
   `DhcpOption.enabled` — defaulted, keyword-only fields a write takes. Migration: fill them on a
   read, instead of raising over a trunk with an empty list or an entry held switched off, and
   refuse on a write the value the family cannot hold (`True` for the first, `False` for the
   others); state in the docstring whether the untagged native VLAN still passes on a trunk with
   an empty list. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P2, P7; PR
-  #000.
+  #144.
 - **fields** `testprotocols.models:StaticRoute.discard`, `discard_notice` — a route that drops
   its traffic is read and written instead of making `list_static_routes` raise. Migration: fill
   both on a read, `DiscardNotice.UNSTATED` where neither the configuration nor the documentation
@@ -1977,13 +1977,13 @@ their tags and PR history.
   refuse the others per value; refuse `discard=True` where the family has no such route, and,
   where it cannot hold a discard route beside a next hop for one destination (one route object,
   or one entry, per destination), the add of either while the other is held. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #144.
 - **docstrings** `testprotocols.models:BgpNeighbor`, `OspfInterfaceSettings`, `SnmpCommunity`,
   `OspfConfig` — the key of each list record is stated (*peer_ip*; *interface* and *area*; the
   community string), and one key twice in one request is a caller error (`ValueError`); area IDs
   are compared by value and read in the dotted form. Migration: raise `ValueError` for a
   repeated key, and report `0.0.0.0` for an area the device prints as `0`. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #144.
 - **fields and members** `testprotocols.models:PortLinkConfig.speed_mbps`,
   `InterfaceDhcpConfig.gateway`, `testprotocols.operator_login:LoginSource`,
   `OperatorLogin.get_accounting`, `set_accounting`, `testprotocols.models:AaaProtocol`,
@@ -2000,7 +2000,7 @@ their tags and PR history.
   ["r1", "r2"])` and `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])`; a line that uses a
   login order of its own reads `OWN_ORDER`, not `UNKNOWN`; `sampling_rate is None` read as
   "every packet" becomes `sampling_rate == 1`. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P5, P6, P9, P10, P11, P13; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P5, P6, P9, P10, P11, P13; PR #144.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
   `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
@@ -2306,7 +2306,7 @@ their tags and PR history.
   `Enum`, so that as a login source it never equals a server name; code that needs the word
   takes `.value`) and `testprotocols.models:AaaServerConfig` (the fields of `RadiusServerConfig`
   plus `protocol`). Design `docs/architecture/managed-router-protocol-design.md` M34; Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P9; PRs #66, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9; PRs #66, #144.
 - **model** `testprotocols.models:CaptureFilter` — what a capture keeps: `protocol`, `host` (an
   address), `port` (1 to 65535, stated; a driver refuses another); `None` does not constrain.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M37, M81; PR #66.
@@ -2394,7 +2394,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P15,
   `docs/proposals/2026-12-24-driver-rules.md` P5,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10, P11; PRs #66, #115, #124,
-  #132, #141, #000.
+  #132, #141, #144.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -2430,7 +2430,7 @@ their tags and PR history.
   address while *network* is absent; until a page or a device shows what a pool without a
   gateway hands out on a family, its read raises over such a pool and `[]` is refused per value.
   Design `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M62; Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #144.
 - **field** `testprotocols.models:Telemetry.boot_time` — `datetime | None = None`, after the
   released fields: the time the device last booted, timezone-aware, where the plane publishes
   one, else `None`. `uptime_seconds` stays the duration where the plane publishes one; a driver
@@ -2633,7 +2633,7 @@ their tags and PR history.
   `docs/proposals/2026-12-04-managed-router-scope.md` P13,
   `docs/proposals/2026-12-11-reversible-writes.md` P1; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #144.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
@@ -2645,7 +2645,7 @@ their tags and PR history.
   `collector_port` of 0 is a caller error (`ValueError`). Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #132, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #132, #144.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
@@ -2663,7 +2663,7 @@ their tags and PR history.
   `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs exactly one speed
   and a duplex. A family that can restrict negotiation to one speed only refuses several per
   value. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #144.
 - **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
   read of the device's own control-plane counters: `get_control_plane_counters` returns the
   passed and dropped packets per class, the class named in the device's own word; a counter the
@@ -3148,38 +3148,38 @@ their tags and PR history.
 - **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
   `BLOCKED` — a port that authenticates by MAC address through an AAA server, one that accepts
   802.1X or MAC authentication, and one whose policy admits nobody. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #144.
 - **field** `testprotocols.models:SwitchPort.allows_no_vlan` — `bool = False`, keyword-only:
   `True` a trunk whose VLAN list is held empty, so that it carries no VLAN of the list;
   `allowed_vlans=[]` alone means every VLAN. `True` beside a VLAN, or on a port that is no
   trunk, is malformed (`ValueError`). Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P2; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P2; PR #144.
 - **enum member** `testprotocols.models:AggregationMode.PAGP` — a group negotiated with PAgP.
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P3; PR #000.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P3; PR #144.
 - **model** `testprotocols.models:PortQosRule` — `rule: QosRule` and `managed: bool`, frozen: a
   rule as `SwitchQos.get_port_rules` reports it, and whether it is an entry of the list
   `set_rules` manages. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR
-  #000.
+  #144.
 - **fields** `testprotocols.models:DhcpReservation.enabled`, `DhcpOption.enabled` — `bool =
   True`, keyword-only: the entry's own switch as configured; not part of its key. They reach
   `VlanConfig` and `InterfaceDhcpConfig`. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P7; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P7; PR #144.
 - **enum and fields** `testprotocols.models:DiscardNotice`, `StaticRoute.discard` (`bool =
   False`), `StaticRoute.discard_notice` (`DiscardNotice | None = None`) — a route that drops its
   traffic, and whether the sender is told (`SENT`, `SILENT`, `UNSTATED`). `gateway` and
   `interface` are then both `None`, and the notice is given exactly when `discard` is `True`
   (`ValueError` otherwise). `UNSTATED` may be written: the driver then touches no setting that
   decides the notice. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR
-  #000.
+  #144.
 - **enums** `testprotocols.operator_login:NoCheck`, `AccountingScope` — with the constant
   `NO_CHECK` and the alias `AccountingServer = str | AaaProtocol`, exported from
   `testprotocols`: the login or authorization entry that admits without a check, and what an
   accounting record reports. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md`
-  P9, P10; PR #000.
+  P9, P10; PR #144.
 - **field** `testprotocols.models:AaaServerConfig.acct_secret` — `Secret | None = None`,
   keyword-only, left out of `repr`: the accounting secret where it is another one than `secret`;
   `None` means that `secret` serves both. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #144.
 - **enum and models** `testprotocols.models:OspfAddressFamily`, `OspfProcess`, `BgpProcess` —
   the first two defined in `testprotocols.models.switch_routing`, the third in
   `testprotocols.models.sdwan_appliance`, both records frozen and keyword-only:
@@ -3294,7 +3294,7 @@ their tags and PR history.
   write); every existing `InterfaceDhcp` driver (the switch and appliance archetypes' too) owes
   that refusal, never a silently ignored bound (`SPLITS.md` 2026-10-20). Design
   `docs/architecture/cpe-gateway-protocol-design.md` M25, M26; Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #101, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #101, #144.
 - **field** `testprotocols.models.wifi:WifiMeshNode.backhaul_link` (`WifiMeshLink | None = None`)
   — each agent's wireless backhaul link where the family publishes it; `None` where it does not
   or where the backhaul is wired. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M34; PR #101.
@@ -3406,7 +3406,7 @@ their tags and PR history.
   bounds (`SPLITS.md` 2026-12-01). Text only; the signatures are unchanged. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P7, P9,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P6; design
-  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124, #000.
+  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124, #144.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
   "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
@@ -3833,7 +3833,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P2,
   `docs/proposals/2026-12-24-driver-rules.md` P5, P7,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #128, #132, #141,
-  #000.
+  #144.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a source's own state plays no part, so a static route or an interface
   the device holds switched off is a source like any other, and its prefix is listed. Before
@@ -3922,29 +3922,29 @@ their tags and PR history.
   0.13.0 did not say, and some drivers returned `DOT1X` for a port that also accepts MAC
   authentication and `OPEN` for MAC authentication alone; a write of either now switches MAC
   authentication off. Migration: see *Consumer action*. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #144.
 - **enum member** `testprotocols.models:AggregationMode.STATIC` — a group that does not
   negotiate; a PAgP group, which one driver read as `STATIC`, reads `PAGP`. Migration: see
   *Consumer action*. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P3; PR
-  #000.
+  #144.
 - **protocol members** `testprotocols.switch_qos:SwitchQos.get_rules`, `get_rule_ports`,
   `set_rules` — stated to be the one list the capability manages, where the text promised that
   the switch holds one list; `set_rules` refuses to replace another list on a port. Migration:
   see *Consumer action*. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4;
-  PR #000.
+  PR #144.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.list_groups` — the
   capability covers the IPv4 groups: an IPv6 group is not listed, no member selects it, every
   write leaves it as held, and an IPv6 address in `RedundancyGroup` is malformed (`ValueError`).
   Two families listed IPv6 groups or addresses. Migration: none until the key names the address
   family (`GAPS.md`, 2026-12-26). Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P14; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P14; PR #144.
 - **docstrings** `testprotocols.device_lifecycle:DeviceLifecycle.reset`,
   `testprotocols.models:BgpConfig`, `VlanConfig`, `testprotocols.ospf:Ospf.set_ospf_config` — on
   a family that boots from a saved configuration a reset loses what was not saved, and the
   driver never saves as part of it; *advertised_networks*, *relay_targets* and *reserved_ranges*
   are sets and *dns_servers* is ordered; the removal of an OSPF process takes several steps, in
   no fixed order. Text only; the signatures are unchanged. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #144.
 - **docstrings** `testprotocols.models:RouteEntry`, `testprotocols.bgp:Bgp.get_learned_routes`
   — `RoutingRead.get_routing_table` returns every table's entries, each tagged, where the
   device keeps several; `get_learned_routes` returns those of the one instance the caller
@@ -4120,7 +4120,7 @@ their tags and PR history.
   removal it is required in server mode. Earliest removal: the first release 6 months after the
   release that deprecates it. Design `docs/architecture/managed-router-protocol-design.md` §6
   Method grain, M69; register `packages/testprotocols/DEPRECATIONS.md`; Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #144.
 - **field** `testprotocols.models:LinkHealthReport.loss_percent` (`0.0`: no sample), `route_installed` and `sla_compliant` (derived from the uplink's up state where the plane publishes no such flag or verdict) —
   deprecated. Replacement: `float | None`, `bool | None`; `None` no sample, or no flag or
   verdict published (announced). Until then a family that publishes no flag or verdict fills
@@ -4873,7 +4873,7 @@ their tags and PR history.
   `OPEN` was read; write `DOT1X_OR_MAC_AUTH` to keep MAC authentication, which a write of
   `DOT1X` or `OPEN` switches off; expect `PAGP` on a PAgP group; give an exhaustive `match` a
   branch for each new value.
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #144.
   ```python
   # Before (0.13.0): also passed on a port that accepts MAC authentication
   assert switch.port_security.get_access_policy(port).policy_type is AccessPolicyType.DOT1X
@@ -4889,16 +4889,16 @@ their tags and PR history.
   filter reservations and options on `enabled`, and routes on `discard` before using `gateway`,
   since each is now listed where the read raised; write a discard route back as it was read,
   `discard_notice` included. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md`
-  P2, P7, P8; PR #000.
+  P2, P7, P8; PR #144.
 - **protocol members** `testprotocols.switch_qos:SwitchQos.get_rules`, `set_rules` — read
   `get_port_rules(port)` for the rules of every list on a port; a write that would replace
   another list on a port is refused. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #144.
 - **protocol member** `testprotocols.aaa_client:AaaClient.add_server` — pass
   `acct_secret=found.acct_secret` beside `secret=found.secret` when putting a server back.
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #144.
 - **docstring** `testprotocols.models:BgpConfig` — compare *advertised_networks* as a set.
-  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #144.
 - **protocol members** `testprotocols.ospf:Ospf.set_ospf_config`, `Ospf.get_ospf_config`,
   `testprotocols.bgp:Bgp.set_device_router_id`, `Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
   `Bgp.get_learned_routes` — pass `version` to `get_ospf_config`; a test that relied on an
@@ -4914,8 +4914,9 @@ their tags and PR history.
   processes of the other instances first (`set_bgp_config(None, vrf=...)`); an OSPFv3 write is
   refused where it could only be sent by removing the part for another address family, which the
   listing shows and no member removes; an OSPFv3 process with no address family
-  (`OspfAddressFamily.NONE` in the listing) is filled by an OSPFv3 configuration, and `None`
-  removes it from then on; on a family whose OSPF holds no router ID of its own, read and write
+  (`OspfAddressFamily.NONE` in the listing) is filled by an OSPFv3 configuration where the
+  instance holds one such process, on a family whose form enters it (`set_ospf_config`), and
+  `None` removes it from then on; on a family whose OSPF holds no router ID of its own, read and write
   the device's:
   ```python
   # 0.13.0
@@ -4929,7 +4930,7 @@ their tags and PR history.
   assert found.router_id == ""   # OSPF holds none of its own
   others = device.ospf.list_ospf_processes()   # what else the device holds
   ```
-  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #143.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #143, PR #144.
 
 ### testoperations
 
