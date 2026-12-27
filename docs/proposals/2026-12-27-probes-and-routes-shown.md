@@ -35,9 +35,9 @@ P1; P5 completes the key that P4 extends; P3 stands alone.
 the text on `vrf`, on `None`, and on an instance that is unknown, has no name or shares its name.
 
 **Order.** P3 and P5 are accepted only together with that P1 of `every-rule-shown`, and their `feat:` PR follows that
-item's. It replaces, in `StaticRoute.vrf`, "A family that numbers its instances reports instance 0 as ``None``" by "A
-family that numbers its instances reports instance 0 as ``None``, unless ``None`` is another instance there; instance 0
-then reads ``"0"``, and is written so."
+item's. `docs/proposals/2026-12-27-every-rule-shown.md` replaces, in `StaticRoute.vrf`, "A family that numbers its
+instances reports instance 0 as ``None``" by "A family that numbers its instances reports instance 0 as ``None``,
+unless ``None`` is another instance there; instance 0 then reads ``"0"``, and is written so."
 
 ## Items
 
@@ -62,7 +62,7 @@ then reads ``"0"``, and is written so."
       source_interface: str | None = None
       echo_count: int | EchoCount | None = None  # ICMP echoes per run, 1 or more
 
-  class EchoCount(Enum):                  # models/router.py; plain, like LocalAccounts
+  class EchoCount(Enum):                  # request and result; models/router.py; plain, like LocalAccounts
       UNSTATED = "unstated"               # the probe holds none and the documentation states no default
 
   @dataclass(frozen=True, kw_only=True)
@@ -101,6 +101,13 @@ then reads ``"0"``, and is written so."
   > family without the setting refuses both. An *owner*, *probe_id* or *source_interface* that is empty, blank or
   > contains a line break, an *owner* without a *name*, and an *echo_count* below 1 are caller errors
   > (``ValueError``).
+
+  *Docstring of `EchoCount`*, **new**:
+
+  > The echoes per run of a probe that holds no number of its own (``ProbeConfig.echo_count``). ``UNSTATED``: the
+  > probe holds no number, and the family's documentation states no default. In a request it is that same state, no
+  > number of its own: the driver writes none and removes a held one. It never says that the caller cannot tell. A
+  > plain ``Enum``, not a ``StrEnum``, as ``LocalAccounts`` is.
 
   *Docstring of `ProbeKey`*, **new**:
 
@@ -221,6 +228,8 @@ then reads ``"0"``, and is written so."
   - `docs/archetypes/README.md`, "No side effects", **added** to 4:
     > One stated exception: a route bound to a probe that no tracking object follows (`StaticRoutes.add_static_route`).
     > The driver creates the object: no function of the contract does, and a refusal would leave the probe unusable.
+    > The exception covers rule 2 too: the object has no read and no removal of its own, and
+    > `ReachabilityProbe.remove_probe` is its way back.
   - `add_static_route` and `remove_static_route`, **added**:
     > A tracking object the driver created for a route stays when the route goes, since something else may have come to
     > use it. ``ReachabilityProbe.remove_probe`` takes it away with its probe, unless a route or another line names it.
@@ -337,8 +346,10 @@ then reads ``"0"``, and is written so."
   > gateway, which is also the exit interface, or ``None`` where the entry names none. ``gateway`` or ``discard=True``
   > beside it is malformed (``ValueError``) in every family. A family whose entry must name the interface refuses
   > ``None`` per value, and one whose entry cannot name it refuses an interface per value. A family without such a
-  > route refuses ``True`` per value. The driver's docstring names the protocols its form covers. A default route that
-  > a DHCP or PPP client installs by itself is no static entry and is not listed.
+  > route refuses ``True`` per value. The driver's docstring names the protocols its form covers, and on that family
+  > ``True`` covers those alone. An entry over an interface with another protocol reads ``True`` too: the field says
+  > what the entry holds, not that a gateway was learned. A default route that a DHCP or PPP client installs by itself
+  > is no static entry and is not listed.
 
   `gateway` and `interface` both `None` is then no longer malformed, here and in `add_static_route`. The field joins the
   key (P5 has the whole key), and the sentence on the discard route is **replaced** by:
@@ -474,8 +485,9 @@ routers, 7 switches (one refuses `StaticRoutes` whole) and 5 appliances.
 All of 2026-12-27; no choice is open. `vrf` names the part of the device with its own routes, whatever the family
 calls it. A route in another part may make the released list raise; it is stated, device variables are resolved, and
 no argument narrows the list for now (P3). `echo_count` stays (P1). The driver creates the tracking object with the
-first route of a probe without one (P2). A next hop learned by DHCP (P4) and one in another part of the device (P5)
-are added now, as parts of the key, because a later addition would change the key of a route.
+first route of a probe without one (P2). A next hop learned by DHCP (P4; PPP was added to answer C6 of the first
+review) and one in another part of the device (P5) are added now, as parts of the key, because a later addition would
+change the key of a route.
 
 ## Round 2 — response to conditions
 
@@ -490,6 +502,18 @@ are added now, as parts of the key, because a later addition would change the ke
 | C7 (all) | Bound to the `feat:` PR | Verification |
 
 Notes: N1 and N2 are in the Mechanism lines of P1 and P3, N3 in P5 with the key, N4 in `ProbeConfig`, N5 in P4.
+
+## After round 2 — response to conditions
+
+The second review approves. Its one condition, C1 on the reference drivers, is bound to the `feat:` PR (Verification).
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1) | `EchoCount` is marked `# request and result`, as `DiscardNotice` is; its docstring says what `UNSTATED` is in a request | P1, `EchoCount` |
+| N2 (P2) | The exception covers rule 2 as well; `remove_probe` is the way back | P2, "No side effects" |
+| N3 (P4) | `True` stands for the protocols of the family's form alone | P4, `StaticRoute` |
+| N4 (P4) | PPP is named, as the answer to C6 of the first review | Decisions of the maintainer |
+| N5 (P3, P5) | The document that replaces the sentence is named | Summary, **Order** |
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -643,3 +667,110 @@ None. No operation in the index reads `list_probes` or `list_static_routes`, or 
 - N3 (P4, P5): the `remove_static_route` sentences "At removal the member is `remove_static_route(*, destination_cidr, gateway, interface, vrf)`" and "pass the key (…)", and the key named in `add_static_route`, should list `gateway_from_dhcp` and `gateway_vrf` too.
 - N4 (P1): "A family that holds only one of `source` and `source_interface` refuses both together" reads two ways (a family with one of the settings, or one that holds either but not both). Also say how `source_interface` relates to the egress interface the released `set_probe` text lets a family derive from its route.
 - N5 (P4): the field comment calls `interface` "the exit interface". Say in the DHCP paragraph that the interface whose lease gives the gateway is also the exit.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+Status refresh after the approve-with-conditions review on 54f727d; not a round.
+
+The delta answers C1 to C6 of that review. It binds C7 to the `feat:` PR. The two new forms, `EchoCount.UNSTATED` and the rename to `gateway_learned`, are the options that C2 ("a tag for the second case") and C6 ("widen the field … with a name to match") offered. No item escalates: the delta adds no member, signature or placement beyond what a prior condition asked for.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C2 (`EchoCount.UNSTATED`) and C3 (a number something refers to is kept or the write refused) are met. Only the reference drivers remain, which the `feat:` PR must discharge (C1) |
+| P2 | accept with conditions | yes | C4 (the stated exception, the leftover in both route texts, the module docstring) and C5 (another criterion raises) are met, and so is C3. The drivers remain (C1) |
+| P3 | accept with conditions | yes | C1 of the prior review is met: the item is accepted only together with `every-rule-shown` P1, and the instance-0 sentence is replaced. The drivers remain (C1) |
+| P4 | accept with conditions | yes | C6 is met: the field is widened to DHCP or PPP and renamed `gateway_learned`. The drivers remain (C1) |
+| P5 | accept with conditions | yes | C1 of the prior review is met, as for P3. The drivers remain (C1) |
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-27-probes-and-routes-shown.md:37-40`: option (b). P3 and P5 are accepted only together with `every-rule-shown` P1, and their `feat:` PR follows it. The replacement for the released "instance 0 as `None`" sentence is quoted. It reconciles both cases: a service VPN of `None` (P3), and the transport VPN read and written as `"0"` (P5, `:451`) |
+| C2 | met | `:63-66`, `:96-101`, `:185-187`: on a read, `None` now means only "no such setting". `EchoCount.UNSTATED` is the probe that holds no number on a family whose documentation states no default (Junos `probe-count`) |
+| C3 | met | `:128-130`: where a route or a tracking object names the probe by its number, the write keeps the number or is refused per value, naming what refers to it |
+| C4 | met | `:220-228`, `:214`: the exception is added to "No side effects" 4 with its argument and the maintainer's decision. The leftover is named in `add_static_route` / `remove_static_route` (it outlives the route, and `remove_probe` takes it away). The `reachability_probe` module docstring is amended |
+| C5 | met | `:210-212`, `:245-246`: an object that follows the probe by another criterion than its reachability is treated like a combined or inverted one. The read raises naming the route and never fills `probe`, and the IOS XE `state` form is named |
+| C6 | met | `:323`, `:334-341`, `:362-364`, `:390-391`: the field is widened to "the gateway that the address protocol of an interface of this device gives, DHCP or PPP" and renamed `gateway_learned`. The driver's docstring names the protocols its form covers |
+| C7 | deferred | `:465-470`: the Verification section binds every reference driver, in the plugin driver shape with every call acknowledged and nothing read back, to the `feat:` PR: 8 routers, 7 switches (one refusing `StaticRoutes` whole) and 5 appliances. Only that PR can discharge it |
+
+### 0. Neutrality
+
+Met, as before. The new text names Fortinet FortiOS and FortiGate, Cisco IOS XE, H3C Comware 7 and Juniper Junos. Each name sits inside the Neutrality evidence blocks (`:185-187`, `:245-247`, `:390-391`), or in the P2 evidence that the C4 answer quotes. The delta adds no identifier of an organisation, site, host, address, person or ticket. It changes only the one proposal file.
+
+### 1. Recorded decisions
+
+- **P2**: the creation of a tracking object is no longer a silent conflict with "No side effects" 4. It is a stated exception, in the same "One stated exception:" form that rule 5 uses for `OperatorLogin.set_remote_login_auth`, with its argument and the decision it rests on.
+- **P3, P5**: these items now depend explicitly on `every-rule-shown` P1, which is not on `main`. The **Order** paragraph makes acceptance conditional on that item, so this document reopens nothing by itself.
+- **P1, P4**: not touched beyond the condition answers. The prior answer is carried from 54f727d.
+
+### 2. Vendor and tool neutrality
+
+The P4 evidence now names the protocols per family: DHCP or PPP on FortiOS and FortiGate, DHCP alone on the other seven. That matches the FortiOS `dynamic-gateway` text the prior review checked ("retrieved from a DHCP or PPP server"). The Junos `probe-count` range with no default, which the prior review also checked, is what `EchoCount.UNSTATED` answers. No new crux. The rest is carried from 54f727d.
+
+### 3. Placement ladder walked
+
+- **P1**: the Mechanism line now says that the retyped `list_probes` and `get_probe` need no period because the capability is unreleased. `EchoCount` widens a field type that is still unreleased, so it needs no period either.
+- **P3**: the Mechanism line now names the "Change at once" ground (the old result left routes out).
+- **P4**: the rename `gateway_from_dhcp` → `gateway_learned` happens before release, so it needs no period.
+- P2 and P5 are carried from 54f727d.
+
+### 4.–6. Home and overlap
+
+Not touched by the delta; carried from 54f727d.
+
+### 7. One consumer, and why now
+
+- **Substitute**: unchanged from 54f727d, neutrality evidence across the reviewed-family list.
+- **`EchoCount.UNSTATED`**: removes an ambiguity, so it needs no family count (question 12, One meaning). Junos still shows it.
+- **`gateway_learned`**: keeps the six families of the old field.
+- **Corpus impact**: unchanged, carried from 54f727d, so the reference-driver condition stands (C1).
+
+### 8. Every write verifiable
+
+- **`set_probe` with `EchoCount.UNSTATED`**: `get_probe` reads it back on the families that can give it. Every other family refuses it per value. Met.
+- **`add_static_route` with `gateway_learned`**: `list_static_routes` reports the field. Met.
+- **The tracking object P2 creates**: it now stands as a stated exception, and its leftover is named in both route texts. `remove_probe` takes it away. Met.
+- **Promises**: no new text promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+
+- **`echo_count: int | EchoCount | None`**: a one-member plain `Enum` beside an open count, the same shape as `GatewayVrf`. No finding.
+- **`gateway_learned: bool`**: no finding.
+
+### 10. Proportionality
+
+`EchoCount` costs one enum with one member. It has no `OTHER`, no runtime code (precise-types C1, C5) and no vendor vocabulary. A type checker now catches a string or a float passed for the count where the tag is meant. `yes` for all five items.
+
+### 11. Method grain
+
+- **P1, renumbering**: the C3 text removes the case where the driver's own replace left a route bound to a number with no probe. No other change to the grain.
+- P2 to P5 are carried from 54f727d.
+
+### 12. Unambiguous members
+
+- **`echo_count`**: on a read, each value has one meaning:
+  - a number: the number held, or the documented default;
+  - `UNSTATED`: none held, and no documented default;
+  - `None`: no such setting.
+
+  On a write:
+  - `None` makes no statement;
+  - `UNSTATED` leaves the probe with no number of its own. This is the state the read reports, and it is refused wherever the read never gives it, so a record that was read can be written back and reads the same.
+
+  No finding; see N1 on the request-and-result form.
+- **`gateway_learned`**: on FortiOS and FortiGate, `True` now means what their form means. On the seven DHCP-only families it means the DHCP gateway, and the driver's docstring names the protocols (`:340`). No finding; see N3.
+- **P2, tracking criterion**: closed by C5's answer.
+- **`vrf` instance 0**: closed by C1's answer.
+
+### Conditions
+
+- C1 [was C7] (P1–P5): before the `feat:` PR merges, every reference driver of the archetypes that compose `ReachabilityProbe` and `StaticRoutes` implements the changed members: 8 router families; 7 switch families, one of which refuses the capability whole; 5 appliance families. Each implementation keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. Deferred: the Verification section (`:465-470`) binds it to that PR.
+
+### Notes
+
+- N1 (P1): rule 2 of "The cannot-tell member" (`precise-types-design.md`) keeps `UNSTATED` to result enums. `EchoCount` is written through `set_probe`. Its released precedent is `DiscardNotice`, which `StaticRoute` marks `# request and result` and whose docstring says what `UNSTATED` means in a request. Mark `EchoCount` the same way. Say in its docstring that, on a write, `UNSTATED` is the state "no number of its own" that the read reports, not a cannot-tell value the caller passes.
+- N2 (P2): the exception quoted for "No side effects" 4 covers the creation of the object. The object also has no read and no removal of its own, which rule 2 of the same rule asks of a thing a write depends on. Say that the exception covers that too, and that `remove_probe` is its way back.
+- N3 (P4): on the seven families whose form names DHCP alone, an entry written over a PPP interface is sent (`:363-364`), and it reads `gateway_learned=True` although that family takes no gateway from PPP. The field text already points to the driver's docstring for the protocols. It could also say that `True` covers only those protocols on that family.
+- N4 (P4): "Decisions of the maintainer" (`:477`) still says "A next hop learned by DHCP (P4)". Add PPP, or say that the widening answers C6 of the first review.
+- N5 (P3, P5): in **Order** (`:38`), "It replaces" can refer to this proposal, the `feat:` PR or `every-rule-shown` P1. Name the document whose text replaces the `StaticRoute.vrf` sentence.
