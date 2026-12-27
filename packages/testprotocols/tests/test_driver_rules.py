@@ -294,10 +294,7 @@ def test_p2_no_docstring_states_a_dead_end() -> None:
     source = ROOT / "packages/testprotocols/src/testprotocols"
     for path in source.rglob("*.py"):
         text = " ".join(path.read_text(encoding="utf-8").split())
-        # One stated departure from "Refusal grounds": no member removes another hand's QoS
-        # list (proposal 2026-12-25, router and switch records, Design delta, P4).
-        allowed = 1 if path.name == "switch_qos.py" else 0
-        assert text.count("no way out through the contract") == allowed, path
+        assert "no way out through the contract" not in text, path
 
 
 def test_p2_members_with_a_sentence_of_their_own() -> None:

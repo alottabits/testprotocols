@@ -1584,7 +1584,8 @@ their tags and PR history.
   excluded range, in several steps, a rejected one named). Migration: as *Consumer action*
   states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6,
   `docs/proposals/2026-12-18-own-state-per-object.md` P14,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #124, #132, #144.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6 (with condition C1 of the review of
+  0b93e71: the pool texts); PRs #124, #132, #144.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -1987,7 +1988,9 @@ their tags and PR history.
   replacing it, the write is refused per value (`NotSupportedError`), naming the port and that
   list, nothing sent; an empty list, and a scope the managed list already holds, are sent. Old
   shape: the write could displace the other list. The signature is unchanged. Migration: read
-  what the ports hold before the first write and refuse. Proposal
+  what the ports hold before the first write and refuse, naming the way out, a port list without
+  that port, or saying that there is none where the other list is bound to the whole switch.
+  Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #144.
 - **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a new
   keyword `acct_secret: str | Secret | None = None`, the secret for accounting where it is
@@ -2037,7 +2040,8 @@ their tags and PR history.
   speeds_mbps=frozenset({1000}))`; `gateway="192.0.2.1"` becomes `gateways=["192.0.2.1"]`, and a
   *network* without a gateway, a `ValueError` before, now means that the pool hands out none;
   `get_accounting(level=None)` becomes `get_accounting(scope=AccountingScope.COMMANDS,
-  level=None)`, and the write takes `scope` too; `AaaProtocol.RADIUS` used as text becomes
+  level=None)`, and the write takes `scope` too; `AaaProtocol`, a `StrEnum` before, is a plain
+  `Enum`, so `AaaProtocol.RADIUS` used as text becomes
   `AaaProtocol.RADIUS.value`; on a family whose login order names protocols only,
   `set_login_order(["r1", "r2", LOCAL_ACCOUNTS])` becomes `set_server_order(AaaProtocol.RADIUS,
   ["r1", "r2"])` and `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])`; a line that uses a
@@ -2045,6 +2049,20 @@ their tags and PR history.
   "every packet" becomes `sampling_rate == 1`. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P5, P6, P9, P10, P11, P13; PR #144.
   *Temporary row: the release PR removes it.*
+- **type alias and parameters** `testprotocols.operator_login:LoginSource`,
+  `OperatorLogin.get_accounting`, `set_accounting` — the entries a driver written against `main`
+  reads and takes. Old shape: `LoginSource = str | LocalAccounts`, `get_accounting(...) ->
+  list[str]`, `set_accounting(servers: list[str], ...)`. New shape: `LoginSource = str |
+  LocalAccounts | AaaProtocol | NoCheck`, `get_accounting(...) -> list[AccountingServer]`,
+  `set_accounting(servers: list[AccountingServer], ...)`, with `AccountingServer = str |
+  AaaProtocol`. No released version carries the old shape. Migration, for each order by itself:
+  report each entry in the form the device stores, a whole protocol as its `AaaProtocol` and
+  never as the names of its servers; refuse the form the family does not store per value
+  (`NotSupportedError`), naming the form it takes; refuse `NO_CHECK` per value where the family
+  has no such entry, and in another place than the last where it takes it only there; raise
+  `ValueError` for `LOCAL_ACCOUNTS` or `NO_CHECK` given to `set_accounting`. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PR #144. *Temporary row: the
+  release PR removes it.*
 - **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
   `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
   members: `list_ospf_processes() -> list[OspfProcess]` and `list_bgp_processes() ->
@@ -2481,7 +2499,8 @@ their tags and PR history.
   address while *network* is absent; until a page or a device shows what a pool without a
   gateway hands out on a family, its read raises over such a pool and `[]` is refused per value.
   Design `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M62; Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #144.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6 (with condition C1 of the review of
+  0b93e71: what the form without a *network* hands out); PRs #66, #144.
 - **field** `testprotocols.models:Telemetry.boot_time` — `datetime | None = None`, after the
   released fields: the time the device last booted, timezone-aware, where the plane publishes
   one, else `None`. `uptime_seconds` stays the duration where the plane publishes one; a driver
@@ -5030,7 +5049,7 @@ their tags and PR history.
   P2, P7, P8; PR #144.
 - **protocol members** `testprotocols.switch_qos:SwitchQos.get_rules`, `set_rules` — read
   `get_port_rules(port)` for the rules of every list on a port; a write that would replace
-  another list on a port is refused. Proposal
+  another list on a port is refused: name the ports, without that one. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #144.
 - **protocol member** `testprotocols.aaa_client:AaaClient.add_server` — pass
   `acct_secret=found.acct_secret` beside `secret=found.secret` when putting a server back.
@@ -5068,7 +5087,7 @@ their tags and PR history.
   assert found.router_id == ""   # OSPF holds none of its own
   others = device.ospf.list_ospf_processes()   # what else the device holds
   ```
-  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #143, PR #144.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PRs #143, #144.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions`,
   `set_vpn_exclusions` — 0.13.0 left application-based exclusions alone; read the list with
   `form="current"` first, and write back what must stay. `get_vpn_exclusions()` raises where an
