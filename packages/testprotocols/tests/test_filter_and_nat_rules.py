@@ -319,13 +319,14 @@ def test_p1_the_read() -> None:
         assert gone not in doc, gone
 
 
-def test_p1_shared_object_scope_names_three_exceptions() -> None:
+def test_p1_adds_no_exception_to_the_shared_object_scope() -> None:
     readme = _flat("docs/archetypes/README.md")
     assert '"Shared-object scope" names the only exceptions.' in readme
     scope = readme[readme.index("- **Shared-object scope.**") :]
     scope = scope[: scope.index("- **Asynchronous read.**")]
     assert "Third, one routing process" in scope
-    assert "Fourth" not in scope
+    assert "Fourth, a port that holds a QoS rule list" in scope
+    assert "Fifth" not in scope
     assert "beyond_binding" not in scope
 
 
