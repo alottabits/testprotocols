@@ -4412,8 +4412,8 @@ their tags and PR history.
   refused. no proposal; PR #122.
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — only for a test
   written against `main` since PR #101: a reader that matches the enum exhaustively handles the new
-  members, which a type checker reports as unhandled. no proposal; PR #122. *Temporary row: the
-  release PR removes it.*
+  members, which a type checker reports as unhandled. no proposal; PRs #122, #142. *Temporary row:
+  the release PR removes it.*
 - **enums and models** `testprotocols.models:WanMode`, `WanModeKind`, `WanConnectionConfig`,
   `HeldWanConnection` — only for a test written against `main` since PR #101: a read gives
   `WanModeKind` and `WanIpv6ModeKind`, whose `UNKNOWN` is on no request; a test keeps a part with
