@@ -52,11 +52,12 @@ class AaaServerConfig:
 
     ``port`` is always the resolved authentication port: a server added with ``port=None`` reads
     back with its protocol's default. For a server held without a port, it is the port the device
-    uses, by its documentation, which can differ from the protocol's default. ``acct_port`` is the
-    RADIUS accounting port, or None when accounting is disabled on the server. TACACS+ accounts over
-    its authentication connection, so for a TACACS+ server ``acct_port`` is None and whether
-    operator sessions are accounted is ``OperatorLogin.set_accounting`` with
-    ``AccountingScope.SESSIONS``.
+    uses, by its documentation, which can differ from the protocol's default. Where no document
+    prints the default of a port held so, the read raises the no-acknowledgement error, naming the
+    server and the port. ``acct_port`` is the RADIUS accounting port, or None when accounting is
+    disabled on the server. TACACS+ accounts over its authentication connection, so for a TACACS+
+    server ``acct_port`` is None and whether operator sessions are accounted is
+    ``OperatorLogin.set_accounting`` with ``AccountingScope.SESSIONS``.
 
     ``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``
     states it for a destination; ``acct_port`` is its accounting part only.

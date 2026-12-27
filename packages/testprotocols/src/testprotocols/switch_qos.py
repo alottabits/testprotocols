@@ -68,9 +68,11 @@ class SwitchQos(Protocol):
         scope together. A list the switch holds beside it is left as held. With a non-empty rule
         list, where a port of the requested scope holds another list, and the managed one could take
         effect there only by replacing it, the write is refused per value (``NotSupportedError``),
-        naming the port and that list, and nothing is sent; there is no way out through the
-        contract. ``PortScope.ALL`` covers every port, so one such port is enough. A scope the
-        managed list already holds displaces nothing, so writing it again is sent. *ports*
+        naming the port and that list, and nothing is sent. The way out is a port list without that
+        port; no function of ``SwitchQos`` removes the other list. ``PortScope.ALL`` covers every
+        port, so one such port is enough. Where the other list is bound to the whole switch, no port
+        list avoids it: a port the managed list is not on already is refused. A scope the managed
+        list already holds displaces nothing, so writing it again is sent. *ports*
         ``PortScope.ALL`` is every port of this switch; a list of ports means the rules take effect
         on the ports named and on no other. A port the switch does not have is a ``KeyError``,
         before any write. An empty port list with a non-empty rule list holds the rules bound to no

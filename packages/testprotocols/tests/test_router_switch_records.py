@@ -219,8 +219,12 @@ GAINED: list[tuple[str, str, str, str]] = [
         "non-empty rule list, where a port of the requested scope holds another list, and "
         "the managed one could take effect there "
         "only by replacing it, the write is refused per value (``NotSupportedError``), naming "
-        "the port and that list, and nothing is sent; there is no way out through the contract. "
-        "``PortScope.ALL`` covers every port, so one such port is enough.",
+        "the port and that list, and nothing is sent. The way out is a port list without that "
+        "port; no function of ``SwitchQos`` removes the other list. "
+        "``PortScope.ALL`` covers every port, so one such port is enough. Where the other list "
+        "is bound to the whole switch, no port list avoids it: a port the managed list is not on "
+        "already is refused. A scope the managed list already holds displaces nothing, so "
+        "writing it again is sent.",
     ),
     (
         "P5",
@@ -559,7 +563,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "models.radius",
         "AaaServerConfig",
         "For a server held without a port, it is the port the device uses, by its "
-        "documentation, which can differ from the protocol's default.",
+        "documentation, which can differ from the protocol's default. Where no document prints "
+        "the default of a port held so, the read raises the no-acknowledgement error, naming "
+        "the server and the port.",
     ),
     (
         "P12",
@@ -808,6 +814,7 @@ GAINED: list[tuple[str, str, str, str]] = [
 
 #: item, module, object, a text its docstring no longer states.
 GONE: list[tuple[str, str, str, str]] = [
+    ("P4", "switch_qos", "SwitchQos.set_rules", "no way out"),
     (
         "P1",
         "models.switch",
@@ -1159,21 +1166,60 @@ def test_new_names_are_exported(package: object, name: str) -> None:
         ),
         (
             "docs/architecture/l2-switch-protocol-design.md",
-            ("whether the untagged native VLAN passes on a trunk whose list is held empty",),
+            (
+                "whether the untagged native VLAN passes on a trunk whose list is held empty",
+                "a separate accounting secret, which 3 of the 9 families hold",
+                "is refused per value, with nothing sent (the maintainer's decision of 2026-12-27)",
+                "is implemented on 5 of the 7 families of the access-switch list",
+            ),
         ),
         (
             "docs/architecture/l3-switch-protocol-design.md",
-            ("its open device check on the native VLAN included",),
+            (
+                "its open device check on the native VLAN included",
+                "is implemented on 6 of the 7 families on this list",
+            ),
+        ),
+        (
+            "docs/architecture/cpe-gateway-protocol-design.md",
+            (
+                "`DhcpReservation.enabled` is read and written on 4 families and "
+                "`DhcpOption.enabled` on 2;",
+            ),
+        ),
+        (
+            "docs/architecture/managed-router-protocol-design.md",
+            ("6 families account sessions and commands, 1 sessions only, and 1 commands",),
+        ),
+        (
+            "docs/proposals/2026-12-25-router-and-switch-records.md",
+            (
+                "The maintainer accepted on 2026-12-27 that the PR merges so.",
+                "*Shown, 7 families*",
+                "The evidence of the two Junos families is partial",
+                "*Open, 11 families*",
+                "*Trigger*: a page or a device that shows it for a family",
+            ),
         ),
         (
             "docs/architecture/static-routes-protocol-design.md",
-            ("**2026-12-26 — a route that discards traffic.**",),
+            (
+                "**2026-12-26 — a route that discards traffic.**",
+                "19 reference drivers implement the capability, and 15 of them hold such a route",
+                "5 of the 6 routing-switch families that implement it",
+            ),
         ),
         (
             "docs/archetypes/README.md",
             (
                 "`SwitchQos.get_port_rules`, which has no write, also returns the rules",
                 "`GatewayRedundancy` covers the IPv4 groups only",
+                "`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and P14",
+                "Fourth, a port that holds a QoS rule list other than the one "
+                "`SwitchQos.set_rules` manages, where the managed list could take effect there "
+                "only by replacing it",
+                "The way out is a port list without that port. Where the other list is bound to "
+                "the whole switch no port list avoids it, and the refusal says so",
             ),
         ),
         (
@@ -1186,6 +1232,8 @@ def test_new_names_are_exported(package: object, name: str) -> None:
         (
             "packages/testprotocols/GAPS.md",
             (
+                "`speeds_mbps`, the set advertised, or the one forced speed; empty = not "
+                "restricted",
                 "2026-12-26 — QoS rules bound to a VLAN or a routed interface",
                 "2026-12-26 — `GatewayRedundancy`: IPv6 groups",
                 "2026-12-26 — saving the running configuration, and a read of unsaved changes",
