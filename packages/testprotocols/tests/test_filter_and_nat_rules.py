@@ -259,6 +259,8 @@ def test_p1_the_place_of_a_zone_pair() -> None:
         " of every pair that accepts. A pair that accepts is written behind every access-list"
         " rule, the closing"
         " elements included, and behind every pair that blocks.",
+        'Both stand ahead of the zones\' defaults ("Matched by key"). A rule that is off, or that'
+        " cannot match the pair's traffic, does not count in any of this.",
         "the way out is `set_zone_defaults`.",
     )
     _has(
@@ -309,6 +311,8 @@ def test_p1_the_read() -> None:
         " zones' defaults, that can decide the traffic none of the binding's rules matches.",
         "The closing element is returned as a rule where the binding has no other rule of its own;"
         " ``beyond_binding`` rules do not count.",
+        "It is returned too, in its place, where an allow rule of the list that is on comes after"
+        " it, since it decides that rule's traffic first.",
         "every rule of it is reported with ``beyond_binding=False``",
     )
     for gone in ("no function reports it", "stands behind", "without that word", "replies"):
