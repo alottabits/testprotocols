@@ -122,7 +122,14 @@ def test_p1_the_driver_adds_no_rule_for_replies() -> None:
 
 
 def test_p1_the_table_record() -> None:
-    from testprotocols.models import RuleAction, RuleSource, SwitchAclRule, TableRule
+    from testprotocols.models import (
+        RuleAction,
+        RuleInterface,
+        RuleInterfaceKind,
+        RuleSource,
+        SwitchAclRule,
+        TableRule,
+    )
 
     assert [(m.name, m.value) for m in RuleSource] == [
         ("BINDING", "binding"),
@@ -136,13 +143,13 @@ def test_p1_the_table_record() -> None:
     assert fields == [
         ("rule", "SwitchAclRule", dataclasses.MISSING, True),
         ("source", "RuleSource", dataclasses.MISSING, True),
-        ("ingress", "tuple[str, ...]", dataclasses.MISSING, True),
-        ("egress", "tuple[str, ...]", dataclasses.MISSING, True),
+        ("ingress", "tuple[RuleInterface, ...]", dataclasses.MISSING, True),
+        ("egress", "tuple[RuleInterface, ...]", dataclasses.MISSING, True),
     ]
     held = TableRule(
         rule=SwitchAclRule(RuleAction.DENY),
         source=RuleSource.ZONE_PAIR,
-        ingress=("lan",),
+        ingress=(RuleInterface("lan", RuleInterfaceKind.INTERFACE_LIST),),
         egress=(),
     )
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -151,7 +158,34 @@ def test_p1_the_table_record() -> None:
         _doc(TableRule),
         "The empty tuple means that it names none there: every interface.",
         "A rule of the binding's own list is equal to the one ``get_acl`` returns.",
+        "each with its kind (``RuleInterface``), sorted by name and then by kind.",
     )
+
+
+def test_p1_what_a_table_rule_names_has_a_kind() -> None:
+    from testprotocols.models import RuleInterface, RuleInterfaceKind
+
+    assert [(m.name, m.value) for m in RuleInterfaceKind] == [
+        ("INTERFACE", "interface"),
+        ("INTERFACE_LIST", "interface_list"),
+        ("ZONE", "zone"),
+        ("UNSTATED", "unstated"),
+    ]
+    fields = [(f.name, str(f.type), f.default) for f in dataclasses.fields(RuleInterface)]
+    assert fields == [
+        ("name", "str", dataclasses.MISSING),
+        ("kind", "RuleInterfaceKind", dataclasses.MISSING),
+    ]
+    port = RuleInterface("lan", RuleInterfaceKind.INTERFACE)
+    assert port != RuleInterface("lan", RuleInterfaceKind.INTERFACE_LIST)  # one name, two objects
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        port.name = "wan"  # type: ignore[misc]
+    _has(
+        _doc(RuleInterfaceKind),
+        "A family that holds its zones as interface lists reads ``INTERFACE_LIST`` for them.",
+        "``UNSTATED`` is the cannot-tell member: the rule gives the name only",
+    )
+    _has(_doc(RuleInterface), "the name alone does not say which one the rule means.")
 
 
 def test_p1_the_table_read() -> None:
@@ -197,6 +231,15 @@ def test_p1_the_place_of_an_access_list() -> None:
     assert "stays where it is" not in rule
 
 
+def test_p1_an_example_of_a_changed_shared_rule() -> None:
+    _has(
+        _one_rule_table(),
+        "Sent back equal, it stays, on `lan1` and `lan2`.",
+        "the held one is removed, and the new one is written without an interface. It then allows"
+        " `198.51.100.0/24` in from every interface of the device, not only from those two.",
+    )
+
+
 def test_p1_a_rule_for_replies_stands_ahead_of_a_block() -> None:
     _has(
         _one_rule_table(),
@@ -204,8 +247,8 @@ def test_p1_a_rule_for_replies_stands_ahead_of_a_block() -> None:
         " or not, it stands ahead of each rule between two interfaces that blocks.",
         "An allow rule with `SwitchAclRule.replies_only` goes ahead of a block of the other list,"
         " whichever list is written, since it lets in nothing new.",
-        "The other allow rules among these stand behind each rule between two interfaces that"
-        " blocks",
+        "An allow rule among these, other than one with `SwitchAclRule.replies_only`, stands"
+        " behind each rule between two interfaces that blocks that traffic",
     )
     _has(
         _flat("docs/archetypes/README.md"),
@@ -378,13 +421,19 @@ def test_p3_one_text_on_every_record(path: str) -> None:
     record = _record(path)
     assert _field(record, "unreported_matches") == ("tuple[str, ...]", (), True)
     doc = _doc(record)
+    # ``PortMappingProtocol`` has no ``ANY``: that record says that the read raises
+    protocol = (
+        ""
+        if path == "firewall:PortMapping"
+        else " A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with"
+        " the protocol in this field."
+    )
     _has(
         doc,
         "*unreported_matches* names each match condition that no field of the record states, in"
         " the device's own words, with its value (``dscp=46``, not ``dscp``). The words are"
         " sorted, so two reads of one rule are equal. The empty tuple means that the reported"
-        " fields are the whole match. A protocol that ``RuleProtocol`` has no member for reads"
-        " ``RuleProtocol.ANY``, with the protocol in this field. When a later release gives a"
+        f" fields are the whole match.{protocol} When a later release gives a"
         " condition a field of its own, its word also stays here for the deprecation period, 6"
         " months, beside the new field. Where the member says so, a rule also names here another"
         " rule, of this list or another, that decides part of its traffic.",
@@ -467,6 +516,7 @@ def test_p3_port_mapping_and_the_nested_records() -> None:
         _doc(_record("firewall:PortMapping")),
         "``PortMappingProtocol`` has no ``ANY``, so the read raises over a mapping of a protocol",
     )
+    assert "reads ``RuleProtocol.ANY``" not in _doc(_record("firewall:PortMapping"))
     _has(_doc(_record("sdwan_appliance:NatInboundAllow")), "makes the read raise")
     _has(
         _doc(_record("sdwan_appliance:FlowMatch")),
@@ -794,7 +844,10 @@ def test_gaps() -> None:
     across = across[: across.index("rules without the driver's mark that no function reports [")]
     assert "`access_lists.py`, `firewall_zones.py`" in across
     assert "a read does show the order, `AccessLists.get_rule_table`" in across
-    assert "`AccessLists.get_rule_table` (2 of 8, 0 of 3, from 2026-12-27" in gaps
+    assert (
+        "**Refused by design, not for now:** `AccessLists.get_rule_table` (2 of 8, 0 of 3, from"
+        " 2026-12-27)" in gaps
+    )
     assert "a shaping rule by application, application class, host name or DSCP value" in gaps
     for title in (
         "a 1:1 NAT rule that allows a protocol outside `RuleProtocol`",
@@ -826,4 +879,5 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "It also stands ahead of a block in the list of another binding",
         "never only to put a block ahead of an allow",
         "reads `ALLOW`, with that action as a word in `unreported_matches`",
+        "`RuleInterface(name, kind)` is a frozen record",
     )

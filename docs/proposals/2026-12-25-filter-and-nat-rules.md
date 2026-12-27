@@ -1235,7 +1235,7 @@ New since acceptance, found while the contract was written; where a line differs
 - P1, a closing element beside `beyond_binding` rules alone: it is returned as the deny-all rule. The first paragraph ("no other rule") would leave it out, and the read would then be the one of a binding without a filter of its own.
 - P2, a list open for one address family only: `get_acl` returns the allow rule for the open part last, and the IPv4 rules before the IPv6 rules. Written back, that rule belongs to its family's list and is read there. "Writing that read back gives the same read" in `set_acl` now excepts the order between an IPv4 rule and an IPv6 rule, which decides no packet.
 - P8, a rule on a port: a rule that also matches one address family only names that condition, and a `PortMatch` on most router families is held for IPv4 only. Naming it would make a released request read back differently. The record now says that such a match reads without a word and that the driver states the loss; `GAPS.md` has the entry (2026-12-27).
-- P5, the evidence table: the exemption of the OneOS6 row, "not established", is on a page of its Data Book: a bypass list that is always performed ahead of translation. The driver reads and writes exemptions there.
+- P5, the evidence table: the row that says of an exemption "not established; the driver raises on a `deny` line" is answered by a page of that family's own documentation: a bypass list that is always performed ahead of translation. The driver reads and writes exemptions there.
 
 ## Design delta (2026-12-27)
 
@@ -1251,6 +1251,13 @@ Decided by the maintainer on 2026-12-27, before the `feat:` PR was published. Th
 - P1, the place of a zone pair, added after the review of the drivers and accepted by the maintainer on 2026-12-27: a rule that is off, or that cannot match the pair's traffic, does not count when a pair is placed. Without this line a blocking pair between two zones is refused over a rule that decides nothing for it, such as an allow rule that is off ahead of the rule for replies.
 - P1, the closing element in the read, added after the review of the drivers and accepted by the maintainer on 2026-12-27: on a one-table family `get_acl` also returns it, in its place, where an allow rule of the list that is on stands behind it. Left out there, the list would read as if that allow rule applied.
 - P1, an action the record has no word for: a held rule whose action lets traffic pass in a way `RuleAction` has no member for (a faster path) reads `ALLOW`, with that action as a word in `unreported_matches`. It is never left out: it decides traffic. Sent back equal it is kept, and left out of the request it is removed. Where its match is exactly that of replies, it reads `replies_only=True` too.
+
+## Design delta (2026-12-27, first review of PR #145)
+
+These lines hold over the two sections above.
+
+- P1, `TableRule.ingress` and `egress`: `tuple[RuleInterface, ...]`, not `tuple[str, ...]`. `RuleInterface(name, kind)` is a frozen record, and `RuleInterfaceKind` is `INTERFACE`, `INTERFACE_LIST`, `ZONE` or `UNSTATED`. *Why:* the names of interfaces and of interface lists are separate on one of the two one-table families, so one name can stand for two objects there. The record is new, and after the release this change would break it. The form is that of `BridgeMember`. The kind is that of the device's object: a family that holds its zones as interface lists reads `INTERFACE_LIST`. Where a rule gives the name only, the driver looks it up among the device's interfaces and zones. A name found as both, or as neither, reads `UNSTATED`: the rule stays visible, and no kind is guessed. The order is by name and then by kind, and the empty tuple keeps its meaning.
+- P3, `PortMapping`: the record no longer carries the common sentence that another protocol reads `RuleProtocol.ANY`, since it has no `RuleProtocol` field. The read raises, as the line of 2026-12-26 says.
 
 ## Review response (testprotocols review team, 2026-12-25)
 

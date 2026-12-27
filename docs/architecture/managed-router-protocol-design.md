@@ -5503,7 +5503,7 @@ after the table).
 | M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
 | M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
-| M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, every rule that decides a binding's traffic, in evaluation order, with `testprotocols.models:TableRule` and `RuleSource`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
+| M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, every rule that decides a binding's traffic, in evaluation order, with `testprotocols.models:TableRule`, `RuleSource`, `RuleInterface` and `RuleInterfaceKind`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6771,8 +6771,9 @@ stay open, each with the behaviour it states until it is made.
   scope", step 2). The rules between two interfaces and the rules that hold a
   zone's default stay with `FirewallZones` and as held.
   `AccessLists.get_rule_table` (M121) returns every rule that decides a
-  binding's traffic, in the device's order, each with its `RuleSource`; the 6
-  families that bind lists refuse it. The driver adds no rule for replies: where
+  binding's traffic, in the device's order, each with its `RuleSource` and with
+  what it names on each side, an interface, an interface list or a zone
+  (`RuleInterface`); the 6 families that bind lists refuse it. The driver adds no rule for replies: where
   the table judges every packet, a list that blocks also blocks replies unless
   the caller writes a rule with `SwitchAclRule.replies_only` ahead of the block.
   The driver-facing rule "One rule table" gives each rule its place: a block of

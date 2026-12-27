@@ -1280,7 +1280,9 @@ their tags and PR history.
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #122, #124, #132, #141, #145.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (reshaped by its Design delta of
+  2026-12-27), P2; PRs #122, #124, #132, #141, #145; *proposed as* a write that never changes, moves
+  or removes a rule with `beyond_binding=True`, and is refused for a list that leaves one out.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`, `set_bound_list` —
   `AccessLists` is unreleased: its unreleased *Added* row is amended in place, and no released
@@ -3211,7 +3213,8 @@ their tags and PR history.
   `QosRule.unreported_matches` — `unreported_matches: tuple[str, ...] = ()`, keyword-only, last
   (before `beyond_binding` and `replies_only` on `SwitchAclRule`): the match conditions of the rule
   the record has no field for, in the device's own words, each with its value (`dscp=46`), sorted; a
-  protocol `RuleProtocol` has no member for reads `ANY` with the protocol here; the empty tuple
+  protocol `RuleProtocol` has no member for reads `ANY` with the protocol here (on `PortMapping`,
+  which has no `ANY`, the read raises); the empty tuple
   means that the reported fields are the whole match. A rule that carries one matches part of the
   traffic its other fields describe. On a write, a rule equal to a held one keeps that rule and its
   conditions; a rule that names a condition no held rule carries is refused per value; a rule given
@@ -3276,7 +3279,8 @@ their tags and PR history.
   bindings too. `AccessLists.set_acl` writes such a rule like any other of the list: one the list
   leaves out is removed for every binding. A family that binds lists reads `False` and refuses
   `True` per value. Migration: none; a released construction stays valid. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PR #145.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (reshaped by its Design delta of
+  2026-12-27); PR #145; *proposed as* a rule that `AccessLists.set_acl` never changes.
 - **field** `testprotocols.models:SwitchAclRule.replies_only` — `bool = False`, keyword-only, last:
   `True` where the rule matches only packets of a connection the device already let in, and of
   connections related to it, by the device's own connection tracking. A match on TCP flags stays a
@@ -3287,10 +3291,17 @@ their tags and PR history.
   Design delta of 2026-12-27); PR #145.
 - **models** `testprotocols.models:TableRule` and `RuleSource` — what `AccessLists.get_rule_table`
   returns: `TableRule(rule, source, ingress, egress)`, frozen and keyword-only, *ingress* and
-  *egress* the interfaces, lists or zones the rule names on each side, empty for every interface;
-  `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`, `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`.
-  Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27);
-  PR #145.
+  *egress* the interfaces, lists or zones the rule names on each side, each a `RuleInterface`,
+  sorted, empty for every interface; `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`,
+  `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`. Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27); PR #145.
+- **models** `testprotocols.models:RuleInterface` and `RuleInterfaceKind` — what a `TableRule` names
+  where it names interfaces: `RuleInterface(name, kind)`, frozen, the device's own name and what
+  kind of object it is. `RuleInterfaceKind` is `INTERFACE`, `INTERFACE_LIST`, `ZONE` (a zone object
+  of the device; a family that holds its zones as interface lists reads `INTERFACE_LIST`) or
+  `UNSTATED`, where the rule gives the name only and the device does not settle the kind. Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27, first
+  review of PR #145); PR #145.
 - **fields** `testprotocols.models:L3Rule.src_cidrs` and `dst_cidrs` — `tuple[str, ...] | None =
   None`, keyword-only: the typed forms of the deprecated address texts, the empty tuple meaning any
   address. A driver fills both forms; a family that holds one address per side refuses several per
