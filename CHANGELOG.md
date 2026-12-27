@@ -1958,9 +1958,10 @@ their tags and PR history.
   `BLOCKED`, `AggregationMode.PAGP` — values
   `testprotocols.port_security:PortSecurity.set_access_policy` and
   `testprotocols.link_aggregation:LinkAggregation.set_group` take. Writing an access policy type
-  takes away every form of access control the type does not name, and a held combination no
-  member names makes the read raise. Migration: map each value to the device's form on the read
-  and the write, and refuse on a write what the family cannot hold. Proposal
+  takes away every form of access control the type does not name, a held combination no member
+  names makes the read raise, and an allow list, a limit or *sticky* the family cannot hold
+  beside the type is refused per value. Migration: map each value to the device's form on the
+  read and the write, and refuse on a write what the family cannot hold. Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
 - **fields** `testprotocols.models:SwitchPort.allows_no_vlan`, `DhcpReservation.enabled`,
   `DhcpOption.enabled` — defaulted, keyword-only fields a write takes. Migration: fill them on a

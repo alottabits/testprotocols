@@ -94,6 +94,14 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P1",
         "port_security",
         "PortSecurity.set_access_policy",
+        "An allow list, a *max_macs* or a *sticky* the family cannot hold beside the type (an "
+        "allow list beside ``DOT1X``, say) is refused per value, with nothing sent; it is never "
+        "left out silently.",
+    ),
+    (
+        "P1",
+        "port_security",
+        "PortSecurity.set_access_policy",
         "Writing a type takes away every form of access control the type does not name, so the "
         "port reads back as written: ``DOT1X`` switches MAC authentication off, and ``OPEN`` "
         "removes 802.1X, MAC authentication, the allow list and address learning. *max_macs* is "
