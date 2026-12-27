@@ -508,3 +508,154 @@ Notes, all folded in. N1, N2, N4, N5 (P1): *family* is required on the two new m
 consumer action, the settings are this member's own, and a protocol without a kind raises. N3, N9: the `GAPS.md` texts.
 N6, N7 (P2): the driver reports the instance's name; the class docstring states the contrast. N8 (P4): `PrefixRange`,
 the order across policies, neutral wording. N10 (P6): P4's form, so the field may be `None`. N11 (P7): rung 1 is named.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | The key change is earned and the maintainer decided it. Still open: the permanent partial selector on `get_group` (C2), GLBP creation with no removal form shown (C3), GLBP settings two families hold that no read reports (C4), the anycast `group_id` on writes (C5), reference drivers (C10) |
+| P2 | accept with conditions | yes | Sound key change on a valid "Change at once" ground. It rests on a rule that is neither on `main` nor in this PR (C1). `DhcpLease` cannot name the instance (C6). Reference drivers (C10) |
+| P3 | accept with conditions | yes | A valid instance of "The no-period exception". `DhcpLease.vlan_id` `None` would take two meanings (C6). Reference drivers (C10) |
+| P4 | accept with conditions | yes | Read-only rules fit the maintainer's decision 3. An exact single network can be reported in two places (C7). Rests on the unmerged companion's "`None` in a request" (C1). Reference drivers (C10) |
+| P5 | accept with conditions | yes | A new defaulted field on a ten-family form. `()` in *accepted_as* is left to each driver (C8). The write refuses AS numbers held in a peer group or filter, which are shared values (C9). Rests on the unmerged companion (C1). Reference drivers (C10) |
+| P6 | accept with conditions | yes | A finding-only field that closes a named gap. A driver that does not fill the defaulted `()` would read "none" falsely (C10) |
+| P7 | accept | yes | One docstring sentence that states the member's existing meaning |
+
+The whole document was reviewed in `MODE=full`; there is no prior review. The diff adds the one proposal file under `docs/proposals/` and matches `KIND=proposal`. The contract-surface report shows no change, as expected for a proposal.
+
+### 0. Neutrality
+
+No violation. The addresses are documentation ranges (RFC 5737). `Vlan10`, `office`, VLAN 40 and the AS numbers are illustrative. No organisation, site, person or ticket is named. Vendor and product names appear only inside the Neutrality evidence of each item. The use-case id is maintainer-originated. One vendor keyword (`orlonger`, a route-filter word) appears in the proposed public docstring of `AdvertisementRule`. It is not a vendor or tool name, so it is a note (N8), not a violation.
+
+### 1. Recorded decisions
+
+- **P1**: `GAPS.md` 2026-12-26 "`GatewayRedundancy`: IPv6 groups" says the address family in the key "needs a proposal and a deprecation period of its own", with the trigger "after 0.14.0". The proposal does it before 0.14.0, on the maintainer's decision 4. It does so additively: *family* defaults to `V4` on `get_group`, which is the released meaning, so no released call changes meaning and no period is needed. The reopening is therefore argued by decision and mechanism, not silent. The entry's wording needs to follow (N3). Adding a required field to `RedundancyGroup` follows the 2026-12-11 departure recorded in `precise-types-design.md` (item 3: no on value to default to), and `get_group_status` and `remove_group` are unreleased (`CHANGELOG.md`, *Unreleased*). That claim holds.
+- **P2**: the released class docstring ("the id is unique on the device") is replaced explicitly, with the "old result was silently wrong" ground of "Change at once" and the result of a consumer check (`testoperations.homing`).
+- **P2, P4, P5**: the meaning of `vrf` ("One meaning of `vrf`", cited as a section of `docs/archetypes/README.md` in P2's proposed docstring) and the "`None` in a request" rule that P4 and P5 rely on to depart from question 12, "Omission", both stand in `docs/proposals/2026-12-27-every-rule-shown.md`. That file is neither on `main` nor in this PR. The Summary records the maintainer's acceptance of the `vrf` meaning, but the Omission departure has no recorded basis here, and precedent leans against it (`precise-types-design.md`, 2026-12-20, item 1, which rejected "not stated means as held"). → C1.
+- **P3, P6, P7**: consistent with the record. P6 and P4 close the `GAPS.md` 2026-12-26 bullets they name.
+
+### 2. Vendor and tool neutrality
+
+The recorded lists are used. For P1 and P6/P7: the managed-router list (ratified at eight) and the L3-switch families. For P2/P3: the five SD-WAN appliance families. For P4/P5: the 18 families with a `Bgp` driver across the three archetypes. No list was improvised.
+
+- **P1**: 14 families implement the capability (8 router, 6 switch; UniFi Pro Max refuses it). Each family's kinds are cited. GLBP is cited for IOS XE router and Catalyst 9300. Checked: the IOS XE GLBP configuration guide confirms that the active gateway answers ARP, priority defaults to 100, gateway preemption is off by default, and forwarder preemption is on with a 30 s delay. It shows no command that removes a group, which supports the proposal's "unverified" mark (C3). The same guide shows `glbp <n> load-balancing [host-dependent | round-robin | weighted]` and the weighting scheme (C4).
+- **P2**: all five families cited. Checked: the Meraki Dashboard API v1 "Update a VLAN" takes `vrf` as an object whose request side holds `id` only ("Use "0" for the default VRF"). `name` appears in the response only (N6).
+- **P4, P5, P6**: the families are covered with sections cited. The remaining points are marked `unverified:` with device checks.
+
+### 3. Placement ladder walked
+
+- **P1**: no lower rung can change a key, so `extend` (a defaulted keyword on `get_group`) is right for the signatures. The required `RedundancyGroup.kind` is not an `extend` but a breaking record change. It rides on the same release's required fields and needs to be named as that (N2). The cheapest rung is taken.
+- **P2**: a defaulted field (rung 3) plus keyword parameters (rung 5 `extend`), with one "Change at once" on a stated ground. "One driver object per instance" was weighed and rejected for a stated reason.
+- **P3**: rung 5 retype under "The no-period exception". Both conditions hold: Prisma SD-WAN holds LAN networks with no id, and a twin field would leave the released one required and unfillable.
+- **P4, P5, P6**: rung 3 defaulted fields with new records. Nothing cheaper fits, because no existing record can hold a range or a rule.
+- **P7**: rung 1. The Placement line says "promote" (N11).
+
+### 4. Correct home
+
+All are `testprotocols` contracts, except P2's refusal in `testoperations.homing`, which is operation logic and correctly placed there.
+
+### 5. Overlap with capability protocols
+
+- **P4** overlaps `BgpConfig.advertised_networks` on exact single-network rules (C7).
+- **P5**: ranges are distinct objects from `BgpNeighbor`. The AS numbers a range accepts can be the same device value that `BgpNeighbor.remote_as` reads for a neighbour of the same peer group (C9).
+- No other overlap.
+
+### 6. Overlap with operations
+
+No existing operation reconstructs these records. `testoperations.homing` is adapted (P2) and refuses a record with a *vrf* before the first write.
+
+### 7. One consumer, and why now
+
+The substitute accepted for each capability item is neutrality evidence across the reviewed families, plus the maintainer's decision that these gaps close before 0.14.0 (`GAPS.md` 2026-12-26: "due before 0.14.0").
+
+- **P1**: removal of an ambiguity (bar: none), plus a new value of an existing enumeration (GLBP: two families document it).
+- **P2, P3**: removal of an ambiguity.
+- **P4**: two or more families (Junos, EX4400, SR OS policies; redistribution on most).
+- **P5**: ten families.
+- **P6**: nine families.
+
+**Corpus impact** (reference corpus, commit 541d692):
+
+| Item | Capability | Reference families that implement it | Placement |
+| --- | --- | --- | --- |
+| P1 | `GatewayRedundancy` | 8 of 8 managed-router families; 6 of the 7 L3-tier switch families | *kind* is core; GLBP is per value on 2 |
+| P2, P3 | `ApplianceVlans` | 5 of 5 SD-WAN appliance families | core |
+| P4, P5 | `Bgp` | 18 families across the three archetypes | core |
+| P6 | `Ospf` | 8 router families and 6 of 7 switch families | core; the field is non-empty only on network-statement families |
+
+All four are at the core threshold → C10.
+
+### 8. Every write verifiable
+
+- **`set_group` / `remove_group` (P1)**: read back by `list_groups` / `get_group` with *kind* and *family*. For GLBP, no cited page shows the removal form, so a GLBP group the driver creates could not be taken away. "Undo" and the released `remove_group` text say creation is refused until the removal form is shown. P1 says only "a removal takes the whole group" → C3. The address-last order on a new GLBP group avoids an in-between state. The multi-step failure outcome is the released one.
+- **`set_vlan` / `delete_vlan` (P2, P3)**: read back by `get_vlan(vrf=…)` / `get_vlan(name=…)` and `list_vlans`. The move of a VLAN between instances is stated as a removal plus a new VLAN, with the loss named. Met.
+- **`set_bgp_config` (P4)**: `advertisement_rules` is not written (refused unless `None` or equal to the read). `advertised_networks` now edits another hand's policy, sent with the shared place stated. Met, subject to C7.
+- **`set_bgp_config` (P5)**: read back through `neighbor_ranges`. The refusal "where the numbers stand in a group or a filter that states others" refuses a shared value rather than sending it and stating the shared place. Neither exception of "Shared-object scope" applies (no one-object slot; not a service list) → C9. The refusal where the family needs a peer group that is not held rests on "Undo" and is fine.
+- **`set_ospf_config` (P6)**: the added sentence states that a network statement may pull an unplaced interface in or out, and that `unplaced_interfaces` names it before and after. Met.
+
+### 9. Precise types
+
+- `RedundancyKind` is an `Enum` over a closed set (protocols). `IpFamily` is reused.
+- `vrf`, `words` and `group` are open `str` values.
+- `AdvertisementRule` holds three fields that are either all `None` or all set. A nested optional record would make that invariant static (note, N8).
+- No `Any`, no `object`, no `dict`.
+
+### 10. Proportionality
+
+No runtime code enters `testprotocols`, and no enum enumerates vendor words. `words: str` is the honest form, and C5 is respected.
+
+| Item | What a type checker now catches | Cost |
+| --- | --- | --- |
+| P1 | a group built without its kind | one enum, one required field |
+| P2/P3 | each place that must handle `None`; the instance at every call site | none at runtime |
+| P4/P5/P6 | nothing new beyond the record shapes | three small records |
+
+All proportionate: `yes`.
+
+### 11. Method grain
+
+- **Atomic**: P1's GLBP creation order avoids a window. The EOS range reset (P5) is the device's documented behaviour, stated by the driver. No finding.
+- **Orthogonal**: P4: an exact single-network accept can be written by `advertised_networks` and reported by a rule (C7). P5: the AS numbers in a peer group are one value read by both `BgpNeighbor.remote_as` and `BgpNeighborRange.accepted_as` (C9).
+- **Granularity**: no other value is in two pairs.
+- **Covered** and **Orchestration**: no finding.
+
+### 12. Unambiguous members
+
+- **(d) Keys, `get_group`**: P1 adds *kind* to the key but keeps a permanent, non-deprecated call without it. Identity asks for every part that makes the object unique. Refusing on two matches avoids a pick, but the partial selector stays, unlike the released *interface* omission on the same member, which is deprecated → C2. *family* defaulting to `V4` names one object, as *vrf* `None` does. On the two members that are new in 0.14.0, `Ospf`'s required *version* is the closer precedent (N1).
+- **(d) Keys, anycast groups**: P1 gives an anycast gateway the VLAN id of its interface as *group_id*. The proposal does not say what a write whose *group_id* differs from that VLAN id does, so one driver might ignore it and another refuse → C5.
+- **(g) Visibility, GLBP**: the load-balancing method and the weighting are held by two reviewed families (IOS XE router, Catalyst 9300; confirmed above) and reported by no read. "The driver names these settings" fits a value one family holds, not two → C4.
+- **(a) Nothing-values and (d) keys, `DhcpLease` (P2, P3)**: once a VLAN id can repeat across instances, and a LAN network can have no id, `DhcpLease.vlan_id` no longer identifies the network. The proposal also rewords the announced narrowing: `None` would cover both "the lease shows no VLAN id" and "not reported" → C6.
+- **(a), `accepted_as` (P5)**: `()` means "the configuration names no number, and the driver's docstring says what the device then does", which leaves the meaning to each driver → C8. `None` (any) has one meaning.
+- **(f) Omission (P4, P5)**: `None` meaning "no statement, keep what is held" is a missing value given a meaning. The proposal says so and relies on the companion rule → C1.
+- **(e) One meaning (P4)**: C7.
+- **(b) Cannot-tell members**: `RedundancyKind` is a key part over a closed set, so no cannot-tell member is needed. What a read does with a group of a protocol no member names is unstated (N5).
+- **(i) Kinds of state**: `unplaced_interfaces` is a finding only, which is allowed. A write silently ignores it (N10).
+- **(h) Shared lists**: C9.
+- P3 and P7: no finding.
+
+### Conditions
+
+- **C1 (P2, P4, P5)**: the proposal cites as recorded two rules that stand only in `docs/proposals/2026-12-27-every-rule-shown.md`, which is neither on `main` nor in this PR: "One meaning of `vrf`" (in P2's proposed docstring, as a section of `docs/archetypes/README.md`) and "`None` in a request" (the departure from question 12, "Omission", for P4 and P5). Either record in this document that the `feat:` PR may not land before that proposal is accepted, and that P2, P4 and P5 return for review if it changes, or state here the Omission departure and its argument as the maintainer's decision, as the `vrf` meaning already is.
+- **C2 (P1)**: `get_group` without *kind* is a selector that leaves out part of the key. Deprecate that call together with the *interface* omission, on the same removal date, or make *kind* required. The current "Omitting it is not deprecated" does not meet *Identity*.
+- **C3 (P1)**: no cited page shows the removal of a GLBP group. Until the device check shows it, `set_group` refuses to create a GLBP group per value and `remove_group` refuses a GLBP group ("Undo"; the released `remove_group` text), the two refusals lifting together. State this per kind in P1.
+- **C4 (P1)**: the GLBP load-balancing method and weighting are held by two reviewed families and reported by no read. Add them, as fields typed as the rules ask or as a GLBP-only record reached by a member of its own. "Named by the driver" meets *Visibility* only for a value a single family holds.
+- **C5 (P1)**: state what `set_group` does with an anycast group whose *group_id* is not its interface's VLAN id (which error, before any write), and what is read for an anycast gateway on an interface without a VLAN id. Otherwise the driver is left to interpret.
+- **C6 (P2, P3)**: `DhcpLease` must name the network a lease belongs to once ids repeat across instances and networks can have no id. Add a defaulted `vrf` (and the network's *name* where it has no id), or state the per-instance answer. Keep `DhcpLease.vlan_id` `None` at one meaning, "not reported" as announced, with a separate form for "the network has no VLAN id".
+- **C7 (P4)**: state that a single network accepted without a condition (an exact match) is reported in `advertised_networks` only, and that an `AdvertisementRule` with a *prefix* never states that same exact network, so that no value sits in two places.
+- **C8 (P5)**: give `()` in *accepted_as* one meaning on every family. For example, "the device accepts no neighbour from the range until a number is named". A family whose behaviour is not yet shown raises or refuses until the device check settles it, rather than having its driver docstring define the value.
+- **C9 (P5)**: the refusal of a range whose AS numbers stand in a peer group or a peer filter that also serves others refuses a shared value. Send it, and have the driver state the shared place: the neighbours of that group whose `BgpNeighbor.remote_as` reads change, and the other ranges of the group. Alternatively, argue one of the two exceptions of "Shared-object scope".
+- **C10 (P1–P6)**: every reference driver of the archetypes that compose the changed capabilities implements the change before the `feat:` PR merges. That is: *kind* and *family* on `GatewayRedundancy` (14 families), *vrf* and the id-less network on `ApplianceVlans` (5), `advertisement_rules` and `neighbor_ranges` on `Bgp` (18), and `unplaced_interfaces` on `Ospf` (the network-statement families), so that no defaulted `()` reads "none" on a driver that never looked. Each implementation keeps the plugin driver shape: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write.
+
+### Notes
+
+- **N1 (P1)**: *family* defaults to `V4` on `get_group_status` and `remove_group`, which are new in 0.14.0. `Ospf` made *version* a required argument; consider the same here, since no released call needs the default.
+- **N2 (P1)**: the Mechanism names `extend`, but the required `RedundancyGroup.kind` breaks construction. Name it as a further case of the 2026-12-11 departure (item 3), and add the *Consumer action* "a construction without *kind* raises `TypeError`".
+- **N3 (P1)**: the `GAPS.md` IPv6 entry says the family "needs a proposal and a deprecation period of its own". Rewrite its reason and trigger, not just drop "a new key".
+- **N4 (P1)**: "*role*, *priority* and *preempt* are those of the active gateway" can be read as the current active router's values. "This member's gateway-election settings, not its forwarder settings" says what is meant.
+- **N5 (P1)**: state that a group of a protocol no `RedundancyKind` member names makes `list_groups` raise, naming it, rather than leaving it out. No reviewed family is known to hold one.
+- **N6 (P2)**: Meraki MX takes the VRF by `id` alone and spells the default instance `"0"`. Under the `vrf` convention that is refused per value, pointing to `None`. Say which of id and name the driver reports as *vrf*.
+- **N7 (P2)**: omitting *vrf* means "the default instance" on `get_vlan` and `delete_vlan` but "no filter" on `get_dhcp_leases`. The texts state both; a sentence in the class docstring would make the contrast plain.
+- **N8 (P4)**: (a) a nested `PrefixRange | None` would make the all-or-none invariant of *prefix*, *min_length* and *max_length* static. (b) "Rules stand in the device's order" leaves the order across several policies of several neighbours unstated. (c) Use a neutral wording for `orlonger` in the public docstring ("the prefix and every longer one").
+- **N9 (P5)**: a session accepted from a range is reported by no read (`get_bgp_neighbors` lists configured neighbours only). Name this in `GAPS.md` with a trigger.
+- **N10 (P6)**: "a write ignores it" drops a request value silently. P4's form (equal to the read: nothing; otherwise refused) would be consistent within the proposal.
+- **N11 (P7)**: the Placement line says "promote" while the Mechanism is `driver-only`. A docstring sentence on the protocol is a contract text change on rung 1; say so.
