@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2026-12-27 |
 | Use case | `lan-and-routing-records` — maintainer-originated: a test sees the gateway groups, LAN networks, BGP rules and OSPF interfaces a device holds, before 0.14.0 |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -17,12 +17,16 @@ whatever the family calls it, a segment and a service VPN included (accepted). T
 stands in `docs/proposals/2026-12-27-every-rule-shown.md`. The maintainer's other decisions of that day are at the end.
 The rest is open to the review.
 
+**Order.** The `feat:` PR lands after `docs/proposals/2026-12-27-every-rule-shown.md` is accepted. P2 uses its rule "One
+meaning of `vrf`"; P4, P5 and P6 use its rule "`None` in a request". Neither stands in `docs/archetypes/README.md` yet.
+If the text of one changes before or at its acceptance, the items that use it come back for review.
+
 | Item | Contract | Change | Mechanism |
 | --- | --- | --- | --- |
 | P1 | `RedundancyGroup`, `GatewayRedundancy` | *kind* and *family* join the key | extend |
-| P2 | `VlanConfig`, `ApplianceVlans` | *vrf* joins the key; every instance is listed | extend |
+| P2 | `VlanConfig`, `ApplianceVlans`, `DhcpLease` | *vrf* joins the key; every instance is listed; a lease names its network | extend |
 | P3 | `VlanConfig`, `ApplianceVlans` | *vlan_id* may be `None`; such a network is found by *name* | deprecate, changed at once |
-| P4 | `BgpConfig`, new `AdvertisementRule` | the rules that decide what is advertised | defaulted field |
+| P4 | `BgpConfig`, new `AdvertisementRule`, `PrefixRange` | the rules that decide what is advertised | defaulted field |
 | P5 | `BgpConfig`, new `BgpNeighborRange`, `AsRange` | neighbours accepted from a range | defaulted field |
 | P6 | `OspfConfig` | `unplaced_interfaces`, reported only | defaulted field |
 | P7 | `Ospf.list_ospf_processes` | one docstring sentence | driver-only |
@@ -34,7 +38,6 @@ The rest is open to the review.
   lists the HSRP group only, and the hosts use the other one. Both have the key `(interface, group_id)`, so the driver
   cannot list both. *role* does not tell them apart, and no other member lists gateway groups.
 - **Proposed design**:
-
   ```python
   class RedundancyKind(StrEnum):
       VRRP = "vrrp"
@@ -42,32 +45,48 @@ The rest is open to the review.
       GLBP = "glbp"  # one member answers for the address, several forward
       WARM_SPARE = "warm_spare"  # the device calls the pair so, whatever runs between the two
       ANYCAST_GATEWAY = "anycast_gateway"  # every node answers for the address; no election
-
+  class GlbpBalancing(StrEnum):
+      ROUND_ROBIN = "round_robin"
+      HOST_DEPENDENT = "host_dependent"  # a host always gets the same forwarder
+      WEIGHTED = "weighted"  # in proportion to the weighting of the members
+      OFF = "off"  # held switched off: the active gateway does not divide the hosts
+  @dataclass(frozen=True, kw_only=True)
+  class GlbpSettings:  # as configured on this member; None: not configured, the device's default
+      balancing: GlbpBalancing | None
+      weighting: int | None
+      weighting_lower: int | None  # below it this member stops forwarding
+      weighting_upper: int | None  # above it this member forwards again
   # RedundancyGroup, added, keyword-only:
       kind: RedundancyKind  # required, as the other new fields of 0.14.0
       family: IpFamily = IpFamily.V4
-
+      glbp: GlbpSettings | None = None  # held exactly where kind is GLBP
   # GatewayRedundancy:
       def get_group(self, group_id: int, interface: str | None = ..., *,
                     kind: RedundancyKind = ..., family: IpFamily = IpFamily.V4) -> RedundancyGroup: ...
       def get_group_status(self, group_id: int, interface: str | None, *, kind: RedundancyKind,
-                           family: IpFamily = IpFamily.V4) -> RedundancyGroupStatus: ...
+                           family: IpFamily) -> RedundancyGroupStatus: ...
       def remove_group(self, group_id: int, interface: str | None, *, kind: RedundancyKind,
-                       family: IpFamily = IpFamily.V4) -> None: ...
+                       family: IpFamily) -> None: ...
   ```
 
   *Docstrings*. The key is `(interface, group_id, kind, family)`. **Added** to `RedundancyGroup`:
-
-  > An address of the other family in *virtual_ip* or *secondary_virtual_ips* is malformed (``ValueError``). An anycast
-  > gateway has no number of its own: *group_id* is the VLAN id of its interface, on every family.
+  > An address of the other family in *virtual_ip* or *secondary_virtual_ips* is malformed (``ValueError``). So are a
+  > GLBP group without *glbp*, a group of another kind with it, and a threshold without *weighting*. An anycast gateway
+  > has no number of its own: *group_id* is the VLAN id of its interface, on every family. A write with another number
+  > is a caller error (``ValueError``), raised before any request. On an interface without a VLAN id a write is refused
+  > per value, and a read that finds one raises the no-acknowledgement error naming the interface, since a number would
+  > be made up.
 
   The first sentence **replaces** the one that calls every IPv6 address malformed. **Added** to `get_group`:
+  > Deprecated: omitting *kind*. It becomes required together with *interface*, at the same removal. Until then an
+  > omitted *kind* selects the one group that has the other parts of the key, and the driver warns as for *interface*.
+  > Where groups of two kinds have them, the call is refused per value (``NotSupportedError``), naming both.
 
-  > Omitted, *kind* selects the one group that has the other parts of the key. Where groups of two kinds have them, the
-  > call is refused per value (``NotSupportedError``), naming both. Omitting it is not deprecated.
+  **Added** to `list_groups`: "A group of a protocol that no ``RedundancyKind`` names raises, naming the group."
+  **Added** to `remove_group` and `set_group`: "Where no cited page shows how a group of one kind is removed,
+  ``remove_group`` refuses that kind and ``set_group`` refuses to create one, per value. Both lift together."
 
   In the class docstring the paragraph on IPv6 is **replaced**:
-
   > A driver that does not cover the IPv6 groups refuses ``IpFamily.V6`` per value, leaves those groups out of
   > ``list_groups``, keeps them as held on every write, and says so.
 
@@ -75,21 +94,25 @@ The rest is open to the review.
   driver of `GatewayRedundancy` that does not cover the IPv6 groups leaves them out and says so".
 
   The `GAPS.md` paragraph of `list_groups` goes. **Added** to `RedundancyKind`, for a group with several forwarders:
-
   > ``GLBP``: one member, the active gateway, answers for the virtual address. It assigns a virtual MAC address to each
   > member that forwards and gives hosts different ones, so several members carry traffic at once. *role*, *priority*
-  > and *preempt* are those of the active gateway, not of a forwarder. ``RedundancyState.ACTIVE`` and *active_address*
-  > name the active gateway too: ``STANDBY`` or ``INIT`` never says that this member forwards nothing.
+  > and *preempt* are this member's settings for the election of the active gateway, not its settings as a forwarder.
+  > ``RedundancyState.ACTIVE`` and *active_address* are about the active gateway too: ``STANDBY`` or ``INIT`` never says
+  > that this member forwards nothing.
 
-  - *GLBP, not reported*: the forwarders with their MAC addresses and states, their own preemption, the weighting and
-    the way hosts are divided. A test of who carries the traffic measures it. The driver names these settings.
-  - *GLBP, a write*: it keeps the settings above. On a new group the address goes last: the group runs as soon as it has
-    one. A removal takes the whole group. *A read*: a group that learns its address from another member holds none.
+  - *GLBP, not reported*, and named by the driver: the forwarders with their MAC addresses and states, their own
+    preemption, tracked objects, timers and authentication. A test of who carries the traffic measures it.
+  - *GLBP, a write*: it sends *glbp* too, and keeps the settings above. A `None` over a configured value removes it
+    where a page shows that form, and is refused per value elsewhere, as for *preempt*. On a new group the address goes
+    last: the group runs as soon as it has one. A removal takes the whole group: the addresses first, so that the group
+    stops, then every other line it holds. *A read*: a group that learns its address from another member holds none.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
-  - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: `list_groups` may return more.
+  - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: a construction without *kind*
+    raises `TypeError`; pass *interface* and *kind* to `get_group`; `list_groups` may return more.
   - *The other form*: *kind* beside the key; two groups would share a key, and the read would raise.
 - **Mechanism**: `extend`
-  A lower rung cannot change a key. `get_group_status` and `remove_group` are new in 0.14.0.
+  A lower rung cannot change a key. `get_group_status` and `remove_group` are new in 0.14.0. The required *kind* breaks
+  construction: a further case of the departure of 2026-12-11, item 3, in `docs/architecture/precise-types-design.md`.
 - **Placement**: promote — `testprotocols.models.switch_routing`, `testprotocols.gateway_redundancy`.
 - **Affected**: every driver of `L3Switch` and `ManagedRouter` fills *kind*; four list a second kind, two also GLBP.
 - **Neutrality evidence**: 15 reviewed families; UniFi Pro Max refuses the capability.
@@ -105,13 +128,19 @@ The rest is open to the review.
   - *GLBP*: Cisco IOS XE (router; Network Services Configuration Guide, IOS XE 17.x, "Configuring GLBP") and Catalyst
     9300, since 16.12.1 (IP Addressing Services Configuration Guide, IOS XE 17.16.x, "Configuring GLBP"). Both: the
     active gateway "is also responsible for answering" ARP; `glbp <n> priority` (default 100); `glbp <n> preempt` (off
-    by default; that of a forwarder is on, after 30 seconds); a gateway is active, standby or in a listen state.
+    by default; that of a forwarder is on, after 30 seconds); a gateway is active, standby or in a listen state. Both
+    guides also give `glbp <n> load-balancing [host-dependent | round-robin | weighted]`, a state of its own under `no
+    glbp load-balancing`, and `glbp <n> weighting <maximum> [lower <n>] [upper <n>]`.
   - *GLBP, the router guide only*: `glbp <n> ip [<address> [secondary]]`; `secondary` adds an address (the glossary says
     "only one virtual IP address"; the procedure is followed). `show glbp` prints "State is Active" for the gateway, and
     again under each forwarder: the driver reads the first. Speak and Listen are `INIT`.
-  - unverified, in neither guide: the removal of a group, its lines in the configuration, `show glbp` on a member that is
-    not active. Device check: `glbp 1 ip` with a `secondary` address on three members (one a Catalyst 9300), read `show
-    running-config` and `show glbp` on each, send `no glbp 1`, and read again.
+  - *GLBP, the removal*: `no glbp <n> ip [<address> [secondary]]` and `no glbp <n> ipv6 [<address> | autoconfig]` (Cisco
+    IOS First Hop Redundancy Protocols Command Reference, A through I, "glbp ip", "glbp ipv6"; known from an extract,
+    the page is still to be read). So neither refusal is needed; if the page does not hold the form, both apply.
+  - unverified: that the last `no glbp <n> ip` takes the group's other lines along (until then the driver sends the `no`
+    form of each); the default method and weighting; the `no` forms of both; how the lines print; `show glbp` on a
+    member that is not active. Device check: on three members (one a Catalyst 9300) set a group with a `secondary`
+    address, a method and a weighting, read `show running-config` and `show glbp`, remove it, and read again.
   - unverified: the lines of an EOS VRRP group. Device check: configure one and read `show running-config`.
 
 ### P2 — `VlanConfig.vrf`: a VLAN of another routing instance
@@ -121,12 +150,10 @@ The rest is open to the review.
   VLAN 40 out. On another it lists VLAN 40 as if it were in the main table, and a test that expects traffic between VLAN
   40 and VLAN 10 fails without a reason. No other read says which instance a VLAN is in.
 - **Proposed design**, with the *name* and `None` of P3:
-
   ```python
   # VlanConfig:
       vlan_id: int | None  # P3; still first, still without a default
       vrf: str | None = None  # added, keyword-only
-
   # ApplianceVlans:
       def get_vlan(self, vlan_id: int | None = None, *, name: str | None = None,
                    vrf: str | None = None) -> VlanConfig: ...
@@ -134,25 +161,34 @@ The rest is open to the review.
                       vrf: str | None = None) -> None: ...
       def get_dhcp_leases(self, vlan_id: int | None = None, *,
                           vrf: str | None = ...) -> list[DhcpLease]: ...
+  # DhcpLease, added, keyword-only:
+      vrf: str | None = None
+      network_name: str | None = None
   ```
 
   *Docstring of `VlanConfig`*, **added**: "*vrf* is the routing instance the VLAN is in, ``None`` the default one. It is
   part of the key." *Class docstring of `ApplianceVlans`*, **replacing** "the id is unique on the device":
-
   > A VLAN is identified by ``(vrf, vlan_id)``. *vrf* ``None``, also when omitted, is the default instance. An id that
   > is not held in the instance raises ``KeyError``; where only another instance holds it, the error names that
-  > instance. For an instance that is not held, see `docs/archetypes/README.md`, "One meaning of `vrf`".
+  > instance. For an instance that is not held, see `docs/archetypes/README.md`, "One meaning of `vrf`". Only
+  > ``get_dhcp_leases`` differs: there an omitted *vrf* is no filter.
 
   *`set_vlan`*, **added**:
-
   > A write of a key the device does not hold creates the VLAN and never changes the one another instance holds under
   > that id. Where the device takes an id once, it rejects the creation, and that is the outcome. A family whose only
   > write form would overwrite the other VLAN refuses it per value, naming its instance; ``delete_vlan`` with that *vrf*
   > is the way out. The write creates no instance.
 
-  *`get_dhcp_leases`*, **added**: "*vrf* is a filter here, as *vlan_id* is: omitted, it leaves no lease out, and
-  ``None`` is the default instance. A lease does not name its instance." *`list_vlans`*: "The VLANs of every routing
-  instance are listed."
+  *`get_dhcp_leases`*, **added**: "*vrf* is a filter here, as *vlan_id* is: omitted, it filters nothing, and ``None`` is
+  the default instance." *`list_vlans`*: "The VLANs of every routing instance are listed."
+
+  *Docstring of `DhcpLease`*, **added**:
+  > *vrf* is the routing instance of the lease's network, ``None`` the default one. A driver takes it from the lease, or
+  > from the network the lease names. Where neither tells which of several instances it is, the read leaves the lease
+  > out and the driver's docstring says so. *network_name* is ``VlanConfig.name`` of a network without a VLAN id, and
+  > ``None`` where the lease names no such network. *vlan_id* keeps its meaning: "not reported" says that the lease
+  > shows no VLAN id.
+
   - *A lever this costs*: a device's move of a VLAN is here a removal and a new VLAN, without the unreported settings.
   - *Migration*: changed at once. A call or a record without *vrf* now means the default instance, as everywhere else.
     The old read did not show the instance, so its result was silently wrong. *Consumer action*: on the three families
@@ -171,7 +207,7 @@ The rest is open to the review.
   | Family | Instance of a LAN network | A network without a VLAN id (P3) |
   | --- | --- | --- |
   | VeloCloud (Arista SD-WAN) | `segmentId` (Orchestrator Portal API Guide, `device_settings_lan_network`); "32 VLANs across 16 Segments on an Edge" (Administration Guide, "Configure VLAN for Edges"). Others left out today | none: `vlanId` |
-  | Meraki MX | `vrf` with id and name (Dashboard API v1, "Add a VLAN", "Update a VLAN"). Listed today without it; the id is unique in the network | the single LAN; see P3 |
+  | Meraki MX | `vrf` (Dashboard API v1, "Add a VLAN", "Update a VLAN"): a request takes the id, the reply gives id and name. The driver reports the name and looks the id up; `"0"` is the default instance, refused in favour of `None`. Listed today without it; the VLAN id is unique in the network | the single LAN; see P3 |
   | Catalyst SD-WAN | the service VPN of the subinterface (configuration groups, "Service VPN"). Others left out today | none: the id is in the name |
   | Prisma SD-WAN | `vrf_context_id` (Prisma SD-WAN API, schema `LANNetworkScreenV3N3`). Not reported today | yes: a name, and no id |
   | FortiGate | `set vrf {integer}` (FortiOS CLI Reference, `config system interface`); the name is the number as text. Not reported today | none: `type vlan` has a `vlanid` |
@@ -185,12 +221,10 @@ The rest is open to the review.
   returns `[]`, and the test concludes that the site has no LAN. The record requires an `int`, so the driver can only
   hide the network or make a number up. No other member reads it.
 - **Proposed design**: the signatures of P2. *Docstring of `VlanConfig`*, **added**:
-
   > *vlan_id* ``None`` is a LAN network the device holds without a VLAN id: untagged, or not attached to a port. It is
   > identified by ``(vrf, name)``; with an id, *name* is a label. ``None`` never means that the id was not read.
 
   *`get_vlan`* and *`delete_vlan`*, **added**:
-
   > Pass *vlan_id*, or *name* for a network without an id; both or neither is a caller error (``ValueError``). *name* is
   > compared with the networks without an id only. Where two have it, ``get_vlan`` fails with the no-acknowledgement
   > error, naming both, and ``delete_vlan`` removes both, as for an id held twice.
@@ -199,12 +233,12 @@ The rest is open to the review.
   refuses it per value, naming the field." *`list_vlans`*, **added**: "An address on a port itself, on a family that
   holds it as an interface and not as a LAN network, is not listed; ``GAPS.md`` names the case."
   - *Migration*: a type checker shows each place that has to handle `None`. *Consumer action*: a list may hold networks
-    without an id. `DhcpLease.vlan_id` keeps its announced change: `None` will mean that the lease shows no VLAN id.
+    without an id. `DhcpLease.vlan_id` keeps its announced change; `network_name` (P2) tells a network without an id.
   - *The other form*: `0`, a made-up figure that `DhcpLease.vlan_id` uses for "not reported".
 - **Mechanism**: `deprecate`
-  Changed at once, as an instance of "The no-period exception"
-  (`docs/architecture/precise-types-design.md`). A reviewed family holds networks without an id, so its driver could
-  only invent one. A second field would leave the released one required and impossible to fill.
+  Changed at once, as an instance of "The no-period exception" (`docs/architecture/precise-types-design.md`). A reviewed
+  family holds networks without an id, so its driver could only invent one. A second field would leave the released one
+  required and impossible to fill.
 - **Placement**, **Affected**: as P2.
 - **Neutrality evidence**: the table of P2.
   - *Prisma SD-WAN*: the id stands on an element's interface (Prisma SD-WAN API, schemas `LanNetworkVlanMapping`,
@@ -223,39 +257,40 @@ The rest is open to the review.
   the test reports a leak. A prefix in `advertised_networks` would say that this one network is sent, which is false.
   `get_learned_routes` shows what a device learns.
 - **Proposed design**:
-
   ```python
   @dataclass(frozen=True, kw_only=True)
+  class PrefixRange:
+      prefix: str
+      min_length: int
+      max_length: int
+  @dataclass(frozen=True, kw_only=True)
   class AdvertisementRule:
-      prefix: str | None  # None: the rule is not one prefix with a range of lengths
-      min_length: int | None
-      max_length: int | None
-      words: str  # the rule in the device's own words
-
+      match: PrefixRange | None  # None: the rule is not one prefix with a range of lengths
+      words: str  # the rule in the device's own words, with the name of its policy
   # BgpConfig, added:
       advertisement_rules: tuple[AdvertisementRule, ...] | None = None
   ```
 
   *Docstring of `AdvertisementRule`*:
-
   > A rule that decides which networks the process advertises, beside the single networks of ``advertised_networks``.
-  > With a *prefix*, the rule accepts every route inside it whose prefix length is from *min_length* to *max_length*,
-  > without a further condition. ``orlonger`` on ``203.0.113.0/24`` reads 24 to 32. Every other rule has ``None`` in the
-  > three fields, and *words* alone states it: a rejection, a rule with a further condition, a match that is no range of
+  > With a *match*, the rule accepts every route inside *prefix* whose prefix length is from *min_length* to
+  > *max_length*, without a further condition. A rule for ``203.0.113.0/24`` and every longer prefix reads 24 to 32. One
+  > network accepted without a condition is never a rule: it stands in ``advertised_networks`` only. Every other rule
+  > has ``None``, and *words* alone states it: a rejection, a rule with a further condition, a match that is no range of
   > lengths, a redistribution of another protocol's routes, an aggregate, a policy the driver cannot follow.
 
   *Docstring of `BgpConfig`*, **added**:
-
   > *advertisement_rules* covers every policy the neighbours of the process export and every such statement of the
-  > process, whoever wrote it. So does ``advertised_networks``, for a single network accepted without a condition. Rules
-  > stand in the device's order. Where one has no *prefix*, the others alone do not tell what is sent. A filter on one
-  > neighbour is not in the list, nor which neighbours a rule serves. A read always gives a tuple. On a write, ``None``
-  > makes no statement, and the value the read gives changes nothing. Any other value is refused per value
+  > process, whoever wrote it. So does ``advertised_networks``, for a single network accepted without a condition. The
+  > statements of the process come first, then the policies in the order the configuration first names them, each once,
+  > with its rules in its own order. Where one has no *match*, the others alone do not tell what is sent. A filter on
+  > one neighbour is not in the list, nor which neighbours a rule serves. A read always gives a tuple. On a write,
+  > ``None`` makes no statement, and the value the read gives changes nothing. Any other value is refused per value
   > (``NotSupportedError``): a rule taken away could not be put back through this contract.
 
   *`get_bgp_config`*: the `GAPS.md` paragraph goes. "A rule of this kind does not make the read raise."
-  - *What the test does*: it expects a received route to be in `advertised_networks` or inside a rule with a prefix.
-    Where a rule without a prefix is held, it reports "not decided", with the words.
+  - *What the test does*: it expects a received route to be in `advertised_networks` or inside a rule with a *match*.
+    Where a rule without one is held, it reports "not decided", with the words.
   - *What still raises*: only text the driver cannot take apart into statements. *Write*: a network left out of
     `advertised_networks` is taken out of the policy that holds it, also one another hand wrote. The driver states what
     else uses that policy ("Shared-object scope"). A new one goes where it goes today.
@@ -263,7 +298,7 @@ The rest is open to the review.
     `advertised_networks` may list more, and a write of a shorter list removes those too.
   - *The other form*: strings only. Each test would then parse the words of each vendor.
 - **Mechanism**: `defaulted field`
-  With a new record.
+  With two new records.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
 - **Affected**: every driver of `Bgp`. Three read more than their own policy. The four that raise for a redistribution
   give a rule. The others give a rule for a redistribution or an aggregate they hold, and `()` without one.
@@ -285,49 +320,48 @@ The rest is open to the review.
   reads the configuration to check that a new spoke with AS 65004 will be accepted. `neighbors` is empty, and nothing
   tells that a range is held. `BgpNeighbor.peer_ip` is one address; `get_bgp_neighbors` lists configured neighbours.
 - **Proposed design**:
-
   ```python
   @dataclass(frozen=True, kw_only=True)
   class AsRange:
       first: int
       last: int  # equal to first for one number
-
   @dataclass(frozen=True, kw_only=True)
   class BgpNeighborRange:
       prefix: str
       accepted_as: tuple[AsRange, ...] | None
       group: str | None = None
       enabled: bool = True
-
   # BgpConfig, added:
       neighbor_ranges: tuple[BgpNeighborRange, ...] | None = None
   ```
 
   *Docstring of `BgpNeighborRange`*:
-
   > An address range the device accepts neighbours from, identified by ``(group, prefix)``. *group* is the device's name
   > of its peer group, ``None`` where it has none. The same key twice in a request is a caller error (``ValueError``).
   >
   > *accepted_as* holds the AS numbers a neighbour may have, as a set: the numbers that remain where the device also
   > rejects some, and the device's own number where the range is an internal one. ``None``: the device accepts any
-  > number. ``()``: the configuration names no number, and the driver's docstring says what the device then does.
+  > number. ``()``: it accepts no neighbour from the range until a number is named. Where no page or device check shows
+  > what a family does without a number, a read of such a range raises the no-acknowledgement error naming it, and a
+  > write of ``()`` is refused per value.
   >
   > *enabled* is the range's own switch, as ``BgpNeighbor.enabled`` is the neighbour's.
 
   *Docstring of `BgpConfig`*, **added**:
-
   > *neighbor_ranges* are the ranges the process accepts neighbours from, as a set; a read always gives a tuple. On a
-  > write, ``None`` makes no statement and keeps what is held; a tuple states the whole set. A driver sends no command
-  > whose only purpose is a peer group or a filter of AS numbers. Where the range's own command creates or removes its
-  > group, it is sent, and the driver's docstring says so. A range is refused per value where the family needs a held
-  > group and that group is not held, and where the numbers stand in a group or a filter that states others.
+  > write, ``None`` makes no statement and keeps what is held; a tuple states the whole set. A driver creates no peer
+  > group and no filter of AS numbers for a range, except where the range's own command creates or removes its group,
+  > which the driver's docstring says. A range is refused per value where it needs a group or a filter that is not held.
+  >
+  > Where the AS numbers stand in a group or a filter that also serves others, they are written there, and the driver's
+  > docstring names what changes with them: ``BgpNeighbor.remote_as`` of the group's neighbours, and the other ranges
+  > ("Shared-object scope"). A request that states two different values for one such place is refused per value.
 
   *`get_bgp_neighbors`*, **added**: "A neighbour accepted from a range is not a configured one and is not listed."
   - *The same key twice* follows "Matched by key" as it stands. A separate decision on that rule applies here as well.
   - *Not reported*, and named by each driver: a limit on the number of neighbours, and the group's own switch.
   - *Migration, for P4 and P5*: a 0.13.0 record cannot name what it could not see, and its write must not remove it.
-    That departs from question 12, "Omission", and the design note records it. The rule for such a field is "`None` in a
-    request", in `docs/proposals/2026-12-27-every-rule-shown.md`.
+    That departs from question 12, "Omission"; the design note records it, and "Order" above names the rule.
   - *The other form*: one `remote_as: int | None`. `None` would mean both "several" and "any".
 - **Mechanism**: `defaulted field`
   With two new records.
@@ -349,7 +383,8 @@ The rest is open to the review.
   | Comware (BGP commands, "peer as-number (for a BGP peer)", "peer ignore") | `peer <address> <mask-length>`, no group; own switch `ignore` | in the same command |
   | RouterOS ("Moving from ROSv6 to ROSv7") | a network as `remote.address`, `listen=yes`, no group; own switch `disabled` | `remote.as`; omitted: any |
 
-  - *A device reaction*, stated by the driver: a changed EOS range resets the sessions it has accepted.
+  - *A device reaction*, stated by the driver: a changed EOS range resets the sessions it has accepted. *Shared place*:
+    every form above whose numbers stand "in the group", or in a `peer-filter`.
   - *No range, `()`*: Meraki MX, Prisma SD-WAN, VeloCloud, and Catalyst SD-WAN (a neighbour is an address with a
     `remoteAs`; the BGP feature of its Terraform provider, service and transport VPN). FortiSwitchOS and SR OS can also
     accept neighbours on an interface, without a range. The record does not cover that.
@@ -362,18 +397,18 @@ The rest is open to the review.
   address by DHCP. If that falls in `192.0.2.0/24`, the port runs OSPF. A test that checks "OSPF runs on `Vlan10` only"
   passes, and the read did not mention the port. An entry in `interfaces` needs an area, which is not known;
   `get_ospf_neighbors` shows an interface only when it has a neighbour.
-- **Proposed design**: `OspfConfig` gains, keyword-only, `unplaced_interfaces: tuple[str, ...] = ()`. *Docstring*,
-  **added**:
-
+- **Proposed design**: `OspfConfig` gains, keyword-only, `unplaced_interfaces: tuple[str, ...] | None = None`.
+  *Docstring*, **added**:
   > *unplaced_interfaces* names the interfaces of the routing instance for which the configuration does not tell whether
   > the process runs on them: the process places interfaces by network, and the interface has an address the
   > configuration does not state (from DHCP, for example). An interface with an area of its own is in *interfaces*, and
   > so is one that a statement for every address covers. ``()``: there is none, also where the process holds no network
-  > statement. It is a finding, not a setting: a write ignores it.
+  > statement. It is a finding, not a setting. A read always gives a tuple. On a write, ``None`` makes no statement, and
+  > the value the read gives changes nothing. Any other value is refused per value (``NotSupportedError``). An address
+  > may change between the read and the write; a caller that restores a record later passes ``None``.
 
   *`get_ospf_config`*: the `GAPS.md` paragraph goes; "the read does not raise for such an interface".
   *`set_ospf_config`*, **added**:
-
   > A write that adds or removes a network statement is sent, also while an interface is unplaced: that interface may
   > join or leave OSPF with it. ``OspfConfig.unplaced_interfaces`` names it before and after the write.
 
@@ -402,12 +437,11 @@ The rest is open to the review.
 - **Need**: a cloud-managed network holds two switch models and one OSPF object, with a setting per routing instance. A
   test of the model without routing instances must know whether its list is complete.
 - **Proposed design**: **added**, with no other change:
-
   > Where one management interface serves several devices, the list holds the processes of the device the driver
   > manages. A process that only another device can run is that device's and is not listed.
 - **Mechanism**: `driver-only`
   The sentence states what the member already means.
-- **Placement**: promote — `testprotocols.ospf`.
+- **Placement**: `testprotocols.ospf`, no promotion: rung 1, one sentence added to the text of the contract.
 - **Affected**: one driver's docstring, which refuses every *vrf* already.
 - **Neutrality evidence**: Meraki MS355. The `vrf` of a layer 3 interface "Requires IOS XE 17.18 or higher" (Dashboard
   API v1, the switch routing interfaces), and the MS switches that run IOS XE are the "MS390/C9300-M" (MS documentation,
@@ -418,16 +452,22 @@ The rest is open to the review.
 
 - *Closed* (2026-12-26): the LAN network without a VLAN id, the wider filter of `Bgp.get_bgp_config`, the interface of
   `Ospf.get_ospf_config`, the OSPF settings of another instance.
-- *Closed* too: the group of a second redundancy protocol. The entry on IPv6 groups stays; it no longer needs a new key.
+- *Closed* too: the group of a second redundancy protocol. The bullet on IPv6 groups stays, with a new reason: the key
+  now names the family, and what is missing is the driver's part on the 4 families. Its trigger: a test that needs one.
 - *Added*: the single LAN of one appliance family, with its device check; a LAN address on a port itself (2 families),
-  which no member of `SdwanAppliance` shows; `VpnSubnet` names no routing instance. The entry `RoutingPolicy` of
-  2026-06-14 gets a note: the rules are now read (P4), not written.
+  which no member of `SdwanAppliance` shows; `VpnSubnet` names no routing instance; the session of a neighbour accepted
+  from a range, which no read reports (trigger: a test that needs the state of such a session). The entry
+  `RoutingPolicy` of 2026-06-14 gets a note: the rules are now read (P4), not written.
 - *Not here*: `2026-12-27-every-rule-shown.md` closes the bullet on another segment, once P2 is in too.
 
 ## Verification
 
 - `set(get())` sends nothing with each new field filled; `testoperations.homing` works with a 0.13.0 driver.
 - `delete_vlan(40)` leaves VLAN 40 of another instance alone, and names it. On a device: every point marked unverified.
+- *Reference drivers*: every one that composes a changed capability implements its items before the `feat:` PR merges,
+  so that no `()` stands for "never looked": P1 on 14 families, P2 and P3 on 5, P4 and P5 on 18, P6 on all with `Ospf`.
+  Each checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and
+  reads no state back after a write.
 
 ## Decisions of the maintainer
 
@@ -438,3 +478,23 @@ Accepted on 2026-12-27, beside the meaning of `vrf` in the Summary:
 3. **The rules that decide what is advertised** (P4): every rule is read, redistribution included; none is written.
 4. **The address family** (P1): IPv4 or IPv6 is part of the key of a gateway group now.
 5. **GLBP** (P1): it is a value of `RedundancyKind` in 0.14.0. Two guides settle most facts; P1 names the rest.
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 (P2, P4, P5) | The first way: the order is recorded, and what a changed text means. P6 now uses the same rule. | Summary, "Order" |
+| C2 (P1) | The call without *kind* is deprecated with the *interface* omission, for the same removal. Released calls omit both, so *kind* cannot be required now. | P1, `get_group` |
+| C3 (P1) | A command reference gives the removal, so the refusals fall away. The rule is stated per kind, for a page that does not hold it. | P1, `remove_group`; evidence |
+| C4 (P1) | `GlbpSettings` holds the method and the weighting, read and written. | P1 |
+| C5 (P1) | Another number is a `ValueError`; without a VLAN id the read raises and the write is refused per value. | P1, `RedundancyGroup` |
+| C6 (P2, P3) | `DhcpLease.vrf` and `DhcpLease.network_name`. *vlan_id* keeps one meaning. | P2 |
+| C7 (P4) | One network without a condition stands in `advertised_networks` only. | P4 |
+| C8 (P5) | `()` has the meaning the review proposes; an open case raises or is refused. | P5 |
+| C9 (P5) | The numbers are sent, and the driver states the shared place. | P5 |
+| C10 (P1–P6) | Stated, with the driver shape. | Verification |
+
+Notes, all folded in. N1, N2, N4, N5 (P1): *family* is required on the two new members, the break is named with its
+consumer action, the settings are this member's own, and a protocol without a kind raises. N3, N9: the `GAPS.md` texts.
+N6, N7 (P2): the driver reports the instance's name; the class docstring states the contrast. N8 (P4): `PrefixRange`,
+the order across policies, neutral wording. N10 (P6): P4's form, so the field may be `None`. N11 (P7): rung 1 is named.
