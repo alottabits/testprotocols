@@ -25,9 +25,26 @@ class PortSecurity(Protocol):
 
         A ``policy.policy_type`` the family cannot set is refused per value
         (``docs/archetypes/README.md``, "Per-value refusal").
+
+        Writing a type takes away every form of access control the type does not name, so the port
+        reads back as written: ``DOT1X`` switches MAC authentication off, and ``OPEN`` removes
+        802.1X, MAC authentication, the allow list and address learning. *max_macs* is a field of
+        its own and is written as given.
+
+        Writing ``DOT1X_OR_MAC_AUTH`` keeps the order the port holds between the two methods. For a
+        port that holds none, the driver's docstring states the order it writes, with its source.
+
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found policy where the family commits atomically, otherwise the steps applied
+        before the rejection.
         """
         ...
 
     def get_access_policy(self, port: str) -> AccessPolicy:
-        """Return the access policy for *port*."""
+        """Return the access policy for *port*.
+
+        A combination no member of ``AccessPolicyType`` names (both methods required, say) raises
+        the no-acknowledgement error naming the port and the settings; it never reads as the nearest
+        member.
+        """
         ...

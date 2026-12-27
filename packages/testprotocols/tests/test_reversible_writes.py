@@ -208,8 +208,8 @@ def test_p10_aaa_server_config_secret() -> None:
     from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
 
     assert RadiusServerConfig is AaaServerConfig
-    assert _fields(AaaServerConfig)[-2] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
-    last = dataclasses.fields(AaaServerConfig)[-2]
+    assert _fields(AaaServerConfig)[-3] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
+    last = dataclasses.fields(AaaServerConfig)[-3]
     assert last.kw_only is True and last.repr is False
     released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
@@ -316,7 +316,7 @@ def test_p2_record() -> None:
     doc = _doc(StaticRoute)
     for phrase in (
         "one destination and one next hop",
-        "both ``None`` is malformed (``ValueError``)",
+        "or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every family",
         "a label, not a key",
         "in the family's own scale",
         "never scaled to a neutral range",
@@ -420,8 +420,8 @@ def test_static_route_base_fields_member_docstrings() -> None:
 
     add = _doc(StaticRoutes.add_static_route)
     assert (
-        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``) in"
-        " place" in add
+        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``,"
+        " ``discard_notice``) in place" in add
     )
     assert "(a name, a distance, a tag, the administrative state)" in add
     assert "(a name, a distance), a write" not in add
@@ -791,7 +791,7 @@ def test_p6_docstrings() -> None:
         "removes the interface's server and relay configuration, its reported reserved "
         "ranges included",
         "The driver adds no range of its own",
-        "then each global excluded range inside the pool's subnet",
+        "``DISABLED`` takes several steps; a step rejected raises naming it",
     ):
         assert phrase in write, phrase
     assert "The removal takes the object whole, settings no read reports included." in write
@@ -873,15 +873,20 @@ def test_p7_signatures() -> None:
         params = [p for p in s.parameters if p != "self"]
         return params, [str(s.parameters[p].annotation) for p in params], str(s.return_annotation)
 
-    assert sig(Bgp, "get_bgp_config") == ([], [], "BgpConfig | None")
-    assert sig(Bgp, "set_bgp_config") == (["config"], ["BgpConfig | None"], "None")
-    assert sig(Bgp, "get_bgp_router_id") == ([], [], "str | None")
-    assert sig(Bgp, "get_configured_bgp_router_id") == ([], [], "str | None")
-    assert sig(Bgp, "set_configured_bgp_router_id") == (["router_id"], ["str | None"], "None")
-    assert sig(Bgp, "get_device_router_id") == ([], [], "str | None")
-    assert sig(Ospf, "get_ospf_config") == ([], [], "OspfConfig | None")
-    assert sig(Ospf, "set_ospf_config") == (["config"], ["OspfConfig | None"], "None")
-    assert sig(Ospf, "get_ospf_router_id") == ([], [], "str | None")
+    # The keyword-only selection is pinned in ``test_routing_processes.py``.
+    assert sig(Bgp, "get_bgp_config")[2] == "BgpConfig | None"
+    assert sig(Bgp, "get_bgp_router_id")[2] == "str | None"
+    assert sig(Bgp, "get_configured_bgp_router_id")[2] == "str | None"
+    assert sig(Bgp, "get_device_router_id")[2] == "str | None"
+    assert sig(Ospf, "get_ospf_config")[2] == "OspfConfig | None"
+    assert sig(Ospf, "get_ospf_router_id")[2] == "str | None"
+    for owner, name, param, annotation in (
+        (Bgp, "set_bgp_config", "config", "BgpConfig | None"),
+        (Bgp, "set_configured_bgp_router_id", "router_id", "str | None"),
+        (Ospf, "set_ospf_config", "config", "OspfConfig | None"),
+    ):
+        params, annotations, returned = sig(owner, name)
+        assert (params[0], annotations[0], returned) == (param, annotation, "None")
     new = {
         "get_bgp_router_id",
         "get_configured_bgp_router_id",
@@ -906,15 +911,15 @@ def test_p7_docstrings() -> None:
 
     for write in (Bgp.set_bgp_config, Ospf.set_ospf_config):
         doc = _doc(write)
-        assert "on a device that holds none it sends nothing" in doc, write
+        assert "held it sends nothing, also when the device holds processes of other" in doc, write
         assert "the process is held and switched off" in doc, write
     for write, name, read in (
-        (Bgp.set_bgp_config, "set_bgp_config", Bgp.get_bgp_config),
-        (Ospf.set_ospf_config, "set_ospf_config", Ospf.get_ospf_config),
+        (Bgp.set_bgp_config, "set_bgp_config(None)", Bgp.get_bgp_config),
+        (Ospf.set_ospf_config, "set_ospf_config(None, version=...)", Ospf.get_ospf_config),
     ):
         doc = _doc(write)
         assert (
-            "whose never-configured state is on no cited page, ``" + name + "(None)`` is refused"
+            "whose never-configured state is on no cited page, ``" + name + "`` is refused"
             " per value (``NotSupportedError``)" in doc
         ), name
         assert "the family's driver states the gap, naming the page or device check" in doc
@@ -925,7 +930,6 @@ def test_p7_docstrings() -> None:
         assert "a write whose value differs from the held one is refused" not in doc, name
         assert "A write equal to the held state sends nothing" in doc, name
         assert "the read never returns ``None``" in _doc(read), name
-    assert "on every family" not in _doc(Bgp.get_bgp_config)
     bgp_write = _doc(Bgp.set_bgp_config)
     assert (
         "On a family whose only off state carries AS 0, ``enabled=False`` is accepted with AS 0"
@@ -969,16 +973,14 @@ def test_p7_docstrings() -> None:
     assert "the configured router ID only" in record
     assert "``get_device_router_id``" in record
     assert "a device that chooses a router ID reports it" not in record
-    assert "configured or chosen by the device; ``None`` where no OSPF process runs" in _doc(
+    assert "configured or chosen by the device, also where the process fell back" in _doc(
         Ospf.get_ospf_router_id
     )
     configured = _doc(Bgp.set_configured_bgp_router_id)
     assert "naming ``set_bgp_config``" in configured
-    assert "the write is sent whether or not the other protocol's process is held" in configured
+    assert "a value is refused per value, naming ``set_device_router_id``" in configured
     device = _doc(Bgp.get_device_router_id)
-    assert "outside any one protocol's context" in device
-    assert "is stated on ``OspfConfig``" in device
-    assert "on every family, so this member" not in device
+    assert "outside any one protocol" in device
     assert "No write is added" not in device
 
 
@@ -1032,7 +1034,7 @@ def test_p8_signatures() -> None:
     returns = {
         "get_login_order": "list[LoginSource] | None",
         "get_command_authorization": "list[LoginSource] | None",
-        "get_accounting": "list[str]",
+        "get_accounting": "list[AccountingServer]",
         "get_aaa_model_enabled": "bool | None",
         "get_remote_login_auth": "list[RemoteLoginLine] | None",
     }
@@ -1045,7 +1047,7 @@ def test_p8_signatures() -> None:
         "list[LoginSource] | None"
     )
     assert str(inspect.signature(O.set_accounting).parameters["servers"].annotation) == (
-        "list[str]"
+        "list[AccountingServer]"
     )
     assert str(inspect.signature(O.set_aaa_model_enabled).parameters["enabled"].annotation) == (
         "bool"
@@ -1078,6 +1080,7 @@ def test_p8_enums() -> None:
         ("PASSWORD", "password"),
         ("LOCAL_ACCOUNTS", "local_accounts"),
         ("NONE", "none"),
+        ("OWN_ORDER", "own_order"),
         ("UNKNOWN", "unknown"),
     ]
     for enum in (RemoteLoginAuth, RemoteLoginAuthKind):

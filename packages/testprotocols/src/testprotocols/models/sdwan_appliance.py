@@ -1189,11 +1189,17 @@ class DhcpOption:
     code through the field and never in the list as well; where the device holds both and
     they differ, the read fails (``docs/archetypes/README.md``, "Ambiguous object"). A code
     the record has no field for is an option of the list like any other.
+
+    ``enabled`` is the option's own switch as configured: ``False`` means the device holds the
+    option switched off by its own setting; ``True`` otherwise, also on a family whose options have
+    no such setting. A family without the switch refuses ``False`` per value. It is not part of the
+    key.
     """
 
     code: int
     type: DhcpOptionType
     value: str
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -1206,11 +1212,17 @@ class DhcpReservation:
 
     *name*: a family that requires a name refuses an empty one per value; a family that holds
     none refuses a non-empty one per value (``docs/archetypes/README.md``, "Reads back").
+
+    ``enabled`` is the reservation's own switch as configured: ``False`` means the device holds the
+    reservation switched off by its own setting; ``True`` otherwise, also on a family whose
+    reservations have no such setting. A family without the switch refuses ``False`` per value. It
+    is not part of the key.
     """
 
     mac: str
     ip: str
     name: str = ""
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -1240,6 +1252,9 @@ class VlanConfig:
     ``InterfaceDhcpConfig.relay_targets``. ``DhcpMode.RELAY`` with an empty list is a
     caller error, ``ValueError`` before any write (``docs/archetypes/README.md``, "Caller
     error").
+
+    *dns_servers* is ordered, the first preferred. *relay_targets* and *reserved_ranges* are sets:
+    their order has no meaning.
 
     ``interface`` is the parent interface the VLAN is bound to, where the plane binds one.
     On a write, ``None`` is the driver's default LAN interface, which the driver states; an
@@ -1819,33 +1834,62 @@ class UplinkSelectionSettings:
 # --- Static routes ---
 
 
+class DiscardNotice(StrEnum):  # request and result
+    """Whether the device tells the sender that a discard route dropped its packet. ``SENT``: it is
+    set to send an ICMP unreachable message; it may limit their rate. ``SILENT``: it sends none.
+    ``UNSTATED``: the record does not say which.
+    """
+
+    SENT = "sent"
+    SILENT = "silent"
+    UNSTATED = "unstated"
+
+
 @dataclass(kw_only=True)
 class StaticRoute:
-    """One static route entry: a destination and one next hop.
+    """One static route entry: a destination and one next hop, or none, for a discard route.
 
-    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and
-    one next hop. Every static route the record describes is listed and managed, whoever
-    created it (``docs/archetypes/README.md``, "Read and write reach").
+    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and one
+    next hop, or none, for a discard route. Every static route the record describes is listed and
+    managed, whoever created it (``docs/archetypes/README.md``, "Read and write reach").
 
     The next hop is an address (``gateway``), an interface (``interface``), or both, the address
-    then reached through that interface. At least one of the two is given: both ``None`` is
-    malformed (``ValueError``) in every family. ``gateway`` is an address of the destination's
-    address family (another family is a ``ValueError``). Both fields are required, with no
-    default: the caller states both parts of the next hop, ``None`` included. The record is
-    keyword-only. ``interface`` is reported wherever the entry holds one, also where the family
-    stores the interface the gateway lies behind. A family whose entry always names an exit
-    interface reads it on every entry and refuses ``interface=None`` per value: the entry could
-    not read back without one.
+    then reached through that interface. ``gateway`` is an address of the destination's address
+    family (another family is a ``ValueError``). Both fields are required, with no default: the
+    caller states both parts of the next hop, ``None`` included. The record is keyword-only.
+    ``interface`` is reported wherever the entry holds one, also where the family stores the
+    interface the gateway lies behind. A family whose entry always names an exit interface reads it
+    on every entry with a next hop and, for such an entry, refuses ``interface=None`` per value: the
+    entry could not read back without one.
+
+    ``discard=True`` is a route with no next hop: the device drops the traffic. ``gateway`` and
+    ``interface`` are then both ``None``; one given with ``discard=True``, or both ``None`` with
+    ``discard=False``, is malformed (``ValueError``) in every family. A family that writes the route
+    as a next hop through a null interface reads it as ``discard=True`` and refuses that interface's
+    name in ``interface`` per value, naming ``discard``. A family that has no such route refuses
+    ``True`` per value.
+
+    ``discard_notice`` says whether the sender is told. It is given exactly when ``discard`` is
+    ``True``: ``None`` means that the entry is no discard route, and any other combination is
+    malformed (``ValueError``) in every family. It is not part of the key.
+
+    A read gives ``UNSTATED`` only where neither the held configuration nor the family's
+    documentation shows which applies; the driver's docstring says so and names the open question.
+    In a request ``UNSTATED`` has the same meaning: the caller makes no statement. The driver writes
+    the route and touches no setting that decides the notice. A family takes exactly the values its
+    read can give for such a route and refuses the others per value, so every entry a read returned
+    can be written again and reads the same.
 
     *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface)``
     (``docs/proposals/README.md``, question 12, *Identity*), addresses and prefixes compared by
-    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry
-    per next hop it is that entry's key; on a family that holds one route object with a list of
-    next hops it is the next hop's key within the route. Every next hop the device holds is one
-    record. Where the device holds two entries of one key (a family whose own key is a number it
-    assigns), the read raises naming them ("Ambiguous object"), and a removal by the key removes
-    every one ("Where two or more held objects answer to the key itself"). Nothing else of the
-    entry is a key.
+    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry per
+    next hop it is that entry's key; on a family that holds one route object with a list of next
+    hops it is the next hop's key within the route. Every next hop the device holds is one record.
+    Where the device holds two entries of one key (a family whose own key is a number it assigns),
+    the read raises naming them ("Ambiguous object"), and a removal by the key removes every one
+    ("Where two or more held objects answer to the key itself"). Nothing else of the entry is a key.
+    The discard route of a destination is the entry whose ``gateway`` and ``interface`` are both
+    ``None``; no other entry has that key, so ``discard`` adds no argument to a removal.
 
     ``name`` is a label, not a key. ``None`` means the entry holds no name: the family's name,
     description or comment field is empty, or the family has none. A family with no such field
@@ -1877,15 +1921,20 @@ class StaticRoute:
     value. A family that numbers its instances reports instance 0 as ``None``.
 
     ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
-    hop follows; ``None`` binds none.
-    The route is withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE`` or
-    ``ProbeVerdict.NOT_REACHED``, and installed while it is ``ProbeVerdict.REACHABLE``; the effect
-    is read through ``RoutingRead``. The probe must exist: the field does not create it. While the
-    verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the family publishes
-    no verdict (``None``), whether the route is installed is the family's; each driver records it
-    in a ``lossy:`` line with its source, and a test waits for a verdict before it asserts on the
-    route. A family that cannot bind a route to a named probe refuses a non-``None`` ``probe`` per
-    value.
+    hop, or this discard route, follows; ``None`` binds none. The route is withdrawn while that
+    probe's verdict is ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed
+    while it is ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write
+    the probe must exist: the field does not create it. The device may delete the probe later
+    (``ProbeSchedule.age_out_s``), and so may a caller (``ReachabilityProbe.remove_probe``). The
+    read then reports the name where the route's configuration still holds it. Where the device
+    still holds the binding and the name can no longer be read, the read raises the
+    no-acknowledgement error, naming the route; it never reports ``None`` for a binding the device
+    holds. Whether the route is then installed is the family's, recorded in the same ``lossy:``
+    line. While the verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the
+    family publishes no verdict (``None``), whether the route is installed is the family's; each
+    driver records it in a ``lossy:`` line with its source, and a test waits for a verdict before it
+    asserts on the route. A family that cannot bind a route to a named probe refuses a non-``None``
+    ``probe`` per value.
 
     ``tag`` is the numeric route tag configured for this next hop, the value routing policy and
     redistribution match on, ``1`` to ``4294967295``. ``None`` means the entry carries none: none is
@@ -1929,6 +1978,8 @@ class StaticRoute:
     distance: int | None = None  # the device's own scale; None = none configured
     tag: int | None = None  # the numeric route tag, 1 to 4294967295; None = the entry carries none
     enabled: bool = True  # the entry's own administrative state; False = held switched off
+    discard: bool = False  # True = no next hop: the device drops the traffic
+    discard_notice: DiscardNotice | None = None  # given exactly when discard is True
 
 
 # --- BGP ---
@@ -1976,12 +2027,29 @@ class BgpNeighbor:
     stop or activation held on a peer group or on the process is not the neighbour's. A
     family without a switch refuses its ``False`` per value. Neither is part of what
     identifies the neighbour.
+
+    A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
+    address twice in one request is a caller error (``ValueError``).
     """
 
     peer_ip: str
     remote_as: int
     enabled: bool = field(default=True, kw_only=True)  # own session switch; False = held stopped
     ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
+
+
+@dataclass(frozen=True, kw_only=True)
+class BgpProcess:
+    """One BGP process the device holds, or one instance's section of a shared one, identified by
+    ``vrf`` (``None`` the main table).
+
+    ``device_id`` is the ID or name the device tells its processes apart by, as the device writes
+    it: a label for messages and reports, the AS number where the device uses that. A section
+    carries the shared process's. ``None`` means that the family gives its processes none.
+    """
+
+    vrf: str | None  # the routing instance; None = the main table
+    device_id: str | None  # a label, never an argument; None = the family gives none
 
 
 @dataclass
@@ -1999,10 +2067,15 @@ class BgpConfig:
     switches BGP off, ``enabled=False`` is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
-    ``enabled=False`` is a process held and switched off, on every family; a device with no
-    BGP process reads ``None`` from ``Bgp.get_bgp_config``, and ``Bgp.set_bgp_config(None)``
-    removes it. The configured BGP router ID is not a field of the record: it is read and
-    written by ``Bgp.get_configured_bgp_router_id`` and ``Bgp.set_configured_bgp_router_id``.
+    ``enabled=False`` is a process held and switched off, on every family.
+    ``Bgp.get_bgp_config`` reads ``None`` where the device holds no process of the instance
+    selected, and ``Bgp.set_bgp_config(None)`` removes one. The instance is an argument of
+    both, not a field. The configured BGP router ID is not a field of the record: it is read
+    and written by ``Bgp.get_configured_bgp_router_id`` and
+    ``Bgp.set_configured_bgp_router_id``. The router ID configured outside any protocol is read
+    and written by ``Bgp.get_device_router_id`` and ``Bgp.set_device_router_id``.
+
+    *advertised_networks* is a set, compared by value.
     """
 
     enabled: bool

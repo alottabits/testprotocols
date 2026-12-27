@@ -297,3 +297,17 @@ read and may be the one named raises the no-acknowledgement error, never `KeyErr
 a key whose entry the read raises over raises that same error, where the rules above say
 "refused per value". The settings an entry can hold and no field states stay listed in `GAPS.md`
 (2026-12-15) as input for new fields.
+
+**2026-12-26 — a route that discards traffic.** The router-and-switch-records proposal
+(`docs/proposals/2026-12-25-router-and-switch-records.md`, P8; its `feat:` PR) lets the record
+state a discard route, which the deltas above keep among the entries the read raises over.
+`discard=True` is an entry with `gateway` and `interface` both `None`, and `discard_notice` says
+whether the device tells the sender: `SENT`, `SILENT`, or `UNSTATED` where neither the
+configuration nor the documentation shows it. The key is unchanged: no other entry has both
+parts `None`. The notice is a non-key field; on 1 operating system one setting of the null
+interface decides it for every discard route, so a change reaches them all and the driver states
+that reach. Of the 20 reference drivers of the capability 15 hold such a route (8 of 8 router, 5
+of 7 routing-switch, of which 1 refuses the capability whole, and 2 of 5 appliance families): 7
+establish the notice and 8 read and take `UNSTATED` only until a page or a device settles it;
+the others refuse `discard=True` per value. A next hop learned from DHCP and a next hop in
+another routing instance keep raising.

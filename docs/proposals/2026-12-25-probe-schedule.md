@@ -979,3 +979,10 @@ No type changes in the delta. Carried from 602c785.
 
 ### Notes
 - N1 (P1): The new `StaticRoute.probe` text says a caller may delete the probe (`ReachabilityProbe.remove_probe`, `:241`). That is true only once the driver-rules P2 `feat:` PR has removed the refusal that `reachability_probe.py` still carries on main. Both changes ship in 0.14.0. Either mention this ordering in "Release and migration", or land the sentence together with or after the driver-rules change, so the released docstrings never contradict each other.
+
+---
+
+## Design delta (2026-12-26)
+
+- P2, "Release and migration": the text plans no breaking entry in the changelog. `scripts/contract_surface.py` asks for
+  one, since the type of `ProbeConfig.interval_s` on `main` widens. The entry says that the field was never released.

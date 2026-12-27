@@ -49,9 +49,15 @@ class Tr069Client(Protocol):
     def set_acs(self, config: AcsConfig, *, enabled: AcsClientSwitch) -> None:
         """Write the ACS configuration; paired read ``get_acs``.
 
-        The two passwords are required on a write when the ACS authenticates and ``None`` on
-        every read; the written values are confirmed by ``is_tr069_connected`` after the next
-        inform.
+        Each password is written as given: ``None`` writes that direction without a password, and
+        never means that the held one stays. ``None`` for both the user name and the password
+        removes the credential of that direction, a password the read could not show included. A
+        user name without a password, or a password without a user name, is refused per value where
+        the read could not show it. An ``UNREADABLE`` password is a ``ValueError`` naming the field:
+        the caller supplies the password, for example with ``dataclasses.replace``. So the
+        configuration ``get_acs`` returned can be written back where the device returns its
+        passwords. Where it does not, a supplied password is sent whether or not it equals the held
+        one, and is confirmed by ``is_tr069_connected`` after the next inform.
 
         *enabled* is the client's switch: ``ON`` or ``OFF`` writes it, ``AS_HELD`` sends nothing
         for it. ``config.enabled`` is not read on a write, whichever value it holds; it is not
@@ -65,5 +71,7 @@ class Tr069Client(Protocol):
         ...
 
     def get_acs(self) -> AcsConfig:
-        """Return the ACS configuration, both passwords ``None``."""
+        """Return the ACS configuration, each password in the form the device gives it
+        (``AcsConfig``).
+        """
         ...

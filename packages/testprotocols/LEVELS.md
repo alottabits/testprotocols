@@ -148,9 +148,11 @@ kernel netfilter behind them.
 
 **Signal:** the managed-router design (`docs/architecture/managed-router-protocol-design.md`
 §7, M25/M38): resets of a routing peer, to make convergence tests reproducible.
-**Methods:** `reset_session(peer: str) -> None` — a hard reset of the BGP session to
-*peer*, an operator command on every reviewed router family but one, whose driver drops and
-re-opens the session by the neighbour's admin toggle (the design's stage-4 record).
+**Methods:** `reset_session(peer: str, *, vrf: str | None = None) -> None` — a hard reset of
+the BGP session to *peer* in the routing instance *vrf*, `None` the main table (*the keyword
+added 2026-12-26, `docs/proposals/2026-12-25-routing-processes.md`, P3*), an operator
+command on every reviewed router family but one, whose driver drops and re-opens the session
+by the neighbour's admin toggle (the design's stage-4 record).
 **Black-box impact:** none; `Bgp` keeps its configuration and operational reads, and no
 method moved out of it.
 **Rationale:** a lever with no intent-level equivalent; no appliance family publishes it,

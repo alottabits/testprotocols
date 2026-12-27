@@ -48,7 +48,7 @@ class Secret:
     holds no check, and a driver given a ``Secret`` that breaks it raises ``ValueError``. *text* is
     left out of ``repr``. A family reads ``DEVICE_STORED`` only where its documented command
     syntax has an input form for stored text, never on a form marked ``unverified:``. One record
-    serves every secret, so that later secrets (a Wi-Fi passphrase, a PPPoE password) take it.
+    serves every secret, the PPPoE password among them, and a Wi-Fi passphrase later.
 
     On a write, ``CLEAR`` text is written as the secret, and ``DEVICE_STORED`` text is written in
     the family's input form for stored text; a family with no such form refuses ``DEVICE_STORED``

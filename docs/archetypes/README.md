@@ -395,8 +395,8 @@ Two cases follow from the fourth question. A write that would keep or change an 
 raises over raises the same no-acknowledgement error, and nothing is sent. Excepted are what a
 cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
 case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`,
-`ApplianceVlans.set_vlan`). A held entry that cannot be read may be the one a call names: where any
-readable part of its key differs from the request, it is another object, and the write goes ahead;
+`ApplianceVlans.set_vlan`, `HostFilter.block_host`). A held entry that cannot be read may be the
+one a call names: where any readable part of its key differs from the request, it is another object, and the write goes ahead;
 where nothing readable differs, the call raises the no-acknowledgement error, naming the entry, and
 nothing is sent. It never raises `KeyError`, because the driver cannot know that the object is
 absent.
@@ -501,15 +501,15 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   precision, see the verification question "Faithful mapping and precise
   types" below.
 - **Refusal grounds.** A write that keeps or changes an object is refused only
-  where, on the named object, it cannot be *exact* (it would lose something
-  the driver can neither read nor carry across), cannot *round trip* (the
-  value would not read back: "Reads back"), or has no *way back* (the result
-  cannot be taken away through the contract: "Undo"). Two more grounds are not
-  about a condition: no documented form exists, since nothing is invented; or
-  the family has no such object. The refusal names the ground and the way out.
-  What happens outside the named object is not a ground: it is the device's
-  reaction ("No side effects", 1) or another object's state ("Own state").
-  "Shared-object scope" names the only three exceptions. Nor is it a ground that
+  where, on the named object, it cannot be *exact* (it would lose something the
+  driver can neither read nor carry across), cannot *round trip* (the value
+  would not read back: "Reads back"), or has no *way back* (the result cannot
+  be taken away through the contract: "Undo"). Two more grounds are not about a
+  condition: no documented form exists, since nothing is invented; or the
+  family has no such object. The refusal names the ground and the way out. What
+  happens outside the named object is not a ground: it is the device's reaction
+  ("No side effects", 1) or another object's state ("Own state").
+  "Shared-object scope" names the only exceptions. Nor is it a ground that
   another function can do the same. A documented form whose effect is not
   documented is sent, and the open question is listed with the driver as a
   check still to make. *Why:* each refusal takes a lever away from a test, and
@@ -522,12 +522,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   to refuse ("Undo", on removals).
 
   *A change of kind.* Where the device holds two kinds as separate objects (a
-  DHCP pool and a relay, an OSPFv2 and an OSPFv3 process), changing the kind
-  is a removal and a new object: it is sent, the old object goes whole, and
-  the driver's docstring states the loss. Where one object only changes mode
-  (a switch port), its other settings stay or the write is refused. *Why:* a
-  refusal would protect nothing, since the caller loses the same settings in
-  two calls.
+  DHCP pool and a relay), changing the kind is a removal and a new object: it
+  is sent, the old object goes whole, and the driver's docstring states the
+  loss. Where one object only changes mode (a switch port), its other settings
+  stay or the write is refused. *Why:* a refusal would protect nothing, since
+  the caller loses the same settings in two calls.
 - **Caller error.** A scope or mode whose required argument is missing
   (`FhsScope.PER_VLAN` with `vlan=None`; `DhcpMode.RELAY` with no relay
   targets) is a `ValueError` on every family that implements the member,
@@ -540,19 +539,19 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   digest (`ImageSource.checksum_sha256`) is one even on a family that
   verifies no digest. A family without the member refuses the member whole.
 - **Shared-object scope.** A setting several objects share is written, never
-  refused for its reach, and never graded unsupported for it; three exceptions
-  stay refused (below). Three steps. (1) Where the device can change the named
-  object alone, the driver does that. (2) Where the device holds the setting
-  in one place for several objects (a list several interfaces use, a profile
-  several ports take, a network, a site or an organisation on a
+  refused for its reach, and never graded unsupported for it; only the
+  exceptions named below stay refused. Three steps. (1) Where the device can
+  change the named object alone, the driver does that. (2) Where the device
+  holds the setting in one place for several objects (a list several interfaces
+  use, a profile several ports take, a network, a site or an organisation on a
   controller-managed plane), the driver writes that place and states in its
   docstring (a `lossy:` line) which other objects share it; every read of that
-  place agrees. (3) Where most reviewed families hold the setting in one
-  shared place, the driver still sends and states, and the case is a question
-  for the contract: the setting belongs on the object that holds it. The reach
-  may go beyond the addressed device. A driver stands for the interaction with
-  one device. Where that device controls a value other devices use, the write
-  is allowed whatever its reach; on a controller-managed plane not every value
+  place agrees. (3) Where most reviewed families hold the setting in one shared
+  place, the driver still sends and states, and the case is a question for the
+  contract: the setting belongs on the object that holds it. The reach may go
+  beyond the addressed device. A driver stands for the interaction with one
+  device. Where that device controls a value other devices use, the write is
+  allowed whatever its reach; on a controller-managed plane not every value
   written for a device is shared, and for one that is, the addressed device is
   treated as its controller and the scope is stated. Where another component
   controls the value, the write is still sent: what the system then does (it
@@ -567,17 +566,33 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   place. A refusal would not give the setting one writer: both functions still
   exist and both read it.
 
-  *Three exceptions stay refused.* First, a slot that holds one object at a time
-  and that two functions need, such as one filter slot for an access list and
-  a QoS classifier: writing one object displaces the other, and the other
-  function's read loses its object instead of reporting a new value. The write
-  is refused with `NotSupportedError`, nothing is sent, and the message names
-  what occupies the slot, so that the caller can clear it first. *Why:* the
-  driver's own command would destroy an object the caller did not name.
-  Second, one management service on a list several services share
+  *The only exceptions, which stay refused.* First, a slot that holds one
+  object at a time and that two functions need, such as one filter slot for an
+  access list and a QoS classifier: writing one object displaces the other, and
+  the other function's read loses its object instead of reporting a new value.
+  The write is refused with `NotSupportedError`, nothing is sent, and the
+  message names what occupies the slot, so that the caller can clear it first.
+  *Why:* the driver's own command would destroy an object the caller did not
+  name. Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
-  connection. Third, a filter rule that several bindings share
+  connection.
+
+  Third, one routing process that serves several instances or address families,
+  in these cases only; a setting the process holds once is otherwise written
+  like any shared setting. `Bgp.set_bgp_config` (*One process for all instances*) refuses: the removal
+  of the process, and a new AS number the family can only write by removing it,
+  while the section of an instance is held; a main-table write whose whole
+  neighbour list would have to hold a neighbour of a section; a section written
+  while no process is held, which would create the main table's; and a
+  section's write with another AS number, which would renumber every instance
+  and has a write of its own. `Ospf.set_ospf_config` refuses a write or a
+  removal that the family could only send by removing the part for another
+  address family of an OSPFv3 process. *Why:* the ground of the first: the
+  driver's own command would destroy, create or renumber what the caller did
+  not name.
+
+  Fourth, a filter rule that several bindings share
   (`SwitchAclRule.beyond_binding`), on a family that holds the rules of all
   interfaces in one table: `AccessLists.set_acl` for one binding keeps it as
   held, and a request that changes, moves, leaves out or adds one is refused.
@@ -649,7 +664,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   proposal decides how such rules are reported, a driver may say that no function
   reports them. The same holds for the objects `GAPS.md` (2026-12-26, objects that
   a read leaves out on some families) names, and for no other: the docstring of
-  the read says what may be missing. A member's docstring that
+  the read says what may be missing. The contract itself states these exceptions:
+  `SwitchQos.get_port_rules`, which has no write, also returns the rules
+  `get_rules` returns, marked *managed*; and `GatewayRedundancy` covers the IPv4
+  groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 
@@ -988,8 +1006,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   (`Bgp.set_bgp_config` with `enabled=False` creates the process switched off). Where a family
   stores one object as several items, each with a switch of its own, the object is off when all
   are off and on when all are on; while they differ the read raises naming them, and a write of
-  the state sets every one. Where an entry holds no statement of its own for a field, the field
-  reports the default the device applies; where that default is a setting of the function's own
+  the state sets every one. A function whose docstring reports each state in a record of its own
+  is excepted, in its list read and in its write (`HostFilter`). Where an entry holds no statement of
+  its own for a field, the field reports the default the device applies; where that default is a setting of the function's own
   object, the driver reads it for that purpose. Where a family keeps a statement in its
   configuration without applying it, an object so held reads as its own state off, and a setting
   so held inside an object reads as not set: the device itself treats a statement kept and not

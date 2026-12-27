@@ -291,6 +291,7 @@ def test_p3_ospf_neighbours() -> None:
         "get_ospf_config",
         "get_ospf_neighbors",
         "get_ospf_router_id",  # reversible writes P7
+        "list_ospf_processes",  # routing processes P1
     }
     doc = _doc(Ospf.get_ospf_neighbors)
     assert "reports the state alone" in doc and "``None`` while it is not established" in doc
@@ -632,9 +633,8 @@ def test_probe_and_flow_export_caller_errors() -> None:
     member = _doc(FlowExport.set_flow_export)
     for doc in (record, member):
         for phrase in (
-            "An empty *interfaces* is a caller error (``ValueError``): it does not mean every"
-            " interface, unlike the empty tuples elsewhere in the contract that mean any;"
-            " removal is ``set_flow_export(None)``.",
+            "``interfaces=()`` means that the export is held and no interface feeds it, never"
+            ' "every interface".',
             "A *collector_port* of 0 is a caller error (``ValueError``).",
         ):
             assert phrase in doc, phrase
@@ -883,7 +883,7 @@ def test_p12_reachability_probe() -> None:
     import testprotocols
     from testprotocols.models import ProbeConfig as exported_config
     from testprotocols.models import ProbeState as exported_state
-    from testprotocols.models.router import ProbeConfig, ProbeState
+    from testprotocols.models.router import ProbeConfig, ProbeSchedule, ProbeState
     from testprotocols.reachability_probe import ReachabilityProbe as P
 
     assert exported_config is ProbeConfig and exported_state is ProbeState
@@ -892,10 +892,11 @@ def test_p12_reachability_probe() -> None:
         ("name", "str", M),
         ("target", "str", M),
         ("source", "str | None", None),
-        ("interval_s", "int", 60),
+        ("interval_s", "int | None", 60),
         ("timeout_ms", "int | None", None),
         ("vrf", "str | None", None),
         ("enabled", "bool", True),
+        ("schedule", "ProbeSchedule", ProbeSchedule()),
     ]
     assert _frozen(ProbeState) and _fields(ProbeState) == [
         ("verdict", "ProbeVerdict | None", M),
@@ -970,7 +971,8 @@ def test_probe_verdict_says_what_it_means() -> None:
     assert _fields(ProbeState)[0] == ("verdict", "ProbeVerdict | None", M)
     assert (
         "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
-        " produced its first one or does not run (``ProbeConfig.enabled``)"
+        " produced its first one or does not run (``ProbeConfig.enabled``,"
+        " ``ProbeConfig.schedule``)"
     ) in _doc(ProbeVerdict)
     for doc in (_doc(ProbeState), _doc(P.get_probe_state)):
         for phrase in (
@@ -1032,9 +1034,10 @@ def test_probe_figures_span_and_no_result_never_unreachable() -> None:
     verdict_rule = (
         "``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the"
         " device reports no current result for the probe, whether it has not produced its first"
-        " one or does not run (``ProbeConfig.enabled``). A family whose own verdict word"
-        " covers both reports ``UNREACHABLE`` only where a second documented value of the same"
-        " read shows a result exists, ``NO_RESULT`` where that value shows none, and"
+        " one or does not run (``ProbeConfig.enabled``, ``ProbeConfig.schedule``). A family whose"
+        " own verdict word covers both reports ``UNREACHABLE`` only where a second documented"
+        " value of the same read shows a result exists, ``NO_RESULT`` where that value shows none,"
+        " and"
         " ``NOT_REACHED`` where it cannot tell the two apart; never ``UNREACHABLE`` for a"
         " probe that may not have run, and never ``None`` (it does publish a verdict). A test"
         ' that needs "the probe ran and failed" requires ``UNREACHABLE``.'
@@ -1090,7 +1093,7 @@ def test_p13_flow_export() -> None:
         "the as-found export",
         "in address form only",
         "cannot set it in that form refuses a non-``None`` value",
-        "reads back as the value the device holds",
+        "a value held from before is taken away",
         "refuses the others per value",
         "a sampling rate it cannot set",
         "a subset of interfaces where it exports for all",
@@ -1109,7 +1112,7 @@ def test_p14_port_link() -> None:
 
     assert _frozen(PortLinkConfig) and _fields(PortLinkConfig) == [
         ("auto_negotiate", "bool", M),
-        ("speed_mbps", "int | None", None),
+        ("speeds_mbps", "frozenset[int]", frozenset()),
         ("duplex", "Duplex | None", None),
     ]
     assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link", "set_port_enabled"}
@@ -1117,15 +1120,13 @@ def test_p14_port_link() -> None:
     for phrase in (
         "``Duplex.AUTO`` is not a value of this record",
         "``ValueError``",
-        "the only one advertised",
-        "both are then required",
-        "negotiates freely",
-        "forces the port to the speed and duplex given",
+        "an empty set meaning no restriction",
+        "exactly one speed and a *duplex* are required",
     ):
         assert phrase in doc, phrase
     read = _doc(PortLink.get_port_link)
     assert "the negotiated result stays on ``PortStatus``" in read
-    assert "reads ``auto_negotiate=True`` with both values ``None``" in read
+    assert "reads ``auto_negotiate=True`` with an empty ``speeds_mbps``" in read
     write = _doc(PortLink.set_port_link)
     for phrase in (
         "as ``PortStatus`` lists it",
@@ -1272,6 +1273,7 @@ def test_p20_wan_session_split() -> None:
     assert WanSession in protocol_mro(WanConnection)
     assert protocol_attrs(WanConnection) == {
         "set_wan_connection",
+        "remove_wan_connection",
         "get_wan_connection",
         "list_wan_connections",
         "get_wan_state",

@@ -268,10 +268,10 @@ def test_p1_the_read() -> None:
     assert "but those named below" not in doc
 
 
-def test_p1_shared_object_scope_names_the_third_exception() -> None:
+def test_p1_shared_object_scope_names_the_fourth_exception() -> None:
     readme = _flat("docs/archetypes/README.md")
-    assert '"Shared-object scope" names the only three exceptions.' in readme
-    assert "Third, a filter rule that several bindings share (`SwitchAclRule.beyond_binding`)" in (
+    assert '"Shared-object scope" names the only exceptions.' in readme
+    assert "Fourth, a filter rule that several bindings share (`SwitchAclRule.beyond_binding`)" in (
         readme
     )
     assert "a request that changes, moves, leaves out or adds one is refused" in readme

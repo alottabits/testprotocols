@@ -876,6 +876,7 @@ namespace publishes its in-namespace name); empty when it has no test leg.
 - While they are absent the driver keeps deriving the pool from the interface's address, the deprecated form; after the period both are required in server mode. The derivation becomes a `testoperations` operation (a read of the interface's address, then the write).
 - Overturned if the interface's address becomes `InterfaceDhcp`'s own concern, so that the pool is no longer an input derived from another capability.
 **Migration impact:** a caller in server mode passes `network` and `gateway`; a driver writes them when given and derives while they are absent (CHANGELOG, Added and Deprecated).
+**Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): before its first release `gateway` became `gateways`, a list, first preferred. `[]` beside a `network` is a pool that hands out no gateway, so only gateways without a `network` are `ValueError`, and after the period `network` alone is required in server mode.
 
 ---
 
@@ -1019,7 +1020,7 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - `import_configuration(archive, replace=True)`: the router families take a configuration either as the whole configuration or merged into the held one; the gateway families restore an archive whole. One member with a defaulted keyword, refused per value (`replace=False`) where the family only replaces, rather than a second member every implementer answers.
 - The archive stays `bytes`, opaque to the contract; a family whose configuration is text hands that text encoded.
 **Migration impact:** `DeviceLifecycle` implementers add `list_images`, `stage_image`, `activate_image`, `rollback_image` (raising `NotSupportedError` where the family has no staged image) and accept the `replace` keyword (CHANGELOG, Breaking).
-**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes.
+**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes. **Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): `gateway` is `gateways`, and `None` bounds are the widest range the device's own form holds in that subnet; whether it includes the gateways' own addresses is the family's, which the driver states.
 
 ---
 
@@ -1058,3 +1059,24 @@ Linux twin and closed gateways — and not by API-managed appliances.
 - No managed-router family has a declared form the pair can write, so the pair is a documented per-method unsupported case on all eight families there (`docs/architecture/managed-router-protocol-design.md`, 2026-12-07), below that archetype's core threshold without a capability of its own; a rung-6 capability for one archetype's concern would split `TrafficShaping`.
 **Migration impact:** a driver whose setting is a declared capacity implements `set_uplink_declared_capacity` / `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair; every other driver adds the stub (`raise NotSupportedError("declared uplink capacity")`). A test that used the limit pair for a declaring family moves to the capacity pair. The signatures of the released pair are unchanged, so the narrowing is effective at once (CHANGELOG, *Breaking for driver authors*).
 **Update 2026-12-07:** before its first release the declared read returns `DeclaredCapacity(capacity, enforcement)`, the enforcement a `CapacityEnforcement` tag (`INFORMATIONAL`, `ENFORCED`, `UNSTATED`) fixed by the device per uplink (proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12). One reviewed family's declared figure also caps traffic, on the circuits whose QoS setting is on. The sentence "a family whose declaration is shown to cap traffic implements the limit pair on that setting" is replaced: a setting that is a declaration stays on the declared pair whether or not the device also enforces it, the limit pair keeps the settings that are only limits, and one device setting keeps one writer. `UplinkCapacity` no longer says it limits no traffic; the write keeps `UplinkCapacity`.
+
+---
+
+## 2026-12-26 — the instance selection on `Ospf` and `Bgp`
+
+**Signal:** proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P4; `GAPS.md` 2026-06-14 (`Vrf`), whose design notes call the selection `SPLITS.md`-worthy. A device holds an OSPF process per routing instance and version and a BGP process, or a section of one, per instance. The members named none, so one device state was answered in different ways by different drivers, and `None` could not say which process it was about.
+**Decision:** extend — a keyword `vrf` on every member of both protocols (`None` the main table, in the vocabulary of `RouteEntry.vrf`), a keyword `version` on the OSPF members, and a listing on each protocol (`list_ospf_processes`, `list_bgp_processes`) over the records `OspfProcess` and `BgpProcess`. `BgpWhiteBox.reset_session` takes `vrf` too.
+**Rationale:**
+- An argument and not a field on the record, as the entry had pre-designed: a removal (`None`), the neighbour reads and the router ID reads carry no record.
+- Instance and version, never the device's process number: several families have none. The number or name is a label (`device_id`).
+- No new capability: `Ospf` and `Bgp` own the concern, and the listing says what a selected read leaves aside.
+**Migration impact:** no released call breaks; every argument on a released member is keyword-only with a default. `get_ospf_config` without `version` is deprecated (`DEPRECATIONS.md`). Driver authors add the two listings and the arguments; a driver that does not reach another instance refuses a non-`None` `vrf` per value (CHANGELOG, *Breaking for driver authors*).
+
+---
+
+## 2026-12-26 — the write of the device-wide router ID moved `Ospf.set_ospf_config`, `Bgp.set_configured_bgp_router_id` → `Bgp.set_device_router_id`
+
+**Signal:** the same proposal, P5; `GAPS.md` 2026-12-25 (settings two functions reach). On a family whose protocols hold no router ID of their own, `OspfConfig.router_id` and the configured BGP router ID both wrote the device's one setting, and each changed what the other read. On a family whose protocols hold their own, no member wrote the device-wide one, which they fall back to.
+**Decision:** extend — `Bgp.set_device_router_id(router_id, *, vrf=None)`, beside its read `get_device_router_id`, is the one writer. The protocol members state the protocol's own ID on every family: where there is none they read none and refuse a value, naming the new member.
+**Rationale:** one device setting has one writer, and one field one meaning. The setting belongs to neither protocol's record.
+**Migration impact:** a test that set the shared ID through `OspfConfig.router_id` on such a family writes it with `set_device_router_id`; `OspfConfig.router_id` reads `""` there. The BGP members were unreleased. `L3Switch` composes `Ospf` without `Bgp` and so has no route to the setting (`GAPS.md`, 2026-12-26).

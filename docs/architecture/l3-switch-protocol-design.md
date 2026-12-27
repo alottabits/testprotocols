@@ -247,6 +247,9 @@ optional `vrf: str | None` field on these four models + a `vrf` selector on the
 reads), to be added when a VRF-capable driver and a driving test arrive. See
 §"Tracking-file entries".
 
+*Replaced for `Ospf` on 2026-12-26: its members select a process by routing instance and
+version; the delta of that date at the end. `RoutedInterfaces` still names no VRF.*
+
 ### `routed_interfaces: RoutedInterfaces` — **6/6**
 SVIs (one L3 interface per VLAN) and routed ports, reshaped from the appliance's
 `VlanConfig`. `RoutedInterfaces` lists/gets/sets routed interfaces; each carries
@@ -1131,3 +1134,36 @@ reach. A routed port's administrative state is written by `RoutedInterfaces.set_
 well as by `SwitchPorts.set_port`, the driver stating the shared place. A write onto a route
 whose entry the read raises over raises the same no-acknowledgement error, where the delta of
 2026-12-13 says "refused per value".
+
+**2026-12-26 — several gateways or none, IPv4 groups, OSPF keys.** The router-and-switch-records
+proposal (`docs/proposals/2026-12-25-router-and-switch-records.md`, P2, P4, P6, P7, P8, P14 and
+P15; its `feat:` PR) changes these members on the routing switches; the record above and its
+deltas stand as first written. P6: `InterfaceDhcpConfig.gateways` is a list and takes the place
+of `gateway`; `[]` beside a *network* is a pool that hands out no gateway, where the text above
+has *network* or *gateway* given alone as a `ValueError` (gateways without a *network* still
+are). `None` bounds mean the widest range the device's own form holds, and each driver states
+whether the gateways' addresses are in it. Until a page or a device shows what a pool without a
+gateway hands out on a family, its read raises over such a pool and `[]` is refused per value.
+P7: a reservation and an option carry their own switch, which no driver of these families found:
+they read `True` and refuse `False`. P8: a discard route is stated by `StaticRoute` (its delta
+of this date in `docs/architecture/static-routes-protocol-design.md`). P14: `GatewayRedundancy`
+covers the IPv4 groups; 2 families that read IPv6 addresses stop doing so, and the key gains an
+address family after 0.14.0 (`GAPS.md`, 2026-12-26). P15: an OSPF interface statement is
+identified by *interface* and *area*, so one interface in two areas is two statements; area IDs
+are compared by value and read dotted; the removal of a process takes several steps in no fixed
+order. P2 and P4 are as in the delta of this date of
+`docs/architecture/l2-switch-protocol-design.md`, its open device check on the native VLAN
+included; `SwitchQos.get_port_rules` is expected on 6 of the 7 families on this list.
+
+**2026-12-26 — OSPF and BGP name the process they are about.** The routing-processes proposal
+(`docs/proposals/2026-12-25-routing-processes.md`, P1 to P5; its `feat:` PR) ends "Scope —
+default VRF only" for `Ospf`, and for `Bgp` on the routed tier; the record above and its deltas
+stand as first written. The members take `vrf`, and those of `Ospf` take `version`;
+`list_ospf_processes` and `list_bgp_processes` list what the device holds. Of the 7 switch
+families that compose `Ospf`, 5 can take a non-`None` `vrf`, 1 has no process per instance and
+refuses it per value, and 1 refuses the capability; 3 keep refusing OSPF version 3 per value.
+
+On the 1 switch family whose protocols hold no router ID of their own, `OspfConfig.router_id`
+now reads `""` and refuses a value, and `Bgp.set_device_router_id` writes the device's.
+`L3Switch` composes `Ospf` without `Bgp`, so a test typed to it has no route to that setting;
+`L3SwitchRouted` has (`GAPS.md`, 2026-12-26).

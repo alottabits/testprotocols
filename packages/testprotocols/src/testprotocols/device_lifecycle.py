@@ -90,6 +90,9 @@ class DeviceLifecycle(Protocol):
         (e.g. a wall-clock timestamp) so the matching ``wait_for_boot()``
         call can confirm the device's post-reset boot is fresh, not a
         stale signal from before the reset was issued.
+
+        On a family that boots from a saved configuration, what was written and not saved is lost;
+        the driver never saves as part of a reset.
         """
         ...
 

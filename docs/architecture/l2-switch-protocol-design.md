@@ -1014,3 +1014,30 @@ entry tied to a time range returns the rule with the time range named there, and
 the families left out. A QoS list that leaves out a selection the device holds twice is sent and
 removes both rules; one that keeps it is refused per value. For `NtpConfig` and `SyslogConfig`
 two held entries of one key still make the read raise, and the empty list is sent.
+
+**2026-12-26 — access policy, empty trunks, PAgP, the rules on one port, a separate accounting
+secret.** The router-and-switch-records proposal
+(`docs/proposals/2026-12-25-router-and-switch-records.md`, P1 to P4 and P12; its `feat:` PR)
+changes these members; the record above and its deltas stand as first written, and where the
+vocabulary lists above name fewer values this delta adds them. Counts are of the 9 switch
+reference families, of which 2 publish no interface for these settings and refuse the members
+whole. P1: `AccessPolicyType` gains `MAC_AUTH`, `DOT1X_OR_MAC_AUTH` and `BLOCKED`, and `DOT1X`
+means 802.1X only; 6 families document MAC authentication, and 2 document a policy that admits
+nobody (1 more by its driver's reading). Writing a type takes away every form of access control
+the type does not name. P2: `SwitchPort.allows_no_vlan` states a trunk held with an empty list,
+which 2 families document (1 more by its driver's reading); `allowed_vlans=[]` alone means every
+VLAN. P3: `AggregationMode.PAGP`, on 1 family; the other drivers refuse it. The two statements
+above that `{LACP, STATIC}` suffices concern multi-chassis groups and stand for those. P4:
+`SwitchQos` manages one rule list and leaves the others as held; `get_port_rules` returns the
+rules of every list that acts on a port, each marked `managed` or not, and is expected on 5 of
+the 7 families of the access-switch list. A scope with a port that holds
+another list, which the managed one could only replace, is refused per value. Rules bound to a
+VLAN or a routed interface stay unread (`GAPS.md`, 2026-12-26). P12:
+`AaaServerConfig.acct_secret` states a separate accounting secret, which 2 families of this list
+hold.
+
+*Device checks of this delta, open:* whether the untagged native VLAN passes on a trunk whose
+list is held empty, on the 3 families of P2 (the outcome is recorded here); whether "both" means
+that either method admits, on 2 families of P1, which raise for it until then; the order in
+which 1 family evaluates two policies that name one port, and 1 evaluates port rules beside its
+general ones (P4).

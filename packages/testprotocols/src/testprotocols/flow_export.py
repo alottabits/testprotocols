@@ -25,18 +25,18 @@ class FlowExport(Protocol):
         """Configure the export of flow records, or remove it.
 
         One collector. ``set_flow_export(None)`` removes the export. ``interfaces`` are the
-        interfaces whose received (ingress) traffic is exported. An empty *interfaces* is a
-        caller error (``ValueError``): it does not mean every interface, unlike the empty tuples
-        elsewhere in the contract that mean any; removal is ``set_flow_export(None)``. An
-        interface name the device does not hold raises ``KeyError``, from the driver's own read
-        before any write. A *collector_port* of 0 is a caller error (``ValueError``). ``source``
-        is a source address the device holds, in address form only; a family that cannot set it
-        in that form refuses a non-``None`` value. A field left ``None`` on a write reads back
-        as the value the device holds, which may be the family's default. A family that exports
-        one protocol only refuses the others per value, as it does a sampling rate it cannot set
-        and a subset of interfaces where it exports for all. Under each protocol a record
-        carries at least source and destination address and port, protocol, input interface,
-        packets and bytes.
+        interfaces whose received (ingress) traffic is exported. ``interfaces=()`` means that the
+        export is held and no interface feeds it, never "every interface". A family that cannot hold
+        such an export refuses it per value. Removal is ``set_flow_export(None)``. An interface name
+        the device does not hold raises ``KeyError``, from the driver's own read before any write. A
+        *collector_port* of 0 is a caller error (``ValueError``). ``source`` is a source address the
+        device holds, in address form only; a family that cannot set it in that form refuses a
+        non-``None`` value. *source* or *sampling_rate* ``None`` writes the device's default: a
+        value held from before is taken away. The driver's docstring states the default rate. A
+        family that exports one protocol only refuses the others per value, as it does a sampling
+        rate it cannot set and a subset of interfaces where it exports for all. Under each protocol
+        a record carries at least source and destination address and port, protocol, input
+        interface, packets and bytes.
 
         ``None`` takes away the collector port and source address an earlier write set. The
         export's record fields are device-wide, and ``None`` returns them to the device's
@@ -56,5 +56,12 @@ class FlowExport(Protocol):
 
         An export held switched off is configured: it reads as its record with ``enabled=False``,
         never ``None``.
+
+        ``sampling_rate`` is the rate in effect, the device's default included, and ``1`` where
+        every packet is counted. It is ``None`` only where the family holds the rate on the
+        interface and no interface feeds the export. Interfaces with different rates raise the
+        no-acknowledgement error naming them. ``source`` is ``None`` where no source address is set
+        and the device chooses one. A source held in another form (an interface, say) raises, naming
+        it.
         """
         ...

@@ -38,11 +38,15 @@ class StaticRoutes(Protocol):
         """Create the entry ``route`` states, or update its non-key fields in place.
 
         Creates the entry, or updates its non-key fields (``name``, ``probe``, ``distance``,
-        ``tag``, ``enabled``) in place where the entry of ``route``'s key ``(vrf,
-        destination_cidr, gateway, interface)`` is held (``StaticRoute``, *Identity*;
+        ``tag``, ``enabled``, ``discard_notice``) in place where the entry of ``route``'s key
+        ``(vrf, destination_cidr, gateway, interface)`` is held (``StaticRoute``, *Identity*;
         ``route.vrf`` ``None`` = the main table). Changing a next hop is a removal and an add. An
-        entry of another key, in this instance or another, is not touched. Idempotent by key —
-        repeating a call converges to the same state.
+        entry of another key, in this instance or another, is not touched. A family that cannot
+        hold a discard route beside a next hop for one destination (one route object, or one entry,
+        per destination) refuses the add of either per value (``NotSupportedError``) while the
+        other is held, naming it. A field a discard route of the family cannot hold (a *probe*, a
+        *tag*) is refused per value on such a route. Idempotent by key — repeating a call converges
+        to the same state.
 
         On a family that holds a field per route rather than per next hop (a name, a distance, a
         tag, the administrative state), the write is sent: it changes the field for the sibling
@@ -51,14 +55,26 @@ class StaticRoutes(Protocol):
         whose route object holds a list of next hops, the write adds the next hop to the route
         object, creating the object where none is held.
 
-        Reading the routes back (``list_static_routes``) reports them in no particular order.
-        A destination with host bits set is malformed (``ValueError``): it is never written as
-        the network it lies in (``docs/archetypes/README.md``, "Reads back").
-        A next hop of another address family than the destination (an IPv6 next hop for an
-        IPv4 destination, or the reverse) is malformed too (``ValueError``). An entry whose
-        ``gateway`` and ``interface`` are both ``None`` is malformed (``ValueError``). A ``tag`` of
+        Reading the routes back (``list_static_routes``) reports them in no particular order. A
+        destination with host bits set is malformed (``ValueError``): it is never written as the
+        network it lies in (``docs/archetypes/README.md``, "Reads back"). A next hop of another
+        address family than the destination (an IPv6 next hop for an IPv4 destination, or the
+        reverse) is malformed too (``ValueError``). An entry whose ``gateway`` and ``interface`` are
+        both ``None`` is malformed (``ValueError``) unless ``discard`` is ``True``. A ``tag`` of
         ``0`` or outside ``1`` to ``4294967295`` is malformed (``ValueError``) on every family,
         before anything is sent.
+
+        ``discard_notice`` is a non-key field: where the destination already holds a discard route,
+        writing the other value changes that route and adds no second one. On a family where one
+        setting decides the notice for every discard route (a setting of the null interface, say), a
+        value other than the one in effect is written there, and every other discard route reads the
+        new value too; the driver states that reach in a ``lossy:`` line ("Shared-object scope"),
+        which also names the order of the two steps. A value equal to the one in effect leaves the
+        setting alone.
+
+        Writing that setting is one of the steps the failure outcome covers. After a rejection the
+        setting and the entry are as found where the family commits atomically; otherwise the steps
+        applied before the rejection stay, the setting included where it was written first.
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
@@ -105,17 +121,19 @@ class StaticRoutes(Protocol):
         *interface* are passed explicitly in the key form, ``None`` meaning the entry names none:
         the protocol declares the default ``...`` only so that the name form stays callable (as
         ``GatewayRedundancy.get_group`` declares one), and omitting either in the key form is a
-        ``ValueError``. Raises ``KeyError`` where no entry answers. Where two or more held entries
-        answer to the key (a family whose own key is a number it assigns), the call removes every
-        one (``docs/archetypes/README.md``, "Where two or more held objects answer to the key
-        itself"). On a family whose route object holds a list of next hops, removing the last next
-        hop removes the route object. The removal takes the object whole, settings no read reports
-        included. It is refused only where the family cannot remove the object, or where the result
-        would not read back. It is sent too where ``list_static_routes`` raises over the entry that
-        answers: a removal by key needs nothing the read could not state. Where a held entry cannot
-        be read and may be the one named (nothing readable of its key differs from the request), the
-        call raises the no-acknowledgement error naming the entry, never ``KeyError``, and nothing
-        is sent; where any readable part of its key differs, it is another entry
+        ``ValueError``. ``gateway=None`` with ``interface=None`` names the discard route of the
+        destination, whatever its ``discard_notice``. A setting that decides the notice for every
+        discard route stays as held. Raises ``KeyError`` where no entry answers. Where two or more
+        held entries answer to the key (a family whose own key is a number it assigns), the call
+        removes every one (``docs/archetypes/README.md``, "Where two or more held objects answer to
+        the key itself"). On a family whose route object holds a list of next hops, removing the
+        last next hop removes the route object. The removal takes the object whole, settings no read
+        reports included. It is refused only where the family cannot remove the object, or where the
+        result would not read back. It is sent too where ``list_static_routes`` raises over the
+        entry that answers: a removal by key needs nothing the read could not state. Where a held
+        entry cannot be read and may be the one named (nothing readable of its key differs from the
+        request), the call raises the no-acknowledgement error naming the entry, never ``KeyError``,
+        and nothing is sent; where any readable part of its key differs, it is another entry
         (``docs/archetypes/README.md``, "Which error").
 
         Name form (deprecated): *name* given, *destination_cidr* ``None``, *gateway* and *interface*
@@ -154,17 +172,18 @@ class StaticRoutes(Protocol):
         ``vrf``, one record per next hop, in no particular order (``StaticRoute``, *Identity*).
         Where the device holds two entries of one key (a family whose own key is a number it
         assigns), the read raises naming them (``docs/archetypes/README.md``, "Ambiguous object").
-        An entry the record cannot state still raises naming it: a discard or blackhole entry, a
-        next hop learned from DHCP, a next hop in another routing instance. So does an entry of
-        which a reported field would be false: one that holds a second ranking beside the distance,
-        or one that follows a health check the record cannot name, where ``probe`` ``None`` would
-        say that it follows none. So does an entry that holds a second tag, or a tag with a type
-        qualifier, which ``tag`` cannot state (``StaticRoute``). The error names the entry and the
-        setting (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no
-        field for is no obstacle: the entry is reported with the fields the record has, the driver's
-        docstring states which settings it knows it does not report, and a write that keeps the
-        entry keeps them (``docs/archetypes/README.md``, "Read and write reach"; ``GAPS.md``,
-        2026-12-15). A numeric route tag and the entry's own administrative state are reported
+        An entry the record cannot state still raises naming it: a next hop learned from DHCP, a
+        next hop in another routing instance. So does an entry bound to a deleted probe whose name
+        can no longer be read (``StaticRoute.probe``). So does an entry of which a reported field
+        would be false: one that holds a second ranking beside the distance, or one that follows a
+        health check the record cannot name, where ``probe`` ``None`` would say that it follows
+        none. So does an entry that holds a second tag, or a tag with a type qualifier, which
+        ``tag`` cannot state (``StaticRoute``). The error names the entry and the setting
+        (``docs/archetypes/README.md``, "Error text"). Any other setting the record has no field for
+        is no obstacle: the entry is reported with the fields the record has, the driver's docstring
+        states which settings it knows it does not report, and a write that keeps the entry keeps
+        them (``docs/archetypes/README.md``, "Read and write reach"; ``GAPS.md``, 2026-12-15). A
+        numeric route tag and the entry's own administrative state are reported
         (``StaticRoute.tag``, ``enabled``). A driver that does not yet state the tag raises over an
         entry that holds one, as does every driver over an entry that takes its tag from a setting
         held above the route, the error naming that setting. Two cases keep a raise for now: a

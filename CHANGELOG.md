@@ -37,15 +37,17 @@ their tags and PR history.
   boot check. Migration: implement them, raising `NotSupportedError` from the ones the device
   lacks; keep `verify_cpe_is_booting` delegating to `verify_booting` until its removal.
   no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M19, M20; PR #101.
-- **protocol members** `testprotocols.tr069_client:Tr069Client.set_acs`, `get_acs` — new
-  mandatory members: the CPE's own ACS configuration as an `AcsConfig`, the passwords `None` on
-  every read. `set_acs(config, *, enabled: AcsClientSwitch)` takes the ACS client's switch as a
-  keyword-only request with no default: `ON` or `OFF` writes it, `AS_HELD` sends nothing for
+- **protocol members** `testprotocols.tr069_client:Tr069Client.set_acs`, `get_acs` — new mandatory
+  members: the CPE's own ACS configuration as an `AcsConfig`, each password a `Secret` in the form
+  the device gives it. `set_acs(config, *, enabled: AcsClientSwitch)` takes the ACS client's switch
+  as a keyword-only request with no default: `ON` or `OFF` writes it, `AS_HELD` sends nothing for
   it, and `config.enabled` is neither written nor read on a write, whichever value it holds;
-  `get_acs().enabled` reads the switch as an `AcsClientSwitchKind`, `UNKNOWN` only where the
-  family publishes the switch's write and no read of it (the client is then confirmed by
-  `is_tr069_connected`). Migration: implement both. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #132.
+  `get_acs().enabled` reads the switch as an `AcsClientSwitchKind`, `UNKNOWN` only where the family
+  publishes the switch's write and no read of it (the client is then confirmed by
+  `is_tr069_connected`). Migration: implement both. no proposal; design
+  `docs/architecture/cpe-gateway-protocol-design.md` M22; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P18; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #132, #000.
 - **protocol member** `testprotocols.ntp_config:NtpConfig.get_sync_state` — new mandatory
   member: the clock's synchronisation state as an `NtpSyncState`; a status word the driver
   does not recognise is `NtpSyncStatus.UNKNOWN`, never raised, and a reply with no status
@@ -309,11 +311,12 @@ their tags and PR history.
   records, `inside_address` always the inside host. Migration: implement it, or the stub
   `raise NotSupportedError("NAT translation read")`.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P2; PR #115.
-- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member:
-  the state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without
-  a designated-router role. Migration: implement it, or the stub
-  `raise NotSupportedError("OSPF neighbour read")`.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; PR #115.
+- **protocol member** `testprotocols.ospf:Ospf.get_ospf_neighbors` — new mandatory member: the
+  state of every OSPF neighbour as `OspfNeighborStatus` records, the state alone without a
+  designated-router role, of the one process that `vrf` and `version` select (`version`
+  required). Migration: implement it, or the stub `raise NotSupportedError("OSPF neighbour
+  read")`. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P3; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #115, #000.
 - **protocol member** `testprotocols.network_probe:NetworkProbe.icmp_can_reach(size, source, vrf, dont_fragment)`
   — four defaulted keyword-only inputs: the IP packet length, header included; a source
   address the device holds; the routing instance, in the vocabulary of `RouteEntry.vrf`
@@ -410,35 +413,34 @@ their tags and PR history.
   `uplink` and implements the period behaviour; at removal `uplink` becomes required and
   `wan_label` goes.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
-- **protocol members** `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink` and
-  every member that takes or returns an uplink — one uplink name, effective at once: the name
-  `get_uplinks()` reports for the uplink, the device's own key for the WAN interface (the rule
-  in the `testprotocols.wan_uplinks` module docstring, cited by each member). Bound:
-  `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
+- **protocol members** `testprotocols.wan_uplinks:WanUplinks.get_uplinks`, `get_uplink` and every
+  member that takes or returns an uplink — one uplink name, effective at once: the name
+  `get_uplinks()` reports for the uplink, the device's own key for the uplink, which is the
+  interface's name where the interface carries one uplink and the uplink's own key where it carries
+  several (the rule in the `testprotocols.wan_uplinks` module docstring, cited by each member).
+  Bound: `TrafficShaping.set_uplink_bandwidth`, `get_uplink_limits`, `get_uplink_bandwidth`,
   `get_class_counters`, `set_uplink_declared_capacity`, `get_uplink_declared_capacities`;
   `SiteToSiteVpn.get_vpn_path_metrics` (its keys and `PathMetrics.link_name`) and
   `get_vpn_session_metrics` (`VpnSessionMetrics.uplink`); `VpnPeerStatus.uplink`;
   `UplinkSelectionRule.preferred_uplink`, `UplinkSelectionSettings.default_uplink`,
-  `SdwanPolicyManager.get_default_uplink`, `set_default_uplink`;
-  `NatRules.get_uplink_translation`, `set_uplink_translation`
-  (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink` of
-  `PortForwardRule`, `OneToOneNatRule` and `OneToManyNatRule`; `Router.get_wan_path_metrics`
+  `SdwanPolicyManager.get_default_uplink`, `set_default_uplink`; `NatRules.get_uplink_translation`,
+  `set_uplink_translation` (`UplinkTranslation.uplink`), `OutboundNatRule.uplink`, and the `uplink`
+  of `PortForwardRule`, `OneToOneNatRule` and `OneToManyNatRule`; `Router.get_wan_path_metrics`
   (its keys, which were "WAN interface names") and `Router.get_link_health` (its `uplink`).
   `get_class_counters`, the NAT uplink-translation pair, `OutboundNatRule` and the
-  declared-capacity pair are new in this release and carry the rule from their first release.
-  Old shape: "the uplink" undefined, each member keyed as the family's data is keyed (a link
-  label, an object id, a transport label several interfaces share); new shape: one key, the
-  status read's name, a label readable as `UplinkStatus.transport`. Where the translation is
-  not one-to-one, a write is refused per value (`NotSupportedError` naming the uplink and the
-  label) and a read fails with the no-acknowledgement error naming the label ("Ambiguous
-  object"). On `TrafficShaping`, an uplink the device does not hold raises `KeyError`: from the
-  driver's own read before any write on `set_uplink_bandwidth` and
-  `set_uplink_declared_capacity`, and on `get_class_counters` (released `set_uplink_bandwidth`:
-  the case unstated). The signatures are unchanged. Migration: a driver translates each
-  label-keyed member through its uplink list, refuses a value it cannot translate one-to-one,
-  and raises `KeyError` for an uplink the device does not hold on the three `TrafficShaping`
-  members.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3; PR #122.
+  declared-capacity pair are new in this release and carry the rule from their first release. Old
+  shape: "the uplink" undefined, each member keyed as the family's data is keyed (a link label, an
+  object id, a transport label several interfaces share); new shape: one key, the status read's
+  name, a label readable as `UplinkStatus.transport`. Where the translation is not one-to-one, a
+  write is refused per value (`NotSupportedError` naming the uplink and the label) and a read fails
+  with the no-acknowledgement error naming the label ("Ambiguous object"). On `TrafficShaping`, an
+  uplink the device does not hold raises `KeyError`: from the driver's own read before any write on
+  `set_uplink_bandwidth` and `set_uplink_declared_capacity`, and on `get_class_counters` (released
+  `set_uplink_bandwidth`: the case unstated). The signatures are unchanged. Migration: a driver
+  translates each label-keyed member through its uplink list, refuses a value it cannot translate
+  one-to-one, and raises `KeyError` for an uplink the device does not hold on the three
+  `TrafficShaping` members. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P3;
+  Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P5; PRs #122, #000.
 - **fields** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.load_balancing_enabled`,
   `active_active_vpn` — now `bool | None` (released: `bool`), still required and in their
   released positions. `load_balancing_enabled` has one definition: default-routed internet
@@ -877,8 +879,10 @@ their tags and PR history.
   `DnsHostOverride`), where it took a name: `remove_member` removes the member with that name
   and kind, `remove_host_override` the override with that name and address (`KeyError` where
   none). No released version carries the earlier shape, so a consumer of a released version has
-  nothing to do. Migration: take the record and match by all its fields.
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7; PR #122.
+  nothing to do. Migration: take the record and match by its key, name and kind, or name and
+  address; `DnsHostOverride.enabled` and `match_subdomains` are no part of it.
+  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7;
+  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #122, #000.
   *Temporary row: the release PR removes it.*
 - **models and protocol members** `testprotocols.models:RuleAction`, `MalwareMode`,
   `L3Rule`, `ShapingRule`, `ReservedRange`, `DhcpReservation`, `OneToOneNatRule`,
@@ -1079,17 +1083,95 @@ their tags and PR history.
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
   2026-12-10). design `docs/architecture/sdwan-appliance-protocol-design.md`
   (2026-12-09 delta), Proposal `docs/proposals/2026-12-11-reversible-writes.md` P12; PRs #122, #124.
-- **enum member** `testprotocols.models:WanMode.UNKNOWN` — a member of the enum new in this
-  release: the device does not state how the connection obtains its address, or states a word
-  this contract has no member for; a driver reports it and never picks `DHCP` or `STATIC` in its
-  place ("Nothing picked", "Unrecognised word"). It is a read value: a write may carry it only
-  for a connection that reads `UNKNOWN`, where it leaves the addressing method as the device
-  holds it, so `set(get())` sends nothing for it; on any other connection it is a caller error
-  (`ValueError`). No released version carries the earlier shape, so a consumer of a released
-  version has nothing to do. Migration: report `UNKNOWN` for a connection whose addressing method
-  the family does not publish, where `DHCP` was reported, and accept it on a write as stated. no
-  proposal; design `docs/architecture/cpe-gateway-protocol-design.md` (2026-12-09 delta);
-  PR #122. *Temporary row: the release PR removes it.*
+- **enums, models and protocol members** `testprotocols.models:WanMode`, `WanMode.UNKNOWN`,
+  `WanModeKind`, `WanKeep`, `WanUnreported`, `WanConnectionConfig.vlan`, `HeldWanConnection`,
+  `testprotocols.wan_connection:WanConnection.set_wan_connection`, `get_wan_connection`,
+  `list_wan_connections` — the addressing mode is a request enum and a result enum: `WanMode` loses
+  `UNKNOWN` and gains `AS_HELD` (keep the method the connection holds), `WanModeKind` holds
+  `UNKNOWN` (the device does not state the method, or states a word with no member). The two reads
+  return `HeldWanConnection`; the write keeps `WanConnectionConfig`. A tag, a service name or an
+  interface beneath that the family does not publish reads `WanUnreported.NOT_REPORTED`, never
+  `None`, and a write keeps one with `WanKeep.AS_HELD`. A mode other than `AS_HELD` on a connection
+  that reads `UNKNOWN` is refused per value. No released version carries the earlier shape, so a
+  consumer of a released version has nothing to do. Migration: read into `HeldWanConnection`,
+  accept `AS_HELD` on every held connection, compare the request with the held record part by part;
+  report a tag, a service name or an interface beneath that the family does not publish as
+  `WanUnreported.NOT_REPORTED`, and take only `WanKeep.AS_HELD` for it. Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1; PRs #122, #000. *Temporary row: the release PR
+  removes it.*
+- **enums and models** `testprotocols.models:WanIpv6Mode`, `WanIpv6ModeKind`, `WanIpv6`,
+  `HeldWanIpv6` — the IPv6 mode split in the same way: `WanIpv6Mode` gains `AS_HELD`, and
+  `WanIpv6ModeKind` holds `UNKNOWN`. `ipv6=None` is "no IPv6 part", `DISABLED` "a part held and
+  switched off", in both records. No released version carries the earlier shape, so a consumer of a
+  released version has nothing to do. Migration: report `WanIpv6ModeKind.UNKNOWN` where the device
+  does not state the method, where the driver raised or named one; report a part that is held
+  switched off as `WanIpv6ModeKind.DISABLED`, where the driver raised or gave `None`, and `None`
+  only where there is no part; on a write remove the part for `None`, switch it off for `DISABLED`,
+  and refuse the one of the two that the family cannot hold. Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P2; PR #000. *Temporary row: the release PR removes
+  it.*
+- **models** `testprotocols.models:PppoeCredentials.password`, `PppoeCredentials.service_name`,
+  `HeldPppoeCredentials` — the PPPoE password is a `Secret`, required in both records, and a read
+  gives it in the form the family has (`CLEAR`, `DEVICE_STORED`, `UNREADABLE`), where it read
+  `None`; the reads return `HeldPppoeCredentials`, whose `service_name` is always stated. No
+  released version carries the earlier shape, so a consumer of a released version has nothing to
+  do. Migration: pass `Secret(SecretForm.CLEAR, text)`; fill the password from the read,
+  `UNREADABLE` where the read gives no form a write can take; return `HeldPppoeCredentials` from
+  the reads, with `service_name` stated. Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P3;
+  PR #000. *Temporary row: the release PR removes it.*
+- **protocol member** `testprotocols.wan_connection:WanConnection.remove_wan_connection` — new
+  mandatory member: `remove_wan_connection(name: str) -> None` takes a connection away whole;
+  `set_wan_connection` creates a connection under an unknown name where the family can, and raises
+  `KeyError` otherwise. No released version carries the earlier shape, so a consumer of a released
+  version has nothing to do. Migration: every implementer of `WanConnection` adds the member; a
+  family that cannot create a connection adds the stub `def remove_wan_connection(self, name: str)
+  -> None: raise NotSupportedError("remove_wan_connection: this family creates no WAN
+  connection")`, with its framework's own error. Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P4; PR #000. *Temporary row: the release PR removes
+  it.*
+- **fields** `testprotocols.models:WanConnectionConfig.lower_interface`,
+  `HeldWanConnection.lower_interface` — the interface beneath the connection, by the device's own
+  name; keyword-only, with no default, in both records; `None` is a connection over no interface.
+  No released version carries the earlier shape, so a consumer of a released version has nothing to
+  do. Migration: state `HeldWanConnection.lower_interface` in every read: the name, `None` where
+  the connection runs over no interface, `NOT_REPORTED` where the family does not state it; write a
+  name or `None`, or refuse it; for a new connection take the interface from the request, and raise
+  `KeyError` for `AS_HELD`; every request you build states `lower_interface`, `AS_HELD` where
+  nothing should move. Proposal `docs/proposals/2026-12-15-wan-mode-split.md` P6; PR #000.
+  *Temporary row: the release PR removes it.*
+- **fields and protocol members** `testprotocols.models:HostBlock.schedule`, `HostBlock.schedules`,
+  `LanHost.ipv4_address`, `LanHost.ipv4_addresses`, `LanHost.ipv6_addresses`, `AcsConfig.password`,
+  `AcsConfig.connection_request_password`, `DnsHostOverride.enabled`,
+  `DnsHostOverride.match_subdomains`, `UspController.enabled`, `WpsMethod.UNSTATED`,
+  `testprotocols.usp_agent:UspAgent.get_controller`, `UspAgent.list_controllers`,
+  `UspAgent.remove_controller` — records and members of the CPE gateway this release adds, changed
+  on `main` before the release; their *Added* rows state the shapes. No released version carries
+  the earlier shape, so a consumer of a released version has nothing to do. Migration, only for a
+  driver written against `main`: `HostFilter` joins the entries of a host, reports the times in the
+  one form and removes every entry; `UspAgent` implements `remove_controller` and
+  `list_controllers` in place of `get_controller`, stops deleting other controllers and stops
+  choosing a setting the record has no field for; `DnsForwarder` fills both new fields on a read
+  and refuses per value what the family cannot hold; `Tr069Client` tags both passwords, refuses
+  `UNREADABLE` and stops taking `None` as "leave as held"; `HostTable` returns every address, and
+  `None` for IPv6 where the family publishes none; `WifiOnboarding` returns `UNSTATED` for a
+  session whose method the device does not state. Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P1, P2, P3, P4, P5, P6; PR #000. *Temporary
+  row: the release PR removes it.*
+- **fields** `testprotocols.models:WifiStation.associated_since`, `WifiStation.tx_bytes`,
+  `WifiStation.rx_bytes`, `WifiStation.tx_packets`, `WifiStation.rx_packets`,
+  `WifiStation.tx_retries` — released fields widened to `float | None` and `int | None`, with no
+  deprecation period (`docs/architecture/precise-types-design.md`, "The no-period exception"):
+  `None` means that the driver cannot give the figure for a station, and `0` or the time of the
+  read never stands in for it. They stay required, in their released positions. Migration: a driver
+  without a value returns `None` instead of a constant; one that fills every field still conforms.
+  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1; PR #000.
+- **fields** `testprotocols.models:WifiBssConfig.mfp`, `WifiBssConfig.dtim_period`,
+  `WifiBssConfig.captive_portal` — released fields widened by `None`, "the device does not report
+  the setting for a BSS", with no deprecation period (the same exception); still required, in their
+  released positions. No member of `WifiBss` takes `None` for them, and `mfp` narrows to `MfpMode |
+  None` when its text form goes. Migration: a driver without a value returns `None` instead of a
+  usual value or one worked out from `security_mode`; one that fills every field still conforms.
+  Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P2; PR #000.
 - **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — members of the
   enum new in this release: a host over a USB link, over a passive optical network interface,
   and by Thread over IEEE 802.15.4 radio. They are added by the maintainer's decision of
@@ -1113,23 +1195,25 @@ their tags and PR history.
   entries of one key `(vrf, destination_cidr, gateway, interface)` (a family whose own key is a
   number it assigns), the read raises naming them ("Ambiguous object"), and a removal by the key
   removes every one (the docstring stated `(vrf, name)` unique in the list, and not what a
-  device holding two reads). An entry the record cannot state still raises naming it: a discard
-  or blackhole entry, a next hop learned from DHCP, a next hop in another routing instance, and
-  an entry of which a reported field would be false (a second ranking beside the distance, a
-  health check the record cannot name, or a second tag or one with a type qualifier), the error
-  naming the entry and the setting, a write of its key raising the same error; any other setting
-  the record has no field for is no obstacle: the entry is reported and the driver's docstring
-  names the setting; a route with several next hops, or with an interface as its next hop, is
-  stated as one record per next hop where the family's pages show the form; a distance or
-  interface next hop that no output the read fetches carries makes the read raise naming the
-  entry and the field, never `None` for a value not read; a route the device installs itself,
-  with no configured entry behind it, is not listed; on a family whose entry holds a preference
-  per route and one per next hop, a held per-route preference makes the read raise naming the
-  route, and a write onto that route raises the same error. Migration: raise for two entries of
-  one key and for an entry the record cannot state, and report every other entry. design
-  `docs/architecture/static-routes-protocol-design.md` (2026-12-09 and 2026-12-25 deltas);
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P4; PRs #122, #124, #141.
+  device holding two reads). An entry the record cannot state still raises naming it: a next hop
+  learned from DHCP, a next hop in another routing instance, an entry bound to a deleted probe
+  whose name can no longer be read, and an entry of which a reported field would be false (a
+  second ranking beside the distance, a health check the record cannot name, or a second tag or
+  one with a type qualifier), the error naming the entry and the setting, a write of its key
+  raising the same error; any other setting the record has no field for is no obstacle: the
+  entry is reported and the driver's docstring names the setting; a route with several next
+  hops, or with an interface as its next hop, is stated as one record per next hop where the
+  family's pages show the form; a distance or interface next hop that no output the read fetches
+  carries makes the read raise naming the entry and the field, never `None` for a value not
+  read; a route the device installs itself, with no configured entry behind it, is not listed;
+  on a family whose entry holds a preference per route and one per next hop, a held per-route
+  preference makes the read raise naming the route, and a write onto that route raises the same
+  error. Migration: raise for two entries of one key and for an entry the record cannot state,
+  and report every other entry. design `docs/architecture/static-routes-protocol-design.md`
+  (2026-12-09 and 2026-12-25 deltas); Proposal `docs/proposals/2026-12-11-reversible-writes.md`
+  P2, `docs/proposals/2026-12-24-driver-rules.md` P4,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8,
+  `docs/proposals/2026-12-25-probe-schedule.md` P1; PRs #122, #124, #141, #000.
 - **field** `testprotocols.models:StaticRoute.name` — where the family holds a name,
   description or comment field and a held entry's field is empty, the read reports `None`, and
   a write of `None` leaves the field empty (the docstring did not state the read of an empty
@@ -1263,13 +1347,16 @@ their tags and PR history.
   `get_command_authorization`, `get_accounting`, `set_command_authorization`, `set_accounting`,
   `get_aaa_model_enabled`, `set_aaa_model_enabled`, `get_remote_login_auth`,
   `set_remote_login_auth` — `OperatorLogin` is unreleased: its unreleased *Added* row is amended
-  in place, and no released symbol changes. The two order reads return `list[LoginSource] | None`
-  (`None` for "nothing configured"); the four per-level members take a required keyword-only
-  `level: int | None`; the four members `get_aaa_model_enabled`, `set_aaa_model_enabled`,
-  `get_remote_login_auth` and `set_remote_login_auth` are new mandatory members. Migration:
-  implement them, or stub each as `raise NotSupportedError("<what the family lacks>")`, the AAA
-  model read returning `None` where the family has no such switch.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P8; PR #124.
+  in place, and no released symbol changes. The two order reads return `list[LoginSource] |
+  None` (`None` for "nothing configured"); the four per-level members take a required
+  keyword-only `level: int | None`, and the two accounting members a required keyword-only
+  `scope: AccountingScope` beside it (a scope for which the cited pages do not show whether the
+  family accounts it is refused, read and write); the four members `get_aaa_model_enabled`,
+  `set_aaa_model_enabled`, `get_remote_login_auth` and `set_remote_login_auth` are new mandatory
+  members. Migration: implement them, or stub each as `raise NotSupportedError("<what the family
+  lacks>")`, the AAA model read returning `None` where the family has no such switch. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P8,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PRs #124, #000.
 - **parameters** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — *secret* is
   `str | Secret` (a plain `str` stays the clear secret); an `UNREADABLE` secret is malformed
   (`ValueError`), and a family with no input form for stored text refuses `DEVICE_STORED` per
@@ -1298,8 +1385,8 @@ their tags and PR history.
   of 2026-12-11: two identities for one route cannot coexist, and a re-add by name would
   silently add a path). The record is keyword-only (`@dataclass(kw_only=True)`), its fields in order `destination_cidr`,
   `gateway` and `interface` (both `str | None`, required: the next-hop address and the exit
-  interface, at least one given, both `None` malformed), then `vrf`, `name`, `probe` and
-  `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
+  interface, at least one given, both `None` malformed unless
+  `discard` is `True`), then `vrf`, `name`, `probe` and `distance` (`int | None`, the administrative distance in the family's own scale, `None` none
   configured), each defaulting to `None`. `next_hop` is renamed `gateway`, so a positional
   construction and one naming `next_hop` raise `TypeError`. An entry is identified by
   `(vrf, destination_cidr, gateway, interface)`; the name is a label, not a key (`None` the
@@ -1329,7 +1416,8 @@ their tags and PR history.
   `distance` where its cited pages show them or its parse carries them (with `unverified:`),
   implements the key form of `remove_static_route`, and keeps the name form for the period with
   its `DeprecationWarning`; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P2,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #124, #000.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — the key
   form: `remove_static_route(name: str | None = None, vrf: str | None = None, *,
   destination_cidr: str | None = None, gateway: str | None = ..., interface: str | None = ...)`.
@@ -1465,28 +1553,31 @@ their tags and PR history.
   they neither show the switch nor establish its absence. A released driver without them no longer
   passes `isinstance`.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
-- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — the write
-  sends the server's or relay's own setting and nothing else: it does not switch the device-wide
-  DHCP service on, and is not refused while that service is off, nor for an interface in a
-  routing instance whose DHCP switch no member reads (the instance's switch plays no part in the
-  write); a server or relay held switched off reads with its mode, its settings and
-  `enabled=False`, and `enabled` on a write sends its own switch-off or switch-on form; the driver adds no range of its own (the
-  gateway excluded on pool creation goes) and reports every held range that excludes addresses
-  of the pool in `reserved_ranges`, wherever the family keeps it; `DhcpMode.DISABLED` is stated
-  to remove the interface's server and relay configuration, its reported reserved ranges
-  included (on a family that keeps a reported range as a global excluded range, in the steps the
-  docstring names). Migration: as *Consumer action* states.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
-- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
-  `get_bgp_config() -> BgpConfig | None` and `get_ospf_config() -> OspfConfig | None`: `None`
-  where the device holds no process (on a family whose process is an object that always exists
-  and whose never-configured state is on no cited page, the read never returns `None`, a gap the
-  family's driver states; on a family whose only BGP off state carries AS 0, a record with AS 0
-  that holds neighbours or networks reads switched off), where the released reads returned
-  `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it. Effective at once
-  with no deprecation period (a stated departure, the maintainer's decision of 2026-12-11: the
-  opt-in selector's legacy form cannot tell "absent" from "switched off", so a caller that
-  writes its legacy read back keeps creating a switched-off process). Old shape:
+- **protocol member** `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` — the
+  write sends the server's or relay's own setting and nothing else: it does not switch the
+  device-wide DHCP service on, and is not refused while that service is off, nor for an
+  interface in a routing instance whose DHCP switch no member reads (the instance's switch plays
+  no part in the write); a server or relay held switched off reads with its mode, its settings
+  and `enabled=False`, and `enabled` on a write sends its own switch-off or switch-on form; the
+  driver adds no range of its own (the gateway excluded on pool creation goes) and reports every
+  held range that excludes addresses of the pool in `reserved_ranges`, wherever the family keeps
+  it; `DhcpMode.DISABLED` is stated to remove the interface's server and relay configuration,
+  its reported reserved ranges included (on a family that keeps a reported range as a global
+  excluded range, in several steps, a rejected one named). Migration: as *Consumer action*
+  states. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P14,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #124, #132, #000.
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
+  `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
+  `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
+  instance (and, for OSPF, the version) selected (on a family whose process is an object that
+  always exists and whose never-configured state is on no cited page, the read never returns
+  `None`, a gap the family's driver states; on a family whose only BGP off state carries AS 0, a
+  record with AS 0 that holds neighbours or networks reads switched off), where the released
+  reads returned `BgpConfig(enabled=False, as_number=0)` and a disabled `OspfConfig` for it.
+  Effective at once with no deprecation period (a stated departure, the maintainer's decision of
+  2026-12-11: the opt-in selector's legacy form cannot tell "absent" from "switched off", so a
+  caller that writes its legacy read back keeps creating a switched-off process). Old shape:
   `BgpConfig(False, 0)` for no process, `enabled=False` removing the process on most families;
   new shape:
   ```python
@@ -1504,47 +1595,52 @@ their tags and PR history.
   device.bgp.set_bgp_config(None)   # removes the process
   ```
   Migration: a driver returns `None` for no process; see *Consumer action*.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PRs #124, #000.
 - **protocol members and models** `testprotocols.bgp:Bgp.set_bgp_config`,
   `testprotocols.ospf:Ospf.set_ospf_config`, `testprotocols.models:BgpConfig`,
-  `OspfConfig.router_id` — the write parameters widen to `BgpConfig | None` and `OspfConfig | None`,
-  which every implementer takes: `None` removes the process (on a device that holds none it sends
-  nothing; the removal takes the process whole, settings no read reports included; refused per value
-  on a family whose process is an object that always exists and whose never-configured state is on
-  no cited page, and on a family on which no operation removes the BGP process; a driver that
-  removed the process on `enabled=False` in 0.13.0 and earlier sends that same form on `None`).
-  `enabled=False` means one thing on every family, effective at once (the released text did not
-  state it): the process is held and switched off, created switched off on a device with no process;
-  a family that cannot hold a switched-off process refuses it per value (`NotSupportedError`),
-  naming the removal; on a family whose only BGP off state carries AS 0, `enabled=False` is accepted
-  only with AS 0 and refused per value with any other AS. A setting the family's documentation says
-  is shared beyond the managed object is written like any other field, the driver's docstring
-  stating its reach, and `None` leaves it; a write equal to the held state sends nothing, also where
-  the family refuses its value per value. `OspfConfig.router_id` is the configured router ID only,
-  the OSPF context's own, `""` where none is configured: a driver no longer reports the ID the
-  device chose in it, nor (on a family whose OSPF instance falls back to a device-wide router ID)
-  the device-wide one. Migration: return `None` for no process, remove it on `None`, refuse
-  `enabled=False` where no switched-off process can be held, write a shared setting and state its
-  reach, report the configured OSPF router ID only. Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P7, `docs/proposals/2026-12-24-driver-rules.md`
-  P1, P2; PRs #124, #141.
+  `OspfConfig.router_id` — the write parameters widen to `BgpConfig | None` and `OspfConfig |
+  None`, which every implementer takes: `None` removes the process selected by `vrf` (and, for
+  OSPF, by `version`, which is required with `None`; where no such process is held it sends
+  nothing; the removal takes the process whole, settings no read reports included; refused per
+  value on a family whose process is an object that always exists and whose never-configured state
+  is on no cited page, and on a family on which no operation removes the BGP process; a driver
+  that removed the process on `enabled=False` in 0.13.0 and earlier sends that same form on
+  `None`). `enabled=False` means one thing on every family, effective at once (the released text
+  did not state it): the process is held and switched off, created switched off on a device with
+  no process; a family that cannot hold a switched-off process refuses it per value
+  (`NotSupportedError`), naming the removal; on a family whose only BGP off state carries AS 0,
+  `enabled=False` is accepted only with AS 0 and refused per value with any other AS. A setting
+  the family's documentation says is shared beyond the managed object is written like any other
+  field, the driver's docstring stating its reach, and `None` leaves it; a write equal to the held
+  state sends nothing, also where the family refuses its value per value. `OspfConfig.router_id`
+  is the configured router ID only, the OSPF context's own, `""` where none is configured: a
+  driver no longer reports the ID the device chose in it, nor the device-wide one, on any family
+  (`Bgp.get_device_router_id`). Migration: return `None` for no process, remove it on `None`,
+  refuse `enabled=False` where no switched-off process can be held, write a shared setting and
+  state its reach, report the configured OSPF router ID only. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P1, P2,
+  `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PRs #124, #141, #000.
 - **protocol members** `testprotocols.ospf:Ospf.get_ospf_router_id`,
   `testprotocols.bgp:Bgp.get_bgp_router_id`, `get_configured_bgp_router_id`,
   `set_configured_bgp_router_id`, `get_device_router_id` — new mandatory members:
-  `get_ospf_router_id() -> str | None` and `get_bgp_router_id() -> str | None` read the router ID
-  the process runs with, configured or chosen by the device (`None` where no such process runs);
-  `get_configured_bgp_router_id() -> str | None` and `set_configured_bgp_router_id(router_id: str |
-  None) -> None` read and write the router ID configured for BGP (`None` none configured, and on a
-  write the removal; on a family where it is a setting of the BGP process, a value refused per value
-  while no BGP process holds it, naming `set_bgp_config`; on a family whose BGP and OSPF read one
-  device setting, a write sent whether or not the other protocol's process is held,
-  `get_ospf_config` then reporting the new value too); `get_device_router_id() -> str | None` reads
-  the router ID configured device-wide, outside any one protocol's context (`None` none configured).
-  Migration: implement them, or stub the running-ID reads as `raise NotSupportedError("running
-  router ID")`, the configured pair as `raise NotSupportedError("configured BGP router ID")` and the
-  device-wide read as `raise NotSupportedError("device router ID")`. A released driver without them
-  no longer passes `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #124, #141.
+  `get_ospf_router_id(*, vrf=None, version) -> str | None` and `get_bgp_router_id(*, vrf=None) ->
+  str | None` read the router ID the selected process runs with, configured or chosen by the
+  device (`None` where no such process runs); `get_configured_bgp_router_id(*, vrf=None) -> str |
+  None` and `set_configured_bgp_router_id(router_id: str | None, *, vrf=None) -> None` read and
+  write the router ID configured for BGP (`None` none configured, and on a write the removal; on a
+  family where it is a setting of the BGP process, a value refused per value while no BGP process
+  holds it, naming `set_bgp_config`; on a family whose BGP holds no router ID of its own, the read
+  `None` and a value refused per value, naming `set_device_router_id`); `get_device_router_id(*,
+  vrf=None) -> str | None` reads the router ID configured outside any one protocol (`None` none
+  configured). Migration: implement them, or stub the running-ID reads as `raise
+  NotSupportedError("running router ID")`, the configured pair as `raise
+  NotSupportedError("configured BGP router ID")` and the device-wide read as `raise
+  NotSupportedError("device router ID")`. A released driver without them no longer passes
+  `isinstance`. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7,
+  `docs/proposals/2026-12-24-driver-rules.md` P5,
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PRs #124, #141, #000.
 - **model and member** `testprotocols.models:SiteToSiteVpnConfig.hubs`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config` — `hubs` lists the hubs the
   device holds entries for, under any role (released: "only meaningful for `VpnRole.SPOKE`"), so
@@ -1813,12 +1909,10 @@ their tags and PR history.
 - **behaviour** a setting two functions reach is sent by both, and a setting shared beyond the
   managed object is written — neither function is refused over the other; both reads agree
   afterwards, and the driver's docstring states the shared place. No signature changes.
-  Migration, per capability: drop the refusal and state the shared place: a router ID that BGP
-  and OSPF read as one setting (`testprotocols.bgp:Bgp.set_configured_bgp_router_id`,
-  `testprotocols.ospf:Ospf.set_ospf_config`); an overlay advertisement whose list is
-  `BgpConfig.advertised_networks`
-  (`testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`, `Bgp.set_bgp_config`); the
-  login order and the server order
+  Migration, per capability: drop the refusal and state the shared place: an overlay
+  advertisement whose list is `BgpConfig.advertised_networks`
+  (`testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `testprotocols.bgp:Bgp.set_bgp_config`); the login order and the server order
   (`testprotocols.operator_login:OperatorLogin.set_login_order`,
   `testprotocols.aaa_client:AaaClient.set_server_order`); an accounting port while login
   accounting is one switch for every server (`AaaClient.add_server`, `update_server`); the
@@ -1830,37 +1924,164 @@ their tags and PR history.
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation`); a
   static-route field the family holds per route
   (`testprotocols.static_routes:StaticRoutes.add_static_route`). `set_bgp_config` and
-  `set_ospf_config` write a setting whose reach goes beyond the managed object, where they
-  refused it. A flag that would not read back stays refused. Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #141.
+  `testprotocols.ospf:Ospf.set_ospf_config` write a setting whose reach goes beyond the managed
+  object, where they refused it (a router ID that BGP and OSPF read as one setting has one
+  writer instead, `Bgp.set_device_router_id`). A flag that would not read back stays refused.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1, P5; PR #141.
 - **behaviour** which error — a write that would keep or change an object its read raises over
-  raises the same no-acknowledgement error; where a held entry cannot be read and may be the
-  one named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off
-  write of the same function left is completed, and
+  raises the same no-acknowledgement error; where a held entry cannot be read and may be the one
+  named, the call raises that error and never `KeyError`. Two exceptions: what a cut-off write
+  of the same function left is completed, and
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` or
   `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` in server mode is sent over a held
-  option that differs from the field that states its code, sets the field and removes the
-  option (the read raises). For `set_interface_dhcp` the second exception also covers the
-  pool's own fields: over a held range bound, mask, gateway or DNS server list the read raises
-  over, a write in server mode is sent and sets the value asked for (migration: send it, do not
-  raise). No signature changes. Migration, per capability: raise the
-  no-acknowledgement error where `NotSupportedError` or `KeyError` was raised:
+  option that differs from the field that states its code, sets the field and removes the option
+  (the read raises). For `set_interface_dhcp` the second exception also covers the pool's own
+  fields: over a held range bound, mask, gateways or DNS server list the read raises over, a
+  write in server mode is sent and sets the value asked for (migration: send it, do not raise).
+  No signature changes. Migration, per capability: raise the no-acknowledgement error where
+  `NotSupportedError` or `KeyError` was raised:
   `testprotocols.static_routes:StaticRoutes.add_static_route` and `remove_static_route`,
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns`,
-  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` over an exclusion whose
-  exit cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a
-  probe with a start time or a trigger,
-  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the
-  read raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on
-  two parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name
-  over a slot that holds several lists or a line the read cannot state,
-  `ContentFiltering.read_url_rules`, `get_url_rules` and `set_url_rules` where one text is
-  held with two matches, `ContentFiltering.get_url_patterns` and `set_url_patterns` where a
-  list the member does not own is evaluated before or among its patterns, the URL and firewall
-  rule members where two rules hold one marked name,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` over an exclusion whose exit
+  cannot be stated, `testprotocols.reachability_probe:ReachabilityProbe.set_probe` over a probe
+  whose schedule `ProbeSchedule` cannot state,
+  `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` over an address row the read
+  raises over, `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` of an id held on two
+  parent interfaces, `testprotocols.access_lists:AccessLists.set_bound_list` of a name over a
+  slot that holds several lists or a line the read cannot state,
+  `ContentFiltering.read_url_rules`, `get_url_rules` and `set_url_rules` where one text is held
+  with two matches, `ContentFiltering.get_url_patterns` and `set_url_patterns` where a list the
+  member does not own is evaluated before or among its patterns, the URL and firewall rule
+  members where two rules hold one marked name,
   `testprotocols.firewall_zones:FirewallZones.set_zone_firewall_enabled(True)` where several
-  held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7;
-  PR #141.
+  held profiles hold the zone pairs. Proposal `docs/proposals/2026-12-24-driver-rules.md` P7,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #141, #000.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.get_port_rules` — a new mandatory
+  member, `get_port_rules(port) -> list[PortQosRule]`: the rules of every list bound to the port
+  or to the whole switch that act on it, in the order the device evaluates them, each with
+  whether `set_rules` manages it. A rule or an order it cannot state makes that port's read
+  raise the no-acknowledgement error. Migration: implement it, or stub it as `raise
+  NotSupportedError("SwitchQos.get_port_rules")` where the family has no read of what applies to
+  a port. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+- **protocol member** `testprotocols.switch_qos:SwitchQos.set_rules` — the member manages one
+  list and leaves every other list as held. With a non-empty rule list, where a port of the
+  requested scope holds another list, and the managed one could take effect there only by
+  replacing it, the write is refused per value (`NotSupportedError`), naming the port and that
+  list, nothing sent; an empty list, and a scope the managed list already holds, are sent. Old
+  shape: the write could displace the other list. The signature is unchanged. Migration: read
+  what the ports hold before the first write and refuse. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+- **protocol members** `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a new
+  keyword `acct_secret: str | Secret | None = None`, the secret for accounting where it is
+  another one than *secret*. `None` writes *secret* for both in `add_server`, and in
+  `update_server` changes nothing of its own. A released driver still passes `isinstance`, but a
+  call passing `acct_secret` to it raises `TypeError`. Migration: accept it, refuse any value
+  but `None` per value where the family holds one secret, treat `UNREADABLE` as malformed
+  (`ValueError`), and fill `AaaServerConfig.acct_secret` on a read. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+- **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
+  `BLOCKED`, `AggregationMode.PAGP` — values
+  `testprotocols.port_security:PortSecurity.set_access_policy` and
+  `testprotocols.link_aggregation:LinkAggregation.set_group` take. Writing an access policy type
+  takes away every form of access control the type does not name, and a held combination no
+  member names makes the read raise. Migration: map each value to the device's form on the read
+  and the write, and refuse on a write what the family cannot hold. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
+- **fields** `testprotocols.models:SwitchPort.allows_no_vlan`, `DhcpReservation.enabled`,
+  `DhcpOption.enabled` — defaulted, keyword-only fields a write takes. Migration: fill them on a
+  read, instead of raising over a trunk with an empty list or an entry held switched off, and
+  refuse on a write the value the family cannot hold (`True` for the first, `False` for the
+  others); state in the docstring whether the untagged native VLAN still passes on a trunk with
+  an empty list. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P2, P7; PR
+  #000.
+- **fields** `testprotocols.models:StaticRoute.discard`, `discard_notice` — a route that drops
+  its traffic is read and written instead of making `list_static_routes` raise. Migration: fill
+  both on a read, `DiscardNotice.UNSTATED` where neither the configuration nor the documentation
+  shows whether the sender is told; take on a write exactly the values the read can give, and
+  refuse the others per value; refuse `discard=True` where the family has no such route, and,
+  where it cannot hold a discard route beside a next hop for one destination (one route object,
+  or one entry, per destination), the add of either while the other is held. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR #000.
+- **docstrings** `testprotocols.models:BgpNeighbor`, `OspfInterfaceSettings`, `SnmpCommunity`,
+  `OspfConfig` — the key of each list record is stated (*peer_ip*; *interface* and *area*; the
+  community string), and one key twice in one request is a caller error (`ValueError`); area IDs
+  are compared by value and read in the dotted form. Migration: raise `ValueError` for a
+  repeated key, and report `0.0.0.0` for an area the device prints as `0`. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+- **fields and members** `testprotocols.models:PortLinkConfig.speed_mbps`,
+  `InterfaceDhcpConfig.gateway`, `testprotocols.operator_login:LoginSource`,
+  `OperatorLogin.get_accounting`, `set_accounting`, `testprotocols.models:AaaProtocol`,
+  `RemoteLoginAuthKind.OWN_ORDER`, `testprotocols.flow_export:FlowExport` — shapes this release
+  adds, changed on `main` before the release; no released version carries the earlier shape, so
+  a consumer of a released version has nothing to do. Migration, only for code written against
+  `main`: `PortLinkConfig(True, speed_mbps=1000)` becomes `PortLinkConfig(True,
+  speeds_mbps=frozenset({1000}))`; `gateway="192.0.2.1"` becomes `gateways=["192.0.2.1"]`, and a
+  *network* without a gateway, a `ValueError` before, now means that the pool hands out none;
+  `get_accounting(level=None)` becomes `get_accounting(scope=AccountingScope.COMMANDS,
+  level=None)`, and the write takes `scope` too; `AaaProtocol.RADIUS` used as text becomes
+  `AaaProtocol.RADIUS.value`; on a family whose login order names protocols only,
+  `set_login_order(["r1", "r2", LOCAL_ACCOUNTS])` becomes `set_server_order(AaaProtocol.RADIUS,
+  ["r1", "r2"])` and `set_login_order([AaaProtocol.RADIUS, LOCAL_ACCOUNTS])`; a line that uses a
+  login order of its own reads `OWN_ORDER`, not `UNKNOWN`; `sampling_rate is None` read as
+  "every packet" becomes `sampling_rate == 1`. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P5, P6, P9, P10, P11, P13; PR #000.
+  *Temporary row: the release PR removes it.*
+- **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
+  `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
+  members: `list_ospf_processes() -> list[OspfProcess]` and `list_bgp_processes() ->
+  list[BgpProcess]` list every process the device holds, of every routing instance, switched
+  off or not; `set_device_router_id(router_id: str | None, *, vrf: str | None = None) -> None`
+  is the one writer of the router ID configured outside any one protocol, read by
+  `get_device_router_id`. Migration: implement them, or the stubs `raise
+  NotSupportedError("OSPF process list")`, `raise NotSupportedError("BGP process list")` and
+  `raise NotSupportedError("device router ID")`. A driver without them no longer passes
+  `isinstance`. Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2, P5; PR #000.
+- **parameters** `testprotocols.ospf:Ospf.get_ospf_config`, `Ospf.set_ospf_config`,
+  `Ospf.get_ospf_router_id`, `Ospf.get_ospf_neighbors`, `testprotocols.bgp:Bgp.get_bgp_config`,
+  `Bgp.set_bgp_config`, `Bgp.get_bgp_router_id`, `Bgp.get_configured_bgp_router_id`,
+  `Bgp.set_configured_bgp_router_id`, `Bgp.get_device_router_id`, `Bgp.get_bgp_neighbors`,
+  `Bgp.get_learned_routes`, `testprotocols.bgp:BgpWhiteBox.reset_session` — thirteen members
+  take the routing instance, `*, vrf: str | None = None` (`None` the main table, in the
+  vocabulary of `RouteEntry.vrf`), and the four of `Ospf` the version: `version: OspfVersion |
+  None = None` on the configuration pair, `version: OspfVersion`, required, on the two others
+  and with `set_ospf_config(None, ...)`. An `isinstance` check looks at member names only, so a
+  driver without the arguments passes it until a test names one; a type checker reports it.
+  Migration: one signature satisfies the overloads of the configuration pair; a driver that
+  does not reach another instance refuses it per value:
+  ```python
+  def get_ospf_config(
+      self, *, vrf: str | None = None, version: OspfVersion | None = None
+  ) -> OspfConfig | None:
+      if vrf is not None:
+          raise NotSupportedError(f"OSPF process of vrf {vrf!r}")
+      ...
+  def get_bgp_config(self, *, vrf: str | None = None) -> BgpConfig | None:
+      if vrf is not None:
+          raise NotSupportedError(f"BGP process of vrf {vrf!r}")
+      ...
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
+- **behaviour** one process per call — `testprotocols.ospf:Ospf` and `testprotocols.bgp:Bgp`
+  read, write and remove the one process their arguments select, effective at once: the old and
+  the new behaviour cannot stand behind one call. Writing an OSPFv3 configuration leaves a held
+  OSPFv2 process alone; with both held, `get_ospf_config` without `version` reads OSPFv2 on
+  every family; neighbours, learned routes and the BGP configuration never include another
+  instance's; two held processes of one key make every read of that key raise the
+  no-acknowledgement error naming both. On a family with one BGP process for all instances,
+  `set_bgp_config(None)` for the main table is refused while the section of an instance is
+  held, a section is refused while no process is held, and so are a section's write with
+  another AS number, a new `as_number` that could only be written by removing a process that
+  holds a section, and a main-table write whose whole neighbour list would have to hold a
+  neighbour of a section. A write or a removal of an OSPFv3 process that could only be sent by
+  removing the part for another address family is refused per value. On a family whose
+  protocols hold no router ID of their own, `testprotocols.models:OspfConfig.router_id` reads
+  `""` and the configured BGP router ID `None`, and a value is refused per value, naming
+  `set_device_router_id`. Migration: as *Consumer action* states. Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P1 to P5; PR #000.
+- **field** `testprotocols.models:ProbeConfig.interval_s` — `int | None` where it was `int`
+  (never released): `None` is a probe that runs once each time it is started. Migration: a
+  driver reads its device's form of one run as `None`, and refuses `None` per value where the
+  family has none. Proposal `docs/proposals/2026-12-25-probe-schedule.md` P2; PR #000.
 
 #### Added
 
@@ -1884,11 +2105,13 @@ their tags and PR history.
   (`wifi_mesh: WifiMesh`, `usp_agent: UspAgent`); not registered, a test pins against them with
   `isinstance`. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M4, M5; PR #101.
 - **capability protocol** `testprotocols.wan_connection:WanConnection` — the gateway's WAN
-  connection as one object with a mode (`set_wan_connection`, `get_wan_connection`,
-  `list_wan_connections`); extends `WanSession`, which declares `get_wan_state` and
-  `reset_session` (on a gateway the reset is the PPPoE session reset and raises on the other
-  modes). Design `docs/architecture/cpe-gateway-protocol-design.md` M6;
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PRs #101, #115.
+  connection as one object with a mode (`set_wan_connection`, `remove_wan_connection`,
+  `get_wan_connection`, `list_wan_connections`), written from a `WanConnectionConfig` and read as a
+  `HeldWanConnection`; extends `WanSession`, which declares `get_wan_state` and `reset_session` (on
+  a gateway the reset is the PPPoE session reset and raises on the other modes). Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M6; Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P20; Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P4; PRs #101, #115, #000.
 - **capability protocol** `testprotocols.wan_session:WanSession` — the read and the reset of
   an upstream session, on a gateway connection or a router's PPP-negotiated interface:
   `get_wan_state` returns the `WanConnectionState` (a printed status mapped onto `WanStatus`,
@@ -1903,18 +2126,26 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20; PR #115.
 - **capability protocol** `testprotocols.dns_forwarder:DnsForwarder` — the gateway's forwarder:
   configured upstreams (a list replace, compared as a set; distinct from the resolvers the
-  connection supplies), host overrides, rebind protection. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M7; PR #101.
+  connection supplies), host overrides (each with its own state and its reach; an add of a held
+  name and address changes it), rebind protection. Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M7; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P3; PRs #101, #000.
 - **capability protocol** `testprotocols.l2_bridge:L2Bridge` — bridges and their membership of
   ports and wireless networks (`create_bridge` creates the bridge only; `add_member` /
   `remove_member` own membership, `get_members` reads it); realises the membership half of the
   `GAPS.md` 2026-05-02 entry. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M8, M9; PR #101.
 - **capability protocol** `testprotocols.host_table:HostTable` — the hosts behind the gateway
-  (`list_hosts`, `get_host`), MACs canonical lowercase colon-separated. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M10; PR #101.
+  (`list_hosts`, `get_host`), MACs canonical lowercase colon-separated, each host with every
+  address the gateway knows. Design `docs/architecture/cpe-gateway-protocol-design.md` M10;
+  Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P5; PRs #101, #000.
 - **capability protocol** `testprotocols.host_filter:HostFilter` — a per-host block of traffic
-  through the gateway, at all times or on a weekly schedule (`block_host`, `unblock_host`,
-  `get_host_block`, `list_host_blocks`); the block has one owner, so a `firewall` driver that
-  shares the device resource refuses rule writes on a rule that realises one, or keeps the
-  block out of its rule list. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M11; PR #101.
+  through the gateway, at all times or in a set of weekly windows (`block_host`, `unblock_host`,
+  `get_host_block`, `list_host_blocks`); a host's block is one record, whatever entries the device
+  holds it in, except where some entries are switched on and others off: the list read then reports
+  two, and the keyed read raises; the block has one owner, so a `firewall` driver that shares the
+  device resource refuses rule writes on a rule that realises one, or keeps the block out of its
+  rule list. Design `docs/architecture/cpe-gateway-protocol-design.md` M11; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P1; PRs #101, #000.
 - **capability protocol** `testprotocols.auto_port_mapping:AutoPortMapping` — the protocols by
   which LAN hosts request their own mappings, enabled per protocol, and their one table
   (`set_enabled`, `get_enabled`, `list_mappings`); `get_enabled` reads the protocol's own
@@ -1943,53 +2174,63 @@ their tags and PR history.
   2026-12-06; the host sentence is the one the proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` assigns to its `feat:` PR ("Release and
   migration"), no proposal item id; PRs #115, #122.
-- **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controller
-  endpoint and transport and its own endpoint identifier (`set_controller`, `get_controller`,
-  `get_agent_state`); the `usp` tier. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M35; PR #101.
-- **models** `testprotocols.models.cpe_gateway:WanMode`, `WanIpv6Mode`, `WanStatus`,
-  `ProvisioningMode`, `PppoeCredentials`, `StaticAddressing`, `WanVlan`, `WanIpv6`,
-  `WanConnectionConfig`, `WanConnectionState`, `DnsUpstream`, `DnsHostOverride`,
-  `BridgeMemberKind`, `BridgeMember`, `BridgeConfig`, `BridgeMemberState`, `HostAttachment`,
-  `LanHost`, `Weekday`, `WeeklySchedule`, `HostBlock`, `AutoMappingProtocol`,
-  `AutoPortMappingEntry`, `UspTransport`, `UspController`, `UspAgentState` — the gateway
-  records and vocabularies, every record frozen, every closed set a `StrEnum` (`Weekday` an
-  ISO-numbered `IntEnum`); each `X | None` field's absence meaning is in its record's docstring;
-  `UspAgentState` carries the agent's endpoint identifier only. The seconds left in a lease are
-  `lease_remaining_s` in both `WanConnectionState` and `AutoPortMappingEntry`.
-  `WanConnectionState.admin_enabled` (`bool | None = None`, keyword-only, last) is the
-  connection's administrative state, the setting `WanLinkAdmin.bring_wan_down` writes: `False`
-  switched off by its own setting, `True` otherwise, also on a family whose connection has no
-  such setting, `None` where the driver cannot tell; `status` stays the session's state.
-  `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables spanning tree on the bridge,
-  `None` leaves the family's default and `StpMode.UNKNOWN` is a caller error (`ValueError`),
-  raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell member and `None` is
-  "not reported".
-  `HostBlock.enabled` is the block's own administrative state (`False` the device holds the
-  block switched off, `True` otherwise); `block_host` writes it, and a family whose blocks have
-  no such switch reads `True` and refuses `False` per value (`NotSupportedError`).
-  `PppoeCredentials.password` is left out of `repr`.
-  `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this
-  contract has no member for: a driver reports a word it does not recognise as `UNKNOWN`,
-  never raises for it and never reports it as another status. `HostAttachment` is `ETHERNET`,
-  `WIFI`, `POWERLINE` (over the mains wiring), `MOCA` (over coaxial cable), `HPNA` and `G_HN`
-  (each by its home-wiring standard, which wiring not stated), `USB`, `XPON` and `THREAD` (see
-  *Breaking for driver authors*), `OTHER` (the gateway states, in a
-  word the driver recognises, that the host is on a medium outside the list it can name; never a
-  device word the enum lacks) and `UNKNOWN`, a medium word the driver does not recognise and
-  nothing else; a medium a reviewed family documents is a member of its own, and `USB`, `XPON`
-  and `THREAD` are members by the maintainer's decision of 2026-12-09, each the medium of a
-  layer-1 interface table of the standard device data model that a host's interface reference
-  can name, and
-  `LanHost.attachment` is `None` per host, where the gateway does not state how this host
-  attaches (a family that publishes no medium reads `None` for every host); the three never
-  overlap. `BridgeMember` is the member's key, `WIRELESS_NETWORK` named by the `WifiBss` name,
-  `PORT` by the port's name as the family names it.
-  Design `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35;
-  Proposal `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9;
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P11, P17;
-  PRs #101, #112, #113, #115, #122, #132.
+- **capability protocol** `testprotocols.usp_agent:UspAgent` — the USP agent's controllers, a list
+  keyed by endpoint identifier, and its own endpoint identifier (`set_controller`,
+  `remove_controller`, `list_controllers`, `get_agent_state`); the `usp` tier. Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M35; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P2; PRs #101, #000.
+- **models** `testprotocols.models.cpe_gateway:WanMode`, `WanModeKind`, `WanIpv6Mode`,
+  `WanIpv6ModeKind`, `WanKeep`, `WanUnreported`, `WanStatus`, `ProvisioningMode`,
+  `PppoeCredentials`, `HeldPppoeCredentials`, `StaticAddressing`, `WanVlan`, `WanIpv6`,
+  `HeldWanIpv6`, `WanConnectionConfig`, `HeldWanConnection`, `WanConnectionState`, `DnsUpstream`,
+  `DnsHostOverride`, `BridgeMemberKind`, `BridgeMember`, `BridgeConfig`, `BridgeMemberState`,
+  `HostAttachment`, `LanHost`, `Weekday`, `WeeklySchedule`, `HostBlock`, `AutoMappingProtocol`,
+  `AutoPortMappingEntry`, `UspTransport`, `UspController`, `UspAgentState` — the gateway records
+  and vocabularies, every record frozen, every closed set a `StrEnum` (`Weekday` an ISO-numbered
+  `IntEnum`; `WanKeep` and `WanUnreported` plain `Enum`s, which never equal a name); each `X |
+  None` field's absence meaning is in its record's docstring; `UspAgentState` carries the agent's
+  endpoint identifier only. The seconds left in a lease are `lease_remaining_s` in both
+  `WanConnectionState` and `AutoPortMappingEntry`. `WanConnectionState.admin_enabled` (`bool | None
+  = None`, keyword-only, last) is the connection's administrative state, the setting
+  `WanLinkAdmin.bring_wan_down` writes: `False` switched off by its own setting, `True` otherwise,
+  also on a family whose connection has no such setting, `None` where the driver cannot tell;
+  `status` stays the session's state. `BridgeConfig.stp_mode`: on a write `StpMode.OFF` disables
+  spanning tree on the bridge, `None` leaves the family's default and `StpMode.UNKNOWN` is a caller
+  error (`ValueError`), raised before any write; on a read `StpMode.UNKNOWN` is the cannot-tell
+  member and `None` is "not reported". `HostBlock.enabled` is the block's own administrative state
+  (`False` the device holds the block switched off, `True` otherwise); `block_host` writes it, and
+  a family whose blocks have no such switch reads `True` and refuses `False` per value
+  (`NotSupportedError`). `HostBlock.schedules` is the set of weekly windows the block applies in,
+  empty for a block at all times. `LanHost.ipv4_addresses` and `ipv6_addresses` are every address
+  the gateway knows for the host, `ipv6_addresses` `None` where the family publishes none for any
+  host. `DnsHostOverride.enabled` and `match_subdomains` (keyword-only) are the override's own
+  state and whether it also answers the names below it. `UspController.enabled` (keyword-only) is
+  the controller's own state. The PPPoE password is a `Secret`, left out of `repr`:
+  `PppoeCredentials` takes it `CLEAR` or `DEVICE_STORED`, `HeldPppoeCredentials` gives it in the
+  form the family has. `lower_interface` (keyword-only, no default) in `WanConnectionConfig` and
+  `HeldWanConnection` is the interface beneath the connection, by the device's own name.
+  `WanStatus` is the TR-181 connection-status set plus `UNKNOWN`, a printed status this contract
+  has no member for: a driver reports a word it does not recognise as `UNKNOWN`, never raises for
+  it and never reports it as another status. `HostAttachment` is `ETHERNET`, `WIFI`, `POWERLINE`
+  (over the mains wiring), `MOCA` (over coaxial cable), `HPNA` and `G_HN` (each by its home-wiring
+  standard, which wiring not stated), `USB`, `XPON` and `THREAD` (see *Breaking for driver
+  authors*), `OTHER` (the gateway states, in a word the driver recognises, that the host is on a
+  medium outside the list it can name; never a device word the enum lacks) and `UNKNOWN`, a medium
+  word the driver does not recognise and nothing else; a medium a reviewed family documents is a
+  member of its own, and `USB`, `XPON` and `THREAD` are members by the maintainer's decision of
+  2026-12-09, each the medium of a layer-1 interface table of the standard device data model that a
+  host's interface reference can name, and `LanHost.attachment` is `None` per host, where the
+  gateway does not state how this host attaches (a family that publishes no medium reads `None` for
+  every host); the three never overlap. `BridgeMember` is the member's key, `WIRELESS_NETWORK`
+  named by the `WifiBss` name, `PORT` by the port's name as the family names it. Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M6, M7, M8, M10, M11, M12, M35; Proposal
+  `docs/proposals/2026-12-02-harmonisation.md` P6; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8, P10; Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7, P9; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P11, P17; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P1, P2, P3, P5; Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P2, P3, P6; PRs #101, #112, #113, #115, #122,
+  #132, #000.
 - **models** `testprotocols.models.device_management:CpuLoad`, `LoadAverage`, `ImageSource` —
   the processor-usage percentage (`percent`; `percent_scope`, a `CpuCoverage`; and
   the defaulted `percent_window_s`, the window in seconds, `None` where the family states
@@ -2018,12 +2259,15 @@ their tags and PR history.
   recognise (maintainer decision 2026-12-05).
   Design `docs/architecture/cpe-gateway-protocol-design.md` M23;
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #101, #113, #115, #132.
-- **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, the two
-  passwords required on a write, `None` on every read and left out of `repr`; `enabled` is the
-  ACS client's switch as read, an `AcsClientSwitchKind`: `ON` or `OFF` as held, `UNKNOWN` only
-  where the family publishes the switch's write and no read of it. `Tr069Client.set_acs` does
-  not write it; it writes the switch its keyword *enabled* names. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M22;
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P18; PRs #101, #115, #132.
+- **model** `testprotocols.models.tr069:AcsConfig` — the CPE's own ACS configuration, each password
+  a `Secret` in the form the device gives it, or `None` where the device holds none, and left out
+  of `repr`; a write refuses `UNREADABLE` (`ValueError`), and `None` is no password, never "leave
+  as held"; `enabled` is the ACS client's switch as read, an `AcsClientSwitchKind`: `ON` or `OFF`
+  as held, `UNKNOWN` only where the family publishes the switch's write and no read of it.
+  `Tr069Client.set_acs` does not write it; it writes the switch its keyword *enabled* names. Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M22; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P18; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P4; PRs #101, #115, #132, #000.
 - **enums** `testprotocols.models.tr069:AcsClientSwitch`, `AcsClientSwitchKind` — the ACS client
   switch typed as a request and a result, as `RemoteLoginAuth` and `RemoteLoginAuthKind` type a
   line's mode: `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`) is what `Tr069Client.set_acs` writes,
@@ -2036,8 +2280,10 @@ their tags and PR history.
 - **models** `testprotocols.models.wifi:WpsSessionState`, `WpsMethod`, `WpsState` — a BSS's WPS
   session state: `session` and `method`. `WpsSessionState` is `IDLE`, `ACTIVE`, `SUCCESS`,
   `FAILED`, `TIMEOUT` and `UNKNOWN`, a word the driver does not recognise and nothing else.
-  Design `docs/architecture/cpe-gateway-protocol-design.md` M24; Proposal
-  `docs/proposals/2026-12-05-unambiguous-members.md` P10; PRs #101, #113, #122.
+  `method` is `None` exactly while the session is `IDLE`, and `WpsMethod.UNSTATED` where the device
+  reports a session and not its method. Design `docs/architecture/cpe-gateway-protocol-design.md`
+  M24; Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
+  `docs/proposals/2026-12-25-home-gateway-records.md` P6; PRs #101, #113, #122, #000.
 - **device archetype** `testprotocols.devices.router:ManagedRouterDevice` — the managed-router
   core, registered `managed_router`; its core includes `probes` (`ReachabilityProbe`),
   `flow_export` (`FlowExport`), `port_link` (`PortLink`), `control_plane`
@@ -2050,8 +2296,9 @@ their tags and PR history.
   `ApplianceUplinks` and `RadiusClient`, which stay as aliases of them; `AaaClient` registers
   RADIUS and TACACS+ servers.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M4–M6, M33–M35; PR #66.
-- **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer)`.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M25, M38; PR #66.
+- **white-box extension** `testprotocols.bgp:BgpWhiteBox` — `reset_session(peer, *, vrf=None)`.
+  Design `docs/architecture/managed-router-protocol-design.md` M25, M38; Proposal
+  `docs/proposals/2026-12-25-routing-processes.md` P3; PRs #66, #000.
 - **fields** `testprotocols.models:RoutedInterface.enabled` (`True`), `mtu` (`None`) and
   `testprotocols.models:RouteEntry.vrf` (`None`, the main table, which has no name in this contract:
   a read never reports it by a name). `set_interface` writes `enabled` where the interface carries
@@ -2073,9 +2320,11 @@ their tags and PR history.
 - **model** `testprotocols.models:SoftwareImage` — an image held on the device, a frozen
   record: `image_id`, `version`, `running`, `next_boot`.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M26; PR #66.
-- **enum and model** `testprotocols.models:AaaProtocol` (`RADIUS`, `TACACS_PLUS`) and
-  `testprotocols.models:AaaServerConfig` (the fields of `RadiusServerConfig` plus `protocol`).
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M34; PR #66.
+- **enum and model** `testprotocols.models:AaaProtocol` (`RADIUS`, `TACACS_PLUS`; a plain
+  `Enum`, so that as a login source it never equals a server name; code that needs the word
+  takes `.value`) and `testprotocols.models:AaaServerConfig` (the fields of `RadiusServerConfig`
+  plus `protocol`). Design `docs/architecture/managed-router-protocol-design.md` M34; Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9; PRs #66, #000.
 - **model** `testprotocols.models:CaptureFilter` — what a capture keeps: `protocol`, `host` (an
   address), `port` (1 to 65535, stated; a driver refuses another); `None` does not constrain.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M37, M81; PR #66.
@@ -2119,47 +2368,55 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added);
   PRs #66, #115.
 - **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
-  fallback, command authorization and accounting over `AaaClient` server names; a source is a
-  `LoginSource = str | LocalAccounts`, where `LocalAccounts` is a plain `Enum` whose one member
-  `LOCAL_ACCOUNTS` never equals a server name. `[LOCAL_ACCOUNTS]` is the local-only order of
-  both order members, and an empty order is invalid (`ValueError` before any device I/O). On a
-  family that copies a server's registry entry, a later `AaaClient.update_server` does not reach
-  the copy, and the caller re-issues the write; on a family whose command authorization follows
-  the login order, `set_command_authorization` accepts only the order the held login order
-  implies. The order applies to operators of every privilege level the family authorises
-  separately; the member sets where commands are authorised, never which level, class or profile
-  an operator holds. The accounting servers account the commands of every privilege level the
-  family accounts separately. The per-level members take a required keyword-only `level` (`int |
-  None`, no default; `None` states every level and is the only value on a family without
-  levels), and a read with `level=None` where the levels hold different orders raises naming the
-  levels, no longer reporting that of the top privilege level. `None` is the order of "nothing
-  configured" where that is a state of its own (`get_login_order` and
-  `get_command_authorization` return `list[LoginSource] | None`, and the order writes take
-  `None` to return to it; `[]` stays a `ValueError`). Four members are added:
-  `get_aaa_model_enabled`, `set_aaa_model_enabled` (the device-wide AAA model switch: its state
-  where the family holds it; `None`, the write refusing, where the family's cited pages
-  establish that it has none; where they neither show the switch nor establish its absence, both
-  members raise `NotSupportedError`; the three order writes neither switch it on nor are refused
-  over it: the switch is a setting of its own; switching it off is allowed whatever orders are
-  held where the cited pages show the form, and refused per value only where they document
-  switching back on as unsupported, the member's own undo), `get_remote_login_auth`,
-  `set_remote_login_auth` (the mode of each remote-login line, a whole-set write keyed by line
-  name; `set_login_order` does not switch the lines, and is not refused while a line does not
-  use the login order: how a line authenticates is the line's own setting). The login order's
-  server flags and switch are written for the servers it names and taken away from a server it
-  leaves out, and where the login order and the server order of a protocol
-  (`AaaClient.set_server_order`) are one device list, both writes are sent, both reads agree
-  afterwards, and the driver states the shared place. Three types are added in
+  fallback, command authorization and accounting over `AaaClient` server names, whole protocols
+  and the local accounts; a source is a `LoginSource = str | LocalAccounts | AaaProtocol |
+  NoCheck`, whose enums are plain `Enum`s and never equal a server name: `LOCAL_ACCOUNTS`, an
+  `AaaProtocol` for every server of the protocol the device holds switched on, and `NO_CHECK`,
+  which admits without a check. Each entry is reported in the form the device stores; a family
+  whose order names protocols only refuses a server name per value, one whose order names
+  servers only refuses an `AaaProtocol`. `[LOCAL_ACCOUNTS]` is the local-only order of both
+  order members, and an empty order is invalid (`ValueError` before any device I/O). On a family
+  that copies a server's registry entry, a later `AaaClient.update_server` does not reach the
+  copy, and the caller re-issues the write; on a family whose command authorization follows the
+  login order, `set_command_authorization` accepts only the order the held login order implies.
+  The order applies to operators of every privilege level the family authorises separately; the
+  member sets where commands are authorised, never which level, class or profile an operator
+  holds. Accounting is read and written per `AccountingScope` (`SESSIONS` or `COMMANDS`, the
+  required keyword `scope`), over `AccountingServer = str | AaaProtocol`; with `SESSIONS`
+  `level` is `None`, and `[]` ends the accounting of the scope and leaves the other as held. The
+  per-level members take a required keyword-only `level` (`int | None`, no default; `None`
+  states every level and is the only value on a family without levels), and a read with
+  `level=None` where the levels hold different orders raises naming the levels, no longer
+  reporting that of the top privilege level. `None` is the order of "nothing configured" where
+  that is a state of its own (`get_login_order` and `get_command_authorization` return
+  `list[LoginSource] | None`, and the order writes take `None` to return to it; `[]` stays a
+  `ValueError`). Four members are added: `get_aaa_model_enabled`, `set_aaa_model_enabled` (the
+  device-wide AAA model switch: its state where the family holds it; `None`, the write refusing,
+  where the family's cited pages establish that it has none; where they neither show the switch
+  nor establish its absence, both members raise `NotSupportedError`; the three order writes
+  neither switch it on nor are refused over it: the switch is a setting of its own; switching it
+  off is allowed whatever orders are held where the cited pages show the form, and refused per
+  value only where they document switching back on as unsupported, the member's own undo),
+  `get_remote_login_auth`, `set_remote_login_auth` (the mode of each remote-login line, a
+  whole-set write keyed by line name; `set_login_order` does not switch the lines, and is not
+  refused while a line does not use the login order: how a line authenticates is the line's own
+  setting). The login order's server flags and switch are written for the servers it names and
+  taken away from a server it leaves out, and where the login order and the server order of a
+  protocol (`AaaClient.set_server_order`) are one device list, both writes are sent, both reads
+  agree afterwards, and the driver states the shared place. Three types are added in
   `testprotocols.models.router`, exported from `testprotocols.models`: `RemoteLoginAuth`, the
   request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, `AS_HELD`; `LOCAL_ACCOUNTS`
   a line that itself checks the device's local user table, whatever the login order holds,
   `LOGIN_ORDER` a line that follows the login order), `RemoteLoginAuthKind`, the result enum
-  (the same four and `UNKNOWN`), and `RemoteLoginLine` (`line`, `auth`), frozen. Design
+  (the same four, `OWN_ORDER`, a line that uses a login order of its own, and `UNKNOWN`), and
+  `RemoteLoginLine` (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72; Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P11,
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
   `docs/proposals/2026-12-18-own-state-per-object.md` P15,
-  `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #66, #115, #124, #132, #141.
+  `docs/proposals/2026-12-24-driver-rules.md` P5,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10, P11; PRs #66, #115, #124,
+  #132, #141, #000.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -2183,16 +2440,22 @@ their tags and PR history.
   unlimited; not negative (stated).
   Design `docs/architecture/managed-router-protocol-design.md` M76;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
-- **fields** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`None`) — the
-  server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateway* the
-  default gateway handed out. With both given the driver writes them as the pool and does not
-  check them against the interface's address; a family that serves only the interface's own
-  subnet refuses another network per value. Both or neither: one without the other is
-  `ValueError` before any I/O. `get_interface_dhcp` returns the network and gateway the
-  device holds. Migration: pass both in server mode; a driver writes them when
-  given and keeps deriving the pool from the interface's address while they are absent.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M62; PR #66.
+- **fields** `testprotocols.models:InterfaceDhcpConfig.network` (`None`) and `gateways` (empty)
+  — the server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateways*
+  the default gateways handed out, in order, the first preferred; an empty list beside a
+  *network* means that the pool hands out none. On a family whose server hands out an address of
+  its own where its pool names no gateway, the read reports that address, and `[]` is written in
+  the form that turns this off, or refused per value where there is none. The driver writes both
+  as the pool and does not check them against the interface's address; a family that serves only
+  the interface's own subnet refuses another network per value. A list longer than the family's
+  pool holds is refused per value. Gateways without a *network* are `ValueError` before any I/O.
+  `get_interface_dhcp` returns the network and gateways the device holds. Migration: pass a
+  *network* in server mode, and the *gateways* it hands out; a driver writes them when given and
+  keeps deriving the pool, with the interface's own address as the gateway, from the interface's
+  address while *network* is absent; until a page or a device shows what a pool without a
+  gateway hands out on a family, its read raises over such a pool and `[]` is refused per value.
+  Design `docs/architecture/managed-router-protocol-design.md` §6 Method grain, M62; Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #000.
 - **field** `testprotocols.models:Telemetry.boot_time` — `datetime | None = None`, after the
   released fields: the time the device last booted, timezone-aware, where the plane publishes
   one, else `None`. `uptime_seconds` stays the duration where the plane publishes one; a driver
@@ -2323,75 +2586,93 @@ their tags and PR history.
   (one per session). Migration: none.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P10;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6; PRs #115, #122.
-- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the device
-  holds, scheduled to run or not, and its verdict: `set_probe` creates or replaces a probe and
-  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and sets
-  no start time or trigger, lifetime, single run or age-out (a family that cannot hold a probe not
-  scheduled refuses `enabled=False` per value; a write to a held probe whose schedule holds a start
-  time or a trigger other than "now" raises the no-acknowledgement error the read raises over it,
-  naming the probe; the write is not refused while a static route follows the probe), `get_probe` /
-  `list_probes` read it back (ICMP-echo probes only; a probe held not scheduled to run is listed,
-  with `enabled=False`; a probe whose schedule holds a start time or a trigger other than "now"
-  makes the read raise naming it, whether or not the time has passed or the trigger has fired),
-  `remove_probe` takes the probe whole, also while a static route follows it, and `get_probe_state`
-  reads the plane's own current verdict; `KeyError` for an unknown name, and on `set_probe` for a
-  `vrf` the device does not hold. No time of the last change, and no general track object. Proposal
+- **capability protocol** `testprotocols.reachability_probe:ReachabilityProbe` — a probe the
+  device holds, with its schedule, and its verdict: `set_probe` creates or replaces a probe and
+  schedules it to run, or holds it not scheduled, as `probe.enabled` says, until removed, and
+  writes the whole of `probe.schedule`, a setting left at its default written as the default
+  (`enabled=False` with a schedule the family cannot hold for a probe not scheduled is refused
+  per value, naming the settings, and so is `enabled=False` on a family that cannot hold a
+  probe not scheduled; a write to a held probe whose schedule the record cannot state raises
+  the no-acknowledgement error, naming the probe; a write of exactly what is held sends nothing
+  and starts no new run; the write is not refused while a static route follows the probe, also
+  with an age-out), `get_probe` / `list_probes` read it back (ICMP-echo probes only; a probe
+  held not scheduled is listed with `enabled=False`, one that waits for its start time or its
+  trigger with `enabled=True` and its schedule; a start after a delay or at a random moment, an
+  end given as a time or as a delay, and any form the driver does not recognise make the read
+  raise naming the probe), `remove_probe` takes the probe whole, also while a static route
+  follows it, and `get_probe_state` reads the plane's own current verdict, for a probe that
+  runs once that of its latest run; `KeyError` for an unknown name, and on `set_probe` for a
+  `vrf` the device does not hold. No time of the last change, and no general track object.
+  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
+  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #132, #141, #000.
+- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeSchedule`, `ProbeStart`,
+  `ProbeStartDate`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` — defined in
+  `testprotocols.models.router`: a configured probe (`name`, `target`, `source`, `interval_s`,
+  `None` one run each time it is started, `timeout_ms`, `vrf`, `None` the main table, which has
+  no name; `enabled: bool = True`, keyword-only, the caller's choice, read from the
+  configuration: `True` the device holds the probe scheduled, also while it waits for its start
+  time or its trigger and after its lifetime has passed, `False` it holds the probe not
+  scheduled (no schedule, or its own switch off); `schedule: ProbeSchedule = ProbeSchedule()`,
+  keyword-only, last, the schedule the device holds: `start`, a `ProbeStart` (`NOW`, `AT_TIME`,
+  `ON_TRIGGER`), `start_time`, `start_date`, a `ProbeStartDate` (`month`, `day`, `year` or
+  `None`), `lifetime_s`, `daily`, `age_out_s`, frozen and keyword-only, the default record
+  meaning start now, no end, not daily, never deleted; whether the probe runs now is read
+  through `get_probe_state`; neither field is part of the key) and its current result
+  (`verdict`, a `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran,
+  `NOT_REACHED` where the family's word covers both and the driver cannot tell which,
+  `NO_RESULT` where the device reports no current result for the probe, whether it has not
+  produced its first one or does not run (`ProbeVerdict.PENDING` was never released and is
+  renamed; a driver never derives the verdict from `enabled`), `UNKNOWN` a word the driver does
+  not recognise and nothing else — or `None` where the family publishes no verdict of its own,
+  never derived; `rtt_ms`; `loss_percent`; `figures_span`, a `ProbeSpan` — `LATEST_ECHO`,
+  `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly when a figure is set, both
+  figures of one read over the same span), both frozen; the result does not reuse
+  `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or blank
+  *name* or one with a line break, a *target* or *source* that is not an address, a *source* of
+  the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
+  *interval_s* below 1, a negative *timeout_ms*, `AT_TIME` without *start_time*, *start_time*
+  or *start_date* with another start, a *start_time* with a time zone or a fraction of a
+  second, a date no calendar holds, a *lifetime_s* or *age_out_s* below 1; a well-formed value
+  the family cannot hold is refused per value after them. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P12; Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P2, P7; PRs #115, #132, #141.
-- **enums and models** `testprotocols.models:ProbeConfig`, `ProbeState`, `ProbeVerdict`, `ProbeSpan`
-  — defined in `testprotocols.models.router`: a configured probe (`name`, `target`, `source`,
-  `interval_s`, `timeout_ms`, `vrf`, `None` the main table, which has no name; `enabled: bool =
-  True`, keyword-only, last, the caller's choice, read from the configuration: `True` the device
-  holds the probe scheduled to run, starting now, `False` it holds the probe not scheduled to run
-  (no schedule, or its own switch off); a probe whose schedule holds a start time or a trigger other
-  than "now" cannot be stated by it, so `get_probe` and `list_probes` raise naming it and
-  `set_probe` of that name raises the same error; a lifetime, a single run and an age-out are
-  settings of their own, not reported and never set by `set_probe`; whether the probe runs now is
-  read through `get_probe_state`; not part of the key) and its current result (`verdict`, a
-  `ProbeVerdict` — `REACHABLE`, `UNREACHABLE` only where the probe ran, `NOT_REACHED` where the
-  family's word covers both and the driver cannot tell which, `NO_RESULT` where the device reports
-  no current result for the probe, whether it has not produced its first one or does not run
-  (`ProbeVerdict.PENDING` was never released and is renamed; a driver never derives the verdict from
-  `enabled`), `UNKNOWN` a word the driver does not recognise and nothing else — or `None` where the
-  family publishes no verdict of its own, never derived; `rtt_ms`; `loss_percent`; `figures_span`, a
-  `ProbeSpan` — `LATEST_ECHO`, `LAST_ROUND`, `CURRENT_ROUND`, `WINDOW`, `UNSTATED` — set exactly
-  when a figure is set, both figures of one read over the same span), both frozen; the result does
-  not reuse `PathMetrics`. Caller errors on a write (`ValueError`, before any request): an empty or
-  blank *name* or one with a line break, a *target* or *source* that is not an address, a *source*
-  of the other address family or unspecified (`0.0.0.0`, `::`), an empty-string *vrf*, an
-  *interval_s* below 1, a negative *timeout_ms*; a well-formed value the family cannot hold is
-  refused per value after them. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P12;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P10; Proposal
-  `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P7; PRs #115, #122, #132, #141; *proposed as*
-  `testprotocols.models:ProbeState.reachable`.
+  `docs/proposals/2026-12-24-driver-rules.md` P7; Proposal
+  `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; PRs #115, #122, #132, #141, #000;
+  *proposed as* `testprotocols.models:ProbeState.reachable`.
 - **capability protocol** `testprotocols.flow_export:FlowExport` — the export of flow records
   to one collector: `set_flow_export` configures it (`None` removes it), `get_flow_export` reads
   it back (`None` when none is configured; an export held switched off is configured and reads
   as its record with `enabled=False`, never `None`). `enabled=False` writes the export held
   switched off, and a family whose export has no such switch refuses it per value.
-  `set_flow_export(None)` also takes away the
-  collector port and source address an earlier write set and returns the device-wide record
-  fields to the device's documented default. `interfaces` are those whose received (ingress)
-  traffic is exported, an empty tuple a caller error (`ValueError`) and an interface the device
-  does not hold `KeyError` before any write; a protocol, sampling rate or interface subset the
-  family cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing back. sFlow
-  is not a member, and there is no flow-cache read.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13,
+  `set_flow_export(None)` also takes away the collector port and source address an earlier write
+  set and returns the device-wide record fields to the device's documented default. `interfaces`
+  are those whose received (ingress) traffic is exported, an empty tuple an export that is held
+  and that no interface feeds (refused per value where the family cannot hold it) and an
+  interface the device does not hold `KeyError` before any write; `source` or `sampling_rate`
+  `None` on a write sets the device's default, and the read reports the rate in effect, `1`
+  where every packet is counted, and `None` only where the family holds the rate on the
+  interface and none feeds the export; a protocol, sampling rate or interface subset the family
+  cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing
+  back. sFlow is not a member, and there is no flow-cache read. Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P13,
   `docs/proposals/2026-12-11-reversible-writes.md` P1; Proposal
-  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #124, #132.
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #000.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`; `enabled: bool = True`, keyword-only, last, the export's own switch as
-  configured, that of the record's collector: `False` the device holds the export to it switched
-  off by its own setting, `True` otherwise, also on a family whose export has no such setting; a
-  device-wide flow service is not the export's), frozen. An empty `interfaces` is a caller error
-  (`ValueError`), not every interface (removal is `set_flow_export(None)`), as is a
-  `collector_port` of 0.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
-  `docs/proposals/2026-12-18-own-state-per-object.md` P9; PRs #115, #132.
+  `source`, `sampling_rate`; `enabled: bool = True`, keyword-only, last, the export's own switch
+  as configured, that of the record's collector: `False` the device holds the export to it
+  switched off by its own setting, `True` otherwise, also on a family whose export has no such
+  setting; a device-wide flow service is not the export's), frozen. An empty `interfaces` is an
+  export no interface feeds, never every interface (removal is `set_flow_export(None)`); a
+  `collector_port` of 0 is a caller error (`ValueError`). Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P9,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #132, #000.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
@@ -2404,10 +2685,12 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P16; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #132, #141.
 - **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
-  `auto_negotiate`, `speed_mbps` and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO`
-  is refused with `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs
-  both values.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14; PR #115.
+  `auto_negotiate`, `speeds_mbps` (`frozenset[int]`, the speeds the port advertises, empty = not
+  restricted) and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO` is refused with
+  `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs exactly one speed
+  and a duplex. A family that can restrict negotiation to one speed only refuses several per
+  value. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #000.
 - **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
   read of the device's own control-plane counters: `get_control_plane_counters` returns the
   passed and dropped packets per class, the class named in the device's own word; a counter the
@@ -2897,6 +3180,50 @@ their tags and PR history.
   match reads it first, as `testoperations.segmentation:find_matching_deny` does (`###
   testoperations`, *Changed*). Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P3, P4; PRs #141, #NNN.
+- **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
+  `BLOCKED` — a port that authenticates by MAC address through an AAA server, one that accepts
+  802.1X or MAC authentication, and one whose policy admits nobody. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #000.
+- **field** `testprotocols.models:SwitchPort.allows_no_vlan` — `bool = False`, keyword-only:
+  `True` a trunk whose VLAN list is held empty, so that it carries no VLAN of the list;
+  `allowed_vlans=[]` alone means every VLAN. `True` beside a VLAN, or on a port that is no
+  trunk, is malformed (`ValueError`). Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P2; PR #000.
+- **enum member** `testprotocols.models:AggregationMode.PAGP` — a group negotiated with PAgP.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P3; PR #000.
+- **model** `testprotocols.models:PortQosRule` — `rule: QosRule` and `managed: bool`, frozen: a
+  rule as `SwitchQos.get_port_rules` reports it, and whether it is an entry of the list
+  `set_rules` manages. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR
+  #000.
+- **fields** `testprotocols.models:DhcpReservation.enabled`, `DhcpOption.enabled` — `bool =
+  True`, keyword-only: the entry's own switch as configured; not part of its key. They reach
+  `VlanConfig` and `InterfaceDhcpConfig`. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P7; PR #000.
+- **enum and fields** `testprotocols.models:DiscardNotice`, `StaticRoute.discard` (`bool =
+  False`), `StaticRoute.discard_notice` (`DiscardNotice | None = None`) — a route that drops its
+  traffic, and whether the sender is told (`SENT`, `SILENT`, `UNSTATED`). `gateway` and
+  `interface` are then both `None`, and the notice is given exactly when `discard` is `True`
+  (`ValueError` otherwise). `UNSTATED` may be written: the driver then touches no setting that
+  decides the notice. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR
+  #000.
+- **enums** `testprotocols.operator_login:NoCheck`, `AccountingScope` — with the constant
+  `NO_CHECK` and the alias `AccountingServer = str | AaaProtocol`, exported from
+  `testprotocols`: the login or authorization entry that admits without a check, and what an
+  accounting record reports. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md`
+  P9, P10; PR #000.
+- **field** `testprotocols.models:AaaServerConfig.acct_secret` — `Secret | None = None`,
+  keyword-only, left out of `repr`: the accounting secret where it is another one than `secret`;
+  `None` means that `secret` serves both. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+- **enum and models** `testprotocols.models:OspfAddressFamily`, `OspfProcess`, `BgpProcess` —
+  the first two defined in `testprotocols.models.switch_routing`, the third in
+  `testprotocols.models.sdwan_appliance`, both records frozen and keyword-only:
+  `OspfProcess(vrf, version, address_family, device_id)`, one entry of
+  `Ospf.list_ospf_processes`, its `address_family` one of `IPV4_UNICAST`, `IPV6_UNICAST`,
+  `IPV4_MULTICAST`, `IPV6_MULTICAST`, or `UNSTATED` where the device does not say;
+  `BgpProcess(vrf, device_id)`, one entry of `Bgp.list_bgp_processes`. `device_id` is the
+  device's own ID or name, a label and never an argument, `None` where the family gives none.
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1, P2; PR #000.
 - **field** `testprotocols.models:SwitchAclRule.beyond_binding` — `bool = False`, keyword-only,
   last: `True` where the device holds the rule once, in a table all interfaces share, and it filters
   other bindings too. `AccessLists.set_acl` keeps such a rule and refuses a list that leaves it out,
@@ -3010,13 +3337,16 @@ their tags and PR history.
   symbol changes.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10; PR #124.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.pool_start`, `pool_end`
-  (`str | None = None`) — the first and last dynamic address; `None` keeps today's meaning, the
-  whole interface subnet minus the reserved ranges, so no caller changes. Every reserved range
-  must lie inside the bounds; a driver rejects a configuration whose range lies outside them
-  before any write, and a family with no pool-bounds setting rejects non-`None` bounds the same
-  way (`NotSupportedError` before any write); every existing `InterfaceDhcp` driver (the switch
-  and appliance archetypes' too) owes that refusal, never a silently ignored bound
-  (`SPLITS.md` 2026-10-20). no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M25, M26; PR #101.
+  (`str | None = None`) — the first and last dynamic address; `None` is the widest range the
+  device's own form holds in the pool subnet, minus the reserved ranges; whether it includes the
+  gateways' own addresses is the family's, which the driver's docstring states, and a test that
+  needs exact bounds gives them. Every reserved range must lie inside the bounds; a driver
+  rejects a configuration whose range lies outside them before any write, and a family with no
+  pool-bounds setting rejects non-`None` bounds the same way (`NotSupportedError` before any
+  write); every existing `InterfaceDhcp` driver (the switch and appliance archetypes' too) owes
+  that refusal, never a silently ignored bound (`SPLITS.md` 2026-10-20). Design
+  `docs/architecture/cpe-gateway-protocol-design.md` M25, M26; Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #101, #000.
 - **field** `testprotocols.models.wifi:WifiMeshNode.backhaul_link` (`WifiMeshLink | None = None`)
   — each agent's wireless backhaul link where the family publishes it; `None` where it does not
   or where the backhaul is wired. no proposal; design `docs/architecture/cpe-gateway-protocol-design.md` M34; PR #101.
@@ -3104,7 +3434,8 @@ their tags and PR history.
   atomically, otherwise the steps applied before the rejection."). Text only; the signatures
   are unchanged.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M91; PR #66.
-- **docstrings** `testprotocols.bgp:Bgp.set_bgp_config`, `testprotocols.ospf:Ospf.set_ospf_config`,
+- **docstrings** `testprotocols.bgp:Bgp.set_bgp_config`,
+  `testprotocols.ospf:Ospf.set_ospf_config`,
   `testprotocols.link_aggregation:LinkAggregation.set_group`,
   `testprotocols.ntp_config:NtpConfig.set_ntp_servers`,
   `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
@@ -3114,19 +3445,20 @@ their tags and PR history.
   `testprotocols.firewall_zones:FirewallZones.create_zone` — each states what its paired read
   reports after the write where devices normalise it (the order of the listed items, OSPF area
   IDs and areas, syslog roles, a default MTU, a reserved range's comment); a driver reads
-  nothing back. A removed BGP or OSPF process reads `None` and
-  `OspfConfig.router_id` carries the configured router ID only, so neither a disabled process
-  nor the chosen router ID is stated as a normalisation (reversible writes P7); a hub-role
-  device's hubs are read where held and a write carrying hubs under a non-spoke role is
-  accepted or refused per value, so hubs outside the spoke role are no normalisation either
-  (reversible writes P9). `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
-  `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the
-  bounds lie inside the pool's subnet (*network* when given, otherwise the interface's), a
-  bound outside it is `ValueError` before any write (with *network* given, before any I/O),
-  `None` bounds are that whole subnet, and the read returns the held bounds (`SPLITS.md`
-  2026-12-01). Text only; the signatures are unchanged.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7, P9; design
-  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124.
+  nothing back. A removed BGP or OSPF process reads `None` and `OspfConfig.router_id` carries
+  the configured router ID only, so neither a disabled process nor the chosen router ID is
+  stated as a normalisation (reversible writes P7); a hub-role device's hubs are read where held
+  and a write carrying hubs under a non-spoke role is accepted or refused per value, so hubs
+  outside the spoke role are no normalisation either (reversible writes P9).
+  `testprotocols.models.switch_routing:InterfaceDhcpConfig` and
+  `InterfaceDhcp.get_interface_dhcp` state how the pool bounds compose with the pool: the bounds
+  lie inside the pool's subnet (*network* when given, otherwise the interface's), a bound
+  outside it is `ValueError` before any write (with *network* given, before any I/O), `None`
+  bounds are the widest range the device's own form holds in it, and the read returns the held
+  bounds (`SPLITS.md` 2026-12-01). Text only; the signatures are unchanged. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7, P9,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; design
+  `docs/architecture/managed-router-protocol-design.md` M92; PRs #66, #124, #000.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md` gains the section "Driver-facing
   rules": four rules every driver of a capability follows ("Per-value refusal", "Caller error",
   "Shared-object scope", "Asynchronous read"), which a member docstring cites by name where one
@@ -3139,28 +3471,33 @@ their tags and PR history.
   annotation or driver changes. Text the proposal `docs/proposals/2026-12-02-harmonisation.md`
   assigns to its `fix:` PR ("Driver-facing rules and text"), no proposal item id; PR #110.
 - **behaviour** the driver-facing rule `Read and write reach` — `docs/archetypes/README.md`,
-  "Driver-facing rules", gains a fifth rule: a paired read and write reach the same parameters, a
-  write changing only what its read reports and keeping every other parameter of the object; an
-  unreported setting is no obstacle (the object is reported, a write that keeps the object keeps the
-  setting), a match condition with no field is named on the rule (`unreported_matches`), and a
-  removal takes the object whole; `set(get())` sends no write, a replace-style write replaces only
-  reported objects, and who created an object plays no part unless a member defines ownership by a
-  mark. Interim: the lists and the objects two `GAPS.md` entries of 2026-12-26 name are not reported
-  on some families; each read concerned says so in its docstring (among them
+  "Driver-facing rules", gains a fifth rule: a paired read and write reach the same parameters,
+  a write changing only what its read reports and keeping every other parameter of the object;
+  an unreported setting is no obstacle (the object is reported, a write that keeps the object
+  keeps the setting), a match condition with no field is named on the rule
+  (`unreported_matches`), and a removal takes the object whole; `set(get())` sends no write, a
+  replace-style write replaces only reported objects, and who created an object plays no part
+  unless a member defines ownership by a mark. Interim: the lists and the objects two `GAPS.md`
+  entries of 2026-12-26 name are not reported on some families; each read concerned says so in
+  its docstring (among them
   `testprotocols.nat_rules:NatRules.get_port_forwarding_rules`,
   `testprotocols.reachability_probe:ReachabilityProbe.list_probes`,
   `testprotocols.link_aggregation:LinkAggregation.list_groups` and
-  `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a test does
-  not take the list as complete. `testprotocols.ospf:Ospf.get_ospf_config` and
-  `testprotocols.bgp:Bgp.get_bgp_config` raise where the device holds only a process they leave out
-  and its management interface shows it, and never return `None` there; the removal (`None` to the
-  paired write) fails there too. On the 2 families whose interface does not show a process of
-  another virtual device, neither `None` nor a removal that returns rules such a process out. Each
-  driver states in a `lossy:` line, per member, the settings it knows it does not report. The rule
-  binds the members this release adds and the unreleased ones, whose drivers follow it; released
-  members are brought under it by the released-members proposal announced in PR #115, not by this
-  change. No signature changes. The maintainer's decision of 2026-12-05 (recorded in the proposal's
-  Design delta of that date and in the body of PR #115), no proposal item id; Proposal
+  `testprotocols.static_routes:StaticRoutes.list_static_routes`), and on such a family a test
+  does not take the list as complete. `testprotocols.ospf:Ospf.list_ospf_processes` and
+  `testprotocols.bgp:Bgp.list_bgp_processes` list every process but those of another device
+  context; they raise where the list would be empty and the management interface shows a
+  process left out. On the 2 families whose interface does not show a process of another
+  virtual device, an empty list does not rule one out. The configuration reads and writes
+  answer for the selected instance of the virtual device the driver manages: a process of
+  another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it the driver cannot name it, so neither `None` nor a
+  removal that returns rules one out. Each driver states in a `lossy:` line, per member, the
+  settings it knows it does not report. The rule binds the members this release adds and the
+  unreleased ones, whose drivers follow it; released members are brought under it by the
+  released-members proposal announced in PR #115, not by this change. No signature changes. The
+  maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
+  in the body of PR #115), no proposal item id; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #115, #141, #NNN.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
@@ -3528,7 +3865,7 @@ their tags and PR history.
   `docs/proposals/2026-12-24-driver-rules.md` P1, P2; PRs #124, #132, #141.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route` and
   `list_static_routes` — the non-key fields `add_static_route` updates in place are `name`, `probe`,
-  `distance`, `tag` and `enabled`, and a write of a field the family holds per route (a tag and the
+  `distance`, `tag`, `enabled` and `discard_notice`, and a write of a field the family holds per route (a tag and the
   administrative state among them) is sent and changes the route's sibling entries, which the read
   shows; a `tag` of `0` or out of range is a `ValueError`, and a tag or `enabled=False` the family's
   entry cannot hold is refused per value. A held tag or a switched-off entry is reported where the
@@ -3548,7 +3885,9 @@ their tags and PR history.
   router family. Both raises are stated in both docstrings. Text only; no signature changes.
   Proposal `docs/proposals/2026-12-17-static-route-base-fields.md` P1, P2,
   `docs/proposals/2026-12-18-own-state-per-object.md` P2,
-  `docs/proposals/2026-12-24-driver-rules.md` P5, P7; PRs #128, #132, #141.
+  `docs/proposals/2026-12-24-driver-rules.md` P5, P7,
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PRs #128, #132, #141,
+  #000.
 - **docstring** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config` — the local
   subnets on a router: a source's own state plays no part, so a static route or an interface
   the device holds switched off is a source like any other, and its prefix is listed. Before
@@ -3598,8 +3937,9 @@ their tags and PR history.
   write is refused only where, on the named object, it cannot be exact, cannot read back or has no
   way back, or where no documented form or no such object exists; the refusal names the ground and
   the way out. A removal is sent. "Shared-object scope": a setting several objects share is written,
-  never refused for its reach; three exceptions stay refused, a slot that holds one object at a
-  time, one management service on a shared list, and a filter rule that several bindings share
+  never refused for its reach; four exceptions stay refused, a slot that holds one object at a
+  time, one management service on a shared list, one routing process that serves several
+  instances or address families, and a filter rule that several bindings share
   (`SwitchAclRule.beyond_binding`), which a write for one binding neither changes nor adds. "Read
   and write reach": an object is reported with the fields the record has, a rule names its further
   match conditions, each with its value, in *unreported_matches*, and a read raises only where a
@@ -3635,6 +3975,38 @@ their tags and PR history.
   entries; effective at once. An entry the list leaves out goes whole, with the settings
   no read reports. Migration: see *Consumer action*. Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P3, P4; PR #141.
+- **enum members** `testprotocols.models:AccessPolicyType.DOT1X`, `OPEN` — `DOT1X` means 802.1X
+  only, and `OPEN` no admission control by address or by authentication; effective at once.
+  0.13.0 did not say, and some drivers returned `DOT1X` for a port that also accepts MAC
+  authentication and `OPEN` for MAC authentication alone; a write of either now switches MAC
+  authentication off. Migration: see *Consumer action*. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P1; PR #000.
+- **enum member** `testprotocols.models:AggregationMode.STATIC` — a group that does not
+  negotiate; a PAgP group, which one driver read as `STATIC`, reads `PAGP`. Migration: see
+  *Consumer action*. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P3; PR
+  #000.
+- **protocol members** `testprotocols.switch_qos:SwitchQos.get_rules`, `get_rule_ports`,
+  `set_rules` — stated to be the one list the capability manages, where the text promised that
+  the switch holds one list; `set_rules` refuses to replace another list on a port. Migration:
+  see *Consumer action*. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P4;
+  PR #000.
+- **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.list_groups` — the
+  capability covers the IPv4 groups: an IPv6 group is not listed, no member selects it, every
+  write leaves it as held, and an IPv6 address in `RedundancyGroup` is malformed (`ValueError`).
+  Two families listed IPv6 groups or addresses. Migration: none until the key names the address
+  family (`GAPS.md`, 2026-12-26). Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P14; PR #000.
+- **docstrings** `testprotocols.device_lifecycle:DeviceLifecycle.reset`,
+  `testprotocols.models:BgpConfig`, `VlanConfig`, `testprotocols.ospf:Ospf.set_ospf_config` — on
+  a family that boots from a saved configuration a reset loses what was not saved, and the
+  driver never saves as part of it; *advertised_networks*, *relay_targets* and *reserved_ranges*
+  are sets and *dns_servers* is ordered; the removal of an OSPF process takes several steps, in
+  no fixed order. Text only; the signatures are unchanged. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+- **docstrings** `testprotocols.models:RouteEntry`, `testprotocols.bgp:Bgp.get_learned_routes`
+  — `RoutingRead.get_routing_table` returns every table's entries, each tagged, where the
+  device keeps several; `get_learned_routes` returns those of the one instance the caller
+  names. Proposal `docs/proposals/2026-12-25-routing-processes.md` P3; PR #000.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions`,
   `set_vpn_exclusions` — released results: the read reports an exclusion that also matches on
   something `FlowMatch` cannot state (an application), in evaluation order, the current form naming
@@ -3833,12 +4205,12 @@ their tags and PR history.
   release 6 months after the release that deprecates it.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
   M54, M55; register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
-- **field** `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` absent in server mode
-  (the pool derived from the interface's address) — deprecated. Replacement: the given
-  `network` and `gateway`; at removal both are required in server mode. Earliest removal: the
-  first release 6 months after the release that deprecates it.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` §6 Method grain,
-  M69; register `packages/testprotocols/DEPRECATIONS.md`; PR #66.
+- **field** `testprotocols.models:InterfaceDhcpConfig.network` absent in server mode (the pool
+  derived from the interface's address) — deprecated. Replacement: the given `network`; at
+  removal it is required in server mode. Earliest removal: the first release 6 months after the
+  release that deprecates it. Design `docs/architecture/managed-router-protocol-design.md` §6
+  Method grain, M69; register `packages/testprotocols/DEPRECATIONS.md`; Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P6; PRs #66, #000.
 - **field** `testprotocols.models:LinkHealthReport.loss_percent` (`0.0`: no sample), `route_installed` and `sla_compliant` (derived from the uplink's up state where the plane publishes no such flag or verdict) —
   deprecated. Replacement: `float | None`, `bool | None`; `None` no sample, or no flag or
   verdict published (announced). Until then a family that publishes no flag or verdict fills
@@ -4097,6 +4469,20 @@ their tags and PR history.
   deprecates it.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P16;
   register `packages/testprotocols/DEPRECATIONS.md`; PR #132.
+- **parameter** `testprotocols.ospf:Ospf.get_ospf_config` without `version` — deprecated.
+  Replacement: `version`, an `OspfVersion`; at removal `version` becomes required. During the
+  period the call reads the OSPFv2 process of the instance where one is held, otherwise the
+  OSPFv3 one, and `OspfConfig.version` says which; a type checker reports it, and a driver
+  warns (`DeprecationWarning`). Earliest removal: the first release 6 months after the release
+  that deprecates it. Migration:
+  ```python
+  # during the period: OSPFv2 where held, otherwise OSPFv3
+  found = device.ospf.get_ospf_config()
+  # the replacement, valid from 0.14.0
+  found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1;
+  register `packages/testprotocols/DEPRECATIONS.md`; PR #000.
 - **field** `testprotocols.models:L3Rule.src_cidr`, `dst_cidr` (address texts; annotation widened to
   `str | None`, the released default `"any"` kept) — deprecated. Replacement: `src_cidrs`,
   `dst_cidrs`, which default to `()` (any address) at removal. It replaces the announcement of
@@ -4409,12 +4795,41 @@ their tags and PR history.
   level, where the released field was never `None`; a rule the device holds with no priority
   still reads `NORMAL`, and on a family whose rules hold no priority every other level is
   refused. no proposal; PR #122.
-- **enum members** `testprotocols.models:WanMode.UNKNOWN`, `HostAttachment.USB`, `XPON`,
-  `THREAD` — only for a test written against `main` since PR #101: a reader that matches either
-  enum exhaustively handles the new members, which a type checker reports as unhandled; a
-  connection whose addressing method the family does not publish reads `WanMode.UNKNOWN`,
-  where it read `DHCP`, and a write of `UNKNOWN` is accepted only for a connection that reads
-  it. no proposal; PR #122. *Temporary row: the release PR removes it.*
+- **enum members** `testprotocols.models:HostAttachment.USB`, `XPON`, `THREAD` — only for a test
+  written against `main` since PR #101: a reader that matches the enum exhaustively handles the new
+  members, which a type checker reports as unhandled. no proposal; PR #122. *Temporary row: the
+  release PR removes it.*
+- **enums and models** `testprotocols.models:WanMode`, `WanModeKind`, `WanConnectionConfig`,
+  `HeldWanConnection` — only for a test written against `main` since PR #101: a read gives
+  `WanModeKind` and `WanIpv6ModeKind`, whose `UNKNOWN` is on no request; a test keeps a part with
+  `AS_HELD`, states `lower_interface` in every request, and writes a read record back through
+  `testoperations.wan_connection.restore_request`. A test that asserts "IPv6 is off" accepts `ipv6
+  is None` and `WanIpv6ModeKind.DISABLED`. Proposal `docs/proposals/2026-12-15-wan-mode-split.md`
+  P1, P2, P3, P6; PR #000. *Temporary row: the release PR removes it.*
+- **fields and protocol members** `testprotocols.models:HostBlock.schedules`,
+  `LanHost.ipv4_addresses`, `AcsConfig.password`, `DnsHostOverride.match_subdomains`,
+  `WpsMethod.UNSTATED`, `testprotocols.usp_agent:UspAgent.list_controllers` — only for a test
+  written against `main` since PR #101: `HostBlock(mac, schedule)` becomes `HostBlock(mac,
+  frozenset({schedule}))`, and `HostBlock(mac, None)` becomes `HostBlock(mac)`; `get_controller()`
+  becomes `list_controllers()`, and `set_controller` no longer removes other controllers
+  (`remove_controller` for each); `password="x"` in `AcsConfig` becomes
+  `password=Secret(SecretForm.CLEAR, "x")`, and a test that asserts `None` on a read asserts the
+  form; `host.ipv4_address == a` becomes `a in host.ipv4_addresses`, and `host.ipv6_addresses` can
+  be `None`; `WpsState.method` reads `UNSTATED` where a session has no stated method;
+  `DnsHostOverride(name, address)` asks for *name* alone, and a caller who relied on names below it
+  states `match_subdomains=True`. Proposal `docs/proposals/2026-12-25-home-gateway-records.md` P1,
+  P2, P3, P4, P5, P6; PR #000. *Temporary row: the release PR removes it.*
+- **fields** `testprotocols.models:WifiStation.associated_since`, `WifiStation.tx_bytes`,
+  `WifiStation.rx_bytes`, `WifiStation.tx_packets`, `WifiStation.rx_packets`,
+  `WifiStation.tx_retries`, `WifiBssConfig.mfp`, `WifiBssConfig.dtim_period`,
+  `WifiBssConfig.captive_portal` — code that builds either record keeps working; code that reads
+  one of the nine fields handles `None`, where it received an invented value: check
+  `associated_since` for `None` before subtracting it (a test for `0.0` tests for `None`); where a
+  counter is `None` the test cannot judge the traffic from the station, and uses another
+  observation or states that the family does not support the check; `config.mfp ==
+  MfpMode.REQUIRED` is false for `None`, so a test tells "not reported" from "not required"; check
+  `captive_portal` for `None` before `.enabled`; skip `set_dtim_period` for a `dtim_period` of
+  `None`. Proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2; PR #000.
 - **models and protocol members** `testprotocols.models:DhcpOption`, `NtpServer`,
   `SyslogServer`, `OneToManyNatRule`, `StaticRoute.name`,
   `testprotocols.static_routes:StaticRoutes.add_static_route`, `list_static_routes`,
@@ -4458,17 +4873,17 @@ their tags and PR history.
   which neither does it nor refuses over it; list the gateway as a reserved range where the pool
   should not lease it.
   Proposal `docs/proposals/2026-12-11-reversible-writes.md` P6, `docs/proposals/2026-12-18-own-state-per-object.md` P14; PRs #124, #132.
-- **return types** `testprotocols.bgp:Bgp.get_bgp_config`, `testprotocols.ospf:Ospf.get_ospf_config` —
-  a reader handles `None` (no process held), which no longer reads as a disabled record; remove
-  a process with `set_bgp_config(None)` or `set_ospf_config(None)`, as `enabled=False` now
-  holds it switched off (or is refused where none can be held); read the running OSPF router
-  ID with `Ospf.get_ospf_router_id()`, as `OspfConfig.router_id` carries the configured one
+- **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
+  `testprotocols.ospf:Ospf.get_ospf_config` — a reader handles `None` (no process held), which
+  no longer reads as a disabled record; remove a process with `set_bgp_config(None)` or
+  `set_ospf_config(None, version=...)`, as `enabled=False` now holds it switched off (or is
+  refused where none can be held); read the running OSPF router ID with
+  `Ospf.get_ospf_router_id(version=...)`, as `OspfConfig.router_id` carries the configured one
   only. On the shared families that cannot hold a switched-off process (`Bgp` on 2 of the 5
   switch and 4 of the 5 SD-WAN appliance families that compose it, an acceptance only with AS 0
-  counted as a refusal; `Ospf` on 1 of the 7 switch
-  families), `enabled=False` is refused per value: a caller that used it to take a process away
-  passes `None`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
+  counted as a refusal; `Ospf` on 1 of the 7 switch families), `enabled=False` is refused per
+  value: a caller that used it to take a process away passes `None`. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P7; PR #124.
 - **field and member** `testprotocols.models:SiteToSiteVpnConfig.hubs` — a reader of a hub-role
   device reads its held hubs on the families that hold them, where it read `[]`; a caller that
   writes a record back with a non-spoke role passes the held hubs, or `hubs=[]`, as hubs the
@@ -4551,6 +4966,64 @@ their tags and PR history.
   (`add_static_route` of a key `list_static_routes` raises over, `get_url_patterns`,
   `set_vpn_exclusions`, `set_vlan` of an id held on two parent interfaces). Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P5, P7; PR #141.
+- **enum members** `testprotocols.models:AccessPolicyType`, `AggregationMode` — expect
+  `DOT1X_OR_MAC_AUTH` or `MAC_AUTH` on a port that accepts MAC authentication, where `DOT1X` or
+  `OPEN` was read; write `DOT1X_OR_MAC_AUTH` to keep MAC authentication, which a write of
+  `DOT1X` or `OPEN` switches off; expect `PAGP` on a PAgP group; give an exhaustive `match` a
+  branch for each new value.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P1, P3; PR #000.
+  ```python
+  # Before (0.13.0): also passed on a port that accepts MAC authentication
+  assert switch.port_security.get_access_policy(port).policy_type is AccessPolicyType.DOT1X
+
+  # After (0.14.0): say which one is meant
+  assert (
+      switch.port_security.get_access_policy(port).policy_type
+      is AccessPolicyType.DOT1X_OR_MAC_AUTH
+  )
+  ```
+- **fields** `testprotocols.models:SwitchPort.allows_no_vlan`, `DhcpReservation.enabled`,
+  `DhcpOption.enabled`, `StaticRoute.discard` — test `allows_no_vlan` before `allowed_vlans`;
+  filter reservations and options on `enabled`, and routes on `discard` before using `gateway`,
+  since each is now listed where the read raised; write a discard route back as it was read,
+  `discard_notice` included. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md`
+  P2, P7, P8; PR #000.
+- **protocol members** `testprotocols.switch_qos:SwitchQos.get_rules`, `set_rules` — read
+  `get_port_rules(port)` for the rules of every list on a port; a write that would replace
+  another list on a port is refused. Proposal
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P4; PR #000.
+- **protocol member** `testprotocols.aaa_client:AaaClient.add_server` — pass
+  `acct_secret=found.acct_secret` beside `secret=found.secret` when putting a server back.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P12; PR #000.
+- **docstring** `testprotocols.models:BgpConfig` — compare *advertised_networks* as a set.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P15; PR #000.
+- **protocol members** `testprotocols.ospf:Ospf.set_ospf_config`, `Ospf.get_ospf_config`,
+  `testprotocols.bgp:Bgp.set_device_router_id`, `Bgp.get_bgp_config`, `Bgp.get_bgp_neighbors`,
+  `Bgp.get_learned_routes` — pass `version` to `get_ospf_config`; a test that relied on an
+  OSPFv3 write to remove OSPFv2 removes it itself, `set_ospf_config(None,
+  version=OspfVersion.V2)`; one that wants another instance's process, neighbours or routes
+  names it (`get_bgp_neighbors(vrf="blue")`), and finds what else is held in the listings;
+  where the device holds two processes of one key, the configuration, neighbour and route calls
+  raise the no-acknowledgement error naming both (remove them with `None`, or configure one
+  alone outside the test); a new `as_number` or a changed neighbour list is refused where the
+  family could only send it over the section of an instance (remove the section first,
+  `set_bgp_config(None, vrf=...)`, where the family writes sections; otherwise outside the
+  test); an OSPFv3 write is refused where it could only be sent by removing the part for
+  another address family, which the listing shows and no member removes; on a family whose OSPF
+  holds no router ID of its own, read and write the device's:
+  ```python
+  # 0.13.0
+  device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="192.0.2.1", areas=["0.0.0.0"]))
+  assert device.ospf.get_ospf_config().router_id == "192.0.2.1"
+  # 0.14.0
+  device.bgp.set_device_router_id("192.0.2.1")
+  device.ospf.set_ospf_config(OspfConfig(enabled=True, router_id="", areas=["0.0.0.0"]))
+  assert device.bgp.get_device_router_id() == "192.0.2.1"
+  found = device.ospf.get_ospf_config(version=OspfVersion.V2)
+  assert found.router_id == ""   # OSPF holds none of its own
+  others = device.ospf.list_ospf_processes()   # what else the device holds
+  ```
+  Proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P3, P5; PR #000.
 - **protocol members** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions`,
   `set_vpn_exclusions` — 0.13.0 left application-based exclusions alone; read the list with
   `form="current"` first, and write back what must stay. `get_vpn_exclusions()` raises where an
@@ -4589,6 +5062,13 @@ their tags and PR history.
 
 #### Added
 
+- **function** `testoperations.wan_connection:restore_request` — `restore_request(held, *,
+  pppoe_password=None) -> WanConnectionConfig`: the request that writes a read `HeldWanConnection`
+  back: each result mode to the request mode of its name, `UNKNOWN` to `AS_HELD`, a part
+  `NOT_REPORTED` to `WanKeep.AS_HELD`, a `STATIC` IPv6 part with no address to `AS_HELD`. A
+  password the read gave is written back as read; one it did not give is the caller's to pass
+  (`ValueError` where it is missing). Migration: none. Proposal
+  `docs/proposals/2026-12-15-wan-mode-split.md` P1, P2, P3, P6; PR #000.
 - **functions** `testoperations.pairs:switch_acl_rule_src_ports`, `switch_acl_rule_dst_ports`,
   `flow_match_src_ports`, `flow_match_dst_ports`, `port_forward_rule_public_ports`,
   `port_forward_rule_local_ports`, `shaping_rule_match`, `l7_rule_match`, `parse_traffic_match` and

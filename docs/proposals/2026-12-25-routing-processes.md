@@ -1733,3 +1733,50 @@ No member added or changed. The P4 sentence, once moved into the item (C2), woul
 ### Notes
 
 - N1 (records): The response added at `:1339-1343` points to the review at f58222c. It sits between two responses dated 2026-12-25 without saying which commit each reviewed, so the order of the history is hard to follow. A commit hash in each response heading, or a one-line index above the first response, would make it clear. Records only.
+
+---
+
+## Design delta (2026-12-26)
+
+Where the implementation states something the accepted text does not, or states otherwise. The driver rules
+(`docs/proposals/2026-12-24-driver-rules.md`) landed after the items were written; each line gives the reading they
+lead to.
+
+- P1, P2, the two listings: the whole docstrings gain one paragraph. A process of another virtual device or logical
+  system, which no `vrf` names, is left out ("Out of scope", the last bullets), and so is one whose holding is not
+  established (Open points 6 and 7). Where the list would be empty and the management interface shows a process left
+  out, the listing raises the no-acknowledgement error naming it. The accepted text says "An empty list means the
+  device holds no OSPF process", which would be false there. Where the interface does not show the process, an empty
+  list does not rule one out, and the docstring says so.
+- P1, P2, the configuration reads: a held process of the selected key in a form the driver cannot read makes the read
+  raise, never return `None`, and `None` on the write removes it or fails naming it. The accepted text has the read's
+  half in its table of errors only.
+- P5, `Ospf.set_ospf_config`: the sentence quoted for removal had already been replaced by the driver rules (the
+  write was sent whether or not the other protocol's process was held). The text that replaces it is the accepted one.
+- P4 (and P1), `docs/archetypes/README.md`: "Shared-object scope" named "the only two exceptions", which the
+  accepted refusals contradict. It gains one, for a routing process that serves several instances or address
+  families. It names both members and every case: the removal of a shared BGP process or a new AS number by
+  rebuilding it, a whole neighbour list, a section without a process, a section's AS number, and an OSPFv3 part for
+  another address family. The rule no longer states how many exceptions there are.
+- P1, `get_ospf_config` without `version`: "Where the only process held is one the driver or this contract cannot
+  read" could mean held by the device. It now says "held for that instance", as "Settled with the maintainer",
+  point 2, has it: with processes only in other instances the read returns `None`.
+- P1, P2, the configuration reads and writes: one sentence states their reach, which the text accepted with the
+  driver rules (PR #141) said of the reads. They answer for the selected instance of the virtual device the driver
+  manages. A process of another virtual device or logical system is neither reported nor removed, and where the
+  management interface does not show it, neither `None` nor a removal that returns rules one out. `GAPS.md` and the
+  changelog say the same.
+- P2, P4, `Bgp.set_bgp_config`: on a family that can hold several shared processes, a configuration for an instance
+  that none of two held processes has a section for raises the no-acknowledgement error naming both. The accepted
+  text has no case for it.
+- P1, `list_ospf_processes`: an OSPFv3 process with no address family configured yet is listed with `UNSTATED`. The
+  accepted text has no case for it; whether a device keeps such a process is a device check.
+- P2, `Bgp.get_configured_bgp_router_id`: that a section reads `None` where it inherits the process's ID stood in
+  the prose of P5 only, and is now in the docstring.
+- Release and migration, "results that change": three more results of released calls follow from the items and are
+  in no row. Two held processes of one key raise, on the configuration, neighbour and route calls. A new AS number
+  or a changed neighbour list is refused where it could only be sent over the section of an instance. An OSPFv3
+  write is refused where it could only be sent by removing the part for another address family. The changelog names
+  them, with the way out.
+- P1, "Affected": `devices/switch.py` does change, by one docstring sentence of `L3Switch`. "Scope is the default
+  VRF" was no longer true of `Ospf`.

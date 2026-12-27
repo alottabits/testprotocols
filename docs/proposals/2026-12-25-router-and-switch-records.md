@@ -2101,3 +2101,46 @@ Both are conditions under question 12 (C1).
 - N1 (P6): the "Decisions reopened" row for "both or neither" (`:1347`) could name where the decision is recorded: `docs/architecture/managed-router-protocol-design.md`, `InterfaceDhcp` [L1] and M69 (accepted by the maintainer, 2026-10-18). Then the `feat:` PR knows that M69's "at removal both are required" becomes "*network* is required".
 - N2 (P6): the Cisco chapter is now titled "Configuring the Cisco IOS XE DHCP Server" (IP Addressing Configuration Guide, Cisco IOS XE 17.x). The step is 14 of "Configuring a DHCP Address Pool". The citation at `:481-482` could use that title and step.
 - N3 (P6): the migration row for users of `main` (`:1329`) could add that a *network* given without gateways, which used to raise `ValueError`, now writes a pool that hands out no gateway. A test that forgot the gateway is no longer told.
+
+## Design delta (2026-12-26)
+
+Written with the `feat:` PR. The items stand as accepted; the implementation states these points differently.
+
+- **P14, `GatewayRedundancy.list_groups`.** The first sentence reads "Return every IPv4 redundancy group but those
+  named below." The driver rules (P4, their Design delta) had added those last words for two cases. The IPv6 groups leave the
+  paragraph below it, as P14 decides; a group of a protocol the driver does not write stays in it, since no
+  item covers that case.
+- **P4, `SwitchQos.get_rules`.** The interim paragraph of the driver rules on policies of another name goes, with
+  its line in `GAPS.md`: those lists are now outside the member by its own text, and `get_port_rules` reports them.
+- **P4 and P14, `docs/archetypes/README.md`, "Read and write reach".** The rule names the two stated exceptions, so
+  that it and the docstrings agree.
+- **P6, two sentences outside the replaced spans.** In the record, "When both are given the driver writes them" becomes
+  "With a *network* the driver writes it and *gateways*", since `gateways=[]` is a value of its own. In
+  `get_interface_dhcp`, `None` bounds are "the widest range" of the record, no longer "the whole subnet".
+- **P8, two sentences outside the replaced spans.** In `StaticRoute`, a family whose entry always names an exit
+  interface refuses `interface=None` for an entry with a next hop only; a discard route has none. In
+  `add_static_route`, the list of non-key fields names `discard_notice`.
+- **P15, `OspfInterfaceSettings`.** It takes the sentence on area IDs without "*areas* is a set", which is a field of
+  `OspfConfig`.
+
+After an independent review of the implementation:
+
+- **P4, `SwitchQos.set_rules`, "there is no way out through the contract".** The sentence stays as accepted. It departs from
+  "Refusal grounds" (`docs/archetypes/README.md`), where a refusal names the way out. The reason: no member removes
+  another hand's QoS list, so the caller can only leave the port out of the scope.
+- **P4, `SwitchQos.set_rules`, an empty list.** The refusal begins "With a non-empty rule list". The accepted text also covered
+  `set_rules([], PortScope.ALL)`, which the same docstring accepts with any scope; an empty list displaces nothing.
+- **P4, `SwitchQos.set_rules`, the held scope.** Added: a scope the managed list already holds is sent again. Otherwise
+  writing back what was read is refused where a port later got a list of its own beside a switch-wide one.
+- **P8, `StaticRoutes.add_static_route`.** Added: a family that cannot hold a discard route beside a next hop for one
+  destination (one route object, or one entry, per destination) refuses the add of either while the other is held.
+  "The key" above decides it, but no docstring text carried it; the sentence goes by the result, since "one entry per
+  destination" could be read as leaving out a route object with a list of next hops.
+- **P8, the fields of a discard route.** `add_static_route` now says that a field the family's discard route cannot hold is
+  refused per value; the item says so, but no docstring text carried it.
+- **P10, `OperatorLogin.set_accounting`.** Added: both members are refused where the pages do not show whether the family accounts
+  the scope. The error table above decides it; without the sentence the read could give `[]`, "accounted to no server".
+- **Smaller additions.** P2: the driver's docstring states whether the native VLAN still passes. P9, `set_login_order`:
+  `KeyError` for a name that is not registered holds where the order names servers. P12, `update_server`: a rewrite that cannot
+  carry a separate *acct_secret* across is refused as for *secret*. P8, `StaticRoute`: one next hop, "or none, for a
+  discard route".

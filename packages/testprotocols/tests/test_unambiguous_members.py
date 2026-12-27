@@ -250,7 +250,7 @@ def test_p3_the_rule_sentence() -> None:
     doc = _doc(wan_uplinks)
     for fragment in (
         "the uplink name is the name ``get_uplinks()`` reports for the uplink, the device's own"
-        " key for the WAN interface",
+        " key for the uplink",
         "the driver translates between that key and the uplink name",
         "a write is refused per value (``NotSupportedError`` naming the uplink and the label)",
         "a read fails with the no-acknowledgement error naming the label rather than reporting"
@@ -792,7 +792,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "InterfaceDhcp",
         "set_interface_dhcp",
         "Create or replace",
-        "In server mode the pool is the config's *network* and *gateway*",
+        "In server mode with a *network*, the pool is that *network* with *gateways*",
     ),
     (
         "testprotocols.link_aggregation",
@@ -1243,7 +1243,8 @@ def test_p10_unknown_on_the_four_result_enums() -> None:
     verdict = _doc(ProbeVerdict)
     assert (
         "``NO_RESULT``: the device reports no current result for the probe, whether it has not"
-        " produced its first one or does not run (``ProbeConfig.enabled``)"
+        " produced its first one or does not run (``ProbeConfig.enabled``,"
+        " ``ProbeConfig.schedule``)"
     ) in verdict
     assert '"no result"; the driver cannot tell which' in verdict
     assert (
@@ -2908,10 +2909,15 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.models",
             "WanMode",
             None,
-            "It is a read value: a write may carry it only for a connection that reads"
-            " ``UNKNOWN``, where it leaves the addressing method as the device holds it, so"
-            " ``set(get())`` sends nothing for it; on any other connection it is a caller error"
-            " (``ValueError``).",
+            "``AS_HELD`` keeps the addressing method the connection holds, whatever it is, with"
+            " that method's own parts; nothing is sent for them. It is a choice of the caller,"
+            " not a cannot-tell member.",
+        ),
+        (
+            "testprotocols.models",
+            "WanModeKind",
+            None,
+            "``UNKNOWN``: the device does not state how the connection obtains its address",
         ),
         (
             "testprotocols.models",

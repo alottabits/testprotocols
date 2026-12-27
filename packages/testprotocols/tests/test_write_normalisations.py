@@ -18,7 +18,7 @@ STATED: list[tuple[str, str, str, str]] = [
         "ospf",
         "Ospf",
         "set_ospf_config",
-        "a device that renders area IDs dotted reports ``0`` as ``0.0.0.0``",
+        "area IDs read in the dotted form",
     ),
     ("ospf", "Ospf", "set_ospf_config", "derives areas from its interfaces"),
     ("link_aggregation", "LinkAggregation", "set_group", "member ports in no particular order"),

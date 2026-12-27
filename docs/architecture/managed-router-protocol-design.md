@@ -1570,6 +1570,13 @@ in a VRF through the contract, because `RoutedInterfaces` stays scoped to the
 global table until the gap lands. The `GAPS.md` entry is updated at landing
 to record that the read field arrived first (§12 M42).
 
+**2026-12-26 — the selector lands for OSPF and BGP.** The members of `Ospf` and `Bgp` take the
+keyword `vrf`, and those of `Ospf` the version (`docs/proposals/2026-12-25-routing-processes.md`,
+P1 to P3). It is an argument and not the pre-designed field on the OSPF record, since `None`, the
+neighbours and the router IDs carry no record. The routing read keeps every table, each entry
+tagged; `Bgp.get_learned_routes` returns those of the one instance named. `RoutedInterfaces`
+still names no instance. The paragraph above stands as history.
+
 ### Voice gateway — a fourth optional tier
 Voice is 4/8 across the reviewed set (IOS-XE, VRP, Comware, OneOS6) — below
 the core bar — but **present on every trigger family**: analog and digital
@@ -1870,6 +1877,12 @@ Covered checks with no member change.
     operation (the address read, then the write). Overturned if the interface's
     address becomes `InterfaceDhcp`'s own concern, so that the pool is no
     longer an input derived from another capability.
+    *Amended 2026-12-26*
+    (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): `gateway`
+    is the list `gateways`, never required: `[]` beside a *network* is a pool
+    that hands out no gateway. Gateways without a *network* are the
+    `ValueError`, and after the period *network* alone is required in server
+    mode.
   - [L2] The pool is changed in place. (general rule)
   - [L3] IOS-XE, OneOS6 and VRP negate a changed keyed option first. (general
     rule)
@@ -5307,8 +5320,9 @@ restructure.
     `Zone` fields, two members, three `set_zone_defaults` parameters, and a
     `ZoneAction` enum beside `DefaultAction`) rides with the publication wave
     of this archetype, and so does the end of the DHCP pool derivation (M62,
-    M69): after the period, `network` and `gateway` are required in server
-    mode.
+    M69): after the period, `network` is required in server mode (`gateways`
+    is not: an empty list is a pool that hands out no gateway;
+    amended 2026-12-26).
 12. **Exclusions on some LAN interfaces only — open against the
     Orchestration check (maintainer, 2026-10-18).** On five families the
     drivers derive the exclusions' LAN side from the interfaces inside the
@@ -5385,7 +5399,7 @@ after the table).
 | M13 | new tier | `testprotocols.devices:VoiceGatewayRouterDevice` (`RouterVoice`, M46) | archetype | tier-staged — the first voice-gateway test | no | accepted with conditions (R2 C5), 2026-09-28 |
 | M14 | new tier | `testprotocols.devices:SecuredRouterDevice` (`L7Firewall`, `ContentFiltering`, `ThreatPrevention`) | archetype | tier-staged — the first router security test | no | accepted with conditions (C1, C6), 2026-09-28 |
 | M15 | GAPS entry | `testprotocols:ReachabilityProbe` (configured probe + result series, `PathMetrics`) | record | core | no | accepted, 2026-09-28; landed by proposal 2026-12-04 P12 (`probes: ReachabilityProbe`; the result is `ProbeState`, not `PathMetrics`), 2026-12-04 |
-| M16 | GAPS entry | `testprotocols:FlowExport` (exporter configuration intent) | record | core | no | accepted, 2026-09-28; landed by proposal 2026-12-04 P13 (`flow_export: FlowExport`; the export protocol is a field), 2026-12-04; amended by `docs/proposals/2026-12-11-reversible-writes.md` P1 (`set_flow_export(None)` also takes away the record fields and the collector port and source an earlier write set; placement unchanged), accepted with conditions, 2026-12-11 |
+| M16 | GAPS entry | `testprotocols:FlowExport` (exporter configuration intent) | record | core | no | accepted, 2026-09-28; landed by proposal 2026-12-04 P13 (`flow_export: FlowExport`; the export protocol is a field), 2026-12-04; amended by `docs/proposals/2026-12-11-reversible-writes.md` P1 (`set_flow_export(None)` also takes away the record fields and the collector port and source an earlier write set; placement unchanged), accepted with conditions, 2026-12-11; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P13 (an export no interface feeds, `None` on a write as the device default, the rate in effect on a read; placement unchanged), accepted, 2026-12-26 |
 | M17 | GAPS entry | an EIGRP-class proprietary IGP (plugin-local, never neutral) | record | tier-staged — a single-vendor test that must drive it through a typed surface | no | accepted, 2026-09-28 |
 | M18 | GAPS entry | `CarrierEthernet` (EVC) for carrier Metro-Ethernet switches | record | tier-staged — assessed separately on test evidence | no | accepted, 2026-09-28 |
 | M19 | GAPS entry | interface operational-state read beyond `Router.get_wan_interface_status`, and SNMP-agent configuration (communities, v3 users; the source restriction was the `management` ACL binding, M6, until 2026-12-04, and is the community's from then, P17) | record | core (the communities); tier-staged — a test that needs the interface operational-state read, or a version 3 `SnmpClient` for v3 users | no | accepted with conditions (C14; R2 C8), 2026-09-28; landed by proposal 2026-12-04 P17 for the communities (`snmp_agent: SnmpAgent`), 2026-12-04; amended by `docs/proposals/2026-12-11-reversible-writes.md` P10 (`SnmpCommunity.name` is a tagged `Secret`, read in the form the device gives it; placement unchanged), accepted with conditions, 2026-12-11 |
@@ -5402,13 +5416,13 @@ after the table).
 | M30 | protocol extension | `testprotocols:DeviceInfo`: the running version as a read-only property, published as `software_version` beside `manufacturer`, `serial_number`, `oui` and `hardware_version`; module docstring's extension point taken | extend | core | yes | accepted with conditions (C3), 2026-09-28; superseded: landed with the CPE gateway design, row M18 there, 2026-12-01 |
 | M31 | new protocol (split) | `testprotocols:DeviceHealth` (`is_online`, `get_seconds_uptime`, and as published `read_cpu_load`, `read_memory_utilization`, `read_running_processes`, `read_log_entries`), inherited by `DeviceManagement` | new capability | core | no | accepted with conditions (C11), 2026-09-28; superseded: landed with the CPE gateway design, rows M14 and M15 there, 2026-12-01 |
 | M32 | SPLITS entry | `DeviceHealth` split off `DeviceManagement` so a closed device composes the health reads without the host-shaped members (the `Router`→`RoutingRead` precedent) | record | core | no | accepted with conditions (C11), 2026-09-28; superseded: landed with the CPE gateway design, row M16 there, 2026-12-01 |
-| M33 | protocol extension | `testprotocols:RadiusClient.add_server` / `update_server` gain `protocol: AaaProtocol`; `add_server`'s `port` default widens to the protocol's default | extend | core | yes | accepted with conditions (C9), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P10 (`add_server` and `update_server` take `str \| Secret`; placement unchanged), accepted with conditions, 2026-12-11 |
-| M34 | new field | `testprotocols.models:RadiusServerConfig.protocol` (`AaaProtocol = AaaProtocol.RADIUS`), with the `AaaProtocol` enum | defaulted field | core | no | accepted with conditions (C9), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P10 (`AaaServerConfig.secret`, a defaulted tagged `Secret` the read fills; placement unchanged), accepted with conditions, 2026-12-11 |
+| M33 | protocol extension | `testprotocols:RadiusClient.add_server` / `update_server` gain `protocol: AaaProtocol`; `add_server`'s `port` default widens to the protocol's default | extend | core | yes | accepted with conditions (C9), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P10 (`add_server` and `update_server` take `str \| Secret`; placement unchanged), accepted with conditions, 2026-12-11; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P12 (the keyword `acct_secret`; placement unchanged), accepted, 2026-12-26 |
+| M34 | new field | `testprotocols.models:RadiusServerConfig.protocol` (`AaaProtocol = AaaProtocol.RADIUS`), with the `AaaProtocol` enum | defaulted field | core | no | accepted with conditions (C9), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P10 (`AaaServerConfig.secret`, a defaulted tagged `Secret` the read fills; placement unchanged), accepted with conditions, 2026-12-11; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P12 (`AaaProtocol` a plain `Enum`; `AaaServerConfig.acct_secret`; placement unchanged), accepted, 2026-12-26 |
 | M35 | rename | `testprotocols:RadiusClient` → `testprotocols:AaaClient`, `RadiusServerConfig` → `AaaServerConfig`, deprecated aliases for the deprecation period; lands with M33 | deprecate | core | no | accepted with conditions (C9), 2026-09-28 |
-| M36 | new protocol | `testprotocols:OperatorLogin` (login order with local fallback, command authorisation, accounting; servers named from the `AaaClient` registry; `LOCAL_ACCOUNTS`) | new capability | core | no | accepted with conditions (C9, C10; R2 C12), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P8 (orders per level (`level` required, keyword-only), `None` for nothing configured, the AAA model and remote-login pairs (M107, M108); the order writes no longer switch the AAA model, the remote-login lines or the server order; placement unchanged), accepted with conditions, 2026-12-11 |
+| M36 | new protocol | `testprotocols:OperatorLogin` (login order with local fallback, command authorisation, accounting; servers named from the `AaaClient` registry; `LOCAL_ACCOUNTS`) | new capability | core | no | accepted with conditions (C9, C10; R2 C12), 2026-09-28; amended by `docs/proposals/2026-12-11-reversible-writes.md` P8 (orders per level (`level` required, keyword-only), `None` for nothing configured, the AAA model and remote-login pairs (M107, M108); the order writes no longer switch the AAA model, the remote-login lines or the server order; placement unchanged), accepted with conditions, 2026-12-11; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10 (`AaaProtocol` and `NO_CHECK` as sources; accounting per `AccountingScope`; placement unchanged), accepted, 2026-12-26 |
 | M37 | method rename | `testprotocols:PcapCapture.start_tcpdump` / `stop_tcpdump` / `tshark_read_pcap` → `start_capture` / `stop_capture` / `read_capture`, both names declared for the deprecation period, the old delegating | extend | core | yes | accepted with conditions (C13; R2 C13), 2026-09-28 |
 | M38 | LEVELS entry | `BgpWhiteBox` seeded (the entry in §7): signal, methods, black-box impact, rationale, drivers expected to satisfy and not | record | core | no | accepted with conditions (C14), 2026-09-28 |
-| M39 | GAPS entry | setting interface speed, duplex and auto-negotiation (the read is `PortStatus`, M23) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P14 (`port_link: PortLink`), 2026-12-04 |
+| M39 | GAPS entry | setting interface speed, duplex and auto-negotiation (the read is `PortStatus`, M23) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P14 (`port_link: PortLink`), 2026-12-04; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P5 (`speeds_mbps`, a set, for `speed_mbps`; placement unchanged), accepted, 2026-12-26 |
 | M40 | GAPS entry | control-plane protection (policy shapes differ per family) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P15 (`control_plane: ControlPlaneProtection`, the counters read; the limit write stays in `GAPS.md`), 2026-12-04 |
 | M41 | GAPS entry | management-plane posture (unused services, stored secrets), verified from the test host until 2026-12-04; from then the device's own read, with the scan as the complementary check (P16) | record | core | no | accepted with conditions (C14), 2026-09-28; landed by proposal 2026-12-04 P16 (`management_services: ManagementServices`, the service states; stored secrets and defaults stay in `GAPS.md`), 2026-12-04 |
 | M42 | GAPS entry | update to `GAPS.md` 2026-06-14 (`Vrf`): the read field landed first (M21); the `vrf` selector on the reads and the configuration fields wait for that entry's trigger | record | core | no | accepted with conditions (C2), 2026-09-28 |
@@ -5431,13 +5445,13 @@ after the table).
 | M59 | per-family condition | `testprotocols:TrafficShaping.set_shaping_rules` and `set_uplink_bandwidth` refuse on RouterOS a rule limit beside a downlink limit, and the reverse | reuse | core | no | accepted (maintainer), 2026-10-18 |
 | M60 | per-family condition | `testprotocols:AaaClient.add_server` and `update_server` refuse on RouterOS, per value, an entry without an accounting port while login accounting is on, and an entry with one while it is off (one accounting switch for every server); the docstrings name the remedy | reuse | core | no | accepted (maintainer), 2026-10-18; the refusal is withdrawn by `docs/proposals/2026-12-24-driver-rules.md` P5 (placement unchanged), 2026-12-25 |
 | M61 | per-family condition | `testprotocols:FirewallZones.add_zone_network` and `remove_zone_network` refused on the six families whose zones keep only interfaces (and SR OS, no zones) | reuse | core | no | accepted (maintainer), 2026-10-18 |
-| M62 | new fields | `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`str \| None = None`): the server-mode pool as explicit input, written as given and not checked against the interface; `get_interface_dhcp` returns the held pool; the derivation becomes a `testoperations` operation; `SPLITS.md` entry | defaulted field | core | no | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-11-reversible-writes.md` P6 (a held range that excludes pool addresses is reported as a reserved range, no driver adds one of its own, and `DISABLED` removes the interface's server and relay configuration; placement unchanged), accepted with conditions, 2026-12-11 |
+| M62 | new fields | `testprotocols.models:InterfaceDhcpConfig.network` and `gateway` (`str \| None = None`): the server-mode pool as explicit input, written as given and not checked against the interface; `get_interface_dhcp` returns the held pool; the derivation becomes a `testoperations` operation; `SPLITS.md` entry | defaulted field | core | no | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-11-reversible-writes.md` P6 (a held range that excludes pool addresses is reported as a reserved range, no driver adds one of its own, and `DISABLED` removes the interface's server and relay configuration; placement unchanged), accepted with conditions, 2026-12-11; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P6 (`gateways`, a list, for `gateway`; an empty one is a pool that hands out none; placement unchanged), accepted with conditions, 2026-12-26 |
 | M63 | open item | the exclusions' LAN side, derived from the interfaces inside the advertised subnets on five families, open in §11 against the Orchestration check; trigger: a consumer that wants exclusions on some LAN interfaces only | record | tier-staged — that consumer | no | accepted: open (maintainer), 2026-10-18 |
 | M65 | contract change (unreleased) | `testprotocols:DeviceLifecycle.import_configuration(archive: bytes, replace: bool = True)` returns at the acknowledgement of its activation step, as `reset` does; on a restarting family the configuration is held once the caller's `wait_for_boot` returns; the member was published with the CPE gateway design (row M19 there) and is not yet released | reuse | core | no (never released) | accepted (maintainer), 2026-10-18; restated on the published signature, 2026-12-01 |
 | M66 | contract change (unreleased) | `testprotocols:OperatorLogin`: `[LOCAL_ACCOUNTS]` is the local-only order of `set_login_order` / `get_login_order` and `set_command_authorization` / `get_command_authorization`; an empty order is invalid (`ValueError` before any I/O); on SR OS and RouterOS `set_command_authorization` accepts only the order the held login order implies | new capability | core | no (never released) | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-11-reversible-writes.md` P8 (`None` returns to "nothing configured" where that is a state of its own on the family; `[]` stays a `ValueError`; placement unchanged), accepted with conditions, 2026-12-11 |
 | M67 | SPLITS entry | M3's view rule amended per interface nature: `set_interface` writes `enabled` where the interface carries its own administrative leaf, and refuses per value a differing `enabled` where the state is its port's or absent, `SwitchPorts.set_port` being the lever; overturned by a switch family whose routed port carries a leaf separate from the port's | record | core | no | accepted (maintainer), 2026-10-18; the refusal where the state is the port's (not where it is absent) is withdrawn by `docs/proposals/2026-12-24-driver-rules.md` P5 (placement unchanged), 2026-12-25 |
 | M68 | SPLITS entry | the overlay tunnel's administrative state belongs to `SiteToSiteVpn` (its overlay state); `RoutedInterfaces.set_interface` refuses a differing `enabled` on that interface (M58); `set_vpn_config`'s docstring states it | record | core | no | accepted (maintainer), 2026-10-18; the refusal is withdrawn by `docs/proposals/2026-12-24-driver-rules.md` P5 (placement unchanged), 2026-12-25 |
-| M69 | field deprecation | `testprotocols.models:InterfaceDhcpConfig` in server mode without `network` and `gateway` (the pool derived from the interface's address) deprecated; at removal both are required in server mode (§11 question 11); `DEPRECATIONS.md` row | deprecate | core | no now; yes at removal | accepted (maintainer), 2026-10-18 |
+| M69 | field deprecation | `testprotocols.models:InterfaceDhcpConfig` in server mode without `network` and `gateway` (the pool derived from the interface's address) deprecated; at removal both are required in server mode (§11 question 11); `DEPRECATIONS.md` row | deprecate | core | no now; yes at removal | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P6 ("both are required" becomes "*network* is required"; placement unchanged), accepted with conditions, 2026-12-26 |
 | M70 | docstring | `testprotocols:StaticRoutes.add_static_route`, `remove_static_route` and `list_static_routes`: a family that keeps the overlay's default route in the static table leaves it out of the reads and reserves its name (`ValueError`, `KeyError`) | reuse | core | no | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-11-reversible-writes.md` P2 (the static-route sentences restated for one record per next hop (M96); placement unchanged), accepted with conditions, 2026-12-11 |
 | M71 | docstring | `testprotocols:SdwanPolicyManager.apply_policy` (deprecated) states its failure outcome, the wording round the PR #93 review left open; `set_bgp_config`, `set_ospf_config` and `set_vpn_config` state theirs from the 2026-10-16 write-outcome change (M91, unreleased) | reuse | core | no | accepted (maintainer), 2026-10-18; amended by `docs/proposals/2026-12-11-reversible-writes.md` P7, P9 (`set_bgp_config(None)` and `set_ospf_config(None)` remove the process and `enabled=False` is a held, switched-off process; `set_vpn_config` keeps hubs under any role on the families that hold them and refuses them elsewhere; placement unchanged), accepted with conditions, 2026-12-11 |
 | M72 | docstring (unreleased) | `testprotocols:OperatorLogin.set_login_order`, `set_command_authorization` and `set_accounting`: on a family that copies a server's registry entry, a later `AaaClient.update_server` does not reach the copy, and the caller re-issues the write | new capability | core | no (never released) | accepted (maintainer), 2026-10-18 |
@@ -5476,7 +5490,7 @@ after the table).
 | M105 | protocol extension | `testprotocols:Bgp.get_device_router_id`, the router ID configured device-wide; no write | extend | documented per-method unsupported case (5 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
 | M106 | protocol extension | `testprotocols:Ospf.get_ospf_router_id`, the router ID the OSPF process runs with | extend | core (8 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P7 |
 | M107 | contract change (unreleased) | `testprotocols:OperatorLogin.get_aaa_model_enabled`, `set_aaa_model_enabled`; the order writes were refused per value while the AAA model is off (withdrawn, see the Outcome) | new capability | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8; the refusal while the setting it depends on is off is withdrawn by `docs/proposals/2026-12-18-own-state-per-object.md` P15 (placement unchanged), 2026-12-20 |
-| M108 | contract change (unreleased) | `testprotocols:OperatorLogin.get_remote_login_auth`, `set_remote_login_auth`, with `testprotocols.models:RemoteLoginAuth` (request), `RemoteLoginAuthKind` (result) and `RemoteLoginLine`; the login-order write was refused per value while a line does not authenticate by the login order (withdrawn, see the Outcome) | new capability | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8; the refusal while a line does not use the login order is withdrawn by `docs/proposals/2026-12-18-own-state-per-object.md` P15, round 2 (placement unchanged), 2026-12-22 |
+| M108 | contract change (unreleased) | `testprotocols:OperatorLogin.get_remote_login_auth`, `set_remote_login_auth`, with `testprotocols.models:RemoteLoginAuth` (request), `RemoteLoginAuthKind` (result) and `RemoteLoginLine`; the login-order write was refused per value while a line does not authenticate by the login order (withdrawn, see the Outcome) | new capability | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P8; the refusal while a line does not use the login order is withdrawn by `docs/proposals/2026-12-18-own-state-per-object.md` P15, round 2 (placement unchanged), 2026-12-22; amended by `docs/proposals/2026-12-25-router-and-switch-records.md` P11 (`RemoteLoginAuthKind.OWN_ORDER`; placement unchanged), accepted, 2026-12-26 |
 | M109 | protocol extension | `testprotocols:AaaClient.get_server_order(protocol)`, `set_server_order(protocol, names)`, the server order per protocol: the order in which the device tries its held servers of one protocol, `None` where the family holds servers of it but no order of its own across them, refused for a protocol it has no client for or whose order its cited pages do not show; the login-order write refused per value while that protocol's order does not hold its servers in the order given | extend | documented per-method unsupported case (4 of 8 router families: on 3 one order per protocol, on 1 a single list of its one protocol; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P10; the login-order write's refusal over the server order is withdrawn by `docs/proposals/2026-12-24-driver-rules.md` P5 (placement unchanged), 2026-12-25 |
 | M110 | protocol extension | `testprotocols:DeviceLifecycle.remove_image(image_id)` | extend | documented per-method unsupported case (6 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-13; the 2 bank families refuse by design) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P11 |
 | M111 | protocol extension | `testprotocols:NatRules.get_nat_interface_marks`, `set_nat_interface_marks`, with `testprotocols.models:NatInterfaceRole` and `NatInterfaceMark`; the NAT rule writes were refused per value while a mark they need is missing (withdrawn, see the Outcome) | extend | documented per-method unsupported case (1 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-11; proposal 2026-12-11 P14; the refusal while the setting it depends on is off is withdrawn by `docs/proposals/2026-12-18-own-state-per-object.md` P12 (placement unchanged), 2026-12-20 |
@@ -5486,6 +5500,9 @@ after the table).
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
 | M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
 | M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | below the core threshold on the router set: a documented per-method unsupported case on the 2 router families that do not implement it (6 of 8 router families do; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
+| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
+| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
+| M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -5564,50 +5581,51 @@ trigger family, and is a documented per-value unsupported case on the other
 statement on the families without the setting, so neither row becomes one.
 
 **2026-12-20 — rows placed by the own-state proposal**
-(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item
-the managed router composes gives each of the 8 router families the object's own state: the
-entry of a static route (P2), a routed interface and its service (P3), the overlay participation
-and its default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement
-and area (P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10),
-a zone and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14),
-a syslog destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an
-SNMP community (P15), a port's own setting (P16) and a connection's (P17, which reads `None`
-on the router until a driver's sources show a setting of the session's own). The manifest rows of
-the changed members keep their placement: each state field is a defaulted field of a record that
-the earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
-per-value unsupported case where the family has no switch, so no row becomes a tier and no row's Outcome changes beyond the amendment note. The
-prerequisite refusals that rows M53, M98, M101, M102, M107, M111 and M112 recorded are withdrawn by the proposal
-(P1, P3, P11, P12, P14, P15): a write is sent whatever the state of a setting it depends on and the device's
-refusal is a rejection error; those rows say so in their Outcome column. Two members new in this
-cycle get rows: M116, `PortLink.set_port_enabled`, which all 8 router families implement (6
-page-cited, 2 driver-cited), core; and M117, the NTP client's switch pair
-`NtpConfig.get_ntp_enabled` and `set_ntp_enabled`, implemented on 6 of the 8 and on 1 of
-the 3 trigger families, below the core threshold: a documented per-method unsupported case on the
-2 trigger families whose cited pages neither show the switch nor establish its absence (`GAPS.md`,
-2026-12-20; a device check settles it). The `INIT`
+(`docs/proposals/2026-12-18-own-state-per-object.md`; its `feat!:` PR, PR #132). Every item the
+managed router composes gives each of the 8 router families the object's own state: the entry of a
+static route (P2), a routed interface and its service (P3), the overlay participation and its
+default-route entry (P4), a BGP neighbour's two switches (P6), an OSPF interface statement and area
+(P7), a redundancy group (P8), a probe and a flow export (P9), an access-list rule (P10), a zone
+and a pair (P11), a NAT entry (P12), a shaping rule (P13), a DHCP server or relay (P14), a syslog
+destination, an NTP server and the client's own switch, a RADIUS or TACACS+ server and an SNMP
+community (P15), a port's own setting (P16) and a connection's (P17, which reads `None` on the
+router until a driver's sources show a setting of the session's own). The manifest rows of the
+changed members keep their placement: each state field is a defaulted field of a record that the
+earlier rows placed, read on 8 of 8 families, `True` a fixed value and `False` a documented
+per-value unsupported case where the family has no switch, so no row becomes a tier and no row's
+Outcome changes beyond the amendment note. The prerequisite refusals that rows M53, M98, M101,
+M102, M107, M111 and M112 recorded are withdrawn by the proposal (P1, P3, P11, P12, P14, P15): a
+write is sent whatever the state of a setting it depends on and the device's refusal is a rejection
+error; those rows say so in their Outcome column. Two members new in this cycle get rows: M116,
+`PortLink.set_port_enabled`, which all 8 router families implement (6 page-cited, 2 driver-cited),
+core; and M117, the NTP client's switch pair `NtpConfig.get_ntp_enabled` and `set_ntp_enabled`,
+implemented on 6 of the 8 and on 1 of the 3 trigger families, below the core threshold: a
+documented per-method unsupported case on the 2 trigger families whose cited pages neither show the
+switch nor establish its absence (`GAPS.md`, 2026-12-20; a device check settles it). The `INIT`
 state of a redundancy group is operational only, and the verdict of a probe that does not run is
 `NO_RESULT`, not `PENDING` (the delta of 2026-12-05 below says `PENDING`, which stands there as
 history). The administrative stop of a BGP session (`admin_stopped`) stays an operational report;
-`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the
-proposal (2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
+`admin_stopped_basis`, named in the section of 2026-12-07, is not shipped. Round 2 of the proposal
+(2026-12-22) leaves no state field read-only: `PacketFilter.set_rule_enabled`,
 `FirewallZones.set_zone_enabled` and the keyword `enabled` of `FirewallZones.set_forwarding` write
 the states P11 adds, each placed as its field is (a write on the families that hold the switch,
 `False` a documented per-value unsupported case elsewhere), so no row is added and no Outcome
 changes; it also withdraws the last two refusals over another object's state, that of
-`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that
-of `OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15),
-and `OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is
-documented as unsupported, the member's own undo. A probe's `enabled` means held scheduled to
-run, starting now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time
-or a trigger other than "now", which the field cannot state, makes `get_probe` and `list_probes`
-raise naming it and `set_probe` of that name refused per value, by configuration, whatever the
-time or the trigger; the schedule settings are a proposal of their own before this release,
-after which such a probe is reported and the raise goes. A delay after the probe or the device
-starts is not a start time and is not reported; a delay held as the start itself is one
-(the proposal's Design delta of 2026-12-25, (c)). An access list's closing element that is on is returned where the lists the binding holds have no
-other rule, so that a binding that denies everything does not read as one without a filter
-(the same delta, (d), in place of P10's strip). Counts rest on the reference corpus;
-the proposal's device checks stay open, each with the behaviour it states until it is made.
+`InterfaceDhcp.set_interface_dhcp` for an interface in another routing instance (P14) and that of
+`OperatorLogin.set_login_order` while a remote-login line does not use the login order (P15), and
+`OperatorLogin.set_aaa_model_enabled(False)` is refused only where switching back on is documented
+as unsupported, the member's own undo. A probe's `enabled` means held scheduled to run, starting
+now (P9); round 3 (2026-12-22) adds that a probe whose schedule holds a start time or a trigger
+other than "now", which the field cannot state, makes `get_probe` and `list_probes` raise naming it
+and `set_probe` of that name refused per value, by configuration, whatever the time or the trigger;
+the schedule settings are a proposal of their own before this release, after which such a probe is
+reported and the raise goes (done on 2026-12-26: `ProbeConfig.schedule`, the delta of 2026-12-26 at
+the end). A delay after the probe or the device starts is not a start time and is not reported; a
+delay held as the start itself is one (the proposal's Design delta of 2026-12-25, (c)). An access
+list's closing element that is on is returned where the lists the binding holds have no other rule,
+so that a binding that denies everything does not read as one without a filter (the same delta,
+(d), in place of P10's strip). Counts rest on the reference corpus; the proposal's device checks
+stay open, each with the behaviour it states until it is made.
 
 ## Review record
 
@@ -6677,6 +6695,65 @@ the proposal's device checks stay open, each with the behaviour it states until 
   and a write in server mode sets the field and removes the option; the same
   holds for a held range bound, mask, gateway or DNS server list the record
   cannot state (both accepted by the maintainer on 2026-12-26).
+- **2026-12-26 — delta: the router records, one meaning per value.** The
+  router-and-switch-records proposal
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P5 to P15; its
+  `feat:` PR) changes these records; the records above and their deltas stand
+  as written, and where they say otherwise this delta replaces them. Counts
+  are of the eight router families, from the proposal. No row of §12 changes
+  its placement. P5: `PortLinkConfig.speeds_mbps`, a set, takes the place of
+  `speed_mbps`: 4 families hold several advertised speeds, the others refuse
+  more than one. P6: `InterfaceDhcpConfig.gateways` is a list; `[]` beside a
+  *network* is a pool that hands out no gateway, and after the period only
+  *network* is required ([L1], M62, M69, §11 question 11). P7: a reservation
+  and an option carry their own switch. P8: a discard route is stated by
+  `StaticRoute` on all eight, 3 of them establishing whether the sender is
+  told. P9: `AaaProtocol` is a plain `Enum`, and `LoginSource = str |
+  LocalAccounts | AaaProtocol | NoCheck`, where the `OperatorLogin` sketch has
+  two members: 2 families store protocols only in the login order, 2 store
+  protocols and names, 4 a server or an object that stands for one, and each
+  entry is reported in the form the device stores. `NO_CHECK` is the entry
+  that admits without a check, documented on 3. P10: accounting is read and
+  written per `AccountingScope`; 7 families account sessions and commands, 1
+  sessions only; 1 holds one server list for both scopes. P11: a remote-login
+  line with a login order of its own reads `RemoteLoginAuthKind.OWN_ORDER`, on
+  2. P12: `AaaServerConfig.acct_secret`, on 2; a server held without a port
+  reads the port the device uses. P13: `interfaces=()` is an export no
+  interface feeds, `None` on a write sets the device's default, and the read
+  gives the rate in effect. P14: `GatewayRedundancy` covers the IPv4 groups.
+  P15: `BgpNeighbor`, `OspfInterfaceSettings` and `SnmpCommunity` state their
+  keys, area IDs read dotted, and `DeviceLifecycle.reset` never saves.
+
+- **2026-12-26 — delta: a probe's schedule, and a probe that runs once.** The
+  probe-schedule proposal (`docs/proposals/2026-12-25-probe-schedule.md`, P1, P2;
+  its `feat:` PR) replaces what §12 says of a probe's `enabled` ("starting now",
+  2026-12-20) and the raise over every other start. `ProbeConfig.schedule`, a
+  `ProbeSchedule`, holds the start (now, at a time, on a trigger), the lifetime,
+  the daily repeat and the age-out, read on every family, each a documented
+  per-value refusal where the family has no such setting: of the 8 router families
+  4 hold a start time, 3 a trigger, 4 a lifetime, 3 an age-out and 2 a daily
+  repeat, one of them with its period not stated in its documents. `interval_s`
+  `None` is one run (4 of 8). `set_probe` writes the whole schedule. A start after
+  a delay or at a random moment, and an end given as a time or as a delay, still
+  raise (`GAPS.md`, 2026-12-26). A route whose probe the device or a caller
+  deleted reads the name while the route's configuration holds it, and raises
+  where only the binding is left. No row of §12 changes its placement.
+
+- **2026-12-26 — delta: OSPF and BGP processes are listed and selected.** The
+  routing-processes proposal (`docs/proposals/2026-12-25-routing-processes.md`,
+  P1 to P5; its `feat:` PR) adds rows M118 to M120 and replaces what these
+  records say of the default VRF for `Ospf` and `Bgp` (M42 stays for
+  `RoutedInterfaces`), of `None` as "the device holds no process", of a router
+  ID two protocols share (the deltas of 2026-12-13 and 2026-12-25) and of the
+  device-wide router ID without a write (M105). Counts are of the eight router
+  families, from the proposal: 6 take a non-`None` `vrf`, with every trigger
+  family; 5 read the device-wide router ID and 4 write it. On the 1 whose
+  protocols hold no router ID of their own, the protocol members read none and
+  refuse a value. The configured BGP router ID pair (M104) is so written on 7
+  of 8, still core. Writing an OSPFv3 configuration leaves a held OSPFv2
+  process alone. A process of a logical system on 1 family is no routing
+  instance: no `vrf` names it, and the listing leaves it out (`GAPS.md`,
+  2026-12-26).
 
 - **2026-12-26 — delta: filter and NAT rules.** The filter and NAT rules
   proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P1 to P3, P5,
@@ -6687,7 +6764,7 @@ the proposal's device checks stay open, each with the behaviour it states until 
   `get_acl` reports every rule that applies to the interface, whoever made it,
   and a rule that also filters other bindings carries
   `SwitchAclRule.beyond_binding`; `set_acl` keeps such a rule and refuses a
-  list that leaves it out, a third exception to "Shared-object scope". The
+  list that leaves it out, a further exception to "Shared-object scope". The
   rules between two interfaces, the rules that hold a zone's default and the
   rule that lets replies pass stay with `FirewallZones` and as held; the list
   judges the opening of a connection, and replies pass it: where that takes a
