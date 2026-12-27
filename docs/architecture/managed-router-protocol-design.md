@@ -6716,9 +6716,9 @@ stay open, each with the behaviour it states until it is made.
   entry is reported in the form the device stores. `NO_CHECK` is the entry
   that admits without a check, documented on 3. P10: accounting is read and
   written per `AccountingScope`; 6 families account sessions and commands, 1
-  sessions only, and 1 commands, its documentation leaving open whether it
-  accounts sessions, so that scope is refused; 1 holds one server list for
-  both scopes. P11: a remote-login line with a login order of its own reads
+  sessions only, and 1 commands: its documentation lists the login among the
+  accounted events, but start and stop messages for commands only, so the
+  session scope is refused; 1 holds one server list for both scopes. P11: a remote-login line with a login order of its own reads
   `RemoteLoginAuthKind.OWN_ORDER`, on 2. P12: `AaaServerConfig.acct_secret`,
   on 2; a server held without a port reads the port the device uses. P13:
   `interfaces=()` is an export no interface feeds, `None` on a write sets the
