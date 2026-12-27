@@ -183,7 +183,8 @@ def test_p1_the_place_of_an_access_list() -> None:
     _has(
         rule,
         "A shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place where the"
-        " request's order allows it, and is moved only where that order needs it.",
+        " request's order allows it, and is moved only where that order needs it,"
+        " never only to put a block ahead of an allow.",
         "the caller writes the rule that lets them pass (`SwitchAclRule.replies_only`), and the"
         " driver adds none.",
         "stand ahead of each rule between two interfaces that lets the binding's traffic through,"
@@ -199,9 +200,12 @@ def test_p1_the_place_of_an_access_list() -> None:
 def test_p1_a_rule_for_replies_stands_ahead_of_a_block() -> None:
     _has(
         _one_rule_table(),
-        "An allow rule with `SwitchAclRule.replies_only` stands ahead of each rule between two"
-        " interfaces that blocks, a held shared one included: it lets in nothing new",
-        "The other allow rules stand behind each rule between two interfaces that blocks",
+        "The one exception is an allow rule with `SwitchAclRule.replies_only`: held or new, shared"
+        " or not, it stands ahead of each rule between two interfaces that blocks.",
+        "An allow rule with `SwitchAclRule.replies_only` goes ahead of a block of the other list,"
+        " whichever list is written, since it lets in nothing new.",
+        "The other allow rules among these stand behind each rule between two interfaces that"
+        " blocks",
     )
     _has(
         _flat("docs/archetypes/README.md"),
@@ -210,7 +214,8 @@ def test_p1_a_rule_for_replies_stands_ahead_of_a_block() -> None:
     )
     _has(
         _member("access_lists:AccessLists:set_acl"),
-        "an allow rule with ``replies_only`` ahead of a pair that blocks.",
+        "an allow rule with ``replies_only`` ahead of a pair, or a rule of another binding, that"
+        " blocks.",
     )
     _has(
         _member("firewall_zones:FirewallZones:set_forwarding"),
@@ -236,8 +241,10 @@ def test_p1_an_action_without_a_member_reads_allow_with_a_word() -> None:
 def test_p1_the_lists_of_two_bindings_are_never_refused() -> None:
     _has(
         _one_rule_table(),
-        "A block of either list goes ahead of an allow of the other where an order gives it."
-        " Where none does, the written rules stand behind those of the other binding, and the"
+        "A block of either list goes ahead of an allow of the other where an order gives it"
+        " without moving a held shared rule.",
+        "Where no order gives this, the written rules stand behind those of the other binding, and"
+        " the"
         " device decides: the first match.",
         "Neither case is refused",
         "`AccessLists.get_rule_table` shows which rule comes first.",
@@ -811,5 +818,7 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "`AccessLists.get_rule_table(binding, direction) -> list[TableRule]`",
         "`SwitchAclRule.replies_only`",
         "`set_forwarding` writes a blocking pair behind such a rule",
+        "It also stands ahead of a block in the list of another binding",
+        "never only to put a block ahead of an allow",
         "reads `ALLOW`, with that action as a word in `unreported_matches`",
     )

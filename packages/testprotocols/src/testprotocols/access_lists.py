@@ -105,14 +105,14 @@ class AccessLists(Protocol):
         The closing element there denies the traffic of this binding only. The rules are placed
         among those of ``FirewallZones`` and of other bindings as "One rule table"
         (``docs/archetypes/README.md``) states: a block ahead of an allow, but an allow rule with
-        ``replies_only`` ahead of a pair that blocks. ``FirewallZones`` rules stay where they are;
-        where one is in the way and no order gives the placement, the write is refused per value,
-        naming it, and nothing is sent. The way out for a pair is
-        ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a zone's default
-        ``set_zone_defaults``; any other rule is put right on the device. The lists of two bindings
-        are not judged one after the other: traffic this list blocks may pass by an allow rule of
-        another. ``get_rule_table`` shows which rule comes first. A list equal to what ``get_acl``
-        gives sends nothing.
+        ``replies_only`` ahead of a pair, or a rule of another binding, that blocks.
+        ``FirewallZones`` rules stay where they are; where one is in the way and no order gives the
+        placement, the write is refused per value, naming it, and nothing is sent. The way out for a
+        pair is ``FirewallZones.remove_forwarding`` and then ``set_forwarding``, for a zone's
+        default ``set_zone_defaults``; any other rule is put right on the device. The lists of two
+        bindings are not judged one after the other: traffic this list blocks may pass by an allow
+        rule of another. ``get_rule_table`` shows which rule comes first. A list equal to what
+        ``get_acl`` gives sends nothing.
 
         Where such a table judges every packet, a list that blocks also blocks replies, unless a
         rule ahead of the block lets them pass. The caller writes that rule

@@ -800,14 +800,16 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   it shares with other bindings included, and keeps the request's order. A
   shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place
   where the request's order allows it, and is moved only where that order needs
-  it. An allow rule with `SwitchAclRule.replies_only` stands ahead of each rule
-  between two interfaces that blocks, a held shared one included: it lets in
-  nothing new, and without this "let replies pass, then block one direction"
-  could not be written. The other rules and the closing element stand ahead of
-  each rule between two interfaces that lets the binding's traffic through, and
-  of a zone's default. The other allow rules stand behind each rule between two
-  interfaces that blocks that traffic ("Matched by key"); a zone's default does
-  not count as a rule that blocks. A list equal to the read sends nothing.
+  it, never only to put a block ahead of an allow. The one exception is an allow
+  rule with `SwitchAclRule.replies_only`: held or new, shared or not, it stands
+  ahead of each rule between two interfaces that blocks. It lets in nothing new,
+  and without this "let replies pass, then block one direction" could not be
+  written. The binding's own rules, the new shared rules and the closing element
+  stand ahead of each rule between two interfaces that lets the binding's
+  traffic through, and of a zone's default. The other allow rules among these
+  stand behind each rule between two interfaces that blocks that traffic
+  ("Matched by key"); a zone's default does not count as a rule that blocks. A
+  list equal to the read sends nothing.
 
   Where a rule that the closing element has to stand ahead of itself stands
   ahead of a held shared rule, the closing element stands ahead of both,
@@ -817,11 +819,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   interfaces in the way, and nothing is sent.
 
   *Two bindings.* The same traffic can match the lists of two bindings (ingress
-  of one interface, egress of another). They are not judged one after the
-  other. A block of either list goes ahead of an allow of the other where an
-  order gives it. Where none does, the written rules stand behind those of the
-  other binding, and the device decides: the first match. Traffic that one list
-  blocks may then pass by an allow rule of the other. Neither case is refused;
+  of one interface, egress of another). They are not judged one after the other.
+  A block of either list goes ahead of an allow of the other where an order
+  gives it without moving a held shared rule. An allow rule with
+  `SwitchAclRule.replies_only` goes ahead of a block of the other list,
+  whichever list is written, since it lets in nothing new. Where no order gives
+  this, the written rules stand behind those of the other binding, and the
+  device decides: the first match. Traffic that one list blocks may then pass by
+  an allow rule of the other. Neither case is refused;
   `AccessLists.get_rule_table` shows which rule comes first.
 
   *A zone pair.* A pair that blocks is written behind each access-list allow
