@@ -305,7 +305,7 @@ their tags and PR history.
   P1, `docs/proposals/2026-12-11-reversible-writes.md` P14,
   `docs/proposals/2026-12-18-own-state-per-object.md` P12,
   `docs/proposals/2026-12-24-driver-rules.md` P5; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #124, #132, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #124, #132, #141, #145.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -716,7 +716,7 @@ their tags and PR history.
   (`NotSupportedError`, naming the migration: implement the current form). Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4,
   `docs/proposals/2026-12-24-driver-rules.md` P7; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PRs #122, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PRs #122, #141, #145.
 - **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on the families whose exclusions are rules of the steering list,
   the driver leaves out the marked exclusions and adds the refusal. Migration: apply the
@@ -1280,7 +1280,9 @@ their tags and PR history.
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #122, #124, #132, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (reshaped by its Design delta of
+  2026-12-27), P2; PRs #122, #124, #132, #141, #145; *proposed as* a write that never changes, moves
+  or removes a rule with `beyond_binding=True`, and is refused for a list that leaves one out.
   *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`, `set_bound_list` —
   `AccessLists` is unreleased: its unreleased *Added* row is amended in place, and no released
@@ -1313,12 +1315,14 @@ their tags and PR history.
 - **protocol member** `testprotocols.access_lists:AccessLists.get_rule_table(binding: AclBinding,
   direction: AclDirection) -> list[TableRule]` — a new mandatory member; `AccessLists` is
   unreleased, so no released symbol changes. On a family that holds the rules of all interfaces in
-  one table it returns every rule that can decide the traffic of the binding, whoever made it, in
-  the order the device evaluates them, the rules that are off and the closing elements included,
-  each with the list or function it belongs to. It has no write. Migration: implement it on a family
+  one table it returns every rule of that table that can match the traffic of the binding, whoever
+  made it, in the order the device evaluates them, the rules that are off and the closing elements
+  included, each with the list or function it belongs to. The rules of another stage are not
+  returned: the driver's docstring names each stage outside the table that can decide the traffic
+  first, and for which binding. It has no write. Migration: implement it on a family
   with one rule table; a family that binds a list to each interface stubs it as `raise
   NotSupportedError("one rule table")`. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md`
-  P1 (its Design delta of 2026-12-27); PR #NNN.
+  P1 (its Design delta of 2026-12-27); PR #145.
 - **protocol member** `testprotocols.firewall:Firewall.add_port_mapping` — a new name on an
   external port and protocol that a held mapping already owns is refused per value, naming the
   held mapping, and nothing is sent: the held mapping is never overwritten and no second mapping
@@ -1558,7 +1562,7 @@ their tags and PR history.
   `docs/proposals/2026-12-11-reversible-writes.md` P5; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P11; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P5; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #124, #132, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #124, #132, #141, #145.
 - **protocol members** `testprotocols.interface_dhcp:InterfaceDhcp.get_dhcp_service_enabled`,
   `set_dhcp_service_enabled` — new mandatory members:
   `get_dhcp_service_enabled() -> bool | None` reads the device-wide DHCP service switch (its
@@ -1681,7 +1685,7 @@ their tags and PR history.
   under a non-spoke role where the family holds none, refuse an empty hub list under a role that
   needs a hub entry to read back, name the entry in the `advertise=False` refusal. No signature
   changes. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P9; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P10; PRs #124, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P10; PRs #124, #145.
 - **models and protocol members** `testprotocols.models:ShapingRule`,
   `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`, `set_shaping_rules` — a
   write of `ShapingPriority.NORMAL` to a rule that holds a priority removes it where "no
@@ -2437,8 +2441,8 @@ their tags and PR history.
   the time range named in `SwitchAclRule.unreported_matches`, and a write that keeps the rule keeps
   its time range. On a family with one rule table the list of an interface holds every rule that
   applies to it, a rule that also filters other bindings marked `beyond_binding` and written like
-  the others, and `get_rule_table` returns every rule that decides a binding's traffic, in the
-  device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
+  the others, and `get_rule_table` returns every rule of that table that can match a binding's
+  traffic, in the device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
   closing element denies IPv6 neighbour discovery too, and the order between an IPv4 and an IPv6
   rule decides no packet, so any is accepted. The bound list of one slot (the binding, the direction
   and the address family, named by the caller) is read by `get_bound_list` (the device's own name of
@@ -2451,7 +2455,7 @@ their tags and PR history.
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #66, #115, #124, #132, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #66, #115, #124, #132, #141, #145.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -2529,7 +2533,7 @@ their tags and PR history.
   another value. Migration for driver authors: map a class on DSCP values to `DscpMatch`, or refuse
   the kind per value; every `L7Firewall` driver refuses it. design
   `docs/architecture/managed-router-protocol-design.md` M84; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PRs #66, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PRs #66, #145.
 - **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; a limit the device
   enforces only, never a declared or measured capacity (that is `UplinkCapacity`); `0`
   unlimited; not negative (stated).
@@ -2592,7 +2596,7 @@ their tags and PR history.
   (`protocol`, `inside_address`, `inside_port`, `translated_address`, `translated_port`,
   `destination_address`, `destination_port`), all frozen. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P1, P2; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #145.
 - **enum and model** `testprotocols.models:OspfNeighborState`, `OspfNeighborStatus` — defined
   in `testprotocols.models.switch_routing`: the RFC 2328 neighbour states seeded whole, plus
   `UNKNOWN` for a printed state that maps to none; one neighbour's `router_id`, `address`,
@@ -2975,7 +2979,7 @@ their tags and PR history.
   tuple[str, ...] = ()`, keyword-only; the key is the match with those words. Migration: see
   *Breaking for driver authors*. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PRs #122, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PRs #122, #145.
 - **parameter** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_exclusions(form)` — the
   opt-in selector of the read: `form="current"` returns `list[VpnExclusion]`, each exclusion
   with its exit; `form="legacy"`, the default during the period, returns `list[FlowMatch]`.
@@ -3265,7 +3269,8 @@ their tags and PR history.
   `QosRule.unreported_matches` — `unreported_matches: tuple[str, ...] = ()`, keyword-only, last
   (before `beyond_binding` and `replies_only` on `SwitchAclRule`): the match conditions of the rule
   the record has no field for, in the device's own words, each with its value (`dscp=46`), sorted; a
-  protocol `RuleProtocol` has no member for reads `ANY` with the protocol here; the empty tuple
+  protocol `RuleProtocol` has no member for reads `ANY` with the protocol here (on `PortMapping`,
+  which has no `ANY`, the read raises); the empty tuple
   means that the reported fields are the whole match. A rule that carries one matches part of the
   traffic its other fields describe. On a write, a rule equal to a held one keeps that rule and its
   conditions; a rule that names a condition no held rule carries is refused per value; a rule given
@@ -3279,7 +3284,7 @@ their tags and PR history.
   takes a rule for the whole match reads it first, as
   `testoperations.segmentation:find_matching_deny` does (`### testoperations`, *Changed*). Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P3, P4; PRs #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P3, P4; PRs #141, #145.
 - **enum members** `testprotocols.models:AccessPolicyType.MAC_AUTH`, `DOT1X_OR_MAC_AUTH`,
   `BLOCKED` — a port that authenticates by MAC address through an AAA server, one that accepts
   802.1X or MAC authentication, and one whose policy admits nobody. Proposal
@@ -3330,7 +3335,8 @@ their tags and PR history.
   bindings too. `AccessLists.set_acl` writes such a rule like any other of the list: one the list
   leaves out is removed for every binding. A family that binds lists reads `False` and refuses
   `True` per value. Migration: none; a released construction stays valid. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (reshaped by its Design delta of
+  2026-12-27); PR #145; *proposed as* a rule that `AccessLists.set_acl` never changes.
 - **field** `testprotocols.models:SwitchAclRule.replies_only` — `bool = False`, keyword-only, last:
   `True` where the rule matches only packets of a connection the device already let in, and of
   connections related to it, by the device's own connection tracking. A match on TCP flags stays a
@@ -3338,25 +3344,32 @@ their tags and PR history.
   replies, refuses `True` per value. Migration: a driver reports it on every rule that carries
   exactly this match; a consumer that takes a rule for the whole match reads it first. A released
   construction stays valid. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its
-  Design delta of 2026-12-27); PR #NNN.
+  Design delta of 2026-12-27); PR #145.
 - **models** `testprotocols.models:TableRule` and `RuleSource` — what `AccessLists.get_rule_table`
   returns: `TableRule(rule, source, ingress, egress)`, frozen and keyword-only, *ingress* and
-  *egress* the interfaces, lists or zones the rule names on each side, empty for every interface;
-  `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`, `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`.
-  Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27);
-  PR #NNN.
+  *egress* the interfaces, lists or zones the rule names on each side, each a `RuleInterface`,
+  sorted, empty for every interface; `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`,
+  `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`. Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27); PR #145.
+- **models** `testprotocols.models:RuleInterface` and `RuleInterfaceKind` — what a `TableRule` names
+  where it names interfaces: `RuleInterface(name, kind)`, frozen, the device's own name and what
+  kind of object it is. `RuleInterfaceKind` is `INTERFACE`, `INTERFACE_LIST`, `ZONE` (a zone object
+  of the device; a family that holds its zones as interface lists reads `INTERFACE_LIST`) or
+  `UNSTATED`, where the rule gives the name only and the device does not settle the kind. Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27, first
+  review of PR #145); PR #145.
 - **fields** `testprotocols.models:L3Rule.src_cidrs` and `dst_cidrs` — `tuple[str, ...] | None =
   None`, keyword-only: the typed forms of the deprecated address texts, the empty tuple meaning any
   address. A driver fills both forms; a family that holds one address per side refuses several per
   value; a domain name reads `()` with the condition in `unreported_matches`. Read them with
   `testoperations.pairs.l3_rule_src_cidrs` and `l3_rule_dst_cidrs`. Migration: fill `src_cidrs` and
   `dst_cidrs`; a rule built for a write member fills the text form too until removal. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #145.
 - **enum and field** `testprotocols.models:LimitScope` (`CLASS`, `CLIENT`) and
   `ShapingRule.limit_scope` — `LimitScope = LimitScope.CLASS`, keyword-only: whether all traffic the
   rule matches shares `bandwidth_limit_kbps` or each client has the limit for itself. Migration:
   fill `limit_scope`; refuse the scope the device does not hold. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #145.
 - **enum and fields** `testprotocols.models:SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`,
   `UNSTATED`: neither the device nor its documentation says how the messages travel), defined in
   `testprotocols.models.syslog`, and `SyslogServer.transport`, `SyslogServer.vrf`,
@@ -3623,7 +3636,7 @@ their tags and PR history.
   maintainer's decision of 2026-12-05 (recorded in the proposal's Design delta of that date and
   in the body of PR #115), no proposal item id; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #115, #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1; PRs #115, #141, #145.
 - **docstrings** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.remove_policy`,
   `get_application_flows`, `set_default_uplink` and `set_active_active_vpn`,
   `testprotocols.models:UplinkSelectionRule`, `ShapingRule`, `PortForwardRule`,
@@ -4075,7 +4088,7 @@ their tags and PR history.
   another member's object, has a write to a shared value sent, and gains "Granularity"; question 12
   has "Visibility" in place of "Partial reads". Text only; no signature changes. Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P1; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P3; PRs #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P3; PRs #141, #145.
 - **protocol members** `testprotocols.static_routes:StaticRoutes.list_static_routes`,
   `testprotocols.l3_firewall:L3Firewall` and `testprotocols.l7_firewall:L7Firewall` (the rule
   reads), `testprotocols.nat_rules:NatRules` (the list reads, released on `ApplianceNat`),
@@ -4135,32 +4148,34 @@ their tags and PR history.
   the condition and the legacy form raising; the write, which replaces what the read reports,
   therefore removes such an exclusion when the list leaves it out, where 0.13.0 left it alone.
   Effective at once. Migration: see *Consumer action*. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PR #145.
 - **models** `testprotocols.models:PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule` — a read
   reports `uplink` `"any"` only where the device's own entry names no uplink, never where the
   entries happen to cover every one; an entry that names several uplinks reads as one rule for each.
   On a family whose entries always name an uplink, a write of the default `"any"` is refused per
   value. Effective at once. Migration: a driver reports the uplink the entry names; for a test see
-  *Consumer action*. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P6; PR #NNN.
+  *Consumer action*. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P6; PR #145.
 - **model** `testprotocols.models:ShapingRule` — `bandwidth_limit_kbps` with the default
   `limit_scope` means that all matched traffic shares the limit, on every family; a family that
   limits each client only refuses it per value, where it wrote a limit per client. `match` and the
-  released pair are all `None` on a read where every condition is a word of `unreported_matches`.
-  Effective at once. Migration: see *Consumer action*. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8, P9; PR #NNN.
+  released pair are all `None` on a read where every condition is a word of `unreported_matches`. A
+  family that holds every `PortMatch` for IPv4 packets only reads such a rule without a word for the
+  address family, so its empty `unreported_matches` does not say that the rule takes no IPv6 packet;
+  the driver's docstring does. Effective at once. Migration: see *Consumer action*. Proposal
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8, P9; PR #145.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `list_forwarding`, `add_zone`, `set_zone_defaults` and model `ZonePolicy` — `DefaultAction.ACCEPT`
   covers every protocol, never a selection; a family that cannot accept every protocol refuses it
   per value, and `list_forwarding` raises over a pair that accepts some protocols only. Replies are
   promised only where the opposite pair accepts too. Effective at once. Migration: write a form that
   accepts every protocol, or refuse `ACCEPT` per value. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P11; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P11; PR #145.
 - **protocol members** `testprotocols.network_probe:NetworkProbe.icmp_can_reach`, `tcp_can_connect`,
   `udp_can_reach` — a host name the device cannot resolve raises the rejection error, naming the
   host, where `False` covered it. Effective at once. Migration: raise the rejection error on the
   device's message; do not map every failed probe to `False`; a family whose output does not show
   the difference refuses a host name per value. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P12; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P12; PR #145.
 
 #### Deprecated
 
@@ -4612,7 +4627,7 @@ their tags and PR history.
   address, until the removal. A text may hold several prefixes joined by commas. Earliest removal:
   the first release 6 months after the release that deprecates it. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; register
-  `packages/testprotocols/DEPRECATIONS.md`; PR #NNN.
+  `packages/testprotocols/DEPRECATIONS.md`; PR #145.
 
 #### Fixed
 
@@ -5157,35 +5172,35 @@ their tags and PR history.
   `set_vpn_exclusions` — 0.13.0 left application-based exclusions alone; read the list with
   `form="current"` first, and write back what must stay. `get_vpn_exclusions()` raises where an
   exclusion holds a condition `FlowMatch` cannot state; pass `form="current"`. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P4; PR #145.
 - **models** `testprotocols.models:PortForwardRule`, `OneToOneNatRule`, `OneToManyNatRule` — name
   the uplink in the rule, one rule per uplink; do not count entries by `uplink == "any"`. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P6; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P6; PR #145.
 - **fields** `testprotocols.models:L3Rule.src_cidr`, `dst_cidr` — read
   `testoperations.pairs.l3_rule_src_cidrs(rule)` and `l3_rule_dst_cidrs(rule)` in place of the
   texts, which can hold a comma list on a rule with several addresses; a rule built for a write
-  member fills both forms. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #NNN.
+  member fills both forms. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #145.
 - **field** `testprotocols.models:ShapingRule.limit_scope` — on a family that limits each client,
   write `limit_scope=LimitScope.CLIENT`; the default is refused there. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #145.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `list_forwarding` — `accept` between two zones passes every protocol; to test a selection, use the
   rule members; for replies, accept the opposite pair too. On the family that accepted three
   protocols only, remove a pair written earlier with `remove_forwarding` and write it again.
-  Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P11; PR #NNN.
+  Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P11; PR #145.
 - **protocol members** `testprotocols.network_probe:NetworkProbe.icmp_can_reach`, `tcp_can_connect`,
   `udp_can_reach` — expect an error, not `False`, for a name that does not resolve. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P12; PR #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P12; PR #145.
 - **model** `testprotocols.models:OutboundNatRule.uplink` — widened to `str | None`, `None` meaning
   every uplink, and several rules may share an uplink; a reader keys the rules by uplink, sources,
   destinations and `unreported_matches`. No released version carries the earlier shape, so a
   consumer of a released version has nothing to do. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PR #NNN. *Temporary row: the release PR
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PR #145. *Temporary row: the release PR
   removes it.*
 - **models** `testprotocols.models:TrafficMatch` — gains the kind `DscpMatch`; code that handles
   each kind handles it too. No released version carries the earlier shape, so a consumer of a
   released version has nothing to do. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md`
-  P8; PR #NNN. *Temporary row: the release PR removes it.*
+  P8; PR #145. *Temporary row: the release PR removes it.*
 - **model** `testprotocols.models:SyslogServer` — `SyslogServer("192.0.2.1", 514, roles)` keeps
   working and asks for UDP in the main table, so a caller who rebuilds a TLS or TCP destination, or
   one in a VRF, from host and port alone now asks for another destination: write back the record
@@ -5229,7 +5244,7 @@ their tags and PR history.
   where every condition of the rule is a word of `unreported_matches`, and only there. Each goes in
   the release that removes its text fields. Migration: none. design
   `docs/architecture/managed-router-protocol-design.md` M87; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PRs #66, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PRs #66, #145.
 - **field** `testoperations.homing:HomeDetails.peers` — `tuple[VpnPeerStatus, ...] = ()`,
   after `peer_states`: every record `get_vpn_peers` returned, in the order read, unchanged
   (`verify_home` fills it; a `HomeDetails` built with the released three fields reads `()`).
@@ -5280,7 +5295,7 @@ their tags and PR history.
 - **functions** `testoperations.pairs:l3_rule_src_cidrs`, `l3_rule_dst_cidrs` — the readers of the
   `L3Rule` address pairs: the tuple when filled, else the text split at its commas (`"any"` and
   `None` are any address, the empty tuple). Each goes in the release that removes its text field.
-  Migration: none. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #NNN.
+  Migration: none. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #145.
 - **parameter** `testoperations.segmentation:find_matching_deny(dst_port)` — keyword-only,
   `dst_port: int | None = None`: the destination port whose block is asked for. A rule that blocks
   that port, or every port, is a match; `None` asks for a block of every port. It requires
@@ -5390,10 +5405,10 @@ their tags and PR history.
   either form of the record. Migration: none; a test that confirmed a block by such a rule finds no
   match. See the fields `unreported_matches` under `### testprotocols`, *Added*. Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PRs #141, #NNN.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PRs #141, #145.
 - **function** `testoperations.segmentation:build_deny_rule` — fills both address forms of the rule,
   the texts and the tuples. Migration: none; a test that compares whole records compares `src_cidrs`
-  and `dst_cidrs` too. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #NNN.
+  and `dst_cidrs` too. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #145.
 
 #### Deprecated
 
@@ -5541,7 +5556,7 @@ their tags and PR history.
 - **functions** `testoperations.pairs:shaping_rule_match`, `l7_rule_match` — return `TrafficMatch |
   None`; `None` is a rule whose every condition is a word of `unreported_matches`. No released
   version carries the earlier shape, so a consumer of a released version has nothing to do. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PR #NNN. *Temporary row: the release PR
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PR #145. *Temporary row: the release PR
   removes it.*
 
 ## [0.13.0] — 2026-10-15

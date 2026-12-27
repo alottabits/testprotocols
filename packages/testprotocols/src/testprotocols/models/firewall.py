@@ -233,10 +233,9 @@ class PortMapping:
     *unreported_matches* names each match condition that no field of the record states, in the
     device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
     reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
-    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
-    in this field. When a later release gives a condition a field of its own, its word also stays
-    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
-    rule also names here another rule, of this list or another, that decides part of its traffic.
+    When a later release gives a condition a field of its own, its word also stays here for the
+    deprecation period, 6 months, beside the new field. Where the member says so, a rule also names
+    here another rule, of this list or another, that decides part of its traffic.
 
     ``PortMappingProtocol`` has no ``ANY``, so the read raises over a mapping of a protocol it has
     no member for, naming the mapping. ``Firewall.add_port_mapping`` refuses a non-empty

@@ -637,9 +637,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   field for (an application, a DSCP value), or that only applies in a time
   range, is reported, and its *unreported_matches* names the condition in the
   device's own words, with its value (`dscp=46`, not `dscp`), the words sorted;
-  the empty tuple means that the reported fields are the whole match. A protocol
-  that `RuleProtocol` has no member for reads `RuleProtocol.ANY`, with the
-  protocol among the words. When a later release gives a condition a field of
+  the empty tuple means that the reported fields are the whole match. One
+  exception, on a port match, is named below. A protocol that `RuleProtocol` has
+  no member for reads `RuleProtocol.ANY`, with the protocol among the words. When a later release gives a condition a field of
   its own, its word also stays in the tuple for the deprecation period, 6
   months. During that period a writer may give the field, the word, or both;
   where they disagree, the call is a `ValueError`. On a write, a rule equal to a
@@ -678,8 +678,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   (`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and P14):
   `SwitchQos.get_port_rules`, which has no write, also returns the rules
   `get_rules` returns, marked *managed*; `AccessLists.get_rule_table`, which has
-  no write either, returns every rule that decides a binding's traffic, each with
-  the function or list it belongs to; and `GatewayRedundancy` covers the IPv4
+  no write either, returns the rules of the device's one rule table that can match
+  a binding's traffic, each with the function or list it belongs to (the
+  filter-and-NAT-rules proposal, "Design delta (2026-12-27)");
+  `TrafficShaping.get_shaping_rules`, on a family that holds every `PortMatch`
+  for IPv4 packets only, reports a rule on a port without a word for the address
+  family, since this is a fact of the family and not of one rule, and the word
+  would make a released request read back differently (the same proposal, P8;
+  `GAPS.md`, 2026-12-27); and `GatewayRedundancy` covers the IPv4
   groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
@@ -810,10 +816,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
 - **One rule table.** Some families hold the rules of all interfaces in one
   table, in which the first match decides. `AccessLists` and `FirewallZones`
   both write into it, and this rule gives each rule its place.
-  `AccessLists.get_rule_table` reads every rule that decides a binding's
-  traffic, in the device's order. Where the table judges every packet, a rule
-  that blocks also blocks replies: the caller writes the rule that lets them
-  pass (`SwitchAclRule.replies_only`), and the driver adds none.
+  `AccessLists.get_rule_table` reads the rules of that table that can match a
+  binding's traffic, in the device's order; a stage outside the table that can
+  decide the traffic first is named in the driver's docstring. Where the table
+  judges every packet, a rule that blocks also blocks replies: the caller writes
+  the rule that lets them pass (`SwitchAclRule.replies_only`), and the driver
+  adds none.
 
   *An access list.* `AccessLists.set_acl` replaces the list it reads, the rules
   it shares with other bindings included, and keeps the request's order. A
@@ -825,9 +833,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   and without this "let replies pass, then block one direction" could not be
   written. The binding's own rules, the new shared rules and the closing element
   stand ahead of each rule between two interfaces that lets the binding's
-  traffic through, and of a zone's default. The other allow rules among these
-  stand behind each rule between two interfaces that blocks that traffic
-  ("Matched by key"); a zone's default does not count as a rule that blocks. A
+  traffic through, and of a zone's default. An allow rule among these, other
+  than one with `SwitchAclRule.replies_only`, stands behind each rule between
+  two interfaces that blocks that traffic ("Matched by key"); a zone's default does not count as a rule that blocks. A
   list equal to the read sends nothing.
 
   Where a rule that the closing element has to stand ahead of itself stands
@@ -836,6 +844,17 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   `RuleAction.DENY`: the same traffic is dropped. Any other order that cannot
   give this placement is refused per value, naming the rules between two
   interfaces in the way, and nothing is sent.
+
+  *Example, a changed shared rule.* The device holds one rule that allows
+  `192.0.2.0/24` in from two interfaces, `lan1` and `lan2`. The list of `lan1`
+  reports it with `beyond_binding=True`. Sent back equal, it stays, on `lan1`
+  and `lan2`. Sent back with `198.51.100.0/24` instead, it equals no held rule:
+  the held one is removed, and the new one is written without an interface. It
+  then allows `198.51.100.0/24` in from every interface of the device, not only
+  from those two. To keep the change on `lan1` and `lan2`, leave the shared rule
+  out and write a rule with `beyond_binding=False` through each of the two
+  bindings. Each of these two lists is then closed: it denies what no rule of it
+  matches.
 
   *Two bindings.* The same traffic can match the lists of two bindings (ingress
   of one interface, egress of another). They are not judged one after the other.

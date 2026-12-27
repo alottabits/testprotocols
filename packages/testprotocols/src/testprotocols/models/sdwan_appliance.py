@@ -594,9 +594,7 @@ class ShapingRule:
     conditions that a match kind could each state has *match* ``None`` and names every one of them
     there: no driver picks one. On a read, *match* and the released pair are all ``None`` where the
     rule's only conditions are in ``unreported_matches``. In a write, a rule with no match and no
-    such word is a caller error (``ValueError``). A ``PortMatch`` that a family can only hold for
-    IPv4 packets is accepted and read without a word, and the driver's docstring states that loss
-    (``lossy:``; ``GAPS.md``, 2026-12-27).
+    such word is a caller error (``ValueError``).
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
@@ -677,6 +675,13 @@ class ShapingRule:
     condition no held rule carries is refused per value (``NotSupportedError``), since the record
     cannot say what the condition is; a rule given without the held rule's conditions is another
     rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
+
+    One exception to the empty tuple: a family that holds every ``PortMatch`` for IPv4 packets only
+    accepts one and reads it without a word for the address family. Such a rule takes no IPv6
+    packet, and its empty tuple does not say so; the driver's docstring does (``lossy:``). The limit
+    holds for every rule on a port there, so it is a fact of the family and not of one rule, and a
+    word would make a released request read back differently (``docs/archetypes/README.md``, "Read
+    and write reach"; ``GAPS.md``, 2026-12-27).
     """
 
     name: str

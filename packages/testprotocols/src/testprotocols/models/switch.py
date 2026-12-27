@@ -516,6 +516,30 @@ class RuleSource(StrEnum):
     CLOSING = "closing"
 
 
+class RuleInterfaceKind(StrEnum):
+    """What kind of object a ``RuleInterface`` names.
+
+    ``ZONE`` is a zone object of the device. A family that holds its zones as interface lists reads
+    ``INTERFACE_LIST`` for them. ``UNSTATED`` is the cannot-tell member: the rule gives the name
+    only, and what else the device holds does not settle which kind of object it is.
+    """
+
+    INTERFACE = "interface"
+    INTERFACE_LIST = "interface_list"
+    ZONE = "zone"
+    UNSTATED = "unstated"
+
+
+@dataclass(frozen=True)
+class RuleInterface:
+    """What a rule names where it names interfaces: one object of the device, by *name*, in the
+    device's own words, and *kind*. On some families an interface and an interface list can have the
+    same name, so the name alone does not say which one the rule means."""
+
+    name: str
+    kind: RuleInterfaceKind
+
+
 @dataclass(frozen=True, kw_only=True)
 class TableRule:
     """One rule of the device's rule table (``AccessLists.get_rule_table``).
@@ -525,15 +549,15 @@ class TableRule:
     is ``True`` for ``RuleSource.SHARED`` only.
 
     *ingress* and *egress* hold what the rule names on each side, interfaces, interface lists or
-    zones, in the device's own words, sorted. The empty tuple means that it names none there: every
-    interface. A condition on an interface that these fields cannot state, such as a negated one,
-    is a word in ``rule.unreported_matches``.
+    zones, each with its kind (``RuleInterface``), sorted by name and then by kind. The empty tuple
+    means that it names none there: every interface. A condition on an interface that these fields
+    cannot state, such as a negated one, is a word in ``rule.unreported_matches``.
     """
 
     rule: SwitchAclRule
     source: RuleSource
-    ingress: tuple[str, ...]
-    egress: tuple[str, ...]
+    ingress: tuple[RuleInterface, ...]
+    egress: tuple[RuleInterface, ...]
 
 
 @dataclass

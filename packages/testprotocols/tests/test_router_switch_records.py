@@ -223,7 +223,8 @@ GAINED: list[tuple[str, str, str, str]] = [
         "port; no function of ``SwitchQos`` removes the other list. "
         "``PortScope.ALL`` covers every port, so one such port is enough. Where the other list "
         "is bound to the whole switch, no port list avoids it: a port the managed list is not on "
-        "already is refused. A scope the managed list already holds displaces nothing, so "
+        "already is refused, and the refusal says that no port list avoids it. A scope the "
+        "managed list already holds displaces nothing, so "
         "writing it again is sent.",
     ),
     (

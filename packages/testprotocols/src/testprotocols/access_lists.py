@@ -21,11 +21,11 @@ deleted, whoever created them; an object without the mark stays, whoever created
 unbound and the mark plays no part (``AccessLists.set_acl``). A binding left open to unmatched
 traffic reads back with a trailing allow rule for each part left open, so a read of the written
 rules does not match them. Where one table holds the rules of every binding, ``get_rule_table``
-returns all that decide one binding's traffic. A rule held switched off keeps its place and is
-reported there with its state; it neither opens nor closes the binding. Which device list each slot
-of a binding holds (the slot named by the binding, the direction and the address family) is read by
-``get_bound_list`` and written by ``set_bound_list``, the way to bind again a list another hand
-made.
+returns all of that table that can match one binding's traffic. A rule held switched off keeps its
+place and is reported there with its state; it neither opens nor closes the binding. Which device
+list each slot of a binding holds (the slot named by the binding, the direction and the address
+family) is read by ``get_bound_list`` and written by ``set_bound_list``, the way to bind again a
+list another hand made.
 """
 
 from __future__ import annotations
@@ -209,17 +209,24 @@ class AccessLists(Protocol):
         ...
 
     def get_rule_table(self, binding: AclBinding, direction: AclDirection) -> list[TableRule]:
-        """Return every rule that can decide the traffic of *binding* in *direction*.
+        """Return the rules of the rule table that can match *binding*'s traffic in *direction*.
 
         This member is for a family that holds the rules of all interfaces in one table. The rules
         are in the order in which the device evaluates them, and the first that is on and matches
         decides. ``TableRule.source`` says where each belongs: to this list, to the list of another
-        binding, to a zone pair or a zone's default. No rule that can match the traffic is left out:
-        not one that is off (``SwitchAclRule.enabled``), not a closing element, and not one that no
-        other function reports. A rule whose action or addresses the record cannot state makes the
-        read raise the no-acknowledgement error, naming the rule (``docs/archetypes/README.md``,
-        "Ambiguous object"). What the device does with traffic no rule of the table matches is
-        stated in the driver's docstring.
+        binding, to a zone pair or a zone's default. No rule of that table that can match the
+        traffic is left out: not one that is off (``SwitchAclRule.enabled``), not a closing element,
+        and not one that no other function reports.
+
+        The promise is for that table only. A device can hold other stages that drop or accept the
+        traffic before the table judges it, a filter ahead of it for instance. This member returns
+        none of their rules, and the driver's docstring names each such stage and the bindings whose
+        traffic it can decide.
+
+        A rule whose action or addresses the record cannot state makes the read raise the
+        no-acknowledgement error, naming the rule (``docs/archetypes/README.md``, "Ambiguous
+        object"). What the device does with traffic no rule of the table matches is stated in the
+        driver's docstring.
 
         A family that binds a list to each interface refuses the member (``NotSupportedError``): it
         judges its filters in separate stages, so there is no one order to return. ``get_acl``,
