@@ -88,7 +88,8 @@ The rest is open to the review.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
   - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: `list_groups` may return more.
   - *The other form*: *kind* beside the key; two groups would share a key, and the read would raise.
-- **Mechanism**: `extend`. A lower rung cannot change a key. `get_group_status` and `remove_group` are new in 0.14.0.
+- **Mechanism**: `extend`
+  A lower rung cannot change a key. `get_group_status` and `remove_group` are new in 0.14.0.
 - **Placement**: promote — `testprotocols.models.switch_routing`, `testprotocols.gateway_redundancy`.
 - **Affected**: every driver of `L3Switch` and `ManagedRouter` fills *kind*; four list a second kind.
 - **Neutrality evidence**: 15 reviewed families; UniFi Pro Max refuses the capability.
@@ -157,7 +158,8 @@ The rest is open to the review.
     VLAN 40 of another instance; the two selectors raise `KeyError` with its name. Pass *vrf*. A clean-up loop becomes
     `delete_vlan(v.vlan_id, name=v.name if v.vlan_id is None else None, vrf=v.vrf)`, and it may reach more VLANs.
   - *The other form*: one driver object per instance; `list_vlans` would still not be every VLAN.
-- **Mechanism**: `extend`, with the one change at once named above. A lower rung cannot change a key.
+- **Mechanism**: `extend`
+  With the one change at once named above. A lower rung cannot change a key.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`, `testprotocols.appliance_vlans`.
 - **Affected**: the drivers of `SdwanAppliance`. `testoperations.homing` homes a VLAN of the default instance only,
   since `VpnSubnet` names no instance: it refuses a record with a *vrf* before the first write. It passes *name* only
@@ -197,7 +199,8 @@ The rest is open to the review.
   - *Migration*: a type checker shows each place that has to handle `None`. *Consumer action*: a list may hold networks
     without an id. `DhcpLease.vlan_id` keeps its announced change: `None` will mean that the lease shows no VLAN id.
   - *The other form*: `0`, a made-up figure that `DhcpLease.vlan_id` uses for "not reported".
-- **Mechanism**: `deprecate`, changed at once, as an instance of "The no-period exception"
+- **Mechanism**: `deprecate`
+  Changed at once, as an instance of "The no-period exception"
   (`docs/architecture/precise-types-design.md`). A reviewed family holds networks without an id, so its driver could
   only invent one. A second field would leave the released one required and impossible to fill.
 - **Placement**, **Affected**: as P2.
@@ -257,7 +260,8 @@ The rest is open to the review.
   - *Migration*: a record built without the field keeps the rules. *Consumer action*: on the policy families
     `advertised_networks` may list more, and a write of a shorter list removes those too.
   - *The other form*: strings only. Each test would then parse the words of each vendor.
-- **Mechanism**: `defaulted field`, with a new record.
+- **Mechanism**: `defaulted field`
+  With a new record.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
 - **Affected**: every driver of `Bgp`. Three read more than their own policy. The four that raise for a redistribution
   give a rule. The others give a rule for a redistribution or an aggregate they hold, and `()` without one.
@@ -323,7 +327,8 @@ The rest is open to the review.
     That departs from question 12, "Omission", and the design note records it. The rule for such a field is "`None` in a
     request", in `docs/proposals/2026-12-27-every-rule-shown.md`.
   - *The other form*: one `remote_as: int | None`. `None` would mean both "several" and "any".
-- **Mechanism**: `defaulted field`, with two new records.
+- **Mechanism**: `defaulted field`
+  With two new records.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
 - **Affected**: every driver of `Bgp`: 13 report ranges, one of which raises today. The others give `()` and refuse one.
 - **Neutrality evidence**: 18 reviewed families; 13 hold ranges. Four of their drivers state today that ranges are left
@@ -371,7 +376,7 @@ The rest is open to the review.
   > join or leave OSPF with it. ``OspfConfig.unplaced_interfaces`` names it before and after the write.
 
   - *Migration*: none. *The other form*: the area from the live table; the record would change with a DHCP lease.
-- **Mechanism**: `defaulted field`.
+- **Mechanism**: `defaulted field`
 - **Placement**: promote — `testprotocols.models.switch_routing`.
 - **Affected**: the drivers of the families with network statements. Some of them also leave out interfaces with a
   *stated* address that a statement places. The record can hold those today, so that is a correction of the driver.
@@ -398,7 +403,8 @@ The rest is open to the review.
 
   > Where one management interface serves several devices, the list holds the processes of the device the driver
   > manages. A process that only another device can run is that device's and is not listed.
-- **Mechanism**: `driver-only`. The sentence states what the member already means.
+- **Mechanism**: `driver-only`
+  The sentence states what the member already means.
 - **Placement**: promote — `testprotocols.ospf`.
 - **Affected**: one driver's docstring, which refuses every *vrf* already.
 - **Neutrality evidence**: Meraki MS355. The `vrf` of a layer 3 interface "Requires IOS XE 17.18 or higher" (Dashboard
