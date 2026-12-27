@@ -152,13 +152,11 @@ class Bgp(Protocol):
           theirs.
 
         On a family with a process of its own for each instance, none of this applies: each is
-        written and removed alone. One case is refused all the same: where the family's cited pages
-        do not establish that removing the main table's process leaves those of the other
-        instances, ``set_bgp_config(None)`` for the main table, and a new ``as_number`` that can
-        only be written by removing it, are refused per value (``NotSupportedError``) while another
-        instance holds a process. The refusal names the instances, nothing is sent, and the driver
-        names the device check that settles it. The way out is ``set_bgp_config(None, vrf=...)``
-        for each.
+        written and removed alone. ``set_bgp_config(None)`` for the main table and a new
+        ``as_number`` are sent also while another instance holds a process. Where the family's
+        documentation says that the command reaches further, the driver's docstring states it. A
+        number that a device taking one AS number for all of them cannot hold beside theirs would
+        not read back, and is refused per value.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found BGP configuration where the family commits atomically, otherwise the

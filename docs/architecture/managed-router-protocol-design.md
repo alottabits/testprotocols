@@ -5500,8 +5500,8 @@ after the table).
 | M115 | new field | `testprotocols.models:StaticRoute.enabled` (`bool = True`), the entry's administrative state, `False` held switched off | defaulted field | read on 8 of 8; `False` a documented per-value unsupported case (4 of 8 router families; 0 of 3 trigger families) | no | accepted with conditions (C2, C3), 2026-12-17; proposal 2026-12-17 P2 |
 | M116 | extend (unreleased) | `testprotocols:PortLink.set_port_enabled(port, enabled)`, the port's own administrative setting, read back by `PortStatusEntry.admin_enabled` | extend | core (8 of 8 router families, every trigger family; 6 page-cited, 2 driver-cited); on the CPE gateway set 4 of 5, the 1 whose stored form is not established a documented per-method unsupported case | no (never released) | accepted, 2026-12-22; proposal 2026-12-18 P16 (PR #132) |
 | M117 | protocol extension | `testprotocols:NtpConfig.get_ntp_enabled`, `set_ntp_enabled`, the NTP client's own switch | extend | below the core threshold on the router set: a documented per-method unsupported case on the 2 router families that do not implement it (6 of 8 router families do; 1 of 3 trigger families; `GAPS.md` 2026-12-20); core on the CPE gateway set | yes (driver authors) | accepted, 2026-12-22; proposal 2026-12-18 P15 (PR #132) |
-| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
-| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 2 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
+| M118 | protocol extension | `testprotocols:Ospf.list_ospf_processes`, with `testprotocols.models:OspfProcess` and `OspfAddressFamily`; `vrf` and `version` on the members of `Ospf` (`get_ospf_config` without `version` deprecated) | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P1, P3 |
+| M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
 | M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, every rule that decides a binding's traffic, in evaluation order, with `testprotocols.models:TableRule` and `RuleSource`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
 
@@ -6747,14 +6747,14 @@ stay open, each with the behaviour it states until it is made.
   `RoutedInterfaces`), of `None` as "the device holds no process", of a router
   ID two protocols share (the deltas of 2026-12-13 and 2026-12-25) and of the
   device-wide router ID without a write (M105). Counts are of the eight router
-  families, from the proposal: 6 take a non-`None` `vrf`, with every trigger
-  family; 5 read the device-wide router ID and 4 write it. On the 1 whose
-  protocols hold no router ID of their own, the protocol members read none and
-  refuse a value. The configured BGP router ID pair (M104) is so written on 7
-  of 8, still core. Writing an OSPFv3 configuration leaves a held OSPFv2
-  process alone. A process of a logical system on 1 family is no routing
-  instance: no `vrf` names it, and the listing leaves it out (`GAPS.md`,
-  2026-12-26).
+  families, from the proposal and its delta of 2026-12-27: 7 take a non-`None`
+  `vrf`, with every trigger family; 5 read the device-wide router ID and 4
+  write it (the fifth refuses every change per value). On the 1 whose protocols
+  hold no router ID of their own, the protocol members read none and refuse a
+  value. The configured BGP router ID pair (M104) is so written on 7 of 8,
+  still core. Writing an OSPFv3 configuration leaves a held OSPFv2 process
+  alone. A process of a logical system on 1 family is no routing instance: no
+  `vrf` names it, and the listing leaves it out (`GAPS.md`, 2026-12-26).
 
 - **2026-12-26 — delta: filter and NAT rules.** The filter and NAT rules
   proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P1 to P3, P5,
