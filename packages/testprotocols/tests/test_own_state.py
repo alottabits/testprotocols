@@ -1012,6 +1012,7 @@ def test_p10_field() -> None:
         "enabled",
         "unreported_matches",  # driver rules, P4
         "beyond_binding",  # filter and NAT rules, P1
+        "replies_only",  # the same, the maintainer's decision of 2026-12-27
     ]
     enabled = SwitchAclRule.__dataclass_fields__["enabled"]
     assert enabled.kw_only

@@ -459,11 +459,19 @@ class SwitchAclRule:
     rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     ``beyond_binding`` says how far the rule reaches. ``True`` means that the device holds the rule
-    once, in a table that all interfaces share, and that it filters other bindings too;
-    ``AccessLists.set_acl`` keeps such a rule and never changes it. ``False`` means that the rule
-    belongs to the binding it was read through, or to a list bound to it as a whole. A family that
-    binds lists reads ``False`` for every rule and refuses ``True`` per value. Which bindings share
-    a bound list is read with ``get_bound_list``. The field says nothing about who made the rule.
+    once, in a table that all interfaces share, and that it filters other bindings too: a write
+    through one binding that changes or removes it does so for all of them
+    (``AccessLists.set_acl``). ``False`` means that the rule belongs to the binding it was read
+    through, or to a list bound to it as a whole. A family that binds lists reads ``False`` for
+    every rule and refuses ``True`` per value. Which bindings share a bound list is read with
+    ``get_bound_list``. The field says nothing about who made the rule.
+
+    ``replies_only=True`` means that the rule matches only packets of a connection the device
+    already let in, and of connections related to it, as the device's own connection tracking knows
+    them. A match on TCP flags is not this: it is a word in *unreported_matches*. A read reports it
+    on every rule that carries exactly this match, whoever made the rule. A family without such a
+    match refuses ``True`` per value, and so does one that tracks connections by itself and needs no
+    rule for it.
     """
 
     action: RuleAction
@@ -481,6 +489,46 @@ class SwitchAclRule:
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
     beyond_binding: bool = field(default=False, kw_only=True)  # the rule filters other bindings too
+    replies_only: bool = field(default=False, kw_only=True)  # admitted connections only
+
+
+class RuleSource(StrEnum):
+    """Where a rule that ``AccessLists.get_rule_table`` returns belongs.
+
+    ``BINDING``: the list of the binding asked for, and to no other. ``SHARED``: that list too, but
+    the rule filters other bindings as well (``SwitchAclRule.beyond_binding``). ``OTHER_BINDING``:
+    lists of other bindings only, their closing elements included. ``ZONE_PAIR``: it names an
+    interface on each side, whether or not ``FirewallZones.list_forwarding`` reports it.
+    ``ZONE_DEFAULT``: it holds a zone's default action. ``CLOSING``: the closing element the driver
+    wrote behind the list of the binding asked for.
+    """
+
+    BINDING = "binding"
+    SHARED = "shared"
+    OTHER_BINDING = "other_binding"
+    ZONE_PAIR = "zone_pair"
+    ZONE_DEFAULT = "zone_default"
+    CLOSING = "closing"
+
+
+@dataclass(frozen=True, kw_only=True)
+class TableRule:
+    """One rule of the device's rule table (``AccessLists.get_rule_table``).
+
+    *rule* states what the rule matches and does, with its own state (``SwitchAclRule.enabled``). A
+    rule of the binding's own list is equal to the one ``get_acl`` returns. ``rule.beyond_binding``
+    is ``True`` for ``RuleSource.SHARED`` only.
+
+    *ingress* and *egress* hold what the rule names on each side, interfaces, interface lists or
+    zones, in the device's own words, sorted. The empty tuple means that it names none there: every
+    interface. A condition on an interface that these fields cannot state, such as a negated one,
+    is a word in ``rule.unreported_matches``.
+    """
+
+    rule: SwitchAclRule
+    source: RuleSource
+    ingress: tuple[str, ...]
+    egress: tuple[str, ...]
 
 
 @dataclass

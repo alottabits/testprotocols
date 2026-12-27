@@ -48,67 +48,127 @@ def _has(doc: str, *sentences: str) -> None:
 # --- P1: a family with one rule table ---
 
 
-def test_p1_field() -> None:
+def test_p1_fields() -> None:
     record = _record("switch:SwitchAclRule")
-    assert dataclasses.fields(record)[-1].name == "beyond_binding"
+    assert [f.name for f in dataclasses.fields(record)][-2:] == ["beyond_binding", "replies_only"]
     assert _field(record, "beyond_binding") == ("bool", False, True)
+    assert _field(record, "replies_only") == ("bool", False, True)
+    doc = _doc(record)
     _has(
-        _doc(record),
+        doc,
         "``beyond_binding`` says how far the rule reaches.",
-        "``AccessLists.set_acl`` keeps such a rule and never changes it.",
+        "a write through one binding that changes or removes it does so for all of them",
         "A family that binds lists reads ``False`` for every rule and refuses ``True`` per value.",
         "Which bindings share a bound list is read with ``get_bound_list``.",
         "The field says nothing about who made the rule.",
+        "``replies_only=True`` means that the rule matches only packets of a connection the device"
+        " already let in, and of connections related to it",
+        "A match on TCP flags is not this: it is a word in *unreported_matches*.",
+        "A family without such a match refuses ``True`` per value",
     )
+    assert "never changes it" not in doc
 
 
-def test_p1_the_write() -> None:
+def test_p1_the_write_replaces_the_shared_rules_too() -> None:
+    doc = _member("access_lists:AccessLists:set_acl")
     _has(
-        _member("access_lists:AccessLists:set_acl"),
+        doc,
         "On a family with one rule table the mark plays no part.",
-        "On a family that holds the rules of all interfaces in one table, the list of an"
-        " ``InterfaceBinding`` is the rules that name its interface and no other, whoever made"
-        " them, and the rules that also filter other bindings",
-        "It never changes, moves or removes the second kind: *rules* holds each of them, equal to"
-        " the held rule, its state included, and in the held order.",
-        "A request that leaves one out, changes one or reorders them is refused per value",
-        "this member never creates one.",
-        "An empty *rules* is refused in the same way while such a rule is held",
-        "write the ``beyond_binding`` rules alone",
-        "The closing element denies the traffic of this binding only.",
-        "An empty *rules* removes a held rule of the binding's own that the read raises over",
+        "*rules* replaces the whole list ``get_acl`` reports for an ``InterfaceBinding``",
+        "So read the list first and send the shared rules back to keep them.",
+        "A shared rule that *rules* leaves out is removed for every binding, and an empty *rules*"
+        " removes them all, also a rule the read raises over.",
+        "A shared rule equal to a held one keeps it, with the interfaces it names.",
+        "One that equals none is written without an interface and then filters every interface",
+        "The driver states this reach in a ``lossy:`` line",
+        "Shared rules alone remove the binding's own filter: no closing element is written.",
+        "The closing element there denies the traffic of this binding only.",
+        "A list equal to what ``get_acl`` gives sends nothing.",
     )
+    for gone in ("It never changes, moves or removes", "never creates one", "whether *rules*"):
+        assert gone not in doc, gone
 
 
-def test_p1_the_rules_that_belong_to_neither_access_list() -> None:
+def test_p1_the_write_and_the_rules_of_others() -> None:
     _has(
         _member("access_lists:AccessLists:set_acl"),
-        "Three kinds of rule belong to ``FirewallZones``, not to this list or to that of a"
-        " ``ManagementBinding``. A rule that names an interface on each side, and a rule that"
-        " ``FirewallZones`` reads as a zone's default (``Zone.default_input``,"
-        " ``default_forward``, ``default_output``), stay where they are held. The third is the"
-        " rule by which some families let replies pass.",
-    )
-    _has(
-        _member("access_lists:AccessLists:get_acl"),
-        "A rule that ``FirewallZones`` reads as a zone's default, and the rule that lets"
-        " replies pass, are not reported either, here or for a ``ManagementBinding``.",
-        "within what ``list_forwarding`` states",
-        "Where that read leaves the rule out, no function reports it, for now (``GAPS.md``,"
-        " 2026-12-26)",
+        "``FirewallZones`` rules stay where they are; where one is in the way and no order gives"
+        " the placement, the write is refused per value, naming it, and nothing is sent.",
+        "The way out for a pair is ``FirewallZones.remove_forwarding`` and then"
+        " ``set_forwarding``, for a zone's default ``set_zone_defaults``; any other rule is put"
+        " right on the device.",
+        "The lists of two bindings are not judged one after the other: traffic this list blocks"
+        " may pass by an allow rule of another. ``get_rule_table`` shows which rule comes first.",
+        "each open part written as the explicit allow rule the read gave (the driver's closing"
+        " deny-all then follows), save as ``get_acl`` states for a family with one rule table;",
     )
 
 
-def test_p1_the_list_judges_the_opening_of_a_connection() -> None:
+def test_p1_the_driver_adds_no_rule_for_replies() -> None:
     _has(
         _member("access_lists:AccessLists:set_acl"),
-        "On a family with one rule table the list judges the opening of a connection, and replies"
-        " pass the list; the driver's docstring says how. Where that takes a rule, this member"
-        " writes the"
-        " rule ahead of every access-list rule that can block replies, where no held rule in"
-        " such a place lets replies pass, and never moves or"
-        ' removes a held one (a stated exception to "Reads back",'
-        " ``docs/archetypes/README.md``).",
+        "Where such a table judges every packet, a list that blocks also blocks replies, unless a"
+        " rule ahead of the block lets them pass. The caller writes that rule"
+        " (``SwitchAclRule.replies_only``); the driver adds none",
+    )
+    _has(
+        _member("firewall_zones:FirewallZones:set_forwarding"), "The driver adds no rule for them."
+    )
+    zones = importlib.import_module("testprotocols.firewall_zones").FirewallZones
+    assert _doc(zones) == "Abstract contract for zone-based firewall administration."
+    readme = _flat("docs/archetypes/README.md")
+    for gone in ("let replies pass by a rule", "the rule that lets replies pass"):
+        assert gone not in readme, gone
+
+
+def test_p1_the_table_record() -> None:
+    from testprotocols.models import RuleAction, RuleSource, SwitchAclRule, TableRule
+
+    assert [(m.name, m.value) for m in RuleSource] == [
+        ("BINDING", "binding"),
+        ("SHARED", "shared"),
+        ("OTHER_BINDING", "other_binding"),
+        ("ZONE_PAIR", "zone_pair"),
+        ("ZONE_DEFAULT", "zone_default"),
+        ("CLOSING", "closing"),
+    ]
+    fields = [(f.name, str(f.type), f.default, f.kw_only) for f in dataclasses.fields(TableRule)]
+    assert fields == [
+        ("rule", "SwitchAclRule", dataclasses.MISSING, True),
+        ("source", "RuleSource", dataclasses.MISSING, True),
+        ("ingress", "tuple[str, ...]", dataclasses.MISSING, True),
+        ("egress", "tuple[str, ...]", dataclasses.MISSING, True),
+    ]
+    held = TableRule(
+        rule=SwitchAclRule(RuleAction.DENY),
+        source=RuleSource.ZONE_PAIR,
+        ingress=("lan",),
+        egress=(),
+    )
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        held.source = RuleSource.BINDING  # type: ignore[misc]
+    _has(
+        _doc(TableRule),
+        "The empty tuple means that it names none there: every interface.",
+        "A rule of the binding's own list is equal to the one ``get_acl`` returns.",
+    )
+
+
+def test_p1_the_table_read() -> None:
+    from testprotocols.access_lists import AccessLists
+
+    assert str(inspect.signature(AccessLists.get_rule_table)) == (
+        "(self, binding: 'AclBinding', direction: 'AclDirection') -> 'list[TableRule]'"
+    )
+    _has(
+        _doc(AccessLists.get_rule_table),
+        "Return every rule that can decide the traffic of *binding* in *direction*.",
+        "in the order in which the device evaluates them",
+        "No rule that can match the traffic is left out",
+        "makes the read raise the no-acknowledgement error, naming the rule",
+        "What the device does with traffic no rule of the table matches is stated in the driver's"
+        " docstring.",
+        "A family that binds a list to each interface refuses the member (``NotSupportedError``)",
     )
 
 
@@ -118,81 +178,31 @@ def _one_rule_table() -> str:
     return readme[start : readme.index("- **Ambiguous object.**", start)]
 
 
-def test_p1_the_place_among_the_rules_between_two_interfaces() -> None:
+def test_p1_the_place_of_an_access_list() -> None:
     rule = _one_rule_table()
-    # "Matched by key": a block of either list goes first.
-    ordered = (
-        "Only the binding's own rules and the closing element are placed. A rule with"
-        " `SwitchAclRule.beyond_binding` stays where it is, and a request that holds these alone,"
-        " as held, is always sent.",
-        "The own rules and the closing element stand ahead of each rule between two interfaces"
-        " that lets the binding's traffic through, and of a zone's default. Those"
-        " that can block replies stand behind the rule that lets replies pass.",
-        "The own allow rules stand behind each rule between two interfaces that blocks that"
-        ' traffic ("Matched by key"); a zone\'s default does not count as a rule that blocks.',
-        "In a list that differs from the read every own rule, one already held included, is"
-        " placed this way.",
-        "the closing element stands ahead of both, provided that every rule of the request from"
-        " the `beyond_binding` rule on has `RuleAction.DENY`: the same traffic is dropped.",
-        # Behind the exception for the closing element, so that the two do not contradict.
-        "Any other order that cannot give this placement is refused per value, naming the rules in"
-        " the way, and nothing is sent.",
-    )
-    _has(rule, *ordered)
-    places = [rule.index(sentence) for sentence in ordered]
-    assert places == sorted(places)
     _has(
-        _member("access_lists:AccessLists:set_acl"),
-        "A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. In"
-        " any other list a rule that names a rule of ``FirewallZones`` in ``unreported_matches``"
-        " is refused per value: it would not read back with that word. The way out is to drop the"
-        " word.",
-        "The own rules and the closing element are placed among the rules of ``FirewallZones`` and"
-        ' of other bindings as "One rule table" (``docs/archetypes/README.md``) states. An order'
-        " that cannot give this is refused per value, naming the rules in the way, and nothing is"
-        " sent.",
-        "The way out for a pair is ``FirewallZones.remove_forwarding`` and then"
-        " ``set_forwarding``, for a zone's default ``set_zone_defaults``: each gives the rule its"
-        " place. Where the list of another binding is in the way, the write is refused for a list"
-        " equal to the read too, and the way out is to remove that binding's own filter first."
-        " Any other rule is put right on the device.",
-        "each open part written as the explicit allow rule the read gave (the driver's closing"
-        " deny-all then follows), save as ``get_acl`` states for a family with one rule table;",
+        rule,
+        "A shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place where the"
+        " request's order allows it, and is moved only where that order needs it.",
+        "stand ahead of each rule between two interfaces that lets the binding's traffic through,"
+        " and of a zone's default.",
+        "a zone's default does not count as a rule that blocks.",
+        "provided that every rule of the request from the shared rule on has `RuleAction.DENY`:"
+        " the same traffic is dropped.",
+        "Any other order that cannot give this placement is refused per value",
     )
+    for gone in ("replies", "stays where it is"):
+        assert gone not in rule, gone
 
 
-def test_p1_an_own_rule_behind_an_accepting_rule_names_it() -> None:
-    doc = _member("access_lists:AccessLists:get_acl")
-    _has(
-        doc,
-        "An own rule of a binding, that of a ``ManagementBinding`` and a closing element returned"
-        " as a rule included, that stands behind an accepting rule of ``FirewallZones`` (a rule"
-        " between two interfaces or a zone's default) which can decide the same traffic first"
-        " names that rule in ``unreported_matches``; the list without that word is another list to"
-        " ``set_acl``.",
-        "Where a binding has rules of its own or a closing element, and that element is missing or"
-        " stands behind such an accepting rule, an allow rule is appended.",
-        "It names in ``unreported_matches`` the rules between two interfaces, and the zones'"
-        " defaults, that can decide the traffic none of the binding's rules matches.",
-        "The list written back unchanged leaves the open end as held. In any other list the caller"
-        " drops the word, and the plain allow rule then keeps the end open.",
-        "No allow rule is appended where the device discards what no rule of its table matches and"
-        " no such accepting rule can decide that traffic: the list is closed without the element.",
-        "The closing element is returned as a rule where the binding has no other rule of its own;"
-        " ``beyond_binding`` rules do not count.",
-    )
-    # One paragraph on the appended allow rule, not two.
-    assert doc.count("the traffic none of") == 1
-
-
-def test_p1_the_lists_of_two_bindings() -> None:
+def test_p1_the_lists_of_two_bindings_are_never_refused() -> None:
     _has(
         _one_rule_table(),
-        "Where the table holds the lists of two bindings that the same traffic can match (ingress"
-        " of one interface, egress of another), traffic passes only if both lists let it through."
-        " Where the family's table has no form that gives this, the write is refused per value,"
-        " naming the other binding, and nothing is sent. The way out is to remove the other"
-        " binding's own filter first. This holds for a list equal to the read too.",
+        "A block of either list goes ahead of an allow of the other where an order gives it."
+        " Where none does, the written rules stand behind those of the other binding, and the"
+        " device decides: the first match.",
+        "Neither case is refused",
+        "`AccessLists.get_rule_table` shows which rule comes first.",
     )
 
 
@@ -201,10 +211,8 @@ def test_p1_the_place_of_a_zone_pair() -> None:
         _one_rule_table(),
         "A pair that blocks is written ahead of every access-list rule and of every pair that"
         " accepts. A pair that accepts is written behind every access-list rule, the closing"
-        " elements included, and behind every pair that blocks. Both stand ahead of the zones'"
-        ' defaults ("Matched by key"). An order that cannot give this is refused per value,'
-        " naming the rules in the way; for a zone's default in the way, the way out is"
-        " `set_zone_defaults`.",
+        " elements included, and behind every pair that blocks.",
+        "the way out is `set_zone_defaults`.",
     )
     _has(
         _member("firewall_zones:FirewallZones:set_forwarding"),
@@ -229,34 +237,12 @@ def test_p1_the_place_of_a_zone_default() -> None:
         )
 
 
-def test_p1_the_rule_that_lets_replies_pass() -> None:
-    _has(
-        _doc(importlib.import_module("testprotocols.firewall_zones").FirewallZones),
-        "A family that holds the rules of all interfaces in one table may need a rule that lets"
-        " replies pass. The rule belongs to this capability, stands ahead of every access-list"
-        " rule that can block replies, and is reported by no read. The write that needs it first,"
-        " of a zone pair or of an access list, writes it where no held rule in such a place lets"
-        ' replies pass (a stated exception to "Reads back",'
-        " ``docs/archetypes/README.md``). ``AccessLists`` never moves or removes it. The driver's"
-        " docstring states the rule.",
-    )
-    readme = _flat("docs/archetypes/README.md")
-    assert (
-        "One exception is named: a family that holds the rules of all interfaces in one table may"
-        " let replies pass by a rule. The write that needs that rule first, of a zone pair"
-        " (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it ahead of"
-        " every rule that can block replies, where no held rule in such a place lets them pass,"
-        " and no read reports it. No member removes it (a stated departure from"
-        ' "Undo"): it lets through only the traffic of a connection that was let in already.'
-    ) in readme
-    assert 'One exception, the rule that lets replies pass, is named under "Reads back".' in readme
-
-
 def test_p1_the_module_text_names_the_one_table_exception() -> None:
     _has(
         _doc(importlib.import_module("testprotocols.access_lists")),
         "On a family with one rule table nothing is unbound and the mark plays no part"
         " (``AccessLists.set_acl``).",
+        "``get_rule_table`` returns all that decide one binding's traffic.",
     )
 
 
@@ -267,23 +253,29 @@ def test_p1_the_read() -> None:
         "the read reports every rule that names the binding's interface and no other, whoever"
         " made it, and every rule that names no interface, or names this one together with"
         " others, with ``beyond_binding=True``.",
-        "A rule that names an interface on each side is not reported",
+        "They can decide the same traffic first: ``get_rule_table`` returns them all, in order.",
         "A list that holds ``beyond_binding`` rules only means that the binding has no filter of"
         " its own; no allow rule is appended to it.",
+        # Open point 2, the one case in which a word names another rule here.
+        "Where a binding has rules of its own there and no closing element, the allow rule that is"
+        " appended names in ``unreported_matches`` the rules between two interfaces, and the"
+        " zones' defaults, that can decide the traffic none of the binding's rules matches.",
+        "The closing element is returned as a rule where the binding has no other rule of its own;"
+        " ``beyond_binding`` rules do not count.",
         "every rule of it is reported with ``beyond_binding=False``",
     )
-    assert "without the driver's mark" not in doc
-    assert "but those named below" not in doc
+    for gone in ("no function reports it", "stands behind", "without that word", "replies"):
+        assert gone not in doc, gone
 
 
-def test_p1_shared_object_scope_names_the_fourth_exception() -> None:
+def test_p1_shared_object_scope_names_three_exceptions() -> None:
     readme = _flat("docs/archetypes/README.md")
     assert '"Shared-object scope" names the only exceptions.' in readme
-    assert "Fourth, a filter rule that several bindings share (`SwitchAclRule.beyond_binding`)" in (
-        readme
-    )
-    assert "a request that changes, moves, leaves out or adds one is refused" in readme
-    assert "two exceptions" not in readme.lower()
+    scope = readme[readme.index("- **Shared-object scope.**") :]
+    scope = scope[: scope.index("- **Asynchronous read.**")]
+    assert "Third, one routing process" in scope
+    assert "Fourth" not in scope
+    assert "beyond_binding" not in scope
 
 
 # --- P2: neighbour discovery, and the order of two address families ---
