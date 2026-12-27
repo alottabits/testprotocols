@@ -1202,29 +1202,43 @@ it. Where this section and a table above differ, this section is the later readi
   with its `remove` counterpart ("Switch Administration Commands", `logging vrf host`), so the per-value refusal of
   a write with a *vrf* ends, as its row under "Device checks" provides. Writing a *vrf* is then possible by page on
   7 of 11 switches. `no logging host <host>` and `no logging vrf <vrf>` name less than the key; the `remove <port>
-  protocol <transport>` form names all of it.
+  protocol <transport>` form names all of it. `logging group server <name>` holds destinations of its own, with a
+  VRF and a port, outside the `logging host` list ("System Event Logging"). The driver reports these or raises
+  naming the group; it does not leave them out.
 - **P2, *tls_profile* on the same two families.** The TLS object is the SSL profile the line names. In the section
   quoted above the profile holds the device's own certificate and key and, by `trust certificate serverCA`, the
-  certificate authority that verifies the server. The syntax gives the profile as optional. 14 families can write a
-  name by page once Catalyst SD-WAN, below, is counted.
+  certificate authority that verifies the server. The section says that remote logging over TLS "requires defining
+  an SSL profile", and the syntax of `logging host` does not show the parameter. The name is therefore required for
+  TLS: a write of `TLS` without one is refused per value. A held TLS line that names none reads `None`. 14 families
+  can write a name by page once Catalyst SD-WAN, below, is counted.
 - **P3, two more families hold the switch.** Arista EOS User Manual 4.37.1F, "System Event Logging", documents
-  `logging on`: "Use the following command to enable system logging on the switch"; its `no` form disables it, and
-  `show logging` prints "Syslog logging: enabled". So 9 of 28 families implement the pair, 4 of 11 switches among
-  them. That is still below the core threshold on every archetype, so the placement stands: a documented per-method
-  unsupported case (`GAPS.md`, 2026-12-27).
-- **P1, P2, Catalyst SD-WAN: settled with TLS on, open with TLS off.** "Configure System Logging", IOS XE Catalyst
+  `logging on`: "Use the following command to enable system logging on the switch"; its no or default form
+  "disables system logging on the switch", and `show logging` prints "Syslog logging: enabled". The driver takes
+  the state from `show logging`, not from a missing line. So 9 of 28 families implement the pair, 4 of 11 switches
+  among them. That is still below the core threshold on every archetype, so the placement stands: a documented
+  per-method unsupported case (`GAPS.md`, 2026-12-27).
+- **P1, P2, Catalyst SD-WAN: TLS on by inference, TLS off open.** "Configure System Logging", IOS XE Catalyst
   SD-WAN 17.x, pp. 12-13, prints the fields of the edge's server: VPN, "TLS Enable" and the TLS profile, "for
   server or mutual authentication"; no transport and no port. The Command Reference of the same product, `logging
   host`, pp. 289-290, prints "TLS: 6514" where no port is given, and "SDWAN Cisco IOS XE TLS Syslog Configuration
   on syslog-ng Server" (17.9.4), pp. 6-7, shows "tls port 6514" for a line with a profile and no port. An entry
   with TLS on therefore reads `TLS`, port 6514, with the profile in *tls_profile*, and is written so; another port
-  is refused per value, since the family has no port field. The VPN is the *vrf*: the product's BGP guide says that
-  "the system automatically maps the VPN configurations to VRF configurations". That VPN 0 is the main table,
-  `None`, is an inference from the product's transport VPN, which the driver has to mark as one. With TLS off, page
-  2 of the logging guide says only that devices send "using TCP and UDP". A device line without a transport is UDP
-  by the same operating system's reference (Embedded Syslog Manager Command Reference, IOS XE 3SE, p. 15), but no
-  page shows which line the product renders. The interim stands for that case alone: such a held entry makes the
-  read raise, and a write of one is refused per value.
+  is refused per value, since the family has no port field. That the product renders a TLS server without a port,
+  so that the default 6514 applies, is an inference: the guide has no port field, and no page shows the rendered
+  line. The driver marks it so, and the device check stays listed. The VPN is the *vrf*: "Configure BGP" (Catalyst
+  SD-WAN Routing Configuration Guide, Release 26.x and later) says that "the system automatically maps the VPN
+  configurations to VRF configurations". That VPN 0 is the main table, `None`, is an inference from the product's
+  transport VPN, which the driver has to mark as one. With TLS off, page 2 of the logging guide says only that
+  devices send "using TCP and UDP". A device line without a transport is UDP by the same operating system's
+  reference (Embedded Syslog Manager Command Reference, IOS XE 3SE, p. 11), but no page shows which line the
+  product renders. The interim stands for that case alone: such a held entry makes the read raise, and a write of
+  one is refused per value. The device command `logging on` is named on p. 290 of the Command Reference too; the
+  guide of the plane the driver uses has no field for it, so the family is not counted under P3 and both members
+  raise.
+- **P1, the VRF on RouterOS (router and CPE gateway): settled.** RouterOS Manual, CLI reference, `/system logging
+  action`, documents `vrf`: "VRF the remote action connects from. Default: main." The evidence cell "n.e." is
+  "page"; `main` is the main table, `None`. A *vrf* is then written by page on 7 of 8 routers and 1 of 4 CPE
+  gateways.
 - **P1, Omada SG3452P: open.** Pages read again: "How to Export System Logs from Omada Devices" gives port 514 and
   UDP for standalone devices and "N/A" for a controller-managed one, and the "Configuring System Logs" guide
   applies to other models than this one (p. 2). Neither speaks of the controller's own setting, which is what the
