@@ -395,10 +395,10 @@ raises over raises the same no-acknowledgement error, and nothing is sent. Excep
 cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
 case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`,
 `ApplianceVlans.set_vlan`, `HostFilter.block_host`). A held entry that cannot be read may be the
-one a call names: where any readable part of its key differs from the request, it is another object, and the write goes ahead;
-where nothing readable differs, the call raises the no-acknowledgement error, naming the entry, and
-nothing is sent. It never raises `KeyError`, because the driver cannot know that the object is
-absent.
+one a call names: where any readable part of its key differs from the request, it is another
+object, and the write goes ahead; where nothing readable differs, the call raises the
+no-acknowledgement error, naming the entry, and nothing is sent. It never raises `KeyError`,
+because the driver cannot know that the object is absent.
 
 These statements do not make a driver check every value: outside the fields
 named next, a value a driver does not check is written to the device as
@@ -945,10 +945,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   (`Bgp.set_bgp_config` with `enabled=False` creates the process switched off). Where a family
   stores one object as several items, each with a switch of its own, the object is off when all
   are off and on when all are on; while they differ the read raises naming them, and a write of
-  the state sets every one. A function whose docstring reports each state in a record of its own
-  is excepted, in its list read and in its write (`HostFilter`). Where an entry holds no statement of
-  its own for a field, the field reports the default the device applies; where that default is a setting of the function's own
-  object, the driver reads it for that purpose. Where a family keeps a statement in its
+  the state sets every one. Excepted are `HostFilter.list_host_blocks`, which reports each state
+  in a record of its own, and `HostFilter.block_host`, which is refused over such a host. Where an
+  entry holds no statement of its own for a field, the field reports the default the device
+  applies; where that default is a setting of the function's own object, the driver reads it for
+  that purpose. Where a family keeps a statement in its
   configuration without applying it, an object so held reads as its own state off, and a setting
   so held inside an object reads as not set: the device itself treats a statement kept and not
   applied as absent from its active configuration. An entry inside an object that the record

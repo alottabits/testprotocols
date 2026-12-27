@@ -203,9 +203,9 @@ P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
    still carry the cannot-tell member above; "Kinds of state" is what keeps the two
    kinds apart, and the cannot-tell member does not stand for a setting.
 
-*Added 2026-12-26.* Two further instances of the no-period exception, beside the three above,
-both proved by the CPE gateway's reviewed families (`cpe-gateway-protocol-design.md`), the only
-archetypes that compose the two records being the gateway's: `WifiStation.associated_since`,
+*Added 2026-12-26.* Two further instances of the no-period exception, beside the three that
+paragraph names, both proved by the CPE gateway's reviewed families
+(`cpe-gateway-protocol-design.md`), since only the CPE archetypes compose the two records: `WifiStation.associated_since`,
 `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` and `tx_retries`, and `WifiBssConfig.mfp`,
 `dtim_period` and `captive_portal`, each widened by `None` (proposal
 `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway family reports

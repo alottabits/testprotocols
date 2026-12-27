@@ -1430,7 +1430,7 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `WanConnection.remove_wan_connection` (delta of 2026-12-26) | `list_wan_connections` | yes on column 5 (one request per object): raises naming the step, the steps before it stand; one commit on column 2; columns 1, 3 and 4 refuse it |
 | `WanConnection.reset_session` (PPPoE lever; raises on the other modes) | `get_wan_state` status cycling; `await_reachability` from a LAN client | yes on columns 2, 4 and 5 (the session is torn down, then re-established: two device steps); a refusal at the second step names it and leaves the session down; one parameter write on columns 1 and 3 |
 | `DnsForwarder.set_upstreams` (list replace) | `get_upstreams` (set equality) | yes on columns 1 and 3 (existing instances rewritten in place, the difference added or deleted, so no step leaves the forwarder without an upstream; one set per parameter): raises naming the step; one commit on column 2, one property set on column 5 |
-| `DnsForwarder.add_host_override` / `remove_host_override` | `list_host_overrides` | no |
+| `DnsForwarder.add_host_override` / `remove_host_override` (delta of 2026-12-26) | `list_host_overrides` | the add: yes on columns 1 (the host entry, then its address) and 3 (the line, then the reload of the forwarder), one request on columns 4 and 5; the removal, which takes every held entry of the name and address: yes on column 1 (one delete per address, or per host entry), column 3 (one edit per held line, then the reload) and columns 4 and 5 (one request per held entry); each raises naming the step, and the steps before it stand; one commit on column 2 |
 | `DnsForwarder.set_rebind_protection` | `get_rebind_protection` | no |
 | `L2Bridge.create_bridge` / `delete_bridge` | `list_bridges`, `get_bridge` | yes on columns 1 and 3 (the object add, then the STP parameter): raises naming the step; one staged write on column 2, one command on column 5 |
 | `L2Bridge.add_member` / `remove_member` | `get_members` | no |
@@ -1442,7 +1442,7 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `DeviceLifecycle.import_configuration` (lever) | `wait_for_boot` where the family reboots; the test re-reads a setting it changed after the export (`wifi_bss.get_bss_config`) | no (one archive) |
 | `Tr069Client.set_acs` | `get_acs` (passwords `None`); `is_tr069_connected` after the next inform confirms the credentials | yes on columns 1, 3 and 4 (one set or one action per parameter group): raises naming the step |
 | `Tr069Client.force_inform` (lever) | `is_tr069_connected`; the test-bed ACS's inform record | no |
-| `UspAgent.set_controller` | `get_controller` | yes on columns 1, 3 and 4 (write the agent's file and restart the agent; one set per parameter on column 4): raises naming the step |
+| `UspAgent.set_controller` / `remove_controller` (delta of 2026-12-26) | `list_controllers` | yes on columns 1, 3 and 4 (write the agent's file and restart the agent; one set per parameter on column 4): raises naming the step |
 | `VoiceGateway.set_sip_account` / `remove_sip_account` (`tier-staged`, M32: the grain it takes when it lands) | `list_sip_accounts` (password `None`); `get_sip_registration` `REGISTERED` confirms the credentials | yes on columns 1, 2, 3 and 4 (one set per parameter; account section then reload on column 2; one action per parameter group on column 4): raises naming the step |
 | `WifiOnboarding.cancel_wps` (lever) | `get_wps_state` | no |
 | `WifiMesh.steer_client` (existing lever) | `get_topology` showing the station on the target agent | as today |
@@ -3296,7 +3296,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `remove_controller`, in place of `get_controller`), and `set_controller` leaves the other
   controllers as held; the `UspAgent` line of column 4 in §8, whose write grants every access
   right and deletes the other entries, is replaced: a new controller takes the device's own
-  default for each setting without a field. In the table of writes, `UspAgent.set_controller`
+  default for each setting without a field, and where the family requires such a setting and
+  documents no default, the add is refused naming it. In the table of writes,
+  `DnsForwarder.add_host_override` and `remove_host_override` are multi-step on every column but
+  the second: the add is also a change, and the removal takes every entry of the key.
+  `UspAgent.set_controller`
   and `UspAgent.remove_controller` pair with `list_controllers`; a removal rejected at any step
   raises naming the step. *Remote management, M22*: the two ACS passwords are `Secret` values
   in the form each family gives them, where §6 has them `None` on every read. *The DNS
