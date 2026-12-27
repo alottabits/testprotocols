@@ -196,9 +196,12 @@ def test_p1_the_table_read() -> None:
     )
     _has(
         _doc(AccessLists.get_rule_table),
-        "Return every rule that can decide the traffic of *binding* in *direction*.",
+        "Return the rules of the rule table that can match *binding*'s traffic in *direction*.",
         "in the order in which the device evaluates them",
-        "No rule that can match the traffic is left out",
+        "No rule of that table that can match the traffic is left out",
+        "The promise is for that table only.",
+        "This member returns none of their rules, and the driver's docstring names each such stage"
+        " and the bindings whose traffic it can decide.",
         "makes the read raise the no-acknowledgement error, naming the rule",
         "What the device does with traffic no rule of the table matches is stated in the driver's"
         " docstring.",
@@ -334,7 +337,7 @@ def test_p1_the_module_text_names_the_one_table_exception() -> None:
         _doc(importlib.import_module("testprotocols.access_lists")),
         "On a family with one rule table nothing is unbound and the mark plays no part"
         " (``AccessLists.set_acl``).",
-        "``get_rule_table`` returns all that decide one binding's traffic.",
+        "``get_rule_table`` returns all of that table that can match one binding's traffic.",
     )
 
 
@@ -744,6 +747,30 @@ def test_p8_the_sixth_kind() -> None:
     )
 
 
+def test_p8_a_port_match_held_for_ipv4_only_is_a_stated_exception() -> None:
+    _has(
+        _doc(_record("sdwan_appliance:ShapingRule")),
+        "a family that holds every ``PortMatch`` for IPv4 packets only accepts one and reads it"
+        " without a word for the address family.",
+        "Such a rule takes no IPv6 packet, and its empty tuple does not say so; the driver's"
+        " docstring does (``lossy:``).",
+    )
+    _has(
+        _member("traffic_shaping:TrafficShaping:get_shaping_rules"),
+        "One condition can be missing there: on a family that holds every ``PortMatch`` for IPv4"
+        " packets only, a rule on a port reads without a word for the address family",
+    )
+    readme = _flat("docs/archetypes/README.md")
+    exceptions = readme[readme.index("The contract itself states these exceptions") :]
+    exceptions = exceptions[: exceptions.index("A member's docstring that defines a mark")]
+    _has(
+        exceptions,
+        "`TrafficShaping.get_shaping_rules`, on a family that holds every `PortMatch` for IPv4"
+        " packets only, reports a rule on a port without a word for the address family",
+    )
+    _has(readme, "One exception, on a port match, is named below.")
+
+
 # --- P9: the scope of a limit ---
 
 
@@ -835,8 +862,9 @@ def test_gaps() -> None:
     assert "- `SiteToSiteVpn.get_vpn_exclusions`" in unmarked
     assert "- `NatRules.get_port_forwarding_rules`" in unmarked
     # Closed on 2026-12-27: the table read returns the rules neither list reports.
-    assert "`AccessLists.get_rule_table` returns every rule that decides a binding's traffic" in (
-        unmarked
+    assert (
+        "`AccessLists.get_rule_table` returns every rule of the device's rule table that can match"
+        " a binding's traffic" in unmarked
     )
     assert "`access_lists.py`" in unmarked
     assert "Both reads now report every rule that belongs to their list" in unmarked

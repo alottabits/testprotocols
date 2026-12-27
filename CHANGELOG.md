@@ -1315,9 +1315,11 @@ their tags and PR history.
 - **protocol member** `testprotocols.access_lists:AccessLists.get_rule_table(binding: AclBinding,
   direction: AclDirection) -> list[TableRule]` — a new mandatory member; `AccessLists` is
   unreleased, so no released symbol changes. On a family that holds the rules of all interfaces in
-  one table it returns every rule that can decide the traffic of the binding, whoever made it, in
-  the order the device evaluates them, the rules that are off and the closing elements included,
-  each with the list or function it belongs to. It has no write. Migration: implement it on a family
+  one table it returns every rule of that table that can match the traffic of the binding, whoever
+  made it, in the order the device evaluates them, the rules that are off and the closing elements
+  included, each with the list or function it belongs to. The rules of another stage are not
+  returned: the driver's docstring names each stage outside the table that can decide the traffic
+  first, and for which binding. It has no write. Migration: implement it on a family
   with one rule table; a family that binds a list to each interface stubs it as `raise
   NotSupportedError("one rule table")`. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md`
   P1 (its Design delta of 2026-12-27); PR #145.
@@ -2388,8 +2390,8 @@ their tags and PR history.
   the time range named in `SwitchAclRule.unreported_matches`, and a write that keeps the rule keeps
   its time range. On a family with one rule table the list of an interface holds every rule that
   applies to it, a rule that also filters other bindings marked `beyond_binding` and written like
-  the others, and `get_rule_table` returns every rule that decides a binding's traffic, in the
-  device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
+  the others, and `get_rule_table` returns every rule of that table that can match a binding's
+  traffic, in the device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
   closing element denies IPv6 neighbour discovery too, and the order between an IPv4 and an IPv6
   rule decides no packet, so any is accepted. The bound list of one slot (the binding, the direction
   and the address family, named by the caller) is read by `get_bound_list` (the device's own name of
@@ -4093,8 +4095,10 @@ their tags and PR history.
 - **model** `testprotocols.models:ShapingRule` — `bandwidth_limit_kbps` with the default
   `limit_scope` means that all matched traffic shares the limit, on every family; a family that
   limits each client only refuses it per value, where it wrote a limit per client. `match` and the
-  released pair are all `None` on a read where every condition is a word of `unreported_matches`.
-  Effective at once. Migration: see *Consumer action*. Proposal
+  released pair are all `None` on a read where every condition is a word of `unreported_matches`. A
+  family that holds every `PortMatch` for IPv4 packets only reads such a rule without a word for the
+  address family, so its empty `unreported_matches` does not say that the rule takes no IPv6 packet;
+  the driver's docstring does. Effective at once. Migration: see *Consumer action*. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8, P9; PR #145.
 - **protocol members** `testprotocols.firewall_zones:FirewallZones.set_forwarding`,
   `list_forwarding`, `add_zone`, `set_zone_defaults` and model `ZonePolicy` — `DefaultAction.ACCEPT`
