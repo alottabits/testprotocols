@@ -1783,7 +1783,8 @@ lead to.
 ## Design delta (2026-12-27)
 
 Changes that follow from the first two reviews of the `feat:` PR (PR #143). The maintainer accepted the first three on
-2026-12-27; the fourth corrects counts, and the others follow from the second review.
+2026-12-27; the fourth corrects counts, and the others follow from the second review. The last
+point states an acceptance of its own.
 
 - P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance (code review C1, proposal review C1):
   removing the main table's process, and a new AS number, are sent also while another instance holds a process, as the
@@ -1817,4 +1818,5 @@ Changes that follow from the first two reviews of the `feat:` PR (PR #143). The 
 - P1, P2, what the listings leave out (second proposal review, N1): `GAPS.md` no longer counts a BGP process of an
   instance the driver is not bound to, since the two drivers it stood for list every process, and
   `list_bgp_processes` drops the clause. The entry gains two cases, dated 2026-12-27: a process of a logical system
-  on 1 switch family, and the OSPF settings of another instance on 1 other switch family.
+  on 1 switch family, and the OSPF settings of another instance on 1 other switch family. The maintainer accepted both
+  on 2026-12-27, on the terms of the cases accepted on 2026-12-26.

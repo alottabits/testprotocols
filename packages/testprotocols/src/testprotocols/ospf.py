@@ -52,12 +52,12 @@ class Ospf(Protocol):
         One entry per ``(vrf, version, address_family)`` and process: two processes of one key are
         two entries. Where one device process serves several instances or address families, each is
         an entry, with the same ``device_id``. An OSPFv3 entry whose ``address_family`` is neither
-        ``IPV6_UNICAST`` nor ``NONE`` is held, and no other member reaches it; one with ``NONE`` is
-        filled by a configuration for ``V3`` (``set_ospf_config``). On a family whose OSPFv3 has no
-        address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. On a family whose OSPFv3
-        process holds a block for each address family, a process with no block is one entry, with
-        ``NONE``. The listing does not raise because a process holds something ``OspfConfig`` cannot
-        state. An empty list means the device holds no OSPF process.
+        ``IPV6_UNICAST`` nor ``NONE`` is held, and no other member reaches it; one with ``NONE`` may
+        be filled by a configuration for ``V3``, and ``set_ospf_config`` says where. On a family
+        whose OSPFv3 has no address family setting, every OSPFv3 entry is ``IPV6_UNICAST``. On a
+        family whose OSPFv3 process holds a block for each address family, a process with no block
+        is one entry, with ``NONE``. The listing does not raise because a process holds something
+        ``OspfConfig`` cannot state. An empty list means the device holds no OSPF process.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a process of another virtual device or logical system, which no
