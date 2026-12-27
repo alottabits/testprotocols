@@ -6702,29 +6702,31 @@ stay open, each with the behaviour it states until it is made.
   (`docs/proposals/2026-12-25-router-and-switch-records.md`, P5 to P15; its
   `feat:` PR) changes these records; the records above and their deltas stand
   as written, and where they say otherwise this delta replaces them. Counts
-  are of the eight router families, from the proposal. No row of §12 changes
-  its placement. P5: `PortLinkConfig.speeds_mbps`, a set, takes the place of
-  `speed_mbps`: 4 families hold several advertised speeds, the others refuse
-  more than one. P6: `InterfaceDhcpConfig.gateways` is a list; `[]` beside a
-  *network* is a pool that hands out no gateway, and after the period only
-  *network* is required ([L1], M62, M69, §11 question 11). P7: a reservation
-  and an option carry their own switch. P8: a discard route is stated by
-  `StaticRoute` on all eight, 3 of them establishing whether the sender is
-  told. P9: `AaaProtocol` is a plain `Enum`, and `LoginSource = str |
-  LocalAccounts | AaaProtocol | NoCheck`, where the `OperatorLogin` sketch has
-  two members: 2 families store protocols only in the login order, 2 store
+  are of the eight router families, from the proposal and its Design delta. No
+  row of §12 changes its placement. P5: `PortLinkConfig.speeds_mbps`, a set,
+  takes the place of `speed_mbps`: 4 families hold several advertised speeds,
+  the others refuse more than one. P6: `InterfaceDhcpConfig.gateways` is a
+  list; `[]` beside a *network* is a pool that hands out no gateway, and after
+  the period only *network* is required ([L1], M62, M69, §11 question 11). P7:
+  a reservation and an option carry their own switch. P8: a discard route is
+  stated by `StaticRoute` on all eight, 3 of them establishing whether the
+  sender is told. P9: `AaaProtocol` is a plain `Enum`, and `LoginSource = str
+  | LocalAccounts | AaaProtocol | NoCheck`, where the `OperatorLogin` sketch
+  has two members: 2 families store protocols only in the login order, 2 store
   protocols and names, 4 a server or an object that stands for one, and each
   entry is reported in the form the device stores. `NO_CHECK` is the entry
   that admits without a check, documented on 3. P10: accounting is read and
-  written per `AccountingScope`; 7 families account sessions and commands, 1
-  sessions only; 1 holds one server list for both scopes. P11: a remote-login
-  line with a login order of its own reads `RemoteLoginAuthKind.OWN_ORDER`, on
-  2. P12: `AaaServerConfig.acct_secret`, on 2; a server held without a port
-  reads the port the device uses. P13: `interfaces=()` is an export no
-  interface feeds, `None` on a write sets the device's default, and the read
-  gives the rate in effect. P14: `GatewayRedundancy` covers the IPv4 groups.
-  P15: `BgpNeighbor`, `OspfInterfaceSettings` and `SnmpCommunity` state their
-  keys, area IDs read dotted, and `DeviceLifecycle.reset` never saves.
+  written per `AccountingScope`; 6 families account sessions and commands, 1
+  sessions only, and 1 commands, its documentation leaving open whether it
+  accounts sessions, so that scope is refused; 1 holds one server list for
+  both scopes. P11: a remote-login line with a login order of its own reads
+  `RemoteLoginAuthKind.OWN_ORDER`, on 2. P12: `AaaServerConfig.acct_secret`,
+  on 2; a server held without a port reads the port the device uses. P13:
+  `interfaces=()` is an export no interface feeds, `None` on a write sets the
+  device's default, and the read gives the rate in effect. P14:
+  `GatewayRedundancy` covers the IPv4 groups. P15: `BgpNeighbor`,
+  `OspfInterfaceSettings` and `SnmpCommunity` state their keys, area IDs read
+  dotted, and `DeviceLifecycle.reset` never saves.
 
 - **2026-12-26 — delta: a probe's schedule, and a probe that runs once.** The
   probe-schedule proposal (`docs/proposals/2026-12-25-probe-schedule.md`, P1, P2;

@@ -2125,9 +2125,6 @@ Written with the `feat:` PR. The items stand as accepted; the implementation sta
 
 After an independent review of the implementation:
 
-- **P4, `SwitchQos.set_rules`, "there is no way out through the contract".** The sentence stays as accepted. It departs from
-  "Refusal grounds" (`docs/archetypes/README.md`), where a refusal names the way out. The reason: no member removes
-  another hand's QoS list, so the caller can only leave the port out of the scope.
 - **P4, `SwitchQos.set_rules`, an empty list.** The refusal begins "With a non-empty rule list". The accepted text also covered
   `set_rules([], PortScope.ALL)`, which the same docstring accepts with any scope; an empty list displaces nothing.
 - **P4, `SwitchQos.set_rules`, the held scope.** Added: a scope the managed list already holds is sent again. Otherwise
@@ -2148,12 +2145,39 @@ After an independent review of the implementation:
   carry a separate *acct_secret* across is refused as for *secret*. P8, `StaticRoute`: one next hop, "or none, for a
   discard route".
 
+After the first review of the `feat:` PR (2026-12-27):
+
+- **P4, `SwitchQos.set_rules`, the way out.** The refusal stands as accepted. The words "there is no way out through the
+  contract" are replaced, because they are not true: a port list that leaves the port out is taken. Only where the other
+  list is bound to the whole switch does no port list avoid it. `docs/archetypes/README.md`, "Shared-object scope", lists the
+  refusal among its exceptions, since no function of `SwitchQos` removes the other list.
+- **P6, the check "Before the merge of the `feat:` PR".** It is met in part. The maintainer accepted on 2026-12-27 that the PR
+  merges so. Every reference family that implements `InterfaceDhcp` is counted, RouterOS once for its two drivers:
+  - *Shown, 7 families*: Huawei VRP, Nokia SR OS, Juniper Junos (router), Juniper Junos (EX), Cisco Meraki MS, OpenWrt and
+    RDK-B (from its published source). The evidence of the two Junos families is partial: the page speaks of a client that sends no parameter request
+    list (DHCP option 55). What a client that asks for a router gets, and whether a pool without one commits, are device checks.
+    Until they report, `[]` on those two rests on that page alone.
+  - *Open, 11 families*: Cisco IOS XE (router), Cisco Catalyst (IOS XE), H3C Comware 7, Ekinops OneOS6, FortiOS, FortiSwitchOS,
+    Arista EOS, Aruba AOS-CX, MikroTik RouterOS, AVM FRITZ!OS and prplOS. Their read raises over a pool without a gateway, and
+    `[]` beside a *network* is refused per value. Each has a device check.
+  - *Trigger*: a page or a device that shows it for a family ends the interim for that family.
+- **P12, `AaaServerConfig`.** The record states the last row of the error table: a held default port no document prints makes
+  the read raise.
+
 Answered while the reference drivers were built (2026-12-27); no docstring changes:
 
 - **P1, the evidence table.** Juniper Junos (EX): `mac-radius` under the authenticator interface is documented, beside 802.1X and
-  alone (`restrict`).
-- **P6, the number of gateways.** The table gives OpenWrt, prplOS and RouterOS one. The pages of each show a list, so the
+  alone (`restrict`). Neither it nor TP-Link Omada raises for both methods: the pages of each show 802.1X first and the MAC
+  address after it. One device check stays open, on Omada. Arista EOS: no page found shows a port that admits nobody, so the
+  driver refuses `BLOCKED`.
+- **P2, the evidence table.** Cisco Catalyst (IOS XE): the command reference documents `switchport trunk allowed vlan none`, "none
+  specifies an empty list".
+- **P6, the number of gateways.** The table gives OneOS6, OpenWrt, prplOS and RouterOS one. The pages of each show a list, so the
   drivers read and write several, in order.
+- **P7, RDK-B.** The data model lists a writable `Enable` for an option as for a reservation, so it no longer rests on the
+  driver's reading.
+- **P10, Nokia SR OS.** The guide lists the login among the accounted events, and says that start and stop messages are sent for
+  commands only. Both members refuse `SESSIONS` there, so 6 of 8 families account both scopes, not 7.
 - **P7, RouterOS.** The option menu lists every argument and flag, and `disabled` is not among them: the reference drivers
   refuse a DHCP option with `enabled=False` there.
 - **P12, the evidence table.** The Dashboard API of Cisco Meraki MS takes a `secret` in every accounting entry, so it is a family with
