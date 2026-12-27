@@ -145,6 +145,8 @@ then reads ``"0"``, and is written so."
   whole seconds; no stated interval; several targets in one probe (one family); a timeout not below the interval (one
   family); a continuous probe with several echoes, on the family that states the time between echoes and not between
   runs. None of these hides a probe from the list.
+- **The driver's own tests.** `NetworkProbe.tcp_can_connect` and `udp_can_reach` create a device probe on several
+  families and remove it in the same call. All are TCP or UDP tests, so an ICMP-echo list never holds them.
 - **The other form**: a list of full records. It raises over one probe that cannot be stated, and P1 brings in just
   the probes that nobody shaped for this record. `Bgp.list_bgp_processes` lists keys for the same reason.
 - **Mechanism**: `extend`
@@ -488,3 +490,156 @@ are added now, as parts of the key, because a later addition would change the ke
 | C7 (all) | Bound to the `feat:` PR | Verification |
 
 Notes: N1 and N2 are in the Mechanism lines of P1 and P3, N3 in P5 with the key, N4 in `ProbeConfig`, N5 in P4.
+
+## Review response (testprotocols review team, 2026-12-27)
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | the design is sound and closes the probe half of the 2026-12-26 GAPS entry. Open: `echo_count` `None` has two meanings (C2), a probe's number can change under a route that names it (C3), and the reference drivers must implement it (C7) |
+| P2 | accept with conditions | yes | the key the route uses to name its probe is complete. The tracking object the driver creates conflicts with "No side effects" (4) and needs a stated exception (C4). A tracking object that uses another criterion is left to the driver (C5). Also C3 and C7 |
+| P3 | accept with conditions | yes | driver-only, ending an interim the record announced. But the meaning of `vrf` rests on a proposal that is not merged, and it conflicts with the released "instance 0 as `None`" sentence (C1). Also C7 |
+| P4 | accept with conditions | yes | a key part, evidenced on 6 families. FortiOS's form also covers a gateway learned over PPP, so the field has two meanings there (C6). Also C7 |
+| P5 | accept with conditions | yes | a key part, evidenced on 6 families, following the plain-`Enum` precedent. It shares the `vrf` dependency and the instance-0 conflict of P3 (C1). Also C7 |
+
+### 0. Neutrality
+
+Met. Every vendor, product and tool name appears inside a Neutrality evidence block (P1 table and bullets, P2, P3, P4 table and bullets, P5 table and bullets). The probe names `noc` / `wan-check` in the Need are generic examples. `address@table` is syntax, not an address. The document holds no organisation, site, host, address, person or ticket identifier. The use-case id is a traceability key. The diff adds one file under `docs/proposals/`, as `KIND=proposal` expects.
+
+### 1. Recorded decisions
+
+- **P1**: consistent with the 2026-12-26 GAPS entry ("objects that a read leaves out on some families"). The entry says reporting these probes "changes a record or its key", which needs a proposal. This is that proposal. The new listing of keys follows `Bgp.list_bgp_processes`, whose docstring has the same "does not raise because … cannot state" sentence. Refusing a label two probes hold follows "Nothing picked". The cut-off-write recovery the two drivers drop is optional under "Matched by key", so dropping it reopens nothing.
+- **P2**: the module docstring of `reachability_probe` puts "the general track object" out of scope. Under P2 the driver creates such an object as part of a route write, and it outlives the route. That runs against "No side effects" (4: "creates nothing its write refers to") and "Undo". The maintainer's decision is recorded in the document, so this is not a silent reopening. But neither rule text nor the module docstring is amended (C4).
+- **P3**: "Read and write reach" keeps the interim for the objects the 2026-12-26 entry names "until a proposal decides". This proposal decides. P3 and P5 take the meaning of `vrf` from `docs/proposals/2026-12-27-every-rule-shown.md`, P1, which is not on `main` and is not part of this PR. The released `StaticRoute.vrf` text says "A family that numbers its instances reports instance 0 as `None`". On the family with numbered VPNs, P3 makes a service VPN `None` through an inventory entry, and P5 writes the transport VPN as `"0"`. Both contradict that sentence, and nothing on `main` replaces it (C1).
+- **P4, P5**: they lift two of the cases `list_static_routes` names as still raising ("a next hop learned from DHCP, a next hop in another routing instance"), and the 2026-12-09 / 2026-12-13 GAPS entries. They extend the released key `(vrf, destination_cidr, gateway, interface)`. Every entry that reads today has `gateway_from_dhcp=False` and `gateway_vrf=SAME_AS_ROUTE`, so its key maps one to one. No recorded decision is reopened.
+
+### 2. Vendor and tool neutrality
+
+- **P1, P2**: the eight router families of the managed-router design record. Each P1 row cites a section-level source. P2 names the form, or the refusal, for all eight.
+- **P3**: the five appliance families of `static-routes-protocol-design.md` ("5/5"). Routers and switches are covered by the statement that they already report every instance.
+- **P4, P5**: the twenty families of the capability across the three archetypes that compose it. Six document each form, and the other fourteen are said to hold none. The 2+ families the evidence bar needs for a new field are met many times over. The open questions are marked as device checks.
+- **Crux checked**:
+  - FortiOS CLI Reference, `config router static`: `dynamic-gateway` reads "Enable use of dynamic gateway retrieved from a DHCP or PPP server". This confirms the P4 aside and decides C6.
+  - Junos CLI Reference, `probe-count`: "1 through 15 for RPM", with no default stated. This confirms the P1 row and decides C2.
+
+### 3. Placement ladder walked
+
+- **P1**: `extend` is acceptable. A field (rung 3) cannot reach the three members that select by name, as the item says. `ReachabilityProbe` and `ProbeConfig` are in `[Unreleased]` only (not in 0.13.0), so retyping `list_probes` and `get_probe` needs no period. The Mechanism line should say that (N1).
+- **P2**: `defaulted field`, the cheapest rung that fits. `StaticRoute.probe` is unreleased too.
+- **P3**: `driver-only`. The docstring change ends an interim the contract announced. It makes a released read newly raise on two families, which counts as change at once. The consumer check is stated (no `testoperations` caller). The ground should be named (N2).
+- **P4, P5**: a defaulted field reaches the record but not `remove_static_route`, which takes the key. Adding a defaulted keyword parameter to a released protocol method breaks the structural match of existing implementers and no caller, which is the cost of `extend`. No cheaper rung fits.
+
+### 4. Correct home
+
+All five are contract changes in `testprotocols`: records, signatures and docstrings, with no logic of their own. No `testoperations` function builds a `StaticRoute` or uses a probe.
+
+### 5. Overlap with capability protocols
+
+- No other protocol carries the probe key. `RoutingRead` shows installed routes and the address in use, not the configuration. `NetworkProbe` holds no probe. The item checks all three, correctly.
+- `ProbeKey` repeats three fields of `ProbeConfig` on purpose, as the key-only listing of `Bgp.list_bgp_processes` does.
+- No finding.
+
+### 6. Overlap with operations
+
+None. No operation in the index reads `list_probes` or `list_static_routes`, or rebuilds a `StaticRoute`.
+
+### 7. One consumer, and why now
+
+- **Substitute accepted**: neutrality evidence across the reviewed-family list, for changes to existing capabilities. Each new field meets the "two reviewed families" bar:
+  - `owner`: 4 families
+  - `probe_id`: 3
+  - `source_interface`: 3
+  - `echo_count`: 4 with a setting
+  - `probe_owner`: 3
+  - `StaticRoute.probe_id`: 2
+  - `gateway_from_dhcp`: 6
+  - `gateway_vrf`: 6
+- **Why now**: P4 and P5 change the key, and the case for adding them before 0.14.0 is argued.
+- **Corpus impact** (reference corpus, commit 541d692):
+  - `ReachabilityProbe`: every member is implemented by 8 of the 8 reference families of the managed-router archetype.
+  - `StaticRoutes`: implemented by 8 of 8 managed-router families, 6 of 7 in one switch tier, 5 of 5 in the routed switch tier, and 5 of 5 SD-WAN appliance families.
+  - Every item changes members at or above the core threshold, so C7 applies.
+
+### 8. Every write verifiable
+
+- **`set_probe`**: `get_probe` and `list_probes` show `owner`, `probe_id`, `source_interface` and `echo_count`. Met.
+- **`remove_probe`**: `list_probes`, and `get_probe` raising `KeyError`. Met.
+- **`add_static_route`** (P2, P4, P5 fields): `list_static_routes` reports `probe_owner`, `probe_id`, `gateway_from_dhcp` and `gateway_vrf`. Met for the route.
+- **The tracking object P2 creates**: no read reports it. It survives `remove_static_route`, and only `remove_probe` takes it away. By the item's own words ("something else may have come to use it"), other things can depend on it. Under the one test of "No side effects", that makes it a thing of its own, not a piece of the route. Creating it is preparing the ground (rule 4) unless an exception is stated (C4).
+- **`remove_static_route`** (new key parts): `list_static_routes`. Met.
+- **Failure outcomes**: the multi-step cases (two entries one device replaces, removals the device cannot tell apart) are refused per value with the held entry named, which is correct under "Shared-object scope".
+- **Promises**: no member text promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+
+- **Added or changed fields**:
+  - `owner`, `probe_id`, `source_interface`: `str | None`. Open values; `probe_id` is a number on two families and a string identifier on one.
+  - `echo_count`: `int | None`.
+  - `ProbeKey`: a frozen keyword-only dataclass.
+  - `probe_owner`, `probe_id` (route): `str | None`.
+  - `gateway_from_dhcp`: `bool`.
+  - `gateway_vrf`: `str | GatewayVrf | None`.
+- **Assessment**: no `Any` or `object`, and no closed set held as `str`. Each `None` is stated (but see C2). No finding.
+
+### 10. Proportionality
+
+- **Typing changes**: `ProbeKey` is a plain frozen dataclass with no `__post_init__` (C5). `GatewayVrf` is a one-member plain `Enum` used as a sentinel beside an open name. It follows the recorded precedent of `LocalAccounts` and `ExclusionExit`, whose docstrings give the same reason. It is not an `OTHER` and enumerates no vendor vocabulary (C4 does not apply: the name stays `str`).
+- **No runtime code**: the caller errors are raised by drivers before any request, as the released records do. Nothing runs in `testprotocols` (C1).
+- **What a type checker gains**:
+  - a driver whose `list_probes` returns configurations instead of keys is caught;
+  - a removal missing the new keyword is caught on the implementer side;
+  - a `GatewayVrf` passed where an instance name is meant is caught.
+- **Cost**: one model, one enum member and three parameters.
+- All five proportionate: `yes`.
+
+### 11. Method grain
+
+- **P1 `set_probe`, `remove_probe`**:
+  - Orthogonal: no other member writes a probe.
+  - Atomic: the released replace-window `lossy:` line still applies.
+  - No finding beyond C3, the number that changes on a replace (an Identity matter, below).
+- **P2 `add_static_route` with a probe**:
+  - Orthogonal: the tracking object is written by no member of any composing archetype. It is therefore not an overlap, but a side effect (C4).
+  - Atomic: the object is created before the route that names it, so no window.
+  - The family that would have to change the probe itself refuses per value, as it should.
+- **P5 two entries one device replaces** (2 families) and **P4/P5 removals the device cannot tell apart** (2 families): refused, naming the held entry. Correct under "The only exceptions, which stay refused". No finding.
+- **P3**: no new member. No finding.
+- No combined outcome or call order is asked for.
+
+### 12. Unambiguous members
+
+- **P1 `ProbeConfig.owner`**: `None` has one stated meaning: no owner part other than the driver's. The driver's own owner name is refused per value, so every probe has one spelling of its key. No finding.
+- **P1 `ProbeKey`, selectors**:
+  - The key is per family: `(owner, name)` where the family names its probes, `probe_id` where it numbers them. Selection by a label is allowed only while exactly one probe holds it, and is refused, naming the probes, otherwise. No finding.
+  - But `set_probe` allows "a family that can only replace a probe may give it another number". On the two families whose routes name the probe by number (`StaticRoute.probe_id` through a tracking object), the driver's own write would then leave a route naming a number with no probe behind it. That destroys a binding the caller did not name (C3).
+- **P1 `echo_count`**:
+  - On a read, `None` comes from two situations: the family has no such setting (the three families with no setting, and MikroTik's `simple` type), or the family has the setting but holds no value and documents no default (Junos, confirmed above). That is two meanings behind one value (C2).
+  - On a write, `None` "makes no statement". That is a different direction and is fine.
+- **P1 `source_interface`**: one meaning, and the other form (`source`) has its own field. The wording of the "holds only one of" sentence is unclear (N4).
+- **P2 `probe` / `probe_id` on a route**: `probe=None` with `probe_id` set covers both "a probe without a label" and "a probe deleted, its number still held". `get_probe(probe_id=…)` tells the two apart, and the field states one thing (the route holds no name). No finding.
+- **P2, tracking criterion**: the text says what a combined or inverted object reads. IOS XE has a second form, `state`, which follows the probe by its return code rather than its reachability. The item says only that "the driver reads the first only". If such a route were reported with `probe` filled, it would mean "withdrawn while unreachable", which is false for that object. The contract text must say what such a route reads (C5).
+- **P4 `gateway_from_dhcp`**:
+  - On FortiOS the form covers "a DHCP or PPP server" (verified). On an interface whose address comes over PPP, `True` would mean something the docstring does not say, and the driver would have to decide whether to report it (C6).
+  - On the other five families the form is DHCP only. No finding there.
+- **P4 discard key**: the restated discard-route sentence keeps one key per discard route. No finding.
+- **P5 `gateway_vrf`**:
+  - The value equal to `vrf` is malformed, so one route has one key. `SAME_AS_ROUTE` is a request-and-result value with one meaning. "Alone" (destination looked up) and "with a next hop" (next hop looked up) are told apart by `gateway` / `interface`, not left to the driver. No finding.
+  - The meaning of `None` and of a name depends on C1.
+- **P3**: no new value. The newly raising cases name the entry. No finding beyond C1.
+
+### Conditions
+
+- C1 (P3, P5): the meaning of `vrf` that P3 and P5 use is not on `main`. Before merge, do one of two things. (a) Wait until `docs/proposals/2026-12-27-every-rule-shown.md` P1 is merged with the "One meaning of `vrf`" paragraph. (b) State in this document that P3 and P5 are accepted only together with that item, and that their `feat:` PR follows it. In either case, name the text that replaces the released `StaticRoute.vrf` sentence "A family that numbers its instances reports instance 0 as `None`". On the family with numbered VPNs, P3 makes a service VPN `None` and P5 writes the transport VPN as `"0"`, and both contradict that sentence as it stands.
+- C2 (P1): give `echo_count` `None` one meaning on a read. Today it stands both for "the family has no such setting" and for "the family has the setting, holds no value, and its reference states no default" (Junos: range 1 to 15, no default). One way: `None` means only "no such setting", and a family with the setting but no documented default raises over a probe that holds no value until the default is established, as `list_static_routes` does for an undocumented entry state. The other way: a tag for the second case.
+- C3 (P1, P2): in the `set_probe` text, limit "a family that can only replace a probe may give it another number". Where a route or a tracking object names the held probe by its number, the write keeps the number or is refused per value, naming what refers to the probe. The driver's own write must never leave a route bound to a number that no probe holds.
+- C4 (P2): record the creation of a tracking object as a stated exception to "No side effects" (4) in `docs/archetypes/README.md`, beside the `OperatorLogin` exception, with its argument: the maintainer's decision of 2026-12-27. Name the leftover in the `add_static_route` / `remove_static_route` texts: it outlives the route, and `remove_probe` takes it away. Amend the `reachability_probe` module docstring, which puts the general track object out of scope.
+- C5 (P2): in the `StaticRoute` text, say what a route reads when it follows a tracking object that follows the probe by another criterion than its reachability (the IOS XE `state` form). Such a route is one the read cannot state, so it raises, naming it, like a combined or inverted object. Its `probe` is never filled.
+- C6 (P4): resolve the PPP case on FortiOS, whose form takes the gateway "from a DHCP or PPP server". Either widen the field before release to a gateway the interface's address protocol gives, with a name to match, or keep it DHCP-only. If DHCP-only, the FortiOS driver reports such an entry only where the interface takes its address by DHCP, raises naming the entry otherwise, and refuses a write that would bind it to a PPP interface.
+- C7 (P1–P5): every reference driver of the archetypes that compose `ReachabilityProbe` and `StaticRoutes` implements the changed members before the `feat:` PR merges: 8 router families; 7 switch families, one of which refuses the capability whole today; 5 appliance families. Each implementation keeps the plugin driver shape and acknowledges every call: it checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write.
+
+### Notes
+
+- N1 (P1): the Mechanism line says `extend`, but P1 also retypes `list_probes` and `get_probe`. Say that this needs no period because the capability is unreleased.
+- N2 (P3): name the "Change at once" ground for the two families whose released read now raises where it returned routes: the old result left objects out. The consumer check is already stated.
+- N3 (P4, P5): the `remove_static_route` sentences "At removal the member is `remove_static_route(*, destination_cidr, gateway, interface, vrf)`" and "pass the key (…)", and the key named in `add_static_route`, should list `gateway_from_dhcp` and `gateway_vrf` too.
+- N4 (P1): "A family that holds only one of `source` and `source_interface` refuses both together" reads two ways (a family with one of the settings, or one that holds either but not both). Also say how `source_interface` relates to the egress interface the released `set_probe` text lets a family derive from its route.
+- N5 (P4): the field comment calls `interface` "the exit interface". Say in the DHCP paragraph that the interface whose lease gives the gateway is also the exit.
