@@ -708,7 +708,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   family that holds the rules of all interfaces in one table may let replies
   pass by a rule. The write that needs that rule first, of a zone pair
   (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it
-  where it is missing, and no read reports it. No member removes it (a stated
+  ahead of every rule that can block replies, where no held rule in such a
+  place lets them pass, and no read reports it. No member removes it (a stated
   departure from "Undo"): it lets through only the traffic of a connection that
   was let in already.
   An address or a prefix has one standard spelling, the one Python's
@@ -804,8 +805,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   placed. A rule with `SwitchAclRule.beyond_binding` stays where it is, and a
   request that holds these alone, as held, is always sent. The own rules and
   the closing element stand ahead of each rule between two interfaces that lets
-  the binding's traffic through, and of a zone's default. They stand behind the
-  rule that lets replies pass. The own allow rules stand behind each rule
+  the binding's traffic through, and of a zone's default. Those that can block
+  replies stand behind the rule that lets replies pass. The own allow rules stand behind each rule
   between two interfaces that blocks that traffic ("Matched by key"); a zone's
   default does not count as a rule that blocks. In a list that differs from the
   read every own rule, one already held included, is placed this way.

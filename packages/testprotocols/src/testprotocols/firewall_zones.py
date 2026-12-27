@@ -39,9 +39,10 @@ class FirewallZones(Protocol):
     """Abstract contract for zone-based firewall administration.
 
     A family that holds the rules of all interfaces in one table may need a rule that lets replies
-    pass. The rule belongs to this capability, stands ahead of the access-list rules, and is
-    reported by no read. The write that needs it first, of a zone pair or of an access list, writes
-    it where it is missing (a stated exception to "Reads back", ``docs/archetypes/README.md``).
+    pass. The rule belongs to this capability, stands ahead of every access-list rule that can
+    block replies, and is reported by no read. The write that needs it first, of a zone pair or of
+    an access list, writes it where no held rule in such a place lets replies pass (a stated
+    exception to "Reads back", ``docs/archetypes/README.md``).
     ``AccessLists`` never moves or removes it. The driver's docstring states the rule.
     """
 

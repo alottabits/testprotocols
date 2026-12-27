@@ -1260,8 +1260,8 @@ their tags and PR history.
   with `beyond_binding=True`, and refuses a write that leaves one out; the name mark plays no part
   there. A rule between two interfaces, a zone's default and the rule that lets replies pass belong
   to `FirewallZones` and stay as held; the list judges the opening of a connection, and replies pass
-  it, by a rule ahead of the access-list rules where the family needs one, written where it is
-  missing; an own rule behind an accepting pair or zone default that can decide its traffic first
+  it, by a rule ahead of every rule that can block them where the family needs one, written where no
+  held rule does it; an own rule behind an accepting pair or zone default that can decide its traffic first
   names it in `unreported_matches`, and a closing element there counts as an open end; a block of
   either list goes ahead of an allow of the other, and an order that cannot give this, or two
   bindings' lists the table cannot both apply, is refused per value. The closing element denies IPv6

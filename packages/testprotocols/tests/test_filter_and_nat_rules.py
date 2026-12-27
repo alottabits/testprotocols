@@ -104,7 +104,9 @@ def test_p1_the_list_judges_the_opening_of_a_connection() -> None:
         _member("access_lists:AccessLists:set_acl"),
         "On a family with one rule table the list judges the opening of a connection, and replies"
         " pass the list; the driver's docstring says how. Where that takes a rule, this member"
-        " writes the rule ahead of the access-list rules where it is missing, and never moves or"
+        " writes the"
+        " rule ahead of every access-list rule that can block replies, where no held rule in"
+        " such a place lets replies pass, and never moves or"
         ' removes a held one (a stated exception to "Reads back",'
         " ``docs/archetypes/README.md``).",
     )
@@ -124,8 +126,8 @@ def test_p1_the_place_among_the_rules_between_two_interfaces() -> None:
         " `SwitchAclRule.beyond_binding` stays where it is, and a request that holds these alone,"
         " as held, is always sent.",
         "The own rules and the closing element stand ahead of each rule between two interfaces"
-        " that lets the binding's traffic through, and of a zone's default. They stand behind the"
-        " rule that lets replies pass.",
+        " that lets the binding's traffic through, and of a zone's default. Those"
+        " that can block replies stand behind the rule that lets replies pass.",
         "The own allow rules stand behind each rule between two interfaces that blocks that"
         ' traffic ("Matched by key"); a zone\'s default does not count as a rule that blocks.',
         "In a list that differs from the read every own rule, one already held included, is"
@@ -231,9 +233,10 @@ def test_p1_the_rule_that_lets_replies_pass() -> None:
     _has(
         _doc(importlib.import_module("testprotocols.firewall_zones").FirewallZones),
         "A family that holds the rules of all interfaces in one table may need a rule that lets"
-        " replies pass. The rule belongs to this capability, stands ahead of the access-list"
-        " rules, and is reported by no read. The write that needs it first, of a zone pair or of"
-        ' an access list, writes it where it is missing (a stated exception to "Reads back",'
+        " replies pass. The rule belongs to this capability, stands ahead of every access-list"
+        " rule that can block replies, and is reported by no read. The write that needs it first,"
+        " of a zone pair or of an access list, writes it where no held rule in such a place lets"
+        ' replies pass (a stated exception to "Reads back",'
         " ``docs/archetypes/README.md``). ``AccessLists`` never moves or removes it. The driver's"
         " docstring states the rule.",
     )
@@ -241,8 +244,9 @@ def test_p1_the_rule_that_lets_replies_pass() -> None:
     assert (
         "One exception is named: a family that holds the rules of all interfaces in one table may"
         " let replies pass by a rule. The write that needs that rule first, of a zone pair"
-        " (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it where it is"
-        " missing, and no read reports it. No member removes it (a stated departure from"
+        " (`FirewallZones`) or of an access list (`AccessLists.set_acl`), writes it ahead of"
+        " every rule that can block replies, where no held rule in such a place lets them pass,"
+        " and no read reports it. No member removes it (a stated departure from"
         ' "Undo"): it lets through only the traffic of a connection that was let in already.'
     ) in readme
     assert 'One exception, the rule that lets replies pass, is named under "Reads back".' in readme

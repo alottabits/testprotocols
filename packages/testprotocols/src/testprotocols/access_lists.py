@@ -114,9 +114,9 @@ class AccessLists(Protocol):
         ``default_output``), stay where they are held. The third is the rule by which some families
         let replies pass. On a family with one rule table the list judges the opening of a
         connection, and replies pass the list; the driver's docstring says how. Where that takes a
-        rule, this member writes the rule ahead of the access-list rules where it is missing, and
-        never moves or removes a held one (a stated exception to "Reads back",
-        ``docs/archetypes/README.md``).
+        rule, this member writes the rule ahead of every access-list rule that can block replies,
+        where no held rule in such a place lets replies pass, and never moves or removes a held one
+        (a stated exception to "Reads back", ``docs/archetypes/README.md``).
 
         A list equal to what ``get_acl`` gives sends nothing, and its rules keep their places. In
         any other list a rule that names a rule of ``FirewallZones`` in ``unreported_matches`` is
