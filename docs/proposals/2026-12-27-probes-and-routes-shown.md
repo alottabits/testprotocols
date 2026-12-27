@@ -13,7 +13,8 @@ Two list reads leave objects out today, and their docstrings say so "for now":
 
 - `ReachabilityProbe.list_probes` leaves out a probe that somebody else made, on seven router families. The record has
   one name; the device names a probe by two parts, by a number, or not at all.
-- `StaticRoutes.list_static_routes` leaves out a route of another service network, on two appliance families.
+- `StaticRoutes.list_static_routes` leaves out a route of another service network, on two appliance families. On a
+  third, one such route makes the whole list raise.
 
 | Item | Subject | In 0.13.0 | Mechanism |
 | --- | --- | --- | --- |
@@ -21,15 +22,16 @@ Two list reads leave objects out today, and their docstrings say so "for now":
 | P2 | `StaticRoute` gains `probe_owner` and `probe_id`; what a tracking object is to a route | the record, not its `probe` | defaulted field |
 | P3 | `list_static_routes` reports the routes of every service network | yes | driver-only, with a docstring change |
 
-P2 needs P1. P3 stands alone.
-
-The maintainer decided on 2026-12-27 that both needs are solved before 0.14.0; everything below is proposed and open.
+**What is decided.** The maintainer decided on 2026-12-27 that both needs are solved before 0.14.0. The maintainer
+also accepted on 2026-12-27 that `vrf` names the part of the device with its own routes, whatever the family calls it,
+a segment and a service VPN included. Everything else below is proposed and open. P2 needs P1; P3
+stands alone.
 
 **What it rests on.** `docs/proposals/2026-12-17-static-route-base-fields.md` (`StaticRoute.vrf`),
 `docs/proposals/2026-12-18-own-state-per-object.md` and `docs/proposals/2026-12-25-probe-schedule.md` (`enabled`,
-`schedule`). What `vrf` and its `None` mean on an appliance is proposed in
-`docs/proposals/2026-12-27-every-rule-shown.md`, "One meaning of `vrf`", which is not accepted yet. P3 uses that text
-and adds none of its own.
+`schedule`). The README paragraph "One meaning of `vrf`" of `docs/proposals/2026-12-27-every-rule-shown.md`, P1, holds
+the text on `vrf`, on `None`, and on an instance that is unknown, has no name or shares its name. P3 uses it and adds
+none of its own.
 
 ## Items
 
@@ -87,6 +89,11 @@ and adds none of its own.
   > *source_interface* that is empty, blank or contains a line break, an *owner* without a *name*, and an *echo_count*
   > below 1 are caller errors (``ValueError``).
 
+  *Docstring of `ProbeKey`*, **new**:
+
+  > The key of one probe, in the fields of ``ProbeConfig``. ``probe_id`` is ``None``, never a copy of the name, where
+  > the name is the key: select by ``probe_id`` where it is given, else by ``name`` and ``owner``.
+
   *Module docstring*, **added** in the place of "keyed by name":
 
   > *Which probe ``get_probe``, ``remove_probe`` and ``get_probe_state`` are about.* Exactly one of ``name`` and
@@ -115,10 +122,6 @@ and adds none of its own.
   > ``remove_probe`` takes it away. Writing back exactly what is held sends nothing, also where no tracking object
   > follows the probe.
 
-- **For a test author**: `list_probes()` answers "which probes run here?". The settings take one call per key:
-  `get_probe(probe_id=k.probe_id) if k.probe_id is not None else get_probe(k.name, owner=k.owner)`.
-  `set_probe(ProbeConfig("wan-check", "192.0.2.1", owner="noc"))` changes the operator's probe and makes no second
-  one.
 - **A write that was cut off.** Two drivers look for an operation without a label whose lines are the first of the
   ones they are about to write, and remove it or take it over. An operator's probe can look the same, so both stop.
   The rest stays and is listed: with `name=None` where the label was not written yet, else as a second probe of the
@@ -192,14 +195,13 @@ and adds none of its own.
   > itself for that refuses per value. No write moves a route to another object without the caller naming another
   > probe.
 
-  In the existing sentence on a binding whose name can no longer be read, "the name" becomes "neither the name nor the
-  identifier". A probe the device does not hold stays a `KeyError`, except in a record written back unchanged, which
-  sends nothing.
+  In the existing sentence on a binding whose name is lost, "the name" becomes "neither the name nor the identifier". A
+  probe the device does not hold stays a `KeyError`, except in a record written back unchanged, which sends nothing.
 - **Objects of another hand.** An object the driver finds is used and never changed. One it created stays when the
   route goes, since something else may have come to use it. `remove_probe` takes the objects of its probe along, but
   leaves one that a route or another line still names. A driver that removes it under a route today stops doing so,
-  since the route could then no longer be read. An object that combines several others, or inverts one, is no
-  probe: the read raises over a route that follows it, naming it.
+  since the route could then no longer be read. An object that combines several others, or inverts one, is no probe:
+  the read raises over a route that follows it, naming it.
 - **The other form**: one field of type `ProbeKey`. It would change the type of `probe`, which tests write as a name.
 - **Mechanism**: `defaulted field`.
 - **Placement**: contract, `packages/testprotocols`.
@@ -225,7 +227,8 @@ and adds none of its own.
 - **Need**: an appliance has a network for staff and one for guests, each with its own routes. A wrong route in the
   guest network sends its traffic to the staff gateway. A test lists the static routes, sees those of the staff
   network only, and passes. Checked, and why it fails: the record already has `vrf`, but two drivers report only the
-  network their inventory names, and the docstring allows it. `RoutingRead` shows routes in use, not those configured.
+  network their inventory names, as the docstring allows, and a third raises. `RoutingRead` shows routes in use, not
+  those configured.
 - **Proposed design**: no signature and no field changes.
 
   *Docstring of `list_static_routes`*, the paragraph that starts "On a family that ``GAPS.md`` (2026-12-26" is
@@ -236,9 +239,10 @@ and adds none of its own.
   > some families") counts for this member, a route of another logical device on the same router is left out, for now;
   > the driver's docstring says so.
 
-- **What a write and a removal do.** Both already take `vrf` as part of the key. The two drivers refuse every value
-  but `None` today; they now write into, and remove from, the part named. One the device does not hold is a
-  `KeyError`; the call never creates it. A route is never moved: the same destination in two parts is two routes.
+- **What a write and a removal do.** Both already take `vrf` as part of the key. The three drivers refuse every value
+  but `None` today; they now write into, and remove from, the part named. The call never creates one; for a part the
+  device does not hold, or that the driver cannot find, the README paragraph states the error. A route is never moved:
+  the same destination in two parts is two routes.
 - **One route that cannot be read.** Added to the docstring of `list_static_routes`:
 
   > A route the record cannot state, in any part, makes the whole list raise, naming it.
@@ -248,18 +252,18 @@ and adds none of its own.
   the manager holds for this device; the management interface has a read for it. What still raises there: a variable
   without a value, and a next hop that is no address. On the family with segments, a route in another segment that is
   bound to a health check, or marked as not preferred, now raises.
-- **The inventory entry.** One family gains an entry that names the service VPN. With one service VPN it can be left
-  out; with several and no entry the call raises, as today.
+- **The inventory entry** that names the service VPN of `None` on one family is the one of
+  `docs/proposals/2026-12-27-every-rule-shown.md`, P1. This proposal adds none.
 - **Mechanism**: `driver-only`, with the docstring change that ends the interim.
-- **Placement**: contract docstring; the work is in two reference drivers.
+- **Placement**: contract docstring; the work is in three reference drivers.
 - **Affected**: no signature. The managed router, the switch tier with routing, the SD-WAN appliance and the WAN edge
   compose the capability; no `testoperations` function calls the list. **Consumer action** for a 0.13.0 caller: on the
-  two families the list can be longer, and it can raise where it returned routes in 0.13.0 (the cases above). A test
-  that compares the whole list filters on `vrf is None`. A clean-up that removes every listed route now reaches the
-  other parts, so it should remove only the routes it added. The `GAPS.md` entry loses the appliance half of its route
-  bullet.
+  three families the list can be longer, and on the first two it can raise where it returned routes in 0.13.0 (the
+  cases above). A test that compares the whole list filters on `vrf is None`. A clean-up that removes every listed
+  route now reaches the other parts, so it should remove only the routes it added. `GAPS.md` loses the appliance half
+  of its route bullet; the raise of the third family stands in no entry.
 - **Neutrality evidence**: the five reviewed appliance families. Routers and switches report every routing instance
-  already, but for the logical device named above.
+  already, but for the logical device named above; so do Fortinet FortiGate and Palo Alto Networks Prisma SD-WAN.
   - Cisco Catalyst SD-WAN: service VPNs by number, the transport VPN 0 and the management VPN 512, each with IPv4 and
     IPv6 routes (*Configuration Groups Reference Guide*, "Service VPN"; Cisco's public Terraform provider, definitions
     "Service LAN VPN", "Transport WAN VPN" and "Transport Management VPN"). The last two hold a route in another form
@@ -271,10 +275,11 @@ and adds none of its own.
     variable as its next hop and read it. Until then such a route raises.
   - VeloCloud SD-WAN: segments by name, each with IPv4 and IPv6 routes (*SD-WAN Orchestrator Portal API Guide*,
     `device_settings_segment`). Today the driver reads the Global Segment's IPv4 routes only. `None` stays the Global
-    Segment. Unverified: whether two segments can carry one name (try to create the second); if so, the read raises,
-    naming both.
-  - Fortinet FortiGate (VRFs by number) and Palo Alto Networks Prisma SD-WAN (VRF contexts): every one is reported
-    already. Cisco Meraki MX has one route table and refuses another `vrf`. Unchanged.
+    Segment. Unverified: whether two segments can carry one name (try to create the second).
+  - Cisco Meraki MX: a route carries `vrf` with an id and a name (Dashboard API v1, "List the static routes for an MX
+    or teleworker network"); the writes take the id, `"0"` for the default VRF. Today the read raises over a route
+    outside the default VRF. It is reported with the VRF's name. No page lists the VRFs, so a write or a removal takes
+    a name whose id a held object prints, and refuses another one per value.
 
 ## Open choices for the maintainer
 
