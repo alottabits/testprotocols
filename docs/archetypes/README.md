@@ -834,9 +834,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   rule that allows and of every pair that accepts. A pair that accepts is
   written behind every access-list rule, the closing elements included, and
   behind every pair that blocks. Both stand ahead of the zones' defaults
-  ("Matched by key"). An order that cannot give this is refused per value,
-  naming the rules in the way; for a zone's default in the way, the way out is
-  `set_zone_defaults`.
+  ("Matched by key"). A rule that is off, or that cannot match the pair's
+  traffic, does not count in any of this. An order that cannot give this is
+  refused per value, naming the rules in the way; for a zone's default in the
+  way, the way out is `set_zone_defaults`.
 
   *A zone's default.* A zone's default is written behind every access-list
   rule, the closing elements included, and behind every zone pair, whatever its

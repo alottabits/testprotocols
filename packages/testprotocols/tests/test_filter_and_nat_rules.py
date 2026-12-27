@@ -259,6 +259,8 @@ def test_p1_the_place_of_a_zone_pair() -> None:
         " of every pair that accepts. A pair that accepts is written behind every access-list"
         " rule, the closing"
         " elements included, and behind every pair that blocks.",
+        'Both stand ahead of the zones\' defaults ("Matched by key"). A rule that is off, or that'
+        " cannot match the pair's traffic, does not count in any of this.",
         "the way out is `set_zone_defaults`.",
     )
     _has(

@@ -1547,7 +1547,8 @@ their tags and PR history.
   directions; on a family with one rule table `set_forwarding` writes a pair that blocks behind an
   access-list allow rule with `replies_only` and ahead of every other access-list rule that allows
   and every pair that accepts, and a pair that accepts behind every access-list rule and every pair
-  that blocks, and `add_zone` and `set_zone_defaults` write a zone's default behind all of these;
+  that blocks, where a rule that is off or that cannot match the pair's traffic does not count, and
+  `add_zone` and `set_zone_defaults` write a zone's default behind all of these;
   `delete_zone` takes the zone whole, settings no read reports included, and a pair that names the
   zone does not block it; `set_zone_defaults` writes *masquerade* also where `NatRules` reaches the
   same translation. Migration: as *Consumer action* states. Proposal
