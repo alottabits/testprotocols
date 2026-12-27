@@ -594,8 +594,8 @@ class ShapingRule:
     conditions that a match kind could each state has *match* ``None`` and names every one of them
     there: no driver picks one. On a read, *match* and the released pair are all ``None`` where the
     rule's only conditions are in ``unreported_matches``. In a write, a rule with no match and no
-    such word is a caller error (``ValueError``). A ``PortMatch`` that a family can only hold for IPv4
-    packets is accepted and read without a word, and the driver's docstring states that loss
+    such word is a caller error (``ValueError``). A ``PortMatch`` that a family can only hold for
+    IPv4 packets is accepted and read without a word, and the driver's docstring states that loss
     (``lossy:``; ``GAPS.md``, 2026-12-27).
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
