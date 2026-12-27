@@ -2144,3 +2144,16 @@ After an independent review of the implementation:
   `KeyError` for a name that is not registered holds where the order names servers. P12, `update_server`: a rewrite that cannot
   carry a separate *acct_secret* across is refused as for *secret*. P8, `StaticRoute`: one next hop, "or none, for a
   discard route".
+
+Answered while the reference drivers were built (2026-12-27); no docstring changes:
+
+- **P1, the evidence table.** Juniper Junos (EX): `mac-radius` under the authenticator interface is documented, beside 802.1X and
+  alone (`restrict`).
+- **P6, the number of gateways.** The table gives OpenWrt, prplOS and RouterOS one. The pages of each show a list, so the
+  drivers read and write several, in order.
+- **P7, RouterOS.** The option menu lists every argument and flag, and `disabled` is not among them: the reference drivers
+  refuse a DHCP option with `enabled=False` there.
+- **P12, the evidence table.** The Dashboard API of Cisco Meraki MS takes a `secret` in every accounting entry, so it is a family with
+  two. The driver writes *acct_secret* and reads it `UNREADABLE`.
+- **P13, Nokia SR OS.** The default sampling rate is documented as 1 in 1000. The device check is closed, and the driver reports
+  that rate where the interface names no profile.

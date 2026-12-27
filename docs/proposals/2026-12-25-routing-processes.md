@@ -1769,6 +1769,11 @@ lead to.
 - P2, P4, `Bgp.set_bgp_config`: on a family that can hold several shared processes, a configuration for an instance
   that none of two held processes has a section for raises the no-acknowledgement error naming both. The accepted
   text has no case for it.
+- P2, `Bgp.set_bgp_config`, a family with a process of its own for each instance: the accepted text removes each
+  alone. One family's documentation says that its command for removing the main table's process removes every BGP
+  configuration, and does not say whether the management interface the driver uses does the same. The removal of the
+  main table's process, and a new AS number that needs it, are refused there while another instance holds a process,
+  until a device check settles it.
 - P1, `list_ospf_processes`: an OSPFv3 process with no address family configured yet is listed with `UNSTATED`. The
   accepted text has no case for it; whether a device keeps such a process is a device check.
 - P2, `Bgp.get_configured_bgp_router_id`: that a section reads `None` where it inherits the process's ID stood in
