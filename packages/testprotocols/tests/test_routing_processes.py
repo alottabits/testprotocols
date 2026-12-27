@@ -217,8 +217,6 @@ def test_p1_listing_docstring() -> None:
         "One entry per ``(vrf, version, address_family)`` and process: two processes of one key"
         " are two entries. Where one device process serves several instances or address families,"
         " each is an entry, with the same ``device_id``.",
-        "An OSPFv3 entry whose ``address_family`` is not ``IPV6_UNICAST`` is held, and no other"
-        " member reaches it.",
         "The listing does not raise because a process holds something ``OspfConfig`` cannot"
         " state. An empty list means the device holds no OSPF process.",
     ):
@@ -287,6 +285,8 @@ def test_p1_write_docstring() -> None:
         " process answers to the key from then on.",
         "Where two could take it, the write raises the no-acknowledgement error, naming both, and"
         " nothing is sent.",
+        "``None`` then removes that process whole: the state it was found in, without an address"
+        " family, is not put back.",
         "On a family whose form for IPv6 does not enter such a process, the write creates a process"
         " as usual, and the driver's docstring says so.",
         "a write for ``V3`` that changes it changes it for the others too, and the driver's"
@@ -518,13 +518,28 @@ def test_p4_a_process_per_instance_is_never_refused_for_the_others() -> None:
     assert paragraph
     # the one refusal left is of a number the device cannot hold, never of a removal's reach
     assert (
-        "A number that a device taking one AS number for all of them cannot hold beside theirs"
-        " would not read back, and is refused per value."
+        "Where the device holds one AS number for all its processes, a number"
+        " other than theirs would not read back and is refused per value, naming the instance"
+        " that holds theirs and the way out: write their"
+        " number, or remove the processes of the other instances first"
+        " (``set_bgp_config(None, vrf=...)``)."
     ) in paragraph
     assert paragraph.count("refused") == 1
     for text in (doc, _flat("CHANGELOG.md").partition("## [0.13.0]")[0]):
         assert "pages do not establish that removing the main table's process" not in text
         assert "pages do not establish that the others stay" not in text
+
+
+def test_p4_the_records_name_the_one_as_number_of_a_device() -> None:
+    unreleased = _flat("CHANGELOG.md").partition("## [0.13.0]")[0]
+    assert (
+        "each is written and removed alone, the main table's too; where the device holds one AS"
+        " number for all of them, a number other than theirs is refused per value"
+    ) in unreleased
+    assert "where the device holds one AS number for all its processes, write theirs" in unreleased
+    design = _flat("docs/architecture/bgp-protocol-design.md")
+    assert "whatever the others hold" not in design
+    assert "One refusal remains: where the device holds one AS number for all" in design
 
 
 def test_p4_the_driver_rules_name_the_exceptions() -> None:
@@ -665,6 +680,7 @@ def test_the_listing_says_what_it_may_leave_out(member: object) -> None:
     assert "objects that a read leaves out on some families" in doc
     assert "a process of another virtual device or logical system, which no *vrf* names" in doc
     assert "is left out of this read, for now" in doc
+    assert "the driver is not bound to" not in doc  # GAPS.md counts no such family any more
     assert (
         "Where the list would be empty and the management interface shows a process left out, the"
         " read raises the no-acknowledgement error naming it; where the interface does not show"
@@ -758,6 +774,12 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
             Ospf.list_ospf_processes,
             "On a family whose OSPFv3 process holds a block for each address family, a process with"
             " no block is one entry, with ``NONE``.",
+        ),
+        (
+            Ospf.list_ospf_processes,
+            "An OSPFv3 entry whose ``address_family`` is neither ``IPV6_UNICAST`` nor ``NONE`` is"
+            " held, and no other member reaches it; one with ``NONE`` may be filled by a"
+            " configuration for ``V3``, and ``set_ospf_config`` says where.",
         ),
         # accepted text no test held
         (
