@@ -20,16 +20,11 @@ Six reads leave an object out, or give a value the device did not state: the rec
 | P5 | `SyslogRole`, `SyslogServer` | new role `NONE`; new `other_messages` | yes | defaulted field |
 | P6 | `BindingSource` | new member `UNKNOWN` | yes | extend |
 
-**Decided by the maintainer on 2026-12-27**, all else here is proposed:
+The maintainer decided five points on 2026-12-27 ("Decisions of the maintainer"). All else here is proposed.
 
-- These needs are solved before 0.14.0.
-- `vrf` names the part of the device with its own routes, whatever the family calls it, a segment and a service VPN
-  included. This replaces the condition accepted for syslog in `2026-12-25-syslog-transport.md`, P1.
-- On the family with service VPNs, `None` for syslog is the service VPN of the inventory, as for routes and BGP. The
-  transport VPN is `"0"`.
-
-The rules for `vrf`, an unknown instance and one without a name included, stand once: in the paragraph "One meaning of
-`vrf`" that `2026-12-27-every-rule-shown.md`, P1, adds to `docs/archetypes/README.md`. P1, P2 and P4 refer to it.
+The rules for `vrf` stand once, in the text "One meaning of `vrf`" that `2026-12-27-every-rule-shown.md`, P1, adds to
+`docs/archetypes/README.md`: what `None` is, an instance that is not held or not listed, one without a name, and two
+with one name. P1, P2 and P4 refer to it.
 
 ### P1 — capability protocol `AaaClient`: every server the device holds
 
@@ -303,7 +298,7 @@ The rules for `vrf`, an unknown instance and one without a name included, stand 
   the driver states it as a loss.
 
   *Catalyst SD-WAN* (*Systems and Interfaces Configuration Guide*, "Configure System Logging"). Syslog uses the one
-  inventory key that `2026-12-27-every-rule-shown.md`, P1, announces for the service VPN. With one service VPN the
+  inventory key that `2026-12-27-every-rule-shown.md`, P1, names for every capability. With one service VPN the
   key can be left out, and `None` is that VPN. With several and no key, `get_syslog_servers` raises the
   no-acknowledgement error, naming the key, and so does a write of a non-empty list. Today that read works.
 
@@ -395,9 +390,9 @@ The rules for `vrf`, an unknown instance and one without a name included, stand 
   *Migration.* A test that expects `DYNAMIC_SNOOPING` may read `UNKNOWN` on two families; the old value was a guess.
   *Consumer check*: no test at hand compares the source. *Other form.* `source: BindingSource | None`: a second way beside the cannot-tell member the contract uses.
 - **Mechanism**: `extend`
-  An enum member; the old result was silently wrong, so the read changes at once. It is **a dated departure from rule 2 of
-  "The cannot-tell member"** (`docs/architecture/precise-types-design.md`), which keeps such a member out of an enum a
-  caller passes, as `set_dai` does here. A second enum would change the released type of `FhsBinding.source`.
+  An enum member; the old result was silently wrong, so the read changes at once. **A departure, accepted on
+  2026-12-27, from rule 2 of "The cannot-tell member"** (`docs/architecture/precise-types-design.md`): that keeps it out
+  of an enum a caller passes, as in `set_dai`. A second enum would change the released type of `FhsBinding.source`.
 - **Placement**: promote — `testprotocols.models.switch`, `testprotocols.first_hop_security`.
 - **Affected**: every driver of `FirstHopSecurity`.
 - **Neutrality evidence**: the reviewed switch families.
@@ -421,10 +416,15 @@ The rules for `vrf`, an unknown instance and one without a name included, stand 
 
 Check for every item: the read written back sends nothing, and the empty list removes every object above.
 
-## Open choices for the maintainer
+## Decisions of the maintainer
 
-1. **How is a server without a name shown (P1)?** Recommended: `name=None` with `server_id`. The device's key in
-   `name` mixes names with addresses. One limit stays: `add_server` needs a name, so a test cannot put back a removed
-   server that had none, or one that was part of an entry. A later release can add that without a break.
-2. **One `BindingSource` for reads and requests (P6)?** Recommended: yes, as a recorded departure. A second enum for
-   one member costs every reader of `FhsBinding.source` a changed type.
+All of 2026-12-27:
+
+1. These needs are solved before 0.14.0.
+2. `vrf` names the part of the device with its own routes, whatever the family calls it, a segment and a service VPN
+   included. This replaces the condition accepted for syslog in `2026-12-25-syslog-transport.md`, P1.
+3. On the family with service VPNs, `None` for syslog is the service VPN of the inventory, as for routes and BGP. The
+   transport VPN is `"0"`.
+4. A server without a name reads `name=None` with its `server_id` (P1). One limit stays: `add_server` needs a name, so
+   a test cannot put back a removed server that had none, or one that was part of an entry.
+5. One `BindingSource` serves reads and requests, recorded as a departure (P6).
