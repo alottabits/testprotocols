@@ -51,16 +51,14 @@ class AaaClient(Protocol):
         number, so the device's own default never applies.
 
         *port* is the authentication port; ``None`` means *protocol*'s default
-        (``AaaProtocol.default_port``), and reads return the resolved port.
-        *acct_port* is the RADIUS accounting port, or None to disable
-        accounting on this server; for TACACS+ it is None (see
-        ``AaaServerConfig``). An *acct_port* given with
-        ``AaaProtocol.TACACS_PLUS`` raises ValueError before any I/O. A protocol the device
-        does not support raises
-        unsupported-capability. Raises ValueError if *name* is already
-        registered. Any other name is accepted (``operator_login.LocalAccounts``
-        never equals a server name); a device that reserves a name, such as
-        ``local``, refuses it as a value it cannot carry.
+        (``AaaProtocol.default_port``), and reads return the resolved port. *acct_port* is the
+        RADIUS accounting port, or None to write none; for TACACS+ it is None. On a family whose
+        entry always has an accounting port, a server added with None reads the device's default
+        port (see ``AaaServerConfig``). An *acct_port* given with ``AaaProtocol.TACACS_PLUS`` raises
+        ValueError before any I/O. A protocol the device does not support raises
+        unsupported-capability. Raises ValueError if *name* is already registered. Any other name is
+        accepted (``operator_login.LocalAccounts`` never equals a server name); a device that
+        reserves a name, such as ``local``, refuses it as a value it cannot carry.
 
         *address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads
         back"); malformed text is a ``ValueError``. A family whose device form takes only an
@@ -70,9 +68,9 @@ class AaaClient(Protocol):
         server off refuses it per value.
 
         On a family whose login accounting is one switch of the login service for every server, the
-        entry is sent whatever that switch's state, with or without an accounting port, and the
-        driver's docstring states the shared switch (``docs/archetypes/README.md``, "Shared-object
-        scope").
+        entry is sent whatever that switch's state, with or without an accounting port, and
+        ``acct_port`` reads the port the device holds, also while the switch is off. The switch
+        itself is ``OperatorLogin.set_accounting`` and ``get_accounting``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found registered servers where the family commits atomically, otherwise the
@@ -115,9 +113,9 @@ class AaaClient(Protocol):
         same holds for a separate *acct_secret*.
 
         On a family whose login accounting is one switch of the login service for every server, the
-        entry is sent whatever that switch's state, with or without an accounting port, and the
-        driver's docstring states the shared switch (``docs/archetypes/README.md``, "Shared-object
-        scope").
+        entry is sent whatever that switch's state, with or without an accounting port, and
+        ``acct_port`` reads the port the device holds, also while the switch is off. The switch
+        itself is ``OperatorLogin.set_accounting`` and ``get_accounting``.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server *name* where the family commits atomically, otherwise the steps

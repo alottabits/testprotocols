@@ -79,8 +79,7 @@ class NatRules(Protocol):
         that key first is the way out. What a cut-off write of the same function left, two entries
         of one key or one object the record cannot state, is completed instead
         (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
-        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
-        a caller error: a device can hold it.
+        is a caller error (``ValueError``), naming the key, and nothing is sent.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -136,8 +135,7 @@ class NatRules(Protocol):
         that key first is the way out. What a cut-off write of the same function left, two entries
         of one key or one object the record cannot state, is completed instead
         (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
-        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
-        a caller error: a device can hold it.
+        is a caller error (``ValueError``), naming the key, and nothing is sent.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -189,8 +187,7 @@ class NatRules(Protocol):
         that key first is the way out. What a cut-off write of the same function left, two entries
         of one key or one object the record cannot state, is completed instead
         (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
-        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
-        a caller error: a device can hold it.
+        is a caller error (``ValueError``), naming the key, and nothing is sent.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it. Which interfaces the device needs marked for a static translation is a
@@ -240,10 +237,6 @@ class NatRules(Protocol):
         A family refuses per value a non-empty ``source_cidrs`` it cannot narrow to, or a
         ``None`` ``translated_address`` where it cannot use the uplink's own address. A family with
         no source NAT on its plane refuses both members, this one and ``get_outbound_rules``.
-
-        Where ``FirewallZones.set_zone_defaults`` also reaches the device's outbound translation
-        (*masquerade*), both members are sent, both reads agree afterwards, and the driver's
-        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
 
         *rules* replaces the whole list. A held rule that *rules* leaves out is removed, also one
         made by hand. Reading the list back (``get_outbound_rules``) reports the rules in evaluation
@@ -374,10 +367,6 @@ class NatRules(Protocol):
         one and ``get_uplink_translation``, with ``NotSupportedError``, and carries
         ``set_outbound_rules`` / ``get_outbound_rules`` instead. A family with no source NAT on
         its plane refuses both members.
-
-        Where ``FirewallZones.set_zone_defaults`` also reaches the device's outbound translation
-        (*masquerade*), both members are sent, both reads agree afterwards, and the driver's
-        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
         """
         ...
 

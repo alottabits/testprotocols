@@ -899,7 +899,7 @@ def test_the_table_read_has_a_manifest_row() -> None:
     assert "documented per-method unsupported case (2 of 8 router families" in row
 
 
-def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
+def test_the_delta_records_the_decisions_of_pr_145() -> None:
     proposal = _flat("docs/proposals/2026-12-25-filter-and-nat-rules.md")
     delta = proposal[proposal.index("## Design delta (2026-12-27)") :]
     delta = delta[: delta.index("## Review response")]
@@ -918,4 +918,6 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "it is complete for the device's one rule table",
         "as a stated exception to accepted P8",
         "Several entries on one side are alternatives",
+        "beside it the interface list is the entry",
+        "is looked up among the interface lists too",
     )

@@ -1446,7 +1446,7 @@ def test_p13_sentences() -> None:
         " hold rules so refuses it per value (``NotSupportedError``), before any write." in rules
     )
     assert "is a ``ValueError``, and a port" not in rules
-    assert "``ValueError``" not in rules
+    assert rules.count("``ValueError``") == 1  # one key twice in the request
     ports = _doc(SwitchQos.get_rule_ports)
     assert "or ``[]``: the rules are bound to no port, whether or not rules are held." in ports
     assert "when no rules are held" not in ports

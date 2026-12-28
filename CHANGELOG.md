@@ -293,8 +293,9 @@ their tags and PR history.
   where the device does not publish it), set one uplink at a time, an uplink whose state is `OTHER`,
   `UNKNOWN` (a translation word the driver does not recognise) or `None` refused per value before
   any write. A device of the other kind refuses a pair whole with `NotSupportedError`. On a device
-  where `FirewallZones.set_zone_defaults` reaches the same translation, both members are sent, both
-  reads agree afterwards, and the driver states the shared place. `set_outbound_rules` never sets
+  where `FirewallZones.set_zone_defaults` also writes outbound translation, both members are sent,
+  each of the two its own setting (`get_zone_defaults` reports the zone's *masquerade*, and
+  `get_outbound_rules` leaves it out). `set_outbound_rules` never sets
   the NAT interface marks, and is not refused over them: a mark is a setting of its own
   (`set_nat_interface_marks`), and the device's reply decides. Migration: implement the pair that
   fits the device and the stub `raise NotSupportedError("outbound NAT rules")` in each member of the
@@ -700,8 +701,9 @@ their tags and PR history.
   overload with the same marker (a single legacy signature does not satisfy the protocol). Each
   exclusion states its exit: an uplink name, an `UplinkClass` or `ExclusionExit.DEVICE_CHOICE`; a
   family refuses per value each form it does not hold, and a request holding two entries of one key
-  (`(match, unreported_matches)`); a write that would replace an exclusion whose exit the record
-  does not state raises the no-acknowledgement error the read raises over it; a `FlowMatch` entry,
+  (`(match, unreported_matches)`) is a caller error (`ValueError`); a write that
+  would replace an exclusion whose exit the record does not state raises the no-acknowledgement
+  error the read raises over it; a `FlowMatch` entry,
   the exclusion with that match and no further condition, keeps that exclusion's exit where the
   device holds it, and one it does not hold is created with the device's own selection where the
   family can leave the exit to it, else refused per value. The current-form read raises on an exit
@@ -844,8 +846,8 @@ their tags and PR history.
   empty list included), and a write whose list keeps the key is refused per value
   (`NotSupportedError`, naming them), `set(get())` included, except what a cut-off write of the same
   function left (two entries of one key, or one object the record cannot state), which the next
-  write completes; a request holding two entries of one key is refused per value
-  (`NotSupportedError`, naming the key), before any write; where the family's device keys an entry
+  write completes; a request holding two entries of one key is a caller error
+  (`ValueError`, naming the key), and nothing is sent; where the family's device keys an entry
   by its name, a request holding two entries of one name is refused per value, nothing sent. The
   keys: a shaping rule's match, a steering rule's `(scope, match)`, a QoS rule's selection (with the
   `match` text where the classifier reads `None`), `(protocol, public ports, uplink)` for a port
@@ -1227,7 +1229,7 @@ their tags and PR history.
   byte; 0 is padding and 255 ends the options): another code is a caller error (`ValueError`
   before any device I/O), and a code in the range that the family's server sets itself or cannot
   serve is refused per value. An option is identified by *code* within its list: the same code
-  twice in one request is refused per value, naming the code, and nothing is sent. Where the
+  twice in one request is a caller error (`ValueError`), naming the code. Where the
   carrying record has the field, the subnet mask (1), the default gateway (3), the DNS servers
   (6) and the lease time (51) are written through it, and such a code in the list is a caller
   error (`ValueError` before any device I/O); a read reports what the device holds under such a
@@ -1357,11 +1359,11 @@ their tags and PR history.
 - **models** `testprotocols.models:NtpServer`, `SyslogServer` — each states its key ("Matched by
   key"): an NTP server is identified by *host*, and a syslog destination by *host*, *port*,
   *transport* and *vrf* together, the host an address compared by value or a name compared
-  without regard to case. One NTP host twice in a request is refused per value, whatever
+  without regard to case. One NTP host twice in a request is a caller error (`ValueError`), whatever
   *prefer* says, and another *prefer* on a
   held host edits that entry; one host on two ports, over two transports or in two routing
   instances is two syslog destinations, a family that identifies one by less refuses the second
-  per value, the same four twice in a request is refused per value whatever the other fields say,
+  per value, the same four twice in a request is a caller error whatever the other fields say,
   and another value of a field outside the key on a held destination edits that entry (released:
   no key stated). Migration: pair and refuse by that key. Design
   `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta), no proposal item id;
@@ -2186,6 +2188,29 @@ their tags and PR history.
   manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #151; *proposed as*
   the empty list sent on every family: one switch family, which has no form that clears its server,
   refuses it over a held one.
+- **behaviour** one key twice in a request — where the contract states the key of a list, a request
+  with two entries of one key is a caller error (`ValueError`) on every family, naming the key, and
+  nothing is sent. The lists: `testprotocols.models:NtpServer`, `SyslogServer`, `DhcpReservation`,
+  `DhcpOption`, `OneToOneNatRule`, `OneToManyNatRule` with its forwards, `PortForwardRule`,
+  `QosRule`, `ShapingRule`, `UplinkSelectionRule`, `VpnExclusion` and `UrlPattern`. The keys do not
+  change, and *prefer*, *roles* and an exclusion's exit take no part in them. Three refusals stay
+  per value (`NotSupportedError`): an entry twice in a list whose key the contract does not state,
+  two keys of the contract that the family's device can hold only as one entry, and a list that
+  keeps a key the device holds twice. Migration: check the request for a repeated key before every
+  other refusal and before any read, and raise `ValueError`; keep `value_not_supported` for the
+  three cases above. no proposal: the maintainer's decision of 2026-12-27
+  (`docs/proposals/2026-12-24-driver-rules.md`, Design delta of that date); PR #154.
+- **field** `testprotocols.models:AaaServerConfig.acct_port` — the RADIUS accounting port the device
+  holds for the server, its default included, also while login accounting is off or was never asked
+  for; `None` only where the device holds none. Whether operator sessions are accounted is read by
+  `testprotocols.operator_login:OperatorLogin.get_accounting`. Migration: report the held port and
+  do not derive `None` from the accounting switch. no proposal: the maintainer's decision of
+  2026-12-27 (`GAPS.md`, 2026-12-25); PR #154.
+- **field** `testprotocols.models:AccessPolicy.max_macs` — `None` means no limit: a write of `None`
+  removes a held limit, and is refused per value where no form to remove it is documented (released:
+  no meaning stated). Migration: send the family's documented form that removes the limit, or refuse
+  `None` over a held limit; never leave the limit in place without an error. no proposal: the
+  maintainer's decision of 2026-12-27; PR #154.
 
 #### Added
 
@@ -3830,10 +3855,10 @@ their tags and PR history.
   proposal item id; Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11;
   PRs #112, #122.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults` —
-  docstring only: on a device whose `NatRules` writes the same outbound translation, by
-  either pair (`set_outbound_rules` or `set_uplink_translation`), both members are
-  sent, both reads agree afterwards, and the driver states the shared place; no
-  signature change. Migration: none. Proposal
+  docstring only: on a device whose `NatRules` also writes outbound translation, by
+  either pair (`set_outbound_rules` or `set_uplink_translation`), *masquerade* is sent
+  like any other field and is the zone's own setting, which `get_outbound_rules` leaves out;
+  no signature change. Migration: none. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P1,
   `docs/proposals/2026-12-24-driver-rules.md` P5; PRs #115, #141.
 - **docstrings** `testprotocols.models.sdwan_appliance:UplinkSelectionSettings.default_uplink`,
@@ -3893,8 +3918,9 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P3; PR #122.
 - **member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_exclusions` — a `FlowMatch` entry
   the device does not hold is refused per value where the family cannot leave its exit to the
-  device, and a request holding two entries of one key is refused per value. Migration: pass
-  `VpnExclusion` entries. Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
+  device, and a request holding two entries of one key is a caller error (`ValueError`).
+  Migration: pass `VpnExclusion` entries. Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P4;
   PR #122.
 - **member** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on a family whose exclusions are rules of the steering list, a rule
@@ -3941,8 +3967,8 @@ their tags and PR history.
   `testprotocols.appliance_vlans:ApplianceVlans`, `testprotocols.interface_dhcp:InterfaceDhcp` —
   each list record's key is stated; where the device holds two entries of one key, a list that
   leaves the key out is sent and removes both and one that keeps it is refused per value, and a
-  request holding two entries of one key is refused per value, where some drivers merged them or
-  took one. Migration: a test names each entry by its key. Proposal
+  request holding two entries of one key is a caller error (`ValueError`), where some
+  drivers merged them or took one. Migration: a test names each entry by its key. Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P7,
   `docs/proposals/2026-12-24-driver-rules.md` P3; PRs #122, #141.
 - **field** `testprotocols.models.sdwan_appliance:ReservedRange.comment`,
@@ -4187,6 +4213,13 @@ their tags and PR history.
   device's message; do not map every failed probe to `False`; a family whose output does not show
   the difference refuses a host name per value. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P12; PR #145.
+- **docstrings** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults`,
+  `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation` — the sentence
+  that both reads agree after either write is removed, because it was not so: a zone's *masquerade*
+  is the zone's own setting, read by `get_zone_defaults` and left out by `get_outbound_rules`. The
+  other settings that two functions reach keep both functions, and `GAPS.md` (2026-12-25) states
+  the reason for each. Migration: none for a driver; a test reads the zone's *masquerade* from
+  `get_zone_defaults`. no proposal: the maintainer's decision of 2026-12-27; PR #154.
 
 #### Deprecated
 
@@ -4987,9 +5020,9 @@ their tags and PR history.
   `testprotocols.aaa_client:AaaClient.add_server`, `update_server` — a caller handles
   `ValueError` for a DHCP option code outside 1 to 254 or one a field of the record states, a
   static-route destination with host bits or a next hop of the other address family, a
-  passphrase outside the stated format, and malformed server address text; and
-  `NotSupportedError` for a DHCP option code twice, an NTP host twice, one syslog destination
-  twice (host, port, transport and VRF), a
+  passphrase outside the stated format, malformed server address text, a DHCP option code twice,
+  an NTP host twice, and one syslog destination twice (host, port, transport and VRF); and
+  `NotSupportedError` for a
   NAT rule with no forwards where it cannot read back, an access list a management binding also
   uses, a held external port under a new name, and a host name where the family takes only an IP
   address. `list_static_routes` raises where the device holds two entries of one key;
@@ -5234,6 +5267,29 @@ their tags and PR history.
   that switches syslog as a whole uses the pair, handles `NotSupportedError` on a family whose
   switch is not established, and reads the driver's docstring for the other logging the switch
   stops. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P3; PR #151.
+- **behaviour** one key twice in a request — a test that sends one key twice, and expects
+  `NotSupportedError` or skips on it, now gets `ValueError` on every family: change
+  `pytest.raises(NotSupportedError)` to `pytest.raises(ValueError)` for that case, and do not treat
+  it as a family that lacks the feature. The error is raised before any request, so the device is
+  as it was. Where the two entries were a mistake, send one. Keep `NotSupportedError` for two
+  entries that are two keys of the contract and that the device can hold only as one, such as one
+  syslog host on two ports on a family with one entry per host. The keyed lists are named under
+  *Breaking for driver authors*. no proposal: the maintainer's decision of 2026-12-27; PR #154.
+  ```python
+  # Before: a refusal per value
+  with pytest.raises(NotSupportedError):
+      device.ntp.set_ntp_servers([NtpServer("192.0.2.1"), NtpServer("192.0.2.1", prefer=True)])
+
+  # After (0.14.0): the caller's own error, on every family
+  with pytest.raises(ValueError):
+      device.ntp.set_ntp_servers([NtpServer("192.0.2.1"), NtpServer("192.0.2.1", prefer=True)])
+  ```
+- **field** `testprotocols.models:AaaServerConfig.acct_port` — a number no longer says that
+  accounting is on: ask `testprotocols.operator_login:OperatorLogin.get_accounting`. no proposal:
+  the maintainer's decision of 2026-12-27; PR #154.
+- **field** `testprotocols.models:AccessPolicy.max_macs` — a policy written with `max_macs=None`
+  over a port that holds a limit removes the limit, or raises `NotSupportedError`; to keep the
+  limit, state it. no proposal: the maintainer's decision of 2026-12-27; PR #154.
 
 ### testoperations
 
@@ -5557,8 +5613,8 @@ their tags and PR history.
 - **function** `testoperations.segmentation:find_matching_deny` — a test that confirmed a block by
   a rule for some ports passed wrongly and now finds no match (`None`). A test that means one port
   passes `dst_port=`; a test that means all traffic of the protocol needs a rule that blocks every
-  port. A rule that names a source port is not found, with or without `dst_port`.
-  no proposal; PR #152.
+  port. A rule limited by its source port is not found, with or without `dst_port`.
+  no proposal; PR #152, PR #154.
 - **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
   caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
   with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the

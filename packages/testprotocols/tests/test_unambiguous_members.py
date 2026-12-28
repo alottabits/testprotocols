@@ -1666,8 +1666,8 @@ def test_addendum_p4_exclusion_pair_docstrings() -> None:
         "``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``",
         "A write whose list leaves that key out is sent and removes both",
         "a non-empty list raises the same no-acknowledgement error, naming it, and nothing is sent",
-        "A request holding two entries of one key is refused per value"
-        " (``NotSupportedError``, naming the match), whatever their exits",
+        "A request holding two entries of one key is a caller error (``ValueError``), naming the"
+        " match, whatever their exits, and nothing is sent",
         "an entry whose key the device already holds keeps that exclusion's exit, so"
         " ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family",
         "asking for a ``VpnExclusion``",
@@ -2157,8 +2157,8 @@ _P7_DUPLICATES = (
     " writing the list without that key first is the way out. What a cut-off write of the same"
     " function left, two entries of one key or one object the record cannot state, is"
     ' completed instead (``docs/archetypes/README.md``, "Matched by key"). A'
-    " request holding two entries of one key is refused per value (``NotSupportedError``,"
-    " naming the key), before any write."
+    " request holding two entries of one key is a caller error (``ValueError``), naming the key,"
+    " and nothing is sent."
 )
 _P7_SELECTION = (
     "two entries of one request that share a label are accepted where the family holds the"
@@ -2947,7 +2947,7 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "DhcpOption",
             None,
             "An option is identified by *code* within its list. The same code twice in one"
-            " request is refused per value, naming the code, and nothing is sent.",
+            " request is a caller error (``ValueError``), naming the code, and nothing is sent.",
         ),
         (
             "testprotocols.wifi_bss",
@@ -3037,8 +3037,8 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             None,
             "A server is identified by *host* (an address by value, a name without regard to case;"
             ' ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is'
-            " refused per value, whatever *prefer* says; another *prefer* on a held host edits"
-            " that entry.",
+            " a caller error (``ValueError``), naming the host, whatever *prefer* says; another"
+            " *prefer* on a held host edits that entry.",
         ),
         (
             "testprotocols.models",

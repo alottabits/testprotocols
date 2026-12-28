@@ -535,14 +535,6 @@ def test_p4_the_other_reads() -> None:
             "aaa_client:AaaClient:set_server_order",
             "the write is sent whatever login order is held",
         ),
-        ("aaa_client:AaaClient:add_server", "the entry is sent whatever that switch's state"),
-        ("aaa_client:AaaClient:update_server", "the entry is sent whatever that switch's state"),
-        (
-            "firewall_zones:FirewallZones:set_zone_defaults",
-            "*masquerade* is sent like any other field",
-        ),
-        ("nat_rules:NatRules:set_outbound_rules", "both members are sent"),
-        ("nat_rules:NatRules:set_uplink_translation", "both members are sent"),
     ],
 )
 def test_p5_a_shared_setting_is_sent_and_its_place_stated(path: str, sent: str) -> None:
@@ -551,6 +543,30 @@ def test_p5_a_shared_setting_is_sent_and_its_place_stated(path: str, sent: str) 
     assert '"Shared-object scope"' in doc
     assert "docstring states" in doc
     assert "keeps one writer" not in doc and "one writer per device" not in doc
+
+
+def test_two_functions_that_write_settings_of_their_own_say_so() -> None:
+    """The maintainer's decisions of 2026-12-27: the accounting port is the server's and the
+    switch the login's; a zone's masquerade is the zone's and an outbound rule the list's."""
+    port = _doc(importlib.import_module("testprotocols.models.radius").AaaServerConfig)
+    assert "the RADIUS accounting port the device holds for the server" in port
+    assert "which ``OperatorLogin.get_accounting`` reads" in port
+    for member in ("add_server", "update_server"):
+        doc = _doc(_member(f"aaa_client:AaaClient:{member}"))
+        assert "the entry is sent whatever that switch's state" in doc
+        assert "``acct_port`` reads the port the device holds, also while the switch is off" in doc
+    zone = _doc(_member("firewall_zones:FirewallZones:set_zone_defaults"))
+    assert "*masquerade* is sent like any other field. It is the zone's own setting" in zone
+    assert "``NatRules.get_outbound_rules`` leaves it out" in zone
+    for member in ("set_zone_defaults", "set_outbound_rules", "set_uplink_translation"):
+        owner = "firewall_zones:FirewallZones" if "zone" in member else "nat_rules:NatRules"
+        assert "both reads agree" not in _doc(_member(f"{owner}:{member}"))
+
+
+def test_no_mac_limit_is_none() -> None:
+    doc = _doc(importlib.import_module("testprotocols.models.switch").AccessPolicy)
+    assert "``None`` means no limit: a write of ``None`` removes a held one" in doc
+    assert "is refused per value where no form to remove it is documented" in doc
 
 
 @pytest.mark.parametrize("path", ["bgp:Bgp:set_bgp_config", "ospf:Ospf:set_ospf_config"])

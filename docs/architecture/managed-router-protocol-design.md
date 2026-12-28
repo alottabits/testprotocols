@@ -6812,6 +6812,26 @@ stay open, each with the behaviour it states until it is made.
   a device shows the default. P3: `set_syslog_enabled` is one step on each of
   the 3 families that hold the switch, and stops their other logging too, which
   their drivers state; on the other 5 both members raise.
+- **2026-12-27 — delta: one key twice in a request, and two functions for one
+  setting.** One key twice in a request is the caller's error on every family:
+  where the contract states the key of a list, a request with two entries of
+  one key raises `ValueError`, naming the key, before anything is sent (the
+  maintainer's decision of 2026-12-27). This replaces the per-value refusal
+  the deltas above state for a DHCP option code, an NTP host, a syslog
+  destination and the entries of the keyed rule lists. A list with no stated
+  key keeps the per-value refusal, and so do two entries of two keys that a
+  family's device can hold only as one. Two entries the device holds under one
+  key keep the rules of the 2026-12-25 delta. The review of the settings that
+  two functions reach, which that delta left to the contract review before
+  0.14.0, is closed with both functions kept (`GAPS.md`, 2026-12-25, update of
+  2026-12-27). Two of its rows were never one setting, and the 2026-12-25
+  delta is corrected there: a zone's *masquerade* is the zone's own setting,
+  read by `FirewallZones.get_zone_defaults` and left out by
+  `NatRules.get_outbound_rules`, on the 1 family of the eight that writes
+  both, so the two reads do not "agree afterwards"; and
+  `AaaServerConfig.acct_port` is the port the device holds for the server,
+  also while login accounting is off, where the switch is read by
+  `OperatorLogin.get_accounting` (1 of the 8 families read `None` then).
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
