@@ -246,7 +246,7 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
   - *Fortinet FortiOS and FortiGate.* CLI Reference 7.4.0, `config firewall shaper traffic-shaper`: its fields hold
     three bandwidths (`guaranteed-bandwidth`, `maximum-bandwidth`, `exceed-bandwidth`) and `overhead`, no burst.
     `exceed-bandwidth` is "used for DSCP/VLAN CoS multi-stage marking". The drivers refuse a burst and read `None`.
-    The page of the per-IP shaper, which holds a limit per client, is not saved: the same there is `unverified:`.
+    `config firewall shaper per-ip-shaper`, which holds a limit per client, lists none either.
   - *Cisco Meraki MX.* Dashboard API v1: a limit is `limitUp` and `limitDown`, no burst: as FortiOS. *Arista VeloCloud,
     Palo Alto Prisma SD-WAN.* The drivers refuse a limit in kbit/s per value already.
 
