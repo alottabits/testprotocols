@@ -557,7 +557,8 @@ _NO_NETWORK_WITHOUT_AN_ID = (
         (
             "models.switch_routing",
             "RedundancyKind",
-            "``SPARE`` in a request for an anycast group is a caller error (``ValueError``).",
+            "Another role in a request for an anycast group is a caller error (``ValueError``), and so"
+            " is ``ACTIVE_ACTIVE`` for a group of another kind.",
         ),
         (
             "models.router",

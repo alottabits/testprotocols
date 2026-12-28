@@ -697,6 +697,7 @@ item, the line is the later reading.
   priority" goes, from the rule and from the `ValueError`: on a family whose rules take their priority from another
   object than the shared limit, two rules of one group can hold different priorities, and the read had to raise. Where
   one object holds both, different priorities in one group are refused per value.
+  *Accepted by the maintainer on 2026-12-28.*
 - **P3, `SiteToSiteVpn.get_policy_routes`, who refuses it.** "Where it can hold no such entry" now ends with "beside
   those `get_vpn_exclusions` and `SdwanPolicyManager.get_uplink_selection` return". The 3 families that refuse it hold
   such entries, and each has a member of its own.

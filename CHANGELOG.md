@@ -2261,7 +2261,8 @@ their tags and PR history.
   `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #155.
 - **field** `testprotocols.models:RedundancyGroup.kind` — a required keyword-only `RedundancyKind`,
   part of the group's key; a construction without it raises `TypeError` (a further case of the
-  departure of 2026-12-11). Migration: fill the kind the device holds. Proposal
+  departure of 2026-12-11). Migration: fill the kind the device holds, and give an anycast gateway
+  the role `RedundancyRole.ACTIVE_ACTIVE` where the driver reported `PRIMARY`. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **protocol members** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group`,
   `get_group_status`, `remove_group` (`kind`, `family`) — the kind and the address family join the
@@ -3599,6 +3600,10 @@ their tags and PR history.
   the fields `RedundancyGroup.family`, `RedundancyGroup.glbp` — VRRP, HSRP, GLBP, a warm spare or an
   anycast gateway, and the settings only a GLBP group has. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
+- **enum member** `testprotocols.models:RedundancyRole.ACTIVE_ACTIVE` — the role of every member of
+  an anycast gateway, where all forward and none is elected; a caller error (`ValueError`) for a
+  group of another kind. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P1 and its
+  "Design delta (2026-12-27)"; PR #155.
 - **field** `testprotocols.models:OspfConfig.unplaced_interfaces` — `tuple[str, ...] | None = None`:
   the interfaces for which the configuration does not tell whether OSPF runs on them. A finding: a
   read always gives a tuple, `None` on a write makes no statement. Proposal
@@ -5571,7 +5576,9 @@ their tags and PR history.
   reports a `vrf` raises. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.
 - **field and protocol members** `testprotocols.models:RedundancyGroup.kind`,
   `testprotocols.gateway_redundancy:GatewayRedundancy.get_group`, `list_groups` — a hand-built group
-  needs `kind=`; pass *interface* and *kind* to `get_group`; `list_groups` may return more. Proposal
+  needs `kind=`; pass *interface* and *kind* to `get_group`; `list_groups` may return more. An
+  anycast gateway that read `RedundancyRole.PRIMARY` now reads `ACTIVE_ACTIVE`: a test that compares
+  its role, or writes such a group, uses that value. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **protocol member** `testprotocols.reachability_probe:ReachabilityProbe.list_probes` — returns
   keys: read the settings with `get_probe`, and remove only the names the test wrote, since the list

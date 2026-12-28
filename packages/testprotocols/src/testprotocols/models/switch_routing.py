@@ -102,11 +102,17 @@ class OspfProcess:
 
 
 class RedundancyRole(StrEnum):
-    """First-hop-redundancy role. ``ACTIVE_ACTIVE`` is a recorded candidate
-    (all-active gateways) — added on a driving test, not seeded."""
+    """The role of this member in a first-hop-redundancy group.
+
+    ``PRIMARY`` and ``SPARE`` are the two sides of an election: one member answers for the
+    address, the others take over. ``ACTIVE_ACTIVE`` is the role in a group without an election,
+    where every member forwards for the address: it is the one role of an
+    ``RedundancyKind.ANYCAST_GATEWAY`` group, and of no other kind.
+    """
 
     PRIMARY = "primary"
     SPARE = "spare"
+    ACTIVE_ACTIVE = "active_active"  # every member forwards; no election
 
 
 @dataclass
@@ -390,8 +396,9 @@ class RedundancyKind(StrEnum):
     *active_address* are about the active gateway too: ``STANDBY`` or ``INIT`` never says that this
     member forwards nothing.
 
-    ``ANYCAST_GATEWAY``: *role* is ``RedundancyRole.PRIMARY`` on every member, since each forwards
-    for the address. ``SPARE`` in a request for an anycast group is a caller error (``ValueError``).
+    ``ANYCAST_GATEWAY``: *role* is ``RedundancyRole.ACTIVE_ACTIVE`` on every member, since each
+    forwards for the address. Another role in a request for an anycast group is a caller error
+    (``ValueError``), and so is ``ACTIVE_ACTIVE`` for a group of another kind.
     """
 
     VRRP = "vrrp"

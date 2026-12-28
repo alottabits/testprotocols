@@ -52,6 +52,7 @@ def test_switch_routing_enums() -> None:
     assert_str_value(InterfaceMode.SVI, "svi")
     assert_str_value(OspfVersion.V2, "v2")
     assert_str_value(RedundancyRole.PRIMARY, "primary")
+    assert_str_value(RedundancyRole.ACTIVE_ACTIVE, "active_active")
     assert_str_value(RouteOrigin.BGP, "bgp")
 
 
