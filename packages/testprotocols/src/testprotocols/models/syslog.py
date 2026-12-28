@@ -72,7 +72,9 @@ class SyslogServer:
     transport that form cannot name is refused there per value, the message naming ``UNSTATED``,
     since it could not read back. Elsewhere a new destination with ``UNSTATED`` is refused per
     value. A held destination that reads ``UNSTATED`` and is asked for by the same key is kept, on
-    every family.
+    every family. Where the family's form has a field for the transport and lets it be left out, the
+    device may fill one in: the read then reports that transport, which is another key, and the
+    driver's docstring states what is known of its family.
 
     *vrf* is the routing instance the destination is reached in; ``None`` means the device's main
     table. The main table has no name in this contract: a driver refuses the family's own name for

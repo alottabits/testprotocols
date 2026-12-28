@@ -80,7 +80,10 @@ GAINED: list[tuple[str, str, str, str]] = [
         "document states one; a transport that form cannot name is refused there per value, the "
         "message naming ``UNSTATED``, since it could not read back. Elsewhere a new destination "
         "with ``UNSTATED`` is refused per value. A held destination that reads ``UNSTATED`` and is "
-        "asked for by the same key is kept, on every family.",
+        "asked for by the same key is kept, on every family. Where the family's form has a field "
+        "for the transport and lets it be left out, the device may fill one in: the read then "
+        "reports that transport, which is another key, and the driver's docstring states what is "
+        "known of its family.",
     ),
     (
         "P1",
@@ -422,7 +425,10 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
         ),
         (
             "docs/proposals/2026-12-25-syslog-transport.md",
-            ("**P1, a transport nobody states: `SyslogTransport.UNSTATED`, the maintainer's",),
+            (
+                "**P1, a transport nobody states: `SyslogTransport.UNSTATED`, the maintainer's",
+                "whether the device keeps a destination that is sent without its transport",
+            ),
         ),
         (
             "packages/testprotocols/GAPS.md",

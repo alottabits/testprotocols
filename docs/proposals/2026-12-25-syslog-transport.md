@@ -301,6 +301,76 @@ driver does. A driver is a claim, not evidence.
   prints no transport or no port, until the defaults are. Writing a *vrf* is possible by page on 6 of 8
   routers and 5 of 11 switches. Elsewhere it is a per-value refusal.
 
+  *Added 2026-12-27.* What the pages read for the `feat:` PR say; "Design delta (2026-12-27)" states
+  what follows from it, under the names "Device checks" gives the families.
+
+  *Added 2026-12-27, Arista 720D and 720XP* (the two switch families cited from the driver only). The
+  defaults: Arista EOS User Manual 4.37.1F, "Switch Administration Commands", `logging host`: the
+  form is `[add port_number protocol [tcp | tls | udp]]`, and "port_number - Specify a port number
+  from 1 to 65535 for the syslog server. By default, the syslog server uses port 514." The same
+  manual, "System Event Logging", configures `logging host <address>` with neither (address replaced
+  here), and `show logging` prints "Logging to '<address>' port 514 in VRF default via udp". The
+  driver cites release 4.33 of the manual.
+
+  *Added 2026-12-27, the same two families, the transports and the VRF.* TLS: `logging host
+  test.example.com 1234 protocol tls ssl-profile test-profile` (Arista EOS User Manual 4.37.1F,
+  "Control Plane Security", "Syslog with TLS Support"). The VRF command: `logging vrf vrf_name host
+  ip_address [add port_number protocol [tcp | tls | udp]]` with its `remove` counterpart ("Switch
+  Administration Commands", `logging vrf host`). `no logging host <host>` and `no logging vrf <vrf>`
+  name less than the key; the `remove <port> protocol <transport>` form names all of it.
+  `logging group server <name>` holds destinations of its own, with a VRF and a port, outside the
+  `logging host` list ("System Event Logging").
+
+  *Added 2026-12-27, Catalyst SD-WAN* (the appliance family whose documents print TLS on or off
+  only). "Configure System Logging", IOS XE Catalyst SD-WAN 17.x, pp. 12-13, prints the fields of the
+  edge's server: VPN, "TLS Enable" and the TLS profile, "for server or mutual authentication"; no
+  transport and no port. The Command Reference of the same product, `logging host`, pp. 289-290,
+  prints "TLS: 6514" where no port is given, and "SDWAN Cisco IOS XE TLS Syslog Configuration on
+  syslog-ng Server" (17.9.4), pp. 6-7, shows "tls port 6514" for a line with a profile and no port.
+  "Configure BGP" (Catalyst SD-WAN Routing Configuration Guide, Release 26.x and later) says that
+  "the system automatically maps the VPN configurations to VRF configurations". With TLS off, page 2
+  of the logging guide says only that devices send "using TCP and UDP". A device line without a
+  transport is UDP by the same operating system's reference (Embedded Syslog Manager Command
+  Reference, IOS XE 3SE, p. 11). Of a `logging host` line with neither transport nor port, the same
+  reference says "The default port number of 514 is used" (p. 15), and in the same sentence that this
+  is "the default UDP". The product's own Command Reference gives the port by transport, "TCP: 601"
+  and "UDP: 514" (`logging host`).
+
+  *Added 2026-12-27, Catalyst SD-WAN, the schema.* The vendor's Terraform provider
+  (`CiscoDevNet/terraform-provider-sdwan`, commit fb7034a24,
+  `gen/models/profile_parcels/system_logging.json`) carries the schema of the logging parcel. A
+  server has an address, a VPN (0 to 65530, default 0), a TLS switch (default off), a TLS profile
+  name, a priority and a source interface, and neither a transport nor a port. The guide's Table 5
+  names a host name too, and requires one source interface for all servers.
+
+  *Added 2026-12-27, RouterOS* (router and CPE gateway: the operating system the two share). RouterOS
+  Manual, CLI reference, `/system logging action`, documents `vrf`: "VRF the remote action connects
+  from. Default: main." `main` is the main table.
+
+  *Added 2026-12-27, Omada SG3452P* (the switch family with no transport setting). "How to Export
+  System Logs from Omada Devices" gives port 514 and UDP for standalone devices and "N/A" for a
+  controller-managed one, and the "Configuring System Logs" guide applies to other models than this
+  one (p. 2).
+
+  *Added 2026-12-27, CX 6300* (the switch family that prints neither port nor transport). AOS-CX
+  10.13 Diagnostics and Supportability Guide, 6300, 6400 Switch Series, `logging`, p. 98, prints a
+  default port per transport: `udp` 514, `tcp` 1470, `tls` 6514. P. 99 shows `logging` with an
+  address alone and names no default transport. The driver cites release 10.15. The REST page of the
+  POST does not require `transport`.
+
+  *Added 2026-12-27, Prisma SD-WAN and VeloCloud* (the appliance family whose server field lists no
+  words, and the one that holds its destinations per segment). Prisma SD-WAN's schema requires a
+  server's `name` alone, VeloCloud's marks no field of a collector as required, and neither prints a
+  default for `protocol`. Prisma SD-WAN's syslog profile holds a `protocol` of its own.
+
+  *Added 2026-12-27, Junos, EX2300 and EX4400* (the three families of one operating system that
+  document 514 without naming a transport). The `port (Syslog)` page prints "Default: 514" and names
+  no transport; no page prints a TLS default for `system syslog host`.
+
+  *Added 2026-12-27, Meraki MS225 and MS355* (the two switch families whose syslog setting other
+  products of the network share). "Syslog Server Overview and Configuration" says "MS Switches
+  currently support only Event Log messages."
+
 ### P2 — model `SyslogServer`: the name of the TLS object
 
 - **Item**: P2, model (`SyslogServer`).
@@ -382,6 +452,20 @@ driver does. A driver is a claim, not evidence.
   established, and Meraki MX once the meaning of the identifier is settled. Until then the read raises on
   all three Meraki families over an entry that holds an identifier, and on Prisma SD-WAN over one that
   holds a CA certificate. The others refuse a name per value.
+
+  *Added 2026-12-27, Arista 720D and 720XP.* The SSL profile the `logging host` line names
+  (`ssl-profile`). In the section "Syslog with TLS Support" (quoted under P1) the profile holds the
+  device's own certificate and key and, by `trust certificate serverCA`, the certificate authority
+  that verifies the server. The section says that remote logging over TLS "requires defining an SSL
+  profile", and the syntax of `logging host` does not show the parameter.
+
+  *Added 2026-12-27, Catalyst SD-WAN.* The TLS profile, "for server or mutual authentication"; the
+  pages are those under P1.
+
+  *Added 2026-12-27, Junos, EX2300 and EX4400.* The trusted CA group: `tlsdetails (System Syslog)`,
+  `trusted-ca-group trusted-ca-group-name`, "Use this option to specify trusted CA group for
+  authentication." An entry can name a `certificate-authority` instead. The same page and "Support
+  for syslog over TLS" (release notes 21.2R1) state no default port.
 
 ### P3 — capability protocol `SyslogConfig`: syslog's own switch
 
@@ -466,6 +550,14 @@ driver does. A driver is a claim, not evidence.
 
   *Corpus impact*: 3 of 8 routers, 2 of 11 switches, 1 of 5 appliances and 1 of 4 CPE gateways implement
   the pair.
+
+  *Added 2026-12-27, Arista 720D and 720XP.* Arista EOS User Manual 4.37.1F, "System Event Logging",
+  documents `logging on`: "Use the following command to enable system logging on the switch"; its no
+  or default form "disables system logging on the switch", and `show logging` prints "Syslog logging:
+  enabled".
+
+  *Added 2026-12-27, Catalyst SD-WAN.* The device command `logging on` is named on p. 290 of the
+  Command Reference; the guide of the plane the driver uses has no field for it.
 
 ## Out of scope
 
@@ -619,6 +711,7 @@ until then.
 | Before the merge: the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the certificate identifier of three families, and the CA certificate of one more, names what verifies the server | P2 | a name is refused per value; an entry that holds the identifier makes the read raise |
 | Syslog's own switch on the families where it is not established | P3 | both members raise `NotSupportedError` |
+| Added 2026-12-28: whether the device keeps a destination that is sent without its transport as it is, or fills a transport in, on the three families whose form lets the transport be left out: the switch family that prints neither port nor transport, the appliance family whose server field lists no words, and the appliance family that holds its destinations per segment | P1 | it is sent without the transport. The read reports what the device holds: `UNSTATED`, or the transport the device filled in (it raises where the driver does not recognise the word). That is then another key, and the next write of the same list replaces the destination |
 
 ## Round 2 — response to conditions
 
@@ -1185,14 +1278,15 @@ Checked on the new row (`:618`):
 What the vendor pages settle of the five checks marked "Before the merge" ("Release and migration", "Device
 checks"), what the implementation states beyond the accepted text, and one decision of the maintainer that changes
 the text of the contract, the first line below. Where this section and the text or a table above differ, this
-section is the later reading.
+section is the later reading. The pages, with their quotes, are in the Neutrality evidence of P1, P2 and P3, each
+marked "Added 2026-12-27"; this section names the families as "Device checks" does.
 
 - **P1, a transport nobody states: `SyslogTransport.UNSTATED`, the maintainer's decision of 2026-12-27.** It
   replaces P1, item 4, for a transport that neither the device nor its documents state, and with it the interim of
   the three checks "Before the merge" on a transport: the switch family with no transport setting, the switch
-  family that prints neither port nor transport (for the transport; its port is in its own line below), and the appliance
-  family with TLS off. The reason: a read hides nothing the device holds, a documented form is sent and the device
-  decides, and a refusal needs a documented reason.
+  family that prints neither port nor transport (for the transport; its port is in its own line below), and the
+  appliance family with TLS off. The reason: a read hides nothing the device holds, a documented form is sent and
+  the device decides, and a refusal needs a documented reason.
   - On a read, a held destination whose transport no output and no cited page states reads `UNSTATED`. The read no
     longer raises for it. A word the driver does not recognise still makes it raise, so the enum has no `UNKNOWN`.
   - On a write, `UNSTATED` asks for the destination without choosing a transport. It is taken, and sent, only where
@@ -1201,116 +1295,114 @@ section is the later reading.
     back. Elsewhere a new destination with it is refused per value, and a held one that reads so is kept.
   - Added after the review of the implementation (2026-12-27): a field that names the transport and that the
     documents let a destination leave out is such a form too. So the three families below that can hold a
-    destination without it (CX 6300, Prisma SD-WAN, VeloCloud) take a new one with `UNSTATED` and send it without
-    the field. Otherwise a held destination could be removed and not written back ("Undo").
+    destination without it (the switch family that prints neither port nor transport, the appliance family whose
+    server field lists no words, and the appliance family that holds its destinations per segment) take a new one
+    with `UNSTATED` and send it without the field. Otherwise a held destination could be removed and not written
+    back ("Undo").
+  - Added after the first review of the `feat:` PR (2026-12-28): on those three families the device may fill a
+    transport in. No page says whether it does. If it does, the read reports that transport, which is another key,
+    and the next write of the same list replaces the destination. The docstring of `SyslogServer` says so, each of
+    the three drivers states what is known of its family, and "Device checks" has a row for the three.
   - It is part of the key, as every transport is. A *tls_profile* with it is a caller error.
   - The port is as accepted: the printed port, or the default the documents give an entry that names no transport,
     and where there is neither the read raises.
   - It is an exception to rule 2 of "The cannot-tell member" (`docs/architecture/precise-types-design.md`), as
     `DiscardNotice` is.
   - The checks themselves stay listed: a page or a device that shows the transport ends `UNSTATED` on that family.
-- **P1, the default transport and port on Arista 720D and 720XP: settled for UDP and TCP.** Arista EOS User Manual
-  4.37.1F, "Switch Administration Commands", `logging host`: the form is `[add port_number protocol [tcp | tls |
-  udp]]`, and "port_number - Specify a port number from 1 to 65535 for the syslog server. By default, the syslog
-  server uses port 514." The same manual, "System Event Logging", configures `logging host <address>` with neither
-  (address replaced here), and `show logging` prints "Logging to '<address>' port 514 in VRF default via udp". So
-  an entry that prints no transport reads `UDP`, and one over UDP or TCP that prints no port reads 514. The page's
-  sentence on the port names no transport and no page shows a TLS line without a port, so a TLS entry that prints
-  none makes the read raise, as on Junos. The driver cites release 4.33 of the manual; the page is of another
-  release of the same operating system, so the device check stays listed.
-- **P1, the transports and the VRF form on the same two families.** They hold TLS too: `logging host
-  test.example.com 1234 protocol tls ssl-profile test-profile` (Arista EOS User Manual 4.37.1F, "Control Plane
-  Security", "Syslog with TLS Support"). The evidence row that reads "UDP, TCP" is UDP, TCP and TLS. The VRF
-  command is on a page as well, `logging vrf vrf_name host ip_address [add port_number protocol [tcp | tls | udp]]`
-  with its `remove` counterpart ("Switch Administration Commands", `logging vrf host`), so the per-value refusal of
-  a write with a *vrf* ends, as its row under "Device checks" provides. Writing a *vrf* is then possible by page on
-  7 of 11 switches. `no logging host <host>` and `no logging vrf <vrf>` name less than the key; the `remove <port>
-  protocol <transport>` form names all of it. `logging group server <name>` holds destinations of its own, with a
-  VRF and a port, outside the `logging host` list ("System Event Logging"). The driver reports these or raises
-  naming the group; it does not leave them out.
-- **P2, *tls_profile* on the same two families.** The TLS object is the SSL profile the line names. In the section
-  quoted above the profile holds the device's own certificate and key and, by `trust certificate serverCA`, the
-  certificate authority that verifies the server. The section says that remote logging over TLS "requires defining
-  an SSL profile", and the syntax of `logging host` does not show the parameter. The name is therefore required for
-  TLS: a write of `TLS` without one is refused per value. A held TLS line that names none reads `None`. 14 families
-  can write a name by page once Catalyst SD-WAN, below, is counted.
-- **P3, two more families hold the switch.** Arista EOS User Manual 4.37.1F, "System Event Logging", documents
-  `logging on`: "Use the following command to enable system logging on the switch"; its no or default form
-  "disables system logging on the switch", and `show logging` prints "Syslog logging: enabled". The driver takes
-  the state from `show logging`, not from a missing line. So 9 of 28 families implement the pair, 4 of 11 switches
-  among them. That is still below the core threshold on every archetype, so the placement stands: a documented
-  per-method unsupported case (`GAPS.md`, 2026-12-27).
-- **P1, P2, Catalyst SD-WAN: TLS on by inference, TLS off open.** "Configure System Logging", IOS XE Catalyst SD-WAN
-  17.x, pp. 12-13, prints the fields of the edge's server: VPN, "TLS Enable" and the TLS profile, "for server or
-  mutual authentication"; no transport and no port. The Command Reference of the same product, `logging host`, pp.
-  289-290, prints "TLS: 6514" where no port is given, and "SDWAN Cisco IOS XE TLS Syslog Configuration on syslog-ng
-  Server" (17.9.4), pp. 6-7, shows "tls port 6514" for a line with a profile and no port. An entry with TLS on
-  therefore reads `TLS`, port 6514, with the profile in *tls_profile*, and is written so; another port is refused
-  per value, since the family has no port field. That the product renders a TLS server without a port, so that the
-  default 6514 applies, is an inference: the guide has no port field, and no page shows the rendered line. The
-  driver marks it so, and the device check stays listed. The VPN is the *vrf*: "Configure BGP" (Catalyst SD-WAN
-  Routing Configuration Guide, Release 26.x and later) says that "the system automatically maps the VPN
-  configurations to VRF configurations". That VPN 0 is the main table, `None`, is an inference from the product's
-  transport VPN, which the driver has to mark as one. With TLS off, page 2 of the logging guide says only that
-  devices send "using TCP and UDP". A device line without a transport is UDP by the same operating system's
-  reference (Embedded Syslog Manager Command Reference, IOS XE 3SE, p. 11), but no page shows which line the product
-  renders. Such an entry reads `UNSTATED`, and is written so (the first line of this section). Its port is 514: of a
-  `logging host` line with neither transport nor port, the same reference says "The default port number of 514 is
-  used" (p. 15), and in the same sentence that this is "the default UDP". The product's own Command Reference gives
-  the port by transport, "TCP: 601" and "UDP: 514" (`logging host`), so 514 holds only if the messages go over UDP.
-  That the product renders a line with neither is an inference; the driver marks it, and the device check stays
-  listed. A port has no value for "not stated", so without this inference the read would raise. Another port
-  with TLS off is refused per value. The device command `logging on` is named on p. 290 of the Command Reference
-  too; the guide of the plane the driver uses has no field for it, so the family is not counted under P3 and both
-  members raise.
-- **P1, the VRF on RouterOS (router and CPE gateway): settled.** RouterOS Manual, CLI reference, `/system logging
-  action`, documents `vrf`: "VRF the remote action connects from. Default: main." The evidence cell "n.e." is
-  "page"; `main` is the main table, `None`. A *vrf* is then written by page on 7 of 8 routers and 1 of 4 CPE
-  gateways.
-- **P1, Omada SG3452P: the transport stays open, and reads `UNSTATED`.** Pages read again: "How to Export System
-  Logs from Omada Devices" gives port 514 and UDP for standalone devices and "N/A" for a controller-managed one, and
-  the "Configuring System Logs" guide applies to other models than this one (p. 2). Neither speaks of the
-  controller's own setting, which is what the driver writes. A held server is read with `UNSTATED` and the port the
-  setting prints, and one is written so; a held server that prints no port still makes the read raise. Every other
+- **P1, the default transport and port on the two switch families cited from the driver only: settled for UDP and
+  TCP.** The vendor's manual gives port 514 for a destination that states none, and shows a destination entered
+  with neither port nor transport that the device prints with port 514 over UDP. So an entry that prints no
+  transport reads `UDP`, and one over UDP or TCP that prints no port reads 514. The page's sentence on the port
+  names no transport and no page shows a TLS line without a port, so a TLS entry that prints none makes the read
+  raise, as on the three families of one operating system that document 514 without naming a transport. The driver
+  cites another release of the manual than the one read; the page is of the same operating system, so the device
+  check stays listed.
+- **P1, the transports and the VRF form on the same two families.** They hold TLS too, by a page of the same
+  manual. The evidence row that reads "UDP, TCP" is UDP, TCP and TLS. The VRF command is on a page as well, with
+  the counterpart that removes a destination, so the per-value refusal of a write with a *vrf* ends, as its row
+  under "Device checks" provides. Writing a *vrf* is then possible by page on 7 of 11 switches. The two negated
+  forms, with and without a VRF, name less than the key; the form that removes by port and transport names all of
+  it. A server group holds destinations of its own, with a VRF and a port, outside the ordinary list. The driver
+  reports these or raises naming the group; it does not leave them out.
+- **P2, *tls_profile* on the same two families.** The TLS object is the TLS profile the line names. By the manual
+  the profile holds the device's own certificate and key and the certificate authority that verifies the server.
+  The manual says that logging over TLS requires a profile, and the syntax of the command does not show the
+  parameter. The name is therefore required for TLS: a write of `TLS` without one is refused per value, for a new
+  destination and for one held with a name. A held TLS line that names none reads `None`, and such a destination is
+  kept: written back as it was read, nothing is sent for it, so `set(get())` holds ("Undo"). 14 families can write
+  a name by page once the appliance family whose documents print TLS on or off only, below, is counted.
+- **P3, two more families hold the switch.** The same manual documents it: a command that enables the system
+  logging, the negated form that disables it, and an output that prints the state. The driver takes the state from
+  that output, not from a missing line. So 9 of 28 families implement the pair, 4 of 11 switches among them. That
+  is still below the core threshold on every archetype, so the placement stands: a documented per-method
+  unsupported case (`GAPS.md`, 2026-12-27).
+- **P1, P2, the appliance family whose documents print TLS on or off only: TLS on by inference, TLS off open.** Its
+  guide prints the fields of the server: the VPN, the TLS switch and the TLS profile, which is for server or mutual
+  authentication; no transport and no port. The command reference of the same product gives 6514 for TLS where no
+  port is given, and another page of the vendor shows port 6514 for a line with a profile and no port. An entry
+  with TLS on therefore reads `TLS`, port 6514, with the profile in *tls_profile*, and is written so; another port
+  is refused per value, since the family has no port field. That the product renders a TLS server without a port,
+  so that the default 6514 applies, is an inference: the guide has no port field, and no page shows the rendered
+  line. The driver marks it so, and the device check stays listed. The VPN is the *vrf*: another guide of the
+  product says that the system maps its VPNs to VRFs. That VPN 0 is the main table, `None`, is an inference from
+  the product's transport VPN, which the driver has to mark as one. With TLS off, the logging guide says only that
+  devices send over TCP and UDP. A device line without a transport is UDP by the same operating system's reference,
+  but no page shows which line the product renders. Such an entry reads `UNSTATED`, and is written so (the first
+  line of this section). Its port is 514: of a line with neither transport nor port, the same reference says that
+  port 514 is used, and in the same sentence that this is the default of UDP. The product's own command reference
+  gives the port by transport, 601 over TCP and 514 over UDP, so 514 holds only if the messages go over UDP. That
+  the product renders a line with neither is an inference; the driver marks it, naming 601 as the port over TCP,
+  and the device check stays listed. A port has no value for "not stated", so without this inference the read would
+  raise. Another port with TLS off is refused per value. The device command of syslog's own switch is named in the
+  command reference too; the guide of the plane the driver uses has no field for it, so the family is not counted
+  under P3 and both members raise.
+- **P1, the VRF on the operating system that a router and a CPE gateway family share: settled.** Its manual
+  documents the field, with its default, which is the main table, `None`. The evidence cell "n.e." is "page". A
+  *vrf* is then written by page on 7 of 8 routers and 1 of 4 CPE gateways.
+- **P1, the switch family with no transport setting: the transport stays open, and reads `UNSTATED`.** Two pages
+  were read again. One gives port 514 and UDP for standalone devices, and says that a syslog server does not apply
+  to a controller-managed one; the other applies to other models than this one. Neither speaks of the controller's
+  own setting, which is what the driver writes. A held server is read with `UNSTATED` and the port the setting
+  prints, and one is written so; a held server that prints no port still makes the read raise. Every other
   transport is refused per value. Another server takes the held one's place, but no page shows a form that removes
-  the server: the empty list over a held one is refused per value, so a first server written cannot be removed again
-  through the contract. The driver states this deviation from "Undo" with its reason: the site's one server could
-  not be written otherwise, and `enabled=False` stops the log.
-- **P1, CX 6300: the default port settled by transport, the transport open.** AOS-CX 10.13 Diagnostics and
-  Supportability Guide, 6300, 6400 Switch Series, `logging`, p. 98, prints a default port per transport: `udp` 514,
-  `tcp` 1470, `tls` 6514. The driver cites release 10.15; the guide is of another release of the same operating
-  system, so the device check stays listed. An entry that prints a transport and no port reads that default. No page
-  states a default transport (p. 99 shows `logging` with an address alone and names none): an entry that prints a port
-  and no transport reads `UNSTATED`, and a new one is sent without the transport, which the REST page does not
-  require. One that prints neither makes the read raise.
-- **P1, Prisma SD-WAN and VeloCloud: `UNSTATED` read and written too.** Prisma SD-WAN's schema requires a server's `name`
-  alone, VeloCloud's marks no field of a collector as required, and neither prints a default for `protocol`. An
-  entry that prints a port and no `protocol` reads `UNSTATED`. On Prisma SD-WAN an entry that also names a syslog
-  profile makes the read raise, since the profile holds a `protocol` of its own. A new destination with `UNSTATED`
-  is sent without `protocol` on both; whether the product keeps it so is a device check.
-- **P1, Junos, EX2300 and EX4400, TLS without a port: open.** The `port (Syslog)` page prints "Default: 514" and
-  names no transport; no page prints a TLS default for `system syslog host`. The interim stands: a TLS entry that
-  prints no port makes the read raise.
-- **P1, P2, Catalyst SD-WAN: the fields, from the product's own schema.** The vendor's Terraform provider
-  (`CiscoDevNet/terraform-provider-sdwan`, commit fb7034a24, `gen/models/profile_parcels/system_logging.json`)
-  carries the schema of the logging parcel. A server has a VPN (0 to 65530, default 0), a TLS switch (default off),
-  a TLS profile name, a priority and a source interface, and neither a transport nor a port. So the transport with
-  TLS off stays open, and 6514 with TLS on stays an inference. The schema takes only an address for a new server,
-  where the guide's Table 5 names a host name too; the driver refuses a new host name per value, with a device
-  check. The guide requires one source interface for all servers, so a new server takes the one a kept server of its
-  VPN holds, and the driver's docstring says so.
-- **P2, *tls_profile* on Junos, EX2300 and EX4400.** The TLS object is the trusted CA group: `tlsdetails (System
-  Syslog)`, `trusted-ca-group trusted-ca-group-name`, "Use this option to specify trusted CA group for
-  authentication." An entry that names a `certificate-authority` instead makes the read raise, since the record
-  names one object. The same page and "Support for syslog over TLS" (release notes 21.2R1) state no default port.
-- **P1, Omada SG3452P: the empty list over a held server is refused.** The accepted interim says that it is sent.
-  No page shows a form that clears the server's host, and switching the setting off is no removal ("Removals"), so
-  the driver sends nothing and refuses. Where no server is held the empty list is accepted. Another server in the
-  list replaces the held one.
-- **P1, the roles on Meraki MS225 and MS355.** "Syslog Server Overview and Configuration" says "MS Switches
-  currently support only Event Log messages." The driver writes `EVENT_LOG` alone and refuses the other roles per
-  value, as `SyslogServer` provides for a role the family cannot map. A transport other than UDP on a
-  server that another product of the network uses is reported and kept.
+  the server: the empty list over a held one is refused per value, so a first server written cannot be removed
+  again through the contract. The driver states this deviation from "Undo" with its reason: the site's one server
+  could not be written otherwise, and `enabled=False` stops the log.
+- **P1, the switch family that prints neither port nor transport: the default port settled by transport, the
+  transport open.** The vendor's guide prints a default port per transport: 514 over UDP, 1470 over TCP, 6514 over
+  TLS. The driver cites another release than the guide's; the operating system is the same, so the device check
+  stays listed. An entry that prints a transport and no port reads that default. No page states a default transport
+  (the guide shows the command with an address alone and names none): an entry that prints a port and no transport
+  reads `UNSTATED`, and a new one is sent without the transport, which the page of the call that creates it does
+  not require. One that prints neither makes the read raise.
+- **P1, two more appliance families, the one whose server field lists no words and the one that holds its
+  destinations per segment: `UNSTATED` read and written too.** The first one's schema requires a server's name
+  alone, the second one's marks no field of a destination as required, and neither prints a default for the
+  transport. An entry that prints a port and no transport reads `UNSTATED`. On the first an entry that also names a
+  syslog profile makes the read raise, since the profile holds a transport of its own. A new destination with
+  `UNSTATED` is sent without the transport on both; whether the product keeps it so is a device check.
+- **P1, the three families of one operating system that document 514 without naming a transport, TLS without a
+  port: open.** The page of the port prints the default 514 and names no transport; no page prints a TLS default
+  for a system syslog destination. The interim stands: a TLS entry that prints no port makes the read raise.
+- **P1, P2, the appliance family whose documents print TLS on or off only: the fields, from the product's own
+  schema.** A client library that the vendor publishes carries the schema of the logging setting. A server has a
+  VPN (0 to 65530, default 0), a TLS switch (default off), a TLS profile name, a priority and a source interface,
+  and neither a transport nor a port. So the transport with TLS off stays open, and 6514 with TLS on stays an
+  inference. The schema takes only an address for a new server, where the guide names a host name too; the driver
+  refuses a new host name per value, with a device check. The guide requires one source interface for all servers,
+  so a new server takes the one a kept server of its VPN holds, and the driver's docstring says so.
+- **P2, *tls_profile* on the three families of one operating system that document 514 without naming a transport.**
+  The TLS object is the trusted CA group, by the page of the setting. An entry that names a certificate authority
+  instead makes the read raise, since the record names one object. The same page and the release notes that
+  introduce syslog over TLS state no default port.
+- **P1, the switch family with no transport setting: the empty list over a held server is refused.** The accepted
+  interim says that it is sent. No page shows a form that clears the server's host, and switching the setting off
+  is no removal ("Removals"), so the driver sends nothing and refuses. Where no server is held the empty list is
+  accepted. Another server in the list replaces the held one.
+- **P1, the roles on the two switch families whose syslog setting other products of the network share.** By the
+  vendor's article these switches send event-log messages only. The driver writes `EVENT_LOG` alone and refuses the
+  other roles per value, as `SyslogServer` provides for a role the family cannot map. A transport other than UDP on
+  a server that another product of the network uses is reported and kept.
 - **P1, `get_syslog_servers`.** The accepted sentence "One case is left out by design" stands word for word beside
   two cases the docstrings already state: a destination no role selects a message for (the same docstring), and a
   server learnt from DHCP (`set_syslog_servers`).
