@@ -2166,7 +2166,8 @@ their tags and PR history.
   `tls_profile: str | None = None`, keyword-only, `None` where the entry names none. Migration:
   fill it on a read; before anything is sent raise `ValueError` for a name with another transport
   and for an empty name, `KeyError` for an object the device does not hold, and `NotSupportedError`
-  for a name the family's TLS form does not take or a missing one it requires; a held entry that
+  for a name the family's TLS form does not take or a missing one it requires; keep a held `TLS`
+  entry without a name that is written back so, also where a name is required; a held entry that
   names an object whose role no document establishes makes the read raise. Proposal
   `docs/proposals/2026-12-25-syslog-transport.md` P2; PR #151.
 - **behaviour** the syslog destinations are read and written whole —

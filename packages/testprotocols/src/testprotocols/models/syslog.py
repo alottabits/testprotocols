@@ -89,10 +89,12 @@ class SyslogServer:
     *transport* than ``TLS`` it is a ``ValueError``. A family whose TLS form requires a name refuses
     ``None`` with ``TLS`` per value; a family whose TLS form takes none refuses a name per value. A
     family whose TLS form takes a name or a port, not both, refuses a name with another *port* than
-    its documented default per value. A certificate the device presents for itself is not this
-    field: the driver's docstring names it, and a write that keeps the destination keeps it. Where
-    an entry names an object and the family's documents do not establish whether it verifies the
-    server, the read raises the no-acknowledgement error, naming the entry.
+    its documented default per value. A held ``TLS`` destination that names no object reads
+    ``None`` and is kept when it is written back so, also on a family that requires a name. A
+    certificate the device presents for itself is not this field: the driver's docstring names it,
+    and a write that keeps the destination keeps it. Where an entry names an object and the
+    family's documents do not establish whether it verifies the server, the read raises the
+    no-acknowledgement error, naming the entry.
 
     A destination is identified by *host*, *port*, *transport* and *vrf* together (the host an
     address by value or a name without regard to case; ``docs/archetypes/README.md``, "Matched by

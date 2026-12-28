@@ -1329,8 +1329,9 @@ marked "Added 2026-12-27"; this section names the families as "Device checks" do
   The manual says that logging over TLS requires a profile, and the syntax of the command does not show the
   parameter. The name is therefore required for TLS: a write of `TLS` without one is refused per value, for a new
   destination and for one held with a name. A held TLS line that names none reads `None`, and such a destination is
-  kept: written back as it was read, nothing is sent for it, so `set(get())` holds ("Undo"). 14 families can write
-  a name by page once the appliance family whose documents print TLS on or off only, below, is counted.
+  kept: written back as it was read, nothing is sent for it, so `set(get())` holds ("Undo"). The docstring of
+  `SyslogServer` says so for every family (added 2026-12-28). 14 families can write a name by page once the
+  appliance family whose documents print TLS on or off only, below, is counted.
 - **P3, two more families hold the switch.** The same manual documents it: a command that enables the system
   logging, the negated form that disables it, and an output that prints the state. The driver takes the state from
   that output, not from a missing line. So 9 of 28 families implement the pair, 4 of 11 switches among them. That
