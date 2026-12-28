@@ -222,7 +222,8 @@ default, the rules for a write and everything else below are proposed here and o
   5. FortiOS 7.4.0 and 7.6.2 CLI Reference, `config system sdwan`, `config health-check`, `config sla`. The
      latency-only target: Fortinet Community, "Technical Tip: How to configure SD-WAN ADVPN 2.0 with iBGP on
      loopbacks (Hub-and-Spoke, 3 sites)".
-  6. Prisma SD-WAN API, "Create a new Threshold Profile (v2.1)", schema `LQMThresholdConfigV2N1`.
+  6. Prisma SD-WAN API, "Update a Threshold Profile (v2.1)", schema `LQMThresholdConfigV2N1`. The pages of the
+     create and of the list do not show `min_mos`.
   7. Prisma SD-WAN Administration, "Add Performance Policy SLA".
   8. VeloCloud SD-WAN 6.0 Administration Guide, "Configure Business Policy", as cited in
      `docs/architecture/sdwan-appliance-protocol-design.md`. The page could not be opened again.
@@ -233,6 +234,32 @@ default, the rules for a write and everything else below are proposed here and o
 
   *Corpus impact*: four of the five families can hold a policy with a threshold left out. The fifth refuses the
   write, as today.
+
+  *Added 2026-12-27.* What building the contract and the reference drivers added to the evidence. "Design
+  delta (2026-12-27)" states what follows from it and describes the families by how they hold an absent
+  threshold: `null` (Meraki MX), a field left out of the class (Catalyst SD-WAN), a selection of measures
+  (FortiGate), a profile with other thresholds beside the three (Prisma SD-WAN), fixed classes (Arista SD-WAN,
+  VeloCloud).
+
+  *Added 2026-12-27, the voice-quality threshold.* FortiGate documents 1.0 to 5.0 and takes a decimal; Prisma
+  SD-WAN documents 1 to 5 and takes whole numbers only. Meraki MX and Catalyst SD-WAN have no such threshold.
+  Prisma SD-WAN's page of the update shows `min_mos`; those of the create and of the list do not; the query
+  call shows the field, takes a profile as its body and replies in pages.
+
+  *Added 2026-12-27, the conditions no field states.* FortiGate: the word `remote` in the selection of a
+  target, the SLA status that the other end reports; the selection has five documented words, and a target
+  that states none has the documented default, the three measures. Catalyst SD-WAN: the class's
+  `fallbackBestTunnel`, by which, by its name, the device chooses a tunnel where none meets the class. Prisma
+  SD-WAN: the profile's other thresholds (application, probe, circuit, flow and system metrics). Meraki MX:
+  none, by the fields of its schema. How the path is measured is no condition: the probe class of a Catalyst
+  SD-WAN class, and the MOS codec of a FortiGate check.
+
+  *Added 2026-12-27, Prisma SD-WAN, the limits.* The schema states no range. The controller has an error for
+  each of the three thresholds, and one for a profile without any threshold.
+
+  *Added 2026-12-27, Arista SD-WAN (VeloCloud).* The thresholds for quality scores rest on the Orchestrator
+  Portal API Guide (`qoe_object`) alone. The model of the vendor's client library that the driver cited before
+  is not in the saved copy.
 
 ## Open choices for the maintainer
 
@@ -254,3 +281,87 @@ default, the rules for a write and everything else below are proposed here and o
   of that form gives `None`; a held threshold is removed by an update; three `None` are written or refused
   before any request; `0` is never sent as "none".
 - On a device, per family: every point marked unverified above.
+
+## Design delta (2026-12-27)
+
+What the maintainer decided, and what building the contract and the five reference drivers showed to be different.
+Where this section and the text above differ, this section is the later reading. The words of the devices and the
+citations are in the Neutrality evidence, marked "Added 2026-12-27". The five families are named here by how they
+hold an absent threshold: the family that takes `null` for a threshold, the family that leaves the field out of a
+class, the family that selects the measures of a target, the family whose policy is a profile with other thresholds
+beside the three, and the family whose classes are fixed.
+
+- **Open choice 1 is decided: the default is `None`.**
+- **Open choice 2 is decided: a family whose classes are fixed refuses `get_sla_policies` whole**
+  (`NotSupportedError`). The docstring of the member says so; the accepted text had no sentence for it.
+- **Open choice 3 is decided on 2026-12-27, against the recommendation: the voice-quality threshold is added now.**
+  - The field is `SLAPolicy.min_mos`, `float | None`, default `None`, keyword-only and last. It is a *minimum*, where
+    the other three are maxima: a path whose Mean Opinion Score is below it does not meet the policy.
+  - The range is 1 to 5, which both families that hold the threshold document, one of them with a decimal. Any
+    other figure is a caller error (`ValueError`).
+  - Those two families, the one that selects the measures of a target and the one whose policy is a profile with
+    other thresholds beside the three, read and write it. The first takes a decimal, the second whole numbers only,
+    so a fraction is refused per value there. The family that takes `null` for a threshold and the one that leaves
+    the field out of a class have no such threshold: they refuse a value per value and read `None`.
+  - As with the other three, `None` removes a held threshold. "Three `None`" in the text above reads "all four
+    `None`" wherever a policy without any threshold is meant. Three `None` beside a `min_mos` is an ordinary policy.
+  - No `GAPS.md` entry is needed.
+- **A fifth field, `SLAPolicy.unreported_conditions`, by the maintainer's principle that nothing the device holds is
+  hidden from the test author.** `tuple[str, ...]`, default `()`, keyword-only and last.
+  - It names each condition by which the device judges or chooses a path under the policy and that no field states,
+    in the device's own words, sorted. Without it, on the family that selects the measures of a target, a target
+    that selects only the SLA status that the other end reports reads as a policy without any condition, which is
+    false.
+  - It has the form of `unreported_matches` and is not that field. It says when a path is good enough, not which
+    traffic is meant, and it is no part of the key.
+  - *On a write* it follows the rule of `unreported_matches`. A word the held policy carries keeps the condition. A
+    held condition the tuple leaves out is removed. A word the held policy does not carry is refused per value.
+    Keeping a condition that the request leaves out was considered and not chosen: the write would not read back as
+    written ("Reads back"), and the thresholds of the same record already work this way. The price: a removed
+    condition cannot be put back through this function, which the docstring says.
+  - *What the families report.* The family that selects the measures of a target: that SLA status of the other end.
+    The family that leaves the field out of a class: the setting by which, by its name, the device chooses a tunnel
+    where none meets the class. The family whose policy is a profile: the profile's other thresholds (application,
+    probe, circuit, flow and system metrics), one word each. The family that takes `null`: none, by the fields of
+    its schema.
+  - How the device measures a path is no condition. The probe class of one family's class and the codec by
+    which another family's check works out the voice-quality score stay in the drivers' docstrings.
+  - `docs/archetypes/README.md`, "Read and write reach", gains the paragraph "Conditions of an SLA policy".
+- **The caller error.** "One that is not a number" reads "one that is not a finite number": an infinity is an error
+  too. The record itself checks nothing, as no record of this package does. The driver raises the `ValueError`,
+  before a per-value refusal and before any request.
+- **Section 5, what a policy without thresholds does.** "A rule whose policy states nothing never fails over on
+  quality" is not true on every family, nor is "a policy that every path meets" in section 3. They read: three `None`
+  say that the policy states no latency, jitter or loss threshold. A rule that uses it does not fail over on those
+  three measures, and with a `min_mos` it still fails over on the voice-quality score. A rule whose policy states none
+  of the four fails over on none of them. Only where `unreported_conditions` is `()` too does it never fail over on
+  quality; a word there, such as that SLA status of the other end, is a condition the rule can still fail over on.
+- **Section 3, the figure `0`.** "A family whose range starts at 1 refuses it per value" reads: a driver sends `0`
+  where the interface has a form for it, and the device decides. It never writes "none" for it.
+- **The family that takes `null` for a threshold.** A driver sends `null` on a create as well as on an update.
+  Three `null` are sent, and the device answers.
+- **The family that leaves the field out of a class.** A threshold given as `None` is taken out of the class, and
+  three `None` are sent. A field that is present without a figure makes the read raise: no page shows that form for
+  an absent threshold.
+- **The family that selects the measures of a target.**
+  - The selection is always written together with the figures. A stored figure that is no longer selected stays
+    stored and reads `None`.
+  - All four `None` are refused per value, unless the request keeps a held selection of the other end's SLA status:
+    the selection is then not empty.
+  - A target that states no selection has the documented default, the three measures. A write that changes something
+    then states the selection.
+  - A selection that is empty, or holds a word outside the documented five, makes the read and the write raise,
+    naming the health check that holds it. Passed over, such a word would read as "no threshold" where one is held.
+- **The family whose policy is a profile with other thresholds beside the three.** `0` is sent, as any figure
+  outside the guide's ranges is. The schema states no range, and the controller has an error for each of the three.
+  A profile that holds other thresholds only is a policy too: it reads four `None` and its words, and is updated
+  and removed like any other. All four `None` are refused per value only where the request keeps no word either:
+  the controller has an error for a profile without any threshold. The page of the update shows the voice-quality
+  threshold; those of the create and of the list, the one read a driver makes, do not. Whether the list prints it
+  is unverified. If it does not, a held score reads `None` and an update removes it. The query call shows the
+  field, but takes a profile as its body and replies in pages, so a read through it could leave a profile out.
+- **The family whose classes are fixed.** The thresholds for quality scores rest on one API guide of the vendor
+  alone. The model of the vendor's client library that the driver cited before is not in the saved copy.
+
+Not run on a device. Each point marked unverified above is a device check of the family's driver. None blocks a write
+that a page documents.
