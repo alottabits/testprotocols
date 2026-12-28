@@ -382,7 +382,11 @@ class PoePortStatus:
 
 @dataclass
 class AccessPolicy:
-    """Per-port access policy (802.1X / MAB / MAC limits)."""
+    """Per-port access policy (802.1X / MAB / MAC limits).
+
+    ``max_macs`` is the number of MAC addresses the port admits. ``None`` means no limit: a write of
+    ``None`` removes a held one, and is refused per value where no form to remove it is documented.
+    """
 
     port: str
     policy_type: AccessPolicyType
@@ -556,7 +560,7 @@ class TableRule:
     alternatives: the rule can match traffic on any of them. Where a rule requires an interface and
     an interface list on one side together, the field holds the interface, and the interface list is
     a word in ``rule.unreported_matches``. So is every condition on an interface that these fields
-    cannot state, such as a negated one.
+    cannot state, such as a negated one: beside a negated interface the interface list is the entry.
     """
 
     rule: SwitchAclRule
@@ -728,8 +732,9 @@ class NtpServer:
     never dropped.
 
     A server is identified by *host* (an address by value, a name without regard to case;
-    ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is refused
-    per value, whatever *prefer* says; another *prefer* on a held host edits that entry.
+    ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is a caller error
+    (``ValueError``), naming the host, whatever *prefer* says; another *prefer* on a held host edits
+    that entry.
 
     ``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled`` states
     it for a destination. The NTP client's own switch is ``NtpConfig.get_ntp_enabled``."""

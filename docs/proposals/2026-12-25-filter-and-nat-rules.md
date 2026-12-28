@@ -1266,7 +1266,8 @@ The maintainer accepted these two points on 2026-12-27:
 
 ## Design delta (2026-12-28, second review of PR #145)
 
-- P1, `TableRule.ingress` and `egress` with several entries (condition C1 of that review, its first option). Several entries on one side are alternatives: the rule can match traffic on any of them. The two one-table families combine names in opposite ways. On one, a policy that names several interfaces or zones matches traffic on any of them. On the other, a rule that names an interface and an interface list on one side matches a packet only where both match. Such a rule reads with the interface in the field, and with the interface list, in the device's own words, in `rule.unreported_matches`. *Why:* one tuple has one meaning on every family, and nothing the rule holds is hidden.
+- P1, `TableRule.ingress` and `egress` with several entries (condition C1 of that review, its first option). Several entries on one side are alternatives: the rule can match traffic on any of them. The two one-table families combine names in opposite ways. On one, a policy that names several interfaces or zones matches traffic on any of them. On the other, a rule that names an interface and an interface list on one side matches a packet only where both match. Such a rule reads with the interface in the field, and with the interface list, in the device's own words, in `rule.unreported_matches`. *Why:* one tuple has one meaning on every family, and nothing the rule holds is hidden. A negated interface does not count here: beside it the interface list is the entry, and the negated interface is a word.
+- P1, two clarifications of the line on `RuleInterface` in the section above. A name that a rule gives without its kind is looked up among the interface lists too, and one found as more than one of the three, or as none, reads `UNSTATED`. "By kind" in the order means by the kind's value.
 
 ## Review response (testprotocols review team, 2026-12-25)
 

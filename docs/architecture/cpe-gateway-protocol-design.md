@@ -3393,3 +3393,11 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   log files; the others raise until a complete reference is read (`GAPS.md`,
   2026-12-27). The table of writes gains a row for each of the two writes. No
   manifest Outcome or placement changes.
+- **2026-12-27 — delta: one key twice in a request.** One key twice in a
+  request is the caller's error on every family: where the contract states the
+  key of a list, a request with two entries of one key raises `ValueError`,
+  naming the key, before anything is sent (the maintainer's decision of
+  2026-12-27). It covers the NTP servers, and the DHCP reservations and
+  options, of the five columns, and the syslog destinations of the four that
+  write them; these refused it per value. Column 4 refuses the syslog list
+  whole. No manifest Outcome or placement changes.

@@ -328,3 +328,12 @@ two overlapping ones with different exits. `VpnExclusion.unreported_matches` nam
 match does not state, and the key is the match with those words. The write therefore also replaces
 the exclusions 0.13.0 left alone as kinds outside the contract. An empty hub list is accepted under
 every role that then reads back, and refused per value otherwise.
+
+**2026-12-27 — one exclusion twice in a request; the advertisement keeps two functions.** One
+key twice in a request is the caller's error on every family: where the contract states the key
+of a list, a request with two entries of one key raises `ValueError`, naming the key, before
+anything is sent (the maintainer's decision of 2026-12-27). For `set_vpn_exclusions` that is one
+`(match, unreported_matches)` twice, whatever the exits. The advertisement that
+`BgpConfig.advertised_networks` also writes keeps both functions (`GAPS.md`, 2026-12-25, update
+of 2026-12-27): the two ask different questions, and on 3 of the 5 appliance families
+`VpnSubnet.advertise` is the only lever.

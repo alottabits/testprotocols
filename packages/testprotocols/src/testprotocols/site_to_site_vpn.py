@@ -355,10 +355,10 @@ class SiteToSiteVpn(Protocol):
         tell which of the two to keep; writing the list without that key first is the way out. What
         a cut-off write of the same function left, two entries of one key or one object the record
         cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by key"). A
-        request holding two entries of one key is refused per value (``NotSupportedError``, naming
-        the match), whatever their exits. Where an exclusion is held whose exit cannot be stated
-        (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error, naming
-        it, and nothing is sent; the empty list is sent and removes it
+        request holding two entries of one key is a caller error (``ValueError``), naming the match,
+        whatever their exits, and nothing is sent. Where an exclusion is held whose exit cannot be
+        stated (``get_vpn_exclusions``), a non-empty list raises the same no-acknowledgement error,
+        naming it, and nothing is sent; the empty list is sent and removes it
         (``docs/archetypes/README.md``, "Which error").
 
         A family that binds its exclusions to interfaces binds each new one to every LAN interface

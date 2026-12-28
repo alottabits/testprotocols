@@ -1059,6 +1059,17 @@ per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delt
 implement the switch pair (2 and 2 more); on the others both members raise until a complete
 reference is read (`GAPS.md`, 2026-12-27).
 
+**2026-12-27 — one key twice in a request; no MAC limit.** One key twice in a request is the
+caller's error on every family: where the contract states the key of a list, a request with two
+entries of one key raises `ValueError`, naming the key, before anything is sent (the
+maintainer's decision of 2026-12-27). This replaces the per-value refusal stated above for one
+NTP host or one syslog destination given twice, and covers the QoS rules and the DHCP
+reservations and options. A family that can hold only one entry where the contract allows two
+still refuses the second one per value. `AccessPolicy.max_macs=None` means no limit: a write of
+it removes a held one, and is refused per value where no form to remove it is documented (on 5
+of the 6 reviewed families that hold a limit it is removed, and 1 of these 5 refuses it per
+value on a sticky list; on the other 1 it is refused).
+
 **2026-12-28 — syslog: one switch family keeps its one server, a named exception to "Undo".**
 "Undo", *Removals* (`docs/archetypes/README.md`), refuses the creation of an object the family
 cannot remove. By the maintainer's decision of 2026-12-28, 1 of the 11 switch families departs

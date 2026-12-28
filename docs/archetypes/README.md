@@ -805,9 +805,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   be clear is the target of each entry. Where the contract states the key (in the record or in the
   function's docstring), a request holding two entries of one key is a caller
   error, naming the key, and nothing is sent: the request is wrong on every
-  family. Until the contract review brings every function under this, a
-  function whose docstring states another class for a repeated key keeps that
-  class. Where the contract states no key and the device keys the entries by a
+  family. Where the contract states no key and the device keys the entries by a
   field of its own, the driver pairs by that family's key, an address compared
   by value, and two entries that collide under it are refused per value,
   naming them ("Which error"); such a list is a gap for the contract to close

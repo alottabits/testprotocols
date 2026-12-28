@@ -158,8 +158,8 @@ class ContentFiltering(Protocol):
         the driver cannot tell which of the two to keep; writing the list without that key first is
         the way out. What a cut-off write of the same function left, two entries of one key or one
         object the record cannot state, is completed instead (``docs/archetypes/README.md``,
-        "Matched by key"). A request holding two entries of one key is refused per value
-        (``NotSupportedError``, naming the key).
+        "Matched by key"). A request holding two entries of one key is a caller error
+        (``ValueError``), naming the key, and nothing is sent.
 
         *Order.* On a family that evaluates by action precedence rather than by a held order, a
         request whose actions are in another precedence is refused per value, so that no write is

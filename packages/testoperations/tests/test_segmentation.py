@@ -775,6 +775,14 @@ def test_a_malformed_port_text_raises() -> None:
         _find_tcp([_tcp_deny(dst_text="ssh")])
 
 
+def test_a_malformed_port_text_on_a_rule_that_does_not_match_is_not_read() -> None:
+    other = L3Rule(
+        action=RuleAction.ALLOW, protocol=RuleProtocol.TCP, src_port="any", dst_port="ssh"
+    )
+    whole = _tcp_deny()
+    assert _find_tcp([other, whole]) is whole
+
+
 def test_find_matching_deny_states_its_ports() -> None:
     doc = " ".join((find_matching_deny.__doc__ or "").split())
     assert "With *dst_port* ``None``, only a rule that blocks every port is a match" in doc

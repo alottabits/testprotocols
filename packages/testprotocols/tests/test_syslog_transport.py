@@ -44,9 +44,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "an address by value or a name without regard to case; ``docs/archetypes/README.md``, "
         '"Matched by key"): one host on two ports, over two transports or in two routing '
         "instances is two destinations. A family that identifies a destination by less refuses the "
-        "second one per value. The same four twice in a request is refused per value, whatever the "
-        "other fields say; another value of a field outside the key on a held destination edits "
-        "that entry.",
+        "second one per value. The same four twice in a request is a caller error "
+        "(``ValueError``), naming them, whatever the other fields say; another value of a field "
+        "outside the key on a held destination edits that entry.",
     ),
     (
         "P1",
@@ -157,10 +157,11 @@ GAINED: list[tuple[str, str, str, str]] = [
         "certificate); ``None`` means the entry names none. The object must exist: a name the "
         "device does not hold raises ``KeyError`` before anything is sent, and no member of this "
         "capability creates it. With another *transport* than ``TLS`` it is a ``ValueError``. A "
-        "family whose TLS form requires a name refuses ``None`` with ``TLS`` per value; a family "
-        "whose TLS form takes none refuses a name per value. A family whose TLS form takes a name "
-        "or a port, not both, refuses a name with another *port* than its documented default per "
-        "value. A held ``TLS`` destination that names no object reads ``None`` and is kept when "
+        "family whose TLS form requires a name refuses ``None`` with ``TLS`` for a new destination "
+        "per value; a family whose TLS form takes none refuses a name per value. A family whose "
+        "TLS form takes a name or a port, not both, refuses a name with another *port* than its "
+        "documented default per value. A held ``TLS`` destination that names no object reads "
+        "``None`` and is kept when "
         "it is written back so, also on a family that requires a name. A certificate the device "
         "presents for itself is not this field: the driver's docstring names it, and a write that "
         "keeps the destination keeps it. Where an entry names an object and the family's "

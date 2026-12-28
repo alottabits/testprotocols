@@ -201,11 +201,10 @@ class FirewallZones(Protocol):
         Raises KeyError if no zone with that name exists.
         Raises ValueError on a bad action value.
 
-        On a device whose ``NatRules`` also writes outbound translation, by either pair
-        (``set_outbound_rules`` or ``set_uplink_translation``), *masquerade* is sent like any other
-        field: where the two reach one device setting, both reads agree afterwards, and the driver's
-        docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
-        ``masquerade=False`` removes a held masquerade rule of the zone.
+        On a device whose ``NatRules`` also writes outbound translation, *masquerade* is sent like
+        any other field. It is the zone's own setting: ``get_zone_defaults`` reports it, and
+        ``NatRules.get_outbound_rules`` leaves it out. ``masquerade=False`` removes a held
+        masquerade rule of the zone.
 
         Deprecated: the plain ``str`` form of *input_action*, *forward_action* and
         *output_action*; the parameter narrows to :class:`~testprotocols.models.DefaultAction`.

@@ -77,7 +77,8 @@ def test_p1_p2_members_and_the_shared_translation_sentence() -> None:
     }
     zone = _doc(FirewallZones.set_zone_defaults)
     assert "``NatRules``" in zone
-    # driver rules, P5: both members are sent, and the driver states the shared place.
+    # the maintainer's decision of 2026-12-27: a zone's masquerade and the outbound list are two
+    # settings, each read by its own member.
     for doc in (
         _doc(NatRules.set_outbound_rules),
         _doc(NatRules.set_uplink_translation),
@@ -85,8 +86,7 @@ def test_p1_p2_members_and_the_shared_translation_sentence() -> None:
     ):
         assert "one writer per device" not in doc
         assert "refuses ``masquerade=True``" not in doc
-        assert "both reads agree afterwards" in doc
-        assert '"Shared-object scope"' in doc
+        assert "both reads agree afterwards" not in doc
     table = _doc(NatRules.get_translations)
     assert "``RuleProtocol.ANY`` is never reported" in table
     assert "whichever side opened the flow" in table
