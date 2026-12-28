@@ -745,10 +745,29 @@ def test_an_asked_port_needs_a_protocol_with_ports(protocol: RuleProtocol) -> No
         )
 
 
-@pytest.mark.parametrize("asked", [0, 65536])
-def test_an_asked_port_outside_the_port_numbers_is_refused(asked: int) -> None:
+@pytest.mark.parametrize("asked", [0, 65536, True])
+def test_an_asked_port_that_is_no_port_number_is_refused(asked: int) -> None:
     with pytest.raises(ValueError, match="dst_port"):
         _find_tcp([], asked)
+
+
+@pytest.mark.parametrize(("asked", "found"), [(53, True), (54, False), (None, False)])
+def test_the_asked_port_of_a_udp_rule(asked: int | None, found: bool) -> None:
+    dns = L3Rule(
+        action=RuleAction.DENY,
+        protocol=RuleProtocol.UDP,
+        src_ports=(),
+        dst_ports=(PortRange.single(53),),
+    )
+    rule = find_matching_deny(
+        [dns],
+        protocol=RuleProtocol.UDP,
+        src_cidr="any",
+        dst_cidr="any",
+        dst_port=asked,
+        action=RuleAction.DENY,
+    )
+    assert rule is (dns if found else None)
 
 
 def test_a_malformed_port_text_raises() -> None:

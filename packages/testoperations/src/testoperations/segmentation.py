@@ -372,8 +372,8 @@ def find_matching_deny(
             raise ValueError(
                 f"find_matching_deny: dst_port requires protocol TCP or UDP, not {protocol!r}"
             )
-        if not 1 <= dst_port <= _LAST_PORT:
-            raise ValueError(f"find_matching_deny: dst_port {dst_port} is outside 1-{_LAST_PORT}")
+        if type(dst_port) is not int or not 1 <= dst_port <= _LAST_PORT:
+            raise ValueError(f"find_matching_deny: dst_port {dst_port!r} is no port 1-{_LAST_PORT}")
     for rule in rules:
         if (
             rule.enabled
