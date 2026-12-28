@@ -472,11 +472,12 @@ gains `UNKNOWN` for reads only. A second enum would change the released type of
 `FhsBinding.source`. `BindingSource.UNKNOWN` as a request is a caller error (`ValueError`), as
 `StpMode.UNKNOWN` is; the split is recorded in `GAPS.md` (2026-12-27).
 
-`EchoCount` (`UNSTATED`; proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md`, P1)
-serves the read and the write of `ProbeConfig`, as `DiscardNotice` does for `StaticRoute`. In a
-read it says that the probe holds no number of its own and that the family's documentation
-states no default. In a request it is that same state: the driver writes no number and removes a
-held one. It never says that the caller cannot tell.
+`EchoCount` (`UNSTATED`; proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md`, P1) is
+one more exception to rule 2, accepted by the maintainer with that proposal: it serves the read
+and the write of `ProbeConfig`, as `DiscardNotice` does for `StaticRoute`. In a read it says
+that the probe holds no number of its own and that the family's documentation states no default.
+In a request it is that same state: the driver writes no number and removes a held one. It never
+says that the caller cannot tell.
 
 ## Deprecation shapes
 

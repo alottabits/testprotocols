@@ -2006,10 +2006,9 @@ class StaticRoute:
     malformed (``ValueError``) in every family. A family whose entry must name the interface refuses
     ``None`` per value, and one whose entry cannot name it refuses an interface per value. A family
     without such a route refuses ``True`` per value. The driver's docstring names the protocols its
-    form covers, and on that family ``True`` covers those alone. An entry over an interface with
-    another protocol reads ``True`` too: the field says what the entry holds, not that a gateway was
-    learned. A default route that a DHCP or PPP client installs by itself is no static entry and is
-    not listed.
+    form covers, and ``True`` says that the entry holds that form. It reads so over an interface
+    with another protocol too, where the entry gives no gateway. A default route that a DHCP or PPP
+    client installs by itself is no static entry and is not listed.
 
     ``gateway_vrf`` is the instance the next hop is looked up in, in the vocabulary of ``vrf``: a
     name, or ``None`` for the instance ``vrf=None`` stands for. ``GatewayVrf.SAME_AS_ROUTE``, the
