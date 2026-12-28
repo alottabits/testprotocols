@@ -189,7 +189,8 @@ family's published operation and cites its source; an unsupported cell raises
 `NotSupportedError` with the source of the absence. For the device-wide switch
 reads that state three cases (`OperatorLogin.get_aaa_model_enabled`,
 `FirewallZones.get_zone_firewall_enabled`,
-`InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference,
+`InterfaceDhcp.get_dhcp_service_enabled`,
+`SyslogConfig.get_syslog_enabled`), only a complete command reference,
 command tree, or complete reference of the feature's whole configuration
 tree, of the family's own operating system, that shows no such switch
 establishes its absence: the read returns `None` citing it, the write
@@ -618,7 +619,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   updates in place, and where the family can only recreate an object, the
   driver carries the other values across or refuses the write. A new
   object the write creates takes the device's own default for every
-  parameter the read does not report. A change outside the read's reach
+  parameter the read does not report (or the value its docstring states, where
+  the family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`). A change outside the read's reach
   could not be confirmed by the read.
 
   A setting of the object that the record has no field for is no obstacle. The
@@ -695,7 +698,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   same device list is not part of this list and is left as held. So is an entry the
   member's docstring leaves out by design, because it is not the caller's
   configuration (an NTP server learnt from DHCP), because the record cannot name
-  where it applies (a server of another routing instance), or because reporting it
+  where it applies (an NTP server of another routing instance; a syslog
+  destination of a part of the network that no document establishes as a routing
+  instance), or because reporting it
   would be false (a syslog destination no role selects a message for, since an
   empty role list means every message); the driver's docstring says so. A reported
   entry that holds an unreported part goes whole when the list leaves it out.
@@ -721,7 +726,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
-  device's own default there ("Read and write reach").
+  device's own default there (or the value its docstring states, where the
+  family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach").
   An address or a prefix has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed

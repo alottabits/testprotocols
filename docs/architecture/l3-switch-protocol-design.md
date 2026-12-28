@@ -1168,3 +1168,8 @@ On the 1 switch family whose protocols hold no router ID of their own, `OspfConf
 now reads `""` and refuses a value, and `Bgp.set_device_router_id` writes the device's.
 `L3Switch` composes `Ospf` without `Bgp`, so a test typed to it has no route to that setting;
 `L3SwitchRouted` has (`GAPS.md`, 2026-12-26).
+
+**2026-12-27 — syslog.** The syslog-transport proposal
+(`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
+`SyslogServer` and adds the switch pair to `SyslogConfig`, as the delta of this date of
+`docs/architecture/l2-switch-protocol-design.md` records.

@@ -86,6 +86,8 @@ PROTOCOLS = [
         {
             "set_syslog_servers",
             "get_syslog_servers",
+            "set_syslog_enabled",
+            "get_syslog_enabled",
         },
     ),
     (

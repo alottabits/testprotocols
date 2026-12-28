@@ -294,7 +294,7 @@ from testprotocols.models.switch_routing import (
     RedundancyState,
     RoutedInterface,
 )
-from testprotocols.models.syslog import SyslogRole, SyslogServer
+from testprotocols.models.syslog import SyslogRole, SyslogServer, SyslogTransport
 from testprotocols.models.tr069 import (
     AcsClientSwitch,
     AcsClientSwitchKind,
@@ -612,6 +612,7 @@ __all__ = [
     "SyslogRole",
     "SyslogServer",
     "SyslogSeverity",
+    "SyslogTransport",
     "TableRule",
     "Telemetry",
     "ThreatCategory",

@@ -1355,14 +1355,17 @@ their tags and PR history.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta);
   PR #122.
 - **models** `testprotocols.models:NtpServer`, `SyslogServer` — each states its key ("Matched by
-  key"): an NTP server is identified by *host*, and a syslog destination by *host* and *port*,
-  the host an address compared by value or a name compared without regard to case. One NTP host
-  twice in a request is refused per value, whatever *prefer* says, and another *prefer* on a
-  held host edits that entry; one host on two ports is two syslog destinations, a family that
-  holds one destination per host refuses the second per value, the same host and port twice in
-  a request is refused per value whatever *roles* say, and other *roles* on a held host and port
-  edit that entry (released: no key stated). Migration: pair and refuse by that key. no
-  proposal; design `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta); PR #122.
+  key"): an NTP server is identified by *host*, and a syslog destination by *host*, *port*,
+  *transport* and *vrf* together, the host an address compared by value or a name compared
+  without regard to case. One NTP host twice in a request is refused per value, whatever
+  *prefer* says, and another *prefer* on a
+  held host edits that entry; one host on two ports, over two transports or in two routing
+  instances is two syslog destinations, a family that identifies one by less refuses the second
+  per value, the same four twice in a request is refused per value whatever the other fields say,
+  and another value of a field outside the key on a held destination edits that entry (released:
+  no key stated). Migration: pair and refuse by that key. Design
+  `docs/architecture/l2-switch-protocol-design.md` (2026-12-09 delta), no proposal item id;
+  Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1; PRs #122, #151.
 - **protocol members** `testprotocols.operator_login:OperatorLogin.get_login_order`,
   `get_command_authorization`, `get_accounting`, `set_command_authorization`, `set_accounting`,
   `get_aaa_model_enabled`, `set_aaa_model_enabled`, `get_remote_login_auth`,
@@ -1890,8 +1893,8 @@ their tags and PR history.
   held object of that form that the record cannot state. Where the read raises over any other
   entry, a non-empty list raises the same no-acknowledgement error and the empty list is sent
   and removes it. An entry of another function of the same device list, and one the driver's
-  docstring leaves out by design (an NTP server learnt from DHCP, a server of another routing
-  instance), is left as held. No signature changes. Per capability, the member and its
+  docstring leaves out by design (an NTP server learnt from DHCP, an NTP server of another
+  routing instance), is left as held. No signature changes. Per capability, the member and its
   migration (a clear or a repair that was refused is sent): `testprotocols.nat_rules:NatRules`
   (every list write), `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp` and
   `testprotocols.appliance_vlans:ApplianceVlans.set_vlan` (the DHCP reservations),
@@ -1905,7 +1908,8 @@ their tags and PR history.
   `testprotocols.l7_firewall:L7Firewall`, `testprotocols.ntp_config:NtpConfig.set_ntp_servers`
   and `testprotocols.syslog_config:SyslogConfig.set_syslog_servers` (on the two server lists
   two held entries of one key still make the read raise, and the empty list is sent). Proposal
-  `docs/proposals/2026-12-24-driver-rules.md` P3; PR #141.
+  `docs/proposals/2026-12-24-driver-rules.md` P3; Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1; PRs #141, #151.
 - **behaviour** a read reports every object it can report truthfully — a setting the record
   has no field for is no obstacle: the object is reported, and the driver's docstring names
   the setting; a match condition with no field is named in *unreported_matches* (*Added*); who
@@ -1922,13 +1926,15 @@ their tags and PR history.
   `testprotocols.switch_qos:SwitchQos.get_rules`;
   `testprotocols.packet_filter:PacketFilter.list_rules` and `get_rule`;
   `testprotocols.syslog_config:SyslogConfig.get_syslog_servers` (a destination no role selects
-  a message for stays left out);
+  a message for stays left out, and so does one of a part of the network that no document
+  establishes as a routing instance);
   `testprotocols.content_filtering:ContentFiltering.get_url_patterns` (raises naming the
   entry, where it refused the whole read) and `get_blocked_categories` (states that it reads
   the categories `ContentCategory` has a word for, and raises where only part of one word's
   categories is blocked). On a write, a rule equal to a held one keeps that rule and its
   conditions, and a rule that names a condition no held rule carries is refused per value.
-  Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; PR #141.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P4; Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1; PRs #141, #151.
 - **behaviour** a setting two functions reach is sent by both, and a setting shared beyond the
   managed object is written — neither function is refused over the other; both reads agree
   afterwards, and the driver's docstring states the shared place. No signature changes.
@@ -2129,6 +2135,57 @@ their tags and PR history.
   (never released): `None` is a probe that runs once each time it is started. Migration: a
   driver reads its device's form of one run as `None`, and refuses `None` per value where the
   family has none. Proposal `docs/proposals/2026-12-25-probe-schedule.md` P2; PR #143.
+- **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_enabled`,
+  `set_syslog_enabled` — new mandatory members: syslog's own switch, the one switch above all
+  destinations. Old shape: no such members; new shape: `get_syslog_enabled(self) -> bool | None`
+  (`None` where the family's cited pages establish that it has none, the write refusing) and
+  `set_syslog_enabled(self, enabled: bool) -> None`, which writes the switch only and is sent also
+  where the switch governs other logging of the device, which the driver's docstring states.
+  Migration: implement them, or stub both as `raise NotSupportedError("syslog switch")` where the
+  cited pages neither show the switch nor establish its absence. A released driver without them no
+  longer passes `isinstance`. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P3; PR #151.
+- **fields** `testprotocols.models:SyslogServer.transport`, `SyslogServer.vrf` — the transport and
+  the routing instance of a destination, both part of its key. Old shape: `SyslogServer(host,
+  port=514, roles=[])`, every destination read alike or left out; new shape: also `transport:
+  SyslogTransport = SyslogTransport.UDP` and `vrf: str | None = None`, keyword-only. Migration: fill
+  both on every read; pair held and requested destinations by *host*, *port*, *transport* and *vrf*;
+  read `SyslogTransport.UNSTATED` where neither the entry nor a document states the transport, take
+  it on a write only where the family documents a form that names none, and keep a held destination
+  that reads so (where the form lets a field for the transport be left out, the device may fill one
+  in: the read reports it, and the driver's docstring states what is known); refuse per value
+  (`NotSupportedError`), before anything is sent, a transport or a routing instance the family has
+  no form for, and raise `KeyError` for a *vrf* the device does not hold and `ValueError` for an
+  empty *vrf* and a port outside 1 to 65535. The family's own name for the main table is refused per
+  value on a write, the message pointing to `None`, and read as `None`. A driver that ignores the
+  fields still type-checks, and sends an encrypted destination in clear; one that writes UDP in the
+  main table only refuses every other value. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1; PR #151; *proposed as*
+  `SyslogServer.transport` without `UNSTATED`, a transport nobody states making the read raise.
+- **field** `testprotocols.models:SyslogServer.tls_profile` — the device's own name of the object
+  that verifies the server of a `TLS` destination. Old shape: no such field; new shape:
+  `tls_profile: str | None = None`, keyword-only, `None` where the entry names none. Migration:
+  fill it on a read; before anything is sent raise `ValueError` for a name with another transport
+  and for an empty name, `KeyError` for an object the device does not hold, and `NotSupportedError`
+  for a name the family's TLS form does not take or a missing one it requires; keep a held `TLS`
+  entry without a name that is written back so, also where a name is required; a held entry that
+  names an object whose role no document establishes makes the read raise. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P2; PR #151.
+- **behaviour** the syslog destinations are read and written whole —
+  `testprotocols.syslog_config:SyslogConfig.get_syslog_servers`, `set_syslog_servers`, effective at
+  once: a read cannot both hide and report an entry. Old behaviour: a driver could leave out a
+  destination over another transport or in a routing instance, or report it as an ordinary one; new
+  behaviour: the read reports every destination with its transport, *vrf* and the port the device
+  uses, and raises the no-acknowledgement error naming the entry where one of them, or the TLS
+  object, cannot be stated, save a transport that neither the device nor its documents state, which
+  reads `SyslogTransport.UNSTATED`; it newly leaves out by design the destinations of a part of the
+  network that no document establishes as a routing instance. The write keeps the facility,
+  severity, source and message format of a destination it keeps, sends a new one in a syslog format,
+  refuses per value a request whose removals would take a destination it keeps, and does not touch
+  syslog's own switch. The signatures are unchanged. Migration: as stated, and name in the driver's
+  docstring the settings with no field, the values it sends for them and the part of the network it
+  manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #151; *proposed as*
+  the empty list sent on every family: one switch family, which has no form that clears its server,
+  refuses it over a held one.
 
 #### Added
 
@@ -3166,10 +3223,12 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
 - **fields** `testprotocols.models:SyslogServer.enabled`, `testprotocols.models.switch:NtpServer.enabled`,
   `testprotocols.models:AaaServerConfig.enabled`, `SnmpCommunity.enabled` — `enabled: bool = True`,
-  keyword-only, last: the entry's own administrative state as configured (`False` the device
+  keyword-only, last (on `SyslogServer` three keyword-only fields follow it): the entry's own
+  administrative state as configured (`False` the device
   holds the destination, the NTP server, the registered AAA server or the SNMP community in its
   configuration switched off, `True` otherwise, also on a family whose entries have no such
-  switch). It is not part of a key (*host* and *port*; *host*; *name*; *name*), and a switched-off
+  switch). It is not part of a key (*host*, *port*, *transport* and *vrf*; *host*; *name*;
+  *name*), and a switched-off
   entry is written, replaced and removed by its key like any other. `set_syslog_servers`,
   `set_ntp_servers`, `AaaClient.add_server` and `update_server`, and `set_communities` write it;
   `get_syslog_servers`, `get_ntp_servers`, `list_servers`, `get_server` and `get_communities`
@@ -3177,7 +3236,8 @@ their tags and PR history.
   driver whose family has no such switch reads `True` and refuses `False` per value
   (`NotSupportedError`) before anything is sent, and reads an entry held off with
   `enabled=False` instead of leaving it out or reading it in use.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; PR #132.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P15; Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PRs #132, #151.
 - **fields** `testprotocols.models.switch:PortStatusEntry.admin_enabled`,
   `PoePortStatus.admin_enabled`, `testprotocols.models.sdwan_appliance:UplinkStatus.admin_enabled`,
   `testprotocols.models.cpe_gateway:WanConnectionState.admin_enabled` —
@@ -3320,6 +3380,16 @@ their tags and PR history.
   rule matches shares `bandwidth_limit_kbps` or each client has the limit for itself. Migration:
   fill `limit_scope`; refuse the scope the device does not hold. Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P9; PR #145.
+- **enum and fields** `testprotocols.models:SyslogTransport` (`UDP`, `TCP`, `TLS`, `BEEP`,
+  `UNSTATED`: neither the device nor its documentation says how the messages travel), defined in
+  `testprotocols.models.syslog`, and `SyslogServer.transport`, `SyslogServer.vrf`,
+  `SyslogServer.tls_profile` — how the messages travel, the routing instance the destination is
+  reached in (`None` the main table) and the device's own name of the object that verifies the
+  server of a `TLS` destination; keyword-only, after `enabled`, defaults `SyslogTransport.UDP`,
+  `None` and `None`. The *port* default stays 514 for every transport. A released construction stays
+  valid. Migration: see *Breaking for driver authors* and *Consumer action*. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #151; *proposed as* `SyslogTransport`
+  without `UNSTATED`, a transport nobody states making the read raise.
 
 #### Changed
 
@@ -4918,12 +4988,14 @@ their tags and PR history.
   `ValueError` for a DHCP option code outside 1 to 254 or one a field of the record states, a
   static-route destination with host bits or a next hop of the other address family, a
   passphrase outside the stated format, and malformed server address text; and
-  `NotSupportedError` for a DHCP option code twice, an NTP host or syslog host and port twice, a
+  `NotSupportedError` for a DHCP option code twice, an NTP host twice, one syslog destination
+  twice (host, port, transport and VRF), a
   NAT rule with no forwards where it cannot read back, an access list a management binding also
   uses, a held external port under a new name, and a host name where the family takes only an IP
   address. `list_static_routes` raises where the device holds two entries of one key;
   `StaticRoute.name` reads `None` for a held entry whose name field is empty. Proposal
-  `docs/proposals/2026-12-11-reversible-writes.md` P2; PRs #122, #124.
+  `docs/proposals/2026-12-11-reversible-writes.md` P2; Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1; PRs #122, #124, #151.
 - **model** `testprotocols.models:RedundancyGroup` (`secondary_virtual_ips`, `priority`,
   `preempt`) — name the three in every construction (`()` and `None` for a group that holds
   none); change a group by reading it and writing it back with the changed field
@@ -5140,6 +5212,28 @@ their tags and PR history.
   each kind handles it too. No released version carries the earlier shape, so a consumer of a
   released version has nothing to do. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md`
   P8; PR #145. *Temporary row: the release PR removes it.*
+- **model** `testprotocols.models:SyslogServer` — `SyslogServer("192.0.2.1", 514, roles)` keeps
+  working and asks for UDP in the main table, so a caller who rebuilds a TLS or TCP destination, or
+  one in a VRF, from host and port alone now asks for another destination: write back the record
+  that was read, or change it with `dataclasses.replace`. A caller who asks for another transport
+  than UDP states the port. A test that counts destinations, or compares whole records, states
+  `transport` and `vrf`. A reader of `SyslogServer.transport` handles `SyslogTransport.UNSTATED`,
+  which says that nobody states the transport, never that it is UDP; on a family whose setting names
+  no transport, a caller asks for `UNSTATED`, and every other one is refused. A destination written
+  with `UNSTATED` can read back with a transport the device filled in: compare it by the read.
+  Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #151.
+- **protocol members** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
+  `get_syslog_servers` — a list write replaces every destination, those over TCP, TLS and BEEP and
+  those in a VRF included, some of which drivers hid and left alone: read the list first and keep
+  the entries that must stay. The read returns destinations it left out, and raises the
+  no-acknowledgement error over a held one whose port or TLS object cannot be stated, or whose
+  transport is a word the driver does not recognise. Proposal
+  `docs/proposals/2026-12-25-syslog-transport.md` P1, P2; PR #151.
+- **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_enabled`,
+  `set_syslog_enabled` — `isinstance(x, SyslogConfig)` is false for a driver without them. A test
+  that switches syslog as a whole uses the pair, handles `NotSupportedError` on a family whose
+  switch is not established, and reads the driver's docstring for the other logging the switch
+  stops. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P3; PR #151.
 
 ### testoperations
 

@@ -389,7 +389,10 @@ def test_p3_server_lists() -> None:
             "Two held entries of one key make the read raise, naming them, and the empty list is"
             " sent." in doc
         )
-        assert "one learnt from DHCP" in doc and "one of another routing instance" in doc
+        assert "one learnt from DHCP" in doc
+    # Syslog transport, P1: a syslog destination names its routing instance.
+    ntp = _doc(_member("ntp_config:NtpConfig:set_ntp_servers"))
+    assert "one of another routing instance, which the record cannot name" in ntp
 
 
 def test_p3_exclusions() -> None:
