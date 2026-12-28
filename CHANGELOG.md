@@ -2363,16 +2363,18 @@ their tags and PR history.
   reported, also where the rate stays the same. A burst for a direction whose rate is `0` is a
   `ValueError`.
   Migration: take both; a family without a burst for a direction refuses any value but `None` there
-  (`NotSupportedError`). `get_uplink_limits` reports each burst with its rate, and
-  `get_global_client_limit` reads `None` in both. Proposal
+  (`NotSupportedError`), also where it holds one for the other direction. `get_uplink_limits`
+  reports each burst with its rate, and `get_global_client_limit` reads `None` in both. Proposal
   `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `get_shaping_rules` — a burst held with a rule's limit is reported as `ShapingRule.limit_burst`,
   and the write sets it: `None` removes one the read reported, where some drivers kept it at a
   changed limit. Effective at once, since `None` cannot mean both "keep" and "the device's own"; the
   signatures are unchanged. Migration: fill the field; refuse per value an amount or a rate the
-  family does not hold, one outside its range and one it could only hold rounded; raise `ValueError`
-  for a burst without a limit, a negative amount and a record with every field `None`; a family
+  family does not hold, one it could only hold rounded, and one amount without another that its form
+  needs; send a value outside the documented range, since the device decides on it; raise
+  `ValueError` for a burst without a limit, a negative amount, a record with every field `None`, and
+  a `BurstRate` with a *kbps* or *window_ms* below 1 or a negative *threshold_kbps*; a family
   without a burst refuses any value but `None` (`NotSupportedError`). A burst the record cannot
   state is kept by a write that keeps the rule, does not make the read raise, and is named in a
   `lossy:` line; a burst in the request replaces it. A family whose form requires a burst, and which
