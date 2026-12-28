@@ -103,10 +103,10 @@ class SdwanPolicyManager(Protocol):
         what the policy held in that field's form. It never means "leave as it is" ("``None`` in a
         request", ``docs/archetypes/README.md``). A family that has no such threshold or condition
         refuses a value per value (``NotSupportedError``), naming the field, and its read reports
-        ``None`` or ``False``. A family that cannot hold a policy without a given threshold, or without any,
-        refuses ``None`` in the same way. All refusals come before anything is sent. The driver
-        never writes a figure in the place of ``None``, neither a large one nor the device's own
-        default.
+        ``None`` or ``False``. A family that cannot hold a policy without a given threshold, or
+        without any, refuses ``None`` in the same way. All refusals come before anything is sent.
+        The driver never writes a figure in the place of ``None``, neither a large one nor the
+        device's own default.
 
         *unreported_conditions* is no input. The words of the request must be those of the held
         policy, and the conditions then stay as they are. A request that leaves a held word out is
