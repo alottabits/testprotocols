@@ -919,5 +919,5 @@ def test_the_delta_records_the_decisions_of_pr_145() -> None:
         "as a stated exception to accepted P8",
         "Several entries on one side are alternatives",
         "beside it the interface list is the entry",
-        "is looked up among the interface lists too",
+        "is looked up among the interfaces, the interface lists and the zones",
     )

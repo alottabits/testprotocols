@@ -569,6 +569,8 @@ def test_no_mac_limit_is_none() -> None:
     doc = _doc(importlib.import_module("testprotocols.models.switch").AccessPolicy)
     assert "``None`` means no limit: a write of ``None`` removes a held one" in doc
     assert "is refused per value where no form to remove it is documented" in doc
+    write = _doc(_member("port_security:PortSecurity:set_access_policy"))
+    assert "So ``None``, the default of *max_macs*, removes a held limit, or is refused" in write
 
 
 @pytest.mark.parametrize("path", ["bgp:Bgp:set_bgp_config", "ospf:Ospf:set_ospf_config"])

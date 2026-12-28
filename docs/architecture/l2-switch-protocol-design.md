@@ -1084,8 +1084,8 @@ NTP host or one syslog destination given twice, and covers the QoS rules and the
 reservations and options. A family that can hold only one entry where the contract allows two
 still refuses the second one per value. `AccessPolicy.max_macs=None` means no limit: a write of
 it removes a held one, and is refused per value where no form to remove it is documented (on 5
-of the 6 reviewed families that hold a limit it is removed, on 1 of these 5 not for a sticky
-list; on the other 1 it is refused).
+of the 6 reviewed families that hold a limit it is removed, and 1 of these 5 refuses it per
+value on a sticky list; on the other 1 it is refused).
 
 **2026-12-28 — syslog: one switch family keeps its one server, a named exception to "Undo".**
 "Undo", *Removals* (`docs/archetypes/README.md`), refuses the creation of an object the family

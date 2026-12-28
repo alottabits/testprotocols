@@ -573,7 +573,8 @@ driver does. A driver is a claim, not evidence.
 - **A destination that no rule selects any message for.** `get_syslog_servers` still leaves it out; the
   own-state proposal records the follow-up.
 - **A repeated key as a caller error.** It stays a per-value refusal here, as today. The driver rules
-  leave that question to the review of the list keys.
+  leave that question to the review of the list keys. *Superseded on 2026-12-27*: see the line of that date on a
+  repeated key in "Design delta (2026-12-27)".
 
 ## Release and migration
 
@@ -1413,7 +1414,11 @@ marked "Added 2026-12-27"; this section names the families as "Device checks" do
   two cases the docstrings already state: a destination no role selects a message for (the same docstring), and a
   server learnt from DHCP (`set_syslog_servers`).
 - **P1, a repeated key.** It stays a per-value refusal, `NotSupportedError` ("Out of scope"), as the docstring
-  says; the driver-facing rules leave a docstring its own class.
+  says; the driver-facing rules leave a docstring its own class. *Superseded by the next line.*
+- **2026-12-27, P1, a repeated key.** One key twice in a request is a caller error (`ValueError`), by the maintainer's
+  decision recorded in `docs/proposals/2026-12-24-driver-rules.md`, "Design delta (2026-12-27)". This replaces the line
+  above and the bullet in "Out of scope". A family that holds one destination per host still refuses two keys of the
+  contract on one host per value.
 - **2026-12-27, P1, item 5.** The condition that a part of the network is a *vrf* only once a document establishes it
   as a routing instance is replaced by the maintainer's decision of 2026-12-27:
   `docs/proposals/2026-12-27-servers-channels-bindings.md`, P4. The left-out case, and the one of a destination no
