@@ -18,7 +18,7 @@ STATED: list[tuple[str, str, str, str]] = [
         "ospf",
         "Ospf",
         "set_ospf_config",
-        "a device that renders area IDs dotted reports ``0`` as ``0.0.0.0``",
+        "area IDs read in the dotted form",
     ),
     ("ospf", "Ospf", "set_ospf_config", "derives areas from its interfaces"),
     ("link_aggregation", "LinkAggregation", "set_group", "member ports in no particular order"),
@@ -29,7 +29,7 @@ STATED: list[tuple[str, str, str, str]] = [
     ("nat_rules", "NatRules", "set_one_to_one_rules", "mappings in no particular order"),
     ("nat_rules", "NatRules", "set_one_to_many_rules", "port forwards, in no particular order"),
     ("nat_rules", "NatRules", "set_port_forwarding_rules", "rules in no particular order"),
-    ("nat_rules", "NatRules", "set_outbound_rules", "rules in no particular order"),
+    ("nat_rules", "NatRules", "set_outbound_rules", "rules in evaluation order"),
     (
         "routed_interfaces",
         "RoutedInterfaces",

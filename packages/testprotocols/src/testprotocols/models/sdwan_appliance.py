@@ -91,9 +91,21 @@ class RuleProtocol(StrEnum):
 class L3Rule:
     """A single ordered L3 firewall rule — 5-tuple match plus an action.
 
-    A managed appliance evaluates its L3 policy as a flat, ordered list of these
-    (not as netfilter INPUT/OUTPUT/FORWARD chains). The CIDR fields take
-    ``"any"`` when unconstrained.
+    A managed appliance evaluates its L3 policy as a flat, ordered list of these (not as netfilter
+    INPUT/OUTPUT/FORWARD chains).
+
+    The addresses have two forms each: ``src_cidrs`` and ``dst_cidrs``, tuples of prefixes (the
+    empty tuple is any address), and ``src_cidr`` and ``dst_cidr``, the released texts (``"any"``,
+    one prefix, or several joined by commas). A driver fills both. ``None`` in a text reads as any
+    address, as announced, so a side that holds prefixes never has it. Read the addresses with
+    ``testoperations.pairs.l3_rule_src_cidrs`` and ``l3_rule_dst_cidrs``; a rule built for a write
+    member fills both forms. The order of the prefixes has no meaning: two sides are equal where
+    they hold the same prefixes, compared by value. A family that holds one address per side refuses
+    several per value. A side that names something other than an address (a domain name) reads
+    ``()``, with that condition in ``unreported_matches``.
+
+    Deprecated: *src_cidr* and *dst_cidr*; use *src_cidrs* and *dst_cidrs*, which default to ``()``
+    at removal. Removal not before the first release 6 months after the release that deprecates it.
 
     The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of
     :class:`PortRange` (the empty tuple is any port), and ``src_port`` and ``dst_port``, the
@@ -105,11 +117,6 @@ class L3Rule:
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
-    deprecates it.
-
-    Deprecated: ``"any"`` as "unconstrained" in *src_cidr* and *dst_cidr*; the fields become
-    ``str | None``, with ``None`` meaning unconstrained, and ``"any"`` means unconstrained
-    until then. Removal not before the first release 6 months after the release that
     deprecates it.
 
     *traffic_logging* is the rule's logging level, the typed form beside the released
@@ -136,13 +143,17 @@ class L3Rule:
     switch refuses ``False`` per value. The state is not part of the rule's place in the order.
     It is not whether the rule takes effect.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     Deprecated: *syslog_enabled*; use *traffic_logging*, read through
     ``testoperations.pairs.l3_rule_traffic_logging``. After the period *syslog_enabled* goes and
@@ -158,9 +169,9 @@ class L3Rule:
 
     action: RuleAction
     protocol: RuleProtocol = RuleProtocol.ANY
-    src_cidr: str = "any"
+    src_cidr: str | None = "any"  # deprecated: use src_cidrs
     src_port: str | None = "any"
-    dst_cidr: str = "any"
+    dst_cidr: str | None = "any"  # deprecated: use dst_cidrs
     dst_port: str | None = "any"
     comment: str = ""
     syslog_enabled: bool = False  # deprecated: use traffic_logging
@@ -168,6 +179,8 @@ class L3Rule:
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     traffic_logging: TrafficLogging | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    src_cidrs: tuple[str, ...] | None = field(default=None, kw_only=True)
+    dst_cidrs: tuple[str, ...] | None = field(default=None, kw_only=True)
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
@@ -200,13 +213,24 @@ class L7Rule:
     whose ``ApplicationCategory`` the family has no counterpart for is refused per value
     (``docs/archetypes/README.md``, "Per-value refusal").
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    A ``DscpMatch`` has no spelling in the released pair, and every family refuses it per value
+    until a page shows an L7 firewall rule on DSCP. A rule with several conditions that a match kind
+    could each state has *match* ``None`` and names every one of them there: no driver picks one. On
+    a read, *match* and the released pair are all ``None`` where the rule's only conditions are in
+    ``unreported_matches``. In a write, a rule with no match and no such word is a caller error
+    (``ValueError``).
+
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
@@ -474,8 +498,15 @@ class IpRangeMatch:
     cidr: str
 
 
-TrafficMatch = ApplicationMatch | CategoryMatch | HostMatch | PortMatch | IpRangeMatch
-"""What an L7 or shaping rule selects: one of the five match kinds."""
+@dataclass(frozen=True)
+class DscpMatch:
+    """Traffic that arrives with one of these DSCP values, each 0 to 63; at least one."""
+
+    dscp: frozenset[int]
+
+
+TrafficMatch = ApplicationMatch | CategoryMatch | HostMatch | PortMatch | IpRangeMatch | DscpMatch
+"""What an L7 or shaping rule selects: one of the six match kinds."""
 
 
 # --- Traffic shaping ---
@@ -539,26 +570,45 @@ class DeclaredCapacity:
     enforcement: CapacityEnforcement
 
 
+class LimitScope(StrEnum):
+    """What one ``ShapingRule.bandwidth_limit_kbps`` is shared by."""
+
+    CLASS = "class"  # all traffic the rule matches, together
+    CLIENT = "client"  # each client on its own
+
+
 @dataclass
 class ShapingRule:
     """A traffic-shaping rule — match a traffic class, then limit / mark / prioritize.
 
-    The match has two forms: *match*, a :data:`TrafficMatch`, and *match_type* / *value*,
-    the released pair. A driver fills either form or both; the pair stays required, ``None``
-    for both where only *match* is filled. Read the match with
-    ``testoperations.pairs.shaping_rule_match``; a rule built for a write member
-    (``TrafficShaping.set_shaping_rules``) fills both forms. Both forms use the L7 match
-    vocabulary (by application, application category, host, port, or IP range).
+    The match has two forms: *match*, a :data:`TrafficMatch`, and *match_type* / *value*, the
+    released pair. A driver fills either form or both; the pair stays required, ``None`` for both
+    where only *match* is filled. Read the match with ``testoperations.pairs.shaping_rule_match``; a
+    rule built for a write member (``TrafficShaping.set_shaping_rules``) fills both forms. Both
+    forms use the L7 match vocabulary (by application, application category, host, port, or IP
+    range), and *match* also takes a ``DscpMatch``, for which the released pair has no spelling:
+    both are ``None``.
+
+    ``DscpMatch`` states a rule whose only condition is the DSCP value. A rule that also matches one
+    address family only names that condition in ``unreported_matches``. A rule with several
+    conditions that a match kind could each state has *match* ``None`` and names every one of them
+    there: no driver picks one. On a read, *match* and the released pair are all ``None`` where the
+    rule's only conditions are in ``unreported_matches``. In a write, a rule with no match and no
+    such word is a caller error (``ValueError``).
 
     Deprecated: *match_type* and *value*, the released pair; use *match*. At removal the
     pair goes and *match* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
 
-    ``bandwidth_limit_kbps`` caps the class (``None`` = uncapped); ``dscp_tag`` applies a
-    DSCP marking (``None`` = leave unmarked); ``priority`` and ``priority_level`` set relative
-    scheduling.
-    A ``bandwidth_limit_kbps`` the family cannot express is refused per value
-    (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
+    ``bandwidth_limit_kbps`` caps the traffic the rule matches (``None`` = uncapped), and
+    *limit_scope* says whether all of it shares the limit (``LimitScope.CLASS``) or each client has
+    the limit for itself (``LimitScope.CLIENT``). A family refuses per value a limit with a scope it
+    does not hold. Without a limit the scope reads ``CLASS``, and ``CLIENT`` in a request is a
+    caller error (``ValueError``). A held rule with a limit of each scope makes the read raise.
+
+    ``dscp_tag`` applies a DSCP marking (``None`` = leave unmarked); ``priority`` and
+    ``priority_level`` set relative scheduling. A ``bandwidth_limit_kbps`` the family cannot express
+    is refused per value (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
 
     *priority* is the neutral level and *priority_level* the device's own priority value on the
     family's documented scale, which the driver's docstring states. A rule states at least one of
@@ -595,9 +645,10 @@ class ShapingRule:
     read of a rule whose level it cannot state, until a proposal retypes the field to the
     device's word.
 
-    Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads it. Where a field has
-    a text and a typed form, the key compares the value the ``testoperations.pairs`` reader gives,
-    never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
+    Its key is its match and *unreported_matches*: the match as
+    ``testoperations.pairs.shaping_rule_match`` reads it, the words compared as a set. Where a field
+    has a text and a typed form, the key compares the value the ``testoperations.pairs`` reader
+    gives, never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
     ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
     order and not part of its key, so a write pairs requested entries with held ones by the key
     ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
@@ -613,13 +664,24 @@ class ShapingRule:
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
+
+    One exception to the empty tuple: a family that holds every ``PortMatch`` for IPv4 packets only
+    accepts one and reads it without a word for the address family. Such a rule takes no IPv6
+    packet, and its empty tuple does not say so; the driver's docstring does (``lossy:``). The limit
+    holds for every rule on a port there, so it is a fact of the family and not of one rule, and a
+    word would make a released request read back differently (``docs/archetypes/README.md``, "Read
+    and write reach"; ``GAPS.md``, 2026-12-27).
     """
 
     name: str
@@ -631,6 +693,7 @@ class ShapingRule:
     match: TrafficMatch | None = field(default=None, kw_only=True)
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
+    limit_scope: LimitScope = field(default=LimitScope.CLASS, kw_only=True)
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
@@ -640,6 +703,9 @@ class ShapingRule:
 @dataclass
 class NatInboundAllow:
     """An inbound allowance attached to a 1:1 NAT mapping.
+
+    It has no *unreported_matches*: a held allowance of a protocol that ``RuleProtocol`` has no
+    member for makes the read raise, naming the rule (``GAPS.md``, 2026-12-26).
 
     Deprecated: ``["any"]`` as "any remote address" in *allowed_remote_cidrs*; the
     field's default narrows to an empty list, meaning any remote address, and ``["any"]``
@@ -666,22 +732,26 @@ class PortForwardRule:
     ``OneToManyNatRule.port_forwards``) fills both forms. ``""`` and ``()`` mean no port
     given; a family that forwards one port or one range refuses other values per value.
 
-    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
-    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
-    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
-    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A read reports ``"any"`` only where the device's own
+    entry names no uplink and so applies to every one. It is never derived from the uplinks an entry
+    happens to cover. An entry that names several uplinks reads as one rule for each of them; a
+    request that holds all of these keeps the entry, and one that holds some of them narrows it to
+    those. A named *uplink* is the uplink name (``testprotocols.wan_uplinks``). A family that binds
+    this kind of rule to no uplink refuses a named *uplink* per value, and a family that binds it to
+    exactly one uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value
+    refusal").
 
-    A rule is identified by ``(protocol, public ports, uplink)``, the public ports as
-    ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label
-    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
-    by key").
+    A rule is identified by ``(protocol, public ports, uplink, unreported_matches)``, the public
+    ports as ``testoperations.pairs.port_forward_rule_public_ports`` reads them and the words
+    compared as a set; *name* is a label (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key").
 
     Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and its own
-    ``(protocol, public ports)``: a nested forward takes the parent's uplink, and its own *uplink*
-    field takes no part in it. The read fills a nested forward's *uplink* with the parent's; on a
-    request the field is the parent's value or left at its default ``"any"``, which reads "the
-    parent's uplink" there, and any other value is a caller error (``ValueError``, before any read):
-    no family holds a forward on another uplink than its parent's.
+    ``(protocol, public ports, unreported_matches)``: a nested forward takes the parent's uplink,
+    and its own *uplink* field takes no part in it. The read fills a nested forward's *uplink* with
+    the parent's; on a request the field is the parent's value or left at its default ``"any"``,
+    which reads "the parent's uplink" there, and any other value is a caller error (``ValueError``,
+    before any read): no family holds a forward on another uplink than its parent's.
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
     entry switched off by the entry's own setting. ``True`` otherwise,
@@ -691,13 +761,17 @@ class PortForwardRule:
     ``OneToManyNatRule.port_forwards`` states its own. It is not whether the device translates by
     the entry (``NatRules.get_translations``).
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     Deprecated: *public_port* and *local_port*, the released text forms; use
     *public_ports* and *local_ports*. At removal, the text fields go and the typed fields
@@ -736,14 +810,18 @@ class OneToOneNatRule:
     never dropped. A family whose plane requires an allowance on every rule refuses an empty list
     per value.
 
-    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
-    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
-    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
-    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A read reports ``"any"`` only where the device's own
+    entry names no uplink and so applies to every one. It is never derived from the uplinks an entry
+    happens to cover. An entry that names several uplinks reads as one rule for each of them; a
+    request that holds all of these keeps the entry, and one that holds some of them narrows it to
+    those. A named *uplink* is the uplink name (``testprotocols.wan_uplinks``). A family that binds
+    this kind of rule to no uplink refuses a named *uplink* per value, and a family that binds it to
+    exactly one uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value
+    refusal").
 
-    A rule is identified by ``(public_ip, uplink)``; *name* is a label
-    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
-    by key").
+    A rule is identified by ``(public_ip, uplink, unreported_matches)``, the words compared as a
+    set; *name* is a label (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key").
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
     entry switched off by the entry's own setting. ``True`` otherwise,
@@ -752,13 +830,17 @@ class OneToOneNatRule:
     whose entries have no switch refuses ``False`` per value. It is not whether the device
     translates by the entry (``NatRules.get_translations``).
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -779,14 +861,19 @@ class OneToOneNatRule:
 class OneToManyNatRule:
     """A 1:many (PAT) mapping — one public IP, many port-based forwards.
 
-    ``"any"`` in *uplink* is every uplink; a named *uplink* is the uplink name
-    (``testprotocols.wan_uplinks``). A family that binds this kind of rule to no
-    uplink refuses a named *uplink* per value, and a family that binds it to exactly one
-    uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value refusal").
+    ``"any"`` in *uplink* is every uplink. A read reports ``"any"`` only where the device's own
+    entry names no uplink and so applies to every one. It is never derived from the uplinks an entry
+    happens to cover. An entry that names several uplinks reads as one rule for each of them; a
+    request that holds all of these keeps the entry, and one that holds some of them narrows it to
+    those. A named *uplink* is the uplink name (``testprotocols.wan_uplinks``). A family that binds
+    this kind of rule to no uplink refuses a named *uplink* per value, and a family that binds it to
+    exactly one uplink refuses ``"any"`` per value (``docs/archetypes/README.md``, "Per-value
+    refusal").
 
-    It carries no name: it is identified by ``(public_ip, uplink)`` (``docs/proposals/README.md``,
-    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards
-    is identified by the parent's key and its own ``(protocol, public ports)``; the nested forward's
+    It carries no name: it is identified by ``(public_ip, uplink, unreported_matches)``, the words
+    compared as a set (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards is identified by the
+    parent's key and its own ``(protocol, public ports, unreported_matches)``; the nested forward's
     own *uplink* takes no part in it (``PortForwardRule``).
 
     The mapping has no state of its own in this record: each forward states its own
@@ -796,13 +883,17 @@ class OneToManyNatRule:
     own. Where the rule exists on the device only through its forwards, a rule with none
     cannot read back and is refused per value (``docs/archetypes/README.md``, "Reads back").
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     Deprecated: ``"any"`` as "any uplink" in *uplink*; the field narrows to
     ``str | None``, with ``None`` meaning any uplink, and ``"any"`` means any uplink until
@@ -1105,11 +1196,17 @@ class DhcpOption:
     code through the field and never in the list as well; where the device holds both and
     they differ, the read fails (``docs/archetypes/README.md``, "Ambiguous object"). A code
     the record has no field for is an option of the list like any other.
+
+    ``enabled`` is the option's own switch as configured: ``False`` means the device holds the
+    option switched off by its own setting; ``True`` otherwise, also on a family whose options have
+    no such setting. A family without the switch refuses ``False`` per value. It is not part of the
+    key.
     """
 
     code: int
     type: DhcpOptionType
     value: str
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -1122,11 +1219,17 @@ class DhcpReservation:
 
     *name*: a family that requires a name refuses an empty one per value; a family that holds
     none refuses a non-empty one per value (``docs/archetypes/README.md``, "Reads back").
+
+    ``enabled`` is the reservation's own switch as configured: ``False`` means the device holds the
+    reservation switched off by its own setting; ``True`` otherwise, also on a family whose
+    reservations have no such setting. A family without the switch refuses ``False`` per value. It
+    is not part of the key.
     """
 
     mac: str
     ip: str
     name: str = ""
+    enabled: bool = field(default=True, kw_only=True)  # own switch; False = held switched off
 
 
 @dataclass
@@ -1156,6 +1259,9 @@ class VlanConfig:
     ``InterfaceDhcpConfig.relay_targets``. ``DhcpMode.RELAY`` with an empty list is a
     caller error, ``ValueError`` before any write (``docs/archetypes/README.md``, "Caller
     error").
+
+    *dns_servers* is ordered, the first preferred. *relay_targets* and *reserved_ranges* are sets:
+    their order has no meaning.
 
     ``interface`` is the parent interface the VLAN is bound to, where the plane binds one.
     On a write, ``None`` is the driver's default LAN interface, which the driver states; an
@@ -1526,14 +1632,17 @@ class FlowMatch:
     unconstrained; ports may be a single port, a range (``"8000-8100"``),
     or a comma list.
 
-    The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of
-    :class:`PortRange` (the empty tuple is any port), and ``src_port`` and ``dst_port``, the
-    released texts. A driver fills either form or both; a text keeps its released default
-    ``"any"``, or is ``None`` where only the typed form is filled. Read the ports with
-    ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``; a match built
-    for a write member (``SiteToSiteVpn.set_vpn_exclusions``, and
-    ``SdwanPolicyManager.set_uplink_selection`` through ``UplinkSelectionRule.match``) fills
-    both forms.
+    It has no *unreported_matches*: a condition it does not state, a protocol that ``RuleProtocol``
+    has no member for included, is named on the ``VpnExclusion`` or ``UplinkSelectionRule`` around
+    it.
+
+    The ports have two forms each: ``src_ports`` and ``dst_ports``, tuples of :class:`PortRange`
+    (the empty tuple is any port), and ``src_port`` and ``dst_port``, the released texts. A driver
+    fills either form or both; a text keeps its released default ``"any"``, or is ``None`` where
+    only the typed form is filled. Read the ports with ``testoperations.pairs.flow_match_src_ports``
+    and ``flow_match_dst_ports``; a match built for a write member
+    (``SiteToSiteVpn.set_vpn_exclusions``, and ``SdwanPolicyManager.set_uplink_selection`` through
+    ``UplinkSelectionRule.match``) fills both forms.
 
     Deprecated: *src_port* and *dst_port*, the released text forms; use *src_ports* and
     *dst_ports*. Removal not before the first release 6 months after the release that
@@ -1607,20 +1716,34 @@ class UplinkClass:
 class VpnExclusion:
     """One overlay exclusion: the flows it matches and the exit they leave by.
 
-    ``match`` is the key; ``exit`` is required: an uplink name
-    (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
-    ``UplinkClass``, the class of uplinks it leaves by; or ``ExclusionExit.DEVICE_CHOICE``,
-    breakout by the device's own selection among the uplinks the family breaks out to the
-    internet by. ``FlowMatch`` stays a match only; the exit is a field of the exclusion, the
-    one record that has an action. Two exclusions are the same exclusion where their matches
-    are the same, as ``SiteToSiteVpn.set_vpn_exclusions`` states.
+    The key is ``(match, unreported_matches)``, the words compared as a set; ``exit`` is required:
+    an uplink name (``testprotocols.wan_uplinks``), the uplink the excluded traffic leaves by; an
+    ``UplinkClass``, the class of uplinks it leaves by; or ``ExclusionExit.DEVICE_CHOICE``, breakout
+    by the device's own selection among the uplinks the family breaks out to the internet by.
+    ``FlowMatch`` stays a match only; the exit is a field of the exclusion, the one record that has
+    an action. Two exclusions are the same exclusion where their keys are the same, as
+    ``SiteToSiteVpn.set_vpn_exclusions`` states. The word by which two overlapping exclusions name
+    each other is not part of the key (``SiteToSiteVpn.get_vpn_exclusions``).
+
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
 
     The record compares by field and does not hash: its ``match`` is a ``FlowMatch``, a record
     that does not hash.
     """
 
-    match: FlowMatch  # the key
+    match: FlowMatch  # with unreported_matches, the key
     exit: str | UplinkClass | ExclusionExit  # an uplink name, a class of uplinks, or DEVICE_CHOICE
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -1637,14 +1760,15 @@ class UplinkSelectionRule:
     A match, a preferred uplink or a performance class the family cannot express is refused
     per value (``docs/archetypes/README.md``, "Per-value refusal").
 
-    Its key is ``(scope, match)``, the ``FlowMatch`` compared as
-    ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the addresses; the
-    ports as ``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports`` read them).
-    A family with split steering surfaces holds one match in both scopes, and both rules are live
-    (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``, "Matched
-    by key"). Its position is its place in the evaluation order and not part of its key, so a write
-    pairs requested entries with held ones by the key ("Matched by key"). *name* is a label: no
-    member addresses a rule by it, and two rules may share it.
+    Its key is ``(scope, match, unreported_matches)``, the words compared as a set and the
+    ``FlowMatch`` as ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in
+    the addresses; the ports as ``testoperations.pairs.flow_match_src_ports`` and
+    ``flow_match_dst_ports`` read them). A family with split steering surfaces holds one match in
+    both scopes, and both rules are live (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
+    order and not part of its key, so a write pairs requested entries with held ones by the key
+    ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
+    it.
 
     ``performance_class`` pairs by the SLA policy's key, its *name* (``SLAPolicy``: one policy
     per name).
@@ -1652,13 +1776,17 @@ class UplinkSelectionRule:
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -1713,33 +1841,62 @@ class UplinkSelectionSettings:
 # --- Static routes ---
 
 
+class DiscardNotice(StrEnum):  # request and result
+    """Whether the device tells the sender that a discard route dropped its packet. ``SENT``: it is
+    set to send an ICMP unreachable message; it may limit their rate. ``SILENT``: it sends none.
+    ``UNSTATED``: the record does not say which.
+    """
+
+    SENT = "sent"
+    SILENT = "silent"
+    UNSTATED = "unstated"
+
+
 @dataclass(kw_only=True)
 class StaticRoute:
-    """One static route entry: a destination and one next hop.
+    """One static route entry: a destination and one next hop, or none, for a discard route.
 
-    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and
-    one next hop. Every static route the record describes is listed and managed, whoever
-    created it (``docs/archetypes/README.md``, "Read and write reach").
+    A ``StaticRoute`` is one entry of the static routes the device holds: one destination and one
+    next hop, or none, for a discard route. Every static route the record describes is listed and
+    managed, whoever created it (``docs/archetypes/README.md``, "Read and write reach").
 
     The next hop is an address (``gateway``), an interface (``interface``), or both, the address
-    then reached through that interface. At least one of the two is given: both ``None`` is
-    malformed (``ValueError``) in every family. ``gateway`` is an address of the destination's
-    address family (another family is a ``ValueError``). Both fields are required, with no
-    default: the caller states both parts of the next hop, ``None`` included. The record is
-    keyword-only. ``interface`` is reported wherever the entry holds one, also where the family
-    stores the interface the gateway lies behind. A family whose entry always names an exit
-    interface reads it on every entry and refuses ``interface=None`` per value: the entry could
-    not read back without one.
+    then reached through that interface. ``gateway`` is an address of the destination's address
+    family (another family is a ``ValueError``). Both fields are required, with no default: the
+    caller states both parts of the next hop, ``None`` included. The record is keyword-only.
+    ``interface`` is reported wherever the entry holds one, also where the family stores the
+    interface the gateway lies behind. A family whose entry always names an exit interface reads it
+    on every entry with a next hop and, for such an entry, refuses ``interface=None`` per value: the
+    entry could not read back without one.
+
+    ``discard=True`` is a route with no next hop: the device drops the traffic. ``gateway`` and
+    ``interface`` are then both ``None``; one given with ``discard=True``, or both ``None`` with
+    ``discard=False``, is malformed (``ValueError``) in every family. A family that writes the route
+    as a next hop through a null interface reads it as ``discard=True`` and refuses that interface's
+    name in ``interface`` per value, naming ``discard``. A family that has no such route refuses
+    ``True`` per value.
+
+    ``discard_notice`` says whether the sender is told. It is given exactly when ``discard`` is
+    ``True``: ``None`` means that the entry is no discard route, and any other combination is
+    malformed (``ValueError``) in every family. It is not part of the key.
+
+    A read gives ``UNSTATED`` only where neither the held configuration nor the family's
+    documentation shows which applies; the driver's docstring says so and names the open question.
+    In a request ``UNSTATED`` has the same meaning: the caller makes no statement. The driver writes
+    the route and touches no setting that decides the notice. A family takes exactly the values its
+    read can give for such a route and refuses the others per value, so every entry a read returned
+    can be written again and reads the same.
 
     *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface)``
     (``docs/proposals/README.md``, question 12, *Identity*), addresses and prefixes compared by
-    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry
-    per next hop it is that entry's key; on a family that holds one route object with a list of
-    next hops it is the next hop's key within the route. Every next hop the device holds is one
-    record. Where the device holds two entries of one key (a family whose own key is a number it
-    assigns), the read raises naming them ("Ambiguous object"), and a removal by the key removes
-    every one ("Where two or more held objects answer to the key itself"). Nothing else of the
-    entry is a key.
+    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry per
+    next hop it is that entry's key; on a family that holds one route object with a list of next
+    hops it is the next hop's key within the route. Every next hop the device holds is one record.
+    Where the device holds two entries of one key (a family whose own key is a number it assigns),
+    the read raises naming them ("Ambiguous object"), and a removal by the key removes every one
+    ("Where two or more held objects answer to the key itself"). Nothing else of the entry is a key.
+    The discard route of a destination is the entry whose ``gateway`` and ``interface`` are both
+    ``None``; no other entry has that key, so ``discard`` adds no argument to a removal.
 
     ``name`` is a label, not a key. ``None`` means the entry holds no name: the family's name,
     description or comment field is empty, or the family has none. A family with no such field
@@ -1771,10 +1928,10 @@ class StaticRoute:
     value. A family that numbers its instances reports instance 0 as ``None``.
 
     ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
-    hop follows; ``None`` binds none. The route is withdrawn while that probe's verdict is
-    ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed while it is
-    ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write the probe
-    must exist: the field does not create it. The device may delete the probe later
+    hop, or this discard route, follows; ``None`` binds none. The route is withdrawn while that
+    probe's verdict is ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed
+    while it is ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write
+    the probe must exist: the field does not create it. The device may delete the probe later
     (``ProbeSchedule.age_out_s``), and so may a caller (``ReachabilityProbe.remove_probe``). The
     read then reports the name where the route's configuration still holds it. Where the device
     still holds the binding and the name can no longer be read, the read raises the
@@ -1828,6 +1985,8 @@ class StaticRoute:
     distance: int | None = None  # the device's own scale; None = none configured
     tag: int | None = None  # the numeric route tag, 1 to 4294967295; None = the entry carries none
     enabled: bool = True  # the entry's own administrative state; False = held switched off
+    discard: bool = False  # True = no next hop: the device drops the traffic
+    discard_notice: DiscardNotice | None = None  # given exactly when discard is True
 
 
 # --- BGP ---
@@ -1875,6 +2034,9 @@ class BgpNeighbor:
     stop or activation held on a peer group or on the process is not the neighbour's. A
     family without a switch refuses its ``False`` per value. Neither is part of what
     identifies the neighbour.
+
+    A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
+    address twice in one request is a caller error (``ValueError``).
     """
 
     peer_ip: str
@@ -1919,6 +2081,8 @@ class BgpConfig:
     and written by ``Bgp.get_configured_bgp_router_id`` and
     ``Bgp.set_configured_bgp_router_id``. The router ID configured outside any protocol is read
     and written by ``Bgp.get_device_router_id`` and ``Bgp.set_device_router_id``.
+
+    *advertised_networks* is a set, compared by value.
     """
 
     enabled: bool

@@ -13,13 +13,34 @@ from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 
 @dataclass(frozen=True)
 class OutboundNatRule:
-    """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address.
+    """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address, or
+    untranslated.
 
-    One rule per uplink, keyed by *uplink*, the uplink name (``testprotocols.wan_uplinks``);
-    ports are always rewritten (port overload).
-    *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
-    inside source. *translated_address* is the one address the sources share (a pool of one),
-    ``None`` meaning the uplink's own address.
+    A rule is identified by ``(uplink, source_cidrs, destination_cidrs, unreported_matches)``, the
+    prefixes compared as sets and by value. ``None`` is an uplink value of its own: a rule for every
+    uplink and a rule that names one are two rules. Several rules may share an uplink. The words of
+    *unreported_matches* are compared as a set.
+
+    *uplink* is the uplink name (``testprotocols.wan_uplinks``), or ``None``. *uplink* is ``None``
+    where the device's own rule names no interface that the traffic leaves through, so it applies to
+    every uplink. It is never derived from the uplinks a rule happens to cover. A family whose rules
+    always name an interface refuses ``None`` per value (``NotSupportedError``). ``""`` and
+    ``"any"`` are a caller error (``ValueError``). A device rule on several named uplinks reads as
+    one rule for each of them.
+
+    *source_cidrs* limits the inside sources the rule matches, the empty tuple meaning every inside
+    source. *destination_cidrs* limits the destinations the rule matches, the empty tuple meaning
+    every destination. A family that cannot match on a destination refuses a non-empty tuple per
+    value.
+
+    *translated_address* is the one address the sources share (a pool of one), ``None`` meaning the
+    uplink's own address. Where a rule translates, ports are always rewritten (port overload).
+    ``leaves_untranslated=True`` means that traffic the rule matches leaves with its own source
+    address, and no later rule translates it. *translated_address* has no meaning there: it reads
+    ``None``, and a request that gives both is a caller error (``ValueError``). Such a rule works
+    only ahead of the rule it exempts from, so a request lists it first. A family that has no such
+    rule refuses ``True`` per value. Neither field is part of the key: they are what the rule does,
+    not what it matches.
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
     entry switched off by the entry's own setting. ``True`` otherwise,
@@ -28,19 +49,25 @@ class OutboundNatRule:
     whose entries have no switch refuses ``False`` per value. It is not whether the device
     translates by the entry (``NatRules.get_translations``).
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
-    uplink: str  # the uplink traffic leaves through; the key
-    source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
-    translated_address: str | None = None  # None = the uplink's own address; else one address
+    uplink: str | None  # the uplink traffic leaves through; None = every uplink
+    source_cidrs: tuple[str, ...] = ()  # inside sources matched; () = every inside source
+    translated_address: str | None = None  # None = the uplink's own, if translated
     enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
+    destination_cidrs: tuple[str, ...] = field(default=(), kw_only=True)  # () = every destination
+    leaves_untranslated: bool = field(default=False, kw_only=True)  # exempt from translation
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
@@ -345,19 +372,17 @@ class FlowExportProtocol(StrEnum):
 class FlowExportConfig:
     """The export of flow records to one collector, as ``FlowExport`` writes and reads it.
 
-    *collector_address* and *collector_port* name the collector; the port is required, as the
-    class has no single standard port. *protocol* is the export format, a field because the
-    test decodes what it captures and the families export different versions. *interfaces* are
-    the interfaces whose received (ingress) traffic is exported. *source* is the source address
-    of export packets, an address the device holds, in address form only. *sampling_rate* is
-    one packet in N, 1 meaning every packet. An empty *interfaces* is a caller error
-    (``ValueError``): it does not mean every interface, unlike the empty tuples elsewhere in
-    the contract that mean any; removal is ``set_flow_export(None)``. A *collector_port* of 0
-    is a caller error (``ValueError``).
-    *enabled* is the export's own switch as configured, that of the record's collector:
-    ``False`` means the device holds the export to it switched off by its own setting; ``True``
-    otherwise, also on a family whose export has no such setting. A device-wide flow service is
-    not the export's.
+    *collector_address* and *collector_port* name the collector; the port is required, as the class
+    has no single standard port. *protocol* is the export format, a field because the test decodes
+    what it captures and the families export different versions. *interfaces* are the interfaces
+    whose received (ingress) traffic is exported. *source* is the source address of export packets,
+    an address the device holds, in address form only. *sampling_rate* is one packet in N, 1 meaning
+    every packet. ``interfaces=()`` means that the export is held and no interface feeds it, never
+    "every interface". A family that cannot hold such an export refuses it per value. Removal is
+    ``set_flow_export(None)``. A *collector_port* of 0 is a caller error (``ValueError``). *enabled*
+    is the export's own switch as configured, that of the record's collector: ``False`` means the
+    device holds the export to it switched off by its own setting; ``True`` otherwise, also on a
+    family whose export has no such setting. A device-wide flow service is not the export's.
     """
 
     collector_address: str
@@ -373,14 +398,16 @@ class FlowExportConfig:
 class PortLinkConfig:
     """The configured speed, duplex and negotiation of a physical port, as ``PortLink`` holds it.
 
-    With ``auto_negotiate=True``, both values ``None`` negotiates freely and a set value is the
-    only one advertised. ``auto_negotiate=False`` forces the port to the speed and duplex given;
-    both are then required (``ValueError``). ``Duplex.AUTO`` is not a value of this record
-    (``ValueError``): *duplex* is ``Duplex.FULL`` or ``Duplex.HALF``, ``None`` not restricted.
+    *speeds_mbps* are speeds in Mbit/s, a set without an order. With ``auto_negotiate=True`` they
+    are the speeds the port advertises, an empty set meaning no restriction, and *duplex* is the
+    only duplex mode advertised, ``None`` meaning no restriction. With ``auto_negotiate=False`` the
+    port is forced: exactly one speed and a *duplex* are required (``ValueError`` otherwise).
+    ``Duplex.AUTO`` is not a value of this record (``ValueError``): *duplex* is ``Duplex.FULL`` or
+    ``Duplex.HALF``, ``None`` not restricted.
     """
 
     auto_negotiate: bool
-    speed_mbps: int | None = None  # None = not restricted
+    speeds_mbps: frozenset[int] = frozenset()  # empty = not restricted
     duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted
 
 
@@ -430,6 +457,10 @@ class SnmpCommunity:
 
     ``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states it
     for a destination.
+
+    A community is identified by its string. The same string twice in one request is a caller error
+    (``ValueError``). Two ``DEVICE_STORED`` forms of one string may differ, and the driver's
+    docstring says whether it can tell; where it cannot, the device decides.
     """
 
     name: Secret = field(repr=False)  # the community string, in the form the family gives it
@@ -538,12 +569,16 @@ class RemoteLoginAuthKind(StrEnum):
     accounts. ``LOCAL_ACCOUNTS``: the line itself checks the device's local user table, whatever
     the login order holds. ``LOCAL_ACCOUNTS`` here is not the login source
     ``operator_login.LOCAL_ACCOUNTS``, which names the local accounts in an order.
+
+    ``OWN_ORDER``: the line uses a login order of its own, which ``get_login_order`` does not
+    report. The request enum has no such member, since the contract does not write that order.
     """
 
     LOGIN_ORDER = "login_order"
     PASSWORD = "password"
     LOCAL_ACCOUNTS = "local_accounts"
     NONE = "none"
+    OWN_ORDER = "own_order"  # by a login order of the line's own
     UNKNOWN = "unknown"  # a mode word the driver does not recognise
 
 

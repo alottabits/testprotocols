@@ -189,7 +189,8 @@ family's published operation and cites its source; an unsupported cell raises
 `NotSupportedError` with the source of the absence. For the device-wide switch
 reads that state three cases (`OperatorLogin.get_aaa_model_enabled`,
 `FirewallZones.get_zone_firewall_enabled`,
-`InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference,
+`InterfaceDhcp.get_dhcp_service_enabled`,
+`SyslogConfig.get_syslog_enabled`), only a complete command reference,
 command tree, or complete reference of the feature's whole configuration
 tree, of the family's own operating system, that shows no such switch
 establishes its absence: the read returns `None` citing it, the write
@@ -295,7 +296,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Eighteen named rules every driver of a capability follows, beside the properties above ("Write
+Nineteen named rules every driver of a capability follows, beside the properties above ("Write
 outcome", "Acknowledged calls"): "Per-value refusal", "Caller error", "Shared-object scope" and
 "Asynchronous read", the harmonisation proposal's rules i to iv; "Read and write reach",
 "Unrecognised word" and "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
@@ -308,7 +309,9 @@ write reach", "Ambiguous object" and "Undo"); and "Refusal grounds" (the driver-
 `docs/proposals/2026-12-24-driver-rules.md`, which also rewords "Shared-object scope", "Read and
 write reach", "Matched by key", "Ambiguous object", "Undo" and "No side effects", takes over the
 error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and "Which error"
-below). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
+below); and "One rule table" (the filter-and-NAT-rules proposal,
+`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)" and "Design
+delta (2026-12-27)"). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
 first write). They rest on one principle: a write does what was asked on the named object, and is
@@ -590,6 +593,17 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   address family of an OSPFv3 process. *Why:* the ground of the first: the
   driver's own command would destroy, create or renumber what the caller did
   not name.
+
+  Fourth, a port that holds a QoS rule list other than the one
+  `SwitchQos.set_rules` manages, where the managed list could take effect there
+  only by replacing it
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and its Design
+  delta). No function of `SwitchQos` removes that list, so unlike the first
+  exception the caller cannot always clear it. The refusal names the port and
+  the list. The way out is a port list without that port. Where the other list
+  is bound to the whole switch no port list avoids it, and the refusal says so,
+  since it has no way out to name ("Refusal grounds"). *Why:* the ground of the
+  first.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -605,7 +619,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   updates in place, and where the family can only recreate an object, the
   driver carries the other values across or refuses the write. A new
   object the write creates takes the device's own default for every
-  parameter the read does not report. A change outside the read's reach
+  parameter the read does not report (or the value its docstring states, where
+  the family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`). A change outside the read's reach
   could not be confirmed by the read.
 
   A setting of the object that the record has no field for is no obstacle. The
@@ -620,15 +636,22 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   *Match conditions.* A rule that also matches on something the record has no
   field for (an application, a DSCP value), or that only applies in a time
   range, is reported, and its *unreported_matches* names the condition in the
-  device's own words; the empty tuple means that the reported fields are the
-  whole match. On a write, a rule equal to a held one keeps that rule and its
-  conditions. A rule that names a condition no held rule carries is refused
-  per value, since the record cannot say what the condition is. A rule given
-  without the held rule's conditions is another rule: it is written as asked,
-  without them. *Why:* without the field, a rule that blocks one application
-  reads as a rule that blocks everything between two networks. A setting that
-  is not a match condition and has no field is named in the driver's docstring
-  only.
+  device's own words, with its value (`dscp=46`, not `dscp`), the words sorted;
+  the empty tuple means that the reported fields are the whole match. One
+  exception, on a port match, is named below. A protocol that `RuleProtocol` has
+  no member for reads `RuleProtocol.ANY`, with the protocol among the words. When a later release gives a condition a field of
+  its own, its word also stays in the tuple for the deprecation period, 6
+  months. During that period a writer may give the field, the word, or both;
+  where they disagree, the call is a `ValueError`. On a write, a rule equal to a
+  held one keeps that rule and its conditions. A rule that names a condition no
+  held rule carries is refused per value, since the record cannot say what the
+  condition is. A rule given without the held rule's conditions is another rule:
+  it is written as asked, without them. *Why:* without the field, a rule that
+  blocks one application reads as a rule that blocks everything between two
+  networks. An access-list rule also names there an action that lets traffic
+  pass in a way `RuleAction` has no member for (`AccessLists.get_acl`). A
+  setting that is not a match condition and has no field is named in the
+  driver's docstring only.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An
@@ -651,7 +674,20 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   proposal decides how such rules are reported, a driver may say that no function
   reports them. The same holds for the objects `GAPS.md` (2026-12-26, objects that
   a read leaves out on some families) names, and for no other: the docstring of
-  the read says what may be missing. A member's docstring that
+  the read says what may be missing. The contract itself states these exceptions
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and P14):
+  `SwitchQos.get_port_rules`, which has no write, also returns the rules
+  `get_rules` returns, marked *managed*; `AccessLists.get_rule_table`, which has
+  no write either, returns the rules of the device's one rule table that can match
+  a binding's traffic, each with the function or list it belongs to (the
+  filter-and-NAT-rules proposal, "Design delta (2026-12-27, first review of PR
+  #145)");
+  `TrafficShaping.get_shaping_rules`, on a family that holds every `PortMatch`
+  for IPv4 packets only, reports a rule on a port without a word for the address
+  family, since this is a fact of the family and not of one rule, and the word
+  would make a released request read back differently (the same section
+  of that proposal; `GAPS.md`, 2026-12-27); and `GatewayRedundancy` covers the IPv4
+  groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 
@@ -662,7 +698,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   same device list is not part of this list and is left as held. So is an entry the
   member's docstring leaves out by design, because it is not the caller's
   configuration (an NTP server learnt from DHCP), because the record cannot name
-  where it applies (a server of another routing instance), or because reporting it
+  where it applies (an NTP server of another routing instance; a syslog
+  destination of a part of the network that no document establishes as a routing
+  instance), or because reporting it
   would be false (a syslog destination no role selects a message for, since an
   empty role list means every message); the driver's docstring says so. A reported
   entry that holds an unreported part goes whole when the list leaves it out.
@@ -688,7 +726,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
-  device's own default there ("Read and write reach").
+  device's own default there (or the value its docstring states, where the
+  family's form requires one or its default message format is not a syslog
+  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach").
   An address or a prefix has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
@@ -749,7 +789,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   order, the position counts as determined and the write is sent: where
   traffic passes only if each list lets it through, a block of either list
   goes ahead of an allow of the other, whatever the order of the calls, and
-  an order that cannot give this is refused per value. Two rules of different
+  an order that cannot give this is refused per value, save between the access
+  lists of two bindings and for an allow rule that matches replies only
+  ("One rule table"). Two rules of different
   lists that both block with different actions (`RuleAction.DENY` and
   `RuleAction.REJECT`, or a `WebAction.BLOCK` URL pattern beside a rule that
   rejects) have no fixed order: the write is sent, the traffic both
@@ -772,6 +814,74 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   by stating the key. Where the contract states no key and the device can hold
   the same value twice (a list whose order is its meaning), the request is
   sent as given.
+- **One rule table.** Some families hold the rules of all interfaces in one
+  table, in which the first match decides. `AccessLists` and `FirewallZones`
+  both write into it, and this rule gives each rule its place.
+  `AccessLists.get_rule_table` reads the rules of that table that can match a
+  binding's traffic, in the device's order; a stage outside the table that can
+  decide the traffic first is named in the driver's docstring. Where the table
+  judges every packet, a rule that blocks also blocks replies: the caller writes
+  the rule that lets them pass (`SwitchAclRule.replies_only`), and the driver
+  adds none.
+
+  *An access list.* `AccessLists.set_acl` replaces the list it reads, the rules
+  it shares with other bindings included, and keeps the request's order. A
+  shared rule (`SwitchAclRule.beyond_binding`) that is held keeps its place
+  where the request's order allows it, and is moved only where that order needs
+  it, never only to put a block ahead of an allow. The one exception is an allow
+  rule with `SwitchAclRule.replies_only`: held or new, shared or not, it stands
+  ahead of each rule between two interfaces that blocks. It lets in nothing new,
+  and without this "let replies pass, then block one direction" could not be
+  written. The binding's own rules, the new shared rules and the closing element
+  stand ahead of each rule between two interfaces that lets the binding's
+  traffic through, and of a zone's default. An allow rule among these, other
+  than one with `SwitchAclRule.replies_only`, stands behind each rule between
+  two interfaces that blocks that traffic ("Matched by key"); a zone's default does not count as a rule that blocks. A
+  list equal to the read sends nothing.
+
+  Where a rule that the closing element has to stand ahead of itself stands
+  ahead of a held shared rule, the closing element stands ahead of both,
+  provided that every rule of the request from the shared rule on has
+  `RuleAction.DENY`: the same traffic is dropped. Any other order that cannot
+  give this placement is refused per value, naming the rules between two
+  interfaces in the way, and nothing is sent.
+
+  *Example, a changed shared rule.* The device holds one rule that allows
+  `192.0.2.0/24` in from two interfaces, `lan1` and `lan2`. The list of `lan1`
+  reports it with `beyond_binding=True`. Sent back equal, it stays, on `lan1`
+  and `lan2`. Sent back with `198.51.100.0/24` instead, it equals no held rule:
+  the held one is removed, and the new one is written without an interface. It
+  then allows `198.51.100.0/24` in from every interface of the device, not only
+  from those two. To keep the change on `lan1` and `lan2`, leave the shared rule
+  out and write a rule with `beyond_binding=False` through each of the two
+  bindings. Each of these two lists is then closed: it denies what no rule of it
+  matches.
+
+  *Two bindings.* The same traffic can match the lists of two bindings (ingress
+  of one interface, egress of another). They are not judged one after the other.
+  A block of either list goes ahead of an allow of the other where an order
+  gives it without moving a held shared rule. An allow rule with
+  `SwitchAclRule.replies_only` goes ahead of a block of the other list,
+  whichever list is written, since it lets in nothing new. Where no order gives
+  this, the written rules stand behind those of the other binding, and the
+  device decides: the first match. Traffic that one list blocks may then pass by
+  an allow rule of the other. Neither case is refused;
+  `AccessLists.get_rule_table` shows which rule comes first.
+
+  *A zone pair.* A pair that blocks is written behind each access-list allow
+  rule with `SwitchAclRule.replies_only`, and ahead of every other access-list
+  rule that allows and of every pair that accepts. A pair that accepts is
+  written behind every access-list rule, the closing elements included, and
+  behind every pair that blocks. Both stand ahead of the zones' defaults
+  ("Matched by key"). A rule that is off, or that cannot match the pair's
+  traffic, does not count in any of this. An order that cannot give this is
+  refused per value, naming the rules in the way; for a zone's default in the
+  way, the way out is `set_zone_defaults`.
+
+  *A zone's default.* A zone's default is written behind every access-list
+  rule, the closing elements included, and behind every zone pair, whatever its
+  action. A default that is set again with the action it has is put in that
+  place too.
 - **Ambiguous object.** One object the record cannot state fails a read only where
   nothing true can be reported for it. An object's own state is not the ambiguous
   part where its record has a field for it. Where the record can say "not known"
@@ -1056,7 +1166,8 @@ verdicts of `docs/proposals/README.md`.
     cost.
 11. **Method grain.** As proposal question 11, over the ratified family
     list and the capabilities every archetype composing the design's
-    capabilities holds.
+    capabilities holds. A window the corpus shows is worked at the driver
+    level first (verification item 10; proposal question 11, Atomic).
 12. **Unambiguous members.** As proposal question 12, over the ratified
     family list: where the matrix shows families holding a concern in
     different forms, the design has one member per form, and the matrix
@@ -1108,7 +1219,10 @@ verdicts of `docs/proposals/README.md`.
     write disturbs another member's concern instead of refusing is a
     condition. A device resource the drivers find two members writing,
     which the design does not show as split or refused, is a condition
-    folded back into the design.
+    folded back into the design. This item is worked before design item
+    11's Atomic verdict: a window is a finding on the driver until neither
+    the family's documentation nor a comparable driver shows a mechanism
+    that closes it, and only then a question about the shape.
 11. **Unambiguous members in the corpus.** Design question 12 applied to
     the reference implementations, with the driver-facing rules
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",

@@ -592,4 +592,60 @@ def test_find_matching_deny_skips_a_rule_that_carries_a_condition() -> None:
     assert find([deny("time-range night")]) is None
     assert find([deny("time-range night"), whole]) is whole
     doc = " ".join((find_matching_deny.__doc__ or "").split())
-    assert "A rule whose ``unreported_matches`` is not empty is skipped too" in doc
+    assert "A rule whose ``unreported_matches`` is not empty is skipped" in doc
+
+
+# --- several addresses per side (filter and NAT rules, P7) --------------------
+
+
+def _named(rule: L3Rule, src: str = "192.0.2.0/25", dst: str = "any") -> bool:
+    found = find_matching_deny(
+        [rule], protocol=RuleProtocol.ANY, src_cidr=src, dst_cidr=dst, action=RuleAction.DENY
+    )
+    return found is rule
+
+
+def test_find_matching_deny_with_several_addresses() -> None:
+    two = ("192.0.2.0/25", "198.51.100.0/24")
+    text = ", ".join(two)
+    assert _named(L3Rule(RuleAction.DENY, src_cidr=text, src_cidrs=two))
+    # Only contained, not named; and a side with no address.
+    assert not _named(L3Rule(RuleAction.DENY, src_cidrs=("192.0.2.0/24",)))
+    assert not _named(L3Rule(RuleAction.DENY, src_cidrs=()))
+    # Narrower, and held off.
+    assert not _named(
+        L3Rule(RuleAction.DENY, src_cidrs=two, unreported_matches=("application=voip",))
+    )
+    assert not _named(L3Rule(RuleAction.DENY, src_cidrs=two, enabled=False))
+    # The released text form.
+    assert _named(L3Rule(RuleAction.DENY, src_cidr="192.0.2.0/25"))
+    assert _named(L3Rule(RuleAction.DENY, src_cidr=text))
+    # "any" asks for the unrestricted side only.
+    assert _named(L3Rule(RuleAction.DENY), src="any")
+    assert not _named(L3Rule(RuleAction.DENY, src_cidrs=two), src="any")
+    # Two spellings of one prefix are one value; the destination compares the same way.
+    v6 = L3Rule(RuleAction.DENY, dst_cidrs=("2001:DB8:0::/48",))
+    assert _named(v6, src="any", dst="2001:db8::/48")
+    doc = " ".join((find_matching_deny.__doc__ or "").split())
+    assert (
+        "A rule with several addresses on a side matches where *src_cidr* and *dst_cidr* are each"
+        " among them: it blocks that pair as well." in doc
+    )
+
+
+def test_build_deny_rule_fills_both_address_forms() -> None:
+    def build(source: str, dest: str) -> L3Rule:
+        return build_deny_rule(
+            scope=DenyScope.SUBNET,
+            proto=RuleProtocol.ANY,
+            source_subnet=source,
+            source_host="192.0.2.10",
+            dest_subnet=dest,
+            dest_host="198.51.100.10",
+            traffic_logging=TrafficLogging.OFF,
+            action=RuleAction.DENY,
+        )
+
+    rule = build("192.0.2.0/24", "any")
+    assert (rule.src_cidr, rule.src_cidrs) == ("192.0.2.0/24", ("192.0.2.0/24",))
+    assert (rule.dst_cidr, rule.dst_cidrs) == ("any", ())

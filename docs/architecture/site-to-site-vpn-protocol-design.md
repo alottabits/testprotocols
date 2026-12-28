@@ -319,3 +319,12 @@ interface, `RoutedInterfaces.set_interface` writes that state too. `set_vpn_conf
 refused only where the family cannot remove the participation. An exclusion key the device holds
 twice is removed by a list that leaves it out; `set_vpn_exclusions` over an exclusion whose exit
 cannot be stated raises the no-acknowledgement error the read raises over it.
+
+**2026-12-26 — exclusions in order, with their conditions; a role with no hub.** The filter and NAT
+rules proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P4 and P10; its `feat:` PR)
+replaces these statements above, which stand as first written. The exclusions are a list in
+evaluation order, and a reorder is sent; a family that does not evaluate them in list order refuses
+two overlapping ones with different exits. `VpnExclusion.unreported_matches` names a condition the
+match does not state, and the key is the match with those words. The write therefore also replaces
+the exclusions 0.13.0 left alone as kinds outside the contract. An empty hub list is accepted under
+every role that then reads back, and refused per value otherwise.

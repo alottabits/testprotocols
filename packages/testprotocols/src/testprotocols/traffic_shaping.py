@@ -213,6 +213,11 @@ class TrafficShaping(Protocol):
         *match_type* / *value*; a match kind the product cannot classify on is refused per
         value, before any change.
 
+        A ``DscpMatch`` with no value, or with one outside 0 to 63, is a caller error
+        (``ValueError``), before anything is sent. A family that matches one DSCP value per rule
+        refuses several per value, and one that matches by a value and a mask refuses a set the mask
+        cannot express.
+
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
         downlink limit, and a downlink limit beside a held rule limit.
@@ -225,13 +230,14 @@ class TrafficShaping(Protocol):
         included. It is refused only where the family cannot remove the rules, or where the result
         would not read back.
 
-        Requested entries are paired with held ones by the key, the rule's match (``ShapingRule``)
-        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
-        *Identity*), never by position or by a label, and no selector is resolved by a pick
-        ("Nothing picked"): two entries of one request that share a label are accepted where the
-        family holds the name as a label; where the family's device keys the entry by that name (it
-        refuses a second entry of one name), a request holding two entries of one name is refused
-        per value (``NotSupportedError``, naming the name), nothing sent.
+        Requested entries are paired with held ones by the key, the rule's match and
+        *unreported_matches* (``ShapingRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list
@@ -255,6 +261,10 @@ class TrafficShaping(Protocol):
         Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched off
         is returned in its place. Every rule is reported but those named below; a match condition
         the record has no field for is named in the rule's ``unreported_matches``.
+
+        One condition can be missing there: on a family that holds every ``PortMatch`` for IPv4
+        packets only, a rule on a port reads without a word for the address family, and the driver's
+        docstring says that the rule takes no IPv6 packet (``ShapingRule``).
 
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
         reports") counts for this member, a rule without the driver's mark, or in a policy container

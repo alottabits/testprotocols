@@ -29,10 +29,12 @@ def test_p1_outbound_nat_rule() -> None:
 
     assert OutboundNatRule is home and _frozen(home)
     assert _fields(home) == [
-        ("uplink", "str", M),
+        ("uplink", "str | None", M),  # filter and NAT rules, P5: None = every uplink
         ("source_cidrs", "tuple[str, ...]", ()),
         ("translated_address", "str | None", None),
         ("enabled", "bool", True),  # own state per object, P12
+        ("destination_cidrs", "tuple[str, ...]", ()),  # filter and NAT rules, P5
+        ("leaves_untranslated", "bool", False),  # filter and NAT rules, P5
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
@@ -222,22 +224,16 @@ def test_p1_one_meaning_per_member() -> None:
         assert phrase in write, phrase
     for name in ("set_outbound_rules", "get_outbound_rules"):
         doc = _doc(getattr(NatRules, name))
-        assert "holds no rule, not that nothing is translated" in doc, name
-        assert "neither listed nor changed" in doc, name
+        # Filter and NAT rules, P5: the list is every rule, whoever made it.
+        assert "The empty list means that no rule translates outbound traffic." in doc, name
+        assert "neither listed nor changed" not in doc, name
         # The two-reading wording of the earlier text is gone: the per-uplink device appears
         # only in the refusal sentence.
         assert "rather than a table" not in doc, name
         assert doc.count("setting of each uplink") == 1, name
         assert "translates by default reads as a rule" not in doc, name
-        # Maintainer decision 2026-12-05 (review I1): ownership rests on a mark, not authorship.
-        for phrase in (
-            "The list is the rules this member manages, the rules that carry the driver's name"
-            " mark: a name the driver gives every rule it creates, stated by the driver.",
-            "A rule without the mark is neither listed nor changed, whoever created it, and a"
-            " rule with the mark is this member's, whoever created it",
-            '(``docs/archetypes/README.md``, "Read and write reach")',
-        ):
-            assert phrase in doc, (name, phrase)
+        assert "The list is every outbound source-NAT rule the device holds, whoever made it" in doc
+        assert "driver's name mark" not in doc, name
         assert "did not write" not in doc, name
 
 
@@ -637,9 +633,8 @@ def test_probe_and_flow_export_caller_errors() -> None:
     member = _doc(FlowExport.set_flow_export)
     for doc in (record, member):
         for phrase in (
-            "An empty *interfaces* is a caller error (``ValueError``): it does not mean every"
-            " interface, unlike the empty tuples elsewhere in the contract that mean any;"
-            " removal is ``set_flow_export(None)``.",
+            "``interfaces=()`` means that the export is held and no interface feeds it, never"
+            ' "every interface".',
             "A *collector_port* of 0 is a caller error (``ValueError``).",
         ):
             assert phrase in doc, phrase
@@ -1098,7 +1093,7 @@ def test_p13_flow_export() -> None:
         "the as-found export",
         "in address form only",
         "cannot set it in that form refuses a non-``None`` value",
-        "reads back as the value the device holds",
+        "a value held from before is taken away",
         "refuses the others per value",
         "a sampling rate it cannot set",
         "a subset of interfaces where it exports for all",
@@ -1117,7 +1112,7 @@ def test_p14_port_link() -> None:
 
     assert _frozen(PortLinkConfig) and _fields(PortLinkConfig) == [
         ("auto_negotiate", "bool", M),
-        ("speed_mbps", "int | None", None),
+        ("speeds_mbps", "frozenset[int]", frozenset()),
         ("duplex", "Duplex | None", None),
     ]
     assert protocol_attrs(PortLink) == {"set_port_link", "get_port_link", "set_port_enabled"}
@@ -1125,15 +1120,13 @@ def test_p14_port_link() -> None:
     for phrase in (
         "``Duplex.AUTO`` is not a value of this record",
         "``ValueError``",
-        "the only one advertised",
-        "both are then required",
-        "negotiates freely",
-        "forces the port to the speed and duplex given",
+        "an empty set meaning no restriction",
+        "exactly one speed and a *duplex* are required",
     ):
         assert phrase in doc, phrase
     read = _doc(PortLink.get_port_link)
     assert "the negotiated result stays on ``PortStatus``" in read
-    assert "reads ``auto_negotiate=True`` with both values ``None``" in read
+    assert "reads ``auto_negotiate=True`` with an empty ``speeds_mbps``" in read
     write = _doc(PortLink.set_port_link)
     for phrase in (
         "as ``PortStatus`` lists it",

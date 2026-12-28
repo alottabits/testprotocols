@@ -11,7 +11,9 @@ from testoperations.pairs import (
     firewall_rule_dst_ports,
     flow_match_dst_ports,
     flow_match_src_ports,
+    l3_rule_dst_cidrs,
     l3_rule_dst_ports,
+    l3_rule_src_cidrs,
     l3_rule_src_ports,
     l7_rule_match,
     nat_rule_dst_ports,
@@ -27,6 +29,7 @@ from testoperations.pairs import (
 from testprotocols.models import (
     ApplicationCategory,
     CategoryMatch,
+    DscpMatch,
     FirewallRule,
     FlowMatch,
     HostMatch,
@@ -254,6 +257,8 @@ def test_the_pair_readers_are_public_api() -> None:
         "shaping_rule_match",
         "l7_rule_match",
         "l3_rule_traffic_logging",  # addendum P11
+        "l3_rule_src_cidrs",  # filter and NAT rules, P7
+        "l3_rule_dst_cidrs",
     }
     parsers = {
         "parse_port_ranges",
@@ -327,6 +332,44 @@ def test_a_required_pair_with_neither_form_names_the_field() -> None:
         shaping_rule_match(ShapingRule("s", None, None))
     with pytest.raises(ValueError, match=r"L7Rule\.match_type"):
         l7_rule_match(L7Rule(RuleAction.DENY, L7MatchType.HOST, None))
+
+
+def test_the_addresses_of_an_l3_rule_accept_either_form() -> None:
+    pair = ("192.0.2.0/25", "198.51.100.0/24")
+    text = "192.0.2.0/25, 198.51.100.0/24"
+    _same_either_form(
+        l3_rule_src_cidrs,
+        _l3(src_cidr=text),
+        _l3(src_cidrs=pair),
+        _l3(src_cidr=text, src_cidrs=pair),
+        pair,
+    )
+    _same_either_form(
+        l3_rule_dst_cidrs,
+        _l3(dst_cidr=text),
+        _l3(dst_cidrs=pair),
+        _l3(dst_cidr=text, dst_cidrs=pair),
+        pair,
+    )
+    for rule in (_l3(), _l3(src_cidr=None, dst_cidr=None), _l3(src_cidrs=(), dst_cidrs=())):
+        assert l3_rule_src_cidrs(rule) == l3_rule_dst_cidrs(rule) == ()
+    # Where the tuple is filled it counts, whatever the text says.
+    assert l3_rule_src_cidrs(_l3(src_cidr="203.0.113.0/24", src_cidrs=())) == ()
+
+
+def test_a_match_is_none_only_where_every_condition_is_a_word() -> None:
+    words = ("protocol=47",)
+    assert shaping_rule_match(ShapingRule("s", None, None, unreported_matches=words)) is None
+    assert l7_rule_match(L7Rule(RuleAction.DENY, None, None, unreported_matches=words)) is None
+    dscp = DscpMatch(frozenset({46}))
+    rule = ShapingRule("s", None, None, match=dscp, unreported_matches=words)
+    assert shaping_rule_match(rule) == dscp
+    # Half a released pair stays an error, and so does no match without a word.
+    half = ShapingRule("s", L7MatchType.HOST, None, unreported_matches=words)
+    with pytest.raises(ValueError, match=r"ShapingRule\.match_type"):
+        shaping_rule_match(half)
+    with pytest.raises(ValueError, match=r"L7Rule\.match_type"):
+        l7_rule_match(L7Rule(RuleAction.DENY, None, None))
 
 
 def test_a_forward_reads_each_port_on_its_own() -> None:

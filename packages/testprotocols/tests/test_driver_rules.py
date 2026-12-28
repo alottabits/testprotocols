@@ -389,15 +389,19 @@ def test_p3_server_lists() -> None:
             "Two held entries of one key make the read raise, naming them, and the empty list is"
             " sent." in doc
         )
-        assert "one learnt from DHCP" in doc and "one of another routing instance" in doc
+        assert "one learnt from DHCP" in doc
+    # Syslog transport, P1: a syslog destination names its routing instance.
+    ntp = _doc(_member("ntp_config:NtpConfig:set_ntp_servers"))
+    assert "one of another routing instance, which the record cannot name" in ntp
 
 
 def test_p3_exclusions() -> None:
     doc = _doc(_member("site_to_site_vpn:SiteToSiteVpn:set_vpn_exclusions"))
-    assert "A write whose list leaves that match out is sent and removes both" in doc
+    assert "A write whose list leaves that key out is sent and removes both" in doc
     assert "or one object the record cannot state, is completed instead" in doc
     assert "A rule of another function of the same device list is left as held." in doc
-    assert "names as left out by design" in doc
+    # Filter and NAT rules, P4: the read reports every exclusion, so no rule kind is left out.
+    assert "left out by design" not in doc
     assert "is left alone" not in doc
 
 
@@ -420,26 +424,34 @@ _RULE_RECORDS = {
         "PortForwardRule",
         "OneToOneNatRule",
         "OneToManyNatRule",
+        "VpnExclusion",  # filter and NAT rules, P4
     ),
-    "models.firewall": ("FirewallRule", "NatRule"),
+    "models.firewall": ("FirewallRule", "NatRule", "PortMapping"),  # PortMapping: the same, P3
     "models.switch": ("SwitchAclRule", "QosRule"),
     "models.router": ("OutboundNatRule",),
 }
 
 
-def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> None:
+def test_p4_the_field_is_last_on_the_rule_records_and_on_no_other() -> None:
     named = {name for names in _RULE_RECORDS.values() for name in names}
-    assert len(named) == 12
+    assert len(named) == 14
     for module, names in _RULE_RECORDS.items():
         for name in names:
             record = getattr(importlib.import_module(f"testprotocols.{module}"), name)
-            field = dataclasses.fields(record)[-1]
+            # ``beyond_binding`` and ``replies_only`` (filter and NAT rules, P1) stand behind it.
+            field = dataclasses.fields(record)[-3 if name == "SwitchAclRule" else -1]
             assert field.name == "unreported_matches", name
             assert (str(field.type), field.default, field.kw_only) == ("tuple[str, ...]", (), True)
             doc = _doc(record)
             for sentence in (
-                "``unreported_matches`` names, in the device's own words, each further condition",
-                "``()`` means that the reported fields are the whole match.",
+                "names each match condition that no field of the record states, in the device's own"
+                " words, with its value",
+                "The empty tuple means that the reported fields are the whole match.",
+            ):
+                assert sentence in doc, (name, sentence)
+            if name == "PortMapping":  # no list write; ``add_port_mapping`` refuses the words
+                continue
+            for sentence in (
                 "a rule equal to a held one keeps that rule and its conditions",
                 "a rule that names a condition no held rule carries is refused per value",
                 "is another rule, written as asked, without them",
@@ -450,7 +462,7 @@ def test_p4_the_field_is_last_on_the_twelve_rule_records_and_on_no_other() -> No
         path.read_text(encoding="utf-8").count("\n    unreported_matches: ")
         for path in source.rglob("*.py")
     )
-    assert declared == 12
+    assert declared == 14
 
 
 @pytest.mark.parametrize(
@@ -490,10 +502,8 @@ def test_p4_the_other_reads() -> None:
     for name in ("UrlMatch", "WebAction"):
         assert "makes the read raise, naming the pattern" in _doc(_record(name)), name
     outbound = _doc(_member("nat_rules:NatRules:set_outbound_rules"))
-    assert (
-        "or, until the proposal on filter and NAT rules decides how those are reported, says that"
-        " none does"
-    ) in outbound
+    # Filter and NAT rules, P5: every rule is reported, whoever made it.
+    assert "every outbound source-NAT rule the device holds, whoever made it" in outbound
 
 
 # --- P5: no refusal over another function ---
@@ -684,7 +694,8 @@ def test_p7_the_exceptions_to_which_error() -> None:
         assert "the read raises, and a write in server mode is sent all the same" in doc, member
     doc = _doc(_member("interface_dhcp:InterfaceDhcp:set_interface_dhcp"))
     assert (
-        "a held range bound, mask, gateway or DNS server list is one the record cannot state" in doc
+        "a held range bound, mask, gateways or DNS server list is one the record cannot state"
+        in doc
     )
 
 
@@ -692,7 +703,6 @@ def test_p7_the_exceptions_to_which_error() -> None:
     "member",
     [
         "nat_rules:NatRules:get_port_forwarding_rules",
-        "access_lists:AccessLists:get_acl",
         "site_to_site_vpn:SiteToSiteVpn:get_vpn_exclusions",
         "traffic_shaping:TrafficShaping:get_shaping_rules",
         "firewall_zones:FirewallZones:list_zones",
@@ -705,6 +715,10 @@ def test_p7_the_exceptions_to_which_error() -> None:
 def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
     doc = _doc(_member(member))
     assert "rules without the driver's mark that no function reports" in doc
+    if member.endswith("list_forwarding"):  # the rule is in the table read (2026-12-27)
+        assert "is left out, for now" in doc
+        assert "``AccessLists.get_rule_table`` returns that rule" in doc
+        return
     assert "is reported by no function, for now" in doc
 
 
@@ -714,7 +728,6 @@ def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
         "reachability_probe:ReachabilityProbe:list_probes",
         "gateway_redundancy:GatewayRedundancy:list_groups",
         "link_aggregation:LinkAggregation:list_groups",
-        "switch_qos:SwitchQos:get_rules",
         "static_routes:StaticRoutes:list_static_routes",
         "appliance_vlans:ApplianceVlans:list_vlans",
         "nat_rules:NatRules:get_one_to_one_rules",

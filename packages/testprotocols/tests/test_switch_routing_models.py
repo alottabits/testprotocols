@@ -159,7 +159,7 @@ def test_interface_dhcp_config_pool_bounds_default_to_the_whole_subnet() -> None
         "pool_start",
         "pool_end",
         "network",
-        "gateway",
+        "gateways",
         "enabled",
     ]
     d = InterfaceDhcpConfig("vlan10")

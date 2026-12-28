@@ -81,10 +81,17 @@ class Duplex(StrEnum):
 
 
 class AggregationMode(StrEnum):
-    """Link-aggregation negotiation mode (LACP or static)."""
+    """Link-aggregation negotiation mode.
+
+    ``STATIC``: the group does not negotiate. ``LACP`` and ``PAGP``: it negotiates with that
+    protocol, whether this side starts the negotiation or only answers. A write of ``PAGP`` keeps
+    the side the group holds; for a group that holds none, the driver's docstring states which side
+    it writes. A family without the protocol refuses the value.
+    """
 
     LACP = "lacp"
     STATIC = "static"
+    PAGP = "pagp"
 
 
 class PoeStatus(StrEnum):
@@ -114,12 +121,23 @@ class PoePriority(StrEnum):
 
 
 class AccessPolicyType(StrEnum):
-    """Port-level admission-control policy (open, MAC-based, or 802.1X)."""
+    """Port-level admission-control policy.
+
+    ``OPEN``: no admission control by address or by authentication. ``MAC_ALLOW_LIST`` and
+    ``STICKY_MAC``: the port admits listed or learned MAC addresses, and no server is asked.
+    ``DOT1X``: 802.1X only. ``MAC_AUTH``: an AAA server decides on the client's MAC address, and
+    802.1X is not used. ``DOT1X_OR_MAC_AUTH``: either method admits the client; which is tried first
+    is not stated. ``BLOCKED``: the policy admits nobody, while the port itself stays switched on
+    (``SwitchPort.enabled`` is another setting).
+    """
 
     OPEN = "open"
     MAC_ALLOW_LIST = "mac_allow_list"
     STICKY_MAC = "sticky_mac"
     DOT1X = "dot1x"
+    MAC_AUTH = "mac_auth"
+    DOT1X_OR_MAC_AUTH = "dot1x_or_mac_auth"
+    BLOCKED = "blocked"
 
 
 class AclDirection(StrEnum):
@@ -260,6 +278,14 @@ class SwitchPort:
     ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
     its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
     setting.
+
+    On a trunk, ``allowed_vlans`` is the set of VLANs the port carries, and ``[]`` means every VLAN.
+    ``allows_no_vlan=True`` means that the trunk's list is held empty and the port carries no VLAN
+    of the list; ``allowed_vlans`` is then ``[]``. ``allows_no_vlan=True`` with a non-empty
+    ``allowed_vlans``, or on a port whose mode is not ``PortMode.TRUNK``, is malformed
+    (``ValueError``). A port that is no trunk reads ``False``. A family that cannot hold a trunk
+    with an empty list refuses ``True`` per value. The driver's docstring states whether the
+    untagged native VLAN still passes on a trunk with an empty list.
     """
 
     name: str
@@ -270,6 +296,7 @@ class SwitchPort:
     description: str = ""
     voice_vlan: int | None = None
     isolated: bool = False
+    allows_no_vlan: bool = field(default=False, kw_only=True)  # a trunk whose list is held empty
 
 
 @dataclass
@@ -419,13 +446,37 @@ class SwitchAclRule:
     have no switch refuses ``False`` per value. The state is not part of the rule's key, nor of
     its place in the order. It is not whether the rule takes effect.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
+
+    One kind of word is no match condition. A held rule whose action lets traffic pass in a way
+    ``RuleAction`` has no member for, a faster path for instance, reads ``RuleAction.ALLOW`` and
+    names that action in *unreported_matches*. It is written like any rule with a word: sent back
+    equal it is kept, left out it is removed.
+
+    ``beyond_binding`` says how far the rule reaches. ``True`` means that the device holds the rule
+    once, in a table that all interfaces share, and that it filters other bindings too: a write
+    through one binding that changes or removes it does so for all of them
+    (``AccessLists.set_acl``). ``False`` means that the rule belongs to the binding it was read
+    through, or to a list bound to it as a whole. A family that binds lists reads ``False`` for
+    every rule and refuses ``True`` per value. Which bindings share a bound list is read with
+    ``get_bound_list``. The field says nothing about who made the rule.
+
+    ``replies_only=True`` means that the rule matches only packets of a connection the device
+    already let in, and of connections related to it, as the device's own connection tracking knows
+    them. A match on TCP flags is not this: it is a word in *unreported_matches*. A read reports it
+    on every rule that carries exactly this match, whoever made the rule. A family without such a
+    match refuses ``True`` per value, and so does one that tracks connections by itself and needs no
+    rule for it.
     """
 
     action: RuleAction
@@ -442,6 +493,76 @@ class SwitchAclRule:
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
+    beyond_binding: bool = field(default=False, kw_only=True)  # the rule filters other bindings too
+    replies_only: bool = field(default=False, kw_only=True)  # admitted connections only
+
+
+class RuleSource(StrEnum):
+    """Where a rule that ``AccessLists.get_rule_table`` returns belongs.
+
+    ``BINDING``: the list of the binding asked for, and to no other. ``SHARED``: that list too, but
+    the rule filters other bindings as well (``SwitchAclRule.beyond_binding``). ``OTHER_BINDING``:
+    lists of other bindings only, their closing elements included. ``ZONE_PAIR``: it names an
+    interface on each side, whether or not ``FirewallZones.list_forwarding`` reports it.
+    ``ZONE_DEFAULT``: it holds a zone's default action. ``CLOSING``: the closing element the driver
+    wrote behind the list of the binding asked for.
+    """
+
+    BINDING = "binding"
+    SHARED = "shared"
+    OTHER_BINDING = "other_binding"
+    ZONE_PAIR = "zone_pair"
+    ZONE_DEFAULT = "zone_default"
+    CLOSING = "closing"
+
+
+class RuleInterfaceKind(StrEnum):
+    """What kind of object a ``RuleInterface`` names.
+
+    ``ZONE`` is a zone object of the device. A family that holds its zones as interface lists reads
+    ``INTERFACE_LIST`` for them. ``UNSTATED`` is the cannot-tell member: the rule gives the name
+    only, and what else the device holds does not settle which kind of object it is. For such a rule
+    the driver looks the name up among the device's interfaces, interface lists and zones; a name
+    found as more than one of these, or as none, reads ``UNSTATED``.
+    """
+
+    INTERFACE = "interface"
+    INTERFACE_LIST = "interface_list"
+    ZONE = "zone"
+    UNSTATED = "unstated"
+
+
+@dataclass(frozen=True)
+class RuleInterface:
+    """What a rule names where it names interfaces: one object of the device, by *name*, in the
+    device's own words, and *kind*. On some families an interface and an interface list can have the
+    same name, so the name alone does not say which one the rule means."""
+
+    name: str
+    kind: RuleInterfaceKind
+
+
+@dataclass(frozen=True, kw_only=True)
+class TableRule:
+    """One rule of the device's rule table (``AccessLists.get_rule_table``).
+
+    *rule* states what the rule matches and does, with its own state (``SwitchAclRule.enabled``). A
+    rule of the binding's own list is equal to the one ``get_acl`` returns. ``rule.beyond_binding``
+    is ``True`` for ``RuleSource.SHARED`` only.
+
+    *ingress* and *egress* hold what the rule names on each side, interfaces, interface lists or
+    zones, each with its kind (``RuleInterface``), sorted by name and then by the kind's value. The
+    empty tuple means that it names none there: every interface. Several entries on one side are
+    alternatives: the rule can match traffic on any of them. Where a rule requires an interface and
+    an interface list on one side together, the field holds the interface, and the interface list is
+    a word in ``rule.unreported_matches``. So is every condition on an interface that these fields
+    cannot state, such as a negated one.
+    """
+
+    rule: SwitchAclRule
+    source: RuleSource
+    ingress: tuple[RuleInterface, ...]
+    egress: tuple[RuleInterface, ...]
 
 
 @dataclass
@@ -530,15 +651,16 @@ class QosRule:
     ``cos`` are the resulting mark values. A ``cos`` the family cannot mark is refused
     per value (``docs/archetypes/README.md``, "Per-value refusal").
 
-    Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads it; where that
-    reads ``None`` (every frame, or a selection a classifier cannot express), the ``match`` text is
-    a key part as well (``None`` read as ``""``), so an every-frame rule and an inexpressible
-    selection are two keys. Where a field has a text and a typed form, the key compares the value
-    the ``testoperations.pairs`` reader gives, never the raw fields (``docs/proposals/README.md``,
-    question 12, *Identity*; ``docs/archetypes/README.md``, "Matched by key"). Its position is its
-    place in the evaluation order and not part of its key, so a write pairs requested entries with
-    held ones by the key ("Matched by key"). *name* is a label: no member addresses a rule by it,
-    and two rules may share it.
+    Its key is its selection and *unreported_matches*, the words compared as a set. The selection is
+    what ``testoperations.pairs.qos_rule_classifier`` reads; where that reads ``None`` (every frame,
+    or a selection a classifier cannot express), the ``match`` text is a key part as well (``None``
+    read as ``""``), so an every-frame rule and an inexpressible selection are two keys. Where a
+    field has a text and a typed form, the key compares the value the ``testoperations.pairs``
+    reader gives, never the raw fields (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"). Its position is its place in the evaluation
+    order and not part of its key, so a write pairs requested entries with held ones by the key
+    ("Matched by key"). *name* is a label: no member addresses a rule by it, and two rules may share
+    it.
 
     ``enabled`` is the rule's own administrative state. ``False`` means the device holds the
     rule in its list switched off: it keeps its place and matches nothing. ``True`` otherwise,
@@ -550,13 +672,17 @@ class QosRule:
     Where the plane stores no rule name, the read reports *name* ``""``, and a write refuses a
     non-empty *name* per value.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -566,6 +692,17 @@ class QosRule:
     classifier: QosClassifier | None = field(default=None, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
+
+
+@dataclass(frozen=True)
+class PortQosRule:
+    """A QoS rule as it applies to one port. ``managed`` is ``True`` where the rule is an entry of
+    the list ``SwitchQos.set_rules`` manages, and ``False`` where it is in another list. The record
+    is read only; no member takes it.
+    """
+
+    rule: QosRule
+    managed: bool  # True = an entry of the list SwitchQos.set_rules manages
 
 
 @dataclass

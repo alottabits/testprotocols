@@ -1438,6 +1438,8 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `AutoPortMapping.set_enabled` | `get_enabled` | no |
 | `AdminCredential.set_password` (lever) | a new management session authenticating with the credential, opened by the test; `list_accounts` finds the account | no |
 | `NtpConfig.set_ntp_servers` (existing) | `get_ntp_servers`; `get_sync_state` for the effect | as today |
+| `SyslogConfig.set_syslog_servers` (delta of 2026-12-27) | `get_syslog_servers` | yes on columns 1, 3 and 5 (column 1: one step per server deleted, added or changed; column 3: one set per parameter; column 5: one request per action or rule): raises naming the step, the steps before it stand; one commit on column 2; column 4 refuses it |
+| `SyslogConfig.set_syslog_enabled` (delta of 2026-12-27) | `get_syslog_enabled` | no: one set on column 1; the other columns refuse it |
 | `DeviceLifecycle.upgrade_firmware` (lever) | `wait_for_boot`, then `info.software_version` | yes on column 5 (upload, then reboot): raises naming the step |
 | `DeviceLifecycle.import_configuration` (lever) | `wait_for_boot` where the family reboots; the test re-reads a setting it changed after the export (`wifi_bss.get_bss_config`) | no (one archive) |
 | `Tr069Client.set_acs` | `get_acs` (passwords `None`); `is_tr069_connected` after the next inform confirms the credentials | yes on columns 1, 3 and 4 (one set or one action per parameter group): raises naming the step |
@@ -3352,3 +3354,42 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   `HeldWanConnection`, `HeldWanIpv6` and `HeldPppoeCredentials`. Four states a device reports
   read `UNKNOWN` until after 0.14.0 (`GAPS.md`, 2026-12-26). No manifest Outcome or placement
   changes.
+
+- **2026-12-26 — delta: several gateways or none, own switches in the DHCP
+  server, unsaved changes.** The router-and-switch-records proposal
+  (`docs/proposals/2026-12-25-router-and-switch-records.md`, P5, P6, P7 and
+  P15; its `feat:` PR) changes these members as they reach the 5 gateway
+  families; the record above and its deltas stand as written. P6:
+  `InterfaceDhcpConfig.gateways`, a list, takes the place of `gateway`, and a
+  *network* given alone is no longer a `ValueError`: it is a pool that hands
+  out no gateway. A family whose server hands out its own address where the
+  pool names no gateway reports that address, and writes `[]` in the form that
+  turns this off or refuses it per value. `None` bounds mean the widest range
+  the device holds, the driver stating whether the gateway's address is in it
+  (on 1 family the device refuses a start at or below it). P7:
+  `DhcpReservation.enabled` is read and written on 4 families and
+  `DhcpOption.enabled` on 2; on 1 family an entry created without a statement
+  is off, so its driver sends the switch with every new entry; the others read
+  `True` and refuse `False` per value. P5: `PortLinkConfig.speeds_mbps` is a
+  set of advertised speeds. P15: `DeviceLifecycle.reset` never saves: what was
+  written and not saved is lost on a family that boots from a saved
+  configuration.
+
+- **2026-12-27 — delta: syslog over TCP and TLS, and its switch (M30).** The
+  syslog-transport proposal (`docs/proposals/2026-12-25-syslog-transport.md`,
+  P1 to P3; its `feat:` PR) changes `SyslogConfig`, which this archetype
+  composes; the records above stand as written, save that "unchanged" and "as
+  it stands" for `SyslogConfig` no longer hold. P1: `SyslogServer` states the
+  *transport* and the *vrf*, and both are part of its key. Columns 1 and 5
+  write UDP, TCP and TLS, columns 2 and 3 UDP and TCP; the four `lossy:` lines
+  of §8 that say the transport is UDP are replaced by this. On column 1 a
+  destination the write keeps is changed in place and never deleted and added
+  again, so the sentence of §8 on deleting them all is replaced too. Column 5
+  writes a *vrf* (its `vrf`, `main` being `None`); no page read shows a form on
+  columns 1 to 3, so each refuses one per value. A new destination is sent in a
+  syslog format: column 5's own default is another, so its driver sends the
+  format. P2: `tls_profile` is the CA certificate on column 1; column 5 takes
+  no name. P3: column 1 holds syslog's own switch, which also stops its local
+  log files; the others raise until a complete reference is read (`GAPS.md`,
+  2026-12-27). The table of writes gains a row for each of the two writes. No
+  manifest Outcome or placement changes.

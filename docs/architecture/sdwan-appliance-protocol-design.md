@@ -830,3 +830,40 @@ list goes ahead of an allow of another, where the write was refused before (the 
 delta; accepted 2026-12-26). `ApplianceVlans.set_vlan`: where a held DHCP option differs from the
 field that states its code, the read raises, and a write in server mode sets the field and removes
 the option (accepted 2026-12-26).
+
+**2026-12-26 — discard routes, own switches of DHCP entries, keys and order.** The
+router-and-switch-records proposal (`docs/proposals/2026-12-25-router-and-switch-records.md`,
+P7, P8 and P15; its `feat:` PR) changes these records on the appliance columns; the record
+above and its deltas stand as first written. P7: `DhcpReservation.enabled` and
+`DhcpOption.enabled` reach `VlanConfig`; no driver of the 5 families found such a switch, so
+they read `True` and refuse `False` per value. P8: 2 of the 5 hold a discard route, 1 with a
+documented notice (silent) and 1 that reads `UNSTATED`; 3 refuse `discard=True`. P15: a BGP
+neighbour is identified by *peer_ip*, *advertised_networks*, *relay_targets* and
+*reserved_ranges* are sets, and *dns_servers* is ordered.
+
+**2026-12-26 — several addresses per side; a DSCP match; the scope of a limit.** The filter and NAT
+rules proposal (`docs/proposals/2026-12-25-filter-and-nat-rules.md`, P3, P6, P7, P8 and P9; its
+`feat:` PR) changes these records, which stand above as first written. `L3Rule` gains `src_cidrs`
+and `dst_cidrs` beside the deprecated texts, so that a rule with several addresses on a side no
+longer makes the read raise; 3 of the 5 appliance families can fill more than one.
+`unreported_matches` names the value of each condition and is part of the key. `TrafficMatch` gains
+`DscpMatch`, and a rule whose every condition is a word has no match. `ShapingRule.limit_scope` says
+whether all matched traffic shares the limit or each client has it for itself. On the inbound NAT
+records a read gives `"any"` only where the device's own entry names no uplink.
+
+**2026-12-27 — syslog: the four-part key, the TLS object, the switch.** The syslog-transport
+proposal (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
+these members; the record above and its deltas stand as first written, save the key of
+`SyslogServer` in the delta of 2026-12-09, which is replaced: *host*, *port*, *transport* and
+*vrf* together identify a destination. `SyslogServer` also carries `tls_profile`, the device's
+name of the object that verifies the server. Counts are of the 5 appliance families. P1: 1
+writes all four transports, 1 writes UDP, TCP and TLS, 1 writes UDP and TCP, 1 writes UDP until
+the words of the others are confirmed for the server, and 1 writes TLS, and with TLS off
+`SyslogTransport.UNSTATED`, since its setting names no transport there (the maintainer's decision
+of 2026-12-27). On the 2 that write UDP and TCP, or UDP, a held entry that prints a port and no
+transport reads `UNSTATED` too, and a new one is written so. 1 writes a *vrf*; the others
+refuse one per value. The 1 that holds its destinations per segment reports those of the
+segment its driver manages, as the docstring of `get_syslog_servers` says, and leaves the
+others as held. P2: 1 writes *tls_profile*; on 2 an entry that names a certificate makes
+the read raise until its role is established. P3: 1 implements the switch pair, for the
+segment (`GAPS.md`, 2026-12-27).

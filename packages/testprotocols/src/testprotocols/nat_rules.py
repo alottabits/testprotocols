@@ -63,14 +63,14 @@ class NatRules(Protocol):
         Reading the list back (``get_one_to_one_rules``) reports the mappings in no particular
         order.
 
-        Requested entries are paired with held ones by the key, ``(public_ip, uplink)``
-        (``OneToOneNatRule``) (``docs/archetypes/README.md``, "Matched by key";
-        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
-        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
-        a label are accepted where the family holds the name as a label; where the family's device
-        keys the entry by that name (it refuses a second entry of one name), a request holding two
-        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
-        sent.
+        Requested entries are paired with held ones by the key, ``(public_ip, uplink,
+        unreported_matches)`` (``OneToOneNatRule``) (``docs/archetypes/README.md``, "Matched by
+        key"; ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a
+        label, and no selector is resolved by a pick ("Nothing picked"): two entries of one request
+        that share a label are accepted where the family holds the name as a label; where the
+        family's device keys the entry by that name (it refuses a second entry of one name), a
+        request holding two entries of one name is refused per value (``NotSupportedError``, naming
+        the name), nothing sent.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list
@@ -119,15 +119,15 @@ class NatRules(Protocol):
         Reading the list back (``get_one_to_many_rules``) reports the mappings, and each mapping's
         port forwards, in no particular order.
 
-        Requested entries are paired with held ones by the key, ``(public_ip, uplink)``, and within
-        a mapping each forward's ``(protocol, public ports)`` (``OneToManyNatRule``,
-        ``PortForwardRule``) (``docs/archetypes/README.md``, "Matched by key";
-        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
-        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
-        a label are accepted where the family holds the name as a label; where the family's device
-        keys the entry by that name (it refuses a second entry of one name), a request holding two
-        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
-        sent.
+        Requested entries are paired with held ones by the key, ``(public_ip, uplink,
+        unreported_matches)``, and within a mapping each forward's ``(protocol, public ports,
+        unreported_matches)`` (``OneToManyNatRule``, ``PortForwardRule``)
+        (``docs/archetypes/README.md``, "Matched by key"; ``docs/proposals/README.md``, question 12,
+        *Identity*), never by position or by a label, and no selector is resolved by a pick
+        ("Nothing picked"): two entries of one request that share a label are accepted where the
+        family holds the name as a label; where the family's device keys the entry by that name (it
+        refuses a second entry of one name), a request holding two entries of one name is refused
+        per value (``NotSupportedError``, naming the name), nothing sent.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list
@@ -173,14 +173,14 @@ class NatRules(Protocol):
         Reading the list back (``get_port_forwarding_rules``) reports the rules in no particular
         order.
 
-        Requested entries are paired with held ones by the key, ``(protocol, public ports, uplink)``
-        (``PortForwardRule``) (``docs/archetypes/README.md``, "Matched by key";
-        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
-        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
-        a label are accepted where the family holds the name as a label; where the family's device
-        keys the entry by that name (it refuses a second entry of one name), a request holding two
-        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
-        sent.
+        Requested entries are paired with held ones by the key, ``(protocol, public ports, uplink,
+        unreported_matches)`` (``PortForwardRule``) (``docs/archetypes/README.md``, "Matched by
+        key"; ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a
+        label, and no selector is resolved by a pick ("Nothing picked"): two entries of one request
+        that share a label are accepted where the family holds the name as a label; where the
+        family's device keys the entry by that name (it refuses a second entry of one name), a
+        request holding two entries of one name is refused per value (``NotSupportedError``, naming
+        the name), nothing sent.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list
@@ -222,11 +222,15 @@ class NatRules(Protocol):
     def set_outbound_rules(self, rules: list[OutboundNatRule]) -> None:
         """Replace the outbound source-NAT rule list with *rules*.
 
-        Inside hosts that leave through an uplink share one address, their ports rewritten. One
-        rule per uplink, keyed by ``uplink``; there is no ``"any"`` uplink. Ports are always
+        Inside hosts that leave through an uplink share one address, their ports rewritten. A rule
+        is identified by ``(uplink, source_cidrs, destination_cidrs, unreported_matches)``, the
+        prefixes compared as sets and by value. ``None`` is an uplink value of its own: a rule for
+        every uplink and a rule that names one are two rules. Several rules may share an uplink. A
+        request holding two entries of one key is a caller error (``ValueError``), naming the key
+        (``docs/archetypes/README.md``, "Matched by key"). Where a rule translates, ports are always
         rewritten (port overload), and ``translated_address`` is a pool of one address, ``None``
-        meaning the uplink's own. The rule's inside is every routed interface other than
-        ``uplink``.
+        meaning the uplink's own. The rule's inside is every routed interface other than ``uplink``;
+        with ``None`` the rule is not limited by an interface.
 
         Traffic from a source outside a non-empty ``source_cidrs`` is not translated by the rule;
         what the device then does with it is its own policy, and a family that drops it states
@@ -241,21 +245,45 @@ class NatRules(Protocol):
         (*masquerade*), both members are sent, both reads agree afterwards, and the driver's
         docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
 
-        Reading the list back (``get_outbound_rules``) reports the rules in no particular order.
+        *rules* replaces the whole list. A held rule that *rules* leaves out is removed, also one
+        made by hand. Reading the list back (``get_outbound_rules``) reports the rules in evaluation
+        order.
 
-        For a device whose outbound source translation is a table of rules. The list is the rules
-        this member manages, the rules that carry the driver's name mark: a name the driver gives
-        every rule it creates, stated by the driver. A rule without the mark is neither listed nor
-        changed, whoever created it, and a rule with the mark is this member's, whoever created it:
-        the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). The driver's docstring names the function that reports the rules without the mark,
-        or, until the proposal on filter and NAT rules decides how those are reported, says that
-        none does (``GAPS.md``, 2026-12-26). A marked rule is reported with the fields the record
-        has, and a match condition with none is named in its ``unreported_matches``. The empty list
-        means this member holds no rule, not that nothing is translated. A device whose outbound
-        source translation is a setting of each uplink refuses both members, this one and
-        ``get_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
-        ``set_uplink_translation`` instead.
+        A device rule on several named uplinks reads as one rule for each. A request that holds all
+        of these rules keeps the device rule, and one that holds some of them narrows it to those; a
+        request that gives them places one device rule cannot hold splits it into one device rule
+        for each uplink, each with the settings of the held one.
+
+        On a device that holds an exemption as a line of a translation rule's list
+        (``get_outbound_rules``), a write puts the line in the list of every later rule of that
+        uplink. An exemption with no later rule has no list to stand in and is refused per value. An
+        exemption that the device holds as a line in several lists is written in one commit where
+        the family has one. Elsewhere the driver's docstring states the moment between the steps as
+        a loss (``lossy:``), with its source.
+
+        For a device whose outbound source translation is a table of rules. The list is every
+        outbound source-NAT rule the device holds, whoever made it, in evaluation order; the first
+        match decides. A rule with ``uplink`` ``None`` takes part in the order of every uplink.
+        Where the device holds its rules per interface, only the order among the rules of one uplink
+        is held; the order between two uplinks decides no packet, and any is accepted. The empty
+        list means that no rule translates outbound traffic. The rules of the other lists are not
+        part of it and stay as held: those ``FirewallZones`` reads as a zone's masquerade, and those
+        ``get_one_to_one_rules``, ``get_one_to_many_rules`` and ``get_port_forwarding_rules``
+        report. A rule is reported with the fields the record has, and a match condition with none
+        is named in its ``unreported_matches``. Where a device rule fits both a zone's masquerade
+        and this list, the driver's docstring names the one member that reports it.
+
+        Where the device holds the rules of several members in one table, the first match decides
+        there too. This member writes its rules behind the source side of the 1:1 and 1:many
+        mappings and ahead of every zone's masquerade rule. A mapping ahead decides first for its
+        own host, and a translating rule does not say so. In every other case, a rule of this list
+        that takes only what an earlier rule of another list leaves names that rule in
+        ``unreported_matches``. A request with ``leaves_untranslated=True`` is refused per value
+        where a mapping that stands ahead would translate traffic it exempts, naming the mapping.
+
+        A device whose outbound source translation is a setting of each uplink refuses both members,
+        this one and ``get_outbound_rules``, with ``NotSupportedError``, and carries
+        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A mark the rule needs is a setting of its own, ``set_nat_interface_marks``; this member
         never sets it.
@@ -267,21 +295,36 @@ class NatRules(Protocol):
         ...
 
     def get_outbound_rules(self) -> list[OutboundNatRule]:
-        """Return the outbound source-NAT rules, one per uplink, in no particular order.
+        """Return the outbound source-NAT rules, in evaluation order.
 
-        For a device whose outbound source translation is a table of rules. The list is the rules
-        this member manages, the rules that carry the driver's name mark: a name the driver gives
-        every rule it creates, stated by the driver. A rule without the mark is neither listed nor
-        changed, whoever created it, and a rule with the mark is this member's, whoever created it:
-        the exception for a mark the driver writes (``docs/archetypes/README.md``, "Read and write
-        reach"). The driver's docstring names the function that reports the rules without the mark,
-        or, until the proposal on filter and NAT rules decides how those are reported, says that
-        none does (``GAPS.md``, 2026-12-26). A marked rule is reported with the fields the record
-        has, and a match condition with none is named in its ``unreported_matches``. The empty list
-        means this member holds no rule, not that nothing is translated. A device whose outbound
-        source translation is a setting of each uplink refuses both members, this one and
-        ``set_outbound_rules``, with ``NotSupportedError``, and carries ``get_uplink_translation`` /
-        ``set_uplink_translation`` instead.
+        For a device whose outbound source translation is a table of rules. The list is every
+        outbound source-NAT rule the device holds, whoever made it, in evaluation order; the first
+        match decides. A rule with ``uplink`` ``None`` takes part in the order of every uplink.
+        Where the device holds its rules per interface, only the order among the rules of one uplink
+        is held; the order between two uplinks decides no packet, and any is accepted. The empty
+        list means that no rule translates outbound traffic. The rules of the other lists are not
+        part of it and stay as held: those ``FirewallZones`` reads as a zone's masquerade, and those
+        ``get_one_to_one_rules``, ``get_one_to_many_rules`` and ``get_port_forwarding_rules``
+        report. A rule is reported with the fields the record has, and a match condition with none
+        is named in its ``unreported_matches``. Where a device rule fits both a zone's masquerade
+        and this list, the driver's docstring names the one member that reports it.
+
+        Where the device holds the rules of several members in one table, the first match decides
+        there too. ``set_outbound_rules`` writes its rules behind the source side of the 1:1 and
+        1:many mappings and ahead of every zone's masquerade rule. A mapping ahead decides first for
+        its own host, and a translating rule does not say so. In every other case, a rule of this
+        list that takes only what an earlier rule of another list leaves names that rule in
+        ``unreported_matches``. A request with ``leaves_untranslated=True`` is refused per value
+        where a mapping that stands ahead would translate traffic it exempts, naming the mapping.
+
+        On a device that holds an exemption as a line of a translation rule's list, and not as a
+        rule of its own, the line reads as a rule of its own, ahead of the rule it stands in; the
+        same line in the lists of several rules reads as one exemption. Where a later rule could
+        still translate the traffic, the read raises the no-acknowledgement error, naming the list.
+
+        A device whose outbound source translation is a setting of each uplink refuses both members,
+        this one and ``set_outbound_rules``, with ``NotSupportedError``, and carries
+        ``get_uplink_translation`` / ``set_uplink_translation`` instead.
 
         A family with no source NAT on its plane refuses both members, this one and
         ``set_outbound_rules``.

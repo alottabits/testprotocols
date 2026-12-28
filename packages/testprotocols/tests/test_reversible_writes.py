@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
+    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -208,8 +208,8 @@ def test_p10_aaa_server_config_secret() -> None:
     from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
 
     assert RadiusServerConfig is AaaServerConfig
-    assert _fields(AaaServerConfig)[-2] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
-    last = dataclasses.fields(AaaServerConfig)[-2]
+    assert _fields(AaaServerConfig)[-3] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
+    last = dataclasses.fields(AaaServerConfig)[-3]
     assert last.kw_only is True and last.repr is False
     released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
@@ -316,7 +316,7 @@ def test_p2_record() -> None:
     doc = _doc(StaticRoute)
     for phrase in (
         "one destination and one next hop",
-        "both ``None`` is malformed (``ValueError``)",
+        "or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every family",
         "a label, not a key",
         "in the family's own scale",
         "never scaled to a neutral range",
@@ -420,8 +420,8 @@ def test_static_route_base_fields_member_docstrings() -> None:
 
     add = _doc(StaticRoutes.add_static_route)
     assert (
-        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``) in"
-        " place" in add
+        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``,"
+        " ``discard_notice``) in place" in add
     )
     assert "(a name, a distance, a tag, the administrative state)" in add
     assert "(a name, a distance), a write" not in add
@@ -791,7 +791,7 @@ def test_p6_docstrings() -> None:
         "removes the interface's server and relay configuration, its reported reserved "
         "ranges included",
         "The driver adds no range of its own",
-        "then each global excluded range inside the pool's subnet",
+        "``DISABLED`` takes several steps; a step rejected raises naming it",
     ):
         assert phrase in write, phrase
     assert "The removal takes the object whole, settings no read reports included." in write
@@ -1034,7 +1034,7 @@ def test_p8_signatures() -> None:
     returns = {
         "get_login_order": "list[LoginSource] | None",
         "get_command_authorization": "list[LoginSource] | None",
-        "get_accounting": "list[str]",
+        "get_accounting": "list[AccountingServer]",
         "get_aaa_model_enabled": "bool | None",
         "get_remote_login_auth": "list[RemoteLoginLine] | None",
     }
@@ -1047,7 +1047,7 @@ def test_p8_signatures() -> None:
         "list[LoginSource] | None"
     )
     assert str(inspect.signature(O.set_accounting).parameters["servers"].annotation) == (
-        "list[str]"
+        "list[AccountingServer]"
     )
     assert str(inspect.signature(O.set_aaa_model_enabled).parameters["enabled"].annotation) == (
         "bool"
@@ -1080,6 +1080,7 @@ def test_p8_enums() -> None:
         ("PASSWORD", "password"),
         ("LOCAL_ACCOUNTS", "local_accounts"),
         ("NONE", "none"),
+        ("OWN_ORDER", "own_order"),
         ("UNKNOWN", "unknown"),
     ]
     for enum in (RemoteLoginAuth, RemoteLoginAuthKind):
@@ -1152,7 +1153,8 @@ def test_p8_docstrings() -> None:
     assert (
         "For the device-wide switch reads that state three cases"
         " (`OperatorLogin.get_aaa_model_enabled`, `FirewallZones.get_zone_firewall_enabled`,"
-        " `InterfaceDhcp.get_dhcp_service_enabled`), only a complete command reference, command"
+        " `InterfaceDhcp.get_dhcp_service_enabled`, `SyslogConfig.get_syslog_enabled`), only a"
+        " complete command reference, command"
         " tree, or complete reference of the feature's whole configuration tree, of the family's"
         " own operating system, that shows no such switch establishes its absence" in readme
     )
@@ -1198,7 +1200,7 @@ def test_p9_sentences() -> None:
         " accepted under ``VpnRole.SPOKE``, and under ``VpnRole.HUB`` on a family whose hub-role"
         " form for an entry for another hub is cited; otherwise it is refused per value"
         " (``NotSupportedError``, naming the role). An empty hub list is accepted under every"
-        " role." in write
+        " role that then reads back; otherwise it is refused per value" in write
     )
     assert "reports no hubs for any role but" not in write
     assert "whatever hubs were written" not in write
@@ -1236,7 +1238,7 @@ def test_p12_sentences() -> None:
 
 
 def test_p9_p12_signatures_unchanged() -> None:
-    from testprotocols.models.sdwan_appliance import ShapingRule, SiteToSiteVpnConfig
+    from testprotocols.models.sdwan_appliance import LimitScope, ShapingRule, SiteToSiteVpnConfig
     from testprotocols.site_to_site_vpn import SiteToSiteVpn
     from testprotocols.traffic_shaping import TrafficShaping
 
@@ -1268,6 +1270,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
         ("enabled", "bool", True),  # own state per object, P13
+        ("limit_scope", "LimitScope", LimitScope.CLASS),  # filter and NAT rules, P9
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
@@ -1807,7 +1810,7 @@ def test_wording_states_the_present_rule() -> None:
 # and those members. OperatorLogin and AccessLists are unreleased: their new members are new to
 # their unreleased rows.
 _WIDENED = {
-    "access_lists:AccessLists": ("get_bound_list", "set_bound_list"),
+    "access_lists:AccessLists": ("get_rule_table", "get_bound_list", "set_bound_list"),
     "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
     "routed_interfaces:RoutedInterfaces": (
         "remove_interface",

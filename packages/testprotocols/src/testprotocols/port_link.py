@@ -20,12 +20,11 @@ class PortLink(Protocol):
     def set_port_link(self, port: str, config: PortLinkConfig) -> None:
         """Set the speed, duplex and negotiation of *port*.
 
-        *port* is a port name as ``PortStatus`` lists it; raises ``KeyError`` if absent. With
-        ``auto_negotiate=True``, both values ``None`` negotiates freely and a set value is the only
-        one advertised. ``auto_negotiate=False`` forces the port to the speed and duplex given;
-        both are then required (``ValueError``). ``Duplex.AUTO`` is refused (``ValueError``). A
-        speed the port cannot run, or a combination the family cannot express, is refused per
-        value.
+        *port* is a port name as ``PortStatus`` lists it; raises ``KeyError`` if absent.
+        ``PortLinkConfig`` states what its values mean with negotiation on and off. A family that
+        can restrict negotiation to one speed only refuses several per value. ``Duplex.AUTO`` is
+        refused (``ValueError``). A speed the port cannot run, or a combination the family cannot
+        express, is refused per value.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found link setting of *port* where the family commits atomically, otherwise
@@ -56,6 +55,7 @@ class PortLink(Protocol):
         """Return the configured link setting of *port*; raises ``KeyError`` if absent.
 
         This is the configured setting; the negotiated result stays on ``PortStatus``. A port left
-        at its default reads ``auto_negotiate=True`` with both values ``None``.
+        at its default reads ``auto_negotiate=True`` with an empty ``speeds_mbps`` and
+        ``duplex=None``.
         """
         ...

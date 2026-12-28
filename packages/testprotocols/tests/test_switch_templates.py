@@ -54,7 +54,7 @@ PROTOCOLS = [
     (
         "AccessLists",
         "testprotocols.access_lists",
-        {"set_acl", "get_acl", "get_bound_list", "set_bound_list"},
+        {"set_acl", "get_acl", "get_rule_table", "get_bound_list", "set_bound_list"},
     ),
     ("Discovery", "testprotocols.discovery", {"get_neighbors"}),
     ("MacTable", "testprotocols.mac_table", {"get_mac_table"}),

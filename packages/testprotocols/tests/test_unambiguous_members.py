@@ -792,7 +792,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "InterfaceDhcp",
         "set_interface_dhcp",
         "Create or replace",
-        "In server mode the pool is the config's *network* and *gateway*",
+        "In server mode with a *network*, the pool is that *network* with *gateways*",
     ),
     (
         "testprotocols.link_aggregation",
@@ -1563,6 +1563,7 @@ def test_addendum_p4_records_and_enum() -> None:
     assert _fields(exclusion_home) == [
         ("match", "FlowMatch", M),
         ("exit", "str | UplinkClass | ExclusionExit", M),
+        ("unreported_matches", "tuple[str, ...]", ()),  # filter and NAT rules, P4
     ]
     no_defaults: Any = exclusion_home
     with pytest.raises(TypeError):
@@ -1595,7 +1596,8 @@ def test_addendum_p4_records_and_enum() -> None:
         assert fragment in class_doc, fragment
     exclusion_doc = _doc(exclusion_home)
     for fragment in (
-        "``match`` is the key; ``exit`` is required",
+        "The key is ``(match, unreported_matches)``, the words compared as a set; ``exit`` is"
+        " required",
         "an uplink name (``testprotocols.wan_uplinks``)",
         "``ExclusionExit.DEVICE_CHOICE``",
         "compares by field and does not hash",
@@ -1659,13 +1661,14 @@ def test_addendum_p4_exclusion_pair_docstrings() -> None:
         "A family refuses per value each form it does not hold",
         '"Reads back"',
         '"Shared-object scope"',
-        "An exclusion is identified by its match, and its exit is not part of the key",
+        "An exclusion is identified by ``(match, unreported_matches)``, the words compared as a"
+        " set, and its exit is not part of the key",
         "``testoperations.pairs.flow_match_src_ports`` and ``flow_match_dst_ports``",
-        "A write whose list leaves that match out is sent and removes both",
+        "A write whose list leaves that key out is sent and removes both",
         "a non-empty list raises the same no-acknowledgement error, naming it, and nothing is sent",
-        "A request holding two entries of one match is refused per value"
+        "A request holding two entries of one key is refused per value"
         " (``NotSupportedError``, naming the match), whatever their exits",
-        "an entry whose match the device already holds keeps that exclusion's exit, so"
+        "an entry whose key the device already holds keeps that exclusion's exit, so"
         " ``set_vpn_exclusions(get_vpn_exclusions())`` sends no write on every family",
         "asking for a ``VpnExclusion``",
         "a released call that adds an exclusion fails",
@@ -2203,15 +2206,17 @@ def test_addendum_p7_ordered_list_records_state_their_key() -> None:
     from testprotocols.models.switch import QosRule
 
     keys = {
-        ShapingRule: "Its key is its match, as ``testoperations.pairs.shaping_rule_match`` reads"
-        " it.",
-        UplinkSelectionRule: "Its key is ``(scope, match)``, the ``FlowMatch`` compared as"
+        ShapingRule: "Its key is its match and *unreported_matches*: the match as"
+        " ``testoperations.pairs.shaping_rule_match`` reads it, the words compared as a set.",
+        UplinkSelectionRule: "Its key is ``(scope, match, unreported_matches)``, the words"
+        " compared as a set and the ``FlowMatch`` as"
         ' ``SiteToSiteVpn.set_vpn_exclusions`` states (``"any"`` and ``None`` alike in the'
         " addresses; the ports as ``testoperations.pairs.flow_match_src_ports`` and"
         " ``flow_match_dst_ports`` read them). A family with split steering surfaces holds one"
         " match in both scopes, and both rules are live",
-        QosRule: "Its key is its selection, as ``testoperations.pairs.qos_rule_classifier`` reads"
-        " it; where that reads ``None`` (every frame, or a selection a classifier cannot"
+        QosRule: "Its key is its selection and *unreported_matches*, the words compared as a set."
+        " The selection is what ``testoperations.pairs.qos_rule_classifier`` reads; where that"
+        " reads ``None`` (every frame, or a selection a classifier cannot"
         ' express), the ``match`` text is a key part as well (``None`` read as ``""``), so an'
         " every-frame rule and an inexpressible selection are two keys.",
     }
@@ -2234,10 +2239,12 @@ def test_addendum_p7_nat_and_dhcp_records_state_their_key() -> None:
 
     forward = _doc(PortForwardRule)
     for fragment in (
-        "A rule is identified by ``(protocol, public ports, uplink)``, the public ports as"
-        " ``testoperations.pairs.port_forward_rule_public_ports`` reads them; *name* is a label",
+        "A rule is identified by ``(protocol, public ports, uplink, unreported_matches)``, the"
+        " public ports as ``testoperations.pairs.port_forward_rule_public_ports`` reads them and"
+        " the words compared as a set; *name* is a label",
         "Each forward of ``OneToManyNatRule.port_forwards`` is identified by the parent's key and"
-        " its own ``(protocol, public ports)``: a nested forward takes the parent's uplink, and"
+        " its own ``(protocol, public ports, unreported_matches)``: a nested forward takes"
+        " the parent's uplink, and"
         " its own *uplink* field takes no part in it.",
         "The read fills a nested forward's *uplink* with the parent's; on a request the field is"
         ' the parent\'s value or left at its default ``"any"``, which reads "the parent\'s'
@@ -2245,12 +2252,19 @@ def test_addendum_p7_nat_and_dhcp_records_state_their_key() -> None:
         " read): no family holds a forward on another uplink than its parent's.",
     ):
         assert fragment in forward, fragment
-    assert "A rule is identified by ``(public_ip, uplink)``; *name* is a label" in _doc(
-        OneToOneNatRule
-    )
+    assert (
+        "A rule is identified by ``(public_ip, uplink, unreported_matches)``, the words compared as"
+        " a set; *name* is a label"
+    ) in _doc(OneToOneNatRule)
     many = _doc(OneToManyNatRule)
-    assert "It carries no name: it is identified by ``(public_ip, uplink)``" in many
-    assert "identified by the parent's key and its own ``(protocol, public ports)``" in many
+    assert (
+        "It carries no name: it is identified by ``(public_ip, uplink, unreported_matches)``"
+        in many
+    )
+    assert (
+        "identified by the parent's key and its own"
+        " ``(protocol, public ports, unreported_matches)``"
+    ) in many
     reservation = _doc(DhcpReservation)
     assert (
         "A reservation is identified by *mac* within its VLAN (within its interface's DHCP"
@@ -2436,14 +2450,16 @@ def test_addendum_p11_records() -> None:
         ("dst_ports", "tuple[PortRange, ...] | None", None, True),
         ("traffic_logging", "TrafficLogging | None", None, True),
         ("enabled", "bool", True, True),
+        ("src_cidrs", "tuple[str, ...] | None", None, True),  # filter and NAT rules, P7
+        ("dst_cidrs", "tuple[str, ...] | None", None, True),
         ("unreported_matches", "tuple[str, ...]", (), True),  # driver rules, P4
     ]
     rule = L3Rule(RuleAction.DENY, traffic_logging=TrafficLogging.ALL)
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
     assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][
-        -3
-    ] == (  # driver rules, P4
+        -4
+    ] == (  # driver rules, P4; filter and NAT rules, P9
         "priority_level",
         "int | None",
         None,
@@ -2870,9 +2886,9 @@ def test_addendum_p4_exclusion_write_reach_is_the_reads() -> None:
     assert (
         "The write replaces and removes the exclusions its read (``get_vpn_exclusions``)"
         " reports, a reported entry the list leaves out whole. A rule of another function of"
-        " the same device list is left as held. So is a vendor rule kind outside this"
-        " contract" in write
+        " the same device list is left as held" in write
     )
+    assert "vendor rule kind" not in write  # filter and NAT rules, P4
 
 
 # addendum P8: the gateway's wan_admin is selected by the uplink name, not by a label
@@ -3028,12 +3044,10 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.models",
             "SyslogServer",
             None,
-            "A destination is identified by *host* and *port* (the host an address by value or a"
-            ' name without regard to case; ``docs/archetypes/README.md``, "Matched by key"): one'
-            " host on two ports is two destinations, and a family that holds one destination per"
-            " host refuses the second per value. The same host and port twice in a request is"
-            " refused per value, whatever *roles* say; other *roles* on a held host and port edit"
-            " that entry.",
+            "A destination is identified by *host*, *port*, *transport* and *vrf* together (the"
+            " host an address by value or a name without regard to case;"
+            ' ``docs/archetypes/README.md``, "Matched by key"): one host on two ports, over two'
+            " transports or in two routing instances is two destinations.",
         ),
     ],
 )

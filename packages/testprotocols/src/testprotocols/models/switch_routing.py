@@ -174,28 +174,40 @@ class InterfaceService:
 class InterfaceDhcpConfig:
     """Per-interface DHCP server/relay config (reuses appliance DHCP sub-models).
 
-    ``reserved_ranges`` are :class:`ReservedRange` records excluded from the
-    dynamic pool, each carrying its optional label. A range the device holds that excludes
-    addresses of the interface's pool is reported in ``reserved_ranges`` wherever the family
-    keeps it (in the pool, or as a global excluded range inside the pool's subnet); it is
-    written only when the caller lists it, and removed by a write that leaves it out or by
-    ``DhcpMode.DISABLED``. ``pool_start`` and ``pool_end`` are the first and last dynamic
-    address; ``None`` means the whole pool subnet (*network* when given, otherwise the
-    interface's) minus the reserved ranges. Both bounds lie inside that subnet: a bound outside
-    it is invalid input, ``ValueError`` before any write (with *network* given, before any
-    I/O). Every reserved range must lie inside the bounds: a configuration whose range lies
-    wholly or partly outside them is rejected by the driver before any write (with ``None``
-    bounds nothing is outside). A family with no pool-bounds setting raises
-    ``NotSupportedError`` before any write when either bound is not ``None``; it never ignores
-    a bound.
+    ``reserved_ranges`` are :class:`ReservedRange` records excluded from the dynamic pool, each
+    carrying its optional label. A range the device holds that excludes addresses of the interface's
+    pool is reported in ``reserved_ranges`` wherever the family keeps it (in the pool, or as a
+    global excluded range inside the pool's subnet); it is written only when the caller lists it,
+    and removed by a write that leaves it out or by ``DhcpMode.DISABLED``. ``pool_start`` and
+    ``pool_end`` are the first and last dynamic address; ``None`` means the widest range the
+    device's own form holds in the pool subnet (*network* when given, otherwise the interface's),
+    minus the reserved ranges. Whether that range includes the gateways' own addresses is the
+    family's, and the driver's docstring states it. A test that needs exact bounds gives them. Both
+    bounds lie inside that subnet: a bound outside it is invalid input, ``ValueError`` before any
+    write (with *network* given, before any I/O). Every reserved range must lie inside the bounds: a
+    configuration whose range lies wholly or partly outside them is rejected by the driver before
+    any write (with ``None`` bounds nothing is outside). A family with no pool-bounds setting raises
+    ``NotSupportedError`` before any write when either bound is not ``None``; it never ignores a
+    bound.
 
-    In server mode *network* (a CIDR) is the pool's subnet and *gateway* the default
-    gateway the server hands out; they are ``None`` in the other modes. When both are given
-    the driver writes them as the pool and does not check them against the interface's
-    address; a family that serves only the interface's own subnet refuses another *network*
-    per value. When they are absent the driver derives the pool from the interface's address.
-    Both or neither: one given without the other is invalid input, ``ValueError`` before any
-    I/O.
+    In server mode *network* (a CIDR) is the pool's subnet and *gateways* the default gateways the
+    server hands out, in order, the first preferred; ``[]`` beside a *network* means that it hands
+    out none. In the other modes *network* is ``None`` and *gateways* is ``[]``. A family whose pool
+    holds fewer gateways than given refuses the list per value.
+
+    On a family whose server hands out an address of its own where its pool names no gateway, the
+    read reports that address. ``[]`` is written there in the form that turns this off, and refused
+    per value where the family has no such form.
+
+    With a *network* the driver writes it and *gateways* as the pool and does not check them against
+    the interface's address; a family that serves only the interface's own subnet refuses another
+    *network* per value. Without a *network* the driver derives the pool from the interface's
+    address: the interface's subnet, and the interface's own address as the gateway. ``gateways=[]``
+    does not mean "none" there. Gateways without a *network* are invalid input, ``ValueError``
+    before any I/O.
+
+    *dns_servers* is ordered, the first preferred. *relay_targets* and *reserved_ranges* are sets:
+    their order has no meaning.
 
     In relay mode *relay_targets* holds the relay server addresses, at least one:
     ``DhcpMode.RELAY`` with an empty list is a caller error, ``ValueError`` before any
@@ -209,9 +221,9 @@ class InterfaceDhcpConfig:
     before any I/O. A family that cannot switch a server or relay off refuses ``False`` per
     value.
 
-    Deprecated: a server-mode config without *network* and *gateway*, the pool derived from
-    the interface's address; the two fields become required in server mode. Removal not
-    before the first release 6 months after the release that deprecates it.
+    Deprecated: a server-mode config without a *network*, the pool derived from the interface's
+    address; *network* becomes required in server mode. Removal not before the first release 6
+    months after the release that deprecates it.
     """
 
     interface: str
@@ -225,7 +237,7 @@ class InterfaceDhcpConfig:
     pool_start: str | None = None
     pool_end: str | None = None
     network: str | None = None
-    gateway: str | None = None
+    gateways: list[str] = field(default_factory=list[str])  # in order, the first preferred
     enabled: bool = field(default=True, kw_only=True)  # the server's or relay's own state
 
 
@@ -238,6 +250,14 @@ class OspfInterfaceSettings:
     family whose statement has no such setting. It is not whether adjacencies form
     (``Ospf.get_ospf_neighbors``), and it is independent of ``passive``. A family without the
     switch refuses ``False`` per value. It is not part of what identifies the statement.
+
+    A statement is identified by *interface* and *area* within the configuration, the area compared
+    by value. The same pair twice in one request is a caller error (``ValueError``). One interface
+    in two areas is two statements; a family that holds an interface in one area only refuses the
+    second per value.
+
+    Area IDs are compared by value: ``0`` and ``0.0.0.0`` are one area, and a read gives the dotted
+    form.
     """
 
     interface: str
@@ -271,6 +291,9 @@ class OspfConfig:
     instance that holds none writes none. On a family whose OSPF holds no router ID of its own,
     the field reads none configured (``""`` until the announced retype) and any other value is
     refused per value, naming ``Bgp.set_device_router_id``.
+
+    Area IDs are compared by value: ``0`` and ``0.0.0.0`` are one area, and a read gives the dotted
+    form. *areas* is a set.
 
     *disabled_areas* lists the areas in *areas* that the device holds switched off by the
     area's own setting, in no particular order (compared as a set); ``[]`` means none, also on a
@@ -359,6 +382,9 @@ class RedundancyGroup:
     A write replaces the set. A family whose group holds one virtual address reads ``()`` and
     refuses a non-empty set per value. ``()`` means the group holds no further address, never
     "not read" (a family whose cited pages do not show the form: below).
+
+    An IPv6 address in *virtual_ip* or *secondary_virtual_ips* is malformed (``ValueError``) in
+    every family.
 
     *priority* is the group's configured priority number in the family's own scale, as the
     driver's docstring states it with its source. On a read, ``None`` means no priority is

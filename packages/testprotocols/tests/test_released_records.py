@@ -18,6 +18,7 @@ from testprotocols.models import (
     Connection,
     DhcpOption,
     DhcpOptionType,
+    DscpMatch,
     EventLogEntry,
     FirewallRule,
     FlowMatch,
@@ -571,6 +572,7 @@ def test_typed_only_managed_appliance_records_build() -> None:
         HostMatch,
         PortMatch,
         IpRangeMatch,
+        DscpMatch,
     )
 
 

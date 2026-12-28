@@ -31,6 +31,7 @@ from testprotocols._compat import deprecated
 from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
 
 from testoperations._compat import coerce_enum
+from testoperations.pairs import l3_rule_dst_cidrs, l3_rule_src_cidrs
 
 
 class DenyScope(StrEnum):
@@ -188,6 +189,11 @@ def _blocking(action: RuleAction, op: str) -> RuleAction:
     return action
 
 
+def _as_tuple(cidr: str) -> tuple[str, ...]:
+    """The tuple form of one released address text (``"any"`` is any address)."""
+    return () if cidr == "any" else (cidr,)
+
+
 def build_deny_rule(
     *,
     scope: DenyScope | str,
@@ -209,8 +215,8 @@ def build_deny_rule(
     ``RuleProtocol``. A plain string naming a member (``"host"``, ``"icmp"``) is
     deprecated: it warns and is converted; any other string raises ``ValueError``
     listing the legal values. The rule matches every port and fills both port
-    forms (the released text ``"any"`` and the empty tuple), so a driver reading either
-    form sees the same rule.
+    forms (the released text ``"any"`` and the empty tuple) and both address forms (the
+    released text and the tuple), so a driver reading either form sees the same rule.
 
     *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
     ``ValueError``), so the caller names the blocking form its family holds; it is typed
@@ -271,7 +277,24 @@ def build_deny_rule(
         src_ports=(),
         dst_ports=(),
         traffic_logging=level,
+        src_cidrs=_as_tuple(src_cidr),
+        dst_cidrs=_as_tuple(dst_cidr),
     )
+
+
+def _by_value(cidr: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | str:
+    """The prefix, so that two spellings of one compare equal; other text as it is."""
+    try:
+        return ipaddress.ip_network(cidr)
+    except ValueError:
+        return cidr
+
+
+def _covers(cidrs: tuple[str, ...], asked: str) -> bool:
+    """Whether a side that holds *cidrs* names *asked*; ``"any"`` asks for the unrestricted side."""
+    if asked == "any":
+        return cidrs == ()
+    return _by_value(asked) in {_by_value(cidr) for cidr in cidrs}
 
 
 def find_matching_deny(
@@ -289,8 +312,11 @@ def find_matching_deny(
     *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
     ``ValueError``) and is compared exactly: a ``REJECT`` rule is not found for ``DENY``, nor
     the reverse. A rule whose ``enabled`` is ``False`` is not a match: it is held and matches
-    nothing. A rule whose ``unreported_matches`` is not empty is skipped too: it matches on a
-    further condition, so it blocks part of the traffic only and does not confirm the block.
+    nothing. A rule with several addresses on a side matches where *src_cidr* and *dst_cidr* are
+    each among them: it blocks that pair as well. The addresses compare by value, as
+    ``testoperations.pairs.l3_rule_src_cidrs`` and ``l3_rule_dst_cidrs`` read them, and ``"any"``
+    asks for the side with no address. A rule whose ``unreported_matches`` is not empty is
+    skipped, since it blocks a part of the traffic only.
     *action* omitted, it is ``DENY``, which finds the released rule, and the call warns
     (``DeprecationWarning``, at the caller), since *action* becomes required at the end of the
     period.
@@ -305,8 +331,8 @@ def find_matching_deny(
             and not rule.unreported_matches
             and rule.action == blocking
             and rule.protocol == protocol
-            and rule.src_cidr == src_cidr
-            and rule.dst_cidr == dst_cidr
+            and _covers(l3_rule_src_cidrs(rule), src_cidr)
+            and _covers(l3_rule_dst_cidrs(rule), dst_cidr)
         ):
             return rule
     return None

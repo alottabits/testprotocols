@@ -109,13 +109,17 @@ class FirewallRule:
     and ``PacketFilter.set_rule_enabled`` switches a held rule; a family whose rules have no
     switch refuses ``False`` per value. It is not part of the rule's key, its name in the chain.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -177,13 +181,17 @@ class NatRule:
     egress interface for snat / 1to1, the ingress interface for dnat;
     drivers may also accept a logical name resolved via ``IpInterface``.
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -221,6 +229,17 @@ class PortMapping:
     *external_interface* of ``None`` means "all external interfaces".
     *src_cidr* may restrict the mapping to a specific source range
     (firewall hardening); the default ``"0.0.0.0/0"`` accepts any source.
+
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    When a later release gives a condition a field of its own, its word also stays here for the
+    deprecation period, 6 months, beside the new field. Where the member says so, a rule also names
+    here another rule, of this list or another, that decides part of its traffic.
+
+    ``PortMappingProtocol`` has no ``ANY``, so the read raises over a mapping of a protocol it has
+    no member for, naming the mapping. ``Firewall.add_port_mapping`` refuses a non-empty
+    *unreported_matches* per value.
     """
 
     name: str
@@ -232,6 +251,7 @@ class PortMapping:
     src_cidr: str = "0.0.0.0/0"
     description: str = ""
     enabled: bool = True
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -346,6 +366,7 @@ class ZonePolicy:
     this is the fall-through.
 
     *action* is a :class:`DefaultAction`; a plain ``str`` naming one is stored as given.
+    ``DefaultAction.ACCEPT`` covers every protocol (``FirewallZones.set_forwarding``).
 
     Deprecated: the plain ``str`` form of *action*; the field narrows to
     :class:`DefaultAction`. Removal not before the first release 6 months after the release

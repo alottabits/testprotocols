@@ -314,7 +314,8 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
   (`docs/archetypes/README.md`, "Unrecognised word").
 - **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
   say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
-  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26).
+  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26),
+  `SyslogTransport.UNSTATED` (2026-12-27).
 
 Neither is the `OTHER` member the proportionality question rejects
 (`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
@@ -420,6 +421,30 @@ its own for each: IPv4 switched off and IPv4 carried over IPv6 (DS-Lite) in `Wan
 in a tunnel and a DHCPv6 address without a prefix in `WanIpv6ModeKind`. Both docstrings name
 them, and `GAPS.md` (2026-12-26) carries them. A member added to a result enum later breaks no
 record and no signature.
+
+*Added 2026-12-26* (proposal `docs/proposals/2026-12-25-router-and-switch-records.md`, P8, P9
+and P11; the maintainer decided on 2026-12-26, open point 7). A second exception to rule 2,
+beside `SecretForm`: `DiscardNotice` (`SENT`, `SILENT`, `UNSTATED`) serves the read and the
+write of the one record `StaticRoute`, so that a route that was read can be written back
+unchanged. Unlike `SecretForm.UNREADABLE`, which a write rejects, `UNSTATED` is taken on a
+write: it means that the caller makes no statement, and the driver touches no setting that
+decides the notice. A family takes it only where its read can give nothing else, and refuses it
+per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKind` gains
+`OWN_ORDER`, a state the device does report (rule 1), and a read written back maps it to
+`AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`:
+`AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
+server name.
+
+*Added 2026-12-27* (proposal `docs/proposals/2026-12-25-syslog-transport.md`, P1).
+A third exception to rule 2, by the maintainer's decision of 2026-12-27: `SyslogTransport`
+(`UDP`, `TCP`, `TLS`, `BEEP`, `UNSTATED`) serves the read and the write of the one record
+`SyslogServer`, and `UNSTATED` is part of its key, so that a destination whose transport neither
+the device nor its documents state is reported, and can be written back. On a write it asks for
+the destination without choosing a transport. A family takes a new one only where its setting, or
+the form of it, names no transport and no document states one; it refuses it per value elsewhere,
+and keeps a held destination that reads so. The enum has no `UNKNOWN`: a word the driver does not
+recognise makes the read raise, naming the entry. A state the device does print is never
+`UNSTATED` (rule 1).
 
 ## Deprecation shapes
 

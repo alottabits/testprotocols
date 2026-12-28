@@ -1,9 +1,9 @@
 """Read a record field that has a released text form and a typed form.
 
 During a deprecation period a ``testprotocols`` record keeps a released field that holds a
-grammar as text (ports, a timestamp, a QoS classifier, a traffic match) next to its typed
-successor, and a
-driver fills either, or both, describing the same value. The record holds no code for the
+grammar as text (ports, the addresses of an ``L3Rule``, a timestamp, a QoS classifier, a
+traffic match) next to its typed successor, and a driver fills either, or both, describing the
+same value. The record holds no code for the
 pair, so a test reads it here and gets one answer whichever form the driver filled.
 
 The read rule, for every reader: the typed field when it is filled, else the text field
@@ -18,7 +18,8 @@ An unrestricted side, the typed ``()``, has one released port text per record: `
 whose released default it is; ``""``, the released default, or ``"any"`` in the ``NatRule``
 ports. In the ``PortForwardRule`` ports ``""`` is no port given. A writer
 renders an unrestricted side as ``any``, or in the plane's own spelling where the plane
-spells it otherwise.
+spells it otherwise. The ``L3Rule`` addresses read the same way: ``()``, the text ``"any"`` and
+the text ``None`` are any address.
 
 The parsers also read a released text that has a typed successor outside a record pair: the
 ``SwitchAcl`` binding text, which ``AccessLists`` holds as an ``AclBinding``.
@@ -69,7 +70,9 @@ __all__ = [
     "firewall_rule_dst_ports",
     "flow_match_dst_ports",
     "flow_match_src_ports",
+    "l3_rule_dst_cidrs",
     "l3_rule_dst_ports",
+    "l3_rule_src_cidrs",
     "l3_rule_src_ports",
     "l3_rule_traffic_logging",
     "l7_rule_match",
@@ -213,6 +216,37 @@ def nat_rule_translated_ports(rule: NatRule) -> tuple[PortRange, ...]:
         field="translated_port",
         parse=parse_nat_port_ranges,
     )
+
+
+def _cidrs_of(typed: tuple[str, ...] | None, text: str | None) -> tuple[str, ...]:
+    """The typed prefixes when filled, else the released text split at its commas."""
+    if typed is not None:
+        return typed
+    if text is None or text == "any":
+        return ()
+    return tuple(part.strip() for part in text.split(","))
+
+
+def l3_rule_src_cidrs(rule: L3Rule) -> tuple[str, ...]:
+    """*rule*'s source prefixes (``()`` is any address).
+
+    Read rule: ``src_cidrs`` when filled, else ``src_cidr`` split at its commas (``"any"`` and
+    ``None`` are any address). The prefixes are returned as spelled.
+
+    Removed in the release that removes ``L3Rule.src_cidr``.
+    """
+    return _cidrs_of(rule.src_cidrs, rule.src_cidr)
+
+
+def l3_rule_dst_cidrs(rule: L3Rule) -> tuple[str, ...]:
+    """*rule*'s destination prefixes (``()`` is any address).
+
+    Read rule: ``dst_cidrs`` when filled, else ``dst_cidr`` split at its commas (``"any"`` and
+    ``None`` are any address). The prefixes are returned as spelled.
+
+    Removed in the release that removes ``L3Rule.dst_cidr``.
+    """
+    return _cidrs_of(rule.dst_cidrs, rule.dst_cidr)
 
 
 def l3_rule_src_ports(rule: L3Rule) -> tuple[PortRange, ...]:
@@ -509,29 +543,37 @@ def _match_of(
     )
 
 
-def shaping_rule_match(rule: ShapingRule) -> TrafficMatch:
-    """What *rule* selects.
+def shaping_rule_match(rule: ShapingRule) -> TrafficMatch | None:
+    """What *rule* selects; ``None`` where all its conditions are in ``unreported_matches``.
 
     Read rule: ``match`` when filled, else the released pair parsed with
     :func:`parse_traffic_match`; the released pair was required, so a rule with neither
-    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``.
+    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``,
+    save where ``unreported_matches`` holds the rule's conditions and ``match_type`` is
+    ``None``: that rule reads ``None``.
     Text that names no match raises ``ValueError``.
 
     Removed in the release that removes ``ShapingRule.match_type`` and ``value``.
     """
+    if rule.unreported_matches and rule.match is None and rule.match_type is None:
+        return None
     return _match_of("ShapingRule", rule.match, rule.match_type, rule.value)
 
 
-def l7_rule_match(rule: L7Rule) -> TrafficMatch:
-    """What *rule* selects.
+def l7_rule_match(rule: L7Rule) -> TrafficMatch | None:
+    """What *rule* selects; ``None`` where all its conditions are in ``unreported_matches``.
 
     Read rule: ``match`` when filled, else the released pair parsed with
     :func:`parse_traffic_match`; the released pair was required, so a rule with neither
-    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``.
+    form filled (a pair with either member ``None`` is not filled) raises ``ValueError``,
+    save where ``unreported_matches`` holds the rule's conditions and ``match_type`` is
+    ``None``: that rule reads ``None``.
     Text that names no match raises ``ValueError``.
 
     Removed in the release that removes ``L7Rule.match_type`` and ``value``.
     """
+    if rule.unreported_matches and rule.match is None and rule.match_type is None:
+        return None
     return _match_of("L7Rule", rule.match, rule.match_type, rule.value)
 
 

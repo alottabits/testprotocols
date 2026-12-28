@@ -1014,3 +1014,59 @@ entry tied to a time range returns the rule with the time range named there, and
 the families left out. A QoS list that leaves out a selection the device holds twice is sent and
 removes both rules; one that keeps it is refused per value. For `NtpConfig` and `SyslogConfig`
 two held entries of one key still make the read raise, and the empty list is sent.
+
+**2026-12-26 — access policy, empty trunks, PAgP, the rules on one port, a separate accounting
+secret.** The router-and-switch-records proposal
+(`docs/proposals/2026-12-25-router-and-switch-records.md`, P1 to P4 and P12; its `feat:` PR)
+changes these members; the record above and its deltas stand as first written, and where the
+vocabulary lists above name fewer values this delta adds them. Counts are of the 9 switch
+reference families, of which 2 publish no interface for these settings and refuse the members
+whole. P1: `AccessPolicyType` gains `MAC_AUTH`, `DOT1X_OR_MAC_AUTH` and `BLOCKED`, and `DOT1X`
+means 802.1X only; 6 families document MAC authentication, and 2 document a policy that admits
+nobody. Writing a type takes away every form of access control the type does not name. An allow
+list, a *max_macs* or a *sticky* the family cannot hold beside the type is refused per value, with
+nothing sent (the maintainer's decision of 2026-12-27). P2: `SwitchPort.allows_no_vlan` states a
+trunk held with an empty list, which 3 families document; `allowed_vlans=[]` alone means every
+VLAN. P3: `AggregationMode.PAGP`, on 1 family; the other drivers refuse it. The two statements
+above that `{LACP, STATIC}` suffices concern multi-chassis groups and stand for those. P4:
+`SwitchQos` manages one rule list and leaves the others as held; `get_port_rules` returns the
+rules of every list that acts on a port, each marked `managed` or not, and is implemented on 5 of
+the 7 families of the access-switch list. A scope with a port that holds another list, which the
+managed one could only replace, is refused per value; the way out is a port list without that
+port. Rules bound to a VLAN or a routed interface stay unread (`GAPS.md`, 2026-12-26). P12:
+`AaaServerConfig.acct_secret` states a separate accounting secret, which 3 of the 9 families
+hold.
+
+*Device checks of this delta, open:* whether the untagged native VLAN passes on a trunk whose
+list is held empty, on the 3 families of P2 (the outcome is recorded here); whether a port that
+holds both methods admits by either, on 1 family of P1, whose documentation gives their order;
+the order in which 1 family evaluates two policies that name one port, and 1 evaluates port
+rules beside its general ones (P4).
+
+**2026-12-27 — syslog: the four-part key, the TLS object, the switch.** The syslog-transport
+proposal (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
+these members; the record above and its deltas stand as first written, save the key of
+`SyslogServer` in the delta of 2026-12-09, which is replaced: *host*, *port*, *transport* and
+*vrf* together identify a destination, and a column that identifies one by less refuses the
+second per value. "Reuse-as-is" of `SyslogConfig` stands: the archetype composes the capability
+with its new fields and members. Counts are of the 11 switch families of the reference corpus
+that implement the capability, on both switch archetypes. P1: 8 write another transport than
+UDP, 2 write UDP only, and 1, whose setting names no transport, reads and writes its destination
+with `SyslogTransport.UNSTATED` (the maintainer's decision of 2026-12-27). 1 of the 8 reads
+`UNSTATED` for a held entry that prints a port and no transport, and writes one so. 7 write a
+*vrf* (the proposal counts 5, its Design delta of this date 2 more), and the others refuse one
+per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delta). P3: 4
+implement the switch pair (2 and 2 more); on the others both members raise until a complete
+reference is read (`GAPS.md`, 2026-12-27).
+
+**2026-12-28 — syslog: one switch family keeps its one server, a named exception to "Undo".**
+"Undo", *Removals* (`docs/archetypes/README.md`), refuses the creation of an object the family
+cannot remove. By the maintainer's decision of 2026-12-28, 1 of the 11 switch families departs
+from it, for `SyslogConfig.set_syslog_servers` and no other member. The family has one server,
+in a setting the whole site shares, and no page shows a form that clears the server's host. A
+server is written also where none is held; the empty list over a held server is refused per
+value, the message naming the management system of the family as the way out. The reason: under
+the rule the family's one server could not be written at all, while its effect can be taken
+away (`enabled=False` stops the log) and another server can take its place. What the contract
+cannot reach again is "no server held". The driver's docstring states the departure. It ends
+when a page or a device shows a form that clears the host (`GAPS.md`, 2026-12-28).
