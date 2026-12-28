@@ -17,12 +17,15 @@ from enum import StrEnum
 
 
 class StpMode(StrEnum):
-    """IEEE spanning-tree mode (802.1D / 802.1w / 802.1s). Seeded in full."""
+    """Spanning-tree mode. The vocabulary is closed by the contract: the IEEE modes
+    (802.1D ``STP``, 802.1w ``RSTP``, 802.1s ``MSTP``) plus ``OFF``, spanning tree
+    disabled; ``UNKNOWN`` is a mode the driver cannot classify. Seeded in full."""
 
     STP = "stp"
     RSTP = "rstp"
     MSTP = "mstp"
     UNKNOWN = "unknown"
+    OFF = "off"
 
 
 class StpGuard(StrEnum):

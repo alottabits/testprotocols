@@ -101,7 +101,12 @@ operations of one concern into one capability, never one capability per verb.
 - **Rename.** A capability or model class keeps its old name for the
   deprecation period, marked `@deprecated` (type checkers report each use;
   `testprotocols` carries no runtime transition code, so nothing warns there
-  at run time); tests and drivers keep working unchanged. A
+  at run time), or kept as a plain alias of the new class (`Old = New`),
+  which keeps every released annotation that names the old class valid; the
+  alias states the deprecation in its docstring and its register row has
+  kind `alias` (type checkers do not report its use; the alias form does not
+  fit where a registry key or a loader keys on the old class itself); tests
+  and drivers keep working unchanged. A
   model field rename declares both names for the deprecation period: a
   driver fills either, and `testoperations` reads whichever is filled. A **protocol
   method rename** declares both names too, and implementers add the new
@@ -132,7 +137,10 @@ operations of one concern into one capability, never one capability per verb.
   `packages/testprotocols/DEPRECATIONS.md`, and a deprecated member or
   class carries the `@deprecated` marker (passed `category=None`: type
   checkers report each use, pyright in strict mode and mypy with
-  `enable_error_code = deprecated`, as this workspace configures it).
+  `enable_error_code = deprecated`, as this workspace configures it). The
+  one exception is a renamed class kept as a plain alias, which carries no
+  marker and states the deprecation in its docstring
+  (`docs/architecture/precise-types-design.md`, the alias exception to C2).
   `testprotocols` carries no runtime transition code and nothing warns
   there at run time; a `testoperations` operation's own released form
   warns at its caller (`_compat.coerce_enum`, `_released.ReleasedMapping`).
@@ -141,6 +149,12 @@ operations of one concern into one capability, never one capability per verb.
   field may be widened to `… | None` without a period only under the
   no-period exception, whose two conditions are stated in
   `docs/architecture/precise-types-design.md` ("The no-period exception").
+- **Change at once.** A released function changes without a period only where
+  the old and new behaviour cannot exist side by side with one meaning, or the
+  old result was silently wrong. The proposal states the result of a consumer
+  check. "The no-period exception" of
+  `docs/architecture/precise-types-design.md` is one case of the first ground,
+  for a record field, and stays as it is.
 - **Operations honour the period.** A published `testoperations` operation
   that calls a renamed or retyped member keeps working with a driver that has
   only the old form, for the whole period: it uses the new form when the
@@ -181,10 +195,12 @@ The review answers these questions, in this order, for every item:
    second: for a capability protocol, neutrality evidence across the
    domain's reviewed-family list is the accepted substitute; for an
    archetype core, the ratified family list, the sourced matrix and the
-   reference corpus (`docs/archetypes/README.md`); for an archetype tier or
-   a boundary view that folds several devices, a second consumer (or, for a
-   tier, a second trigger family) is still required and the item defaults
-   to plugin-staged or keep-local with the trigger recorded.
+   reference corpus (`docs/archetypes/README.md`); for a boundary view that
+   folds several devices, a second consumer is still required and the item
+   defaults to plugin-staged or keep-local with the trigger recorded; for an
+   archetype tier, support on a majority of the ratified list substitutes
+   for it, otherwise a second consumer or a second trigger family does
+   (`docs/archetypes/README.md`, "The evidence bar").
    **Corpus impact:** for an item that touches a capability reachable from
    an archetype in the reference corpus, the review states how many
    reference families could implement it. At or above the core threshold
@@ -202,6 +218,9 @@ The review answers these questions, in this order, for every item:
    **lever**, and the item names the observation that confirms it (the boot
    wait, the uptime, the session or lease state). A write-only member with
    neither is `not met`: no driver could ever show that it worked.
+   A write changes nothing its paired read does not show; a setting it depends on has its own
+   read and write, and the write is sent whatever that setting's state
+   (`docs/archetypes/README.md`, "No side effects").
    The member promises its **acknowledgement**, not the device's resulting
    state: the call returns normally only when the family acknowledged the
    write, and raises a rejection error when the device refused it. Whether
@@ -242,7 +261,9 @@ The review answers these questions, in this order, for every item:
    item's Mechanism.
 10. **Proportionality.** Does each typing or contract change strengthen the
     static checks enough to justify its maintenance cost? The review flags:
-    an `Enum` with an `OTHER` member, or a raw-word companion beside it; an
+    an `Enum` with an `OTHER` member that stands for device words the enum
+    does not name (a member naming a closed remaining case is not one:
+    question 12), or a raw-word companion beside it; an
     enum over a vocabulary that vendors extend; runtime transition,
     coercion or validation code in `testprotocols`; and a precise type
     forced where an honest `str` (the device's own word, an open value) is
@@ -260,30 +281,39 @@ The review answers these questions, in this order, for every item:
     access list replaced in place while bound; unbind, change, rebind;
     remove-then-re-add of a route or NAT rule). What the device itself
     does after one atomic change, such as a protocol reconverging, is the
-    member's documented behaviour, not a window. A window a family's
-    documented mechanism avoids (a second generation and a binding swap;
-    one commit of a candidate configuration) is a condition; one the
-    family cannot avoid is a `lossy:` line with its source.
-    Atomicity is decided at three levels, in this order: the shape (the
-    Atomic and Orthogonal checks on the member set; only a split or a
-    merge changes it), the driver (a documented mechanism that closes a
-    window is a condition on the driver), and the family (a window no
-    documented mechanism avoids is a `lossy:` line with its source). An
-    in-flight window is not a shape defect until the driver level is
-    exhausted: the review looks for the family's mechanism, and a
-    comparable driver's, before it asks for a split.
+    member's documented behaviour, not a window.
+    Atomicity is decided at three levels. The shape: the Atomic and
+    Orthogonal checks on the member set, which only a split or a merge
+    changes. The driver: a window a documented mechanism avoids (a second
+    generation and a binding swap; one commit of a candidate
+    configuration) is a condition on the driver. The family: a window no
+    documented mechanism avoids is a `lossy:` line with its source.
+    A window is worked at the driver level first. The review looks for the
+    family's mechanism, and a comparable driver's, before it asks for a
+    split; until that search is exhausted the window is not a defect of
+    the shape.
     **Orthogonal.** No member writes a concern another member of the
     archetypes composing the capability writes. A member whose transition
-    includes a concern another member writes is split there, one member
-    per shared concern, the unshared remainder staying whole; a member
-    none of whose parts another member writes stays whole, however many
-    device steps it takes. Translation — rendering the neutral model in a
-    family's syntax and parsing it back (rule lists, NAT rules, shaping
-    classes, zones) — is one concern, shown correct by driver tests
-    against recorded device output. Where a family cannot write a member's
-    concern without disturbing another's (one filter slot shared by an
-    access list and a QoS classifier), the write refuses with
-    `NotSupportedError`.
+    includes a concern another member writes is split there, one member per
+    shared concern, the unshared remainder staying whole; a member none of
+    whose parts another member writes stays whole, however many device steps
+    it takes. Translation — rendering the neutral model in a family's syntax
+    and parsing it back (rule lists, NAT rules, shaping classes, zones) — is
+    one concern, shown correct by driver tests against recorded device output.
+    Where a family cannot write a member's concern without displacing
+    another's object (one filter slot shared by an access list and a QoS
+    classifier), the write refuses with `NotSupportedError` naming what
+    occupies the slot; it never disturbs the other concern. Where two members
+    share a *value*, the write is sent, both reads report the new value, and
+    the driver states the shared place (`docs/archetypes/README.md`,
+    "Shared-object scope").
+    **Granularity.** The object is the unit the device operates on. Several
+    read/write pairs may share the values of one object, no value in two
+    pairs, and its removal stays with one function, which takes the object
+    whole. This is a rule for designing a member. Where the contract has one
+    setting in two pairs today, "Shared-object scope"
+    (`docs/archetypes/README.md`) says how a driver behaves until the contract
+    is corrected.
     **Covered.** Each member resulting from a split is core when it meets
     the core threshold, otherwise a tier member. If most ratified families
     cannot hold the intermediate states, the unsplit member stays core and
@@ -305,6 +335,132 @@ The review answers these questions, in this order, for every item:
     released member is split through rung 5 of the placement ladder. A
     split that adds members no other member overlaps is a note under
     question 10.
+12. **Unambiguous members.** Each member, field and value the item adds or
+    changes means one thing on every family that implements it, so that a
+    test written against it is right on each of those families, or fails
+    where a family refuses. A member that answers with a plausible value
+    meaning something else on one family gives a wrong test result nobody
+    is told about; a refusal is found the first time the test runs.
+    Portability across families is weighed against this and does not
+    outrank it: the test design knows which kind of device it targets.
+    Nothing is left for a driver to interpret. The review applies eight
+    checks to each added or changed member and model.
+    **One meaning.** Where reviewed families hold the concern in different
+    forms (outbound translation as a switch per uplink on some, as a rule
+    table on others), the item has one member or pair per form
+    (`NatRules.get_uplink_translation` / `set_uplink_translation` beside
+    `get_outbound_rules` / `set_outbound_rules`), and a family refuses the
+    form it does not hold, whole. Members split by meaning are not
+    siblings (question 5): each has its own state and its own paired read.
+    Where a driver would otherwise have to interpret (which object a name
+    means, what a switch does, which of two device words applies), the
+    item adds a member or a tag instead, also when only one reviewed
+    family shows the concept today: the other families report a fixed tag
+    value or refuse. Question 7 and the placement ladder do not bar this,
+    because such a member or tag makes an existing member unambiguous and
+    adds no concern: it sits on rung 3 or 5, its neutrality evidence is
+    each reviewed family's form, fixed value or refusal, and the corpus
+    impact count still places it in the core or a tier, while a new
+    concern meets question 7 in full.
+    One member stretched over two forms, with the difference left to a
+    docstring or to the driver, is a condition.
+    **Values carry their meaning.** No value has two meanings. `None`, `0`,
+    `""`, `False` and an empty collection each state one thing, named in
+    the docstring. Where a second situation exists (the device publishes
+    nothing; nothing is configured; the figure does not apply; the device's
+    word covers two states), it gets a tag or an enum member of its own
+    (`ProbeVerdict.NOT_REACHED` beside `UNREACHABLE`; `UptimeStart`). A
+    state or status enum that a driver fills from the device's own words
+    has an `UNKNOWN` member for a word the driver does not recognise
+    (`UplinkTranslationState.UNKNOWN`, `NtpSyncStatus.UNKNOWN`), and a tag
+    that a family may not state has an `UNSTATED` member
+    (`CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`). Neither is the `OTHER`
+    question 10 rejects. That `OTHER` stands for device words the enum
+    does not name, which makes the vocabulary open; `UNKNOWN` and
+    `UNSTATED` name no value: they say the driver cannot tell. A member
+    that names a closed remaining case is neither
+    (`UplinkTranslationState.OTHER`: translated, but not to the uplink's
+    own address) (`docs/architecture/precise-types-design.md`, "The
+    cannot-tell member").
+    **Ask or tag.** What the caller can choose between is a required
+    request parameter, typed as an enum and refused per value where a
+    family cannot give it (`DeviceHealth.read_cpu_load(scope: CpuScope)`).
+    It has no default, and "whichever the device gives" is an explicit
+    member the caller passes (`CpuScope.ANY`). What the device fixes is a
+    tag on the result: what a figure covers (`CpuLoad.percent_scope`), the
+    window it averages over (`CpuLoad.percent_window_s`), where a counter
+    starts, the span of a set of figures. The request and the result take
+    two enums where their members differ: a member only a caller can ask,
+    or one only a device can report (`CpuScope` and `CpuCoverage`).
+    **Identity.** A record's key, a `dict` key and every argument that
+    selects an existing object (of a get-one, edit, remove, enable or
+    disable member) are the device's own key for the object, with every
+    part that makes it unique: a route is its name within its routing
+    instance; an uplink is the interface the device names, or the uplink's
+    own key where one interface carries several, and a label the device
+    attaches to the uplink is an attribute. The docstring states the
+    key. The same object has the same key in every member of the
+    archetypes composing the capability. A selector two held objects
+    answer to is refused, never resolved by picking one; in a list write,
+    requested entries are paired with held ones by the key, never by
+    position or by a label (`docs/archetypes/README.md`, "Matched by
+    key"). A key that is unique on some families only, a label used as a
+    key, or a selector resolved by picking, is a condition.
+    **Omission.** A write that takes a complete list or record never gives
+    a missing entry a meaning of its own: not "leave as is", not "turn
+    off". An entry the paired read reports and the member cannot remove is
+    listed in every request, and a request that omits it is refused per
+    value. The subnet list of `SiteToSiteVpnConfig` states advertisement,
+    not existence: each local subnet the read reports is listed, with
+    `VpnSubnet.advertise` false where it is not advertised.
+    **Visibility.** The contract, not each single pair, gives visibility of
+    every value the reviewed families hold on an object. A value no read
+    reports and two families hold is a field; one that a single family holds
+    goes to a product-specific function or is listed as not covered. This is
+    about a missing value: a member with two meanings is split or tagged also
+    for one family, as *One meaning* says. No read leaves an object out
+    because the record cannot state it: the object is reported with the fields
+    the record has, a rule names the match conditions it does not state
+    (*unreported_matches*), and the read raises only where a reported field
+    would be false or two objects differ only in something unreported
+    (`docs/archetypes/README.md`, "Read and write reach"). An object's own
+    state has a field where at least two reviewed families document the form.
+    A read that looks complete and is not is a condition.
+    **One device list.** Where several members read or write one device list
+    or object, the contract says so, and the position of each member's entries
+    across the members is readable, or fixed by a rule the contract states
+    ("Matched by key"). A member's entry is never placed relative
+    to another member's entries on a guess. Two functions that write one
+    device setting are a design issue: a proposal gives the setting one
+    function. Until it does, each write is sent, both reads report the new
+    value, and the driver states the shared place; a write that would displace
+    another member's object is refused (`docs/archetypes/README.md`,
+    "Shared-object scope").
+    **Kinds of state.** No field and no enum holds both a setting the caller
+    writes and a finding of the device. A value that says someone switched
+    the object off sits in the object's configuration record; a status enum
+    has no such value.
+    For an item that adds or changes a `testoperations` operation, the
+    eight checks apply to the operation's parameters and result, and three
+    more to what it composes.
+    **Cannot-tell values.** The operation's docstring names the tagged
+    values it acts on and says how it treats the others: a value that says
+    the driver cannot tell (`UNKNOWN`, `UNSTATED`, a `None` that means "not
+    published") never counts as the state the operation waits for or
+    asserts, and never as its opposite.
+    **The caller's choice.** The operation takes what the capability made
+    the caller choose as a required parameter of its own and passes it
+    through: it never chooses for the caller.
+    **No mixed figures.** The operation does not combine the results of
+    members with different meanings, or figures whose tags differ, into
+    one figure or verdict.
+    A member with two meanings, a value with two meanings, a defaulted choice,
+    an incomplete key, a selector resolved by picking, a missing entry given a
+    meaning, a read that looks complete and is not, or a write that changes
+    what another member's read reports without the driver stating the shared
+    place, in an added or changed member is a condition. In a released member
+    the item does not touch it is a note, and correcting it is a rung-5 change
+    of the placement ladder.
 
 When the verdict hinges on a claimed vendor or tool behaviour, the review
 verifies it against published documentation and cites what it checked.
@@ -327,6 +483,8 @@ The review team posts one GitHub PR review whose body is:
 ### 10. Proportionality
 ...
 ### 11. Method grain
+...
+### 12. Unambiguous members
 ...
 
 ### Conditions
@@ -378,6 +536,13 @@ reviews, and the worst verdict sets the status.
    question 9): a public member typed with `Any` or a free-form `str` for a
    closed set is `not met`, and every added type-checker suppression names
    its error code and says why.
+   Every added or changed member, model and operation is unambiguous
+   (proposal question 12): a value with two meanings, a defaulted choice
+   the proposal made the caller's, a key that is not the device's own, a
+   missing entry given a meaning, a read that looks complete and is not,
+   a write that changes what another member's read reports, or an
+   operation that counts a cannot-tell value as a state, is `not met`
+   where the accepted item does not record it.
 4. **Tests for both outcomes.** Every new or changed symbol has a test for
    the positive path and one for the negative or edge path.
 5. **Changelog entry.** Present under the right package and subsection, in
@@ -442,7 +607,10 @@ for a breaking change.
 
 The contributor answers with an **Outcome** section (per item: decision,
 date) or one revision in place with the round set to 2 and the round-one
-response left below. Two rounds. After round two without agreement:
+response left below. Three rounds (two for a proposal whose review began
+before 2026-10-19); a status refresh after an approve verdict
+(CONTRIBUTING.md, "A PR's life", step 4) is not a round. After the last
+round without agreement:
 
 - a keep-local item is the consumer's call, recorded with the maintainer's
   reservations verbatim;

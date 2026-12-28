@@ -11,7 +11,7 @@
 
 The capability protocols define the contract. A contract change may deprecate the old
 form; the deprecation is stated, and the transition belongs to the drivers and to
-`testoperations`. Six rules apply, and one stated exception.
+`testoperations`. Six rules apply, and two stated exceptions.
 
 - **C1. No runtime transition code in `testprotocols`.** No `DeprecationWarning`, no
   conversion, no sync and no field validation in a record or a protocol module.
@@ -57,15 +57,38 @@ form; the deprecation is stated, and the transition belongs to the drivers and t
   the conversion of its own released string parameters, with a `DeprecationWarning` at its
   caller (`testoperations._compat`).
 
+**The alias exception to C2.** A renamed class may keep its old name as a plain alias of
+the new class (`Old = New`) instead of a marked declaration. It applies when a released
+annotation names the old class and a marked separate class would not serve it: an instance
+of the new class is not an instance of a second nominal class (a record a driver builds as
+`New` would not type-check where a released annotation says `Old`), and a second
+declaration of a protocol is a second object that can drift from the first. With the alias
+`Old is New`, so every released annotation, `isinstance` check and subclass stays valid
+with no driver change. What is given up: an assignment cannot carry `@deprecated` (the
+marker applies to a class, function or method), so type checkers do not report a use of
+the alias; a consumer learns of the deprecation from the alias's docstring (the C2
+sentence, naming the new class), the *Deprecated* changelog entry and the register row,
+whose kind is `alias`. The alias form does not fit where a registry or a loader keys on
+the old class as a distinct object or name: there the old class stays a separate marked
+declaration. It does not fit either where the old and the new class differ in a member
+(the old class then keeps its released declaration, marked). The evidence as it
+stands: the class renames were proposed in pull request #66 (`archetype: managed-router`,
+closed unmerged; its manifest rows M4, M5 and M35, each a class rename "with a deprecated
+alias for the deprecation period": three capability protocols and one record), under the
+managed-router charter (pull request #62). The exception is recorded ahead of that
+archetype's resubmission, so that the register and contract-surface checks accept its
+alias rows; no alias row exists until then.
+
 **The no-period exception.** A released record field whose values a reviewed family
 cannot report at all, and of which no form can be kept through a period, may be widened
 to `T | None` at once, without a deprecation period. Both conditions must hold: a reviewed
 family reports no value for the field (so a driver for it can only invent one), and
 neither a twin field (C3) nor a rename-then-reclaim keeps the released form usable (a
 twin would leave the released field required and still unfillable). The change is
-recorded under *Breaking for driver authors* with its migration line. The one instance:
-`WifiRadioStats.tx_retries` and `tx_failed` (`int` to `int | None`). TR-181 gives retry
-counters per SSID, not per radio; Wi-Fi Data Elements has no radio counters (checked
+recorded under *Breaking for driver authors* with its migration line. There are three
+instances. The first: `WifiRadioStats.tx_retries` and `tx_failed` (`int` to
+`int | None`). TR-181 gives retry counters per SSID, not per radio; Wi-Fi Data Elements
+has no radio counters (checked
 against TR-181 Issue 2 Amendment 21, data model `Device:2.21`, file
 `tr-181-2-21-0-usp-full.xml` at `https://usp-data-models.broadband-forum.org/`):
 `Device.WiFi.SSID.{i}.Stats.` holds `RetransCount`, `FailedRetransCount`, `RetryCount`
@@ -79,7 +102,117 @@ retries reported per station (`...Radio.{i}.BSS.{i}.STA.{i}.RetransCount`). One
 reviewed access-point family gives no retries and another no radio counters
 (`precise-types-families.md`, "Wi-Fi"). The released `int` therefore forces a driver for
 those families to report `0`, a false fact, and a twin field would keep that required
-`int` for the whole period, which is the defect itself.
+`int` for the whole period, which is the defect itself. The second: `ProcessInfo.cpu_time`
+(`timedelta` to `timedelta | None`; proposal `docs/proposals/2026-12-02-harmonisation.md`
+P10). Two reviewed router families print a process list with a process id and no CPU time
+(none, or a run time in ticks of no published length), so the released required
+`timedelta` leaves their drivers unable to return the list at all, and a twin field would
+keep that required `timedelta` beside it, still unfillable. One reviewed gateway family
+wrote a CPU time of `0` for "none", a false fact as in the first instance.
+`ProcessInfo.pid` stays `int`: no reviewed family prints a process row without a process
+id. The third (*added 2026-12-07*): `UplinkSelectionSettings.load_balancing_enabled` and
+`active_active_vpn` (`bool` to `bool | None`; proposal
+`docs/proposals/2026-12-05-unambiguous-members.md` P4). A reviewed family reports no value
+for each: a reviewed SD-WAN appliance family publishes no load-balancing setting, and
+several have no active-active switch, their tunnels being concurrent, or not, by design;
+their drivers filled a constant or a different quantity. A twin field would leave the released
+`bool` required and still unfillable. `None` is "the family has no such setting", never a
+constant.
+
+*Added 2026-12-10.* The three instances are not the whole record of released fields changed
+at once. Two more change in this release without a deprecation period, outside this
+exception: they are maintainer departures from the rule on released defaults and deprecation
+periods (`docs/proposals/README.md`, the placement ladder), not further instances of it.
+`ShapingRule.priority` is widened from `ShapingPriority`, default `ShapingPriority.NORMAL`, to
+`ShapingPriority | None`, default `None`. `RoutedInterface.subnet` has its form stated (the
+network as a prefix), so that a mask alone is now a `ValueError`. The maintainer's decision
+of 2026-12-10 keeps both as stated Breaking changes, each departing from the written rule on
+released defaults and the deprecation period by maintainer decision, since two forms could
+not coexist with one meaning. The changes are recorded in the 2026-12-09 deltas of
+`sdwan-appliance-protocol-design.md`, `l3-switch-protocol-design.md` and
+`managed-router-protocol-design.md`, and in their *Breaking for driver authors* rows of
+`CHANGELOG.md`.
+
+*Added 2026-12-11.* Four more released forms change in this release without a deprecation
+period, each a maintainer departure of 2026-12-11 from the rule on released defaults and the
+deprecation period, outside the no-period exception as the two above are (proposal
+`docs/proposals/2026-12-11-reversible-writes.md`, "Release and migration", *Recorded
+departures*; its `feat!:` PR):
+
+1. **`StaticRoute` breaks** (P2): the record is keyword-only, `next_hop` is renamed `gateway`,
+   `interface` and `distance` are added and the name becomes a label, because two identities for
+   one route cannot coexist and a re-add by name would silently add a path.
+2. **`get_bgp_config()` and `get_ospf_config()` return `None` for no process** (P7), with no
+   opt-in selector period, because the selector's legacy form cannot tell "absent" from "switched
+   off", so a caller writing its legacy read back would keep creating a switched-off process.
+3. **`RedundancyGroup` gains three required keyword-only fields** (P4), `secondary_virtual_ips`,
+   `priority` and `preempt`, because a released hand-built record would otherwise take held
+   settings away silently through defaults, so every released construction fails loudly with a
+   `TypeError` instead.
+4. **`""` on a `RoutedInterface` write removes the held primary address** (P3), because `""`
+   already means "no address" on a read, so the write becomes its mirror.
+
+Each has its *Breaking for driver authors* or *Consumer action* row in `CHANGELOG.md`, and the
+first is recorded in the static-routes design's delta of 2026-12-13.
+
+*Added 2026-12-20* (proposal `docs/proposals/2026-12-18-own-state-per-object.md`, P1, P4, P6,
+P16 to P18; its `feat!:` PR, PR #132). Three records of the rules above.
+
+1. **A departure from the rule on released defaults, for the new state fields (rule (d), D1).** A
+   field that states an object's own administrative state, added to a released record (some two
+   dozen), defaults to the on value and is keyword-only on every record, those laid out
+   positionally included (rule (g), the maintainer's decision of 2026-12-22), so that every
+   released construction keeps compiling and no two booleans can be swapped by position. A
+   released, hand-built write that names an object the device holds switched off therefore
+   states "on" for it from this release: the rule
+   of 2026-12-11 (item 3 above) would have the field required. The argument is the one P6's
+   Mechanism gives: nothing is taken away. A stopped neighbour keeps its configuration, the read
+   shows the state, and the found record written back restores it; the caller who builds a
+   write by hand states the on value, which is what it meant. The alternatives cost more: a
+   required field breaks every released construction of some two dozen records, and "widen then
+   narrow", where "not stated" means "as held" for the period, gives a missing value a meaning of
+   its own (`docs/proposals/README.md`, question 12, "Omission"). The 2026-12-11 decision on
+   `RedundancyGroup` stands: its three fields have no on value to default to. *Consumer action*:
+   build a write from the read (`dataclasses.replace`), or state the field. The departure is
+   the maintainer's, accepted with P1 on 2026-12-22 (the proposal's "Outcome").
+2. **`admin_enabled: bool | None` as an instance of "cannot tell"; the ACS client switch as a
+   request and a result.** `None` on these fields means the driver cannot say whether the
+   object's own setting is on: the family publishes no state for it, or its form is not yet
+   established. It is never a guess and never the same as "off". `UplinkStatus.admin_enabled`,
+   `WanConnectionState.admin_enabled`, `PortStatusEntry.admin_enabled` and
+   `PoePortStatus.admin_enabled` are the instances, as the cannot-tell member of a result enum
+   is (`UNKNOWN` above). The field `enabled: bool = True` of a configuration record is not: it states the setting, and `True` is a true fact on a family
+   without the setting. The two spellings follow the rule that an enum holds one kind of
+   state: `admin_enabled` sits beside `state`, never inside it. The ACS client switch, which on one
+   family has a write and no read, is not a `bool | None`: `None` would be "cannot tell" on a read
+   and "keep as held" on a write, two meanings ("Omission"). It is a further instance of rule 2:
+   the request enum `AcsClientSwitch` (`ON`, `OFF`, `AS_HELD`, an explicit choice to keep the
+   switch as held) taken by `Tr069Client.set_acs` as its keyword-only `enabled`, and the result
+   enum `AcsClientSwitchKind` (`ON`, `OFF`, `UNKNOWN`, the cannot-tell member) read in
+   `AcsConfig.enabled`, as `RemoteLoginAuth` and `RemoteLoginAuthKind` (round 2 of the proposal,
+   P18).
+3. **A new check, "Kinds of state"** (`docs/proposals/README.md`, question 12): no field and no
+   enum holds both a setting the caller writes and a finding of the device. A value that says
+   someone switched the object off sits in the object's configuration record; a status enum has
+   no such value. It is applied to every status enum the four archetypes reach, and the values
+   that fail it are deprecated for the period or edited in place if unreleased:
+   `VpnRole.DISABLED`, `LinkState.DISABLED`, `PoeStatus.DISABLED` and `PortAdminState` (each a
+   register row), `RedundancyState.INIT` (now operational only), `ProbeVerdict.PENDING` (renamed `NO_RESULT`),
+   `NtpSyncStatus.DISABLED` (renamed `NOT_RUNNING`) and `DhcpMode.DISABLED` (no longer the read of
+   a server held switched off). A closed enum that a driver fills from what the device says may
+   still carry the cannot-tell member above; "Kinds of state" is what keeps the two
+   kinds apart, and the cannot-tell member does not stand for a setting.
+
+*Added 2026-12-26.* Two further instances of the no-period exception, beside the three that "The
+no-period exception" names, both proved by the CPE gateway's reviewed families
+(`cpe-gateway-protocol-design.md`), since only the CPE archetypes compose the two records:
+`WifiStation.associated_since`, `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` and
+`tx_retries`, and `WifiBssConfig.mfp`, `dtim_period` and `captive_portal`, each widened by
+`None` (proposal `docs/proposals/2026-12-25-wifi-not-reported.md` P1, P2). One reviewed gateway
+family reports no counter, no retry count and none of the three settings, and another no
+association time in a build without its optional mesh controller; their drivers filled `0`, the
+time of the read, a constant or a value worked out from another field. All nine are required, so
+a twin field would leave the released one unfillable.
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
@@ -140,8 +273,8 @@ shapes below are the only ones used.
   exceptions are released signatures, marked line by line (see
   "Exemption policy for explicit `Any` and `object`" below). `tests/test_typing_ratchet.py`
   is the second line of defence, because pyright has no such rule: it counts
-  the non-exempt `Any` (ceiling 0) and pins the exempted lines per class (10
-  deprecation-period lines and 16 compatibility lines).
+  the non-exempt `Any` (ceiling 0) and pins the exempted lines per class (11
+  deprecation-period lines and 15 compatibility lines).
 - No `object` as a type in a public signature or field either: it is as imprecise as
   `Any`, and no checker flags it, so the ratchet is the only defence. It counts `object`
   the same way (ceiling 0) and pins the exempted lines per class and package.
@@ -150,6 +283,156 @@ shapes below are the only ones used.
   ["explicit-override", "exhaustive-match", "deprecated"]` and `disallow_any_explicit`
   for both packages. The dev group requires `mypy>=1.17`: `deprecated` came in mypy 1.14
   and `exhaustive-match` in 1.17, and an unknown code in `enable_error_code` fails the run.
+
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P4).
+One `Literal` in the contract, an exception confined to the placement ladder's opt-in selector:
+`SiteToSiteVpn.get_vpn_exclusions(form: Literal["legacy", "current"])`, the ladder's own
+spelling of the selector for values coming out (`docs/proposals/README.md`, the placement
+ladder, "an **opt-in selector**: `form="legacy"` stays the default for the period while callers
+opt into `form="current"`"), and its first use. The selector picks a return form during a
+retype; it is not a domain value, and a closed set of values stays an enum, never a `Literal`,
+as before. The same item puts a plain `Enum` in a `str` union: `VpnExclusion.exit: str |
+UplinkClass | ExclusionExit`, where `ExclusionExit` (its one member `DEVICE_CHOICE`) is a plain
+`Enum`, not a `StrEnum`, so that no uplink name equals the member. It follows
+`LoginSource = str | LocalAccounts` (`docs/architecture/managed-router-protocol-design.md`,
+`OperatorLogin`).
+
+## The cannot-tell member
+
+*Added 2026-12-06 (maintainer decision of 2026-12-05; the PR #115 review, note N3 of the
+proposal reviewer's first round, asked for the pattern to be recorded here).*
+
+A closed enum that a driver fills from what the device says may carry one member that names
+no value and says the driver cannot tell. It comes in two spellings, by what is missing:
+
+- **`UNKNOWN`**, on a state or status enum: which of the enum's states applies is not
+  known. Either the device says so itself (a link with no health data yet, the precedent
+  `UplinkState.UNKNOWN` of "WAN-edge models" below), or it printed a word the driver's
+  mapping does not hold. Further instances: `WanStatus.UNKNOWN`, `NtpSyncStatus.UNKNOWN`,
+  `UplinkTranslationState.UNKNOWN`. For a word it does not recognise the driver reports
+  the member instead of raising and instead of the nearest state
+  (`docs/archetypes/README.md`, "Unrecognised word").
+- **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
+  say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
+  `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26).
+
+Neither is the `OTHER` member the proportionality question rejects
+(`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
+not name, so an enum that needs it enumerates an open vocabulary and should be a `str`. The
+cannot-tell member stands for no value: the set of values stays closed, and the member says
+which of them applies is not known.
+
+A member that names a closed remaining case is a third thing, and question 10 does not reject
+it either. `UplinkTranslationState.OTHER` is the instance: "translated another way (to a pool
+or another address)". With `OWN_ADDRESS` and `UNTRANSLATED` it covers every possibility, so
+the set is closed, and the member states a fact about the device: the uplink's traffic is
+translated, and not to the uplink's own address
+(`docs/architecture/managed-router-protocol-design.md`, "2026-12-05 — outbound source NAT in
+two pairs, one meaning each", the maintainer's decision of that date). That enum carries
+`UNKNOWN` beside it, for a translation word the driver does not recognise (the same document,
+"2026-12-06 — one writer covers both pairs"). `OspfAddressFamily.NONE` (2026-12-27) is a second
+instance: "the process holds no address family" is a state the device shows, so it is not
+`OspfAddressFamily.UNSTATED`, which keeps the one meaning that the device does not say which.
+
+Three rules keep the cannot-tell member from becoming a rejected `OTHER`:
+
+1. It is never the name for a state the device does report and the enum lacks. A state a
+   reviewed family reports is a member of its own, or the enum is not closed.
+2. It is a member of result enums only. An enum a caller passes has no cannot-tell member;
+   where the caller may leave the choice to the device, that is an explicit member of the
+   request enum (`CpuScope.ANY`), and the request and the result are two enums
+   (`CpuScope`, `CpuCoverage`).
+3. It carries no companion field for the unrecognised word. A test that needs a state
+   requires that state; the word itself is the driver's to log.
+
+A released enum without the member gains it as an added enum member, which the contract
+surface check reports as an addition; a consumer that matches the enum exhaustively adds
+the case.
+
+*Added 2026-12-07* (proposal `docs/proposals/2026-12-05-unambiguous-members.md`, P2, P8 to
+P11). Further instances of `UNKNOWN`: `BgpSessionState.UNKNOWN` and `VpnPeerState.UNKNOWN`,
+whose docstrings now give it the cannot-tell meaning (the released `BgpSessionState`
+sentence, "absorbs vendor representations that do not map to an FSM state", read as an
+`OTHER` and is replaced); `RouteOrigin.UNKNOWN`, narrowed to "the origin is not known" once
+every printed origin has a member; the cannot-tell sentence on `RedundancyState.UNKNOWN` and
+`DslLineStatus.UNKNOWN`; and `UNKNOWN` added to the four result-only enums new in this
+cycle, `ProbeVerdict`, `WpsSessionState`, `CellularTechnology` and `HostAttachment` (a word
+the driver does not recognise, and nothing else). Further instances of `UNSTATED`:
+`UplinkStateBasis.UNSTATED` (what the uplink's state reflects) and `VpnMetricsSpan.UNSTATED`
+(what a session's figures cover). `StpMode` breaks rule 2: it is both the request enum of
+`SpanningTree.set_mode` and the result enum of `get_mode` (and of `BridgeConfig.stp_mode`),
+and its `UNKNOWN` may also absorb modes the enum lacks, which rule 1 excludes; it is
+recorded for a split into a request enum and a result enum (`GAPS.md`, 2026-12-07), and until
+then `StpMode.UNKNOWN` on a write is a caller error (`ValueError`).
+
+*Added 2026-12-07* (addendum `docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P5
+and P1). The `UNKNOWN` spelling gains a third source: an object the driver cannot state under
+"Ambiguous object" (`docs/archetypes/README.md`). On `UplinkState.UNKNOWN` (P5) the product's
+own indicators for the uplink disagree (two health checks that measure it report different
+states), and the driver never picks one ("Nothing picked"); disagreeing indicators are not a
+state the enum lacks, so rule 1 holds, and `UNKNOWN` keeps one meaning, the driver cannot say.
+On `VpnPeerKind.UNKNOWN` (P1), a member of a result enum only (rule 2), the third source is
+that the driver cannot place the identifier the device prints for the far end; a kind word the
+driver does not recognise is the existing second source ("Unrecognised word"). The
+addendum's items state these further instances of the rules. `UNSTATED`:
+`CapacityEnforcement.UNSTATED` (P12, the cannot-tell member of a result enum, never a guess at
+`INFORMATIONAL`) and `UrlMatchKind.UNSTATED` (P10, the result tag, apart from the request enum
+`UrlMatch`). No cannot-tell member, by rule 2: `ExclusionExit` (P4; an exit the driver cannot
+state comes under "Ambiguous object" and the read raises) and `WebAction` (P10; passed and
+returned, so an action word the driver does not recognise makes the read raise). No `UNKNOWN`,
+so an unrecognised word makes the read raise, naming the rule: `RuleAction` and the new
+`TrafficLogging` (P11); `MalwareMode` and `ShapingPriority` have no cannot-tell member either, and
+a value they cannot state raises under "Ambiguous object" (P11). (*Added 2026-12-10*: for
+`ShapingPriority` this now holds only where the SD-WAN appliance design's delta of 2026-12-09
+leaves the read raising; a device level with no documented neutral level reads
+`ShapingRule.priority` `None` beside `priority_level`.) `HostAttachment.OTHER` (P9) is
+a closed remaining case, as `UplinkTranslationState.OTHER` is: the gateway states that the host
+is on a medium outside the list it can name, apart from `UNKNOWN` (a word the driver does not
+recognise) and from `LanHost.attachment` `None` (the gateway does not state the medium).
+
+*Added 2026-12-11* (proposal `docs/proposals/2026-12-11-reversible-writes.md`, P8 and P10; its
+`feat!:` PR). One exception to rule 2, by the maintainer's decision of 2026-12-11: `SecretForm`
+(`CLEAR`, `DEVICE_STORED`, `UNREADABLE`) is one enum for the read and the write, carried in the one
+record `Secret`, although `UNREADABLE` is a member only a device reports. The reason: one `Secret`
+type lets a value that was read be written back unchanged, which the "Undo" rule
+(`docs/archetypes/README.md`) rests on; two types would make every restore convert. The write
+rejects `UNREADABLE` with `ValueError`, before any write. A further instance of rule 2 as written:
+the remote-login modes of `OperatorLogin` are two enums, the request enum `RemoteLoginAuth`
+(`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, and `AS_HELD`, an explicit choice to keep a
+line's mode as held, not a cannot-tell member) and the result enum `RemoteLoginAuthKind` (the same
+four and `UNKNOWN`, a mode word the driver does not recognise); a read written back maps each
+result member to the request member of the same name and `UNKNOWN` to `AS_HELD`, a transition for
+`testoperations` (rule C6).
+
+*Added 2026-12-26* (proposal `docs/proposals/2026-12-15-wan-mode-split.md`, P1, P2, P3 and P6;
+its `feat!:` PR), in place of the sentence that recorded `WanMode` as a breach of rule 2.
+`WanMode` and `WanModeKind`, and `WanIpv6Mode` and `WanIpv6ModeKind`, are further instances of
+rule 2, as `AcsClientSwitch` and `AcsClientSwitchKind` are: the request enum has `AS_HELD`, an
+explicit choice, and the result enum has `UNKNOWN`. So are `WanKeep` (`AS_HELD`) and
+`WanUnreported` (`NOT_REPORTED`), which stand beside a tag, a service name or an interface
+name; each is a plain `Enum`, so it never equals a name. No field admits both: the credentials
+are split into `PppoeCredentials` and `HeldPppoeCredentials`, and the `SecretForm` exception
+above is not extended.
+
+One exception to rule 1, by the maintainer's decision of 2026-12-25: until a proposal after
+0.14.0, four states a device does report read `UNKNOWN`, although the rule asks for a member of
+its own for each: IPv4 switched off and IPv4 carried over IPv6 (DS-Lite) in `WanModeKind`, IPv6
+in a tunnel and a DHCPv6 address without a prefix in `WanIpv6ModeKind`. Both docstrings name
+them, and `GAPS.md` (2026-12-26) carries them. A member added to a result enum later breaks no
+record and no signature.
+
+*Added 2026-12-26* (proposal `docs/proposals/2026-12-25-router-and-switch-records.md`, P8, P9
+and P11; the maintainer decided on 2026-12-26, open point 7). A second exception to rule 2,
+beside `SecretForm`: `DiscardNotice` (`SENT`, `SILENT`, `UNSTATED`) serves the read and the
+write of the one record `StaticRoute`, so that a route that was read can be written back
+unchanged. Unlike `SecretForm.UNREADABLE`, which a write rejects, `UNSTATED` is taken on a
+write: it means that the caller makes no statement, and the driver touches no setting that
+decides the notice. A family takes it only where its read can give nothing else, and refuses it
+per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKind` gains
+`OWN_ORDER`, a state the device does report (rule 1), and a read written back maps it to
+`AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`:
+`AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
+server name.
 
 ## Deprecation shapes
 
@@ -164,7 +447,8 @@ checkers (pyright's `reportDeprecated`, an error in strict mode; mypy with
 time. `packages/testprotocols/tests/typing/deprecated_usage.py` uses every marked
 name under `# type: ignore[deprecated]`; a missing marker leaves that ignore unused, which
 fails both checkers. A deprecated parameter or field cannot carry the marker: its docstring
-states it. A released plain attribute (`HTTPResult.code`) cannot carry it either: a property
+states it. A renamed class kept as a plain alias (`Old = New`) carries none either: the
+alias's docstring states it (the alias exception to C2, under "The contract model"). A released plain attribute (`HTTPResult.code`) cannot carry it either: a property
 in its place would change the attribute's released writability. The transition belongs to the
 drivers and to `testoperations` (the public readers of either form and the parsers of
 released text forms in `testoperations.pairs`, and `coerce_enum` in `testoperations._compat`
@@ -663,6 +947,9 @@ where one exists, also records its retype.
     without breaking those declarations (`Mapping[str, object]` and `object` were tried and
     do). The existing `TftpServer` protocol is not used: no member of it is called. Cost if
     wrong: two `Any` parameters remain in the contract.
+- **Managed-router contracts** (shapes 1, 3, 4(ii), 5 and 6): firewall zones, the
+  switch-ACL, flow and forward ports, the shaping and L7 match, the bandwidth readers,
+  packet capture; recorded in `docs/architecture/managed-router-protocol-design.md` §9.
 
 ### testoperations: typed records
 
@@ -748,32 +1035,33 @@ output equals that of the commit before it).
 `disallow_any_explicit = true` applies to every module of `testprotocols` and
 `testoperations` (a mypy per-module override in `pyproject.toml`). The only exemptions
 are released signatures, marked on the `def` line (or the field line), in two classes. Per
-package: `testprotocols` has 10 deprecation-period exemptions and 16 compatibility exemptions,
+package: `testprotocols` has 11 deprecation-period exemptions and 15 compatibility exemptions,
 and no other explicit `Any`; `testoperations` has none of either. `object` used as a type is
 exempted on 7 lines in `testprotocols` and 6 in `testoperations` (table below).
 `tests/test_typing_ratchet.py` pins the number of each, so a new exemption needs a reviewed
 change.
 
-**(a) Deprecation period, 10 lines.** Marker `# type: ignore[explicit-any]  # released
+**(a) Deprecation period, 11 lines.** Marker `# type: ignore[explicit-any]  # released
 signature kept until removal`. These are members, or a deprecated form of a member, whose
 released `dict[str, Any]` / `list[Any]` returns stay readable until removal: `ip_routing.ping`
 (`json_output=True`), `dns_client.dns_lookup`, `nmap_scanner.nmap`,
 `device_management.get_running_processes` and `read_event_logs`,
 `sip_server.get_rtpengine_stats`, `get_mwi_status` and `get_offline_messages`, and
-`router.get_telemetry`; and one released parameter whose narrowing is announced:
+`router.get_telemetry`; one deprecated member whose released parameter stays until removal:
+`pcap_capture.start_tcpdump` (`filters: dict[str, Any]`), deprecated in favour of
+`start_capture`; and one released parameter whose narrowing is announced:
 `sip_server.verify_sip_message(since: Any)`, which narrows to `datetime | None` (marked on
 the `def` line that opens the multi-line signature). The line is deleted with the member (or form) at the removal
 release, and the pinned count drops with it.
 
-**(b) Compatibility, 16 lines.** These members are live, not deprecated, and the exemption
+**(b) Compatibility, 15 lines.** These members are live, not deprecated, and the exemption
 is not tied to a removal.
 - Marker `# type: ignore[explicit-any]  # released parameter kept: implementers declare
-  their own types` (2 lines). Implementers declare framework or dict types, parameters are
-  contravariant and `dict` is invariant, so no precise type accepts those declarations:
-  `hw_console.flash_via_bootloader` (two framework-object parameters) and
-  `pcap_capture.start_tcpdump` (`filters: dict[str, Any]`; `testoperations.tcpdump` calls
-  it). If `start_tcpdump` is later deprecated in favour of a renamed member, its exemption
-  moves to class (a) and goes with the member.
+  their own types` (1 line). Implementers declare framework types and parameters are
+  contravariant, so no precise type accepts those declarations:
+  `hw_console.flash_via_bootloader` (two framework-object parameters).
+  `pcap_capture.start_tcpdump` moved to class (a) when it was deprecated in favour of
+  `start_capture`.
 - Marker `# type: ignore[explicit-any]  # released signature kept: vendors extend the
   parameter model` (12 lines): the released TR-069 RPCs of `Tr069Server` (`GPV`, `SPV`,
   `GPA`, `SPA`, `FactoryReset`, `Reboot`, `AddObject`, `DelObject`, `GPN`,

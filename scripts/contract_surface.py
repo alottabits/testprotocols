@@ -14,13 +14,25 @@ The surface (CONTRIBUTING.md, "The contract checks"):
 - every ``Enum`` / ``StrEnum`` / ``IntEnum`` (any class with an enum base): member names
   and values;
 - every other public class: its constructor, public methods and properties;
-- public module-level type aliases;
+- public module-level type aliases, and a public module-level ``Old = New`` whose value
+  names a class of the same package (a class alias: its target and its docstring, the
+  string on the line after it);
 - in ``testoperations``, the public functions of public modules.
 
 A module, class, function or member whose name starts with ``_`` is private (a dunder
 method is public only as ``__init__`` and ``__call__``). A symbol is listed once, at its
 defining module; the package ``__init__`` modules that re-export it give it its other
-public paths, which a changelog entry may use.
+public paths, which a changelog entry may use. A symbol whose definition moved to another
+module of its package, and which its old module still imports by name, is the same symbol:
+it is compared with the released one, not reported removed and added. Only a
+``from … import Name`` is followed: a star import is not, so a class moved behind
+``from .new import *`` is reported removed and added.
+
+Limitation: the public paths of a symbol are not compared between the two trees. Deleting
+a re-export, from a package ``__init__`` or from the old module of a moved class, is
+therefore not reported while the definition stays; a move followed by a later deletion of
+the old module's import is silent in both steps. A test that imports the released paths
+is the guard for them.
 
 Each difference head vs base gets one classification (``CLASSIFICATIONS``); an annotation
 change also gets a direction where it can be decided syntactically: a union superset is a
@@ -37,7 +49,10 @@ subject (the text before its `` — ``) carries a ``module:Symbol`` code span wh
 is a public path of the change's symbol, names the class, and names the member, field,
 parameter or enum member. A change on a member or class that carries ``@deprecated`` in
 the head and has a row in the deprecation register is also covered by a *Deprecated*
-entry naming it.
+entry naming it. A released class the head keeps as a class alias (``Old = New``, no
+marker) is compared member by member with the alias's target: its change of kind is
+covered by a *Deprecated* entry when a register row of kind ``alias`` names it, and every
+member that differs needs an entry of its own.
 
 ``--check-enum-params`` fails a protocol member that is new in the head (a member added to
 a protocol, or a member of a new protocol) and takes a parameter annotated with an enum of
@@ -117,6 +132,7 @@ OPEN_VOCABULARY: dict[str, str] = {
 _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag", "ReprEnum"})
 _TOP_TYPES = frozenset({"Any", "typing.Any", "object", "typing_extensions.Any"})
 _PUBLIC_DUNDERS = frozenset({"__init__", "__call__"})
+_NOT_CLASSES = frozenset({"alias", "function"})  # symbol kinds a class alias cannot target
 
 
 # --------------------------------------------------------------------------- surface
@@ -179,6 +195,7 @@ class Symbol:
     fields: list[Field] = field(default_factory=lambda: list[Field]())
     enum_members: list[EnumMember] = field(default_factory=lambda: list[EnumMember]())
     value: str | None = None  # an alias's target, as source text
+    target: str | None = None  # a class alias's class name
     function: Member | None = None
     paths: set[str] = field(default_factory=lambda: set[str]())  # every public module
 
@@ -191,12 +208,23 @@ class Symbol:
 class Surface:
     root: Path
     symbols: dict[str, Symbol]
+    # ``module -> name -> source module`` for each module-level ``from … import name`` of
+    # every module: how a name a module no longer defines resolves (``moved_to``).
+    imports: dict[str, dict[str, str]] = field(default_factory=lambda: dict[str, dict[str, str]]())
 
     def enum_names(self) -> set[str]:
         return {s.name for s in self.symbols.values() if s.kind == "enum"}
 
     def by_name(self, name: str) -> list[Symbol]:
         return [s for s in self.symbols.values() if s.name == name]
+
+    def moved_to(self, base: Symbol) -> Symbol | None:
+        """The symbol *base*'s module imports under *base*'s name, defined elsewhere in its
+        package: a class moved to another module and re-exported from its old one."""
+        if base.key in self.symbols:
+            return None
+        sym = _resolve(self.symbols, self.imports, base.module, base.name)
+        return sym if sym is not None and sym.package == base.package else None
 
 
 def _text(node: ast.expr | None) -> str | None:
@@ -335,7 +363,7 @@ def _class(node: ast.ClassDef, package: str, module: str, file: str) -> Symbol:
     frozen, kw_only = _dataclass_options(node)
     sym.frozen = frozen
     kw_rest = kw_only
-    for stmt in node.body:
+    for index, stmt in enumerate(node.body):
         if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
             if _is_private(stmt.name) or any(
                 isinstance(d, ast.Attribute) and d.attr in {"setter", "deleter"}
@@ -363,8 +391,9 @@ def _class(node: ast.ClassDef, package: str, module: str, file: str) -> Symbol:
                     Field(name, annotation, default, kw_rest or field_kw, stmt.lineno)
                 )
             elif kind in {"protocol", "class"}:
+                after = node.body[index + 1] if index + 1 < len(node.body) else None
                 sym.members[name] = Member(
-                    name, "attribute", stmt.lineno, returns=annotation, docstring=""
+                    name, "attribute", stmt.lineno, returns=annotation, docstring=_string(after)
                 )
         elif kind == "enum" and isinstance(stmt, ast.Assign):
             for target in stmt.targets:
@@ -414,6 +443,29 @@ def _alias(stmt: ast.stmt) -> tuple[str, str, int] | None:
     return None
 
 
+def _string(stmt: ast.stmt | None) -> str:
+    """The string literal *stmt* is (an attribute's docstring on the line after it), or ``""``."""
+    if (
+        isinstance(stmt, ast.Expr)
+        and isinstance(stmt.value, ast.Constant)
+        and isinstance(stmt.value.value, str)
+    ):
+        return stmt.value.value
+    return ""
+
+
+def _class_alias(stmt: ast.stmt, after: ast.stmt | None) -> tuple[str, str, str, int] | None:
+    """``(name, target class, docstring, line)`` for a module-level ``Old = New``."""
+    if not (
+        isinstance(stmt, ast.Assign)
+        and len(stmt.targets) == 1
+        and isinstance(stmt.targets[0], ast.Name)
+        and isinstance(stmt.value, ast.Name | ast.Attribute)
+    ):
+        return None
+    return stmt.targets[0].id, _last(stmt.value), _string(after), stmt.lineno
+
+
 def _module_name(src: Path, path: Path) -> str:
     parts = list(path.relative_to(src).with_suffix("").parts)
     if parts[-1] == "__init__":
@@ -436,8 +488,9 @@ def _module_public(module: str) -> bool:
 def _reexports(module: str, is_package: bool, tree: ast.Module) -> dict[str, str]:
     """``name -> source module`` for each ``from … import name`` at module level.
 
-    Read for package ``__init__`` modules only: a name a package imports is a public path
-    of the symbol; a name an ordinary module imports is a dependency.
+    A name a package ``__init__`` imports is a public path of the symbol; a name an ordinary
+    module imports is a dependency, read only to follow a symbol that moved out of it
+    (``Surface.moved_to``).
     """
     out: dict[str, str] = {}
     for stmt in tree.body:
@@ -459,15 +512,17 @@ def read_surface(root: Path) -> Surface:
     """The public contract surface of the tree at *root*."""
     symbols: dict[str, Symbol] = {}
     exports: dict[str, dict[str, str]] = {}
+    imports: dict[str, dict[str, str]] = {}
     for package in PACKAGES:
         for module, path in _modules(root, package):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            imports[module] = _reexports(module, path.name == "__init__.py", tree)
             if path.name == "__init__.py":
-                exports[module] = _reexports(module, True, tree)
+                exports[module] = imports[module]
             if not _module_public(module):
                 continue
             file = path.relative_to(root).as_posix()
-            for stmt in tree.body:
+            for stmt, after in zip(tree.body, [*tree.body[1:], None], strict=False):
                 sym: Symbol | None = None
                 if isinstance(stmt, ast.ClassDef) and not _is_private(stmt.name):
                     sym = _class(stmt, package, module, file)
@@ -491,27 +546,54 @@ def read_surface(root: Path) -> Surface:
                     )
                 elif (alias := _alias(stmt)) is not None and not alias[0].startswith("_"):
                     sym = Symbol(package, module, alias[0], "alias", file, alias[2], value=alias[1])
+                elif (named := _class_alias(stmt, after)) is not None and not _is_private(named[0]):
+                    name, target, docstring, line = named
+                    sym = Symbol(
+                        package,
+                        module,
+                        name,
+                        "alias",
+                        file,
+                        line,
+                        docstring=docstring,
+                        value=target,
+                        target=target,
+                    )
                 if sym is not None:
                     sym.paths.add(module)
                     symbols[sym.key] = sym
-    _add_reexport_paths(symbols, exports)
-    return Surface(root, symbols)
+    classes = {(s.package, s.name) for s in symbols.values() if s.kind not in _NOT_CLASSES}
+    for key, sym in list(symbols.items()):
+        if sym.target is not None and (sym.package, sym.target) not in classes:
+            del symbols[key]  # ``x = y`` that names no class of the package is not an alias
+    _add_reexport_paths(symbols, exports, imports)
+    return Surface(root, symbols, imports)
 
 
-def _add_reexport_paths(symbols: dict[str, Symbol], exports: dict[str, dict[str, str]]) -> None:
-    def resolve(module: str, name: str, depth: int = 0) -> Symbol | None:
+def _resolve(
+    symbols: dict[str, Symbol], imports: dict[str, dict[str, str]], module: str, name: str
+) -> Symbol | None:
+    """The symbol *name* names in *module*, following ``from … import`` up to 8 steps."""
+    for _ in range(9):
         if f"{module}:{name}" in symbols:
             return symbols[f"{module}:{name}"]
-        source = exports.get(module, {}).get(name)
-        if source is None or depth > 8:
+        source = imports.get(module, {}).get(name)
+        if source is None:
             return None
-        return resolve(source, name, depth + 1)
+        module = source
+    return None
 
+
+def _add_reexport_paths(
+    symbols: dict[str, Symbol],
+    exports: dict[str, dict[str, str]],
+    imports: dict[str, dict[str, str]],
+) -> None:
     for module, names in exports.items():
         if not _module_public(module):
             continue
         for name in names:
-            sym = resolve(module, name)
+            sym = _resolve(symbols, imports, module, name)
             if sym is not None:
                 sym.paths.add(module)
 
@@ -631,6 +713,8 @@ def _needs(cls: str, owner: str, direction_: str | None = None, extra: str = "")
     """The changelog subsections one of which must name a change; ``()``: none needed."""
     if cls == "param-kind-changed" and extra == "symbol kind":
         return _UNKNOWN
+    if cls == "param-kind-changed" and extra == "class alias":
+        return _ANY_BREAK  # a *Deprecated* entry covers it only with an `alias` register row
     if cls in {"removed-member", "renamed?", "param-removed", "param-kind-changed"}:
         return _ANY_BREAK
     if cls in {"field-removed", "field-reordered", "enum-member-removed", "enum-value-changed"}:
@@ -1038,22 +1122,61 @@ def _diff_symbol(base: Symbol, head: Symbol) -> Iterator[Change]:
     yield from _diff_enum(base, head)
 
 
+def _diff_class_alias(base: Symbol, alias: Symbol, head: Surface) -> Iterator[Change]:
+    """A released class the head keeps as a class alias (``Old = New``).
+
+    The kind change is reported on the alias. The members, fields and enum members are
+    compared against the alias's target class and reported under the alias's name, so a
+    member whose signature the target changed is a change a changelog entry must name.
+    """
+    yield _change(
+        "param-kind-changed",
+        alias,
+        None,
+        "",
+        alias.line,
+        extra="class alias",
+        old=base.kind,
+        new=alias.kind,
+    )
+    target = next(
+        (
+            s
+            for s in head.by_name(alias.target or "")
+            if s.package == alias.package and s.kind not in _NOT_CLASSES
+        ),
+        None,
+    )
+    if target is not None:
+        yield from _diff_symbol(base, replace(target, name=alias.name, paths=alias.paths))
+
+
 def diff(base: Surface, head: Surface) -> list[Change]:
     """Every difference of *head* against *base*, ordered by file and line."""
     changes: list[Change] = []
+    moved: set[str] = set()
     for key, sym in base.symbols.items():
-        if key not in head.symbols:
-            changes.append(
-                _change(
-                    "removed-member", sym, None, f"{sym.kind} removed", sym.line, owner="callable"
-                )
-            )
+        if key in head.symbols:
+            continue
+        target = head.moved_to(sym)
+        if target is not None and target.key not in base.symbols:
+            # Moved to another module and re-exported from its old one: the same symbol.
+            moved.add(target.key)
+            changes.extend(_diff_symbol(sym, target))
+            continue
+        changes.append(
+            _change("removed-member", sym, None, f"{sym.kind} removed", sym.line, owner="callable")
+        )
     for key, sym in head.symbols.items():
         old = base.symbols.get(key)
+        if key in moved:
+            continue
         if old is None:
             changes.append(
                 _change("added-member", sym, None, f"new {sym.kind}", sym.line, owner="callable")
             )
+        elif sym.target is not None and old.target is None:
+            changes.extend(_diff_class_alias(old, sym, head))
         else:
             changes.extend(_diff_symbol(old, sym))
     changes.sort(key=lambda c: (c.file, c.line, c.symbol, c.classification))
@@ -1144,11 +1267,13 @@ def names_change(names: Names, change: Change, aliases: set[str], *, need_module
     return change.param is not None and change.param in names.tokens
 
 
-def _register_rows(head_root: Path) -> list[tuple[str, Names]]:
+def _register_rows(head_root: Path) -> list[tuple[str, str, Names]]:
+    """``(package, kind, names)`` for each row of the head's deprecation register."""
     path = head_root / DEPRECATIONS
     if not path.is_file():
         return []
-    return [(r.package, names_in(r.item)) for r in register_rows(path.read_text("utf-8"))]
+    rows = register_rows(path.read_text("utf-8"))
+    return [(r.package, r.kind, names_in(r.item)) for r in rows]
 
 
 def check_changelog(
@@ -1203,9 +1328,23 @@ def _defining_key(change: Change, head: Surface) -> str:
 
 
 def _deprecated_with_row(
-    sym: Symbol, change: Change, rows: list[tuple[str, Names]], aliases: set[str]
+    sym: Symbol, change: Change, rows: list[tuple[str, str, Names]], aliases: set[str]
 ) -> bool:
-    """Whether the change's member (or class) carries ``@deprecated`` and has a register row."""
+    """Whether the change's member (or class) carries ``@deprecated`` and has a register row.
+
+    A released class kept as a class alias (``Old = New``) carries no marker: a register row
+    of kind ``alias`` naming it covers the change of kind (class to alias) only; a member
+    the alias's target changed is a change of its own (``_diff_class_alias``).
+    """
+    if sym.target is not None:
+        if change.member is not None or change.classification != "param-kind-changed":
+            return False
+        return any(
+            package == change.package
+            and kind == "alias"
+            and names_change(names, change, aliases, need_module=False)
+            for package, kind, names in rows
+        )
     if sym.deprecated:
         change = replace(change, member=None, param=None)
     elif not (
@@ -1216,7 +1355,7 @@ def _deprecated_with_row(
         return False
     return any(
         package == change.package and names_change(names, change, aliases, need_module=False)
-        for package, names in rows
+        for package, _, names in rows
     )
 
 

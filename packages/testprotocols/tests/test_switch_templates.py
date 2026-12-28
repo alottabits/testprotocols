@@ -8,6 +8,7 @@ Each entry is the authoritative contract: the Protocol must be
 from __future__ import annotations
 
 import importlib
+from typing import get_type_hints
 
 import pytest
 from _helpers import protocol_attrs
@@ -50,23 +51,49 @@ PROTOCOLS = [
         },
     ),
     ("StormControl", "testprotocols.storm_control", {"set_config", "get_config"}),
-    ("SwitchAcl", "testprotocols.switch_acl", {"set_acl", "get_acl"}),
+    (
+        "AccessLists",
+        "testprotocols.access_lists",
+        {"set_acl", "get_acl", "get_bound_list", "set_bound_list"},
+    ),
     ("Discovery", "testprotocols.discovery", {"get_neighbors"}),
     ("MacTable", "testprotocols.mac_table", {"get_mac_table"}),
     ("PortStatus", "testprotocols.port_status", {"list_port_status", "get_port_status"}),
     (
         "SwitchQos",
         "testprotocols.switch_qos",
-        {"set_trust_mode", "set_dscp_cos_map", "set_rules", "get_rules"},
+        {
+            "set_trust_mode",
+            "get_trust_mode",
+            "set_dscp_cos_map",
+            "get_dscp_cos_map",
+            "set_rules",
+            "get_rules",
+            "get_rule_ports",
+        },
     ),
-    ("NtpConfig", "testprotocols.ntp_config", {"set_ntp_servers", "get_ntp_servers"}),
+    (
+        "NtpConfig",
+        "testprotocols.ntp_config",
+        {
+            "set_ntp_servers",
+            "get_ntp_servers",
+            "get_sync_state",
+            "get_ntp_enabled",
+            "set_ntp_enabled",
+        },
+    ),
     (
         "RoutedInterfaces",
         "testprotocols.routed_interfaces",
         {"list_interfaces", "get_interface", "set_interface"},
     ),
     ("RoutingRead", "testprotocols.routing_read", {"get_routing_table"}),
-    ("Ospf", "testprotocols.ospf", {"set_ospf_config", "get_ospf_config"}),
+    (
+        "Ospf",
+        "testprotocols.ospf",
+        {"set_ospf_config", "get_ospf_config", "get_ospf_neighbors"},
+    ),
     (
         "InterfaceDhcp",
         "testprotocols.interface_dhcp",
@@ -93,3 +120,30 @@ def test_protocol_shape(class_name: str, module: str, expected_methods: set[str]
     cls = getattr(importlib.import_module(module), class_name)
     actual = protocol_attrs(cls)
     assert expected_methods <= actual, f"{class_name} missing: {expected_methods - actual}"
+
+
+def _fake_with(members: frozenset[str]) -> object:
+    """An instance whose attributes are exactly *members* (each a no-op callable)."""
+
+    def member(self: object, *args: object, **kwargs: object) -> None:
+        return None
+
+    return type("Fake", (), dict.fromkeys(members, member))()
+
+
+def test_switch_qos_paired_reads() -> None:
+    """``get_trust_mode`` and ``get_dscp_cos_map`` are mandatory: a released-shape
+    ``SwitchQos`` (missing either read) is not an instance of the protocol."""
+    from testprotocols.models.switch import QosTrustMode
+    from testprotocols.switch_qos import SwitchQos
+
+    members = protocol_attrs(SwitchQos)
+    assert isinstance(_fake_with(members), SwitchQos)
+    for missing in ("get_trust_mode", "get_dscp_cos_map"):
+        assert missing in members
+        assert not isinstance(_fake_with(members - {missing}), SwitchQos), missing
+    released = members - {"get_trust_mode", "get_dscp_cos_map"}
+    assert not isinstance(_fake_with(released), SwitchQos)
+    trust = get_type_hints(SwitchQos.get_trust_mode)
+    assert (trust["port"], trust["return"]) == (str, QosTrustMode)
+    assert get_type_hints(SwitchQos.get_dscp_cos_map)["return"] == dict[int, int]

@@ -129,7 +129,8 @@ def test_shaping_rule_uses_normalized_vocabulary() -> None:
     )
     assert rule.priority == "low"
     default = ShapingRule(name="x", match_type=L7MatchType.HOST, value="1.2.3.4")
-    assert default.priority is ShapingPriority.NORMAL
+    assert default.priority is None
+    assert default.priority_level is None
 
 
 def test_uplink_state_and_status() -> None:
@@ -137,6 +138,7 @@ def test_uplink_state_and_status() -> None:
     assert {s.value for s in UplinkState} == {
         "up",
         "degraded",
+        "connecting",
         "down",
         "standby",
         "not_connected",
@@ -193,6 +195,41 @@ def test_vlan_and_dhcp_models() -> None:
     assert vlan.dhcp_lease_seconds == 86400
     lease = DhcpLease(mac="00:11:22:33:44:55", ip="10.0.100.50", hostname="host1", vlan_id=100)
     assert lease.ip == "10.0.100.50"
+
+
+def test_vlan_config_relay_targets_and_interface() -> None:
+    vlan = VlanConfig(vlan_id=100, name="data", subnet="10.0.100.0/24", appliance_ip="10.0.100.1")
+    assert vlan.relay_targets == []
+    assert vlan.interface is None
+    other = VlanConfig(vlan_id=101, name="v", subnet="10.0.101.0/24", appliance_ip="10.0.101.1")
+    assert other.relay_targets is not vlan.relay_targets  # a fresh list per record
+    relayed = VlanConfig(
+        vlan_id=102,
+        name="relayed",
+        subnet="10.0.102.0/24",
+        appliance_ip="10.0.102.1",
+        dhcp_mode=DhcpMode.RELAY,
+        relay_targets=["192.0.2.10", "192.0.2.11"],
+        interface="lan2",
+    )
+    assert relayed.relay_targets == ["192.0.2.10", "192.0.2.11"]
+    assert relayed.interface == "lan2"
+    names = [f.name for f in fields(VlanConfig)]
+    # the two new fields follow every released field, so released positional calls hold; the two
+    # keyword-only state fields come after them (own state per object, P5, P14)
+    assert names[-4:] == ["relay_targets", "interface", "enabled", "dhcp_enabled"]
+    assert names[:-4] == [
+        "vlan_id",
+        "name",
+        "subnet",
+        "appliance_ip",
+        "dhcp_mode",
+        "dhcp_lease_seconds",
+        "dns_servers",
+        "dhcp_options",
+        "reservations",
+        "reserved_ranges",
+    ]
 
 
 def test_vpn_vocabularies_are_normalized_strenums() -> None:
@@ -258,12 +295,50 @@ def test_uplink_selection_rule_defaults() -> None:
 
 
 def test_static_route_model() -> None:
-    route = StaticRoute(name="to-lan", destination_cidr="172.16.5.0/24", next_hop="10.0.100.2")
-    assert (route.name, route.destination_cidr, route.next_hop) == (
-        "to-lan",
-        "172.16.5.0/24",
-        "10.0.100.2",
+    route = StaticRoute(
+        name="to-lan", destination_cidr="203.0.113.0/24", gateway="192.0.2.2", interface=None
     )
+    assert (route.name, route.destination_cidr, route.gateway, route.interface) == (
+        "to-lan",
+        "203.0.113.0/24",
+        "192.0.2.2",
+        None,
+    )
+
+
+def test_static_route_base_fields() -> None:
+    # Proposal 2026-12-17 (static-route base fields), P1 and P2: two defaulted, keyword-only
+    # fields after ``distance``.
+    assert [f.name for f in fields(StaticRoute)][6:9] == ["distance", "tag", "enabled"]
+    by_name = {f.name: f for f in fields(StaticRoute)}
+    assert (by_name["tag"].type, by_name["tag"].default) == ("int | None", None)
+    assert (by_name["enabled"].type, by_name["enabled"].default) == ("bool", True)
+    assert by_name["tag"].kw_only and by_name["enabled"].kw_only
+    plain = StaticRoute(destination_cidr="203.0.113.0/24", gateway="192.0.2.2", interface=None)
+    assert (plain.tag, plain.enabled) == (None, True)
+    assert plain == StaticRoute(
+        destination_cidr="203.0.113.0/24",
+        gateway="192.0.2.2",
+        interface=None,
+        tag=None,
+        enabled=True,
+    )
+    held = StaticRoute(
+        destination_cidr="203.0.113.0/24",
+        gateway="192.0.2.2",
+        interface=None,
+        tag=100,
+        enabled=False,
+    )
+    assert (held.tag, held.enabled) == (100, False)
+    assert held != plain
+    # the range is each driver's check, not the record's: the record holds what it is given
+    assert (
+        StaticRoute(destination_cidr="203.0.113.0/24", gateway=None, interface="wan1", tag=0).tag
+        == 0
+    )
+    with pytest.raises(TypeError):
+        StaticRoute("203.0.113.0/24", "192.0.2.2", None, tag=100)  # type: ignore[misc]  # keyword-only record
 
 
 def test_bgp_session_state_is_the_rfc_fsm_vocabulary() -> None:
@@ -327,3 +402,43 @@ def test_vlan_config_reserved_ranges_are_reserved_range_records() -> None:
     assert vlan.reserved_ranges[0].comment == "printers"
     # the field is typed on the record, not on bare address pairs
     assert {f.name: f.type for f in fields(VlanConfig)}["reserved_ranges"] == "list[ReservedRange]"
+
+
+def _doc(record: type) -> str:
+    return " ".join((record.__doc__ or "").split())
+
+
+def test_syslog_server_states_what_an_empty_role_list_means() -> None:
+    doc = _doc(SyslogServer)
+    assert (
+        "An empty *roles* list means the destination receives every message of the roles the "
+        "family can map" in doc
+    )
+    assert "refuses, per value, a role it cannot map" in doc
+    assert "at least ``SyslogRole.EVENT_LOG``, never an empty list." in doc
+
+
+def test_one_to_one_nat_rule_states_what_the_inbound_allowance_means() -> None:
+    from testprotocols.models.sdwan_appliance import OneToOneNatRule
+
+    doc = _doc(OneToOneNatRule)
+    assert "An empty *allowed_inbound* states no inbound allowance of the rule's own" in doc
+    assert (
+        "A family that cannot hold an allowance refuses a non-empty list per value "
+        '(``docs/archetypes/README.md``, "Per-value refusal"); it is never dropped.' in doc
+    )
+    # addendum P11: the widest allowance is no longer substituted
+    assert "A family whose plane requires an allowance on every rule refuses an empty list per" in (
+        doc
+    )
+    assert "widest" not in doc
+
+
+def test_static_route_states_the_name_of_a_family_with_no_name_field() -> None:
+    doc = _doc(StaticRoute)
+    assert (
+        "A family with no such field reads ``None`` and refuses a non-``None`` name per value"
+        in doc
+    )
+    assert "accepts only the destination prefix as the name" not in doc
+    assert "driver-side mapping" not in doc

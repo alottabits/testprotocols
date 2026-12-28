@@ -20,7 +20,25 @@ class FirstHopSecurity(Protocol):
 
     def set_dhcp_snooping(self, scope: FhsScope, enabled: bool, vlan: int | None = None) -> None:
         """Enable/disable DHCP snooping globally or per-VLAN. A switch-wide-only
-        product maps ``PER_VLAN`` to ``GLOBAL`` or raises unsupported-capability."""
+        product refuses ``PER_VLAN`` per value (``docs/archetypes/README.md``,
+        "Per-value refusal").
+
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before that
+        refusal (``docs/archetypes/README.md``, "Caller error"). The global scope is switch-wide,
+        the VLANs created later included: where the plane has no switch-wide form, ``GLOBAL`` is
+        refused per value (``docs/archetypes/README.md``, "Reads back"). Paired read:
+        ``get_dhcp_snooping``.
+        """
+        ...
+
+    def get_dhcp_snooping(self, scope: FhsScope, vlan: int | None = None) -> bool:
+        """Return whether DHCP snooping is switched on at *scope* (and *vlan*); paired read of
+        ``set_dhcp_snooping``. ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error. A
+        family that publishes no read raises ``NotSupportedError``.
+
+        Per VLAN, the read is that VLAN's own setting: a global setting that is off plays no
+        part in it. ``True`` when it is switched on, ``False`` otherwise.
+        """
         ...
 
     def set_dhcp_snooping_trust(self, port: str, trust: FhsTrustState) -> None:
@@ -41,7 +59,24 @@ class FirstHopSecurity(Protocol):
         binding_source: BindingSource = BindingSource.DYNAMIC_SNOOPING,
     ) -> None:
         """Enable/disable Dynamic ARP Inspection. Products without DAI raise
-        unsupported-capability."""
+        unsupported-capability.
+
+        ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before any
+        per-value refusal of the call (``docs/archetypes/README.md``, "Caller error"). The
+        global scope is switch-wide, the VLANs created later included: where the plane has no
+        switch-wide form, ``GLOBAL`` is refused per value (``docs/archetypes/README.md``, "Reads
+        back"). Paired read: ``get_dai``.
+        """
+        ...
+
+    def get_dai(self, scope: FhsScope, vlan: int | None = None) -> bool:
+        """Return whether Dynamic ARP Inspection is switched on at *scope* (and *vlan*); paired
+        read of ``set_dai``. ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error. A
+        family that publishes no read raises ``NotSupportedError``.
+
+        Per VLAN, the read is that VLAN's own setting: a global setting that is off plays no
+        part in it. ``True`` when it is switched on, ``False`` otherwise.
+        """
         ...
 
     def set_arp_trust(self, port: str, trust: FhsTrustState) -> None:

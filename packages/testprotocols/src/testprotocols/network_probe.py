@@ -26,13 +26,53 @@ class NetworkProbe(Protocol):
         """
         ...
 
-    def icmp_can_reach(self, host: str, count: int = 1, timeout: int = 5) -> bool:
+    def icmp_can_reach(
+        self,
+        host: str,
+        count: int = 1,
+        timeout: int = 5,
+        *,
+        size: int | None = None,
+        source: str | None = None,
+        vrf: str | None = None,
+        dont_fragment: bool = False,
+    ) -> bool:
         """Attempt an ICMP echo to *host* and return reachability.
 
         Returns ``True`` if at least one of *count* echo requests is answered
         within *timeout* seconds, ``False`` otherwise (no route, filtered,
         timed out). Read-only — echo requests have no side effect on the
         destination.
+
+        *size* is the length of the IP packet in bytes, header included.
+        A *size* too small to hold the IP and ICMP echo headers (below 28
+        for IPv4) is a caller error (``ValueError``).
+        ``size`` has one meaning: a driver converts it to the form its plane
+        takes, and marks the conversion ``inferred:`` where the vendor does
+        not state the plane's size semantics. A family whose reference states
+        the size two ways refuses ``size`` until its meaning is verified on a
+        device.
+
+        *source* is a source address the device holds, in address form only;
+        it never selects the egress interface. A test that wants an interface
+        as the source passes that interface's address from
+        ``RoutedInterfaces.get_interface``.
+
+        *vrf* is the routing instance the echo is sent in, in the vocabulary
+        of ``RouteEntry.vrf``; ``None`` means no instance is named — the
+        device's main table. The main table has no name in this contract: a
+        driver refuses the family's own name or number for it per value
+        (``NotSupportedError``) before any request, the message pointing to
+        ``None``. A ``vrf`` that is well-formed but that the device does not
+        hold raises ``KeyError``, from the driver's own read before any
+        request.
+
+        *dont_fragment* forbids fragmentation of the echo requests.
+
+        ``None`` leaves each to the family's default. A family refuses per
+        value what it cannot set, with ``NotSupportedError``: a ``size`` it
+        cannot convert exactly, a non-``None`` ``vrf`` where it has no
+        instance option, ``dont_fragment=True`` where it has no such option.
         """
         ...
 

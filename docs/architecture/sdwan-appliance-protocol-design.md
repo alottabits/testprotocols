@@ -2,7 +2,7 @@
 
 | Field    | Value                                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------------- |
-| Status   | Implemented                                                                                                   |
+| Status   | Implemented; verified 2026-10-23 against the reference corpus                                                 |
 | Author   | rjvisser                                                                                                       |
 | Date     | 2026-06-11 (updated 2026-06-12: `vpn: SiteToSiteVpn` + L3Firewall VPN rule set)                                |
 | Related  | `packages/testprotocols/SPLITS.md` (2026-05-02 netem removal; 2026-05-11 firewall fold; 2026-06-11 sdwan_policy firewall split), `GAPS.md` (2026-06-11 appliance follow-ons; 2026-06-12 static-route + BGP entries), `LEVELS.md`, `devices/sdwan.py`, `models/sdwan_appliance.py`, `models/wan_edge.py`, `site_to_site_vpn.py` |
@@ -291,7 +291,10 @@ next_hop)` with `add_static_route` (idempotent by name) /
 stays on `Router.get_routing_table`). Composed on **both** WAN-edge
 archetypes; `Router` remains read-only per the 2026-06-12 split.
 Cross-vendor: all five reviewed families store static routes as individual
-objects, so the contract is per-entry CRUD, not list-replace.
+objects, so the contract is per-entry CRUD, not list-replace. (From 0.14.0
+the record is one entry per next hop, keyed by `(vrf, destination_cidr,
+gateway, interface)`, and the name form of `remove_static_route` is
+deprecated: `docs/architecture/static-routes-protocol-design.md`, 2026-12-13.)
 
 ### `bgp: Bgp` (added 2026-06-12)
 Whole-replace BGP configuration — `BgpConfig(enabled, as_number,
@@ -304,6 +307,11 @@ per-method: the configuration write and its paired read are universal,
 the operational reads are not — a product without a published BGP state
 read raises unsupported-capability there, and one without per-network
 advertise control does the same for a non-empty `advertised_networks`.
+(From 0.14.0 no process reads and writes `None` where the family can hold no
+process; on a family whose BGP object always exists the delta's rules (a)–(c)
+say when, and on 2 of the 5 families `None` is refused per value. `enabled=False`
+is a held, switched-off process, and the router IDs have members of their own:
+`docs/architecture/bgp-protocol-design.md`, 2026-12-13.)
 
 ## Cross-vendor neutrality
 
@@ -416,6 +424,11 @@ Concretely:
   the cross-vendor review recorded earlier in this document, so the old list was
   wrong. Only `UNKNOWN` is new, from the precise-types change, PR #73. Listing
   `DEGRADED` is not a design change.)
+
+  (Update of the record, 2026-12-07: since the unambiguous-members proposal, P2,
+  the `UplinkState` list is `{UP,DEGRADED,CONNECTING,DOWN,STANDBY,NOT_CONNECTED,UNKNOWN}`;
+  `CONNECTING` is new and `STANDBY`, a role rather than a state, is deprecated. See the
+  dated delta of that day at the end of this document.)
 - **Taxonomies are normalized key sets owned by `testprotocols`** —
   `ContentCategory` and `ApplicationCategory`. A test blocks
   `ContentCategory.GAMBLING` or an `ApplicationCategory` member — **never a
@@ -487,3 +500,343 @@ ensuring no product name or vendor id appears anywhere in the `testprotocols`
 **package source** (the contract surface). Product names appear only in design
 docs like this one, where they document the cross-vendor concept check — never
 in a model, enum, or protocol.
+
+## Verification record (2026-10-23)
+
+The archetype was verified against one reference driver per reviewed family in the
+maintainers' private reference corpus, at corpus `main` commit `a616ec01691ae1a44c83a33c6edb81418feff7c0`.
+Each driver maps every member of the 17 capabilities onto the family's published
+management API, citing the document and section it follows, or raises
+unsupported-capability citing where the absence is documented. The shape was taken as
+fixed: nothing in the package changed, and the findings below are held for the
+harmonisation review.
+
+**Families and version lines.**
+
+| Column | Family | Management plane and version line |
+| --- | --- | --- |
+| 1 | Meraki MX | Dashboard API v1 (reference v1.75.1); MX 18.2 firmware line, not contradicted |
+| 2 | Catalyst SD-WAN | SD-WAN Manager 20.12, configuration groups and policy groups |
+| 3 | FortiGate | FortiOS 7.4 REST API, standalone (no FortiManager), one VDOM |
+| 4 | Prisma SD-WAN | Prisma SD-WAN API as published 2026-08-24, each resource at its newest published version |
+| 5 | Arista SD-WAN (VeloCloud) | Orchestrator 6.0 portal API (the design named no version line; pinned at 6.0, since URL category filtering, which column 5 grades ✓, is new in 6.0.0) |
+
+**Counts over the 79 members.** Mapped; mapped with a stated gap (a `partial:` line on
+the member, or on the capability's implementation as a whole, which counts for each of
+its members); unsupported.
+
+| Family | Mapped | Mapped with a stated gap | Unsupported | Total |
+| --- | --- | --- | --- | --- |
+| Meraki MX | 67 | 7 | 5 | 79 |
+| Catalyst SD-WAN | 72 | 3 | 4 | 79 |
+| FortiGate | 74 | 3 | 2 | 79 |
+| Prisma SD-WAN | 48 | 23 | 8 | 79 |
+| Arista SD-WAN (VeloCloud) | 52 | 13 | 14 | 79 |
+| **All five** | **313** | **49** | **33** | **395** |
+
+Across the five drivers: 216 `lossy:` lines (a rendering that loses information), 40
+`partial:` lines (a gap in a supported member) and 138 `unverified:` lines (a field or
+reply shape the cited page does not print), counting a line whose first token, after an
+optional comment marker, is the annotation.
+
+**Unsupported cells.**
+
+| Member | Families | Where the absence is documented |
+| --- | --- | --- |
+| `DeviceInfo.manufacturer` | all five | each plane's device read publishes no manufacturer field |
+| `SdwanPolicyManager.apply_policy` | all five | deprecated in 0.13.0 with no successor (`DEPRECATIONS.md`) |
+| `TrafficShaping.set_global_client_bandwidth`, `get_global_client_bandwidth` | Catalyst SD-WAN, Prisma SD-WAN, Arista SD-WAN (VeloCloud) | QoS per forwarding class and interface (Policy Groups Configuration Guide); bandwidth per business priority and per circuit (Prisma SD-WAN API); rate limiting per flow (VeloCloud 6.0 Administration Guide, "Configure Business Policy") |
+| `Bgp.get_bgp_neighbors`, `get_learned_routes` | Meraki MX | the BGP calls publish configuration only |
+| `SdwanPolicyManager.remove_policy` | Meraki MX | the uplink preferences are ordered lists with no name or id |
+| `SdwanPolicyManager.set_active_active_vpn` | Prisma SD-WAN, Arista SD-WAN (VeloCloud) | no concurrency switch: VPN links are brought up one by one (Prisma SD-WAN API); links steer by default (6.0 Administration Guide, "Configure Business Policy") |
+| `ThreatPrevention.set_malware`, `get_malware` | Prisma SD-WAN, Arista SD-WAN (VeloCloud) | the security profile group carries no antivirus profile (Prisma SD-WAN API, "Create a Security Profile Group"); no anti-malware engine (6.0 Administration Guide, "Firewall Overview") |
+| `ApplianceVlans.get_dhcp_leases` | Prisma SD-WAN, Arista SD-WAN (VeloCloud) | no lease, binding or client-address read is published |
+| `L3Firewall.set_inbound_rules`, `get_inbound_rules` | Arista SD-WAN (VeloCloud) | inbound traffic is blocked unless port-forwarding or 1:1 NAT rules admit it (6.0 Administration Guide, "Firewall Overview") |
+| `L3Firewall.set_vpn_rules`, `get_vpn_rules` | Arista SD-WAN (VeloCloud) | the firewall module holds one outbound list per segment, none scoped to overlay traffic |
+| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy` | Arista SD-WAN (VeloCloud) | the application SLAs are fixed per traffic class (6.0 Administration Guide, "Configure Business Policy") |
+
+`Router.get_telemetry` and `ContentFiltering.get_url_rules`, deprecated in 0.13.0,
+return their successors' records in the released form on all five families.
+
+**Corrections to the neutrality table.** One rule for every column: a capability cell
+that changes, and a member graded ✗ where the design's cell does not already say ✗, is
+listed; a member graded ◐ is counted above under "mapped with a stated gap" and listed
+only where it lowers a design cell that reads plain ✓ (a cell already ◐ keeps its ◐
+members to the count). The `Router` reads are graded against the "routing / BGP /
+static" row. All columns: `DeviceInfo.manufacturer` ✗ (no row); `SdwanPolicyManager.apply_policy`
+✗ (deprecated in 0.13.0, no successor); `Router.get_link_health` ◐ (no plane publishes a
+route-installed flag) and `Router.read_telemetry` ◐ (no uptime duration). Column 1:
+`SdwanPolicyManager.remove_policy` ✗; syslog ✓ with a stated gap (the network-scope call
+is marked deprecated by the family); `Router.get_routing_table` ◐ (the static routes and
+the VLAN subnets), `SdwanPolicyManager.get_application_flows` ◐ (an aggregate per
+application and destination), `ApplianceVlans.get_dhcp_leases` ◐ (a client table).
+Column 2: the capability cells stand — no member is reachable only through the legacy
+centralized or localized policy API at 20.12; `ApplianceVlans.get_dhcp_leases` ◐ (the
+ARP table); the per-client cap ✗. Column 3: the capability cells stand;
+`Bgp.get_bgp_neighbors` ◐ (no received-prefix count). Column 4: content_filtering ✓ → ◐
+(the profile and URL categories are Strata Cloud Manager candidate configuration; the
+push to Branch Security has no target in the published push API); appliance_nat ✓ → ◐
+(the translation is an interface's NAT pool); security ✓ → ◐ (anti-malware ✗;
+intrusion as the profile attached or detached; security events are policy denials only);
+`SdwanPolicyManager.set_active_active_vpn` ✗, `get_uplink_selection_settings` ◐ and
+`get_application_flows` ◐ (a flow names a path, not a WAN interface);
+`Router.get_routing_table` ◐ (the routes each interface reports);
+`ApplianceVlans.get_dhcp_leases` ✗ and the other four `ApplianceVlans` members ◐ (the
+VLAN tag is the element subinterface's, not written); the per-client cap ✗. Column 5:
+`SdwanPolicyManager.set_active_active_vpn` ✗ and `remove_sla_policy` ✗;
+`L3Firewall.set_vpn_rules` / `get_vpn_rules` ✗; URL categories ✓ on an enterprise-wide
+object and URL rules ◐ (matched as host names); `get_malware` ✗ beside `set_malware`;
+`ApplianceVlans.get_dhcp_leases` ✗; `Router.get_routing_table` ◐ and
+`Bgp.get_learned_routes` ◐ (the overlay route table, no edge routing table). The
+per-client cap, given as 2/5 above, is Meraki MX and FortiGate.
+
+**Findings for the harmonisation review.** Each changes no shape here.
+
+- `DeviceInfo.manufacturer` is published by none of the five families (all five).
+- `SdwanPolicyManager.remove_policy(name)` has no key where the steering rules carry no name (Meraki MX).
+- Rule and route names: `UplinkSelectionRule.name` and `ShapingRule.name` are not stored (Meraki MX), `StaticRoute.name` has no field (Catalyst SD-WAN), while `L3Rule` and `L7Rule` carry no name where the plane keys rules by one (Prisma SD-WAN, Arista SD-WAN (VeloCloud)).
+- `SdwanPolicyManager.set_active_active_vpn` is a switch on one family (Meraki MX); unsupported on Prisma SD-WAN and Arista SD-WAN (VeloCloud), `False` refused on FortiGate, approximated by the overlay path limit on Catalyst SD-WAN.
+- `SdwanPolicyManager.set_default_uplink` has no default-uplink field on FortiGate (member priority, ending the other members' load balancing), Prisma SD-WAN (circuit cost) and Arista SD-WAN (VeloCloud) (a catch-all rule).
+- `LinkHealthReport.loss_percent` is a required `float` filled 0.0 where no sample exists (all five); candidate `float | None`.
+- `LinkHealthReport.route_installed` is published by no family (all five read it from the uplink state); `sla_compliant` is published by FortiGate only (the other four read it from the uplink state).
+- `Telemetry.uptime_seconds`: no family publishes an uptime duration (all five); FortiGate, Prisma SD-WAN and Arista SD-WAN (VeloCloud) publish a boot time.
+- `Router.get_routing_table` has no routing-table read on Meraki MX, Prisma SD-WAN and Arista SD-WAN (VeloCloud).
+- `SdwanPolicyManager.get_application_flows` is an aggregate, not flows, on Meraki MX, Prisma SD-WAN and Arista SD-WAN (VeloCloud).
+- `ApplianceVlans.get_dhcp_leases` is a true lease table on FortiGate only; a client table (Meraki MX), the ARP table (Catalyst SD-WAN), absent (Prisma SD-WAN, Arista SD-WAN (VeloCloud)).
+- Write scope: whole-list members realised on a shared object — organization objects (Meraki MX: VPN firewall rules, the BGP AS number), profiles a configuration group can share and the overlay topology (Catalyst SD-WAN), site-bound and tenant policy sets (Prisma SD-WAN), the enterprise profile's Cloud VPN and the URL categories (Arista SD-WAN (VeloCloud)); none on FortiGate.
+- `VlanConfig.dhcp_mode` `RELAY` names no relay servers: refused per value (all five).
+- `ApplianceVlans.delete_vlan` refuses different VLANs per family: the last or a route-referenced VLAN (Meraki MX), the last LAN network (Prisma SD-WAN, Arista SD-WAN (VeloCloud)), a referenced interface by the unit itself (FortiGate), none (Catalyst SD-WAN).
+- `VlanConfig` names no parent interface or tag binding (FortiGate, Prisma SD-WAN).
+- DHCP options: an integer option has no type (FortiGate, Catalyst SD-WAN), options are refused (Prisma SD-WAN, Arista SD-WAN (VeloCloud)); `ReservedRange.comment` is required (Meraki MX) and kept by no other family.
+- `BgpConfig.enabled` has no off switch (FortiGate, Catalyst SD-WAN, Prisma SD-WAN); `BgpNeighbor` carries no hold time or multi-hop, both required (Meraki MX).
+- NAT rule uplinks contradict: a named uplink is required (Meraki MX 1:Many, Arista SD-WAN (VeloCloud)), only `any` is expressible (Catalyst SD-WAN, Prisma SD-WAN); FortiGate's mappings need admitting policies the model does not name.
+- Uplink identifiers are family words — `wanX` (Meraki MX), tunnel colors (Catalyst SD-WAN), edge interfaces (Arista SD-WAN (VeloCloud)).
+- `UplinkSelectionRule`: no source port (FortiGate); prefixes and applications only, no performance class (Prisma SD-WAN); an internet rule names no uplink at 20.12 (Catalyst SD-WAN).
+- `L7Rule`: deny only (Meraki MX); application and category matches only (FortiGate); catalogue applications only (Prisma SD-WAN).
+- Taxonomies: `ContentCategory.MALWARE_SITES` and `PHISHING` have no content category (Meraki MX); six `ApplicationCategory` members have no category (FortiGate).
+- `ThreatPrevention`: intrusion detection and sensitivity are not settable (Prisma SD-WAN, Arista SD-WAN (VeloCloud)); security events are denials only (Prisma SD-WAN, Arista SD-WAN (VeloCloud)) or IPS alerts only (Catalyst SD-WAN).
+- `TrafficShaping`: the per-client cap is one limit for both directions (FortiGate); a per-rule kbps limit is not expressible (Prisma SD-WAN, Arista SD-WAN (VeloCloud)).
+- `SyslogServer`: no port or role field (Catalyst SD-WAN), roles not written (FortiGate), flow and URL roles refused (Arista SD-WAN (VeloCloud)).
+- IPv6: the models carry one string per address for both families; the planes keep IPv4 and IPv6 apart and the drivers refuse IPv6 values (FortiGate, Arista SD-WAN (VeloCloud)); the embedded-security rules take IPv4 only at 20.12 (Catalyst SD-WAN).
+- `RouteEntry.interface` and `metric` are required: `""` and 0 where the plane prints neither — the learned routes (Catalyst SD-WAN, FortiGate, Prisma SD-WAN) and the routing table's metrics (Meraki MX, Prisma SD-WAN); candidate `str | None` and `int | None`, the twin of `loss_percent`.
+
+**Migration already announced (0.13.0, removal 2027-04-15).** A consumer pinned below
+0.13.0 already faces: `Router.get_telemetry` → `read_telemetry`; `SdwanPolicyManager.apply_policy`
+(no successor); `ContentFiltering.get_url_rules` → `read_url_rules`;
+`TrafficShapingRule` and `VPNPeerStatus` (no successor); the port text fields of `NatRule`
+(`dst_port`, `translated_port`) and `L3Rule` (`src_port`, `dst_port`) → the typed
+ports; `SecurityEvent.ts` → `timestamp`; `NatRule.mode` / `protocol`,
+`LinkStatus.state` and `LinkHealthReport.state` narrowing to their enums; the
+empty-string absences of `NatRule`, `L3Rule`, `UplinkStatus` and `LinkStatus.ip_address`
+→ `None`. The findings propose that a harmonisation change land beside this
+migration, so a consumer migrates once; its deprecation period is set by that change.
+
+**`GAPS.md` entries.** `LinkHealthReport.loss_percent`: 0.0 where a family has no
+sample (new, low); `ApplianceVlans.get_dhcp_leases`: a lease table one of five
+reviewed families publishes (new, low); the 2026-06-11 appliance health entry gains an
+update (no uptime duration on any family; a boot time on three). `DeviceInfo.manufacturer` is a harmonisation
+candidate on an existing member and has no entry of its own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+five families; the record above stands as it was verified. P1: `DeviceInfo.manufacturer`
+returns `None` on all five instead of raising; `oui` is read on one family, from the
+controller's device MAC, inferred, after a cited check of the vendor's virtual-product
+names, and is `None` on four, three of which derived it from an address before. P3:
+`Telemetry.boot_time` is filled on three families and `None` on two. P4:
+`VlanConfig.relay_targets` is written in the plane's relay field on all five, which refused
+`RELAY` before, and `RELAY` with no relay targets is a `ValueError` before any request on
+all five; `VlanConfig.interface` is written and read on two families, read on one, and a
+named interface is refused per value on three. Driver-facing text met after alignment:
+`set_active_active_vpn` raises on the three families whose tunnels are always concurrent or
+never (one of them mapped the call to a tunnel-count setting before), `False` is refused per
+value on one and both values are written on one; a NAT rule kind a family binds to exactly
+one uplink refuses `"any"` per value; an `UplinkSelectionRule` match a family cannot express
+is refused per value (two families now check it against the plane's forms before any
+request), and so is a preferred uplink (one family dropped it with a stated loss before); an
+`L7Rule` category match with no counterpart in the family's catalogue is refused per value
+(one family wrote the neutral word before); the per-client `ShapingRule` limit one family
+writes in both directions keeps its stated loss. The appliance drivers elide URLs and
+free text in their error texts as the other sets' drivers do; the redaction of secret
+lines those sets apply is not carried over, since no appliance record field is
+secret-typed (the proposal's Design delta (2026-12-03) (e)). (2026-12-16: the
+rule that no error holds a secret is withdrawn from the contract, so no such
+redaction is owed on any set: `docs/archetypes/README.md`, "Error text";
+`docs/proposals/2026-12-11-reversible-writes.md`, the note of 2026-12-16 to
+items P1 and P10.) The date in the record's
+"Migration already announced" line, 2027-04-15, is the earliest removal date, not a fixed
+one (the deprecation register's wording).
+
+**2026-12-07 — the unambiguous-members items.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`; its `feat:` PR) changes these
+records of the appliance; the record above stands as it was verified. P2: `UplinkState`
+says only whether the uplink is usable. `UP` is usable, whether or not it carries traffic
+now; `DEGRADED` forwards but is impaired, and nothing else; the new `CONNECTING` is coming up
+and not yet forwarding; `UNKNOWN` is the cannot-tell member, an unrecognised status word
+included, which never fails the list; `STANDBY` is deprecated. The role moves to
+`UplinkStatus.carrying_traffic` (`True` carrying traffic, `False` reported as not carrying
+it, no reason implied; `None` where no role is known: the family publishes none, or the
+driver does not recognise the uplink's status word, the proposal's Design delta
+(2026-12-07)); two of the five families publish a role. What the state reflects is a tag
+per record, `UplinkStatus.state_basis` (`HEALTH_CHECK`, `INTERFACE`,
+`CONTROL_CONNECTION`, `COMPOSITE`, `UNSTATED`), set with the state and never derived from
+another basis; the proposal grades one family each as health check, interface and control
+connection and two as composite, and the reference drivers record each family's basis with
+its source. P3 adds `UplinkStatus.transport`, the family's transport label or colour,
+readable and never a key: the uplink name of every member is the name `get_uplinks()`
+reports (`testprotocols.wan_uplinks`). P4: `UplinkSelectionSettings.default_uplink` and
+`SdwanPolicyManager.get_default_uplink` name the uplink the family designates as primary,
+which carries all default-routed traffic that no rule steers elsewhere only while
+`load_balancing_enabled` is not `True`; `""` (announced; `None` at removal) is "the family
+holds no primary", and a driver never names one by position or from a cost or priority.
+`load_balancing_enabled` is default-routed internet traffic shared across more than one
+uplink, and `active_active_vpn` the setting `set_active_active_vpn` writes; each is `None`
+where the family has no such setting, never a constant or an overlay quantity.
+`set_default_uplink(None)` removes the primary, and a family that always holds one refuses
+`None` per value. The settings record of each family in the verification record above is
+superseded on these points. P7: the "flat ordered list replaced whole" of `L3Firewall`, and
+the other appliance lists and objects, are written under "Read and write reach"
+(`docs/archetypes/README.md`): a write reaches what its read reports, nothing else.
+
+**2026-12-07 — the addendum items.** The addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P1 to P6 and P10 to P12; the same
+`feat:` PR) changes these records of the appliance and the delta before this one, which stand
+as written. P1 to P4 reach the appliance through `SiteToSiteVpn` and are recorded in the
+site-to-site VPN design's delta of the same day (the peer kind, the metrics grain, the subnet
+list, the exclusion exit); with P4, on the families whose exclusions are rules of the steering
+list, `SdwanPolicyManager.get_uplink_selection` and `set_uplink_selection` neither report nor
+write a rule carrying the exclusion members' mark, and `set_uplink_selection` refuses per value
+a request whose rules' position relative to a held marked exclusion is not determined by the
+request. P2's
+placement: `get_vpn_session_metrics` was placed as core on a count of 4 of 5 appliance families
+made before the merged proposal's device checks. The recorded counts give 1 family under the
+merged proposal's rules, 2 under the addendum's (a figure per tunnel, a figure per pair of local
+uplink and remote site), 3 more once a recorded check names a statistic (2) or shows a measuring
+side (1), and none without an overlay figure, against this archetype's core threshold, a
+majority, 3 of 5. The member is recorded here as **optional**: it stays declared on
+`SiteToSiteVpn`, a family without an admitted figure refuses it with the source of the absence,
+no core claim of this archetype rests on it, and it becomes core by a dated note here when
+recorded checks bring the set over this threshold. P5: `UplinkState.UNKNOWN` gains a third reason, the
+product's own indicators for the uplink disagree (two health checks that measure it report
+different states), never resolved by picking one; the uplink reads of `WanUplinks` come under
+"Ambiguous object" (`docs/archetypes/README.md`): an uplink whose state is ambiguous is reported
+with `UNKNOWN` and its role as published, and an ambiguity in `transport`, an address field or
+the name makes the read raise naming the uplink, so no uplink is left out. A family that holds no
+setting designating a primary uplink reads `""` from `get_default_uplink` on every unit, accepts
+`set_default_uplink(None)` as a write that changes nothing and refuses a named uplink; a cost,
+priority, weight or position is not a designation. The default uplink is a designation on 1 of 5
+families, so the delta above's "`set_default_uplink(None)` removes the primary" holds there
+only. P6: `Router.get_active_wan_interface` is deprecated (one carrying uplink, its name; none,
+`None`; several, refused naming them; the role is `UplinkStatus.carrying_traffic`, never
+inferred); `testoperations.sdwan.carrying_uplinks` partitions the uplinks by that role, and
+`measure_failover_convergence` takes `uplinks=` and a required `deadline_ms=` and waits until
+the impaired uplink is reported not carrying and another carrying, the released form with
+`router` deprecated. P10: `ContentFiltering` gains `get_url_patterns` / `set_url_patterns`, an
+action per URL pattern (`WebAction`: `ALLOW`, `BLOCK`, `ALERT`, `DEFER`, `DEFER_LOGGED`), the
+match asked per pattern (`UrlMatch`) or tagged per family (`UrlMatchKind`), in evaluation order.
+The pair is **core** on this archetype: implementable on 5 of 5 families (on one as rules of a
+firewall list two other members write), above the core threshold of 3 of 5; `BLOCK` on 5 of 5,
+`ALLOW` on 4 of 5, `ALERT` on 1, `DEFER` and `DEFER_LOGGED` on 1; a match per pattern on 2 of 5,
+a fixed match stated on 1, `UNSTATED` on 2 until a device check. The released `set_url_rules`
+and `read_url_rules` are deprecated beside them, and the
+blocked-category members stay as released. The read refuses on a unit where it would leave an entry out,
+until the read of left-out entries of the proposal to follow (`GAPS.md`, 2026-12-07). On the
+family whose URL rules sit in the outbound firewall list, `L3Firewall`'s outbound pair and
+`L7Firewall` leave the rules carrying the URL members' mark out of their reads and writes and
+refuse a request whose rules' position relative to them is not determined by the request. P11: `RuleAction.REJECT`
+(the rule itself is set to answer the sender) and `MalwareMode.DETECTION` (detects and logs, does
+not block) are added, `DENY` and `ENABLED` narrowing at the end of a deprecation period;
+`L3Rule.traffic_logging` (`TrafficLogging`: `OFF`, `SECURITY_EVENTS`, `ALL`) is the typed form
+beside the deprecated `syslog_enabled`, and `ShapingRule.priority_level` carries the device's
+own priority number. A family whose logging is set per list or per segment writes a request
+whose rules agree on the level as that list's setting and refuses one whose rules differ, which
+supersedes the "approximation documented on `L3Rule.syslog_enabled`" of the record above. A
+write sets only what its read reports back ("Reads back"), so a rule
+name, a DHCP range label or reservation name, a bandwidth limit or an allowance the family cannot
+hold is refused per value, never dropped, rounded or supplied. P12: the declared read returns
+`DeclaredCapacity`, the declared figures with `CapacityEnforcement` (`INFORMATIONAL`,
+`ENFORCED`, `UNSTATED`), so whether a declaration also caps traffic is a tag per uplink on
+the read, never a field of the write (`SPLITS.md`, the 2026-12-07 note in the entry of the
+merged proposal's P1).
+
+**2026-12-09 — the shaping priority optional, a NAT rule with no forwards, the syslog key.** The
+`feat:` PR of the unambiguous-members proposals (PR #122) adds these sentences, which no proposal
+item records, by the maintainer's decisions of 2026-12-08 (the NAT rule, the syslog key),
+2026-12-09 (the optional priority) and 2026-12-10 (a rule with no priority); the record above
+and its deltas stand as written. `ShapingRule.priority` is
+`ShapingPriority | None`, default `None` (released: `ShapingPriority.NORMAL`), beside
+`priority_level`: a rule states at least one of them, both `None` being malformed in every
+family. A family whose levels are the three neutral ones reads `priority`, with
+`priority_level` `None`; a family with more levels reads `priority_level`, and
+`priority` the neutral level the family documents for that value or `None` where it documents
+none ("Nothing derived"), where the addendum's P11 made that read raise ("Ambiguous object"); a
+given `priority_level` is written with `priority` `None` or its documented neutral level, and
+refused per value beside another level, outside the family's scale or where the family has no
+numbered scale. This replaces the read's raise and the write's refusal for a device value with
+no documented neutral level that the `ShapingRule` docstring stated under P11. A rule the device
+holds with no priority reads `NORMAL` with `priority_level` `None`, the device's default
+scheduling being `NORMAL` by definition, not a derived value; a write of `NORMAL` to such a
+family or rule sends no priority command, and a family whose rules hold no priority reads
+`NORMAL` and refuses every other level, and any `priority_level`, per value. The released
+type and default change in this release without a deprecation period, by the maintainer's
+decision of 2026-12-10, since two forms could not coexist with one meaning; this is a
+maintainer departure outside the no-period exception
+(`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+2026-12-10).
+`OneToManyNatRule`: a rule with no forwards is written where the family holds the rule as an
+object of its own, and refused per value where the rule exists on the device only through its
+forwards, since it cannot read back ("Reads back"). `SyslogServer` is identified by `host` and
+`port` ("Matched by key"), as the L2 switch design's delta of the same day records.
+
+**2026-12-20 — the own state of a VLAN, a firewall rule, a NAT entry, a shaping rule and an
+uplink.** The own-state proposal (`docs/proposals/2026-12-18-own-state-per-object.md`, P5, P11, P12,
+P13, P17; its `feat!:` PR, PR #132) adds a defaulted, keyword-only own-state field to five
+released records of this archetype; the record above and its deltas stand as written. Counts are
+of the 5 appliance reference families. P5: `VlanConfig.enabled`; 1 family reports a VLAN it left
+out (so `get_vlan` stops raising `KeyError` and `set_vlan` of its id stops being refused) and
+writes the state, 1 that read the VLAN as on reads and writes it, 2 read `True` and refuse `False`
+per value, 1 the same until its form is established. P11: `L3Rule.enabled`; 2 families report a
+switched-off rule in its place and write the state, instead of leaving it out and counting it for
+placement, 1 refuses `False` per value (no switch), 2 refuse it per value until the form is
+established. P12: `enabled` on `PortForwardRule` and `OneToOneNatRule` (as `appliance_nat`); 2
+read and write it (1 as the router family of its operating system; 1 reports instead of leaving
+out and stops creating every entry on), 1 refuses `False` per value, 2 refuse it until its form is
+established. P13: `ShapingRule.enabled`; 2 report instead of leaving out and write the state (1
+drops its placement count for an off rule), 1 refuses `False` per value, 2 until established.
+P17: `UplinkStatus.admin_enabled: bool | None`, the uplink's own setting apart from its state:
+filled on the 5 families from the setting (1 needs one more read of the uplink settings); `None`
+is the cannot-tell reading, never a guess, and is what the one family whose field's meaning is
+inferred reads if its device check finds the field is not the uplink's own setting. The write is
+`WanLinkAdmin`, which the archetype composes as `wan_admin` (round 2 of the proposal, an
+`extend` of the released archetype): every reviewed appliance family shows the setting, 4 with
+its meaning on a page or the same operating system's page, 1 with the field on its API document
+and its meaning inferred (a device check), and the 5 drivers implement `bring_wan_down` and
+`bring_wan_up` (`SPLITS.md`, the note of 2026-12-22 under the entry of 2026-06-12, which
+reverses that move for the appliance). The archetype gate asserts `wan_admin`. A held-off object is reported in the place the
+device holds it, a whole-list write that omits it removes it and a request of its key writes the
+state the request gives. A hand-built record without the field states "on". The static routes, VPN,
+BGP and DHCP members of this archetype are in the deltas of 2026-12-20 of their own designs.
+
+**2026-12-25 — rules with a condition the record has no field for; removals.** The driver-rules
+proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P3 and P4; its `feat:` PR) changes
+these members on the appliance columns; the record above and its deltas stand as first written.
+The rule and NAT records gain `unreported_matches`, since every one of the 5 appliance families
+holds a match condition the records do not state: such a rule is reported with the condition
+named, where it was left out. A list that leaves out a key the device holds twice is sent and
+removes both entries. `ApplianceVlans.delete_vlan` is sent for every VLAN, the last LAN VLAN
+included; what the device refuses is reported as a rejection. On a family whose outbound address
+rules, application rules and URL rules, or two of these, are one first-match list, a block of one
+list goes ahead of an allow of another, where the write was refused before (the proposal's Design
+delta; accepted 2026-12-26). `ApplianceVlans.set_vlan`: where a held DHCP option differs from the
+field that states its code, the read raises, and a write in server mode sets the field and removes
+the option (accepted 2026-12-26).
+
+**2026-12-26 — discard routes, own switches of DHCP entries, keys and order.** The
+router-and-switch-records proposal (`docs/proposals/2026-12-25-router-and-switch-records.md`,
+P7, P8 and P15; its `feat:` PR) changes these records on the appliance columns; the record
+above and its deltas stand as first written. P7: `DhcpReservation.enabled` and
+`DhcpOption.enabled` reach `VlanConfig`; no driver of the 5 families found such a switch, so
+they read `True` and refuse `False` per value. P8: 2 of the 5 hold a discard route, 1 with a
+documented notice (silent) and 1 that reads `UNSTATED`; 3 refuse `discard=True`. P15: a BGP
+neighbour is identified by *peer_ip*, *advertised_networks*, *relay_targets* and
+*reserved_ranges* are sets, and *dns_servers* is ordered.

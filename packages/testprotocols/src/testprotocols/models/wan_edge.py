@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from testprotocols._compat import deprecated
@@ -12,7 +13,10 @@ from testprotocols.models.sdwan_appliance import UplinkState
 
 @dataclass
 class PathMetrics:
-    """Holds measured path quality metrics for a WAN link."""
+    """Holds measured path quality metrics for a WAN link.
+
+    *link_name* repeats the uplink name (``testprotocols.wan_uplinks``) the record is keyed by.
+    """
 
     latency_ms: float
     jitter_ms: float
@@ -34,6 +38,12 @@ class LinkStatus:
     :class:`~testprotocols.models.UplinkState`. Deprecated: ``""`` as "no address" in
     *ip_address*; the field becomes ``str | None``, and ``""`` means none until then.
     Removal not before the first release 6 months after the release that deprecates each.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     name: str
@@ -42,9 +52,24 @@ class LinkStatus:
 
 
 class RouteOrigin(StrEnum):
-    """How a route was learned. Seeded with the standardized origins; ``ISIS`` /
-    ``RIP`` grow on evidence (see GAPS.md). ``UNKNOWN`` is the back-compat default
-    for callers that do not classify the route."""
+    """How a route was learned.
+
+    The set is closed over the reviewed families: a member is admitted for every origin a
+    reviewed family prints, named for the protocol or the route kind, never for a vendor's
+    word, and never for the source the forwarding table took the route from. ``CONNECTED`` and
+    ``LOCAL`` are route kinds (a route to an attached subnet; a route to an address the device
+    holds). ``AGGREGATE`` is a route the device itself originates as the summary of more
+    specific routes it holds, whatever protocol then advertises it; a driver maps the printed
+    origin its cited reference describes that way. A driver maps each origin its family prints
+    to its member, with the cited word.
+
+    ``UNKNOWN`` means the origin is not known: the producer does not classify the route, or the
+    driver does not recognise the printed word (``docs/archetypes/README.md``, "Unrecognised
+    word"). It is never the name for an origin a reviewed family prints: that origin is a
+    member of its own. A word the driver's family documents and the enum does not yet name is
+    the gap the admission rule closes: it is read ``UNKNOWN`` only until its member lands, listed
+    with the driver as a check.
+    """
 
     UNKNOWN = "unknown"
     STATIC = "static"
@@ -52,11 +77,25 @@ class RouteOrigin(StrEnum):
     OSPF = "ospf"
     BGP = "bgp"
     LOCAL = "local"
+    ISIS = "isis"
+    RIP = "rip"
+    AGGREGATE = "aggregate"
+    EIGRP = "eigrp"  # learned by EIGRP (RFC 7868)
+    KERNEL = "kernel"  # held by the operating system's kernel outside the routing processes
+    SUBSCRIBER = "subscriber"  # installed for an access session the device terminates
+    DHCP = "dhcp"  # installed from a DHCP lease the device holds
+    PPP = "ppp"  # installed by a PPP session (its peer or its default route)
+    VPN = "vpn"  # installed by a VPN tunnel's negotiation
+    CELLULAR = "cellular"  # installed by a cellular modem's data session
+    OMP = "omp"  # learned by OMP, an SD-WAN overlay's route distribution protocol
+    NHRP = "nhrp"  # installed by NHRP resolution (RFC 2332)
+    ODR = "odr"  # learned by on-demand routing from a stub neighbour's discovery protocol
+    LISP = "lisp"  # installed by the Locator/ID Separation Protocol (RFC 9300)
 
 
 @dataclass(frozen=True)
 class Telemetry:
-    """A device's resource telemetry: uptime, CPU load and memory use.
+    """A device's resource telemetry: uptime, CPU load, memory use and boot time.
 
     *uptime_seconds* is the time since the device started, or ``None`` when the device
     reports no uptime (a cloud-managed appliance's management API may not; see
@@ -64,21 +103,39 @@ class Telemetry:
     for an uptime read is ``float | None``). It is required: a driver states ``None``
     rather than leaving it out. *cpu_load_percent* and *mem_used_percent* are ``None``
     when the device does not report them. Each value given is finite and not negative.
+
+    *boot_time* is the time the device last booted, timezone-aware, where the plane
+    publishes one, else ``None``; *uptime_seconds* stays the duration where the plane
+    publishes one. A driver fills whichever the plane gives, and never computes one from the
+    other with its own clock.
+
     Returned by ``Router.read_telemetry``.
     """
 
     uptime_seconds: float | None
     cpu_load_percent: float | None = None
     mem_used_percent: float | None = None
+    boot_time: datetime | None = None
 
 
 @dataclass
 class RouteEntry:
-    """A single routing-table entry: destination, gateway, interface, metric, origin.
+    """A single routing-table entry: destination, gateway, interface, metric, origin, VRF.
 
     ``origin`` is default-backed so the WAN-edge ``Router.get_routing_table`` and
     ``Bgp.get_learned_routes`` producers stay source-compatible; the switch
-    ``RoutingRead`` populates it. See SPLITS.md.
+    ``RoutingRead`` populates it. ``vrf`` names the routing instance the entry belongs
+    to; ``None`` means no instance is named — the device's main table. The main table
+    has no name in this contract: a read reports the main table as ``None``, never by a
+    name. ``RoutingRead.get_routing_table`` returns every table's entries, each tagged,
+    where the device keeps several; ``Bgp.get_learned_routes`` returns the entries of
+    the instance the caller names. See SPLITS.md and GAPS.md (``Vrf``).
+
+    Deprecated: ``""`` as "not reported" in *gateway* and *interface*, and ``0`` as "no
+    numeric metric" in *metric*; the fields narrow to ``str | None`` and ``int | None``,
+    with ``None`` meaning not reported. Until then ``""`` means not reported, and a ``0``
+    metric is a metric of 0 or no numeric metric. Removal not before the first release 6
+    months after the release that deprecates it.
     """
 
     destination: str
@@ -86,11 +143,18 @@ class RouteEntry:
     interface: str
     metric: int
     origin: RouteOrigin = RouteOrigin.UNKNOWN
+    vrf: str | None = None
 
 
 @dataclass
 class SLAPolicy:
-    """Holds SLA thresholds for latency, jitter, and packet loss."""
+    """Holds SLA thresholds for latency, jitter, and packet loss.
+
+    *name* is the key, one policy per name (``docs/proposals/README.md``, question 12, *Identity*;
+    ``docs/archetypes/README.md``, "Matched by key"): ``SdwanPolicyManager.configure_sla_policy``
+    creates the policy ``policy.name`` or updates it in place, and
+    ``UplinkSelectionRule.performance_class`` pairs by this key.
+    """
 
     name: str
     max_latency_ms: float = 150.0
@@ -109,6 +173,21 @@ class LinkHealthReport:
     Deprecated: the plain ``str`` form of *state*; the field narrows to
     :class:`~testprotocols.models.UplinkState`. Removal not before the first release 6
     months after the release that deprecates it.
+
+    Deprecated: ``0.0`` as "no sample" in *loss_percent*, and a derived flag in
+    *route_installed* and *sla_compliant* where the plane publishes no such flag or verdict;
+    the fields become ``float | None`` and ``bool | None``, with ``None`` meaning no sample,
+    or no flag or verdict published. Until then ``0.0`` is a measured loss of 0 or no sample,
+    and a family that publishes no such flag or verdict fills the value it derives from the
+    uplink's up state (which families do so is a stated gap in the SD-WAN appliance design's
+    verification record). Removal not before the first release 6 months after the release
+    that deprecates it.
+
+    Deprecated: ``UplinkState.STANDBY`` in *state*. The record carries no role: the role is read
+    from ``UplinkStatus.carrying_traffic`` where the device composes ``WanUplinks``. During the
+    period a driver may still report ``STANDBY``, with its released meaning (usable, held in
+    reserve); an updated driver reports ``UP``. Removal not before the first release 6 months
+    after the release that deprecates it.
     """
 
     state: UplinkState | str

@@ -80,7 +80,21 @@ class IpRouting(Protocol):
         ...
 
     def delete_route(self, destination: str) -> None:
-        """Delete the static route to *destination*."""
+        """Delete the static route to *destination*; ``KeyError`` where the host holds none.
+        Where the host holds two or more static routes to *destination*, the call is sent and
+        removes every route held under the key, so one call can remove several routes
+        (``docs/archetypes/README.md``, "Where two or more held objects answer to the key
+        itself").
+
+        *destination* is the key: no selector is resolved by a pick
+        (``docs/proposals/README.md``, question 12, *Identity*; ``docs/archetypes/README.md``,
+        "Nothing picked"). The archetypes that compose this capability compose no
+        ``RoutingRead``, so no read in the contract shows the static routes ``add_route``
+        installs, and a key with the gateway interface could not be confirmed either; the
+        missing read is a ``GAPS.md`` entry, and a re-key waits on it. For the period of that
+        entry, the observation that confirms a deletion is a reachability probe toward
+        *destination* from the host (the route's traffic no longer takes the deleted route).
+        """
         ...
 
     def get_default_gateway(self) -> IPv4Address:

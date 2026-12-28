@@ -157,6 +157,7 @@ NEW_MEMBERS = [
     (DeviceManagement, "read_memory_utilization", "get_memory_utilization"),
     (DeviceManagement, "read_running_processes", "get_running_processes"),
     (DeviceManagement, "read_log_entries", "read_event_logs"),
+    (DeviceManagement, "read_load_average", "get_load_avg"),
     (DnsClient, "resolve", "dns_lookup"),
     (IperfClient, "start_sender_session", "start_traffic_sender"),
     (IperfServer, "start_receiver_session", "start_traffic_receiver"),
@@ -182,6 +183,7 @@ def test_new_member_and_old_name_are_protocol_members(protocol: type, new: str, 
         (DeviceManagement, "read_memory_utilization", "MemoryUtilization"),
         (DeviceManagement, "read_running_processes", "list[ProcessInfo]"),
         (DeviceManagement, "read_log_entries", "list[EventLogEntry]"),
+        (DeviceManagement, "read_load_average", "LoadAverage"),
         (DnsClient, "resolve", "list[DnsRecord]"),
         (IperfClient, "start_sender_session", "IperfProcess"),
         (IperfServer, "start_receiver_session", "IperfProcess"),
@@ -272,6 +274,21 @@ def test_old_reader_matches_new_record_process(entry: dict[str, object]) -> None
         command=entry["cmd"],  # type: ignore[arg-type]  # the fixture values are `object`
     )
     assert (record.pid, record.tty, record.command) == (entry["pid"], entry["tty"], entry["cmd"])
+
+
+def test_process_cpu_time_may_be_unreported() -> None:
+    """``None``: the family prints no CPU time for the process (never ``0``); still required
+    and in its released position; *pid* stays ``int``."""
+    record = ProcessInfo(pid=7, tty=None, cpu_time=None, command="init")
+    assert record.cpu_time is None
+    assert ProcessInfo(1, None, None, "sh").cpu_time is None
+    fields = dataclasses.fields(ProcessInfo)
+    assert [f.name for f in fields] == ["pid", "tty", "cpu_time", "command"]
+    assert fields[2].default is dataclasses.MISSING
+    assert fields[2].default_factory is dataclasses.MISSING
+    hints = get_type_hints(ProcessInfo)
+    assert hints["cpu_time"] == timedelta | None
+    assert hints["pid"] is int
 
 
 def test_process_cpu_time_beyond_a_day_uses_the_ps_day_prefix() -> None:

@@ -24,8 +24,9 @@ proposal format and cycle, and `SECURITY.md` for private reports.
   that review here; the reviewer runs from its own checklist with no
   authoring transcript. Agents never merge and never push to a
   contributor's branch.
-- **Two rounds** on a proposal, then the consumer decides (see the
-  proposals README).
+- **Three rounds** on a proposal, then the consumer decides (see the
+  proposals README). A **status refresh** after an approve verdict is not a
+  round ("A PR's life", step 4).
 - **The maintainer's three-line glance.** Before merging, the maintainer
   reads the neutrality answer, the per-item table or the changelog entry,
   and one finding they agree with or override.
@@ -137,7 +138,11 @@ against. A PR that touches any of them takes the proposal reviewer
 whatever its prefix, and `hygiene` does
 not set the `review` status for it; the exception is a `charter:` or
 `archetype:` PR, whose design document and tracking-file entries the
-archetype reviewer reads instead. A `feat:` PR that also adds a SPLITS
+archetype reviewer reads instead. A `docs:` PR whose decision files are
+design documents under `docs/architecture/` (with `GAPS.md` entries beside
+them, nothing else) also takes the archetype reviewer: it records a
+verification of a design, which is the archetype reviewer's question set.
+A `feat:` PR that also adds a SPLITS
 or LEVELS entry takes both the code and the proposal reviewer; the worse
 verdict wins.
 
@@ -174,6 +179,15 @@ maintainer change with `no proposal` and its rationale.
    conditions; `/review full` asks for a full review). Fixup
    commits may stay; the merge commit groups the PR. No interactive
    rebase is asked of you.
+   **Status refresh.** When the last review's verdict was approve or
+   approve with conditions, the push that folds its conditions back is
+   re-reviewed as a *status refresh*: the delta against those conditions
+   only, the `review` status set on the new head, and **not a round** of
+   the kind's cap. On a branch PR the refresh starts by itself when a
+   maintainer pushes (the deterministic gates must be green; a push by
+   anyone else, a draft or a fork PR gets no refresh and no comment, and
+   `/review` remains the way to ask). A refresh whose delta adds design or
+   raises a new condition is an ordinary re-review and counts as a round.
 5. **Go-ahead.** A maintainer reads the review and merges with a merge
    commit. Merging over a `request changes` verdict follows the override
    procedure under Branch protection on `main` below (finding and reason
@@ -210,7 +224,7 @@ maintainer change with `no proposal` and its rationale.
   verification`, `verified` and never moves backwards; package source needs
   `accepted for verification` or later and a `## 12. Landing manifest`; at
   `verified`, a document with `tier-staged` manifest rows is named in
-  `GAPS.md`; every manifest row names its Mechanism, a rung of the
+  `GAPS.md`, and `tier — <name>` rows are implemented like core rows; every manifest row names its Mechanism, a rung of the
   placement ladder (or `archetype` / `record`), and says Breaking `yes`
   exactly for `extend` and `remove` rows;
 - a `release:` PR sets both version fields to the title's version and
@@ -279,8 +293,12 @@ and no decision file, `hygiene` sets the `review` status itself
   paragraph (whitespace and `:meth:` markup aside) and a register row names
   it; every row, released or not, names a marked member or class, or, for a
   parameter, field, attribute, return type or `testoperations` form, a
-  symbol whose docstring states the deprecation or the narrowing. The
-  register and the changelog are matched by `hygiene` (above).
+  symbol whose docstring states the deprecation or the narrowing. A renamed
+  class may instead keep its old name as a plain alias, `Old = New`, with no
+  marker: its register row has kind `alias`, and the alias's docstring (the
+  string on the line after it) carries the deprecation sentence;
+  `contract_surface.py` treats the released class as kept. The register and
+  the changelog are matched by `hygiene` (above).
 - **Contract rules.** `packages/testprotocols/tests/test_contract_rules.py`:
   no `__post_init__`, `__setattr__`, `warnings.warn` or `DeprecationWarning`
   in `packages/testprotocols/src` (the `_compat` marker stand-in aside);
@@ -342,8 +360,8 @@ same way from its first release under this process. The MAJOR digit stays
 
 A contract change may deprecate the old form. The deprecation model:
 
-- protocols state a deprecation (docstring, `@deprecated` marker, CHANGELOG) and carry no transition code: nothing in `testprotocols` warns at run time;
-- a record keeps a released field during a deprecation, widened to `… | None` next to an optional typed twin, so a driver fills either form; a released default stays the released default;
+- protocols state a deprecation (docstring, `@deprecated` marker, CHANGELOG) and carry no transition code: nothing in `testprotocols` warns at run time; a renamed class kept as a plain alias (`Old = New`) carries no marker and states it in the alias's docstring (`docs/architecture/precise-types-design.md`, the alias exception to C2);
+- a record keeps a released field during a deprecation, widened to `… | None` next to an optional typed twin, so a driver fills either form, or both describing the same value; a released default stays the released default;
 - reading such a pair: the typed field when filled, else the text, else the released default's meaning (or `ValueError` where the released field was required and the typed field cannot hold `None`; a typed field that holds `None` as a value reads it as that value);
 - writing such a pair: a caller building a record for a write member fills both forms until removal, because a driver not yet updated reads only the text; a driver implementing a write member reads the typed form when filled, else the text. A caller that fills only the typed form leaves the text at its released default, and a driver not yet updated acts on that default;
 - drivers decide how they transition;
@@ -424,7 +442,8 @@ two forms can coexist: a *Deprecated* changelog entry, a row in
 `packages/testprotocols/DEPRECATIONS.md`, and for a member or class the `@deprecated` marker that
 type checkers report (pyright in strict mode; mypy with
 `enable_error_code = deprecated`, as this workspace configures it; the marker
-adds no runtime dependency), until the first release
+adds no runtime dependency; a renamed class kept as a plain alias carries no
+marker and states the deprecation in its docstring), until the first release
 6 months after the release that deprecates it. The period covers the published
 `testoperations` operations too: an operation that calls a renamed or
 retyped member accepts a driver with only the old form until the old form

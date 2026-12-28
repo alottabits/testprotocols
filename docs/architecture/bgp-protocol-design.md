@@ -91,6 +91,8 @@ class BgpPeerStatus:
 
 ## Protocol (`bgp.py`)
 
+*The shape of 0.13.0; from 0.14.0 no process is `None` and the router IDs have members of their own: the 2026-12-13 delta below.*
+
 ```python
 @runtime_checkable
 class Bgp(Protocol):
@@ -154,3 +156,182 @@ the package.
 Unsupported-capability per the framework convention on the operational
 reads and on `advertised_networks` where a product cannot comply. No new
 error types; no KeyError semantics needed (whole-config replace).
+
+## Deltas
+
+**2026-12-07 — the administrative stop and the cannot-tell `UNKNOWN`.** The
+unambiguous-members proposal (`docs/proposals/2026-12-05-unambiguous-members.md`, P7 and P8;
+its `feat:` PR) changes the models above, which stand as first written. P8: the sentence
+"``UNKNOWN`` absorbs vendor representations that do not map to an FSM state" is replaced.
+A word the family prints that names no FSM state maps to the FSM state the family documents
+the session to be in, and an administratively stopped session is `IDLE` (RFC 4271 has no
+administrative state; a stopped session stays in Idle). `UNKNOWN` is the cannot-tell member
+only: the driver cannot tell which FSM state applies, because the device printed a word the
+driver's mapping does not hold, or a word for which the family documents no FSM state (a
+session being cleared or removed), or says it cannot tell. The enum gains no member: it
+holds the states, not their causes. `BgpPeerStatus` carries three defaulted fields the
+record above lacks, in this order after `prefixes_received`: `uptime_seconds: int | None =
+None`, the up time the family prints for the session (`None` while it is not established and
+where the family prints none), and `uptime_start: UptimeStart | None = None`, what started that clock,
+set exactly when `uptime_seconds` is set (both from
+`docs/proposals/2026-12-04-managed-router-scope.md`, P4); and `admin_stopped: bool | None =
+None`, `True` where the family reports the session stopped by configuration, `False` where
+it reports that it is not, `None` where the family does not publish it, filled from what the
+family publishes for the session and never from the FSM state. A test that needs "shut, not
+failing" requires `state is IDLE` and `admin_stopped is True`. Where each family publishes
+the stop is a device check of the proposal, and until it is recorded the field reads `None`.
+P7: `BgpConfig` is no longer "read and replaced whole": `set_bgp_config` is written under
+"Read and write reach" (`docs/archetypes/README.md`), so the reported fields are written, a
+neighbour in the record is created or updated in place, one absent is removed only if the
+read reports it, and unreported parameters keep their values.
+
+**2026-12-07 — the basis of the administrative stop.** The addendum to the unambiguous-members
+proposal (`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P13; the same `feat:` PR)
+changes `BgpPeerStatus` as the delta before this one left it, which stands as written.
+`admin_stopped` alone read three facts: the device's operational report for the session, the
+neighbour's shutdown setting on the device, or the shutdown setting a controller holds. The new
+defaulted field `admin_stopped_basis: AdminStopBasis | None = None`, after `admin_stopped`, names
+which (`OPERATIONAL`, `DEVICE_CONFIGURATION`, `CONTROLLER_CONFIGURATION`); it is set exactly when
+`admin_stopped` is set and `None` together with it, as `uptime_start` is with `uptime_seconds`. A
+configuration basis states the setting, not that the device has applied it: a test that needs
+the session stopped on the device requires `state is IDLE` beside it. A configured shutdown under
+which the family documents that the session stays up (a soft graceful shutdown) is not an
+administrative stop: it reads `admin_stopped` `False`, on the configuration basis. Every driver
+that fills `admin_stopped` fills the basis; from the reference corpus the operational basis is
+on 1 family, the device configuration on 4 (on 2 of them the neighbour's shutdown setting in the
+configuration read is a device check, and `admin_stopped` and its basis read `None` there until
+it is recorded) and the controller configuration on 2, and the others read `None`.
+
+**2026-12-13 — no process is `None`; `enabled=False` held and switched off; the router IDs.**
+The reversible-writes proposal (`docs/proposals/2026-12-11-reversible-writes.md`, P7; its
+`feat!:` PR) changes the models and the protocol above, which stand as first written.
+`get_bgp_config()` returns `BgpConfig | None`: `None` where the device holds no process, on
+every family that implements it; `set_bgp_config(None)` removes the process and sends nothing
+where none is held. That return is a stated departure, the maintainer's decision of 2026-12-11
+(`docs/architecture/precise-types-design.md`): the opt-in selector's legacy form could not tell
+"absent" from "switched off". `enabled=False` means one thing on every family: the process is
+held and switched off; a family that cannot hold a switched-off process refuses it per value,
+naming `set_bgp_config(None)` as the removal. The removal is refused per value while the
+process holds a setting no read reports, naming it. Four members are added: `get_bgp_router_id`
+(the router ID BGP runs with), `get_configured_bgp_router_id` and
+`set_configured_bgp_router_id` (the router ID configured for BGP, `None` none configured), and
+`get_device_router_id` (the router ID configured device-wide); a family whose cited pages do
+not show the setting or the output refuses the member. On the SD-WAN appliance and switch
+families that compose `Bgp`, `get_device_router_id` is refused this cycle on all but 1 switch
+family, whose one router ID setting it reads; the configured BGP router ID pair is implemented
+on the 5 switch families and, on the 5 appliance families, the read on 4 of 5, the write on 3
+of 5, the pair refused on 1 (on the fourth the read reports a cited field and the write refuses
+every change, the page showing the field but not its effect) (`GAPS.md`, 2026-12-13).
+
+The shared families were graded before the `feat!:` PR, as the proposal requires: what
+`enabled=False` does on each, whether an off form is on a page of the family's own operating
+system, and what `None` sends. The proposal's record ("Record — shared families graded for
+`enabled=False`", 2026-12-12) holds the result by family set. For `Bgp`:
+
+| Set | Families | Hold a switched-off process | Refuse `enabled=False` (of which accepted only with AS 0) | `None` by the form sent today | by a newly cited form | by the never-configured state | `None` refused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| switch | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 |
+| SD-WAN appliance | 5 | 1 | 4 (1) | 0 | 1 | 2 | 2 |
+
+On the switch set, 4 decisions agree with the driver's present form and 1 follows the
+documentation where the driver differs; on the appliance set, 2 agree, 2 follow the
+documentation where the driver differs, and 1 rests on an absence established over the
+family's full reference. Every held off state carries a device check (the page does not print
+how the read shows it, or does not say that the configuration is kept, or is of another release
+of the family's operating system). On 2 appliance families a write that changes the AS of a held
+process is refused per value: on 1 the AS is a setting shared beyond the managed object, on 1
+the documentation prints a remove-then-configure procedure for an AS change (a device check may
+relax it).
+
+Some families hold BGP as an object that always exists (a singleton with only a read and a
+write). For those, the maintainer ruled on 2026-12-12, and the rules bind every `Bgp` and `Ospf`
+family whose object cannot be created or deleted:
+
+- (a) where the never-configured state is on a page, it is the `None` state: the read returns
+  `None` exactly for it, and `set_bgp_config(None)` writes it;
+- (b) where it is on no page, `None` is refused per value, the read never returns `None`, and
+  the driver's docstring states the gap with the page or device check that closes it;
+- (c) the read returns `None` only when the record's fields are empty, no scalar outside the
+  record is held at a value other than its documented default, and no table outside the record
+  holds an entry; otherwise it returns a record, and `None` is refused per value naming the
+  field or table; scalars with no documented default are listed in the driver's `lossy:` note;
+- (d) a setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is read, never written, and a write that would change it is refused
+  per value naming the effect;
+- (e) where the off state cannot hold a field (the switch is that field itself), `enabled=False`
+  is accepted only with the field at its off value and refused per value otherwise, and a state
+  read that way is written back unchanged.
+
+`set(get())` over a held state equal to the request compares first and sends nothing, also on a
+family that refuses the value per value.
+
+**2026-12-20 — the neighbour's own state.** The own-state proposal
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P6; its `feat!:` PR, PR #132) adds two
+fields to the released `BgpNeighbor`, keyword-only and last (rule (g) of the proposal, the
+maintainer's decision of 2026-12-22, so that the two booleans cannot be swapped by position), both
+defaulting to the on value: `enabled`, the neighbour's own administrative stop (`False`: the neighbour is
+held in the configuration and shut down), and `ipv4_unicast`, whether it is activated for the IPv4
+unicast address family (`False`: held not activated, by its own statement or because the family
+activates no neighbour that holds none); the two are independent settings, neither is the
+session's state (`get_bgp_neighbors`), and neither is part of what identifies the neighbour.
+`get_bgp_config` lists every neighbour the process holds, whatever its own state, where some
+families left a stopped neighbour out or listed it as on. `enabled` is read and written on all 8
+router families (6 that listed a stopped neighbour as on now report it, 2 that left it out now list
+it), all 5 switch families that implement `Bgp` (4 that listed it as on report it, 1 that raised
+lists it) and 3 of the 5 appliance families (2 report it, 1 that left it out lists it and stops
+resending it on every write); the other 2 appliance families read `True` and refuse `False` per
+value (1 has no form, 1 until its form is established). `ipv4_unicast` is held on 5 of the 8
+router families, which read and write it; the others read `True` and refuse `False`. A stop or
+activation held on a peer group, a template or the process is another object's setting and plays
+no part. `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
+filled from the configured setting, which is `BgpNeighbor.enabled`; the field `admin_stopped_basis`
+and the enum `AdminStopBasis` of the delta of 2026-12-07 are not shipped, since the two kinds of
+state no longer share a field and the basis has nothing left to name. A neighbour held stopped keeps its
+configuration, and the found record written back restores it; a hand-built record without the
+fields states the on value (rule (d) of the proposal).
+
+**2026-12-25 — a removal is sent; a shared router ID and a shared network list.** The
+driver-rules proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2 and P5; its `feat:` PR)
+replaces two statements above, which stand as first written. `set_bgp_config(None)` takes the
+process whole, settings no read reports included: the refusal "while the process holds a setting
+no read reports" (2026-12-13) is withdrawn, and the removal is refused only where the family
+cannot remove the process or where the result would not read back. Where BGP and OSPF read one
+router ID setting, `set_configured_bgp_router_id` is sent whether or not the other protocol's
+process is held; both reads report the new value, and the driver's docstring states the shared
+place. So is a write of `BgpConfig.advertised_networks` whose list the overlay's advertisement
+also reads. Two of the rules of 2026-12-12 for an object that always exists are replaced (P1).
+Rule (c): `None` is judged on the record's fields alone, and a scalar or a table outside the
+record plays no part, neither in the read nor as a refusal of the write. Rule (d): a setting
+shared beyond the managed object is written like any other field, the driver stating its reach,
+so the AS number that 1 appliance family shares is written too; `set_bgp_config(None)` leaves
+it. Rules (a), (b) and (e) stand. Kept: a configured router ID on a family that holds it inside
+a process that does not exist.
+
+**2026-12-26 — one process per call, the listing, one writer for the device's router ID.** The
+routing-processes proposal (`docs/proposals/2026-12-25-routing-processes.md`, P2 to P5; its
+`feat:` PR) replaces three things above, which stand as first written: that the members speak
+of the device's one process, that `None` means the device holds no BGP process, and that a
+router ID both protocols read is written through either.
+
+Every member takes the keyword `vrf`, `None` the main table, in the vocabulary of
+`RouteEntry.vrf`. `list_bgp_processes` lists each process the device holds, one entry
+(`BgpProcess`) per instance and process; `None` from `get_bgp_config` means that the selected
+instance holds none. 15 of the 18 families that implement `Bgp` document an instance scope: 8 a
+process per instance, 7 one process for all, with a section, or the neighbours, of each
+instance in it. 12 of 18 take a non-`None` `vrf`; the others refuse it per value. On the 8 with
+a process per instance each is written and removed alone, the main table's too. One refusal
+remains: where the device holds one AS number for all its processes, a number other than theirs
+is refused per value, with the way out. Where a family's documentation gives the command a
+wider reach, its driver states it (the proposal's delta of 2026-12-27).
+
+On the 7 with one process, the main table's process is the process itself. Its removal, and a
+new AS number the family can only write by removing it, are refused while a section is held; a
+section is refused while no process is held, and with an AS number other than the process's
+(`docs/archetypes/README.md`, "Shared-object scope", the exception for one routing process that
+serves several instances).
+
+`set_device_router_id` is the one writer of the router ID configured outside any protocol,
+beside its read; both take `vrf`. 6 of the 18 families hold the setting (5 router families, 1
+switch family) and 5 can write it; the other 12 refuse both members. On the 2 whose protocols
+hold no router ID of their own, the configured BGP router ID reads `None` and refuses a value.
+`BgpWhiteBox.reset_session` takes `vrf` and never resets the same address in another instance.

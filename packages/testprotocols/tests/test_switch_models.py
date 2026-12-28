@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib
+
 import pytest
 from _helpers import assert_str_value
 
@@ -14,6 +16,17 @@ def test_l2_common_enums_are_str() -> None:
     assert_str_value(StpPortState.FORWARDING, "forwarding")
     with pytest.raises(ValueError):
         StpMode("pvst")  # vendor-proprietary value is rejected
+
+
+def test_stp_mode_off_is_spanning_tree_disabled() -> None:
+    from testprotocols.models.l2_common import StpMode
+
+    assert StpMode("off") is StpMode.OFF
+    assert_str_value(StpMode.OFF, "off")
+    # the closed vocabulary: the IEEE modes, OFF, and UNKNOWN for a mode not classified
+    assert {m.value for m in StpMode} == {"stp", "rstp", "mstp", "off", "unknown"}
+    # the released members keep their values and order
+    assert [m.value for m in StpMode if m is not StpMode.OFF] == ["stp", "rstp", "mstp", "unknown"]
 
 
 def test_mac_table_entry_fields() -> None:
@@ -36,14 +49,15 @@ def test_switch_enums_values() -> None:
         LinkState,
         PoePriority,
         PoeStatus,
-        PortAdminState,
         PortMode,
         QosTrustMode,
         StormControlType,
     )
 
     assert_str_value(PortMode.TRUNK, "trunk")
-    assert_str_value(PortAdminState.ENABLED, "enabled")
+    # By name, so that the deprecated class is not a typed reference.
+    port_admin_state = importlib.import_module("testprotocols.models.switch").PortAdminState
+    assert_str_value(port_admin_state.ENABLED, "enabled")
     assert_str_value(LinkState.UP, "up")
     assert_str_value(Duplex.FULL, "full")
     assert_str_value(AggregationMode.LACP, "lacp")
@@ -98,3 +112,13 @@ def test_switch_records() -> None:
     assert QosRule(name="voip", match="vlan 10").dscp is None
     assert FhsBinding(mac="aa", ip="10.0.0.1", vlan=10, port="1").source == "dynamic_snooping"
     assert NtpServer(host="10.0.0.1").prefer is False
+
+
+def test_ntp_server_states_the_refusal_of_a_preferred_server() -> None:
+    from testprotocols.models.switch import NtpServer
+
+    doc = " ".join((NtpServer.__doc__ or "").split())
+    assert (
+        "A family that cannot mark a preferred server refuses ``prefer=True`` per value "
+        '(``docs/archetypes/README.md``, "Per-value refusal"); it is never dropped.' in doc
+    )

@@ -30,5 +30,12 @@ class SwitchVlans(Protocol):
         ...
 
     def delete_vlan(self, vlan_id: int) -> None:
-        """Delete VLAN *vlan_id*. Raises unsupported-capability where VLANs are implicit."""
+        """Delete VLAN *vlan_id*. Raises unsupported-capability where VLANs are implicit.
+
+        The removal takes the object whole, settings no read reports included. It is refused only
+        where the family cannot remove the object, or where the result would not read back.
+        Something elsewhere that only names the VLAN (a port, a routed interface, an access-list
+        binding) does not block it: what the device then does is its reaction, and a rejection is
+        reported as one.
+        """
         ...

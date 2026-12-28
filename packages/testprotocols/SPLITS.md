@@ -346,13 +346,31 @@ read-only; `WanLinkAdmin` (`wan_link_admin.py`) carries `bring_wan_down` /
 **Migration impact:**
 - `testprotocols`: `router.py` slimmed (read-only); new `wan_link_admin.py`;
   `SdwanRouterDevice` gains `wan_admin: WanLinkAdmin`; `SdwanApplianceDevice`
-  unchanged (its archetype gate now asserts `wan_admin` absent);
+  unchanged (its archetype gate then asserted `wan_admin` absent; reversed 2026-12-22, below);
   `tests/test_wan_edge_templates.py` expected sets updated + absence assertion.
 - `testoperations`: unaffected — `measure_failover_convergence` only reads
   `get_active_wan_interface` (impairment is injected via `NetemController`).
 - The external digital-twin driver must add a `wan_admin` attribute exposing
   its existing `bring_wan_down`/`bring_wan_up` implementations before
   upgrading (pre-1.0 coordinated migration; methods themselves are unchanged).
+
+**Update (2026-12-22, the own-state proposal, P17, round 2): reversed for the appliance
+archetype.** The entry is reopened on new evidence: every reviewed appliance family now shows an
+uplink's own setting in its published sources (5 of 5: on 4 the setting and its meaning are on
+a page or the same operating system's page, on 1 the field is on the family's API document and
+its meaning is inferred, a device check; `docs/proposals/2026-12-18-own-state-per-object.md`,
+P17, Neutrality evidence). The signal's "no reviewed managed-appliance API publishes an
+admin-down operation for its own uplink" no longer holds for the stored setting, so
+`SdwanApplianceDevice` composes `wan_admin: WanLinkAdmin` (`extend`): `bring_wan_down` /
+`bring_wan_up` switch the uplink's own setting off and on, read back as
+`UplinkStatus.admin_enabled`. Link impairment stays the traffic controller's job, and the
+move of the members off `Router` stands. *Breaking for driver authors*: every SD-WAN appliance
+driver composes `wan_admin`, with both members implemented or both stubbed raising
+`NotSupportedError`; the archetype gate (`tests/test_device_types.py`) asserts the attribute
+where it asserted its absence. The appliance design's fifth-family review of 2026-06-12, that
+one family publishes no operational link-down operation, stands; the stored interface setting
+is what is mapped. The staging of 2026-12-20 (the members in a family's own plugin until a
+second family's page) is withdrawn.
 
 ---
 
@@ -589,6 +607,22 @@ per-uplink `PathMetrics` — the split is by *what is measured*, not by shape.
   a windowed aggregate — the freshness trade belongs to the caller, and a
   hidden default would bake one test's window into the contract.
 
+**Update 2026-12-07:** the overlay tunnel quantity is now carried per session by
+`SiteToSiteVpn.get_vpn_session_metrics(timespan_s)`, one `VpnSessionMetrics` record per
+session on the key of the peer record (`name`, `uplink`, `remote_device`,
+`remote_transport`), each figure the device's own over the window and its span tagged
+(`figures_span`); `get_vpn_path_metrics` is deprecated, and during the period it is
+implemented only where the device itself publishes a figure per local uplink. Why: the
+per-uplink key is incomplete on the families whose sessions run per remote transport or
+per remote device, and the reference drivers of 8 of the 13 families that carried the read
+(5 SD-WAN appliance and 8 managed-router families) combined per-session or per-peer figures
+into the per-uplink one, which "Nothing derived" (`docs/archetypes/README.md`) forbids; "products report it as a windowed aggregate" holds
+only for the families that publish a per-uplink figure. The split from
+`Router.get_wan_path_metrics` stands, and `timespan_s` keeps its meaning
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P11). *Update, addendum P1 and P2:*
+the key is `(kind, name, uplink, remote_device, remote_transport)` and the read reports at
+one grain per family, a part the figures are not attributed to being `None`.
+
 ---
 
 ## 2026-08-17 — scan/fetch kept on `NmapScanner` / `HttpClient` (not folded into `PacketInjector`)
@@ -765,3 +799,284 @@ namespace publishes its in-namespace name); empty when it has no test leg.
   entry); the release commit body carries this migration line for external
   driver authors: *implement `test_interface` on every `NetworkAttachment`
   view before bumping the pin.*
+
+---
+
+## 2026-09-28 — `RoutedInterface.enabled` added — interface admin on the configured object
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M3.
+**Decision:** add a defaulted field; `WanLinkAdmin` stays off the router.
+**Rationale:**
+- One encoding of the "interface down / up and read" lever, on the object that carries the interface's identity (design §6 Interface admin).
+- Dynamic-addressing convention: a driver never writes an address it was not given when it flips `enabled`.
+- Per interface nature (amended at the method-grain review, design M67): `set_interface` writes `enabled` where the interface carries its own administrative leaf (every router interface; an SVI on a CLI-managed switch). Where the interface's administrative state is its port's (a routed port on an L3 switch) or absent (an SVI on an API-managed switch, whose routing-interface object has no administrative field), `set_interface` refuses per value an `enabled` that differs from what the device holds, and `SwitchPorts.set_port` is the lever, so the two writers never meet on one leaf. Overturned by a switch family whose routed port carries an administrative leaf separate from the port's.
+**Migration impact:** none (defaulted field).
+**Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P5):** the per-value refusal over the port's state is withdrawn. Where the administrative state is a routed port's, `set_interface`, `SwitchPorts.set_port` and `PortLink.set_port_enabled` are all sent, every read reports the new value, and the driver states the shared place; an interface with no administrative setting still refuses `False` per value. Which function the setting should have is a row of the `GAPS.md` entry of 2026-12-25.
+
+---
+
+## 2026-09-28 — four de-brandings: `SwitchAcl` → `AccessLists`, `ApplianceNat` → `NatRules`, `ApplianceUplinks` → `WanUplinks`, `PcapCapture` methods → `start_capture` / `stop_capture` / `read_capture`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M7.
+**Decision:** rename, with the old names kept for the deprecation period.
+**Rationale:**
+- Rename when an archetype composes the capability as its own surface; keep the name when it only derives a view (`ApplianceVlans` keeps its name).
+- A renamed capability or model keeps its old name for the deprecation period as a plain alias of the new class (`Old = New`), so a released annotation naming it stays valid; the deprecation is stated in the alias's docstring, the register (kind `alias`) and the changelog; nothing warns at run time. A protocol method rename declares both names and is breaking on its own (`docs/proposals/README.md`, "How rung 5 is done").
+- `SwitchAcl` is not an alias of `AccessLists`: `AccessLists` binds a typed `AclBinding`, so `SwitchAcl` stays a separate deprecated protocol with its released `str` binding for the deprecation period; `testoperations.pairs.parse_acl_binding` reads that text.
+**Migration impact:** class aliases need no driver change; `PcapCapture` implementers add the three new names, each delegating (CHANGELOG, Breaking).
+
+---
+
+## 2026-09-28 — observations recorded without a change (managed-router design)
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M8.
+**Decision:** keep.
+**Rationale:**
+- Two rule records on one archetype: `SwitchAclRule` (core, via `AccessLists`) and `L3Rule` (the WAN-edge tier's `L3Firewall`, derived as interface ACLs).
+- Composition read-back is a driver-contract note (design §8), not a protocol shape.
+- `TrafficShaping` is a de-brand candidate.
+- `ApplianceVlans` reshape candidate onto `RoutedInterfaces` + `InterfaceDhcp`: the end state, not now, never as an addition beside the folded record; trigger and prerequisites in design §6 LAN side.
+**Migration impact:** none.
+
+---
+
+## 2026-09-28 — `AccessLists` named away from the `PacketFilter` family; one AAA registry kept
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M48.
+**Decision:** keep `AccessLists` and `PacketFilter` distinct; keep one AAA-server registry.
+**Rationale:**
+- `PacketFilter` is per-chain host rule administration over `FirewallRule`; `AccessLists` is an ordered rule list bound to a port, VLAN, interface or the device's `management` services.
+- The 2026-06-15 one-registry decision applied again: `AaaClient` (formerly `RadiusClient`) holds the servers, RADIUS and TACACS+; `OperatorLogin` references them by name and holds none.
+**Migration impact:** none.
+
+---
+
+## 2026-10-18 — `FirewallZones.create_zone` split into `add_zone` + `add_zone_interface` + `add_zone_network`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", M53–M55.
+**Decision:** split; `create_zone` deprecated for the period (rung 5).
+**Rationale:**
+- Question 11's Orthogonal check: `create_zone(Zone)` writes the zone's existence, its default actions, its interfaces and its networks, and the interfaces and networks also have their own writers (`add_zone_interface` / `remove_zone_interface`, `add_zone_network` / `remove_zone_network`). After the split each concern has one writer pair.
+- `add_zone(name, *, default_input, default_forward, default_output)` keeps the three default actions in creation by the Covered check: a zone's fixed initial default needs another member's object on most families, and a zone created without its defaults holds on one family of eight and on no trigger family. The keyword names are `Zone`'s field names, typed `DefaultAction`.
+- Masquerade and MSS clamping are not `add_zone`'s: their off state needs no object on any zone family, so they stay `set_zone_defaults`'.
+- `add_zone` is core: it holds on seven of the eight reference families, every trigger family among them; the eighth has no zones.
+- No coarser one-call member is added beside the split members until a consumer names the need.
+- Overturned if a trigger family, or enough families to leave fewer than five, cannot hold a zone with its defaults and no members (the core threshold).
+**Migration impact:** `FirewallZones` implementers add `add_zone` (CHANGELOG, Breaking) and keep `create_zone` for the deprecation period, delegating: `add_zone` with the zone's default actions, `add_zone_interface` per interface, `add_zone_network` per network, then `set_zone_defaults` for masquerade and MSS clamping where the zone sets them.
+
+---
+
+## 2026-10-18 — `InterfaceDhcpConfig` gains the pool's `network` and `gateway`; the derived pool deprecated
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", M62, M69.
+**Decision:** widen now, narrow after the period (rung 5 on the released switch model).
+**Rationale:**
+- Question 11's Orchestration check: on seven reference families `set_interface_dhcp` took the pool's network and router from the interface's address, an input derived from another capability's object (`RoutedInterfaces`). A derived input is the caller's, so the pool becomes explicit input.
+- `network` (a CIDR) and `gateway`, `None` by default; with both given the driver writes them as the pool and does not check them against the interface's address (a write promises its acknowledgement); a family that serves only the interface's own subnet refuses another network per value; one given without the other is `ValueError` before any I/O. `get_interface_dhcp` returns the held network and gateway.
+- While they are absent the driver keeps deriving the pool from the interface's address, the deprecated form; after the period both are required in server mode. The derivation becomes a `testoperations` operation (a read of the interface's address, then the write).
+- Overturned if the interface's address becomes `InterfaceDhcp`'s own concern, so that the pool is no longer an input derived from another capability.
+**Migration impact:** a caller in server mode passes `network` and `gateway`; a driver writes them when given and derives while they are absent (CHANGELOG, Added and Deprecated).
+**Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): before its first release `gateway` became `gateways`, a list, first preferred. `[]` beside a `network` is a pool that hands out no gateway, so only gateways without a `network` are `ValueError`, and after the period `network` alone is required in server mode.
+
+---
+
+## 2026-10-18 — the overlay tunnel's administrative state belongs to `SiteToSiteVpn`
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", `SiteToSiteVpn`; M58, M68.
+**Decision:** keep both capabilities; give the shared leaf one owner.
+**Rationale:**
+- On five reference families the overlay's tunnel is also a routed interface, and its administrative leaf is written by both `SiteToSiteVpn.set_vpn_config` (the overlay state) and `RoutedInterfaces.set_interface` (`enabled`). Two released capabilities on two archetypes (`SiteToSiteVpn` on `sdwan`, `RoutedInterfaces` on `switch`) share the leaf.
+- The overlay owns it: `set_interface` refuses per value an `enabled` that differs from the overlay's state on that interface. The other three families have no shared leaf.
+- Overturned if this design gives the tunnel's administrative state to `RoutedInterfaces`.
+**Migration impact:** none for a caller that sets the overlay state through `set_vpn_config`; a driver on a sharing family adds the per-value refusal.
+**Update (2026-12-25, `docs/proposals/2026-12-24-driver-rules.md`, P5):** the owner no longer refuses the other function. `set_interface` of `enabled` on the overlay's tunnel interface is sent, as `set_vpn_config` is; both reads report the new state and the driver states the shared place. Which function the setting should have is a row of the `GAPS.md` entry of 2026-12-25.
+
+---
+
+## 2026-10-18 — `AaaClient.register_server` split recorded below the threshold, not built
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` §6 "Method grain (design question 11)", `AaaClient`.
+**Decision:** defer (keep local); `add_server` stays whole.
+**Rationale:**
+- Question 11 found a finer member, a server entry without its parameters (`register_server(name, address)`), with `update_server` setting them. It holds on five of the eight reference families; a trigger family requires the secret with the entry, so it is below the core threshold.
+- `add_server` stays as the coarser member the split members define, released, and the only route to the end state on the families that require the secret.
+- Trigger: a second consumer that needs a server entry without its parameters; the member is then proposed as a tier member with that trigger.
+**Migration impact:** none.
+
+---
+
+## 2026-10-20 — `DeviceHealth` split off `DeviceManagement` (read-only health base)
+
+**Signal:** The CPE gateway design (`docs/architecture/cpe-gateway-protocol-design.md`,
+§6 "Health") composes the health reads a closed product publishes about itself —
+online, uptime, processor load, memory, processes, event log — without the
+host-shaped members of `DeviceManagement` (`get_file_content`, `get_board_logs`,
+`get_boottime_log`, the deprecated pairs), which a closed gateway cannot satisfy.
+`GAPS.md` 2026-06-11 had already recorded that the host-shaped protocol is not to be
+reused on a closed product.
+
+**Decision:** split — a new read-only protocol `device_health.DeviceHealth`
+(`is_online`, `get_seconds_uptime`, `read_cpu_load`, `read_memory_utilization`,
+`read_running_processes`, `read_log_entries`); `DeviceManagement` inherits it and
+keeps its host-shaped members and `get_load_avg` unchanged. `read_cpu_load ->
+CpuLoad(percent, load_average_1m)` is added on the base, so it reaches
+`DeviceManagement` as one new member.
+
+**Update 2026-12-05:** before its first release the member became `read_cpu_load(scope:
+CpuScope) -> CpuLoad`, and `CpuLoad` gained `percent_scope` and `percent_window_s`
+(maintainer decision 2026-12-05; `docs/architecture/cpe-gateway-protocol-design.md`, delta
+2026-12-05); later that day `CpuLoad` became the percentage only and the kernel's load average
+became a read of its own, `read_load_average() -> LoadAverage`. On 2026-12-06 that read left the
+base for the optional capability `load_average.LoadAverageRead`, which `DeviceManagement`
+composes, and `DeviceManagement.get_load_avg` was deprecated in its favour (`DEPRECATIONS.md`);
+`CpuLoad.percent_scope` became a `CpuCoverage`, the result-side enum beside the request-side
+`CpuScope`.
+
+**Update 2026-12-06:** the same day, before any release, the capability form was withdrawn
+(PR #115 review round 2, C1): the load-average read is the white-box extension
+`device_health.DeviceHealthWhiteBox(DeviceHealth, Protocol)` (`LEVELS.md` 2026-12-06), the
+placement ladder's rung 4, which fits a read only some families publish. `DeviceManagement`
+extends it (a host that hides the figure refuses the member, `LEVELS.md` 2026-12-06); the
+deprecation of `get_load_avg` is unchanged.
+
+The 2026-10-20 split itself is unchanged by both updates.
+
+**Rationale:**
+- `GAPS.md` 2026-06-11: a closed product gets a small health protocol, not the
+  host-shaped one; the gateway design is that product's first trigger.
+- The `RoutingRead` precedent: a read-only protocol split off `Router` so the read
+  surface is shared and the levers ride on the substrate that has them.
+- Inheritance rather than a sibling, so `testoperations.device_management.
+  wait_for_reboot_completion` is widened to the base without a second code path.
+
+**Migration impact:**
+- `testprotocols`: implementers of `DeviceManagement` gain one mandatory member,
+  `read_cpu_load` (**source-breaking** under the `isinstance` gate; raise
+  `NotSupportedError` where the host publishes no load figure). Every other member
+  keeps its name, signature and meaning. Manifest rows M14–M17 of the design.
+- `testoperations`: `wait_for_reboot_completion(device_mgmt: DeviceHealth, …)` —
+  the annotation widened, the parameter name and behaviour unchanged (M38).
+
+---
+
+## 2026-10-20 — `InterfaceDhcpConfig` gains the pool bounds; two port-forward shapes for two device classes
+
+**Signal:** The CPE gateway design (`docs/architecture/cpe-gateway-protocol-design.md`, §6 "DHCP server", "Port forwards"). Every
+reviewed gateway family publishes its DHCP pool as a first and last address, which the
+appliance's and the switches' `InterfaceDhcpConfig` could not carry; and the gateway's port
+forwards are per-mapping objects (`Firewall.add_port_mapping` and siblings) where the
+appliance's are a list replace (`ApplianceNat.set_port_forwarding_rules`).
+
+**Decision:** add — two defaulted fields `pool_start: str | None = None` and
+`pool_end: str | None = None` on `InterfaceDhcpConfig` (manifest row M25); keep — the two
+port-forward shapes stay as they are, recorded here as two shapes for two device classes
+(M26).
+
+**Rationale:**
+- `None` bounds keep the appliance meaning (the whole interface subnet minus the reserved
+  ranges), so no consumer's configuration changes meaning; a gateway driver fills both. Every
+  reserved range must lie inside the bounds, a rule the driver checks before any write; with
+  `None` bounds nothing is outside.
+- A gateway administrator adds and removes one mapping at a time and the families publish them
+  so; an appliance's API replaces the table. Forcing one shape on both would make one class's
+  drivers emulate the other's grain.
+
+**Migration impact:**
+- `testprotocols`: two defaulted fields, appended after `relay_targets`; no positional caller
+  changes. `testoperations`: unaffected.
+
+---
+
+## 2026-10-20 — `WanLinkAdmin` composed by a closed product (the CPE gateway)
+
+**Signal:** The CPE gateway design's matrix (`docs/architecture/cpe-gateway-protocol-design.md`, §2 row R9): four of the five reviewed
+gateway families publish an administrative WAN enable through their management plane. The
+2026-06-12 entry above said the lever is "implemented only by the Linux digital twin".
+
+**Decision:** keep — `WanLinkAdmin` unchanged in its members; composed by `CpeGatewayDevice`
+as `wan_admin`, with the connection's name as the label and `WanConnection.get_wan_state` as
+its paired read on that class (manifest rows M28, M29).
+
+**Rationale:** the 2026-06-12 boundary was about API-managed appliances, whose management
+planes publish no such operation; it was stated more narrowly than the evidence. The rationale
+now reads: the lever is published by substrates that carry an administrative WAN enable — the
+Linux twin and closed gateways — and not by API-managed appliances.
+
+**Migration impact:**
+- `testprotocols`: the module docstring of `wan_link_admin.py` generalised; no member change.
+  The appliance archetype still omits `wan_admin` (reversed for the appliance 2026-12-22; see the
+  2026-06-12 entry's note). `testoperations`: unaffected.
+
+---
+
+## 2026-12-01 — `DeviceLifecycle` gains the staged image members and the import's `replace` keyword
+
+**Signal:** managed-router design, `docs/architecture/managed-router-protocol-design.md` M26, M28; the CPE gateway design's overturn clause for `upgrade_firmware` (`docs/architecture/cpe-gateway-protocol-design.md`, §6: "a column whose firmware upgrade needs an explicit staged state that a test must read").
+**Decision:** extend the protocol rather than add a capability; `upgrade_firmware` stays.
+**Rationale:**
+- Every reviewed router family holds more than one image and publishes the list, the staging, the next-boot choice and the roll-back as separate operations with a read (`list_images`), which is the dual-image evidence the gateway design named as the trigger for a further extend.
+- `stage_image` takes the `ImageSource` `upgrade_firmware` takes, so the image's address and its optional checksum have one home.
+- `upgrade_firmware` stays the one-action member: a router driver realises it as `stage_image`, `activate_image` and `reset`, each step named in a rejection; a family that upgrades in one action raises `NotSupportedError` for the four staged members.
+- `import_configuration(archive, replace=True)`: the router families take a configuration either as the whole configuration or merged into the held one; the gateway families restore an archive whole. One member with a defaulted keyword, refused per value (`replace=False`) where the family only replaces, rather than a second member every implementer answers.
+- The archive stays `bytes`, opaque to the contract; a family whose configuration is text hands that text encoded.
+**Migration impact:** `DeviceLifecycle` implementers add `list_images`, `stage_image`, `activate_image`, `rollback_image` (raising `NotSupportedError` where the family has no staged image) and accept the `replace` keyword (CHANGELOG, Breaking).
+**Same date, docstrings only — how the two `InterfaceDhcpConfig` pairs relate:** the bounds (`pool_start`, `pool_end`, 2026-10-20) lie inside the pool's subnet, which is `network` when given and otherwise the interface's (`network` and `gateway`, 2026-10-18); a bound outside it is `ValueError` before any write (with `network` given, before any I/O), and `None` bounds are that whole subnet. No field or signature changes. **Update 2026-12-26** (`docs/proposals/2026-12-25-router-and-switch-records.md`, P6): `gateway` is `gateways`, and `None` bounds are the widest range the device's own form holds in that subnet; whether it includes the gateways' own addresses is the family's, which the driver states.
+
+---
+
+## 2026-12-03 — `SyslogServer` and `SyslogRole` moved `testprotocols.models.sdwan_appliance` → `testprotocols.models.syslog`
+
+**Signal:** proposal `docs/proposals/2026-12-02-harmonisation.md` P9. `SyslogServer` is the record `SyslogConfig` takes and returns, and archetype classes of all four sets compose `SyslogConfig`, yet the record and its role enum were defined in the SD-WAN appliance model module, which tied a cross-set contract to one archetype's models.
+**Decision:** move — both are defined in the new module `testprotocols.models.syslog` and re-exported, unchanged, from `testprotocols.models.sdwan_appliance` and `testprotocols.models`.
+**Rationale:**
+- `SyslogServer.roles` is a `list[SyslogRole]`, so the two move together and the new module does not depend on the appliance module.
+- The re-exports are the same objects, so every released import, annotation and driver keeps working; no field changes.
+- The port refusal stays on the record; the destination-count refusal stays on `SyslogConfig.set_syslog_servers`.
+**Migration impact:** none. `syslog_config.py` imports the record from the new module; a consumer may keep either import (CHANGELOG, Changed).
+
+---
+
+## 2026-12-04 — `get_wan_state`, `reset_session` moved `WanConnection` → `WanSession` (base)
+
+**Signal:** proposal `docs/proposals/2026-12-04-managed-router-scope.md` P20. A router that dials PPP or PPPoE upstream has a session state to read and a session to reset; the managed-router design planned a new `PppSession` for them, while the CPE gateway's unreleased `WanConnection` already carries exactly that read and that lever.
+**Decision:** move — the two members go to the new base `wan_session.WanSession` with their signatures and the `WanConnectionState` and `WanStatus` records unchanged (both stay in `testprotocols.models.cpe_gateway`); `WanConnection` inherits the base and keeps `set_wan_connection`, `get_wan_connection` and `list_wan_connections`. The docstrings of the two members and of `WanConnectionState` are reworded to serve both archetypes.
+**Rationale:**
+- One session read and one session reset for both archetypes: a separate `PppSession` would be a second `reset_session` and a second status vocabulary in one release.
+- Composing `WanConnection` whole on a router would encode its `DHCP` and `STATIC` modes a second time beside `RoutedInterfaces` and `DhcpClient`; the router composes the base alone, with no session configuration.
+- Inheritance rather than a sibling, so the gateway archetype and its drivers change nothing (the `DeviceHealth` precedent, 2026-10-20).
+**Migration impact:** none: `WanConnection` inherits both members, and neither protocol is in a released version (CHANGELOG, Added).
+**Update 2026-12-05:** `WanStatus` gained `UNKNOWN` (a printed status word the driver does not recognise) and `reset_session` became a documented session reset only (proposal Design delta (2026-12-05), P20); the move itself is unchanged.
+
+---
+
+## 2026-12-07 — `TrafficShaping` uplink bandwidth: one member's two meanings become a limit pair and a declared-capacity pair
+
+**Signal:** proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1. `set_uplink_bandwidth` wrote a limit the device enforces on some reviewed families and the link's declared capacity, a figure the device schedules or steers against and which caps nothing, on others; one family took the uplink direction as a limit and the downlink as a reference figure. The read inherited the fold: a link whose capacity the device measures itself read as `BandwidthLimit(0, 0)`, "unlimited" (the 2026-12-04 cross-family meaning entry in `GAPS.md`).
+**Decision:** extend — `set_uplink_bandwidth` / `get_uplink_limits` keep one meaning, a limit the device enforces, and a new pair carries the declaration: `set_uplink_declared_capacity(uplink, capacity)` / `get_uplink_declared_capacities()`, over the new record `UplinkCapacity(down_kbps, up_kbps)`, `None` in a direction meaning the operator declared nothing for it. One device setting has one writer.
+**Rationale:**
+- A defaulted field on `BandwidthLimit` would give that record the two meanings the split separates, and a flag parameter on `set_uplink_bandwidth` would keep one member with two effects.
+- No new capability: `TrafficShaping` owns uplink bandwidth, and the SD-WAN appliance has families on both sides.
+- No managed-router family has a declared form the pair can write, so the pair is a documented per-method unsupported case on all eight families there (`docs/architecture/managed-router-protocol-design.md`, 2026-12-07), below that archetype's core threshold without a capability of its own; a rung-6 capability for one archetype's concern would split `TrafficShaping`.
+**Migration impact:** a driver whose setting is a declared capacity implements `set_uplink_declared_capacity` / `get_uplink_declared_capacities` on it and raises `NotSupportedError` from the limit pair; every other driver adds the stub (`raise NotSupportedError("declared uplink capacity")`). A test that used the limit pair for a declaring family moves to the capacity pair. The signatures of the released pair are unchanged, so the narrowing is effective at once (CHANGELOG, *Breaking for driver authors*).
+**Update 2026-12-07:** before its first release the declared read returns `DeclaredCapacity(capacity, enforcement)`, the enforcement a `CapacityEnforcement` tag (`INFORMATIONAL`, `ENFORCED`, `UNSTATED`) fixed by the device per uplink (proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P12). One reviewed family's declared figure also caps traffic, on the circuits whose QoS setting is on. The sentence "a family whose declaration is shown to cap traffic implements the limit pair on that setting" is replaced: a setting that is a declaration stays on the declared pair whether or not the device also enforces it, the limit pair keeps the settings that are only limits, and one device setting keeps one writer. `UplinkCapacity` no longer says it limits no traffic; the write keeps `UplinkCapacity`.
+
+---
+
+## 2026-12-26 — the instance selection on `Ospf` and `Bgp`
+
+**Signal:** proposal `docs/proposals/2026-12-25-routing-processes.md` P1 to P4; `GAPS.md` 2026-06-14 (`Vrf`), whose design notes call the selection `SPLITS.md`-worthy. A device holds an OSPF process per routing instance and version and a BGP process, or a section of one, per instance. The members named none, so one device state was answered in different ways by different drivers, and `None` could not say which process it was about.
+**Decision:** extend — a keyword `vrf` on every member of both protocols (`None` the main table, in the vocabulary of `RouteEntry.vrf`), a keyword `version` on the OSPF members, and a listing on each protocol (`list_ospf_processes`, `list_bgp_processes`) over the records `OspfProcess` and `BgpProcess`. `BgpWhiteBox.reset_session` takes `vrf` too.
+**Rationale:**
+- An argument and not a field on the record, as the entry had pre-designed: a removal (`None`), the neighbour reads and the router ID reads carry no record.
+- Instance and version, never the device's process number: several families have none. The number or name is a label (`device_id`).
+- No new capability: `Ospf` and `Bgp` own the concern, and the listing says what a selected read leaves aside.
+**Migration impact:** no released signature breaks; every argument on a released member is keyword-only with a default. The results of some released calls change at once: an OSPFv3 write no longer replaces a held OSPFv2 process, two held processes of one key raise, and a write that could only be sent over the section of another instance is refused. The CHANGELOG lists them in the *behaviour* entry "one process per call", with the ways out under *Consumer action*. `get_ospf_config` without `version` is deprecated (`DEPRECATIONS.md`). Driver authors add the two listings and the arguments; a driver that does not reach another instance refuses a non-`None` `vrf` per value (CHANGELOG, *Breaking for driver authors*).
+
+---
+
+## 2026-12-26 — the write of the device-wide router ID moved `Ospf.set_ospf_config`, `Bgp.set_configured_bgp_router_id` → `Bgp.set_device_router_id`
+
+**Signal:** the same proposal, P5; `GAPS.md` 2026-12-25 (settings two functions reach). On a family whose protocols hold no router ID of their own, `OspfConfig.router_id` and the configured BGP router ID both wrote the device's one setting, and each changed what the other read. On a family whose protocols hold their own, no member wrote the device-wide one, which they fall back to.
+**Decision:** extend — `Bgp.set_device_router_id(router_id, *, vrf=None)`, beside its read `get_device_router_id`, is the one writer. The protocol members state the protocol's own ID on every family: where there is none they read none and refuse a value, naming the new member.
+**Rationale:** one device setting has one writer, and one field one meaning. The setting belongs to neither protocol's record.
+**Migration impact:** a test that set the shared ID through `OspfConfig.router_id` on such a family writes it with `set_device_router_id`; `OspfConfig.router_id` reads `""` there. The BGP members were unreleased. `L3Switch` composes `Ospf` without `Bgp` and so has no route to the setting (`GAPS.md`, 2026-12-26).

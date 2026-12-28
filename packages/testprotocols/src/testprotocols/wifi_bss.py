@@ -6,14 +6,14 @@ broadcast suppression, VLAN binding, max-clients, DTIM, and captive-portal
 admin.
 
 A BSS is identified by a stable logical *name* the test supplies at
-creation time (matching the RadiusClient.add_server pattern). The SSID
+creation time (matching the AaaClient.add_server pattern). The SSID
 broadcast string can change later via set_ssid without affecting the
 identity of the BSS in the contract.
 
 802.1X / Enterprise security references RADIUS servers by *name* — the
-referenced server must be registered via the RadiusClient template
+referenced server must be registered via the AaaClient template
 composed on the same device. Drivers whose device does not compose
-RadiusClient cannot satisfy EAP modes — they raise on those
+AaaClient cannot satisfy EAP modes — they raise on those
 *security_mode* values.
 """
 
@@ -73,14 +73,22 @@ class WifiBss(Protocol):
         Required arguments per security_mode:
         - PSK / SAE / mixed-PSK modes: *passphrase* required
         - EAP / mixed-EAP modes: *radius_server_name* required, must
-          reference a server registered via RadiusClient on this device
+          reference a server registered via AaaClient on this device
         - Open / OWE: neither required
+
+        A *passphrase* given with a PSK, SAE or mixed-PSK mode is 8 to 63 printable ASCII
+        characters (IEEE 802.11); with ``WPA2_PSK`` alone it may instead be exactly 64
+        hexadecimal digits, the raw key. Any other text is a caller error in every family
+        (``ValueError`` before any device I/O): it is never sent, truncated or padded. The
+        error names the parameter. With any other mode
+        *passphrase* is not used and not checked.
 
         Management-frame protection is required by some security modes (IEEE 802.11 and
         the WPA3 specification): ``WPA3_SAE``, ``WPA3_EAP`` and ``WPA3_EAP_192`` (the
         WPA3-only modes), ``OWE``, and any security mode on a BSS on 6 GHz. For these a
         driver applies ``REQUIRED`` whatever *mfp* says, and the paired read
-        (``get_bss_config``) reports ``REQUIRED``.
+        (``get_bss_config``) reports ``REQUIRED``, or ``None`` where the device does not report
+        the setting.
 
         Raises ValueError on a duplicate *name* or on missing
         mode-required arguments.
@@ -112,6 +120,16 @@ class WifiBss(Protocol):
         """
         ...
 
+    def set_access_point_enabled(self, name: str, enabled: bool) -> None:
+        """Switch the access point that serves the network name *name* on or off, keeping the
+        BSS's other settings and its own switch (``set_enabled``).
+
+        Paired read: ``get_bss_config(name).access_point_enabled``. Raises ``KeyError`` if no BSS
+        with that name exists. A family with one switch per BSS refuses ``False`` per value
+        (``NotSupportedError``) before anything is sent; ``True`` there sends nothing.
+        """
+        ...
+
     # --- SSID broadcast ---
 
     def set_ssid(self, name: str, ssid: str) -> None:
@@ -138,11 +156,12 @@ class WifiBss(Protocol):
     ) -> None:
         """Reconfigure the security of an existing BSS.
 
-        Same value space (``WifiSecurityMode``, ``MfpMode``) and required-argument
-        rules as ``create_bss``. As there, ``WPA3_SAE``, ``WPA3_EAP``, ``WPA3_EAP_192``,
-        ``OWE`` and any BSS on 6 GHz require management-frame protection: a driver applies
+        Same value space (``WifiSecurityMode``, ``MfpMode``), required-argument
+        rules and *passphrase* format as ``create_bss``. As there, ``WPA3_SAE``,
+        ``WPA3_EAP``, ``WPA3_EAP_192``, ``OWE`` and any BSS on 6 GHz require
+        management-frame protection: a driver applies
         ``REQUIRED`` whatever *mfp* says, and the paired read (``get_bss_config``)
-        reports ``REQUIRED``.
+        reports ``REQUIRED``, or ``None`` where the device does not report the setting.
         Reconfiguration disconnects currently associated clients on most
         drivers; tests should expect re-association.
         """

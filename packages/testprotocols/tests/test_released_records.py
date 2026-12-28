@@ -3,6 +3,8 @@ stored as given. A new driver fills only the typed form of a text field: no warn
 
 from __future__ import annotations
 
+import dataclasses
+import typing
 import warnings
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -10,22 +12,47 @@ from datetime import UTC, datetime
 import pytest
 from testprotocols.models import (
     AppFlow,
+    ApplicationCategory,
+    ApplicationMatch,
+    CategoryMatch,
     Connection,
+    DhcpOption,
+    DhcpOptionType,
+    EventLogEntry,
     FirewallRule,
+    FlowMatch,
+    HostMatch,
+    InterfaceMode,
+    IpRangeMatch,
     L3Rule,
+    L7MatchType,
+    L7Rule,
     LinkHealthReport,
     LinkStatus,
     MeasurementSpec,
+    NatInboundAllow,
     NatRule,
+    OspfConfig,
+    PortForwardRule,
     PortMapping,
+    PortMatch,
     PortRange,
+    PortStatusEntry,
     QosClassifier,
     QosRule,
+    RedundancyGroup,
+    RedundancyRole,
+    RoutedInterface,
     RuleAction,
     RuleProtocol,
     SecurityAction,
     SecurityEvent,
+    ShapingRule,
+    StaticRoute,
+    SwitchAclRule,
+    Telemetry,
     ThreatCategory,
+    TrafficMatch,
     TrafficSpec,
     WifiAcl,
     WifiBssConfig,
@@ -37,6 +64,11 @@ from testprotocols.models import (
     WifiNeighbor,
     WifiRadioStats,
     WifiStation,
+)
+from testprotocols.models.sdwan_appliance import (
+    UplinkSelectionSettings,
+    VpnPeerState,
+    VpnPeerStatus,
 )
 
 # The origin/main FirewallRule fields only, with the port as released text.
@@ -104,6 +136,18 @@ RELEASED_APP_FLOW_KWARGS: dict[str, object] = {
     "bytes_received": 2,
 }
 
+RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS: dict[str, object] = {
+    "default_uplink": "wan1",
+    "load_balancing_enabled": True,
+    "active_active_vpn": False,
+}
+
+RELEASED_VPN_PEER_STATUS_KWARGS: dict[str, object] = {
+    "name": "hub-a",
+    "state": VpnPeerState.REACHABLE,
+    "uplink": "wan1",
+}
+
 
 def _build[T](factory: Callable[..., T], kwargs: dict[str, object]) -> T:
     """*factory* called with *kwargs*, failing on any warning."""
@@ -148,6 +192,13 @@ def test_released_records_build_as_released() -> None:
     flow = _build(AppFlow, RELEASED_APP_FLOW_KWARGS)
     _stored_as_given(flow, RELEASED_APP_FLOW_KWARGS)
 
+    settings = _build(UplinkSelectionSettings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+    _stored_as_given(settings, RELEASED_UPLINK_SELECTION_SETTINGS_KWARGS)
+
+    peer = _build(VpnPeerStatus, RELEASED_VPN_PEER_STATUS_KWARGS)
+    _stored_as_given(peer, RELEASED_VPN_PEER_STATUS_KWARGS)
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
+
 
 def test_released_records_keep_released_positions() -> None:
     with warnings.catch_warnings():
@@ -158,10 +209,67 @@ def test_released_records_keep_released_positions() -> None:
             ThreatCategory.SCAN,
         )  # fmt: skip
         qos = QosRule("q", "")
+        peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE, "wan1")
     assert rule.dst_port == "53"
     assert event.ts == ""
     assert event.category is ThreatCategory.SCAN
     assert qos.match == ""
+    assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "wan1")
+    assert (peer.remote_device, peer.remote_transport) == (None, None)
+
+
+def test_routed_interface_keeps_released_positions() -> None:
+    # The fields P6 and P12 add come after the released ones: a released positional
+    # construction binds the same values, and the new fields take their defaults.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        iface = RoutedInterface(
+            "vlan10", InterfaceMode.SVI, "192.0.2.1", "192.0.2.0/24", 10, False, 1500
+        )
+    assert (iface.vlan_id, iface.enabled, iface.mtu) == (10, False, 1500)
+    assert iface.secondary_addresses == ()
+
+
+def test_static_route_released_construction_fails_loudly() -> None:
+    # Reversible writes P2, a stated departure: the record is keyword-only and ``next_hop`` is
+    # ``gateway``, so every released way of building it raises rather than change its meaning.
+    # The static-route base fields (proposal 2026-12-17) add ``tag`` and ``enabled`` as
+    # keyword-only defaults after ``distance``; the released forms below still raise.
+    with pytest.raises(TypeError):
+        StaticRoute("r1", "198.51.100.0/24", "192.0.2.254")  # type: ignore[misc]  # released positional form
+    with pytest.raises(TypeError):
+        StaticRoute(name="r1", destination_cidr="198.51.100.0/24", next_hop="192.0.2.254")  # type: ignore[call-arg]  # released field name
+
+
+def test_redundancy_group_released_construction_fails_loudly() -> None:
+    # Reversible writes P4, a stated departure: the three fields are required and keyword-only,
+    # so the released four-value construction raises rather than take held settings away.
+    with pytest.raises(TypeError):
+        RedundancyGroup(1, "192.0.2.1", RedundancyRole.PRIMARY, "vlan10")  # type: ignore[call-arg]  # released form
+    with pytest.raises(TypeError):
+        RedundancyGroup(  # type: ignore[call-arg]  # released form
+            group_id=1, virtual_ip="192.0.2.1", role=RedundancyRole.SPARE, interface=""
+        )
+
+
+def test_telemetry_built_as_released_reports_no_boot_time() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        positional = Telemetry(12.5, 3.0, 40.0)
+        unreported = Telemetry(None)
+    assert (positional.uptime_seconds, positional.cpu_load_percent) == (12.5, 3.0)
+    assert positional.mem_used_percent == 40.0
+    assert positional.boot_time is None
+    assert unreported.boot_time is None
+
+
+def test_telemetry_boot_time_is_the_last_field() -> None:
+    when = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    telemetry = Telemetry(None, boot_time=when)
+    assert (telemetry.uptime_seconds, telemetry.boot_time) == (None, when)
+    names = [f.name for f in dataclasses.fields(Telemetry)]
+    assert names == ["uptime_seconds", "cpu_load_percent", "mem_used_percent", "boot_time"]
+    assert typing.get_type_hints(Telemetry)["boot_time"] == datetime | None
 
 
 def test_released_defaults_carry_the_released_text() -> None:
@@ -371,3 +479,127 @@ def test_closed_vocabularies_store_the_released_string(
 ) -> None:
     record = _build(factory, kwargs)
     _stored_as_given(record, kwargs)
+
+
+def test_zone_keeps_its_released_defaults_and_stores_a_word_as_given() -> None:
+    import typing
+
+    from testprotocols.firewall_zones import FirewallZones
+    from testprotocols.models import DefaultAction, Zone, ZonePolicy
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        zone = Zone("lan")
+        policy = ZonePolicy("lan", "wan", "accept")
+        typed = Zone("wan", default_input=DefaultAction.REJECT)
+    assert (zone.default_input, zone.default_forward, zone.default_output) == (
+        "drop",
+        "drop",
+        "accept",
+    )
+    assert type(zone.default_input) is str and type(policy.action) is str
+    assert typed.default_input is DefaultAction.REJECT
+    assert typing.get_type_hints(Zone)["default_input"] == DefaultAction | str
+    assert typing.get_type_hints(ZonePolicy)["action"] == DefaultAction | str
+    assert typing.get_type_hints(FirewallZones.set_forwarding)["action"] == DefaultAction | str
+
+
+def test_released_managed_appliance_records_build_as_released() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        acl = SwitchAclRule(RuleAction.ALLOW, RuleProtocol.TCP, dst_port="443")
+        flow = FlowMatch(RuleProtocol.UDP, dst_port="5060-5061")
+        forward = PortForwardRule("ssh", RuleProtocol.TCP, "2222", "192.0.2.10", "22")
+        shaping = ShapingRule("web", L7MatchType.HOST, "example.com")
+        l7 = L7Rule(RuleAction.DENY, L7MatchType.APPLICATION_CATEGORY, "peer_to_peer")
+        option = DhcpOption(66, DhcpOptionType.TEXT, "tftp.example.com")
+        allow = NatInboundAllow(RuleProtocol.TCP, "80,443")
+    assert (acl.src_port, acl.dst_port, acl.src_ports, acl.dst_ports) == ("any", "443", None, None)
+    assert (flow.dst_port, flow.dst_ports) == ("5060-5061", None)
+    assert (forward.public_port, forward.local_port) == ("2222", "22")
+    assert (forward.public_ports, forward.local_ports) == (None, None)
+    assert (shaping.match_type, shaping.value, shaping.match) == (
+        L7MatchType.HOST,
+        "example.com",
+        None,
+    )
+    assert (l7.match_type, l7.value, l7.match) == (
+        L7MatchType.APPLICATION_CATEGORY,
+        "peer_to_peer",
+        None,
+    )
+    assert (option.type, option.value) == (DhcpOptionType.TEXT, "tftp.example.com")
+    assert allow.ports == "80,443" and not hasattr(allow, "port_ranges")
+    for held in (
+        acl.src_port,
+        acl.dst_port,
+        flow.src_port,
+        flow.dst_port,
+        forward.public_port,
+        forward.local_port,
+        shaping.value,
+        l7.value,
+        allow.ports,
+    ):
+        assert type(held) is str
+
+
+def test_typed_only_managed_appliance_records_build() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forward = PortForwardRule(
+            "ssh",
+            RuleProtocol.TCP,
+            None,
+            "192.0.2.10",
+            None,
+            public_ports=(PortRange.single(2222),),
+            local_ports=(PortRange.single(22),),
+        )
+        shaping = ShapingRule("web", None, None, match=HostMatch("example.com"))
+        l7 = L7Rule(
+            RuleAction.DENY, None, None, match=CategoryMatch(ApplicationCategory.PEER_TO_PEER)
+        )
+        acl = SwitchAclRule(RuleAction.ALLOW, dst_ports=(PortRange.single(443),))
+        bare = (PortMatch(()), ApplicationMatch(""), IpRangeMatch(""))  # stated, not checked
+    assert forward.public_port is None and shaping.value is None and l7.match_type is None
+    assert acl.dst_port == "any"  # the released default stays; a reader takes the typed form first
+    assert bare[0].ports == ()
+    assert typing.get_args(TrafficMatch) == (
+        ApplicationMatch,
+        CategoryMatch,
+        HostMatch,
+        PortMatch,
+        IpRangeMatch,
+    )
+
+
+# The fields whose absence sentinel 0.14.0 announces (proposal P2): each keeps its released
+# annotation and default until the removal release; nothing lets a driver return `None`.
+_ANNOUNCED_SENTINEL_FIELDS: list[tuple[type, str, object, object]] = [
+    (LinkHealthReport, "loss_percent", float, dataclasses.MISSING),
+    (LinkHealthReport, "route_installed", bool, dataclasses.MISSING),
+    (LinkHealthReport, "sla_compliant", bool, dataclasses.MISSING),
+    (RedundancyGroup, "virtual_ip", str, dataclasses.MISSING),
+    (RedundancyGroup, "interface", str, dataclasses.MISSING),
+    (PortStatusEntry, "rx_errors", int, 0),
+    (PortStatusEntry, "tx_errors", int, 0),
+    (PortStatusEntry, "rx_discards", int, 0),
+    (PortStatusEntry, "tx_discards", int, 0),
+    (OspfConfig, "router_id", str, dataclasses.MISSING),
+    (EventLogEntry, "hostname", str, dataclasses.MISSING),
+]
+
+
+@pytest.mark.parametrize(
+    ("record", "name", "annotation", "default"),
+    _ANNOUNCED_SENTINEL_FIELDS,
+    ids=[f"{r.__name__}.{n}" for r, n, _, _ in _ANNOUNCED_SENTINEL_FIELDS],
+)
+def test_announced_sentinel_fields_keep_their_released_shape(
+    record: type, name: str, annotation: object, default: object
+) -> None:
+    assert typing.get_type_hints(record)[name] == annotation
+    held = {f.name: f for f in dataclasses.fields(record)}[name]
+    assert held.default == default
+    assert held.default_factory is dataclasses.MISSING

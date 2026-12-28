@@ -10,12 +10,22 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from testprotocols._compat import deprecated
 from testprotocols.models.switch import AclDirection, SwitchAclRule
 
 
+@deprecated(
+    "Deprecated: use AccessLists. Removal not before the first release 6 months after the "
+    "release that deprecates it.",
+    category=None,
+)
 @runtime_checkable
 class SwitchAcl(Protocol):
-    """Abstract contract for the switch ACL."""
+    """Abstract contract for the switch ACL.
+
+    Deprecated: use :class:`AccessLists`. Removal not before the first release 6 months after
+    the release that deprecates it.
+    """
 
     def set_acl(self, binding: str, direction: AclDirection, rules: list[SwitchAclRule]) -> None:
         """Replace the ordered ACL bound to *binding* (a port or ``vlan:<id>``)

@@ -250,3 +250,212 @@ def test_cli_on_identical_trees(tmp_path: Path, capsys: pytest.CaptureFixture[st
     argv = ["--base", str(root), "--head", str(root), "--check-changelog", str(changelog)]
     assert main([*argv, "--check-enum-params", "--format", "json"]) == 0
     assert '"changes": []' in capsys.readouterr().out
+
+
+GAUGE = """\
+from typing import Protocol
+
+
+class {name}(Protocol):
+    def read_value(self) -> int: ...
+"""
+OLD_GAUGE = '''\
+from testprotocols.gauge import Gauge
+
+OldGauge = Gauge
+"""Deprecated: use Gauge. Removal not before the first release 6 months after the release
+that deprecates it."""
+'''
+ALIAS_REGISTER = """\
+# Deprecation register
+
+**testprotocols**
+
+| item | replacement | kind | deprecated in | earliest removal |
+| --- | --- | --- | --- | --- |
+| `testprotocols.old_gauge:OldGauge` | `Gauge` | alias | next release | later |
+"""
+ALIAS_CHANGELOG = """\
+# Changelog
+
+## [Unreleased]
+
+### testprotocols
+
+#### Deprecated
+
+- **alias** `testprotocols.old_gauge:OldGauge` — deprecated. Replacement: `Gauge`.
+  No proposal; register `packages/testprotocols/DEPRECATIONS.md`; PR #1.
+
+### testoperations
+
+- no entries yet
+"""
+
+
+def alias_trees(tmp_path: Path, *, with_row: bool = True) -> tuple[Path, Path]:
+    """Base: ``class OldGauge(Protocol)``; head: ``OldGauge = Gauge``, with or without its row."""
+    src = "packages/testprotocols/src/testprotocols"
+    old = GAUGE.format(name="OldGauge")
+    base = tree(tmp_path / "base", base_files() | {f"{src}/old_gauge.py": old})
+    head_files = base_files() | {
+        f"{src}/gauge.py": GAUGE.format(name="Gauge"),
+        f"{src}/old_gauge.py": OLD_GAUGE,
+    }
+    if with_row:
+        head_files["packages/testprotocols/DEPRECATIONS.md"] = ALIAS_REGISTER
+    return base, tree(tmp_path / "head", head_files)
+
+
+def changelog_problems(base: Path, head: Path, changelog: str = ALIAS_CHANGELOG) -> list[str]:
+    head_surface = read_surface(head)
+    changes = diff(read_surface(base), head_surface)
+    return check_changelog(changes, changelog, head_surface, "CHANGELOG.md")
+
+
+def test_a_class_alias_is_read_with_its_target_and_docstring(tmp_path: Path) -> None:
+    _, head = alias_trees(tmp_path)
+    alias = read_surface(head).symbols["testprotocols.old_gauge:OldGauge"]
+    assert (alias.kind, alias.target) == ("alias", "Gauge")
+    assert alias.docstring.startswith("Deprecated: use Gauge.")
+
+
+def test_a_released_class_kept_as_an_alias_is_covered_by_its_deprecated_entry(
+    tmp_path: Path,
+) -> None:
+    base, head = alias_trees(tmp_path)
+    assert changelog_problems(base, head) == []
+
+
+def test_a_released_class_removed_without_an_alias_row_is_still_reported(
+    tmp_path: Path,
+) -> None:
+    base, head = alias_trees(tmp_path, with_row=False)
+    found = changelog_problems(base, head)
+    assert any("OldGauge" in p and "protocol -> alias" in p for p in found)
+
+
+def test_a_class_alias_whose_target_is_identical_reports_only_the_kind_change(
+    tmp_path: Path,
+) -> None:
+    base, head = alias_trees(tmp_path)
+    old = [c for c in diff(read_surface(base), read_surface(head)) if "OldGauge" in c.path]
+    assert [(c.classification, c.member) for c in old] == [("param-kind-changed", None)]
+
+
+def test_a_class_alias_whose_target_changed_a_member_is_reported_unless_named(
+    tmp_path: Path,
+) -> None:
+    base, head = alias_trees(tmp_path)
+    gauge = head / "packages/testprotocols/src/testprotocols/gauge.py"
+    gauge.write_text(GAUGE.format(name="Gauge").replace("(self)", "(self, unit: str)"), "utf-8")
+    found = changelog_problems(base, head)
+    assert len(found) == 1
+    assert "OldGauge.read_value(unit)" in found[0] and "param-added-required" in found[0]
+    named = ALIAS_CHANGELOG.replace(
+        "#### Deprecated\n",
+        "#### Breaking for driver authors\n\n"
+        "- **protocol member** `testprotocols.old_gauge:OldGauge.read_value(unit)` — new "
+        "required parameter. Migration: accept it. No proposal; PR #1.\n\n#### Deprecated\n",
+    )
+    assert changelog_problems(base, head, named) == []
+
+
+# A class moved to another module of the package and re-exported from its old one.
+
+MODE_ONLY = THINGS.split("\n\n@dataclass")[0] + "\n"
+RULE_ONLY = """\
+from dataclasses import dataclass
+
+
+@dataclass
+class Rule:
+    name: str
+    port: str = ""
+"""
+MODELS = "packages/testprotocols/src/testprotocols/models"
+
+
+def moved_rule(things_head: str, rules: str = RULE_ONLY) -> dict[str, str]:
+    return {f"{MODELS}/things.py": things_head, f"{MODELS}/rules.py": rules}
+
+
+@pytest.mark.parametrize(
+    "reexport",
+    [
+        "from testprotocols.models.rules import Rule\n",
+        "from .rules import Rule\n",
+        '__all__ = ["Mode", "Rule"]\n\nfrom .rules import Rule\n',
+    ],
+)
+def test_a_class_moved_and_reexported_from_its_old_module_is_not_removed(
+    tmp_path: Path, reexport: str
+) -> None:
+    changes = changes_between(tmp_path, moved_rule(reexport + "\n\n" + MODE_ONLY))
+    assert not [c for c in changes if c.classification == "removed-member"]
+    assert [c for c in changes if c.breaking] == []
+    head = read_surface(tmp_path / "head")
+    rule = head.symbols["testprotocols.models.rules:Rule"]
+    assert "testprotocols.models" in rule.paths
+
+
+def test_a_class_moved_and_reexported_needs_no_changelog_entry(tmp_path: Path) -> None:
+    base = tree(tmp_path / "base", base_files())
+    head = tree(
+        tmp_path / "head",
+        base_files() | moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY),
+    )
+    changelog = "# Changelog\n\n## [Unreleased]\n\n### testprotocols\n\n- no entries yet\n"
+    assert changelog_problems(base, head, changelog) == []
+
+
+def test_a_class_removed_without_a_reexport_is_still_removed(tmp_path: Path) -> None:
+    found = kinds(changes_between(tmp_path, moved_rule(MODE_ONLY)))
+    assert ("removed-member", "testprotocols.models:Rule") in found
+
+
+def test_a_reexported_class_that_differs_is_compared_with_the_released_one(
+    tmp_path: Path,
+) -> None:
+    changed = RULE_ONLY.replace('    port: str = ""\n', "")
+    found = kinds(
+        changes_between(tmp_path, moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY, changed))
+    )
+    assert ("field-removed", "testprotocols.models:Rule.port") in found
+
+
+def test_a_different_class_of_the_same_name_defined_locally_is_not_hidden(
+    tmp_path: Path,
+) -> None:
+    local = THINGS.replace('    port: str = ""\n', "")
+    found = kinds(changes_between(tmp_path, moved_rule(local)))
+    assert ("field-removed", "testprotocols.models:Rule.port") in found
+
+
+def test_a_reexport_of_a_class_the_base_already_had_elsewhere_is_still_a_removal(
+    tmp_path: Path,
+) -> None:
+    # Both modules define ``Rule`` in the base; the head drops one definition and imports
+    # the other, which is not the removed class moved.
+    both = base_files() | {f"{MODELS}/rules.py": RULE_ONLY}
+    base = tree(tmp_path / "base", both)
+    things = "from .rules import Rule\n\n\n" + MODE_ONLY
+    head = tree(tmp_path / "head", both | {f"{MODELS}/things.py": things})
+    changes = diff(read_surface(base), read_surface(head))
+    removed = [c for c in changes if c.classification == "removed-member"]
+    assert [c.file for c in removed] == [f"{MODELS}/things.py"]
+
+
+def test_a_class_imported_from_the_other_package_is_not_a_move(tmp_path: Path) -> None:
+    edits = {
+        f"{MODELS}/things.py": "from testoperations.rules import Rule\n\n\n" + MODE_ONLY,
+        "packages/testoperations/src/testoperations/rules.py": RULE_ONLY,
+    }
+    found = kinds(changes_between(tmp_path, edits))
+    assert ("removed-member", "testprotocols.models:Rule") in found
+    assert ("added-member", "testoperations.rules:Rule") in found
+
+
+def test_a_moved_class_is_not_reported_as_added(tmp_path: Path) -> None:
+    changes = changes_between(tmp_path, moved_rule("from .rules import Rule\n\n\n" + MODE_ONLY))
+    assert changes == []

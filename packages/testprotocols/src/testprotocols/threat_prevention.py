@@ -44,7 +44,17 @@ class ThreatPrevention(Protocol):
         ...
 
     def set_malware(self, mode: MalwareMode) -> None:
-        """Enable or disable anti-malware protection."""
+        """Set the anti-malware mode (``MalwareMode``).
+
+        A family that sets the mode per protocol: a write sets every protocol the family scans to
+        the requested mode. A mode the family does not hold is refused per value (``MalwareMode``
+        states which family holds which).
+
+        Deprecated: *mode* ``MalwareMode.ENABLED`` in its released meaning (anti-malware is on,
+        whether it blocks or only detects); ``ENABLED`` for blocking, ``DETECTION`` for detect-only,
+        as ``MalwareMode`` states the period. Removal not before the first release 6 months after
+        the release that deprecates it.
+        """
         ...
 
     def get_malware(self) -> MalwareConfig:

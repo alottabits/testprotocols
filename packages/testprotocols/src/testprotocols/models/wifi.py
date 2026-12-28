@@ -115,9 +115,22 @@ class WifiBssConfig:
     *band*, *security_mode* and *mfp* are :class:`WifiBand`, :class:`WifiSecurityMode`
     and :class:`MfpMode`; a plain string naming a member is stored as given.
 
+    ``enabled`` is the BSS's administrative state, the switch ``WifiBss.set_enabled`` writes.
+    On a family whose BSS holds a second switch of its own, for the point that serves the
+    network name, ``access_point_enabled`` reads it; ``True`` on a family without one. Neither
+    field states the radio's switch (``WifiRadio.get_enabled``).
+
+    ``None`` in *mfp*, *dtim_period* or *captive_portal* means that the device does not report the
+    setting for a BSS. It is never replaced by a usual value or by one worked out from
+    *security_mode*. No member of ``WifiBss`` takes ``None`` for these three: a caller that writes
+    found values back leaves them out.
+
+    *radius_server_name* is ``None`` when the mode is not an Enterprise one, and when the device
+    does not name the server of an Enterprise BSS; *security_mode* tells the two apart.
+
     Deprecated: the plain ``str`` form of *band*, *security_mode* and *mfp*; each field
-    narrows to its enum. Removal not before the first release 6 months after the release
-    that deprecates it.
+    narrows to its enum, *mfp* to ``MfpMode | None``. Removal not before the first release 6
+    months after the release that deprecates it.
     """
 
     name: str  # stable logical handle
@@ -127,12 +140,13 @@ class WifiBssConfig:
     enabled: bool
     broadcast_enabled: bool
     security_mode: WifiSecurityMode | str
-    radius_server_name: str | None  # references RadiusClient registry; None when not Enterprise
-    mfp: MfpMode | str
+    radius_server_name: str | None  # references AaaClient registry; None: see above
+    mfp: MfpMode | str | None  # None: not reported
     vlan_id: int | None
     max_clients: int | None
-    dtim_period: int
-    captive_portal: WifiCaptiveConfig
+    dtim_period: int | None  # None: not reported
+    captive_portal: WifiCaptiveConfig | None  # None: not reported
+    access_point_enabled: bool = field(default=True, kw_only=True)  # the serving point's own switch
 
 
 @dataclass
@@ -141,6 +155,11 @@ class WifiStation:
 
     Stats are point-in-time snapshots; cumulative counters (bytes, packets,
     retries) are since the start of the current association.
+
+    ``None`` in *associated_since*, in a byte or packet counter or in *tx_retries* means that the
+    driver cannot give the figure for a station: the device does not report it, or its form is not
+    yet established. ``0`` is never a stand-in, and neither is the time of the read. *tx_retries* is
+    a count, never a share of recent packets.
 
     *band* is a :class:`WifiBand`; a plain string naming one is stored as given.
 
@@ -155,16 +174,16 @@ class WifiStation:
     bss_name: str  # logical BSS handle the station is associated to
     band: WifiBand | str
     ip_address: str | None  # station's IP if known to the AP (e.g. via DHCP snooping)
-    associated_since: float  # Unix timestamp
+    associated_since: float | None  # Unix timestamp; None: see the docstring
     rssi_dbm: int
     snr_db: int | None  # None if the driver doesn't report SNR
     tx_rate_mbps: float  # last known PHY rate AP -> station
     rx_rate_mbps: float  # last known PHY rate station -> AP
-    tx_bytes: int
-    rx_bytes: int
-    tx_packets: int
-    rx_packets: int
-    tx_retries: int
+    tx_bytes: int | None  # None: see the docstring, as for the four fields below
+    rx_bytes: int | None
+    tx_packets: int | None
+    rx_packets: int | None
+    tx_retries: int | None
     capability_flags: list[str] = field(default_factory=list[str])
 
 
@@ -253,13 +272,19 @@ class WifiMeshLink:
 
 @dataclass
 class WifiMeshStatus:
-    """A mesh participant's local status snapshot. *role* is a :class:`MeshRole`."""
+    """A mesh participant's local status snapshot. *role* is a :class:`MeshRole`.
+
+    ``enabled`` is the participation switch ``WifiMesh.set_enabled`` writes; ``True`` on a
+    family with no such switch. ``meshed`` is whether the device is part of a mesh now, as the
+    device reports it; ``None`` where the family does not.
+    """
 
     role: MeshRole | str
     enabled: bool
     parent_mac: str | None  # MAC of this agent's parent; None for the controller / root
     hop_count: int  # 0 for the controller; N for an agent N hops away
     backhaul_link: WifiMeshLink | None  # None when no uplink (root) or mesh disabled
+    meshed: bool | None = field(default=None, kw_only=True)  # operational: meshed now
 
 
 @dataclass
@@ -270,6 +295,9 @@ class WifiMeshNode:
     role: MeshRole | str
     parent_mac: str | None  # None for the controller / root
     hop_count: int
+    # the agent's wireless backhaul link where the family publishes it; None where it does
+    # not, or where the backhaul is wired (a wired link has none of the four facts)
+    backhaul_link: WifiMeshLink | None = None
 
 
 @dataclass
@@ -282,3 +310,37 @@ class WifiMeshTopology:
 
     controller_mac: str
     agents: list[WifiMeshNode] = field(default_factory=list[WifiMeshNode])
+
+
+class WpsSessionState(StrEnum):
+    """The state of a BSS's WPS session window.
+
+    ``UNKNOWN``: a word the driver does not recognise, and nothing else
+    (``docs/archetypes/README.md``, "Unrecognised word").
+    """
+
+    IDLE = "idle"
+    ACTIVE = "active"
+    SUCCESS = "success"
+    FAILED = "failed"
+    TIMEOUT = "timeout"
+    UNKNOWN = "unknown"  # a word the driver does not recognise
+
+
+class WpsMethod(StrEnum):
+    """The WPS method a session was opened with."""
+
+    PUSH_BUTTON = "push_button"
+    PIN = "pin"
+    UNSTATED = "unstated"  # the device reports the session and not its method
+
+
+@dataclass(frozen=True)
+class WpsState:
+    """A BSS's WPS session: its *session* state and the *method* it was opened with. *method* is
+    ``None`` exactly while *session* is ``IDLE``, and ``WpsMethod.UNSTATED`` where the device
+    reports a session and not the method it was opened with, or where *session* is ``UNKNOWN`` and
+    no method is stated."""
+
+    session: WpsSessionState
+    method: WpsMethod | None

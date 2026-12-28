@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+import dataclasses
+import inspect
+import warnings
+from typing import Any, TypedDict
 
 import pytest
 from testoperations.segmentation import (
@@ -17,13 +20,13 @@ from testoperations.segmentation import (
     find_matching_deny,
     select_roles,
 )
-from testprotocols.models import L3Rule, RuleAction, RuleProtocol
+from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
 
-HUB = "SDWAN-MX-AMSTERDAM"
+HUB = "HUB-MAIN"
 
 
 def _spoke(name: str, model: str, hub: str = HUB, subnet: str = "10.1.0.0/24") -> SpokeCandidate:
-    return SpokeCandidate(name=name, mx_model=model, hub=hub, subnet=subnet)
+    return SpokeCandidate(name=name, model=model, hub=hub, subnet=subnet)
 
 
 # --- select_roles ------------------------------------------------------------
@@ -33,68 +36,200 @@ class TestSelectRoles:
     def _three(self) -> list[SpokeCandidate]:
         # Deliberately unsorted input to prove ordering is by name, not arrival.
         return [
-            _spoke("Rotterdam", "MX250", subnet="10.1.30.0/24"),
-            _spoke("Amsterdam", "MX450", subnet="10.1.41.0/24"),
-            _spoke("Ermelo", "MX85", subnet="10.1.40.0/24"),
+            _spoke("site-c", "model-medium", subnet="10.1.30.0/24"),
+            _spoke("site-a", "model-large", subnet="10.1.41.0/24"),
+            _spoke("site-b", "model-small", subnet="10.1.40.0/24"),
         ]
 
     def test_source_selected_by_model(self) -> None:
-        a = select_roles(self._three(), "MX85")
+        a = select_roles(self._three(), "model-small")
         assert isinstance(a, RoleAssignment)
-        assert a.source.name == "Ermelo"
-        assert a.source.mx_model == "MX85"
+        assert a.source.name == "site-b"
+        assert a.source.model == "model-small"
 
     def test_destination_and_control_are_the_other_two(self) -> None:
-        a = select_roles(self._three(), "MX85")
+        a = select_roles(self._three(), "model-small")
         roles = {a.source.name, a.destination.name, a.control.name}
-        assert roles == {"Ermelo", "Amsterdam", "Rotterdam"}
+        assert roles == {"site-b", "site-a", "site-c"}
         assert a.destination.name != a.control.name
         assert a.source.name not in (a.destination.name, a.control.name)
 
     def test_dest_control_deterministic_by_name(self) -> None:
-        # Source MX85=Ermelo; remaining sorted by name -> Amsterdam, Rotterdam.
-        a = select_roles(self._three(), "MX85")
-        assert a.destination.name == "Amsterdam"
-        assert a.control.name == "Rotterdam"
+        # Source model-small=site-b; remaining sorted by name -> site-a, site-c.
+        a = select_roles(self._three(), "model-small")
+        assert a.destination.name == "site-a"
+        assert a.control.name == "site-c"
 
     def test_repeatable(self) -> None:
-        a1 = select_roles(self._three(), "MX450")
-        a2 = select_roles(self._three(), "MX450")
+        a1 = select_roles(self._three(), "model-large")
+        a2 = select_roles(self._three(), "model-large")
         assert a1 == a2
 
     def test_source_is_first_by_name_when_model_duplicated(self) -> None:
         cands = [
-            _spoke("Zwolle", "MX250"),
-            _spoke("Apeldoorn", "MX250"),
-            _spoke("Breda", "MX450"),
+            _spoke("site-f", "model-medium"),
+            _spoke("site-d", "model-medium"),
+            _spoke("site-e", "model-large"),
         ]
-        a = select_roles(cands, "MX250")
-        assert a.source.name == "Apeldoorn"  # first by name among the MX250s
+        a = select_roles(cands, "model-medium")
+        assert a.source.name == "site-d"  # first by name among the model-medium spokes
 
     def test_raises_when_model_absent(self) -> None:
-        with pytest.raises(NoEligibleSelectionError, match="MX999"):
-            select_roles(self._three(), "MX999")
+        with pytest.raises(NoEligibleSelectionError, match="model-none"):
+            select_roles(self._three(), "model-none")
 
     def test_raises_when_too_few_same_domain_peers(self) -> None:
         # Source's hub has only the source; the others home to a different hub.
         cands = [
-            _spoke("Source", "MX85", hub="HUB-A"),
-            _spoke("Other1", "MX250", hub="HUB-B"),
-            _spoke("Other2", "MX450", hub="HUB-B"),
+            _spoke("Source", "model-small", hub="HUB-A"),
+            _spoke("Other1", "model-medium", hub="HUB-B"),
+            _spoke("Other2", "model-large", hub="HUB-B"),
         ]
         with pytest.raises(NoEligibleSelectionError, match="HUB-A"):
-            select_roles(cands, "MX85")
+            select_roles(cands, "model-small")
 
     def test_only_same_domain_peers_are_eligible(self) -> None:
         # Two share the source's hub; a third in another domain is ignored.
         cands = [
-            _spoke("Amsterdam", "MX450", hub="HUB-A"),
-            _spoke("Rotterdam", "MX250", hub="HUB-A"),
-            _spoke("Ermelo", "MX85", hub="HUB-A"),
-            _spoke("Foreign", "MX250", hub="HUB-B"),
+            _spoke("site-a", "model-large", hub="HUB-A"),
+            _spoke("site-c", "model-medium", hub="HUB-A"),
+            _spoke("site-b", "model-small", hub="HUB-A"),
+            _spoke("Foreign", "model-medium", hub="HUB-B"),
         ]
-        a = select_roles(cands, "MX450")
-        assert {a.destination.name, a.control.name} == {"Ermelo", "Rotterdam"}
+        a = select_roles(cands, "model-large")
+        assert {a.destination.name, a.control.name} == {"site-b", "site-c"}
+
+
+# --- addendum P14: neutral names for the spoke's model ------------------------
+
+
+def _three_spokes() -> list[SpokeCandidate]:
+    return [
+        _spoke("site-c", "model-medium", subnet="10.1.30.0/24"),
+        _spoke("site-a", "model-large", subnet="10.1.41.0/24"),
+        _spoke("site-b", "model-small", subnet="10.1.40.0/24"),
+    ]
+
+
+class TestNeutralModelNames:
+    def test_positional_and_new_keyword_construction(self) -> None:
+        positional = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        keyword = SpokeCandidate(name="site-a", model="model-small", hub=HUB, subnet="10.1.0.0/24")
+        assert positional == keyword
+        assert positional.model == "model-small"
+
+    def test_released_keyword_constructs_and_does_not_warn(self) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            released = SpokeCandidate(  # type: ignore[deprecated]  # the released keyword under test
+                "site-a", mx_model="model-small", hub=HUB, subnet="10.1.0.0/24"
+            )
+        assert released == SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert released.model == "model-small"
+        assert released.mx_model == "model-small"
+
+    def test_both_or_neither_model_name_raises(self) -> None:
+        both: Any = SpokeCandidate
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            both("site-a", "model-small", HUB, "10.1.0.0/24", mx_model="model-small")
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            both("site-a", hub=HUB, subnet="10.1.0.0/24")
+
+    def test_released_dataclass_behaviour_kept(self) -> None:
+        c = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert [f.name for f in dataclasses.fields(c)] == ["name", "mx_model", "hub", "subnet"]
+        assert dataclasses.asdict(c) == {
+            "name": "site-a",
+            "mx_model": "model-small",
+            "hub": HUB,
+            "subnet": "10.1.0.0/24",
+        }
+        assert "mx_model='model-small'" in repr(c)
+        assert hash(c) == hash(SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24"))
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            c.name = "site-b"  # type: ignore[misc]  # frozen, under test
+        with pytest.raises(AttributeError):
+            c.model = "model-large"  # type: ignore[misc]  # read-only property, under test
+
+    def test_replace_by_each_name(self) -> None:
+        c = SpokeCandidate("site-a", "model-small", HUB, "10.1.0.0/24")
+        assert dataclasses.replace(c, hub="HUB-B").hub == "HUB-B"
+        assert dataclasses.replace(c, mx_model="model-large").model == "model-large"
+        by_new: dict[str, Any] = {"model": "model-large"}
+        with pytest.raises(ValueError, match=r"model.*mx_model"):
+            dataclasses.replace(c, **by_new)
+
+    def test_select_roles_new_forms_do_not_warn(self) -> None:
+        cands = _three_spokes()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            positional = select_roles(cands, "model-small")
+            keyword = select_roles(cands, source_model="model-small")
+        assert positional == keyword
+
+    def test_select_roles_released_keyword_warns_at_the_caller(self) -> None:
+        cands = _three_spokes()
+        with pytest.warns(
+            DeprecationWarning, match=r"select_roles\(source_mx_model\) is deprecated"
+        ) as caught:
+            a = select_roles(cands, source_mx_model="model-small")
+        assert len(caught) == 1 and caught[0].filename == __file__
+        assert a == select_roles(cands, "model-small")
+
+    def test_select_roles_both_or_neither_raises(self) -> None:
+        cands = _three_spokes()
+        with pytest.raises(ValueError, match=r"source_model.*source_mx_model"):
+            select_roles(cands, "model-small", source_mx_model="model-small")
+        with pytest.raises(ValueError, match=r"source_model.*source_mx_model"):
+            select_roles(cands)
+
+    def test_select_roles_signature(self) -> None:
+        sig = inspect.signature(select_roles)
+        assert [(p.name, p.kind.name, p.default) for p in sig.parameters.values()] == [
+            ("candidates", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty),
+            ("source_model", "POSITIONAL_OR_KEYWORD", None),
+            ("source_mx_model", "KEYWORD_ONLY", None),
+        ]
+
+    def test_error_message_neutral(self) -> None:
+        with pytest.raises(
+            NoEligibleSelectionError,
+            match=r"no spoke with appliance model 'model-none'; available models: \[",
+        ):
+            select_roles(_three_spokes(), "model-none")
+
+    def test_texts_neutral(self) -> None:
+        import testoperations.segmentation as module
+
+        texts = {
+            "module": " ".join((module.__doc__ or "").split()),
+            "record": " ".join((inspect.getdoc(SpokeCandidate) or "").split()),
+            "select": " ".join((inspect.getdoc(select_roles) or "").split()),
+        }
+        assert (
+            "a *source* spoke of a requested appliance model, and a *destination* and *control*"
+            " drawn deterministically from the remaining spokes in the same overlay domain"
+            in texts["module"].replace("**", "")
+        )
+        assert (
+            "*name* is the spoke's network identity, *model* its appliance model (joined from"
+            " inventory), *hub* the overlay hub it homes to (the domain key: two spokes can peer"
+            " only if they share a hub), and *subnet* its advertised overlay subnet"
+            in texts["record"]
+        )
+        assert "whose ``model`` equals *source_model*" in texts["select"]
+        assert (
+            "During the period the released keyword, ``source_mx_model``, is kept, keyword-only"
+            in texts["select"]
+        )
+        assert (
+            "Deprecated: use ``model``. Removal not before the first release 6 months after the"
+            " release that deprecates it." in texts["record"]
+        )
+        assert (
+            "Deprecated: use ``source_model``. Removal not before the first release 6 months"
+            " after the release that deprecates it." in texts["select"]
+        )
 
 
 # --- build_deny_rule ---------------------------------------------------------
@@ -122,45 +257,136 @@ _ARGS: _Endpoints = {
 }
 
 
+class _Current(TypedDict):
+    """The current call form's keywords (addendum P11): the blocking form and the logging."""
+
+    action: RuleAction
+    traffic_logging: TrafficLogging
+
+
+_CURRENT: _Current = {"action": RuleAction.DENY, "traffic_logging": TrafficLogging.ALL}
+
+
 class TestBuildDenyRule:
     def test_host_scope_uses_slash32_hosts(self) -> None:
-        r = build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.ICMP, **_ARGS)
+        r = build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.ICMP, **_ARGS, **_CURRENT)
         assert r.src_cidr == "10.1.40.50/32"
         assert r.dst_cidr == "10.1.41.50/32"
 
     def test_subnet_scope_uses_subnets(self) -> None:
-        r = build_deny_rule(scope=DenyScope.SUBNET, proto=RuleProtocol.ANY, **_ARGS)
+        r = build_deny_rule(scope=DenyScope.SUBNET, proto=RuleProtocol.ANY, **_ARGS, **_CURRENT)
         assert r.src_cidr == "10.1.40.0/24"
         assert r.dst_cidr == "10.1.41.0/24"
 
-    def test_action_is_deny_and_syslog_on_by_default(self) -> None:
-        r = build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.ICMP, **_ARGS)
+    def test_the_current_form_builds_the_requested_action_and_logging(self) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            r = build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.ICMP, **_ARGS, **_CURRENT)
+            reject = build_deny_rule(
+                scope=DenyScope.HOST,
+                proto=RuleProtocol.TCP,
+                **_ARGS,
+                action=RuleAction.REJECT,
+                traffic_logging=TrafficLogging.OFF,
+            )
         assert r.action is RuleAction.DENY
-        assert r.syslog_enabled is True
+        assert (r.traffic_logging, r.syslog_enabled) == (TrafficLogging.ALL, True)
+        assert reject.action is RuleAction.REJECT
+        # both forms filled: syslog_enabled is traffic_logging is not OFF
+        assert (reject.traffic_logging, reject.syslog_enabled) == (TrafficLogging.OFF, False)
+        events = build_deny_rule(
+            scope=DenyScope.HOST,
+            proto=RuleProtocol.TCP,
+            **_ARGS,
+            action=RuleAction.DENY,
+            traffic_logging=TrafficLogging.SECURITY_EVENTS,
+        )
+        assert events.syslog_enabled is True
+
+    def test_the_released_call_warns_and_builds_the_released_rule(self) -> None:
+        with pytest.warns(DeprecationWarning) as caught:
+            r = build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.ICMP, **_ARGS)
+        messages = sorted(str(w.message) for w in caught)
+        assert messages == [
+            "build_deny_rule() without action is deprecated; pass action",
+            "build_deny_rule() without traffic_logging is deprecated; pass traffic_logging",
+        ]
+        assert {w.filename for w in caught} == {__file__}
+        assert r.action is RuleAction.DENY
+        assert (r.traffic_logging, r.syslog_enabled) == (TrafficLogging.ALL, True)
+
+    @pytest.mark.parametrize(
+        ("flag", "level"), [(True, TrafficLogging.ALL), (False, TrafficLogging.OFF)]
+    )
+    def test_syslog_enabled_warns_and_maps_to_a_level(
+        self, flag: bool, level: TrafficLogging
+    ) -> None:
+        with pytest.warns(
+            DeprecationWarning,
+            match=r"^build_deny_rule\(syslog_enabled\) is deprecated; pass traffic_logging$",
+        ) as caught:
+            r = build_deny_rule(
+                scope=DenyScope.SUBNET,
+                proto=RuleProtocol.ANY,
+                **_ARGS,
+                action=RuleAction.DENY,
+                syslog_enabled=flag,
+            )
+        assert len(caught) == 1 and caught[0].filename == __file__
+        assert (r.traffic_logging, r.syslog_enabled) == (level, flag)
+
+    def test_both_logging_keywords_and_allow_are_caller_errors(self) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with pytest.raises(ValueError, match="syslog_enabled"):
+                build_deny_rule(
+                    scope=DenyScope.HOST,
+                    proto=RuleProtocol.TCP,
+                    **_ARGS,
+                    action=RuleAction.DENY,
+                    syslog_enabled=True,
+                    traffic_logging=TrafficLogging.ALL,
+                )
+            with pytest.raises(ValueError, match="action"):
+                build_deny_rule(
+                    scope=DenyScope.HOST,
+                    proto=RuleProtocol.TCP,
+                    **_ARGS,
+                    action=RuleAction.ALLOW,
+                    traffic_logging=TrafficLogging.ALL,
+                )
 
     def test_protocol_maps_from_string(self) -> None:
         assert (
-            build_deny_rule(scope=DenyScope.HOST, proto=RuleProtocol.UDP, **_ARGS).protocol
+            build_deny_rule(
+                scope=DenyScope.HOST, proto=RuleProtocol.UDP, **_ARGS, **_CURRENT
+            ).protocol
             is RuleProtocol.UDP
         )
         assert (
-            build_deny_rule(scope=DenyScope.SUBNET, proto=RuleProtocol.ANY, **_ARGS).protocol
+            build_deny_rule(
+                scope=DenyScope.SUBNET, proto=RuleProtocol.ANY, **_ARGS, **_CURRENT
+            ).protocol
             is RuleProtocol.ANY
         )
 
     def test_comment_passthrough(self) -> None:
         r = build_deny_rule(
-            scope=DenyScope.HOST, proto=RuleProtocol.TCP, comment="segmentation-deny", **_ARGS
+            scope=DenyScope.HOST,
+            proto=RuleProtocol.TCP,
+            comment="segmentation-deny",
+            **_ARGS,
+            **_CURRENT,
         )
         assert r.comment == "segmentation-deny"
 
     def test_unknown_scope_raises(self) -> None:
         with pytest.raises(ValueError, match="scope"):
-            build_deny_rule(scope="vlan", proto=RuleProtocol.ICMP, **_ARGS)
+            build_deny_rule(scope="vlan", proto=RuleProtocol.ICMP, **_ARGS, **_CURRENT)
 
     def test_invalid_protocol_raises(self) -> None:
         with pytest.raises(ValueError):
-            build_deny_rule(scope=DenyScope.HOST, proto="sctp", **_ARGS)
+            build_deny_rule(scope=DenyScope.HOST, proto="sctp", **_ARGS, **_CURRENT)
 
 
 # --- find_matching_deny ------------------------------------------------------
@@ -186,6 +412,7 @@ class TestFindMatchingDeny:
             protocol=RuleProtocol.ICMP,
             src_cidr="10.1.40.50/32",
             dst_cidr="10.1.41.50/32",
+            action=RuleAction.DENY,
         )
         assert found is not None
         assert found.action is RuleAction.DENY
@@ -197,6 +424,7 @@ class TestFindMatchingDeny:
                 protocol=RuleProtocol.TCP,
                 src_cidr="10.1.40.50/32",
                 dst_cidr="10.1.41.50/32",
+                action=RuleAction.DENY,
             )
             is None
         )
@@ -208,6 +436,7 @@ class TestFindMatchingDeny:
                 protocol=RuleProtocol.ICMP,
                 src_cidr="10.1.40.50/32",
                 dst_cidr="10.9.9.9/32",
+                action=RuleAction.DENY,
             )
             is None
         )
@@ -227,9 +456,48 @@ class TestFindMatchingDeny:
                 protocol=RuleProtocol.ICMP,
                 src_cidr="10.1.40.50/32",
                 dst_cidr="10.1.41.50/32",
+                action=RuleAction.DENY,
             )
             is None
         )
+
+    def test_the_action_is_compared_exactly(self) -> None:
+        rules = [
+            L3Rule(RuleAction.REJECT, RuleProtocol.TCP, "10.1.40.50/32", dst_cidr="10.1.41.50/32"),
+            L3Rule(RuleAction.DENY, RuleProtocol.TCP, "10.1.40.50/32", dst_cidr="10.1.41.50/32"),
+        ]
+
+        def find(held: list[L3Rule], action: RuleAction) -> L3Rule | None:
+            return find_matching_deny(
+                held,
+                protocol=RuleProtocol.TCP,
+                src_cidr="10.1.40.50/32",
+                dst_cidr="10.1.41.50/32",
+                action=action,
+            )
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert find(rules, RuleAction.REJECT) is rules[0]
+            assert find(rules, RuleAction.DENY) is rules[1]
+            assert find(rules[:1], RuleAction.DENY) is None
+            assert find(rules[1:], RuleAction.REJECT) is None
+            with pytest.raises(ValueError, match="action"):
+                find(rules, RuleAction.ALLOW)
+
+    def test_the_released_call_warns_and_finds_a_deny(self) -> None:
+        with pytest.warns(
+            DeprecationWarning,
+            match=r"^find_matching_deny\(\) without action is deprecated; pass action$",
+        ) as caught:
+            found = find_matching_deny(
+                self._rules(),
+                protocol=RuleProtocol.ICMP,
+                src_cidr="10.1.40.50/32",
+                dst_cidr="10.1.41.50/32",
+            )
+        assert len(caught) == 1 and caught[0].filename == __file__
+        assert found is not None and found.action is RuleAction.DENY
 
 
 # --- derive_decoy_target ------------------------------------------------------
@@ -277,3 +545,51 @@ def test_decoy_host_bearing_entry_is_normalized_and_still_checked() -> None:
 def test_decoy_collisions_deduplicated_in_input_order() -> None:
     derivation = derive_decoy_target(["198.51.100.0/24", "198.51.100.0/24", "198.51.0.0/16"])
     assert derivation.collisions == ("198.51.100.0/24", "198.51.0.0/16")
+
+
+def test_find_matching_deny_skips_a_rule_that_is_off() -> None:
+    def deny(enabled: bool) -> list[L3Rule]:
+        return [
+            L3Rule(
+                action=RuleAction.DENY,
+                protocol=RuleProtocol.ICMP,
+                src_cidr="10.1.40.50/32",
+                dst_cidr="10.1.41.50/32",
+                enabled=enabled,
+            )
+        ]
+
+    kwargs = {
+        "protocol": RuleProtocol.ICMP,
+        "src_cidr": "10.1.40.50/32",
+        "dst_cidr": "10.1.41.50/32",
+        "action": RuleAction.DENY,
+    }
+    assert find_matching_deny(deny(False), **kwargs) is None  # type: ignore[arg-type]
+    assert find_matching_deny(deny(True), **kwargs) is not None  # type: ignore[arg-type]
+
+
+def test_find_matching_deny_skips_a_rule_that_carries_a_condition() -> None:
+    def deny(*conditions: str) -> L3Rule:
+        return L3Rule(
+            action=RuleAction.DENY,
+            protocol=RuleProtocol.ICMP,
+            src_cidr="10.1.40.50/32",
+            dst_cidr="10.1.41.50/32",
+            unreported_matches=conditions,
+        )
+
+    def find(rules: list[L3Rule]) -> L3Rule | None:
+        return find_matching_deny(
+            rules,
+            protocol=RuleProtocol.ICMP,
+            src_cidr="10.1.40.50/32",
+            dst_cidr="10.1.41.50/32",
+            action=RuleAction.DENY,
+        )
+
+    whole = deny()
+    assert find([deny("time-range night")]) is None
+    assert find([deny("time-range night"), whole]) is whole
+    doc = " ".join((find_matching_deny.__doc__ or "").split())
+    assert "A rule whose ``unreported_matches`` is not empty is skipped too" in doc

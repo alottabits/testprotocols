@@ -35,15 +35,12 @@ _PROTOCOL_TOKENS = {
 }
 
 #: The DSCP field read: both address families' DSCP columns plus the frame's
-#: protocol chain (the outermost-wins merge key). ``occurrence=f`` pins each
-#: field to its FIRST — outermost — occurrence: a frame carrying several IP
+#: protocol chain (the outermost-wins merge key). The ``fields`` contract reads
+#: each field at its FIRST — outermost — occurrence: a frame carrying several IP
 #: headers (an ICMP error quoting the offending header, IP-in-IP) would
-#: otherwise emit comma-aggregated values and miscount. The tab separator is
-#: pinned rather than assumed.
-_DSCP_FIELDS = (
-    "-T fields -e ip.dsfield.dscp -e ipv6.tclass.dscp -e frame.protocols"
-    " -E occurrence=f -E separator=/t"
-)
+#: otherwise emit comma-aggregated values and miscount; the columns are
+#: tab-separated.
+_DSCP_FIELDS = ("ip.dsfield.dscp", "ipv6.tclass.dscp", "frame.protocols")
 
 
 @dataclass(frozen=True)

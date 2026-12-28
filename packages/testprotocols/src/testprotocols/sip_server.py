@@ -76,7 +76,44 @@ class SipServer(Protocol):
         ...
 
     def remove_endpoint(self, endpoint: str) -> None:
-        """Remove the SIP *endpoint* (user or device) from the server."""
+        """Remove a SIP user account: this member removes the user account *endpoint*, a name
+        ``add_user`` took, and raises ``KeyError`` where none answers. A user account and a
+        device registration are two namespaces, removed by two members, each meaning one
+        transition (``docs/proposals/README.md``, question 12, *Identity* and *One meaning*);
+        a device registration is removed by ``remove_registration``.
+
+        During the period *endpoint* keeps its released reading, a user or a device: it removes
+        the user where a user of that name is held and no registration answers to it; where
+        only a registration answers, it removes the registration and the driver warns
+        (``DeprecationWarning``, attributed to the caller's line), and on a family that refuses
+        ``remove_registration`` it is refused per value instead (``NotSupportedError``, naming
+        the absence of a registration removal there); where both answer, it is refused per
+        value, naming both. Nothing in ``testprotocols`` warns. After the period *endpoint*
+        names a user only. No syntactic rule makes the two value spaces disjoint: ``add_user``
+        admits a name in the ``user@domain`` form, which is also how an address of record is
+        written.
+
+        The removal of a user account is confirmed by a registration attempt of the removed
+        user, which the server refuses.
+
+        Deprecated: *endpoint* as an address of record; use ``remove_registration``. At removal
+        *endpoint* names a user only. Removal not before the first release 6 months after the
+        release that deprecates it.
+        """
+        ...
+
+    def remove_registration(self, aor: str) -> None:
+        """Remove a device registration: this member removes the registration of the device
+        under the address of record *aor*: every contact registered for that address of
+        record, the account left in place; one contact of several is not a selector this
+        member has. It raises ``KeyError`` where none answers. *aor* is written
+        ``user@domain``, without the ``sip:`` scheme, the domain as ``aor_domain`` gives it.
+
+        A family that holds no administrative removal of an inbound registration refuses the
+        member (``NotSupportedError``, citing its source): on the recorded voice families the
+        proxy/registrar implements it and the PBX refuses it. ``get_online_users`` confirms
+        the removal, on both.
+        """
         ...
 
     def allocate_number(self, number: str | None = None) -> str:

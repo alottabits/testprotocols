@@ -88,25 +88,34 @@ class FirewallRule:
     its enum. Removal not before the first release 6 months after the release that
     deprecates it.
 
-    The destination ports have two forms. *dst_ports* is a tuple of
-    :class:`~testprotocols.models.PortRange`, the empty tuple meaning any port.
-    *dst_port* is the released text form (a port number, a range like
-    ``"1024-65535"``, a comma list, or ``"any"``). A driver fills either
-    field, or both; when both are filled they describe the same ports. At least one
-    is filled: *dst_port* stays required, and a driver that fills only *dst_ports*
-    passes ``dst_port=None``.
+    The destination ports have two forms: *dst_ports*, a tuple of
+    :class:`~testprotocols.models.PortRange` (the empty tuple is any port), and *dst_port*,
+    the released text (a port number, a range like ``"1024-65535"``, a comma list, or
+    ``"any"``). A driver fills either form or both; *dst_port* stays required, ``None`` where
+    only *dst_ports* is filled. Read the ports with
+    ``testoperations.pairs.firewall_rule_dst_ports``; a rule built for a write member
+    (``PacketFilter.add_rule``) fills both forms.
 
     Deprecated: *dst_port*, the released text form; use *dst_ports*. At removal, *dst_port*
     goes and *dst_ports* becomes required. Removal not before the first release 6 months
     after the release that deprecates it.
 
-    A rule also flows into a driver (``PacketFilter.add_rule``). A caller building one
-    for a write member fills both forms until removal: a driver not yet updated reads
-    only *dst_port*. A driver implementing a write member reads *dst_ports* when it is
-    filled, else *dst_port*.
-
     *application* / *application_category* are L7 classifiers used by
     SD-WAN policy; they are ignored by simple packet-filter drivers.
+
+    ``enabled`` is the rule's own administrative state. ``False`` means the device holds the rule
+    in its chain switched off: it keeps its place in the evaluation order and matches nothing.
+    ``True`` otherwise, also on a family whose rules have no such switch. ``add_rule`` writes it,
+    and ``PacketFilter.set_rule_enabled`` switches a held rule; a family whose rules have no
+    switch refuses ``False`` per value. It is not part of the rule's key, its name in the chain.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -119,6 +128,8 @@ class FirewallRule:
     application_category: str | None = None
     log: bool = True
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -144,26 +155,18 @@ class NatRule:
       an outside and inside address). Requires *translated_dst* (the
       inside address). Port fields must be empty.
 
-    The ports have two forms each: *dst_ports* (the match) and *translated_ports*
-    (the rewrite) are tuples of :class:`~testprotocols.models.PortRange`, the empty
-    tuple meaning no port (any, for the match). *dst_port* and *translated_port*
-    are the released text forms (``""`` for no port, also ``"any"``, a port number,
-    a range, or a comma list). A driver fills either field of a pair, or
-    both; when both are filled they describe the same ports. *dst_port* and
-    *translated_port* keep their released default ``""`` (no port); a driver that fills
-    only the typed form may pass ``None`` for the text, which reads as that default. At
-    removal, the text fields go and the typed fields default to ``()``, the typed form of
-    the released default, so a rule that never sets them keeps its meaning.
+    The ports have two forms each: *dst_ports* (the match) and *translated_ports* (the
+    rewrite), tuples of :class:`~testprotocols.models.PortRange` (the empty tuple is no
+    port; any port, for the match), and *dst_port* and *translated_port*, the released texts
+    (``""`` for no port, also ``"any"``, a port number, a range, or a comma list). A driver
+    fills either form or both; a text keeps its released default ``""``, or is ``None`` where
+    only the typed form is filled. Read the ports with
+    ``testoperations.pairs.nat_rule_dst_ports`` and ``nat_rule_translated_ports``; a rule
+    built for a write member (``Nat.add_nat_rule``) fills both forms.
 
     Deprecated: *dst_port* and *translated_port*, the released text forms; use *dst_ports*
     and *translated_ports*. Removal not before the first release 6 months after the release
     that deprecates it.
-
-    A rule also flows into a driver (``Nat.add_nat_rule``). A caller building one for a
-    write member fills both forms until removal: a driver not yet updated reads only the
-    text. A driver implementing a write member reads the typed form when it is filled,
-    else the text. A caller that fills only the typed form leaves the text at its
-    released default ``""``, and a driver not yet updated acts on that: no port.
 
     Deprecated: ``""`` as "absent" in *src_cidr*, *dst_cidr*, *translated_src* and
     *translated_dst*; the fields become ``str | None``, with ``None`` meaning absent, and
@@ -173,6 +176,14 @@ class NatRule:
     Match criteria default to ``""`` meaning "any". *interface* is the
     egress interface for snat / 1to1, the ingress interface for dnat;
     drivers may also accept a logical name resolved via ``IpInterface``.
+
+    ``unreported_matches`` names, in the device's own words, each further condition the held rule
+    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
+    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
+    that rule and its conditions; a rule that names a condition no held rule carries is refused per
+    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
+    without the held rule's conditions is another rule, written as asked, without them
+    (``docs/archetypes/README.md``, "Read and write reach").
     """
 
     name: str
@@ -188,6 +199,7 @@ class NatRule:
     enabled: bool = True
     dst_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
     translated_ports: tuple[PortRange, ...] | None = field(default=None, kw_only=True)
+    unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass
@@ -293,21 +305,35 @@ class Zone:
     pfSense interface groups, etc.). Empty *interfaces* and *networks*
     lists are valid (zone exists but is not yet bound).
 
-    *default_input* / *default_forward* / *default_output* are one of
-    ``"accept"``, ``"drop"``, ``"reject"`` and govern traffic that
-    doesn't match any explicit rule. *masquerade* enables auto-SNAT on
+    *default_input* / *default_forward* / *default_output* are a
+    :class:`DefaultAction` (``accept``, ``drop``, ``reject``) and govern traffic that
+    doesn't match any explicit rule. A plain ``str`` naming one is accepted and stored as
+    given (a member compares equal to its text); the defaults stay the released
+    ``"drop"``, ``"drop"`` and ``"accept"``. *masquerade* enables auto-SNAT on
     egress traffic from this zone; *mss_clamping* enables PMTU clamping
     (helpful on PPPoE WAN zones).
+
+    Deprecated: the plain ``str`` form of *default_input*, *default_forward* and
+    *default_output*; each field narrows to :class:`DefaultAction`. Removal not before the
+    first release 6 months after the release that deprecates it.
+
+    ``enabled`` is the zone's own administrative state. ``False`` means the device holds the zone
+    switched off, with its members and defaults; ``True`` otherwise, also on a family whose zones
+    have no such switch. ``list_zones`` and ``get_zone`` report it;
+    ``FirewallZones.set_zone_enabled`` writes it. ``add_zone`` creates a zone that is on, and
+    every other write keeps the zone's state. It is not the device-wide zone firewall switch
+    (``FirewallZones.get_zone_firewall_enabled``).
     """
 
     name: str
     interfaces: list[str] = field(default_factory=list[str])
     networks: list[str] = field(default_factory=list[str])
-    default_input: str = "drop"
-    default_forward: str = "drop"
-    default_output: str = "accept"
+    default_input: DefaultAction | str = "drop"
+    default_forward: DefaultAction | str = "drop"
+    default_output: DefaultAction | str = "accept"
     masquerade: bool = False
     mss_clamping: bool = False
+    enabled: bool = field(default=True, kw_only=True)
 
 
 @dataclass
@@ -319,9 +345,20 @@ class ZonePolicy:
     ``FirewallRule`` records (in ``packet_filter`` or ``firewall``);
     this is the fall-through.
 
-    *action* is one of ``"accept"``, ``"drop"``, ``"reject"``.
+    *action* is a :class:`DefaultAction`; a plain ``str`` naming one is stored as given.
+
+    Deprecated: the plain ``str`` form of *action*; the field narrows to
+    :class:`DefaultAction`. Removal not before the first release 6 months after the release
+    that deprecates it.
+
+    ``enabled`` is the pair's own administrative state. ``False`` means the device holds the
+    pair's policy switched off; ``True`` otherwise, also on a family whose pairs have no such
+    switch. ``list_forwarding`` reports it; ``FirewallZones.set_forwarding`` writes it with the
+    pair's action. On a family that holds one switch for both directions of a pair, both
+    directions read the same value.
     """
 
     src_zone: str
     dst_zone: str
-    action: str
+    action: DefaultAction | str
+    enabled: bool = field(default=True, kw_only=True)

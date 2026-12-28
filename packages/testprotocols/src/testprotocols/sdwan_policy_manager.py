@@ -18,7 +18,9 @@ traffic" knob, distinct from per-flow steering. The SLA read
 write (``set_active_active_vpn``) landed 2026-08-10 — the read and
 converge surface for the settings the rule list rides on. ``apply_policy``
 remains, deprecated with no successor, as the generic escape hatch for
-vendor-shaped policies beyond that surface. Application-match steering grows on evidence.
+vendor-shaped policies beyond that surface, and ``remove_policy``, deprecated with it, removes
+only an object of the kind ``apply_policy`` writes. Application-match steering grows on
+evidence.
 """
 
 from __future__ import annotations
@@ -51,21 +53,58 @@ class SdwanPolicyManager(Protocol):
         ``set_uplink_selection``, ``set_default_uplink``, ``set_active_active_vpn``)
         cover what a policy expresses.
 
+        A write rejected at any step raises naming the step; the driver puts nothing back. The state
+        is then the as-found SD-WAN policy where the family commits atomically, otherwise the steps
+        applied before the rejection.
+
         Deprecated, with no successor. Removal not before the first release 6 months after the
         release that deprecates it.
         """
         ...
 
+    @deprecated(
+        "Deprecated, with no successor, as for apply_policy: a rule is removed by writing "
+        "set_uplink_selection without it, an SLA policy by remove_sla_policy. Removal not "
+        "before the first release 6 months after the release that deprecates it.",
+        category=None,
+    )
     def remove_policy(self, name: str) -> None:
-        """Remove the SD-WAN policy with the given name."""
+        """Remove the SD-WAN policy object of the kind ``apply_policy`` writes, by its name.
+
+        No record defines the name, so the member is deprecated rather than given a key.
+        During the period this member removes the SD-WAN policy object of the kind
+        ``apply_policy`` writes (the driver's docstring names the kind per family, with its
+        source) whose name is *name*, where exactly one is held, and refuses per value
+        (``NotSupportedError``, naming *name*), nothing sent, where none of that kind or several
+        answer. Who created the object plays no part. On a family whose policy object is a kind
+        another member of this capability writes (an uplink-selection rule, which
+        ``set_uplink_selection`` owns; an SLA policy, which ``configure_sla_policy`` and
+        ``remove_sla_policy`` own), the member is refused whole (``NotSupportedError``).
+
+        The member selects nothing by a label (``UplinkSelectionRule.name`` is one) and reaches
+        no concern another member writes (``docs/archetypes/README.md``, "Read and write reach"
+        and "Nothing picked"). No read reports the objects ``apply_policy`` writes, so the
+        member has no paired read, as released.
+
+        Deprecated, with no successor, as for ``apply_policy``: a rule is removed by writing
+        ``set_uplink_selection`` without it, an SLA policy by ``remove_sla_policy``. Removal not
+        before the first release 6 months after the release that deprecates it.
+        """
         ...
 
     def configure_sla_policy(self, policy: SLAPolicy) -> None:
-        """Configure an SLA policy on the SD-WAN device."""
+        """Configure an SLA policy on the SD-WAN device.
+
+        *name* is the key, one policy per name (``SLAPolicy``): the member creates the policy
+        ``policy.name`` or updates it in place.
+        """
         ...
 
     def remove_sla_policy(self, name: str) -> None:
-        """Remove the SLA policy with the given name."""
+        """Remove the SLA policy with the given name.
+
+        *name* is the key, one policy per name (``SLAPolicy``); ``KeyError`` where none answers.
+        """
         ...
 
     def get_application_flows(
@@ -73,36 +112,100 @@ class SdwanPolicyManager(Protocol):
         since_s: int = 60,
         app_filter: str | None = None,
     ) -> list[AppFlow]:
-        """Return application flows observed in the last *since_s* seconds."""
+        """Return application flows observed in the last *since_s* seconds.
+
+        Where the plane publishes no per-flow record, an entry is an aggregate (per
+        application, or per application and destination), and a field the plane does not
+        publish reads ``""``.
+        """
         ...
 
     def get_default_uplink(self) -> str:
         """Return the name of the network's default (primary) uplink.
 
-        The default uplink carries all default-routed traffic that no
-        uplink-selection rule steers elsewhere — e.g. ``"wan1"``. Vendor
-        drivers map this to their primary-uplink notion.
+        It is the uplink the family designates as primary — e.g. ``"wan1"`` — by the uplink
+        name (``testprotocols.wan_uplinks``). It carries all default-routed traffic that no
+        uplink-selection rule steers elsewhere only while ``load_balancing_enabled`` is not
+        ``True`` (``get_uplink_selection_settings``); with load balancing on, default-routed
+        traffic is shared and the primary keeps its designation. ``""`` means no single
+        default: the family holds no primary, and a driver never names one by position or by
+        inference from a cost or priority. A designation is a setting the family documents as
+        the default or primary uplink; a cost, priority, weight or position is not one
+        ("Nothing picked"). A family that holds no such setting reads ``""`` (``None`` after
+        the period) on every unit, accepts ``set_default_uplink(None)`` as a write that
+        changes nothing, and refuses a named uplink (``NotSupportedError``, nothing sent).
+
+        Deprecated: ``""`` as "no single default"; the return type becomes ``str | None``,
+        with ``None`` where the family holds no primary, and ``""`` means that until then.
+        Removal not before the first release 6 months after the release that deprecates it.
         """
         ...
 
-    def set_default_uplink(self, uplink: str) -> None:
-        """Set the network's default (primary) uplink to *uplink*.
+    def set_default_uplink(self, uplink: str | None) -> None:
+        """Set the network's default (primary) uplink, or remove it with ``None``.
 
-        Changes only which uplink carries default-routed traffic; the
-        ordered uplink-selection rules (``set_uplink_selection``) are left
-        untouched. Drivers reject names the product cannot express (e.g.
-        an uplink the appliance does not have) rather than approximating.
+        *uplink* is the uplink name (``testprotocols.wan_uplinks``). Changes only which uplink
+        the family designates as primary; the ordered uplink-selection rules
+        (``set_uplink_selection``) are left untouched. Drivers reject names the product cannot
+        express (e.g. an uplink the appliance does not have) rather than approximating.
+        ``set_default_uplink(None)`` removes the primary; a family that always holds one refuses
+        ``None`` per value (``docs/archetypes/README.md``, "Per-value refusal"). A designation
+        is a setting the family documents as the default or primary uplink; a cost, priority,
+        weight or position is not one ("Nothing picked"). A family that holds no such setting
+        reads ``""`` (``None`` after the period) on every unit, accepts
+        ``set_default_uplink(None)`` as a write that changes nothing, and refuses a named
+        uplink (``NotSupportedError``, nothing sent). Paired reads: ``get_default_uplink`` and
+        ``get_uplink_selection_settings``.
+
+        Where the family's primary-uplink notion is a preference several uplinks can
+        share, the other uplinks sharing it are moved below *uplink*, which ends their
+        load sharing; the driver states it.
         """
         ...
 
     def set_uplink_selection(self, rules: list[UplinkSelectionRule]) -> None:
         """Replace the ordered uplink-selection rule list with *rules*.
 
-        The list is the complete steering policy in evaluation order. A rule
-        referencing a ``performance_class`` requires the named ``SLAPolicy``
+        The list is the complete steering policy in evaluation order, as the read reports it. The
+        write replaces and removes what its read reports, a reported entry the list leaves out
+        whole. Where the read raises over an entry, a non-empty list raises the same
+        no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
+        entry that belongs to another function of the same device list is left as held
+        (``docs/archetypes/README.md``, "Read and write reach").
+
+        A rule referencing a ``performance_class`` requires the named ``SLAPolicy``
         to be configured (``configure_sla_policy``); products that cannot
         express arbitrary performance thresholds raise unsupported-capability
         for such rules rather than approximating.
+
+        On a family whose overlay exclusions are rules of this policy list
+        (``SiteToSiteVpn.set_vpn_exclusions``), a rule carrying the exclusion members' mark (the tag
+        or name mark the driver writes, which its docstring states) is neither reported nor written,
+        and a request whose steering rules' position relative to a held marked exclusion is not
+        determined by the request is refused per value, naming the rule
+        (``docs/archetypes/README.md``, "Matched by key"; proposal question 12, "One device list").
+        Where what the two lists mean fixes the order, the position counts as determined
+        (``docs/archetypes/README.md``, "Matched by key"). Where the family's rules cannot carry the
+        mark, the member refuses (``NotSupportedError``, naming the rule).
+
+        Requested entries are paired with held ones by the key, ``(scope, match)``
+        (``UplinkSelectionRule``) (``docs/archetypes/README.md``, "Matched by key";
+        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
+        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
+        a label are accepted where the family holds the name as a label; where the family's device
+        keys the entry by that name (it refuses a second entry of one name), a request holding two
+        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
+        sent.
+
+        Where the device holds two entries of one key, the read reports both. A write whose list
+        leaves that key out is sent and removes both, the empty list included. A write whose list
+        keeps the key is refused per value (``NotSupportedError``), naming the entries, and nothing
+        is sent, since the driver cannot tell which of the two to keep; writing the list without
+        that key first is the way out. What a cut-off write of the same function left, two entries
+        of one key or one object the record cannot state, is completed instead
+        (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
+        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
+        a caller error: a device can hold it.
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found uplink-selection rule list
@@ -112,7 +215,23 @@ class SdwanPolicyManager(Protocol):
         ...
 
     def get_uplink_selection(self) -> list[UplinkSelectionRule]:
-        """Return the uplink-selection rules in evaluation order."""
+        """Return the uplink-selection rules in evaluation order.
+
+        Every rule is reported but those named below; a match condition the record has no field for
+        is named in the rule's ``unreported_matches`` (``UplinkSelectionRule``).
+
+        On a family whose overlay exclusions are rules of this policy list
+        (``SiteToSiteVpn.get_vpn_exclusions``), a rule carrying the exclusion members' mark (the
+        tag or name mark the driver writes, which its docstring states) is not reported: it is
+        an exclusion, read through ``SiteToSiteVpn``; a rule without the mark is a steering
+        rule. Where the family's rules cannot carry the mark, the member refuses
+        (``NotSupportedError``, naming the rule).
+
+        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
+        reports") counts for this member, a rule in a policy container of another name than the
+        driver's is reported by no function, for now; the driver's docstring says so and names the
+        container.
+        """
         ...
 
     def get_sla_policies(self) -> list[SLAPolicy]:
@@ -143,5 +262,10 @@ class SdwanPolicyManager(Protocol):
         before arranging classes. Paired read:
         ``get_uplink_selection_settings``; the ordered rule list and the
         default uplink are left untouched.
+
+        Where the family's overlay tunnels are always concurrent, or never, the member
+        raises the unsupported-capability error (``NotSupportedError``). Where the family can
+        enable concurrent tunnels but has no form that keeps a single tunnel in use,
+        ``False`` is refused per value (``docs/archetypes/README.md``, "Per-value refusal").
         """
         ...

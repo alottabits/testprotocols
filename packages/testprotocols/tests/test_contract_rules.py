@@ -7,6 +7,11 @@
   the standard signature (``category=DeprecationWarning``) and never warns.
 - C2: every ``@deprecated(...)`` in ``packages/*/src`` passes ``category=None``, so the
   marker is seen by the type checkers and nothing warns at run time.
+- Rung 5 (``docs/proposals/README.md``, "How rung 5 is done"): a released member split at the
+  method-grain review (managed-router design §6 "Method grain") keeps its name, carries the
+  ``@deprecated`` marker naming the split members, and its register row, marker, docstring
+  and *Deprecated* changelog entry agree (``scripts/deprecation_parity.py``,
+  ``changelog_entries.register_problems``).
 - C4: a protocol member added since the last release (``git describe --tags`` from
   ``HEAD``; releases are tagged ``vX.Y.Z``) has no released form, so a parameter typed
   with an enum takes the bare enum, never ``E | str`` (or ``E | int``). The comparison is
@@ -26,7 +31,9 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from changelog_entries import CHANGELOG, DEPRECATIONS, register_problems
 from contract_surface import enum_param_problems, read_surface
+from deprecation_parity import problems as deprecation_problems
 
 _ROOT = Path(__file__).resolve().parents[3]
 _PROTOCOLS = _ROOT / "packages" / "testprotocols" / "src" / "testprotocols"
@@ -135,3 +142,26 @@ def test_new_protocol_members_take_the_bare_enum(tmp_path: Path) -> None:
     head = read_surface(_ROOT)
     problems = enum_param_problems(base, head)
     assert problems == [], "\n".join(problems)
+
+
+_CREATE_ZONE_MARKER = (
+    "Deprecated: use add_zone, add_zone_interface, add_zone_network and set_zone_defaults. "
+    "Removal not before the first release 6 months after the release that deprecates it."
+)
+
+
+def test_create_zone_is_deprecated_beside_the_split_members() -> None:
+    (zones,) = [
+        s for s in read_surface(_ROOT).by_name("FirewallZones") if s.package == "testprotocols"
+    ]
+    create = zones.members["create_zone"]
+    assert create.deprecated and create.marker == _CREATE_ZONE_MARKER
+    assert {"add_zone", "add_zone_interface", "add_zone_network"} <= set(zones.members)
+    assert not zones.members["add_zone"].deprecated
+
+
+def test_deprecations_agree_with_the_register_and_the_changelog() -> None:
+    assert deprecation_problems(_ROOT) == []
+    changelog = (_ROOT / CHANGELOG).read_text("utf-8")
+    register = (_ROOT / DEPRECATIONS).read_text("utf-8")
+    assert register_problems(changelog, register) == []

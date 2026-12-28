@@ -1,14 +1,18 @@
-"""Packet capture operations — context manager wrapping tcpdump lifecycle.
+"""Packet capture operations — context manager wrapping a capture's lifecycle.
 
 Receives a resolved ``pcap`` template instance from the caller.
 """
 
 from __future__ import annotations
 
-from collections.abc import Generator
+import warnings
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 
+from testprotocols.models import CaptureFilter
 from testprotocols.pcap_capture import PcapCapture
+
+from testoperations._renamed import read_session, start_session, stop_capture_of
 
 
 @contextmanager
@@ -17,25 +21,32 @@ def tcpdump(
     fname: str,
     interface: str,
     filters: str | None = None,
+    *,
+    capture_filter: CaptureFilter | None = None,
 ) -> Generator[None, None, None]:
-    """Context manager that starts a tcpdump capture and stops it on exit.
+    """Context manager that starts a capture into *fname* on *interface* and stops it on exit.
 
-    The capture is written to *fname* on the device. An optional BPF *filters* string is
-    forwarded as the protocol's ``additional_filters``. The stop uses the process identifier
-    the start returned.
+    *capture_filter* is what the capture keeps (``None``: every packet). The operation calls
+    ``start_capture`` / ``stop_capture`` when the driver has them and the released
+    ``start_tcpdump`` / ``stop_tcpdump`` otherwise; *capture_filter* needs ``start_capture``
+    (``ValueError`` without it). The stop uses the session id the start returned.
 
-    The released operation passed *fname* and *interface* in the wrong order for
-    :meth:`~testprotocols.pcap_capture.PcapCapture.start_tcpdump` (``interface`` first, the
-    file as ``output_file``) and stopped the capture by *fname*; it now makes the protocol's
-    calls.
+    Deprecated: *filters*, a BPF expression; use *capture_filter*. A call that passes it warns
+    (``DeprecationWarning``) and starts the capture through ``start_tcpdump``; passing both
+    raises ``ValueError``. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
-    process_id = pcap_capture.start_tcpdump(
-        interface, None, output_file=fname, additional_filters=filters or ""
+    if filters:
+        warnings.warn(
+            "tcpdump(filters) is deprecated; pass capture_filter", DeprecationWarning, stacklevel=3
+        )
+    session = start_session(
+        pcap_capture, interface, fname, capture_filter=capture_filter, bpf=filters
     )
     try:
         yield
     finally:
-        pcap_capture.stop_tcpdump(process_id)
+        stop_capture_of(pcap_capture)(session)
 
 
 def read_tcpdump(
@@ -43,10 +54,33 @@ def read_tcpdump(
     fname: str,
     opts: str = "",
     rm_pcap: bool = True,
+    *,
+    display_filter: str | None = None,
+    fields: Sequence[str] = (),
 ) -> str:
-    """Read a pcap file *fname* via tshark.
+    """Read the capture file *fname* through the harness's decoder.
 
-    *opts* is forwarded as additional tshark arguments.  If *rm_pcap* is True
-    the pcap file is removed after reading.
+    *display_filter* narrows the packets read and *fields* selects what is printed (one line
+    per packet, one tab-separated column per field). The operation calls ``read_capture`` when
+    the driver has it and the released ``tshark_read_pcap`` otherwise. If *rm_pcap* is True the
+    file is removed after reading.
+
+    Deprecated: *opts*, raw decoder arguments; use *display_filter* and *fields*. A call that
+    passes it warns (``DeprecationWarning``) and reads through ``tshark_read_pcap``, the
+    structured options first. Removal not before the first release 6 months after the release
+    that deprecates it.
     """
-    return pcap_capture.tshark_read_pcap(fname, additional_args=opts, rm_pcap=rm_pcap)
+    if opts:
+        warnings.warn(
+            "read_tcpdump(opts) is deprecated; pass display_filter and fields",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+    return read_session(
+        pcap_capture,
+        fname,
+        display_filter=display_filter,
+        fields=fields,
+        opts=opts,
+        rm_pcap=rm_pcap,
+    )

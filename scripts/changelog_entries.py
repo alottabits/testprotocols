@@ -85,6 +85,7 @@ class Row:
     item: str
     kind: str
     deprecated_in: str
+    replacement: str = ""
 
 
 def _collapse(text: str) -> str:
@@ -212,7 +213,7 @@ def register_rows(text: str) -> list[Row]:
         cells = [c.strip() for c in _CELL_SPLIT.split(line.strip())[1:-1]]
         if len(cells) != 5 or cells[0] == "item" or set(cells[0]) <= {"-", " ", ":"}:
             continue
-        rows.append(Row(i + 1, package, cells[0], cells[2], cells[3]))
+        rows.append(Row(i + 1, package, cells[0], cells[2], cells[3], cells[1]))
     return rows
 
 

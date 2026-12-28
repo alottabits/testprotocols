@@ -9,6 +9,8 @@ inventory-string -> Protocol binding and the per-archetype capability set
 
 from __future__ import annotations
 
+import typing
+
 import pytest
 from _helpers import protocol_attrs
 from testprotocols.devices import DeviceTypeSpec, all_device_types, get_device_type
@@ -19,8 +21,9 @@ from testprotocols.devices.client import (
     QoeMeasurementClientDevice,
     WlanClientDevice,
 )
-from testprotocols.devices.cpe import CpeDevice
+from testprotocols.devices.cpe_gateway import CpeGatewayDevice
 from testprotocols.devices.infra import AcsDevice, ProvisionerDevice, TftpDevice
+from testprotocols.devices.router import ManagedRouterDevice
 from testprotocols.devices.sdwan import SdwanApplianceDevice, SdwanRouterDevice
 from testprotocols.devices.switch import L2Switch, L3Switch, L3SwitchRouted
 from testprotocols.devices.traffic import (
@@ -29,15 +32,23 @@ from testprotocols.devices.traffic import (
 )
 from testprotocols.devices.voice import SipPhoneDevice, SipServerDevice
 from testprotocols.devices.wan import WanServerDevice
+from testprotocols.wan_link_admin import WanLinkAdmin
+
+# The superseded class is read through the registry: a direct import is deprecated.
+_linux_cpe = get_device_type("linux_cpe")
+assert _linux_cpe is not None
+CpeDevice: type = _linux_cpe.protocol
 
 _ALL_ARCHETYPES = (
     AcsDevice,
     CpeDevice,
+    CpeGatewayDevice,
     IperfTrafficGeneratorDevice,
     L2Switch,
     L3Switch,
     L3SwitchRouted,
     LanClientDevice,
+    ManagedRouterDevice,
     ProvisionerDevice,
     QoeClientDevice,
     QoeMeasurementClientDevice,
@@ -67,6 +78,7 @@ def test_all_device_types_registered() -> None:
         "linux_qoe_client",
         "linux_qoe_measurement_client",
         "linux_cpe",
+        "cpe_gateway",
         "linux_acs",
         "linux_provisioner",
         "linux_tftp",
@@ -80,6 +92,7 @@ def test_all_device_types_registered() -> None:
         "managed_switch_l2",
         "managed_switch_l3",
         "managed_switch_l3_routed",
+        "managed_router",
     }
     assert expected == set(all_device_types().keys())
 
@@ -99,6 +112,12 @@ def test_sdwan_appliance_registered() -> None:
     spec = get_device_type("sdwan_appliance")
     assert isinstance(spec, DeviceTypeSpec)
     assert spec.protocol is SdwanApplianceDevice
+
+
+def test_cpe_gateway_registered() -> None:
+    spec = get_device_type("cpe_gateway")
+    assert spec is not None
+    assert spec.protocol is CpeGatewayDevice
 
 
 def test_cpe_registered() -> None:
@@ -222,22 +241,24 @@ def test_sdwan_appliance_aggregates_expected_capabilities() -> None:
         "vpn",
         "info",
         "ownership",
+        "wan_admin",
     }
     actual = protocol_attrs(SdwanApplianceDevice)
     assert expected <= actual, f"missing: {expected - actual}"
     for scalar in ("model", "manages_network"):
         assert scalar not in actual, f"device-level scalar {scalar} must be gone"
+    # wan_admin switches an uplink's own setting off and on: every reviewed appliance family
+    # holds the setting (the own-state proposal, P17), so the archetype composes WanLinkAdmin;
+    # the 2026-06-12 move in SPLITS.md is reversed for the appliance (its 2026-12-22 note).
+    assert typing.get_type_hints(SdwanApplianceDevice)["wan_admin"] is WanLinkAdmin
     # device_management is Linux-host-shaped (ps/memory/board-logs/file-content)
     # and intentionally NOT on the managed-appliance archetype — see GAPS.md.
-    # wan_admin (forced link-down) is likewise host-substrate-only: an
-    # API-managed appliance cannot admin-down its own uplink — see SPLITS.md.
     for twin_ism in (
         "conntrack",
         "pcap",
         "ip_interface",
         "nat",
         "device_management",
-        "wan_admin",
     ):
         assert twin_ism not in actual, f"{twin_ism} must not be on the appliance archetype"
 
@@ -615,7 +636,7 @@ def test_l3_switch_excludes_host_substrate_levers() -> None:
 
     Routed-interface config is switch-native (``routed_interfaces``), not the
     Linux-host-shaped ``ip_interface``; firewall / NAT / conntrack belong on the
-    CPE/router archetypes; wan_admin is a Linux-only forced link-down lever.
+    CPE/router archetypes; wan_admin is a WAN-edge lever; a switch has no WAN uplink.
     """
     actual = protocol_attrs(L3Switch)
     for host_lever in (
@@ -643,3 +664,49 @@ def test_l3_switch_routed_excludes_host_substrate_levers() -> None:
         "wan_admin",
     ):
         assert host_lever not in actual, f"{host_lever} must not be on L3SwitchRouted"
+
+
+def test_managed_router_registered() -> None:
+    spec = get_device_type("managed_router")
+    assert isinstance(spec, DeviceTypeSpec)
+    assert spec.protocol is ManagedRouterDevice
+
+
+def test_managed_router_aggregates_expected_capabilities() -> None:
+    expected = {
+        "device_name",
+        "device_type",
+        "interfaces",
+        "routing_read",
+        "static_routes",
+        "ospf",
+        "bgp",
+        "nat",
+        "acl",
+        "firewall_zones",
+        "traffic_shaping",
+        "vpn",
+        "interface_dhcp",
+        "dhcp_client",
+        "fhrp",
+        "network_probe",
+        "pcap",
+        "ntp",
+        "syslog",
+        "discovery",
+        "info",
+        "ownership",
+        "port_status",
+        "link_aggregation",
+        "device_lifecycle",
+        "health",
+        "aaa",
+        "operator_login",
+        "probes",
+        "flow_export",
+        "port_link",
+        "control_plane",
+        "management_services",
+        "snmp_agent",
+    }
+    assert protocol_attrs(ManagedRouterDevice) == expected

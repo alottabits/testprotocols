@@ -21,11 +21,12 @@ def test_telemetry_fields_and_defaults() -> None:
     t = Telemetry(uptime_seconds=12.5)
     assert (t.uptime_seconds, t.cpu_load_percent, t.mem_used_percent) == (12.5, None, None)
     full = Telemetry(1.0, 2.0, 3.0)
-    assert dataclasses.astuple(full) == (1.0, 2.0, 3.0)
+    assert dataclasses.astuple(full) == (1.0, 2.0, 3.0, None)
     assert [f.name for f in dataclasses.fields(Telemetry)] == [
         "uptime_seconds",
         "cpu_load_percent",
         "mem_used_percent",
+        "boot_time",
     ]
 
 
@@ -78,7 +79,9 @@ class _Router:
     def get_wan_path_metrics(self) -> dict[str, PathMetrics]:
         return {}
 
-    def get_link_health(self, wan_label: str) -> LinkHealthReport:
+    def get_link_health(
+        self, uplink: str | None = None, *, wan_label: str | None = None
+    ) -> LinkHealthReport:
         raise NotImplementedError
 
     def get_routing_table(self) -> list[RouteEntry]:

@@ -2,7 +2,7 @@
 
 | Field    | Value                                                                                                                                                                                                                                                                                                                       |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status   | Implemented                                                                                                                                                                                                                                                                                                                 |
+| Status   | Implemented; verified 2026-10-29 against the reference corpus                                                                                                                                                                                                                                                               |
 | Author   | rjvisser                                                                                                                                                                                                                                                                                                                    |
 | Date     | 2026-06-14 (updated 2026-06-14: Arista EOS verification — CCS-720XP Series added as a cross-vendor verification column; see *Cross-vendor neutrality v2*; default-VRF scope made explicit + VRF deferral; composed L2 layer gains AAA/RADIUS + FirstHopSecurity + NtpConfig)                                                                                                                                                                       |
 | Related  | `docs/architecture/l2-switch-protocol-design.md` (the composed L2 capability layer — read it first), `docs/architecture/sdwan-appliance-protocol-design.md` (the API-managed-device exclusion precedent), `packages/testprotocols/GAPS.md` (L2Bridge HIGH entry; IgmpSnooping / PortMirror / MulticastRouting deferrals), `packages/testprotocols/SPLITS.md` (Router RIB carve-out; ApplianceVlans SVI/DHCP reuse; unified SwitchAcl), `packages/testprotocols/LEVELS.md` (`MacTableWhiteBox`), `devices/switch.py` and `models/switch.py` (authored in the L2Switch doc; this doc adds to / composes them), `models/switch_routing.py` (proposed/new — authored by this doc), `radius_client.py` (composed L2-layer AAA reuse), `ntp_config.py` (composed L2-layer NTP, new) |
@@ -152,6 +152,8 @@ class L3Switch(L2Switch, Protocol):
     switch_qos: SwitchQos                 # QoS rule list + DSCP→CoS map + trust mode
     syslog: SyslogConfig                  # reuse-as-is — remote-logging destinations
     ntp: NtpConfig                        # new — NTP server config (small/generic, the time-sync sibling of syslog)
+    placement: PlacementPorts             # composed after this review — the ports a testbed may re-VLAN to place a client
+    info: DeviceInfo                      # composed after this review — inventory identity (hardware model)
 
     # ── L3 capability layer (this document) ──
     routed_interfaces: RoutedInterfaces   # new (reshape of ApplianceVlans) — SVI + routed port
@@ -245,6 +247,9 @@ optional `vrf: str | None` field on these four models + a `vrf` selector on the
 reads), to be added when a VRF-capable driver and a driving test arrive. See
 §"Tracking-file entries".
 
+*Replaced for `Ospf` on 2026-12-26: its members select a process by routing instance and
+version; the delta of that date at the end. `RoutedInterfaces` still names no VRF.*
+
 ### `routed_interfaces: RoutedInterfaces` — **6/6**
 SVIs (one L3 interface per VLAN) and routed ports, reshaped from the appliance's
 `VlanConfig`. `RoutedInterfaces` lists/gets/sets routed interfaces; each carries
@@ -258,11 +263,23 @@ on the unsupported facets, not a contract leak.
 
 ### `static_routes: StaticRoutes` — **6/6** (reuse-as-is)
 The existing `StaticRoute(name, destination_cidr, next_hop)` per-entry CRUD
-surface is vendor-neutral with no WAN coupling and directly satisfies the switch
+surface (from 0.14.0 one record per next hop, keyed by `(vrf, destination_cidr,
+gateway, interface)`: the 2026-12-13 delta) is vendor-neutral with no WAN coupling and directly satisfies the switch
 role. **Cross-vendor:** all six store static routes as individual objects;
 UniFi caps the GUI route count (◐) and FortiSwitch is standalone-only (◐).
 
+**2026-12-04 — the route name.** `StaticRoute.name` has a stated meaning (the harmonisation
+proposal's Design delta (2026-12-04) (f), the maintainer's decision;
+`docs/architecture/static-routes-protocol-design.md`, 2026-12-04): a free name where the
+family holds one (a name, description or comment field); a family with no such field accepts
+only the destination prefix as the name and refuses another name per value. The rule holds
+for every archetype that composes `StaticRoutes`; on this tier it concerns one family. The
+record above stands as written.
+
 ### `routing_read: RoutingRead` — **6/6 capability (dynamic-RIB facet 3/6)**
+*Later evidence:* "Verification record (2026-10-29)" below and the `RoutingRead` docstring
+supersede the counts in this section (kept as history).
+
 A read-only routing-table surface — `get_routing_table() -> list[RouteEntry]` —
 carved out of the WAN-edge `Router`. `RouteEntry` is shared; the WAN-uplink
 methods stay on `Router`. The capability splits per-method, and the split is what
@@ -334,7 +351,9 @@ This lets Meraki's whole-switch warm-spare map into the same concept as Aruba CX
 IPS-signature precedent: assert behaviour, not vendor protocol internals). The
 record is whole-config-replace per redundancy group:
 `RedundancyGroup(group_id, virtual_ip, role: RedundancyRole, interface)`, listed
-/ get / set on the bound routed interface. **Cross-vendor (5/6, counting ◐ as
+/ get / set on the bound routed interface (from 0.14.0 the record also holds
+`secondary_virtual_ips`, `priority` and `preempt`, required keyword-only, and
+`remove_group` removes a group: the 2026-12-13 delta). **Cross-vendor (5/6, counting ◐ as
 present, the same convention used for `RoutedInterfaces` / `StaticRoutes` /
 `InterfaceDhcp`):** Aruba CX / Juniper VRRP and Catalyst HSRP/VRRP/GLBP are full
 (3 ✓); Meraki warm-spare (◐) and FortiSwitch standalone-only (◐) map in (2 ◐);
@@ -728,3 +747,424 @@ and a vendor-isolation grep ensuring no product name or vendor id appears
 anywhere in the `testprotocols` **package source** (the contract surface).
 Product names appear only in design docs like this one, where they document the
 cross-vendor concept check — never in a model, enum, or protocol.
+
+## Verification record (2026-10-29)
+
+The archetype was verified against one reference driver per column of the neutrality table
+in the maintainers' private reference corpus, at corpus `main` commit
+`d4cf5c46ffc431e0a53535f5500b3bf204a48144`. Each driver maps every member of the 24 capabilities `L3Switch`
+composes as shipped — the composed L2 layer with `placement: PlacementPorts` and
+`info: DeviceInfo`, which the archetype block above predates, and the L3 layer; 70
+members — and, on the five columns carrying the routed variant, the four `Bgp` members of
+`L3SwitchRouted` (25 capabilities, 74 members), onto the family's published
+machine-readable or scripted management plane, citing the document and section it follows,
+or raises unsupported-capability citing where the absence is documented. The inherited L2
+layer is counted as each L3 driver itself grades it; on the five columns that share a
+management plane with a column of the L2 document's table, it equals that column's cells
+in the L2 document's verification record. A cell is graded by the published plane, never
+by a web UI. The shape was taken as fixed: nothing in the package changed, and the
+findings below are held for the harmonisation review.
+
+**Families and version lines.**
+
+| Column | Family | Management plane and version line |
+| --- | --- | --- |
+| 1 | Meraki MS355 | Dashboard API v1 (reference v1.75.1) with the switch routing calls; MS firmware line, not contradicted |
+| 2 | Aruba CX 6300 | AOS-CX 10.15 REST API, login session |
+| 3 | Juniper EX4400 | Junos OS 23.4 CLI (ELS) over SSH, `configure private` and `commit` |
+| 4 | Catalyst 9300 | IOS-XE 17.12 CLI over SSH |
+| 5 | UniFi Pro Max | UniFi Network application Integration API, 9.4 line (reference 9.4.19), which publishes no L3 operation; the PoE variant, as for the L2 column sharing the plane |
+| 6 | FortiSwitch 400 | FortiSwitchOS 7.6 REST API, standalone (no FortiLink), administrator session login (the 7.6 documentation publishes no API-token user); the documents read are the FortiSwitchOS 7.6.7 CLI Reference and Administration Guide |
+| 7 | Arista CCS-720XP | EOS 4.33 eAPI (JSON-RPC over HTTPS); the EOS manual read at 4.36.2F |
+
+**Counts over the 70 members.** Mapped; mapped with a stated gap (a `partial:` line on the
+member, or on the capability's implementation as a whole, which counts for each of its
+members); unsupported (the product lacks the member, or its classification is unverified:
+in parentheses); unsupported, plane reach (the product has the feature — its UI
+or its CLI reaches it — and the published plane does not).
+
+| Family | Mapped | Mapped with a stated gap | Unsupported | Unsupported, plane reach | Total |
+| --- | --- | --- | --- | --- | --- |
+| Meraki MS355 | 45 | 14 | 11 | 0 | 70 |
+| Aruba CX 6300 | 68 | 0 | 0 | 2 | 70 |
+| Juniper EX4400 | 68 | 1 | 1 | 0 | 70 |
+| Catalyst 9300 | 69 | 0 | 1 | 0 | 70 |
+| UniFi Pro Max | 7 | 1 | 22 (12) | 40 | 70 |
+| FortiSwitch 400 | 66 | 2 | 1 | 1 | 70 |
+| Arista CCS-720XP | 66 | 2 | 2 | 0 | 70 |
+| **All seven** | **389** | **20** | **38 (12)** | **43** | **490** |
+
+**Counts over the 4 `Bgp` members (the routed variant).**
+
+| Family | Mapped | Mapped with a stated gap | Unsupported | Unsupported, plane reach | Total |
+| --- | --- | --- | --- | --- | --- |
+| Aruba CX 6300 | 4 | 0 | 0 | 0 | 4 |
+| Juniper EX4400 | 4 | 0 | 0 | 0 | 4 |
+| Catalyst 9300 | 4 | 0 | 0 | 0 | 4 |
+| FortiSwitch 400 | 3 | 0 | 0 | 1 | 4 |
+| Arista CCS-720XP | 4 | 0 | 0 | 0 | 4 |
+| **All five** | **19** | **0** | **0** | **1** | **20** |
+
+Across the seven drivers' own modules: 173 `lossy:` lines (a rendering that loses
+information), 8 `partial:` lines (a gap in a supported member) and 74 `unverified:` lines
+(a field, reply shape or classification the cited page does not print); with the L2
+modules the five shared-plane drivers run, 293, 21 and 131; counting a line whose first
+token, after an optional comment marker (`#` or `#:`), is the annotation.
+
+**Unsupported cells.**
+
+| Member | Families | Where the absence is documented |
+| --- | --- | --- |
+| `DeviceInfo.manufacturer` | Meraki MS355, Juniper EX4400, Catalyst 9300, UniFi Pro Max, FortiSwitch 400 | each plane's device read publishes no manufacturer field |
+| the other inherited L2 cells of a shared plane | Meraki MS355 (10), UniFi Pro Max (14, of which 10 classification unverified), Arista CCS-720XP (2) | as the L2 document's verification record lists them for the column sharing the plane |
+| `Ospf.set_ospf_config`, `get_ospf_config`; `GatewayRedundancy.list_groups`, `get_group`, `set_group` | UniFi Pro Max | the datasheet's layer 3 features name no OSPF and no first-hop redundancy; the application's OSPF requires a gateway |
+| `RoutingRead.get_routing_table` | UniFi Pro Max (classification unverified) | no routing endpoint; the vendor's article shows the routing inputs, not a route-table view |
+| `InterfaceDhcp.get_dhcp_leases` | UniFi Pro Max (classification unverified) | no endpoint; the clients read prints an address but no lease, network or VLAN |
+
+**Unsupported, plane reach.** Aruba CX 6300: `FirstHopSecurity.set_dai`, `set_arp_trust`
+(the CLI configures Dynamic ARP Inspection; the 10.15 REST reference carries no attribute
+for it). FortiSwitch 400: `RadiusClient.test_server_reachable` and, on the routed variant,
+`Bgp.get_bgp_neighbors` (both published as CLI commands only; the REST monitor reads carry
+neither). UniFi Pro Max: the L2 column's 32, plus `RoutedInterfaces` (3), `StaticRoutes`
+(3), `InterfaceDhcp.set_interface_dhcp` and `get_interface_dhcp` (2) — 8 L3 cells — each sourced to the Integration API reference (no endpoint) and
+the vendor's article that shows the feature in the application.
+
+`QosRule.match`, deprecated in 0.13.0, is filled beside `classifier` on every rule read,
+and every rule write reads `classifier` first.
+
+**Corrections to the neutrality table.** One rule for every column: a capability cell that
+changes, and a member graded ✗ where the design's cell does not already say ✗, is listed;
+a member graded ◐ is counted above under "mapped with a stated gap" and listed only where
+it lowers a design cell that reads plain ✓ (a cell already ◐ keeps its ◐ members to the
+count). A plane-reach ✗ records the published plane's coverage, not the product's: the
+family has the member. A classification-unverified ✗ is counted as unsupported with its
+classification open: the published material settles neither a product absence nor a UI
+feature (12 cells, all in column 5). The archetype block above lists the composed L2 layer
+without `placement` and `info`: `L3Switch` composes 24 capabilities as shipped,
+`L3SwitchRouted` 25. The table grades the L3 layer; the inherited L2 layer has no row
+here, and on the five shared-plane columns it is corrected in the L2 document's record.
+Column 1: `InterfaceDhcp.get_dhcp_leases` ◐ (the network's client table, filtered to the
+interface's VLAN); gateway redundancy ◐ stands (warm spare: one group, no virtual IP or
+interface; a virtual IP is refused per value); the routing read ◐ stands (configuration
+view). Column 2: the L3 cells stand; on the inherited layer, Dynamic ARP Inspection ✗,
+plane reach, and `DeviceInfo.manufacturer` ✓. Columns 3 and 4: the L3 cells stand. Column
+5: routed interfaces, static routes, interface DHCP and the L3 ACL fields ◐ → ✗, plane
+reach (the application's UI routes networks on the switch, holds static routes and serves
+DHCP); the routing read ◐ → ✗ and `InterfaceDhcp.get_dhcp_leases` ✗ (classification
+unverified); OSPF and
+gateway redundancy ✗ stand (absent from the product). Column 6: the seven archetype rows graded ◐
+standalone (six "standalone only", gateway redundancy "VRRP standalone"; the deferred
+multicast row aside) are ✓ on the standalone plane — routed interfaces, static routes, the
+routing read with the learned routing table, OSPF, interface DHCP, gateway redundancy
+(whose two reads are ◐: the role is read from the configured priority, the elected state
+being CLI-only) and BGP, whose `get_bgp_neighbors` is ✗, plane reach; on the inherited
+layer, the RADIUS test ✗, plane reach, and `DeviceInfo.manufacturer` ✗. With the
+learned routing table published here, the design's dynamic-RIB facet count of 3/6 reads
+4/6 on the original review set and 5/7 with Arista: still below the 5/6 bar, so the
+best-effort framing holds. Column 7: the L3
+cells stand; gateway redundancy on Virtual ARP reads both nodes `PRIMARY`, as the v2 note
+says.
+
+**Findings for the harmonisation review.** Each changes no shape here. The findings on the
+inherited L2 layer are those of the L2 document's record, which hold for the five
+shared-plane columns; those below add the L3 layer and the two columns with an L2 layer of
+their own.
+
+- `DeviceInfo.manufacturer` is published on two of the seven columns (Aruba CX 6300, Arista CCS-720XP).
+- The archetype block lists the composed L2 layer without `placement` and `info` (24 capabilities shipped; 25 on the routed variant).
+- No member or model carries a VRF: the on-box planes (Aruba CX 6300, Juniper EX4400, Catalyst 9300, FortiSwitch 400, Arista CCS-720XP) address the default VRF or routing instance, and a non-default VRF has no input to refuse.
+- `RouteEntry.gateway`, `interface` and `metric` are `""` and 0 where the plane prints none, on every column that reads a routing table (Meraki MS355, Aruba CX 6300, Juniper EX4400, Catalyst 9300, FortiSwitch 400, Arista CCS-720XP), and in the learned BGP routes (Aruba CX 6300, Juniper EX4400, Catalyst 9300, FortiSwitch 400, Arista CCS-720XP); candidate `str | None`, `int | None`, as the SD-WAN appliance's record proposes.
+- `RouteOrigin` seeds five protocols: IS-IS, RIP and other printed protocols read `UNKNOWN` on every column with a learned routing table (Aruba CX 6300, Juniper EX4400, Catalyst 9300, FortiSwitch 400, Arista CCS-720XP).
+- `RedundancyGroup.virtual_ip` and `interface` have no counterpart on a warm spare (Meraki MS355); a group that prints no address reads `""` (Juniper EX4400, Aruba CX 6300, Catalyst 9300).
+- `RedundancyRole` is elected, not configured: the non-forwarding states of HSRP and VRRP read `SPARE` and a write sets a priority (Catalyst 9300, Juniper EX4400, Aruba CX 6300); the role is read from the configured priority where the elected state is not published (FortiSwitch 400); Virtual ARP is numberless and active-active (Arista CCS-720XP), as the vocabulary's `ACTIVE_ACTIVE` candidate notes.
+- `OspfConfig.router_id` is required text the plane does not publish, and OSPFv3 has no interface settings (Meraki MS355).
+- `RoutedInterface` names no default gateway, which the plane requires on the first IPv4 interface (Meraki MS355).
+- `RoutingRead`: the learned routing table is published on five of the seven columns, the configuration view only on Meraki MS355 (UniFi Pro Max publishes neither, classification unverified); the design's best-effort framing holds.
+- `RadiusClient`: the registry is keyed by address (Aruba CX 6300); accounting off on one server (`acct_port=None`) has no per-server form there (accounting is global) and is refused.
+- `StormControlConfig`: one rate per port over the enabled types (FortiSwitch 400).
+- `SwitchQos`: `set_dscp_cos_map` maps DSCP to a queue, not an 802.1p value (FortiSwitch 400); the QoS policy applies switch-wide (Aruba CX 6300) or on every interface (FortiSwitch 400).
+- `FirstHopSecurity`: `GLOBAL` is refused where snooping and inspection are per VLAN only (FortiSwitch 400); the docstring does not say what a per-VLAN call without its VLAN is (the drivers raise `ValueError`).
+- `SwitchAcl`: VLAN lists bind ingress only (Aruba CX 6300); bindings are ports only (FortiSwitch 400); a rule holds one port range (Aruba CX 6300, FortiSwitch 400).
+- `SwitchPort.isolated` has no port column (Aruba CX 6300) or is a private-VLAN port type (FortiSwitch 400); the voice VLAN is a VLAN flag (Aruba CX 6300) or an LLDP-MED policy (FortiSwitch 400); port mode follows the allowed VLANs (FortiSwitch 400).
+- Write scope: the network's OSPF settings (Meraki MS355), and on-box named objects shared between ports and methods (Aruba CX 6300, FortiSwitch 400); each written with the sharing stated, none graded unsupported.
+
+**Migration already announced (0.13.0; earliest removal: the first release on or after 2027-04-15, six months after 0.13.0).** A consumer pinned below
+0.13.0 already faces `QosRule.match` → `classifier` (at removal `match` goes and
+`classifier` becomes required). The findings propose that a harmonisation change land
+beside this migration, so a consumer migrates once; its deprecation period is set by that
+change.
+
+**`GAPS.md` entries.** The 2026-10-23 `LinkHealthReport.loss_percent` entry gains an
+update (the companion `RouteEntry` sentinels on every column that reads a routing table,
+and `RedundancyGroup.virtual_ip` `""` on three); the 2026-06-14 `Vrf` / multi-VRF entry gains
+an update (no switch member carries a VRF; the on-box planes address the default one).
+`DeviceInfo.manufacturer`, `RouteOrigin` and `RedundancyRole` are harmonisation candidates
+on existing members and vocabularies and have no entry of their own.
+
+**2026-12-03 — the harmonisation items.** The harmonisation proposal
+(`docs/proposals/2026-12-02-harmonisation.md`; its `feat:` PR) changed these cells of the
+seven columns; the record above stands as it was verified. P1: `DeviceInfo.manufacturer` and
+`serial_number` return `None` where the family publishes no field instead of raising
+(`manufacturer` read on two columns, `None` on five; `serial_number` `None` on one); `oui`
+is six upper-case hexadecimal digits, from the address the vendor calls the base or system
+MAC on four columns and from the controller's device MAC, inferred, on two, and `None` on
+the one column whose only source was an interface address. P5: `RouteOrigin.RIP` is read on
+five columns, `ISIS` on four and `AGGREGATE` on three (P5's evidence counted two: the
+third reads an IS-IS summary route as `AGGREGATE`, under P5's sentence on the origin a
+family's cited reference describes that way). P6: `SpanningTree.get_mode` reads
+`StpMode.OFF` on five columns; one column refuses `set_mode(StpMode.OFF)` per value. P8:
+`SwitchQos.get_trust_mode` is read on five columns and `get_dscp_cos_map` on five; the
+column that maps DSCP to a queue writes the map with its stated loss and refuses the read.
+P2: the column that printed an all-zero router id reports `""`;
+`GatewayRedundancy.set_group` with an empty virtual address writes a group holding none on
+three columns (on one of them only for a new group or one holding no address; a held group
+holding one is refused per value after the read) and is refused per value on three; an empty
+interface is refused per value on five, and the warm-spare column, which holds no interface,
+accepts an empty one and refuses any other per value. Driver-facing text met after
+alignment: `FirstHopSecurity`'s global scope is every VLAN, the column that refused `GLOBAL`
+mapping it with a stated loss; a per-VLAN call without its VLAN is a `ValueError` before any
+request on every column that implements the member (the record's line, "the drivers raise
+`ValueError`", held as verified on the columns with the per-VLAN scope; a switch-wide plane
+refused the scope per value first); `DhcpMode.RELAY` with no relay targets, a pool bound out
+of order or outside a given *network*, and *network* or *gateway* given alone are each a
+`ValueError` before any I/O on the six columns that implement `InterfaceDhcp`;
+`get_interface_dhcp` returns the pool's network and gateway in server mode on those six,
+from the pool's own fields on five and, on the one whose plane serves only the interface's
+own subnet, as that interface's subnet and address (on one of the five a pool written under
+a network other than the interface's is not found by the read, a limit the driver states); a
+group holding several virtual addresses reads back with its first;
+`LinkAggregationGroup.name` is carried as the group's description or as a free name on five
+columns, and on one the plane assigns the group id and the free name is dropped, a stated
+loss; a voice VLAN on a non-access port is refused on four columns and written as given on
+two, where whether the plane applies it there is not established. The 2026-10-23
+`LinkHealthReport.loss_percent` entry this record updated is closed (`GAPS.md`,
+"Implemented", 2026-12-03); its closure names the `RedundancyGroup.virtual_ip` sentinel the
+update recorded.
+
+**2026-12-07 — a member for every printed origin.** The unambiguous-members proposal
+(`docs/proposals/2026-12-05-unambiguous-members.md`, P9; its `feat:` PR) supersedes the
+findings line "`RouteOrigin` seeds five protocols: IS-IS, RIP and other printed protocols
+read `UNKNOWN`" above, whose IS-IS and RIP the 2026-12-03 delta already records as read.
+`RouteOrigin` admits a member for every origin a reviewed family prints, named for the
+protocol or the route kind, never for a vendor's word; the two-vendor admission rule of the
+harmonisation proposal goes. Seven members are added (`EIGRP`, `KERNEL`, `SUBSCRIBER`,
+`DHCP`, `PPP`, `VPN`, `CELLULAR`), and `UNKNOWN` means only that the origin is not known: the
+producer does not classify the route, or the driver does not recognise the printed word. A
+column maps each origin its family prints to its member, with the cited word; the
+reference drivers record each column's printed origin list as a device check of the
+proposal, and an origin found with no member gets one under the same rule. The inherited L2
+layer's `switch_qos` changes with the L2 document's delta of the same day (P5), and the
+paired writes of both layers are written under "Read and write reach" (P7,
+`docs/archetypes/README.md`).
+
+**2026-12-07 — the redundancy group's key, four more origins, and writes that read back.** The
+addendum to the unambiguous-members proposal
+(`docs/proposals/2026-12-07-unambiguous-members-addendum.md`, P7, P9 and P11; the same `feat:`
+PR) changes these records; the record above and its deltas stand as written. P7: a redundancy
+group is identified by `(interface, group_id)`, the parts `RedundancyGroup` already carries,
+since a VRRP group id is scoped to its LAN (RFC 5798) and one switch holds group 1 on several
+interfaces as a matter of course. `GatewayRedundancy.get_group(group_id, interface)` gains the
+trailing parameter, omissible for the deprecation period (the released form, selecting by id
+alone, refusing per value where two interfaces hold the id) and required at removal;
+`get_group_status`, new in 0.14.0, takes the full key now; `set_group(group)` writes the group
+`(group.interface, group.group_id)` and leaves a group of that id on another interface alone.
+*interface* `None` states "the group holds no interface" (the warm-spare column), never
+"omitted". The inherited layer's aggregation group, rule keys and "Reads back" refusals change
+with the L2 document's delta of the same day, the `GLOBAL` mapping with a stated loss recorded
+in the 2026-12-03 delta above among them: `GLOBAL` is now refused per value where the plane has
+no switch-wide form. P9: `RouteOrigin` gains `OMP` (an SD-WAN overlay's route distribution
+protocol), `NHRP`, `ODR` (on-demand routing) and `LISP`, a member for each origin the item's
+evidence records printed, beside the seven of the delta above. From the reference corpus the
+drivers of one appliance family map `OMP` and of one router family `NHRP`, `ODR` and `LISP`; no
+switch column is recorded printing them, and the columns' route-table origin words stay a device
+check (an origin found with no member reads
+`UNKNOWN` until a later proposal names it). P11: `RuleAction.REJECT` reaches the routed
+access-list rules (`SwitchAclRule`) as the L2 delta states.
+
+**2026-12-09 — the routed interface's subnet is a prefix.** The `feat:` PR of the
+unambiguous-members proposals (PR #122), by the maintainer's decision of 2026-12-08, states the
+form of `RoutedInterface.subnet`, which this record
+leaves unstated (the managed-router design recorded it as a dotted mask on its eight families)
+and no proposal item records; the record and its deltas stand as written.
+`subnet` is the network the interface address lies in, as a prefix (`192.0.2.0/24`;
+`192.0.2.1/32` for a host address), read in the standard spelling in every family
+(`docs/archetypes/README.md`, "Reads back"); `RoutedInterfaces.set_interface` accepts any valid
+spelling of the network, `192.0.2.0/255.255.255.0` included. A mask alone, a prefix with host
+bits set and an `ip_address` that does not lie in `subnet` are caller errors in every family; a
+family or interface kind that holds only IPv4 there refuses an IPv6 `subnet` per value. The
+stated form takes effect in this release without a deprecation period, by the maintainer's
+decision of 2026-12-10, since two forms could not coexist with one meaning; this is a
+maintainer departure outside the no-period exception
+(`docs/architecture/precise-types-design.md`, "The no-period exception", the paragraph of
+2026-12-10). The inherited layer's `SwitchVlans.delete_vlan` refusal, and the keys of
+`NtpServer` and `SyslogServer`, change with the L2 document's delta of the same day.
+
+**2026-12-13 — reversible writes on the switch columns.** The reversible-writes proposal
+(`docs/proposals/2026-12-11-reversible-writes.md`, P2, P3, P4, P6 and P7; its `feat!:` PR)
+changes these shared members as they reach the switch families; the record above and its
+deltas stand as written, save the two capability paragraphs this delta corrects
+(`static_routes`, `gateway_redundancy`). Counts are of the 7 switch reference families that
+compose these capabilities, from the reference corpus. P2: `StaticRoute` is one record per next
+hop (keyword-only; `next_hop` renamed `gateway`; `interface` and `distance` added; identified by
+`(vrf, destination_cidr, gateway, interface)`), and `remove_static_route` takes that key, its
+name form deprecated (`docs/architecture/static-routes-protocol-design.md`, 2026-12-13); the new
+identity and the key form are implemented on every switch family, `distance` and the interface
+next hop where cited or carried by the driver's parse, and on the switch family that runs the
+operating system of a router family with a per-route preference, a held per-route preference
+makes the read raise naming the route and a write onto that route is refused per value, as on
+the router family (the maintainer's decision of 2026-12-15; `distance` reads `None` only for
+none configured). P3:
+`RoutedInterfaces.remove_interface` is added; the switch families implement it where their
+cited pages show the removal form (4 of 7) and refuse it for now otherwise; `""` for both `ip_address`
+and `subnet` on a write removes the held primary address on every switch family (a stated
+departure, the maintainer's decision of 2026-12-11); the interface-service pair
+(`list_interface_services`, `set_interface_service_enabled`) is refused on 5 of the 7 until it is
+established whether they hold their interfaces in services of their own; 2 read `None`, their
+cited pages establishing that they hold none. P4:
+`GatewayRedundancy.remove_group(group_id, interface)` is added, and `RedundancyGroup` gains
+`secondary_virtual_ips`, `priority` and `preempt`, required keyword-only (a stated departure, the
+maintainer's decision of 2026-12-11): `priority` is sourced on 4 of 7, `None` on the 2 that have
+no priority setting, and 1 refuses the capability; `preempt` is read on 4 of 7 (on 1 from a
+page saved after the first count) and `None` on the same 2, which have no preemption setting;
+no family reads `None` for a value it did not read; further virtual addresses are read on 4 of 7 (on 3 with
+`unverified:`) and `()` exactly on 2. `remove_group` is built on 3 of 7 (on 1 of them from
+2026-12-17, by the device check on a router family of the same operating system, under the
+rule of the reversible-writes proposal's *Device checks*, which sends and checks "each form taken
+from the same operating system on another release or platform", with an open device check of its
+own) and refused on 4 of 7: on 3 whose
+cited pages show no group-removal form, and on the 1 that refuses the capability; by the maintainer's
+decision of 2026-12-17, `set_group` refuses to create a group on each family that refuses
+`remove_group` (`NotSupportedError`, nothing sent), and a write onto a group the device already
+holds stays allowed (`GAPS.md`, the 2026-12-13 refusals entry). P6: `InterfaceDhcp.get_dhcp_service_enabled` and
+`set_dhcp_service_enabled` are added; they are read and written on 3 switch families: one
+whose cited pages show a DHCP server switch per routing instance, which reads and writes the
+switch of the main instance and refuses per value a server or relay write for an interface in
+another instance, naming it, one that runs the operating system of a router family with the
+switch, which reads and writes it as that family does, and one more whose pages show the
+switch; 1 reads `None`, its cited pages establishing that it holds no such switch, and the others
+refuse both members, as an absence the cited pages do not establish refuses. P7: `get_ospf_config()`
+and `get_bgp_config()` return `None` where no process is held, `None` on the write removes the
+process, and `enabled=False` is a held, switched-off process, refused per value where none can
+be held; `OspfConfig.router_id` is the configured ID only; the running router IDs are read where
+sourced and refused for now otherwise (BGP's on 3 of the 5 switch families that compose `Bgp`,
+OSPF's on 3 of the 7 that compose `Ospf`); the configured BGP router ID pair is implemented on
+the 5 switch families that compose `Bgp`, whose pages show it; `get_device_router_id` is
+implemented on 1 switch family, whose one router ID setting it reads, and refused on the others
+this cycle (`GAPS.md`, 2026-12-13).
+
+The shared families were graded before the `feat!:` PR (the proposal's record, "Record — shared
+families graded for `enabled=False`", 2026-12-12). On the switch columns:
+
+| Capability | Families | Hold a switched-off process | Refuse `enabled=False` (of which accepted only with AS 0) | `None` by the form sent today | by a newly cited form | by the never-configured state | `None` refused | Capability refused whole |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Bgp` | 5 | 3 | 2 (1) | 2 | 2 | 1 | 0 | 0 |
+| `Ospf` | 7 | 5 | 1 (0) | 1 | 3 | 1 | 1 | 1 |
+
+For `Bgp`, 4 decisions agree with the driver's present form and 1 follows the documentation
+where the driver differs; for `Ospf`, 4 agree, 1 follows the documentation where the driver
+differs, and 2 rest on an absence established over the family's full reference. Every held
+off state carries a device check.
+1 switch family can neither switch OSPF off nor remove it, a stated gap: the never-configured
+state of its always-present object is on no page.
+
+The rules for an object that always exists, ruled by the maintainer on 2026-12-12, bind every
+`Bgp` and `Ospf` cell whose object cannot be created or deleted:
+
+- (a) where the never-configured state is on a page, it is the `None` state: the read returns
+  `None` exactly for it, and `set(None)` writes it;
+- (b) where it is on no page, `set(None)` is refused per value, the read never returns `None`,
+  and the driver's docstring states the gap with the page or device check that closes it;
+- (c) the read returns `None` only when the record's fields are empty, no scalar outside the
+  record is held at a value other than its documented default, and no table outside the record
+  holds an entry; otherwise it returns a record, and `set(None)` is refused per value naming the
+  field or table; scalars with no documented default are listed in the driver's `lossy:` note;
+- (d) a setting the documentation says is shared beyond the managed object (a value that holds
+  for a whole organization) is read, never written, and a write that would change it is refused
+  per value naming the effect;
+- (e) where the off state cannot hold a field (the switch is that field itself), `enabled=False`
+  is accepted only with the field at its off value and refused per value otherwise, and a state
+  read that way is written back unchanged.
+
+`set(get())` over a held state equal to the request compares first and sends nothing, also on a
+family that refuses the value per value.
+
+**2026-12-20 — the own state of an interface, an OSPF interface and area, and a redundancy
+group; the DHCP server held off.** The own-state proposal
+(`docs/proposals/2026-12-18-own-state-per-object.md`, P3, P7, P8, P14; its `feat!:` PR, PR #132)
+changes these shared members as they reach the switch families; the record above and its deltas
+stand as written, save the sentences that made one member answer for another object, which are
+removed. Counts are of the 7 routing-switch reference families that compose these capabilities.
+P3: `RoutedInterface.enabled` and `InterfaceService.enabled` state the object's own setting, and
+`set_interface` and `set_interface_service_enabled` are sent whatever the state of the service or
+of the physical interface under them; 4 families read and write the setting (on 1 the write stops
+switching the interface on unasked, on 1 the read stops raising over a unit kept but not applied),
+1 refuses `False` per value (no such setting; the write was accepted and not sent), 2 are
+unchanged (1 reads and writes it, 1 refuses the capability). P7: `OspfInterfaceSettings.enabled`
+is read and written on 4 of the 6 families that implement `Ospf` (the 4 listed a held-off
+statement as on; 1 also stops raising over a statement its operating system keeps without
+applying) and read as `True` with `False` refused per value on 2; `OspfConfig.disabled_areas` is
+read and written on 1 and read as `[]` with a non-empty list refused per value on 5; both fields
+are keyword-only (rule (g) of the proposal), and `disabled_areas` is compared as a set. P8:
+`RedundancyGroup.enabled` is read and written on 4 of the 6 families that implement
+`GatewayRedundancy` (1 that left a held-off group out lists it, 2 that raised list it, 1 that read
+it as running reports it) and read as `True` with `False` refused per value on 2 (1 has no form, 1
+until its form is established); `RedundancyState.INIT` is operational only and is never filled
+from the configured switch. P14: `InterfaceDhcpConfig.enabled` states a server or relay held
+switched off, with its mode (1 family reports what it read as `DISABLED`, 1 reads the off form it
+missed, 1 has no such switch, its DHCP handling being a mode, and keeps `DISABLED`, reads `True`
+and refuses `False`, 1 reads `True` and refuses `False`, 3 unchanged), and 3 families drop the pre-check of the
+device-wide DHCP switch, so a server write is sent whatever `get_dhcp_service_enabled` reports.
+The routing-instance sentence of `set_interface_dhcp` goes too (round 2 of the proposal): under
+"Own state" the instance's switch plays no part in the write, whether a member reads it or not, so
+the 1 family with a DHCP switch per routing instance drops the refusal of a write for an
+interface in another instance. Bgp and the static routes of these families
+are in the delta of 2026-12-20 of their own designs.
+
+**2026-12-25 — removals, the shared router ID, a routed port's state.** The driver-rules
+proposal (`docs/proposals/2026-12-24-driver-rules.md`, P2, P5 and P7; its `feat:` PR) changes
+these shared members on the switch columns; the record above and its deltas stand as first
+written. `set_ospf_config(None)`, `set_bgp_config(None)`, `RoutedInterfaces.remove_interface`,
+`GatewayRedundancy.remove_group` and `DhcpMode.DISABLED` take the object whole, settings no read
+reports included; a family whose documents show no removal form keeps its refusal on that
+ground. Where OSPF and BGP read one router ID, a write through either is sent and both reads
+agree. Of the rules of 2026-12-12 for an object that always exists, (c) and (d) are replaced
+(P1): `None` is judged on the record's fields alone, so nothing held outside the record refuses
+`set(None)`, and a setting shared beyond the managed object is written, the driver stating its
+reach. A routed port's administrative state is written by `RoutedInterfaces.set_interface` as
+well as by `SwitchPorts.set_port`, the driver stating the shared place. A write onto a route
+whose entry the read raises over raises the same no-acknowledgement error, where the delta of
+2026-12-13 says "refused per value".
+
+**2026-12-26 — several gateways or none, IPv4 groups, OSPF keys.** The router-and-switch-records
+proposal (`docs/proposals/2026-12-25-router-and-switch-records.md`, P2, P4, P6, P7, P8, P14 and
+P15; its `feat:` PR) changes these members on the routing switches; the record above and its
+deltas stand as first written. P6: `InterfaceDhcpConfig.gateways` is a list and takes the place
+of `gateway`; `[]` beside a *network* is a pool that hands out no gateway, where the text above
+has *network* or *gateway* given alone as a `ValueError` (gateways without a *network* still
+are). `None` bounds mean the widest range the device's own form holds, and each driver states
+whether the gateways' addresses are in it. Until a page or a device shows what a pool without a
+gateway hands out on a family, its read raises over such a pool and `[]` is refused per value (the
+proposal's Design delta names the families).
+P7: a reservation and an option carry their own switch, which no driver of these families found:
+they read `True` and refuse `False`. P8: a discard route is stated by `StaticRoute` (its delta
+of this date in `docs/architecture/static-routes-protocol-design.md`). P14: `GatewayRedundancy`
+covers the IPv4 groups; 2 families that read IPv6 addresses stop doing so, and the key gains an
+address family after 0.14.0 (`GAPS.md`, 2026-12-26). P15: an OSPF interface statement is
+identified by *interface* and *area*, so one interface in two areas is two statements; area IDs
+are compared by value and read dotted; the removal of a process takes several steps in no fixed
+order. P2 and P4 are as in the delta of this date of
+`docs/architecture/l2-switch-protocol-design.md`, its open device check on the native VLAN
+included; `SwitchQos.get_port_rules` is implemented on 6 of the 7 families on this list.
+
+**2026-12-26 — OSPF and BGP name the process they are about.** The routing-processes proposal
+(`docs/proposals/2026-12-25-routing-processes.md`, P1 to P5; its `feat:` PR) ends "Scope —
+default VRF only" for `Ospf`, and for `Bgp` on the routed tier; the record above and its deltas
+stand as first written. The members take `vrf`, and those of `Ospf` take `version`;
+`list_ospf_processes` and `list_bgp_processes` list what the device holds. Of the 7 switch
+families that compose `Ospf`, 5 can take a non-`None` `vrf`, 1 has no process per instance and
+refuses it per value, and 1 refuses the capability; 3 keep refusing OSPF version 3 per value.
+
+On the 1 switch family whose protocols hold no router ID of their own, `OspfConfig.router_id`
+now reads `""` and refuses a value, and `Bgp.set_device_router_id` writes the device's.
+`L3Switch` composes `Ospf` without `Bgp`, so a test typed to it has no route to that setting;
+`L3SwitchRouted` has (`GAPS.md`, 2026-12-26).

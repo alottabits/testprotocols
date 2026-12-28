@@ -1,9 +1,11 @@
-"""RADIUS-domain data models."""
+"""RADIUS- and AAA-domain data models."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum, StrEnum
+
+from testprotocols.models.networking import Secret, SecretForm
 
 
 class ServiceStatus(StrEnum):
@@ -14,19 +16,66 @@ class ServiceStatus(StrEnum):
     ERROR = "error"
 
 
-@dataclass
-class RadiusServerConfig:
-    """Configuration of a registered RADIUS server, as seen from the client side.
+class AaaProtocol(Enum):
+    """The AAA protocol a registered server speaks.
 
-    *secret* is intentionally absent — most vendors do not expose it on read,
-    and tests should not depend on retrieving it. To verify, re-set it via
-    ``RadiusClient.update_server``.
+    Deliberately a plain ``Enum``, not a ``StrEnum``: as a login source it never compares equal to a
+    server name.
+    """
+
+    RADIUS = "radius"
+    TACACS_PLUS = "tacacs+"
+
+    @property
+    def default_port(self) -> int:
+        """The protocol's well-known port (RADIUS authentication 1812, TACACS+ 49)."""
+        return 1812 if self is AaaProtocol.RADIUS else 49
+
+
+@dataclass
+class AaaServerConfig:
+    """Configuration of a registered AAA server, as seen from the client side.
+
+    *secret* is the server's shared secret as the family gives it: ``list_servers`` and
+    ``get_server`` return it, and every driver fills it from its read, ``UNREADABLE`` only where
+    the family's read gives no form a write can take. The default serves a record a caller builds
+    without a secret, which indeed holds no form a write can take; a driver never leaves it at
+    the default for a secret it did not read. A test that removed a server puts it back with
+    ``AaaClient.add_server(..., secret=found.secret)`` where the read gave ``CLEAR`` or
+    ``DEVICE_STORED``; where it gave ``UNREADABLE``, the caller supplies the secret. *secret* is
+    left out of ``repr`` and is keyword-only. Formerly ``RadiusServerConfig``.
+
+    *acct_secret* is the secret the server's accounting uses where it is another one than *secret*.
+    ``None`` means that *secret* serves both: the family holds one, or it holds two that are equal
+    in the form it gives. Where it holds two and the forms cannot be compared, the accounting secret
+    is reported in its form. *acct_secret* is left out of ``repr``.
+
+    ``port`` is always the resolved authentication port: a server added with ``port=None`` reads
+    back with its protocol's default. For a server held without a port, it is the port the device
+    uses, by its documentation, which can differ from the protocol's default. Where no document
+    prints the default of a port held so, the read raises the no-acknowledgement error, naming the
+    server and the port. ``acct_port`` is the RADIUS accounting port, or None when accounting is
+    disabled on the server. TACACS+ accounts over its authentication connection, so for a TACACS+
+    server ``acct_port`` is None and whether operator sessions are accounted is
+    ``OperatorLogin.set_accounting`` with ``AccountingScope.SESSIONS``.
+
+    ``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``
+    states it for a destination; ``acct_port`` is its accounting part only.
     """
 
     name: str
     address: str
-    port: int  # auth port
+    port: int  # authentication port
     acct_port: int | None  # accounting port, or None if disabled
+    protocol: AaaProtocol = AaaProtocol.RADIUS
+    secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
+    acct_secret: Secret | None = field(default=None, repr=False, kw_only=True)
+    enabled: bool = field(default=True, kw_only=True)  # the registered server's own state
+
+
+RadiusServerConfig = AaaServerConfig
+"""Deprecated: use AaaServerConfig. Removal not before the first release 6 months after the
+release that deprecates it."""
 
 
 @dataclass
