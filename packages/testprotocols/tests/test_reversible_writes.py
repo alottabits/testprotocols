@@ -1259,7 +1259,8 @@ def test_p9_p12_signatures_unchanged() -> None:
     )
     assert list(inspect.signature(SiteToSiteVpn.get_vpn_config).parameters) == ["self", "form"]
     assert str(inspect.signature(TrafficShaping.set_uplink_bandwidth)) == (
-        "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int') -> 'None'"
+        "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int', *,"
+        " down_burst: 'LimitBurst | None' = None, up_burst: 'LimitBurst | None' = None) -> 'None'"
     )
     assert str(inspect.signature(TrafficShaping.set_shaping_rules)) == (
         "(self, rules: 'list[ShapingRule]', *, vrf: 'str | None' = None) -> 'None'"
@@ -1282,6 +1283,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("enabled", "bool", True),  # own state per object, P13
         ("limit_scope", "LimitScope", LimitScope.CLASS),  # filter and NAT rules, P9
         ("limit_group", "str | None", None),  # every rule shown, P6
+        ("limit_burst", "LimitBurst | None", None),  # burst size, P1
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
@@ -1803,7 +1805,7 @@ def test_wording_states_the_present_rule() -> None:
     )
     assert "no longer" not in _doc(RoutedInterfaces.set_interface)
     shaping = _doc(TrafficShaping)
-    assert "A burst size held with a rate limit does not make the limit unreadable" in shaping
+    assert "A burst held with a rate limit is reported beside the rate" in shaping  # burst size, P1
     gaps = _flat("packages/testprotocols/GAPS.md")
     assert "and a write that would change it is refused per value, since the record" not in gaps
     assert "count the 7 switch reference families that compose the routing capabilities" in gaps

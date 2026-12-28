@@ -339,7 +339,8 @@ def test_shaping_rules_can_share_a_limit() -> None:
         "``None``: the rule shares its limit with no other rule of this list, or has none.",
         "in which one rule alone names a group, or in which a rule names a group and no limit is a"
         " caller error (``ValueError``).",
-        "The rules of a group state the same *bandwidth_limit_kbps* and *limit_scope*.",
+        "The rules of a group state the same *bandwidth_limit_kbps*, *limit_burst* and"
+        " *limit_scope*.",
         "Where the object that holds the limit also holds the priority, rules of one group with"
         " different priorities are refused per value.",
         "Each driver makes these checks, not the record.",

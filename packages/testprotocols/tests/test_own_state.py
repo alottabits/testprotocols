@@ -1000,6 +1000,7 @@ _LATER_FIELDS = {
     "leaves_untranslated",
     "limit_scope",
     "limit_group",
+    "limit_burst",  # burst size, P1
 }
 
 

@@ -36,6 +36,7 @@ from testprotocols.models import (
     L3Rule,
     L7MatchType,
     L7Rule,
+    LimitBurst,
     NatRule,
     PortForwardRule,
     PortRange,
@@ -370,6 +371,15 @@ def test_a_match_is_none_only_where_every_condition_is_a_word() -> None:
         shaping_rule_match(half)
     with pytest.raises(ValueError, match=r"L7Rule\.match_type"):
         l7_rule_match(L7Rule(RuleAction.DENY, None, None))
+
+
+def test_the_burst_of_a_limit_is_no_part_of_the_match() -> None:
+    host = HostMatch("video.example.com")
+    bare = ShapingRule("s", None, None, bandwidth_limit_kbps=10_000, match=host)
+    burst = LimitBurst(committed_bytes=5_000_000)
+    held = ShapingRule("s", None, None, bandwidth_limit_kbps=10_000, match=host, limit_burst=burst)
+    assert held != bare
+    assert shaping_rule_match(held) == shaping_rule_match(bare) == host
 
 
 def test_a_forward_reads_each_port_on_its_own() -> None:
