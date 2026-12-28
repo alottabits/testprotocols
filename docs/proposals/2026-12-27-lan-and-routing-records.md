@@ -565,7 +565,11 @@ item, the line is the later reading.
   of an `ANYCAST_GATEWAY` group, since each forwards for the address. The item gave no value, and `PRIMARY` and
   `SPARE` are the sides of an election such a group does not hold. The L3-switch design recorded the member as a
   candidate on 2026-06-14. Decided by the maintainer on 2026-12-28, in place of `PRIMARY` on every member. A released
-  driver that reported such a group as `PRIMARY` now reports `ACTIVE_ACTIVE`.
+  driver that reported such a group as `PRIMARY` now reports `ACTIVE_ACTIVE`, without a period. The ground is "Change
+  at once": the old result was silently wrong, since `PRIMARY` claims an election the group does not hold.
+  *Consumer check* (2026-12-28): no `testoperations` operation reads a `RedundancyGroup` or calls `GatewayRedundancy`.
+  Of the consumers at hand two implement the capability, for a warm spare and for VRRP; none reports or compares an
+  anycast group.
 - **P2, `testoperations.homing`.** `home_client`, `realize` and `verify_home` refuse a VLAN with a *vrf*
   (`NotSupportedError`), `realize` over the whole list before its first write. `verify_home` writes nothing; it
   refuses too, because the subnet's advertisement cannot be told apart per instance.

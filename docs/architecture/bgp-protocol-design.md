@@ -341,7 +341,9 @@ The lan-and-routing-records proposal (`docs/proposals/2026-12-27-lan-and-routing
 and P5; its `feat:` PR) adds two fields to `BgpConfig`. `advertisement_rules` holds every rule
 beside the single networks of `advertised_networks` that decides what the process advertises, in
 the device's order, a redistribution included; it is read, not written: a write takes `None`,
-which makes no statement, or the held value. All 18 families that implement `Bgp` report it, and
+which makes no statement, or the held value. A single network that a rule accepts without a condition
+stands in `advertised_networks` only where the acceptance announces it by itself; on a family that
+announces by a statement of its own it is a rule (the proposal's "Design delta"). All 18 families that implement `Bgp` report it, and
 a redistribution no longer makes the read raise on the 4 where it did. `neighbor_ranges` holds
 the ranges from which the process accepts neighbours that are not configured one by one: 13 of
 the 18 hold them (8 router, 4 switch and 1 appliance family), and the others read `()` and refuse

@@ -230,7 +230,9 @@ reporting a false `LACP`.
 One further case of the departure of 2026-12-11 on `RedundancyGroup` (item 3 above): the record
 gains a fourth required keyword-only field, `kind`
 (`docs/proposals/2026-12-27-lan-and-routing-records.md` P1). A default would name a protocol the
-caller did not state, and *kind* is part of the key.
+caller did not state, and *kind* is part of the key. With it the role of an anycast gateway changes
+at once: a driver that reported `RedundancyRole.PRIMARY` reports `ACTIVE_ACTIVE` (2026-12-28; the
+proposal's "Design delta", with the ground and the consumer check).
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a

@@ -480,7 +480,8 @@ class RedundancyGroup:
       family's default for ``PRIMARY``, at or below it for ``SPARE``), or is refused per value
       (``NotSupportedError``, naming the number and the role): the role is read from the number
       on every family, so a disagreeing pair could not read back. A family with no priority
-      setting refuses a number per value;
+      setting refuses a number per value, and so does every family for an anycast gateway: it
+      holds no election, so its *priority* is ``None`` and no number stands behind its role;
     - ``None`` asks for no number of the caller's. Where the family's default agrees with
       *role*, the group then holds no number (a held one is removed), so a found group with
       none reads back with none. Where it does not (``PRIMARY`` over a default that reads

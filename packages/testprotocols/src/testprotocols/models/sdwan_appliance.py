@@ -2273,9 +2273,9 @@ class BgpConfig:
 
     Where the AS numbers, or the setting behind *ipv4_unicast*, stand in a group or a filter that
     also serves others, they are written there, and the driver's docstring names what changes with
-    them: ``BgpNeighbor.remote_as`` of the group's neighbours, and the other ranges
-    (``docs/archetypes/README.md``, "Shared-object scope"). A request that states two different
-    values for one such place is refused per value.
+    them: ``BgpNeighbor.remote_as`` and ``ipv4_unicast`` of the group's neighbours, and the other
+    ranges (``docs/archetypes/README.md``, "Shared-object scope"). A request that states two
+    different values for one such place is refused per value.
     """
 
     enabled: bool
